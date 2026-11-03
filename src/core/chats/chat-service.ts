@@ -1,4 +1,5 @@
 import { generateText, streamText, type ModelMessage, type UserContent } from 'ai'
+import { messageText, PartsBuilder, textParts } from '@shared/message-parts'
 import type { AppEvent, AttachmentInput, Chat, ChatStatus, Message } from '@shared/types'
 import { describeError } from '../ai/errors'
 import { pickTitleModel } from '../ai/models/model-lists'
@@ -37,7 +38,7 @@ export class ChatService {
   async send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void> {
     if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
-    const message = await store.addMessage({ chatId, role: 'user', content: text, attachments })
+    const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments })
     emit({ type: 'message-added', message })
 
     // Until a model writes a title, the chat is named after its first message.
@@ -70,7 +71,7 @@ export class ChatService {
     if (!lastUser) return
     const after = messages[index + 1]
     if (after) await store.deleteMessagesFrom(chatId, after.id)
-    await store.updateMessage(lastUser.id, { content: text })
+    await store.updateMessage(lastUser.id, { parts: textParts(text) })
     this.deps.emit({ type: 'messages-changed', chatId })
     void this.reply(chatId)
   }
@@ -147,13 +148,13 @@ export class ChatService {
     let message = await store.addMessage({
       chatId,
       role: 'assistant',
-      content: '',
+      parts: [],
       model: chat.model,
       status: 'streaming',
     })
     emit({ type: 'message-added', message })
 
-    let text = ''
+    const parts = new PartsBuilder()
     let error: string | null = null
     try {
       const result = streamText({
@@ -164,9 +165,9 @@ export class ChatService {
         onError: () => {}, // errors arrive as stream parts below
       })
       for await (const part of result.fullStream) {
-        if (part.type === 'text-delta') {
-          text += part.text
-          emit({ type: 'message-delta', chatId, messageId: message.id, text: part.text })
+        if (part.type === 'text-delta' || part.type === 'reasoning-delta') {
+          const update = parts.append(part.type === 'text-delta' ? 'text' : 'reasoning', part.text)
+          emit({ type: 'message-delta', chatId, messageId: message.id, update })
         } else if (part.type === 'error') {
           throw part.error
         }
@@ -176,7 +177,7 @@ export class ChatService {
     }
 
     const status = controller.signal.aborted ? 'stopped' : error ? 'error' : 'complete'
-    message = await store.updateMessage(message.id, { content: text, status, error })
+    message = await store.updateMessage(message.id, { parts: parts.parts, status, error })
     this.runs.delete(chatId)
     emit({ type: 'message-updated', message })
     emit({ type: 'chats-changed' })
@@ -189,7 +190,7 @@ export class ChatService {
       if (latest) this.deps.onUnseenReply(latest, message)
     }
 
-    if (status === 'complete' && chat.titleSource === 'pending') void this.writeTitle(chat, history, text)
+    if (status === 'complete' && chat.titleSource === 'pending') void this.writeTitle(chat, history, messageText(parts))
   }
 
   private async writeTitle(chat: Chat, history: ModelMessage[], reply: string): Promise<void> {
@@ -224,12 +225,13 @@ export class ChatService {
   private async toModelMessages(messages: Message[]): Promise<ModelMessage[]> {
     const result: ModelMessage[] = []
     for (const m of messages) {
+      const text = messageText(m)
       if (m.role === 'assistant') {
-        if (m.content.trim()) result.push({ role: 'assistant', content: m.content })
+        if (text) result.push({ role: 'assistant', content: text })
         continue
       }
       if (m.attachments.length === 0) {
-        result.push({ role: 'user', content: m.content })
+        result.push({ role: 'user', content: text })
         continue
       }
       const parts: Exclude<UserContent, string> = []
@@ -243,7 +245,7 @@ export class ChatService {
           parts.push({ type: 'text', text: `<file name="${a.name}">\n${body}\n</file>` })
         }
       }
-      if (m.content.trim()) parts.push({ type: 'text', text: m.content })
+      if (text) parts.push({ type: 'text', text })
       result.push({ role: 'user', content: parts })
     }
     return result

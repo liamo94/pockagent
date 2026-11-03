@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import type { AttachmentMeta, Chat, Message, ModelRef, SearchResult } from '@shared/types'
+import { messageText } from '@shared/message-parts'
+import type { AttachmentMeta, Chat, Message, MessagePart, ModelRef, SearchResult, TokenUsage } from '@shared/types'
 import type { ChatPatch, ChatStore, MessagePatch, NewMessage } from './chat-store'
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE chats (
     id TEXT PRIMARY KEY,
@@ -58,6 +59,19 @@ const MIGRATIONS = [
     INSERT INTO messages_fts(rowid, content) VALUES (new.rowid, new.content);
   END;
   `,
+  // Messages become a list of parts (text, reasoning, tool calls), stored as JSON. `content`
+  // stays as the plain text for search. `parent_id` links each message to the one before it.
+  `
+  ALTER TABLE messages ADD COLUMN parent_id TEXT;
+  ALTER TABLE messages ADD COLUMN parts TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE messages ADD COLUMN usage TEXT;
+  UPDATE messages SET parts = json_array(json_object('type', 'text', 'text', content)) WHERE content != '';
+  UPDATE messages SET parent_id = (
+    SELECT p.id FROM messages p
+    WHERE p.chat_id = messages.chat_id AND p.position < messages.position AND p.deleted_at IS NULL
+    ORDER BY p.position DESC LIMIT 1
+  );
+  `,
 ]
 
 interface ChatRow {
@@ -74,8 +88,10 @@ interface ChatRow {
 interface MessageRow {
   id: string
   chat_id: string
+  parent_id: string | null
   role: Message['role']
-  content: string
+  parts: string
+  usage: string | null
   provider_id: ModelRef['providerId'] | null
   model_id: string | null
   status: Message['status']
@@ -115,12 +131,14 @@ const toAttachment = (row: AttachmentRow): AttachmentMeta => ({
 const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
   id: row.id,
   chatId: row.chat_id,
+  parentId: row.parent_id,
   role: row.role,
-  content: row.content,
+  parts: JSON.parse(row.parts) as MessagePart[],
   model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
   status: row.status,
   error: row.error,
   attachments,
+  usage: row.usage ? (JSON.parse(row.usage) as TokenUsage) : null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -237,17 +255,22 @@ export class SqliteChatStore implements ChatStore {
       const { next } = this.db
         .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM messages WHERE chat_id = ?')
         .get(input.chatId) as { next: number }
+      const parent = this.db
+        .prepare('SELECT id FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position DESC LIMIT 1')
+        .get(input.chatId) as { id: string } | undefined
       this.db
         .prepare(
-          `INSERT INTO messages (id, chat_id, position, role, content, provider_id, model_id, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
           input.chatId,
+          parent?.id ?? null,
           next,
           input.role,
-          input.content,
+          JSON.stringify(input.parts),
+          messageText(input),
           input.model?.providerId ?? null,
           input.model?.modelId ?? null,
           input.status ?? 'complete',
@@ -278,12 +301,18 @@ export class SqliteChatStore implements ChatStore {
 
   async updateMessage(id: string, patch: MessagePatch): Promise<Message> {
     const current = this.getMessage(id)
+    const parts = patch.parts ?? current.parts
+    const usage = patch.usage === undefined ? current.usage : patch.usage
     this.db
-      .prepare('UPDATE messages SET content = ?, status = ?, error = ?, updated_at = ? WHERE id = ?')
+      .prepare(
+        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, usage = ?, updated_at = ? WHERE id = ?',
+      )
       .run(
-        patch.content ?? current.content,
+        JSON.stringify(parts),
+        messageText({ parts }),
         patch.status ?? current.status,
         patch.error === undefined ? current.error : patch.error,
+        usage ? JSON.stringify(usage) : null,
         this.now(),
         id,
       )

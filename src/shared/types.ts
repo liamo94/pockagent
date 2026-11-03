@@ -1,4 +1,5 @@
 // Types shared by the main process and the UI.
+import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
 
 /** Providers you connect with an API key. */
@@ -78,16 +79,61 @@ export interface AttachmentMeta {
   size: number
 }
 
+/**
+ * One piece of a message. A reply can mix several, in order: the model's thinking, some text,
+ * a tool call, more text. User messages are a single text part (attachments sit alongside).
+ * See docs/concepts/messages-and-parts.md.
+ */
+export type MessagePart = TextPart | ReasoningPart | ToolPart
+
+export interface TextPart {
+  type: 'text'
+  text: string
+}
+
+/** The model's thinking before it answers, when reasoning is on. */
+export interface ReasoningPart {
+  type: 'reasoning'
+  text: string
+}
+
+/** 'awaiting-approval' waits for you; 'denied' means you said no. */
+export type ToolState = 'awaiting-approval' | 'running' | 'done' | 'error' | 'denied'
+
+/** The model asked to run a tool, and (once it has run) what came back. */
+export interface ToolPart {
+  type: 'tool'
+  toolCallId: string
+  toolName: string
+  input: unknown
+  state: ToolState
+  output?: unknown
+  error?: string
+}
+
+/** Tokens a reply used, added up over every step of the run. */
+export interface TokenUsage {
+  inputTokens: number
+  outputTokens: number
+  /** Included in outputTokens. */
+  reasoningTokens?: number
+  /** Included in inputTokens: read from the provider's prompt cache, which is cheaper. */
+  cachedInputTokens?: number
+}
+
 export interface Message extends Timestamps {
   id: string
   chatId: string
+  /** The message this one answers or follows. Null for the first. Lets chats branch later. */
+  parentId: string | null
   role: MessageRole
-  content: string
+  parts: MessagePart[]
   /** The model that wrote an assistant message. */
   model: ModelRef | null
   status: MessageStatus
   error: string | null
   attachments: AttachmentMeta[]
+  usage: TokenUsage | null
 }
 
 /** An attachment on its way in from the UI, before it's saved. */
@@ -119,7 +165,8 @@ export interface ClipboardOffer {
 /** Events the main process pushes to the UI. */
 export type AppEvent =
   | { type: 'message-added'; message: Message }
-  | { type: 'message-delta'; chatId: string; messageId: string; text: string }
+  /** A streaming reply grew: see shared/message-parts.ts. */
+  | { type: 'message-delta'; chatId: string; messageId: string; update: PartUpdate }
   | { type: 'message-updated'; message: Message }
   | { type: 'chats-changed' }
   /** Messages were removed or rewritten (edit, regenerate); reload the chat. */

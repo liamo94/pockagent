@@ -7,6 +7,7 @@ import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import type { ApiGroups } from '@shared/api'
+import { messageText } from '@shared/message-parts'
 import type { AttachmentInput, Settings } from '@shared/types'
 import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
@@ -88,7 +89,7 @@ async function start(): Promise<void> {
       if (!settings.settings.notifications || !Notification.isSupported()) return
       const notification = new Notification({
         title: chat.title,
-        body: message.status === 'error' ? (message.error ?? 'The reply failed.') : message.content.slice(0, 200),
+        body: message.status === 'error' ? (message.error ?? 'The reply failed.') : messageText(message).slice(0, 200),
       })
       notification.on('click', () => openChat(chat.id))
       notification.on('close', () => notifications.delete(notification))

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { messageText } from '@shared/message-parts'
 import {
   Building2Icon,
   CheckIcon,
@@ -64,7 +65,8 @@ export function CommandPalette() {
   const [page, setPage] = useState<Page | null>(null)
   const results = useSearch(page ? '' : query)
 
-  const lastReply = messages?.findLast((m) => m.role === 'assistant' && m.content)?.content
+  const lastReplyMessage = messages?.findLast((m) => m.role === 'assistant' && messageText(m))
+  const lastReply = lastReplyMessage && messageText(lastReplyMessage)
   const busy = currentChatId ? statuses[currentChatId] === 'streaming' : false
 
   const commands: PaletteCommand[] = []

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { messageText } from '@shared/message-parts'
 import { api } from '@/lib/api'
 import { useStore } from '@/lib/store'
 
@@ -26,8 +27,8 @@ export function useShortcuts(): void {
       else if (key === 'w') api.window.hide()
       else if (key === '.' && chatId) void api.messages.stop(chatId)
       else if (e.key === 'Enter' && chatId) {
-        const reply = state.messages[chatId]?.findLast((m) => m.role === 'assistant' && m.content)
-        if (reply) void api.window.pasteBack(reply.content)
+        const reply = state.messages[chatId]?.findLast((m) => m.role === 'assistant' && messageText(m))
+        if (reply) void api.window.pasteBack(messageText(reply))
       } else return
       e.preventDefault()
     }

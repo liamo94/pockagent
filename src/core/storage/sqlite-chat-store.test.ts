@@ -1,5 +1,10 @@
+import Database from 'better-sqlite3'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { SqliteChatStore, toFtsQuery } from './sqlite-chat-store'
+import { messageText, textParts } from '@shared/message-parts'
+import { MIGRATIONS, SqliteChatStore, toFtsQuery } from './sqlite-chat-store'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
 
@@ -19,7 +24,7 @@ describe('SqliteChatStore', () => {
     expect((await store.listChats()).map((c) => c.id)).toEqual([b.id, a.id])
 
     // A new message bumps its chat to the top.
-    await store.addMessage({ chatId: a.id, role: 'user', content: 'hi' })
+    await store.addMessage({ chatId: a.id, role: 'user', parts: textParts('hi') })
     expect((await store.listChats())[0]!.id).toBe(a.id)
   })
 
@@ -28,13 +33,14 @@ describe('SqliteChatStore', () => {
     await store.addMessage({
       chatId: chat.id,
       role: 'user',
-      content: 'look',
+      parts: textParts('look'),
       attachments: [{ kind: 'text', name: 'a.txt', mediaType: 'text/plain', data: new TextEncoder().encode('abc') }],
     })
-    await store.addMessage({ chatId: chat.id, role: 'assistant', content: 'ok', model })
+    await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('ok'), model })
 
     const messages = await store.listMessages(chat.id)
-    expect(messages.map((m) => m.content)).toEqual(['look', 'ok'])
+    expect(messages.map((m) => messageText(m))).toEqual(['look', 'ok'])
+    expect(messages[1]!.parentId).toBe(messages[0]!.id)
     expect(messages[0]!.attachments).toMatchObject([{ name: 'a.txt', size: 3 }])
     expect(messages[1]!.model).toEqual(model)
 
@@ -44,12 +50,12 @@ describe('SqliteChatStore', () => {
 
   it('deletes a message and everything after it', async () => {
     const chat = await store.createChat(model)
-    await store.addMessage({ chatId: chat.id, role: 'user', content: 'one' })
-    const second = await store.addMessage({ chatId: chat.id, role: 'assistant', content: 'two' })
-    await store.addMessage({ chatId: chat.id, role: 'user', content: 'three' })
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('one') })
+    const second = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('two') })
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('three') })
 
     await store.deleteMessagesFrom(chat.id, second.id)
-    expect((await store.listMessages(chat.id)).map((m) => m.content)).toEqual(['one'])
+    expect((await store.listMessages(chat.id)).map((m) => messageText(m))).toEqual(['one'])
   })
 
   it('soft-deletes chats', async () => {
@@ -63,7 +69,7 @@ describe('SqliteChatStore', () => {
     const recipes = await store.createChat(model)
     await store.updateChat(recipes.id, { title: 'Pasta recipes', titleSource: 'user' })
     const code = await store.createChat(model)
-    await store.addMessage({ chatId: code.id, role: 'user', content: 'How do I debounce a React input?' })
+    await store.addMessage({ chatId: code.id, role: 'user', parts: textParts('How do I debounce a React input?') })
 
     expect((await store.search('pasta')).map((r) => r.chatId)).toEqual([recipes.id])
     const [hit] = await store.search('debou')
@@ -77,19 +83,46 @@ describe('SqliteChatStore', () => {
     const message = await store.addMessage({
       chatId: chat.id,
       role: 'assistant',
-      content: 'draft',
+      parts: textParts('draft'),
       status: 'streaming',
     })
-    await store.updateMessage(message.id, { content: 'final answer', status: 'complete' })
+    await store.updateMessage(message.id, { parts: textParts('final answer'), status: 'complete' })
     expect(await store.search('draft')).toEqual([])
     expect(await store.search('final')).toHaveLength(1)
   })
 
   it('marks interrupted replies as stopped', async () => {
     const chat = await store.createChat(model)
-    await store.addMessage({ chatId: chat.id, role: 'assistant', content: 'half', status: 'streaming' })
+    await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('half'), status: 'streaming' })
     await store.recoverInterrupted()
     expect((await store.listMessages(chat.id))[0]!.status).toBe('stopped')
+  })
+})
+
+describe('migrations', () => {
+  it('turns v1 text messages into parts and links each to the one before', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
+    const v1 = new Database(path)
+    v1.exec(MIGRATIONS[0]!)
+    v1.pragma('user_version = 1')
+    v1.exec(`
+      INSERT INTO chats VALUES ('c', 'Old', 'auto', 'anthropic', 'claude-test', 1, 1, NULL);
+      INSERT INTO messages (id, chat_id, position, role, content, status, created_at, updated_at)
+        VALUES ('m1', 'c', 0, 'user', 'hello', 'complete', 1, 1), ('m2', 'c', 1, 'assistant', 'hi!', 'complete', 2, 2),
+               ('m3', 'c', 2, 'assistant', '', 'error', 3, 3);
+    `)
+    v1.close()
+
+    const store = new SqliteChatStore(path)
+    const messages = await store.listMessages('c')
+    expect(messages.map((m) => m.parts)).toEqual([
+      [{ type: 'text', text: 'hello' }],
+      [{ type: 'text', text: 'hi!' }],
+      [],
+    ])
+    expect(messages.map((m) => m.parentId)).toEqual([null, 'm1', 'm2'])
+    expect(await store.search('hello')).toHaveLength(1)
+    store.close()
   })
 })
 

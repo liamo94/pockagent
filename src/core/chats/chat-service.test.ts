@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import { messageText } from '@shared/message-parts'
 import type { AppEvent } from '@shared/types'
 import { ChatService } from './chat-service'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -84,10 +85,10 @@ describe('ChatService', () => {
     await service.send(chat.id, 'hi there', [])
     await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
 
-    expect((await lastMessage(store, chat.id)).content).toBe('Hello!')
-    expect(events.filter((e) => e.type === 'message-delta').map((e) => e.type === 'message-delta' && e.text)).toEqual([
-      'Hel',
-      'lo!',
+    expect(messageText(await lastMessage(store, chat.id))).toBe('Hello!')
+    expect(events.flatMap((e) => (e.type === 'message-delta' ? [e.update] : []))).toEqual([
+      { index: 0, part: { type: 'text', text: 'Hel' } },
+      { index: 0, append: 'lo!' },
     ])
     expect(chatModel.doStreamCalls[0]!.prompt[0]).toMatchObject({ role: 'system', content: 'Be brief.' })
 
@@ -130,19 +131,19 @@ describe('ChatService', () => {
 
     // And you can send again.
     await service.send(chat.id, 'hi again', [])
-    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).content).toBe('ok'))
+    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('ok'))
   })
 
   it('keeps partial text when stopped', async () => {
     const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['partial'], { hang: true }) }))
     const chat = await store.createChat(model)
     await service.send(chat.id, 'hi', [])
-    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).content).toBe(''))
+    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe(''))
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(true))
     await new Promise((r) => setTimeout(r, 20))
     service.stop(chat.id)
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('stopped'))
-    expect((await lastMessage(store, chat.id)).content).toBe('partial')
+    expect(messageText(await lastMessage(store, chat.id))).toBe('partial')
     expect(service.getStatuses()).toEqual({})
   })
 
@@ -151,11 +152,11 @@ describe('ChatService', () => {
     const { store, service } = setup(chatModel)
     const chat = await store.createChat(model)
     await service.send(chat.id, 'first', [])
-    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).content).toBe('one'))
+    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('one'))
 
     await service.editLast(chat.id, 'second')
-    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).content).toBe('two'))
-    expect((await store.listMessages(chat.id)).map((m) => m.content)).toEqual(['second', 'two'])
+    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('two'))
+    expect((await store.listMessages(chat.id)).map((m) => messageText(m))).toEqual(['second', 'two'])
   })
 
   it('sends attachments as image and text parts', async () => {

@@ -13,6 +13,7 @@ import type {
   Settings,
 } from '@shared/types'
 import { pickModelForProvider } from '@shared/default-model'
+import { applyPartUpdate } from '@shared/message-parts'
 import { api } from './api'
 
 export type View = 'chat' | 'settings'
@@ -78,7 +79,7 @@ export const useStore = create<State & Actions>()((set, get) => {
         break
       case 'message-delta':
         updateMessages(event.chatId, (list) =>
-          list.map((m) => (m.id === event.messageId ? { ...m, content: m.content + event.text } : m)),
+          list.map((m) => (m.id === event.messageId ? { ...m, parts: applyPartUpdate(m.parts, event.update) } : m)),
         )
         break
       case 'message-updated':

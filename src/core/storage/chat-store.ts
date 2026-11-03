@@ -2,26 +2,29 @@ import type {
   AttachmentInput,
   Chat,
   Message,
+  MessagePart,
   MessageRole,
   MessageStatus,
   ModelRef,
   SearchResult,
   TitleSource,
+  TokenUsage,
 } from '@shared/types'
 
 export interface NewMessage {
   chatId: string
   role: MessageRole
-  content: string
+  parts: MessagePart[]
   model?: ModelRef | null
   status?: MessageStatus
   attachments?: AttachmentInput[]
 }
 
 export interface MessagePatch {
-  content?: string
+  parts?: MessagePart[]
   status?: MessageStatus
   error?: string | null
+  usage?: TokenUsage | null
 }
 
 export interface ChatPatch {
@@ -45,7 +48,7 @@ export interface ChatStore {
   listMessages(chatId: string): Promise<Message[]>
   addMessage(input: NewMessage): Promise<Message>
   updateMessage(id: string, patch: MessagePatch): Promise<Message>
-  /** Removes `messageId` and every message after it in its chat. */
+  /** New messages follow the chat's last message (their parentId). Removes `messageId` and every message after it. */
   deleteMessagesFrom(chatId: string, messageId: string): Promise<void>
   getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null>
 
