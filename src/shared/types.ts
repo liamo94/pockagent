@@ -172,6 +172,14 @@ export type ChatStatus = 'streaming' | 'unread' | 'error'
 
 export type { Appearance, Settings } from './settings'
 
+/** A command you can run or give a shortcut to. See core/commands. */
+export interface CommandInfo {
+  id: string
+  title: string
+  /** Can have a system-wide shortcut, set in Settings. */
+  global?: boolean
+}
+
 export interface ClipboardOffer {
   kind: 'text' | 'image'
   /** A short preview for text, a size like "1280×720" for images. */

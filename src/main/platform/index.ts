@@ -1,4 +1,5 @@
 import { mac } from './mac'
+import { notYet } from './not-yet'
 
 /** The OS-specific bits. Only macOS exists for now; other platforms get the fallback. */
 export interface Platform {
@@ -12,6 +13,21 @@ export interface Platform {
   requestPastePermission(): void
   /** Presses paste in the frontmost app. */
   paste(): Promise<void>
+
+  // Not built yet: placeholders for roadmap features, so callers can be written against them.
+  /** The text selected in the app you came from (ROADMAP.md, Phase 1: act on selected text). */
+  selectedText(): Promise<string | null>
+  /** A screenshot of a region you pick, as PNG bytes (Phase 1: screenshot to ask). */
+  captureScreen(): Promise<Uint8Array | null>
+  /** The app you came from, and its page if it's a browser (Phase 4: context from your Mac). */
+  frontmostApp(): Promise<FrontmostApp | null>
+}
+
+export interface FrontmostApp {
+  name: string
+  bundleId?: string
+  /** The open page's address and title, for browsers. */
+  page?: { url: string; title: string }
 }
 
 const fallback: Platform = {
@@ -20,6 +36,9 @@ const fallback: Platform = {
   canPaste: () => false,
   requestPastePermission: () => {},
   paste: async () => {},
+  selectedText: notYet,
+  captureScreen: notYet,
+  frontmostApp: notYet,
 }
 
 export const platform: Platform = process.platform === 'darwin' ? mac : fallback

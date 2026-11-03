@@ -2,6 +2,7 @@ import type {
   AppEvent,
   AttachmentInput,
   Chat,
+  CommandInfo,
   Message,
   ModelRef,
   ProviderId,
@@ -12,7 +13,7 @@ import type {
 
 /**
  * Everything the UI can ask of the main process. The preload script exposes this as
- * `window.pockagent`; `src/main/ipc.ts` implements it. Keys never cross this boundary.
+ * `window.pockagent`; `src/main/api/` implements it, one file per group. Keys never cross this boundary.
  */
 export interface PockagentApi {
   chats: {
@@ -60,6 +61,10 @@ export interface PockagentApi {
     /** Puts the text on the clipboard, hides the window and pastes into the previous app. */
     pasteBack(text: string): Promise<void>
   }
+  commands: {
+    list(): Promise<CommandInfo[]>
+    run(id: string): Promise<void>
+  }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
 
@@ -73,6 +78,7 @@ export const API_METHODS = {
   settings: ['get', 'update'],
   clipboard: ['take', 'dismiss'],
   window: ['hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
+  commands: ['list', 'run'],
 } as const satisfies { [G in keyof ApiGroups]: ReadonlyArray<keyof ApiGroups[G]> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

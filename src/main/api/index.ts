@@ -1,0 +1,23 @@
+import type { ApiGroups } from '@shared/api'
+import type { AppContext } from '../app-context'
+import { chatsApi } from './chats'
+import { clipboardApi } from './clipboard'
+import { commandsApi } from './commands'
+import { messagesApi } from './messages'
+import { providersApi } from './providers'
+import { settingsApi } from './settings'
+import { windowApi } from './window'
+
+/**
+ * Everything the UI can ask for (shared/api.ts), one file per group. Handlers stay thin: they
+ * check input from the UI and call into core/.
+ */
+export const createApi = (ctx: AppContext): ApiGroups => ({
+  chats: chatsApi(ctx),
+  messages: messagesApi(ctx),
+  providers: providersApi(ctx),
+  settings: settingsApi(ctx),
+  clipboard: clipboardApi(ctx),
+  window: windowApi(ctx),
+  commands: commandsApi(ctx),
+})

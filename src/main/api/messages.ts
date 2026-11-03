@@ -1,0 +1,14 @@
+import type { ApiGroups } from '@shared/api'
+import type { AppContext } from '../app-context'
+import { checkAttachments } from '../attachments'
+
+export const messagesApi = ({ store, chats }: AppContext): ApiGroups['messages'] => ({
+  list: (chatId) => store.listMessages(chatId),
+  send: async (chatId, text, attachments) => {
+    checkAttachments(attachments)
+    await chats.send(chatId, text, attachments)
+  },
+  stop: async (chatId) => chats.stop(chatId),
+  regenerate: (chatId) => chats.regenerate(chatId),
+  editLast: (chatId, text) => chats.editLast(chatId, text),
+})
