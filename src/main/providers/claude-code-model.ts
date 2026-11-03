@@ -1,0 +1,200 @@
+import type { SDKAssistantMessage, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  LanguageModelV4Content,
+  LanguageModelV4FinishReason,
+  LanguageModelV4Prompt,
+  LanguageModelV4StreamPart,
+  LanguageModelV4Usage,
+} from '@ai-sdk/provider'
+
+/** Content blocks of one Claude message (text, image…). */
+export type ClaudeContent = Exclude<SDKUserMessage['message']['content'], string>
+type Block = ClaudeContent[number]
+
+/** Runs one Claude Code turn. Injected so tests don't need the real CLI. */
+export type RunClaude = (input: {
+  system: string
+  content: ClaudeContent
+  abortSignal?: AbortSignal
+}) => AsyncIterable<SDKMessage>
+
+const HISTORY_NOTE =
+  'Earlier turns of this conversation are included at the start of the latest message, inside <history>. ' +
+  'Continue the conversation naturally and reply to the latest message.'
+
+/**
+ * Claude Code takes one new message per run, not a whole conversation. So earlier turns go in
+ * front of your latest message as a transcript, images included. Each run stands alone, which
+ * keeps regenerate and edit simple.
+ */
+export function toClaudeInput(prompt: LanguageModelV4Prompt): { system: string; content: ClaudeContent } {
+  const system: string[] = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : []))
+  const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
+  const latest = turns.at(-1)
+  const content: Block[] = []
+
+  if (turns.length > 1) {
+    system.push(HISTORY_NOTE)
+    content.push(text('<history>'))
+    for (const turn of turns.slice(0, -1)) {
+      content.push(text(`<${turn.role}>`), ...toBlocks(turn.content), text(`</${turn.role}>`))
+    }
+    content.push(text('</history>'))
+  }
+  if (latest) content.push(...toBlocks(latest.content))
+  return { system: system.join('\n\n'), content: joinText(content) }
+}
+
+const text = (value: string): Block => ({ type: 'text', text: value })
+
+function toBlocks(parts: Extract<LanguageModelV4Prompt[number], { role: 'user' | 'assistant' }>['content']): Block[] {
+  return parts.flatMap((part): Block[] => {
+    if (part.type === 'text') return part.text ? [text(part.text)] : []
+    if (part.type !== 'file') return [] // reasoning and tool parts: plain chat has none worth resending
+    const name = part.filename ?? 'attachment'
+    if (part.data.type === 'text') return [text(`<file name="${name}">\n${part.data.text}\n</file>`)]
+    if (part.mediaType.startsWith('image/') && part.data.type === 'data') {
+      const data = typeof part.data.data === 'string' ? part.data.data : Buffer.from(part.data.data).toString('base64')
+      const mediaType = part.mediaType as 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+      return [{ type: 'image', source: { type: 'base64', media_type: mediaType, data } }]
+    }
+    return [text(`[${name} couldn’t be sent to Claude Code]`)]
+  })
+}
+
+/** Merges neighbouring text blocks so the transcript reads as one piece. */
+function joinText(blocks: Block[]): ClaudeContent {
+  const joined: Block[] = []
+  for (const block of blocks) {
+    const previous = joined.at(-1)
+    if (block.type === 'text' && previous?.type === 'text') {
+      joined[joined.length - 1] = text(`${previous.text}\n${block.text}`)
+    } else joined.push(block)
+  }
+  return joined
+}
+
+const PROBLEMS: Partial<Record<NonNullable<SDKAssistantMessage['error']>, string>> = {
+  authentication_failed: 'Claude Code isn’t signed in anymore. Run `claude` in Terminal to sign in again.',
+  oauth_org_not_allowed: 'Your Claude organization doesn’t allow Claude Code.',
+  account_on_hold: 'Your Claude account is on hold.',
+  billing_error: 'There’s a billing problem with your Claude account.',
+  rate_limit: 'You’ve hit your Claude plan’s usage limit for now. Try again later, or switch to an API key model.',
+  overloaded: 'Claude is overloaded right now. Try again shortly.',
+  model_not_found: 'This model isn’t available on your Claude plan.',
+}
+
+function usageOf(usage: {
+  input_tokens?: number
+  output_tokens?: number
+  cache_read_input_tokens?: number | null
+  cache_creation_input_tokens?: number | null
+}): LanguageModelV4Usage {
+  const cacheRead = usage.cache_read_input_tokens ?? 0
+  const cacheWrite = usage.cache_creation_input_tokens ?? 0
+  const noCache = usage.input_tokens ?? 0
+  return {
+    inputTokens: { total: noCache + cacheRead + cacheWrite, noCache, cacheRead, cacheWrite },
+    outputTokens: { total: usage.output_tokens, text: usage.output_tokens, reasoning: undefined },
+  }
+}
+
+const textOf = (message: SDKAssistantMessage): string =>
+  message.message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
+
+/** Turns Claude Code's messages into AI SDK stream parts. Throws a readable error when the turn fails. */
+export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): AsyncGenerator<LanguageModelV4StreamPart> {
+  yield { type: 'stream-start', warnings: [] }
+  const open = new Set<string>()
+  let turn = 0
+  let streamedText = false
+  let fullText = ''
+  let problem: string | undefined
+
+  for await (const message of messages) {
+    if (message.type === 'stream_event' && message.parent_tool_use_id === null) {
+      const event = message.event
+      if (event.type === 'message_start') turn++
+      const id = `${turn}-${'index' in event ? event.index : 0}`
+      if (event.type === 'content_block_start' && event.content_block.type === 'text') {
+        open.add(id)
+        yield { type: 'text-start', id }
+      } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta' && open.has(id)) {
+        streamedText = true
+        yield { type: 'text-delta', id, delta: event.delta.text }
+      } else if (event.type === 'content_block_stop' && open.delete(id)) {
+        yield { type: 'text-end', id }
+      }
+    } else if (message.type === 'assistant' && message.parent_tool_use_id === null) {
+      if (message.error) problem = PROBLEMS[message.error] ?? (textOf(message) || undefined)
+      else fullText += textOf(message)
+    } else if (message.type === 'result') {
+      if (message.subtype === 'success' && !message.is_error) {
+        // Partial messages normally stream the text; fall back to the full reply if they didn't.
+        if (!streamedText && fullText) {
+          yield { type: 'text-start', id: 'reply' }
+          yield { type: 'text-delta', id: 'reply', delta: fullText }
+          yield { type: 'text-end', id: 'reply' }
+        }
+        yield {
+          type: 'finish',
+          usage: usageOf(message.usage),
+          finishReason: { unified: 'stop', raw: message.stop_reason ?? undefined },
+        }
+        return
+      }
+      const detail = message.subtype === 'success' ? message.result : message.errors?.join('\n')
+      throw new Error(problem ?? (detail || 'Claude Code couldn’t answer.'))
+    }
+  }
+  throw new Error(problem ?? 'Claude Code stopped without replying.')
+}
+
+/** Claude Code as an AI SDK model, so chats, titles and streaming work as with any other provider. */
+export class ClaudeCodeModel implements LanguageModelV4 {
+  readonly specificationVersion = 'v4'
+  readonly provider = 'claude-code'
+  readonly supportedUrls = {}
+
+  constructor(
+    readonly modelId: string,
+    private runClaude: RunClaude,
+  ) {}
+
+  async doStream(options: LanguageModelV4CallOptions) {
+    const { system, content } = toClaudeInput(options.prompt)
+    const parts = toStreamParts(this.runClaude({ system, content, abortSignal: options.abortSignal }))
+    const stream = new ReadableStream<LanguageModelV4StreamPart>({
+      async pull(controller) {
+        try {
+          const next = await parts.next()
+          if (next.done) controller.close()
+          else controller.enqueue(next.value)
+        } catch (error) {
+          controller.enqueue({ type: 'error', error })
+          controller.close()
+        }
+      },
+      async cancel() {
+        await parts.return(undefined)
+      },
+    })
+    return { stream }
+  }
+
+  async doGenerate(options: LanguageModelV4CallOptions) {
+    const { stream } = await this.doStream(options)
+    let reply = ''
+    let usage: LanguageModelV4Usage | undefined
+    let finishReason: LanguageModelV4FinishReason = { unified: 'other', raw: undefined }
+    for await (const part of stream) {
+      if (part.type === 'text-delta') reply += part.delta
+      else if (part.type === 'error') throw part.error
+      else if (part.type === 'finish') ({ usage, finishReason } = part)
+    }
+    const content: LanguageModelV4Content[] = [{ type: 'text', text: reply }]
+    return { content, finishReason, usage: usage ?? usageOf({}), warnings: [] }
+  }
+}

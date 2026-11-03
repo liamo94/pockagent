@@ -1,0 +1,69 @@
+import { memo, useState, type ComponentProps, type ReactNode } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import rehypeHighlight from 'rehype-highlight'
+import { CheckIcon, CopyIcon } from 'lucide-react'
+
+/** Pulls plain text back out of highlighted code, for the copy button. */
+function textOf(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (node && typeof node === 'object' && 'props' in node) {
+    return textOf((node.props as { children?: ReactNode }).children)
+  }
+  return ''
+}
+
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+      onClick={() => {
+        void navigator.clipboard.writeText(text)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1200)
+      }}
+    >
+      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+      {copied ? 'Copied' : label}
+    </button>
+  )
+}
+
+function CodeBlock({ children }: ComponentProps<'pre'>) {
+  const code = children as { props?: { className?: string; children?: ReactNode } } | undefined
+  const language = /language-([\w-]+)/.exec(code?.props?.className ?? '')?.[1]
+  return (
+    <div className="overflow-hidden rounded-lg border bg-code-bg">
+      <div className="flex items-center justify-between border-b px-3 py-1">
+        <span className="text-xs text-muted-foreground">{language ?? 'code'}</span>
+        <CopyButton text={textOf(code?.props?.children).replace(/\n$/, '')} />
+      </div>
+      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">{children}</pre>
+    </div>
+  )
+}
+
+/** Reply text: GitHub-flavoured Markdown with highlighted code. Links open in your browser. */
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  return (
+    <div className="markdown selectable">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+        components={{
+          pre: CodeBlock,
+          a: ({ href, children }) => (
+            <a href={href} target="_blank" rel="noreferrer">
+              {children}
+            </a>
+          ),
+        }}
+      >
+        {text}
+      </ReactMarkdown>
+    </div>
+  )
+})

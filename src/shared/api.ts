@@ -1,0 +1,83 @@
+import type {
+  AppEvent,
+  AttachmentInput,
+  Chat,
+  KeyProviderId,
+  Message,
+  ModelRef,
+  ProviderId,
+  ProviderInfo,
+  SearchResult,
+  Settings,
+} from './types'
+
+/**
+ * Everything the UI can ask of the main process. The preload script exposes this as
+ * `window.pockagent`; `src/main/ipc.ts` implements it. Keys never cross this boundary.
+ */
+export interface PockagentApi {
+  chats: {
+    list(): Promise<Chat[]>
+    create(model?: ModelRef): Promise<Chat>
+    rename(chatId: string, title: string): Promise<void>
+    setModel(chatId: string, model: ModelRef): Promise<void>
+    delete(chatId: string): Promise<void>
+    search(query: string): Promise<SearchResult[]>
+    /** Tells main which chat is on screen, so it can clear unread and error dots. */
+    viewing(chatId: string | null): void
+  }
+  messages: {
+    list(chatId: string): Promise<Message[]>
+    send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
+    stop(chatId: string): Promise<void>
+    regenerate(chatId: string): Promise<void>
+    editLast(chatId: string, text: string): Promise<void>
+  }
+  providers: {
+    list(): Promise<ProviderInfo[]>
+    /** Tests the key with a small request, then saves it. Resolves to an error message or null. */
+    addKey(providerId: KeyProviderId, key: string): Promise<string | null>
+    /** Finds Claude Code on this Mac and checks you're signed in. Resolves to an error message or null. */
+    connectClaudeCode(): Promise<string | null>
+    /** Removes a key, or disconnects Claude Code. */
+    disconnect(providerId: ProviderId): Promise<void>
+    refreshModels(): Promise<void>
+    /** The model new chats start with, or null when nothing is connected. */
+    defaultModel(): Promise<ModelRef | null>
+  }
+  settings: {
+    get(): Promise<Settings>
+    update(patch: Partial<Settings>): Promise<Settings>
+  }
+  clipboard: {
+    /** Reads the clipboard as an attachment, or null when it's empty. */
+    take(): Promise<AttachmentInput | null>
+    dismiss(): void
+  }
+  window: {
+    hide(): void
+    toggleExpanded(): void
+    togglePinned(): void
+    /** Puts the text on the clipboard, hides the window and pastes into the previous app. */
+    pasteBack(text: string): Promise<void>
+  }
+  onEvent(listener: (event: AppEvent) => void): () => void
+}
+
+export type ApiGroups = Omit<PockagentApi, 'onEvent'>
+
+/** Every method name, so the preload script can build the bridge without a hand-kept copy. */
+export const API_METHODS = {
+  chats: ['list', 'create', 'rename', 'setModel', 'delete', 'search', 'viewing'],
+  messages: ['list', 'send', 'stop', 'regenerate', 'editLast'],
+  providers: ['list', 'addKey', 'connectClaudeCode', 'disconnect', 'refreshModels', 'defaultModel'],
+  settings: ['get', 'update'],
+  clipboard: ['take', 'dismiss'],
+  window: ['hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
+} as const satisfies { [G in keyof ApiGroups]: ReadonlyArray<keyof ApiGroups[G]> }
+
+/** IPC channel names, shared so the two sides can't drift apart. */
+export const IPC = {
+  invoke: 'pockagent:invoke',
+  event: 'pockagent:event',
+} as const

@@ -1,0 +1,82 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { useShortcuts } from '@/hooks/useShortcuts'
+import { hasAnyProvider, useCurrentMessages, useStore } from '@/lib/store'
+import { CommandPalette } from './components/CommandPalette'
+import { Composer } from './components/Composer'
+import { Header } from './components/Header'
+import { MessageList } from './components/MessageList'
+import { SettingsView } from './components/SettingsView'
+import { Sidebar } from './components/Sidebar'
+import { Welcome } from './components/Welcome'
+
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+/** Follows the OS, or the appearance picked in Settings (main sets nativeTheme to match). */
+function useDarkMode(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      darkQuery.addEventListener('change', onChange)
+      return () => darkQuery.removeEventListener('change', onChange)
+    },
+    () => darkQuery.matches,
+  )
+}
+
+function EmptyChat() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground">
+      <p className="font-medium text-foreground">What can I help with?</p>
+      <p className="text-xs">Paste or drop images and text files. ⌘K finds old chats.</p>
+    </div>
+  )
+}
+
+function ChatView() {
+  const messages = useCurrentMessages()
+  const chatId = useStore((s) => s.currentChatId)
+  const busy = useStore((s) => (s.currentChatId ? s.statuses[s.currentChatId] === 'streaming' : false))
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      {messages.length === 0 ? <EmptyChat /> : <MessageList messages={messages} />}
+      <Composer busy={busy} chatId={chatId} />
+    </div>
+  )
+}
+
+export function App() {
+  const ready = useStore((s) => s.ready)
+  const view = useStore((s) => s.view)
+  const expanded = useStore((s) => s.expanded)
+  const theme = useStore((s) => s.settings?.theme ?? 'mangle')
+  const providers = useStore((s) => s.providers)
+  const dark = useDarkMode()
+  useShortcuts()
+
+  useEffect(() => {
+    void useStore.getState().init()
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.documentElement.classList.toggle('dark', dark)
+  }, [theme, dark])
+
+  if (!ready) return null
+  const hasKey = hasAnyProvider(providers)
+
+  return (
+    <TooltipProvider delayDuration={500}>
+      <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background">
+        <Header />
+        <div className="flex min-h-0 flex-1">
+          {expanded && hasKey && view === 'chat' && <Sidebar />}
+          {view === 'settings' ? <SettingsView /> : hasKey ? <ChatView /> : <Welcome />}
+        </div>
+      </div>
+      <CommandPalette />
+      <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
+    </TooltipProvider>
+  )
+}

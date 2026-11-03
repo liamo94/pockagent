@@ -1,0 +1,230 @@
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { ArrowUpIcon, ClipboardIcon, FileTextIcon, PaperclipIcon, PlusIcon, SquareIcon, XIcon } from 'lucide-react'
+import { toast } from 'sonner'
+import type { AttachmentInput } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import { api } from '@/lib/api'
+import { fileToAttachment } from '@/lib/attachments'
+import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+
+interface Pending {
+  key: number
+  input: AttachmentInput
+  /** Object URL for image thumbnails. */
+  url?: string
+}
+
+let nextKey = 0
+
+export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
+  const [text, setText] = useState('')
+  const [pending, setPending] = useState<Pending[]>([])
+  const [dragging, setDragging] = useState(false)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const focusRequest = useStore((s) => s.focusRequest)
+  const clipboardOffer = useStore((s) => s.clipboardOffer)
+  const send = useStore((s) => s.send)
+
+  useEffect(() => input.current?.focus(), [focusRequest])
+
+  // Grow with the text, up to a limit.
+  useEffect(() => {
+    const el = input.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`
+  }, [text])
+
+  const add = (attachment: AttachmentInput): void => {
+    const url =
+      attachment.kind === 'image'
+        ? URL.createObjectURL(new Blob([attachment.data as BlobPart], { type: attachment.mediaType }))
+        : undefined
+    setPending((list) => [...list, { key: nextKey++, input: attachment, url }])
+  }
+
+  const remove = (key: number): void =>
+    setPending((list) => {
+      const item = list.find((p) => p.key === key)
+      if (item?.url) URL.revokeObjectURL(item.url)
+      return list.filter((p) => p.key !== key)
+    })
+
+  const addFiles = async (files: Iterable<File>): Promise<void> => {
+    for (const file of files) {
+      try {
+        add(await fileToAttachment(file))
+      } catch (error) {
+        toast.error((error as Error).message)
+      }
+    }
+  }
+
+  const takeClipboard = async (): Promise<void> => {
+    const attachment = await api.clipboard.take()
+    useStore.setState({ clipboardOffer: null })
+    if (attachment) add(attachment)
+    input.current?.focus()
+  }
+
+  const submit = (): void => {
+    if (busy || (!text.trim() && pending.length === 0)) return
+    const attachments = pending.map((p) => p.input)
+    pending.forEach((p) => p.url && URL.revokeObjectURL(p.url))
+    setText('')
+    setPending([])
+    useStore.setState({ clipboardOffer: null })
+    send(text.trim(), attachments).catch((error: Error) => {
+      toast.error(error.message)
+      // Put back what you wrote so nothing is lost (unless you've started typing again).
+      setText((current) => current || text)
+      attachments.forEach(add)
+    })
+  }
+
+  const onPaste = (e: ClipboardEvent): void => {
+    const files = [...e.clipboardData.files]
+    if (files.length > 0) {
+      e.preventDefault()
+      void addFiles(files)
+    }
+  }
+
+  const onDrop = (e: DragEvent): void => {
+    e.preventDefault()
+    setDragging(false)
+    void addFiles(e.dataTransfer.files)
+  }
+
+  return (
+    <div
+      className="relative px-3 pb-3"
+      onDragOver={(e) => {
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+    >
+      {clipboardOffer && (
+        <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void takeClipboard()}
+            className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+          >
+            <ClipboardIcon className="size-3.5 shrink-0 text-teal" />
+            <span className="truncate text-muted-foreground">
+              {clipboardOffer.kind === 'image' ? `Clipboard image ${clipboardOffer.preview}` : clipboardOffer.preview}
+            </span>
+            <PlusIcon className="size-3.5 shrink-0" />
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss clipboard"
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+            onClick={() => {
+              api.clipboard.dismiss()
+              useStore.setState({ clipboardOffer: null })
+            }}
+          >
+            <XIcon className="size-3" />
+          </button>
+        </div>
+      )}
+
+      <div
+        className={cn(
+          'mx-auto max-w-3xl rounded-2xl border bg-card shadow-sm transition-colors focus-within:border-teal/60',
+          dragging && 'border-teal bg-accent',
+        )}
+      >
+        {pending.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-2.5 pt-2.5">
+            {pending.map((p) => (
+              <div key={p.key} className="group relative">
+                {p.url ? (
+                  <img src={p.url} alt={p.input.name} className="size-14 rounded-lg border object-cover" />
+                ) : (
+                  <div className="flex h-14 max-w-40 items-center gap-1.5 rounded-lg border bg-muted px-2 text-xs">
+                    <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{p.input.name}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Remove ${p.input.name}`}
+                  onClick={() => remove(p.key)}
+                  className="absolute -top-1.5 -right-1.5 hidden rounded-full border bg-popover p-0.5 group-hover:block"
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <textarea
+          ref={input}
+          rows={1}
+          value={text}
+          placeholder={dragging ? 'Drop to attach' : 'Ask anything…'}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={onPaste}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              submit()
+            }
+          }}
+          className="block max-h-[200px] w-full resize-none bg-transparent px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
+        />
+
+        <div className="flex items-center justify-between px-2 pb-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 text-muted-foreground"
+            aria-label="Attach files"
+            onClick={() => fileInput.current?.click()}
+          >
+            <PaperclipIcon className="size-4" />
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              void addFiles(e.target.files ?? [])
+              e.target.value = ''
+            }}
+          />
+          {busy ? (
+            <Button
+              size="icon"
+              variant="secondary"
+              className="size-7 rounded-full"
+              aria-label="Stop (⌘.)"
+              onClick={() => chatId && void api.messages.stop(chatId)}
+            >
+              <SquareIcon className="size-3 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              size="icon"
+              className="size-7 rounded-full"
+              aria-label="Send"
+              disabled={!text.trim() && pending.length === 0}
+              onClick={submit}
+            >
+              <ArrowUpIcon className="size-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

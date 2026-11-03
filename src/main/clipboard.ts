@@ -1,0 +1,59 @@
+import { createHash } from 'node:crypto'
+import { clipboard, nativeImage } from 'electron'
+import type { AttachmentInput, ClipboardOffer } from '@shared/types'
+
+/**
+ * Offers what's on the clipboard as an attachment when the window opens. Once you attach or
+ * dismiss something (or it's a reply we just pasted back), it isn't offered again.
+ */
+export class ClipboardOffers {
+  private handled: string | null = null
+
+  async offer(): Promise<ClipboardOffer | null> {
+    const current = await read()
+    if (!current || current.signature === this.handled) return null
+    return current.offer
+  }
+
+  async take(): Promise<AttachmentInput | null> {
+    const current = await read()
+    if (!current) return null
+    this.handled = current.signature
+    return current.attachment
+  }
+
+  async dismiss(): Promise<void> {
+    this.handled = (await read())?.signature ?? null
+  }
+
+  /** Puts text on the clipboard without offering it back to you. */
+  async writeText(text: string): Promise<void> {
+    await clipboard.writeText(text)
+    this.handled = signature(text)
+  }
+}
+
+const signature = (value: string | Buffer): string => createHash('sha1').update(value).digest('hex')
+
+async function read(): Promise<{ signature: string; offer: ClipboardOffer; attachment: AttachmentInput } | null> {
+  const [item] = await clipboard.read()
+  if (!item) return null
+  if (item.types.includes('image/png')) {
+    const png = Buffer.from(await (await item.getType('image/png')).arrayBuffer())
+    const { width, height } = nativeImage.createFromBuffer(png).getSize()
+    return {
+      signature: signature(png),
+      offer: { kind: 'image', preview: `${width}×${height}` },
+      attachment: { kind: 'image', name: 'Clipboard image.png', mediaType: 'image/png', data: new Uint8Array(png) },
+    }
+  }
+  if (!item.types.includes('text/plain')) return null
+  const text = await (await item.getType('text/plain')).text()
+  if (!text.trim()) return null
+  const preview = text.trim().replace(/\s+/g, ' ')
+  return {
+    signature: signature(text),
+    offer: { kind: 'text', preview: preview.length > 60 ? `${preview.slice(0, 59)}…` : preview },
+    attachment: { kind: 'text', name: 'Clipboard.txt', mediaType: 'text/plain', data: new TextEncoder().encode(text) },
+  }
+}

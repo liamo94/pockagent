@@ -1,0 +1,123 @@
+# Decisions
+
+What we decided pockagent is, and why. Settled while planning v1 (November 2026). When a decision changes,
+update it here rather than adding a new entry below.
+
+## What it is
+
+A menu bar chat app for macOS, modeled on Mangle. You bring your own API key, open it with a hotkey, ask
+something, and paste the answer back where you were.
+
+- **Who it's for:** Liam first, then a public release. v1 has no signing, notarization or auto-update.
+- **Platforms:** macOS first. Cross-platform later, so OS-specific code lives in `src/main/platform/`.
+- **Name:** pockagent.
+
+## Providers and models
+
+- **API-key chat** with Anthropic and OpenAI, through the Vercel AI SDK.
+- **Claude Code (your Claude subscription):**
+  - pockagent runs the `claude` CLI you've installed and signed in to, through Anthropic's Claude Agent SDK.
+    It never sees or copies your Claude login, and usage counts against your plan instead of an API bill.
+  - It's plain chat: tools, MCP servers, skills and settings files are all off, and it runs in an empty
+    folder. It only connects when you press Connect, and it requires a Claude plan login (not an API key).
+  - API key variables are removed from its environment, so it can't bill an API account by surprise.
+  - Each run stands alone: earlier turns are sent in front of your latest message, so regenerate and edit
+    work as usual. Each reply has a short startup delay (about 1.5 seconds to the first words).
+  - We use your installed `claude`, not the copy bundled with the SDK (about 300 MB), which is left out of
+    the app.
+  - **For personal use.** Anthropic's Agent SDK docs say third-party apps shouldn't offer Claude.ai login
+    unless Anthropic has approved them. Check their terms, or ask, before a public release ships this.
+- **Later:** Codex (your ChatGPT subscription) the same way, and turning tools on for agent work.
+- **Provider and model pickers:** two dropdowns in the header, `Provider / Model`. Provider lists what
+  you've connected (plus "Add …" for the rest); Model lists only that provider's models.
+  - Switching provider picks the model you last used with it, then your default, then its best model. It
+    never switches you onto a Very expensive (Pro-tier) model; you have to pick those yourself.
+  - ⌘K has "Provider: …" and "Model: …" entries that open searchable lists. Backspace goes back.
+- **Model lists** come from each provider's API and are filtered down to chat models, newest first.
+  _(Default I chose; not discussed.)_
+- **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
+  full-size GPT model.
+- **Chat titles** are written automatically by a cheap model (Haiku, or a GPT mini/nano model).
+- **Rough cost labels in the model picker:** Cheap, Mid, Pricey or Very expensive, plus a line on what
+  each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
+  (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
+  Claude Code models show "Your plan" instead, with descriptions from Claude Code itself.
+- **No per-message token or cost counts** yet.
+
+## Keys and privacy
+
+- Keys are encrypted with Electron `safeStorage` (macOS Keychain).
+- All model calls run in the main process. The UI never sees a key.
+- First run shows an inline form to add a key, and the key is tested before it's saved.
+
+## Opening and the window
+
+- **Opening it:**
+  - **Hotkeys:** ⌃⌥Space shows or hides it and ⌃⌥N starts a new chat. Both can be changed in Settings.
+  - **Menu bar icon:** left-click opens the chat. Right-click shows a menu of active chats, Recent Chats ▸,
+    New Chat, Settings and Quit.
+  - **Launching it yourself** (Finder, Spotlight, the app icon) opens the window on top. Starting at login
+    stays quietly in the menu bar.
+- **Window behaviour (like Mangle):**
+  - It opens next to the cursor when you use the hotkey, and under the menu bar icon when you click it.
+  - Esc, or clicking into another app, hides it and hands focus back to the app you were in.
+  - It floats above other windows and takes the keyboard without making pockagent the active app, like
+    Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
+  - A pin button stops it hiding when you click elsewhere.
+- **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
+- **Settings** is a page inside the chat window, not a separate window.
+- **No Dock icon.** Launch at login is off by default.
+
+## Chatting
+
+- **Plain chat only for now.** Attachments are images and text files. More capabilities come later.
+- **System prompt:** one global prompt ("Custom instructions"). No per-chat prompts yet.
+- **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, and Retry on errors.
+- **No alternate reply branches.**
+- **Background replies:** a reply keeps streaming while the window is hidden.
+  - The menu bar icon shows the state: idle, streaming (animated), unread (teal dot) and error (red dot).
+  - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.
+
+## Clipboard
+
+- **Clipboard in:** a chip offers what's on your clipboard, and clicking it attaches it.
+- **Clipboard out:** ⌘⏎ pastes the last reply into the app you came from.
+  - This needs Accessibility permission, which it asks for the first time you use it.
+
+## Keyboard
+
+Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
+⌘W hide.
+
+## Storage
+
+- Chats are stored locally in SQLite with full-text search.
+- Everything goes through a `ChatStore` interface, so an account-backed store can replace it later.
+- Built for future sync:
+  - IDs are UUIDs.
+  - Every record has created, updated and deleted timestamps.
+  - Deletes are soft.
+
+## Look and feel
+
+- Mangle's teal (`#33C799`), in light and dark.
+- Themes are CSS-variable files, so more themes are easy to add later.
+
+## Tech
+
+- **App:** Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, pnpm.
+- **Libraries:** Vercel AI SDK, better-sqlite3, zustand.
+- **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
+- **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
+  ourselves when that's simpler.
+
+## Not yet
+
+- Agents and tools (Claude Code with tools on, and Codex).
+- Tools.
+- Windows and Linux.
+- Signing and notarization, and auto-update.
+- Accounts and sync.
+- Per-chat system prompts.
+- Alternate reply branches.
+- Per-message token and cost counts.

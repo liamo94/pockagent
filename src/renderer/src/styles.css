@@ -1,0 +1,181 @@
+@import 'tailwindcss';
+@import './themes/mangle.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Map the theme's variables onto Tailwind colour names (bg-primary, text-muted-foreground…). */
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-teal: var(--teal);
+  --color-teal-text: var(--teal-text);
+  --color-user-bubble: var(--user-bubble);
+  --color-sidebar: var(--sidebar);
+  --color-code-bg: var(--code-bg);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    background: transparent;
+  }
+  body {
+    @apply font-sans text-sm text-foreground antialiased;
+    user-select: none;
+    cursor: default;
+  }
+  /* Message text and inputs stay selectable. */
+  .selectable,
+  input,
+  textarea {
+    user-select: text;
+    cursor: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+}
+
+/* The top bar drags the frameless window; its buttons don't. */
+.drag-region {
+  app-region: drag;
+}
+.drag-region button,
+.drag-region input,
+.drag-region [role='button'] {
+  app-region: no-drag;
+}
+
+/* Markdown in replies. */
+.markdown {
+  @apply leading-relaxed;
+  & > * + * {
+    margin-top: 0.75em;
+  }
+  & h1,
+  & h2,
+  & h3 {
+    @apply font-semibold;
+    margin-top: 1.1em;
+  }
+  & h1 {
+    @apply text-lg;
+  }
+  & h2 {
+    @apply text-base;
+  }
+  & ul {
+    @apply list-disc pl-5;
+  }
+  & ol {
+    @apply list-decimal pl-5;
+  }
+  & li + li {
+    margin-top: 0.25em;
+  }
+  & a {
+    @apply text-teal-text underline underline-offset-2;
+  }
+  & blockquote {
+    @apply border-l-2 pl-3 text-muted-foreground;
+  }
+  & table {
+    @apply w-full border-collapse text-xs;
+  }
+  & th,
+  & td {
+    @apply border px-2 py-1 text-left;
+  }
+  & :not(pre) > code {
+    @apply rounded bg-code-bg px-1 py-0.5 font-mono text-[0.85em];
+  }
+  & hr {
+    @apply border-border;
+  }
+}
+
+/* highlight.js token colours come from the theme. */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-built_in {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-symbol {
+  color: var(--code-number);
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: var(--code-function);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-class {
+  color: var(--code-type);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-property,
+.hljs-deletion {
+  color: var(--code-attr);
+}
+
+@keyframes typing {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.typing-dot {
+  animation: typing 1.2s infinite;
+}

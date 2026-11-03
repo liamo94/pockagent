@@ -1,0 +1,199 @@
+import { useState, type ReactNode } from 'react'
+import { ArrowLeftIcon } from 'lucide-react'
+import type { Appearance, KeyProviderInfo, Settings } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { api } from '@/lib/api'
+import { modelName, sameModel } from '@/lib/format'
+import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import { AddKeyForm } from './AddKeyForm'
+import { ConnectClaudeCode } from './ConnectClaudeCode'
+import { ModelRow } from './ModelPicker'
+import { ShortcutRecorder } from './ShortcutRecorder'
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
+      <div className="flex flex-col divide-y rounded-xl border bg-card">{children}</div>
+    </section>
+  )
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+      <div className="min-w-0">
+        <div>{label}</div>
+        {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  )
+}
+
+function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string) => void }) {
+  const [draft, setDraft] = useState(value)
+  return (
+    <div className="px-3.5 py-2.5">
+      <div className="mb-1.5">Custom instructions</div>
+      <Textarea
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => draft !== value && onSave(draft)}
+        placeholder="e.g. Be concise. I write TypeScript and use macOS."
+        className="min-h-20 text-sm"
+      />
+      <p className="mt-1.5 text-xs text-muted-foreground">Sent with every chat.</p>
+    </div>
+  )
+}
+
+export function SettingsView() {
+  const settings = useStore((s) => s.settings)
+  const providers = useStore((s) => s.providers)
+  const defaultModel = useStore((s) => s.defaultModel)
+  const [adding, setAdding] = useState(false)
+  if (!settings) return null
+
+  const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
+  const withKeys = providers.filter((p) => p.connected)
+  const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.kind === 'api-key' && !p.connected)
+  const claudeCode = providers.find((p) => p.id === 'claude-code')
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
+        <button
+          type="button"
+          onClick={() => useStore.setState({ view: 'chat' })}
+          className="flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-3.5" /> Back to chat
+        </button>
+
+        <Section title="Providers">
+          {withKeys.map((p) => (
+            <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-destructive"
+                onClick={() => void api.providers.disconnect(p.id)}
+              >
+                {p.kind === 'api-key' ? 'Remove' : 'Disconnect'}
+              </Button>
+            </Row>
+          ))}
+          {claudeCode && !claudeCode.connected && (
+            <div className="px-3.5 py-3">
+              <p className="mb-1 font-medium">Claude Code</p>
+              <ConnectClaudeCode />
+            </div>
+          )}
+          {withoutKeys.length > 0 &&
+            (adding || withKeys.length === 0 ? (
+              <div className="px-3.5 py-3">
+                <AddKeyForm providers={withoutKeys} onAdded={() => setAdding(false)} />
+              </div>
+            ) : (
+              <Row label="Add another key" hint={`Unlocks ${withoutKeys.map((p) => p.name).join(' and ')} models`}>
+                <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                  Add key
+                </Button>
+              </Row>
+            ))}
+        </Section>
+
+        <Section title="Chat">
+          <Row label="Default model" hint="New chats start with this">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" disabled={withKeys.length === 0}>
+                  {modelName(
+                    withKeys.flatMap((p) => p.models),
+                    defaultModel,
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">
+                {withKeys.map((p) => (
+                  <div key={p.id}>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">{p.name}</DropdownMenuLabel>
+                    {p.models.map((m) => (
+                      <DropdownMenuItem
+                        key={m.modelId}
+                        onSelect={() => update({ defaultModel: { providerId: m.providerId, modelId: m.modelId } })}
+                      >
+                        <ModelRow model={m} selected={sameModel(m, defaultModel)} />
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
+          {/* Keyed so it resets if the saved prompt changes elsewhere. */}
+          <SystemPrompt
+            key={settings.systemPrompt}
+            value={settings.systemPrompt}
+            onSave={(systemPrompt) => update({ systemPrompt })}
+          />
+        </Section>
+
+        <Section title="Shortcuts">
+          <Row label="Show or hide pockagent">
+            <ShortcutRecorder
+              value={settings.shortcuts.toggle}
+              onChange={(toggle) => update({ shortcuts: { ...settings.shortcuts, toggle } })}
+            />
+          </Row>
+          <Row label="New chat">
+            <ShortcutRecorder
+              value={settings.shortcuts.newChat}
+              onChange={(newChat) => update({ shortcuts: { ...settings.shortcuts, newChat } })}
+            />
+          </Row>
+        </Section>
+
+        <Section title="Appearance">
+          <Row label="Appearance">
+            <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+              {(['system', 'light', 'dark'] as Appearance[]).map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => update({ appearance: a })}
+                  className={cn(
+                    'rounded-md px-2.5 py-0.5 text-xs capitalize text-muted-foreground',
+                    settings.appearance === a && 'bg-card text-foreground shadow-sm',
+                  )}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+          </Row>
+        </Section>
+
+        <Section title="General">
+          <Row label="Notifications" hint="When a reply finishes while pockagent is hidden">
+            <Switch checked={settings.notifications} onCheckedChange={(notifications) => update({ notifications })} />
+          </Row>
+          <Row label="Launch at login" hint="Only applies to the installed app">
+            <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
+          </Row>
+        </Section>
+      </div>
+    </div>
+  )
+}

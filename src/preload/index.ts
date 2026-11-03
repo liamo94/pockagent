@@ -1,0 +1,24 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { API_METHODS, IPC, type PockagentApi } from '@shared/api'
+import type { AppEvent } from '@shared/types'
+
+// Builds `window.pockagent` from the method list: every call becomes one IPC invoke.
+const api: Record<string, unknown> = Object.fromEntries(
+  Object.entries(API_METHODS).map(([group, methods]) => [
+    group,
+    Object.fromEntries(
+      methods.map((method) => [
+        method,
+        (...args: unknown[]) => ipcRenderer.invoke(IPC.invoke, `${group}.${method}`, args),
+      ]),
+    ),
+  ]),
+)
+
+api.onEvent = ((listener) => {
+  const handler = (_: unknown, event: AppEvent): void => listener(event)
+  ipcRenderer.on(IPC.event, handler)
+  return () => ipcRenderer.off(IPC.event, handler)
+}) satisfies PockagentApi['onEvent']
+
+contextBridge.exposeInMainWorld('pockagent', api)

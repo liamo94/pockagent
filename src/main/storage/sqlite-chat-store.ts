@@ -1,0 +1,352 @@
+import { randomUUID } from 'node:crypto'
+import Database from 'better-sqlite3'
+import type { AttachmentMeta, Chat, Message, ModelRef, SearchResult } from '@shared/types'
+import type { ChatPatch, ChatStore, MessagePatch, NewMessage } from './chat-store'
+
+/** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
+const MIGRATIONS = [
+  `
+  CREATE TABLE chats (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    title_source TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE TABLE messages (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL REFERENCES chats(id),
+    position INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    provider_id TEXT,
+    model_id TEXT,
+    status TEXT NOT NULL,
+    error TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX messages_by_chat ON messages(chat_id, position);
+  CREATE TABLE attachments (
+    id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL REFERENCES messages(id),
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    media_type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX attachments_by_message ON attachments(message_id);
+
+  -- Full-text search over message text, kept in step by triggers.
+  CREATE VIRTUAL TABLE messages_fts USING fts5(content, content='messages', content_rowid='rowid');
+  CREATE TRIGGER messages_ai AFTER INSERT ON messages BEGIN
+    INSERT INTO messages_fts(rowid, content) VALUES (new.rowid, new.content);
+  END;
+  CREATE TRIGGER messages_ad AFTER DELETE ON messages BEGIN
+    INSERT INTO messages_fts(messages_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
+  END;
+  CREATE TRIGGER messages_au AFTER UPDATE OF content ON messages BEGIN
+    INSERT INTO messages_fts(messages_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
+    INSERT INTO messages_fts(rowid, content) VALUES (new.rowid, new.content);
+  END;
+  `,
+]
+
+interface ChatRow {
+  id: string
+  title: string
+  title_source: Chat['titleSource']
+  provider_id: ModelRef['providerId']
+  model_id: string
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+interface MessageRow {
+  id: string
+  chat_id: string
+  role: Message['role']
+  content: string
+  provider_id: ModelRef['providerId'] | null
+  model_id: string | null
+  status: Message['status']
+  error: string | null
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+interface AttachmentRow {
+  id: string
+  message_id: string
+  kind: AttachmentMeta['kind']
+  name: string
+  media_type: string
+  size: number
+}
+
+const toChat = (row: ChatRow): Chat => ({
+  id: row.id,
+  title: row.title,
+  titleSource: row.title_source,
+  model: { providerId: row.provider_id, modelId: row.model_id },
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
+
+const toAttachment = (row: AttachmentRow): AttachmentMeta => ({
+  id: row.id,
+  kind: row.kind,
+  name: row.name,
+  mediaType: row.media_type,
+  size: row.size,
+})
+
+const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
+  id: row.id,
+  chatId: row.chat_id,
+  role: row.role,
+  content: row.content,
+  model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
+  status: row.status,
+  error: row.error,
+  attachments,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
+
+/** Turns what you typed into an FTS5 prefix query: `foo ba` → `"foo"* "ba"*`. */
+export function toFtsQuery(input: string): string | null {
+  const words = input.match(/[\p{L}\p{N}_]+/gu)
+  if (!words) return null
+  return words.map((word) => `"${word}"*`).join(' ')
+}
+
+export class SqliteChatStore implements ChatStore {
+  private db: Database.Database
+
+  /** `path` is a file, or ':memory:' for tests. */
+  constructor(
+    path: string,
+    private now: () => number = Date.now,
+  ) {
+    this.db = new Database(path)
+    this.db.pragma('journal_mode = WAL')
+    this.db.pragma('foreign_keys = ON')
+    this.migrate()
+  }
+
+  private migrate(): void {
+    const version = this.db.pragma('user_version', { simple: true }) as number
+    for (let i = version; i < MIGRATIONS.length; i++) {
+      this.db.transaction(() => {
+        this.db.exec(MIGRATIONS[i]!)
+        this.db.pragma(`user_version = ${i + 1}`)
+      })()
+    }
+  }
+
+  async listChats(): Promise<Chat[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM chats WHERE deleted_at IS NULL ORDER BY updated_at DESC')
+      .all() as ChatRow[]
+    return rows.map(toChat)
+  }
+
+  async getChat(id: string): Promise<Chat | null> {
+    const row = this.db.prepare('SELECT * FROM chats WHERE id = ? AND deleted_at IS NULL').get(id) as
+      ChatRow | undefined
+    return row ? toChat(row) : null
+  }
+
+  async createChat(model: ModelRef): Promise<Chat> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare(
+        `INSERT INTO chats (id, title, title_source, provider_id, model_id, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?)`,
+      )
+      .run(id, model.providerId, model.modelId, now, now)
+    return (await this.getChat(id))!
+  }
+
+  async updateChat(id: string, patch: ChatPatch): Promise<Chat> {
+    const current = await this.getChat(id)
+    if (!current) throw new Error(`No chat ${id}`)
+    const next = { ...current, ...patch, model: patch.model ?? current.model }
+    this.db
+      .prepare(
+        `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(next.title, next.titleSource, next.model.providerId, next.model.modelId, this.now(), id)
+    return (await this.getChat(id))!
+  }
+
+  async deleteChat(id: string): Promise<void> {
+    const now = this.now()
+    this.db.transaction(() => {
+      this.db.prepare('UPDATE chats SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+      this.db
+        .prepare('UPDATE messages SET deleted_at = ?, updated_at = ? WHERE chat_id = ? AND deleted_at IS NULL')
+        .run(now, now, id)
+    })()
+  }
+
+  async listMessages(chatId: string): Promise<Message[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chatId) as MessageRow[]
+    const attachments = this.db
+      .prepare(
+        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size FROM attachments a
+         JOIN messages m ON m.id = a.message_id
+         WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at`,
+      )
+      .all(chatId) as AttachmentRow[]
+    return rows.map((row) => toMessage(row, attachments.filter((a) => a.message_id === row.id).map(toAttachment)))
+  }
+
+  private getMessage(id: string): Message {
+    const row = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as MessageRow | undefined
+    if (!row) throw new Error(`No message ${id}`)
+    const attachments = this.db
+      .prepare(
+        'SELECT id, message_id, kind, name, media_type, size FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at',
+      )
+      .all(id) as AttachmentRow[]
+    return toMessage(row, attachments.map(toAttachment))
+  }
+
+  async addMessage(input: NewMessage): Promise<Message> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db.transaction(() => {
+      const { next } = this.db
+        .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM messages WHERE chat_id = ?')
+        .get(input.chatId) as { next: number }
+      this.db
+        .prepare(
+          `INSERT INTO messages (id, chat_id, position, role, content, provider_id, model_id, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          input.chatId,
+          next,
+          input.role,
+          input.content,
+          input.model?.providerId ?? null,
+          input.model?.modelId ?? null,
+          input.status ?? 'complete',
+          now,
+          now,
+        )
+      const insertAttachment = this.db.prepare(
+        `INSERT INTO attachments (id, message_id, kind, name, media_type, size, data, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      for (const a of input.attachments ?? []) {
+        insertAttachment.run(
+          randomUUID(),
+          id,
+          a.kind,
+          a.name,
+          a.mediaType,
+          a.data.byteLength,
+          Buffer.from(a.data),
+          now,
+          now,
+        )
+      }
+      this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
+    })()
+    return this.getMessage(id)
+  }
+
+  async updateMessage(id: string, patch: MessagePatch): Promise<Message> {
+    const current = this.getMessage(id)
+    this.db
+      .prepare('UPDATE messages SET content = ?, status = ?, error = ?, updated_at = ? WHERE id = ?')
+      .run(
+        patch.content ?? current.content,
+        patch.status ?? current.status,
+        patch.error === undefined ? current.error : patch.error,
+        this.now(),
+        id,
+      )
+    return this.getMessage(id)
+  }
+
+  async deleteMessagesFrom(chatId: string, messageId: string): Promise<void> {
+    const now = this.now()
+    this.db
+      .prepare(
+        `UPDATE messages SET deleted_at = ?, updated_at = ?
+         WHERE chat_id = ? AND deleted_at IS NULL
+           AND position >= (SELECT position FROM messages WHERE id = ?)`,
+      )
+      .run(now, now, chatId, messageId)
+  }
+
+  async getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null> {
+    const row = this.db
+      .prepare('SELECT media_type, data FROM attachments WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as { media_type: string; data: Buffer } | undefined
+    return row ? { mediaType: row.media_type, data: new Uint8Array(row.data) } : null
+  }
+
+  async search(query: string): Promise<SearchResult[]> {
+    const fts = toFtsQuery(query)
+    if (!fts) return []
+    const titleMatches = this.db
+      .prepare(
+        `SELECT id, title, updated_at FROM chats
+         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\' ORDER BY updated_at DESC LIMIT 20`,
+      )
+      .all(`%${query.trim().replace(/[\\%_]/g, '\\$&')}%`) as { id: string; title: string; updated_at: number }[]
+    const messageMatches = this.db
+      .prepare(
+        `SELECT c.id, c.title, c.updated_at,
+                snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+         FROM messages_fts
+         JOIN messages m ON m.rowid = messages_fts.rowid
+         JOIN chats c ON c.id = m.chat_id
+         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND c.deleted_at IS NULL
+         ORDER BY rank LIMIT 50`,
+      )
+      .all(fts) as { id: string; title: string; updated_at: number; snippet: string }[]
+
+    // One result per chat; a title match wins over a message match.
+    const results = new Map<string, SearchResult>()
+    for (const row of titleMatches) {
+      results.set(row.id, { chatId: row.id, title: row.title, snippet: null, updatedAt: row.updated_at })
+    }
+    for (const row of messageMatches) {
+      if (!results.has(row.id)) {
+        results.set(row.id, { chatId: row.id, title: row.title, snippet: row.snippet, updatedAt: row.updated_at })
+      }
+    }
+    return [...results.values()]
+  }
+
+  async recoverInterrupted(): Promise<void> {
+    this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
+  }
+
+  close(): void {
+    this.db.close()
+  }
+}

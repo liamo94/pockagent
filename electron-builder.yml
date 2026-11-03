@@ -1,0 +1,24 @@
+appId: co.liamo.pockagent
+productName: pockagent
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - package.json
+  # The Agent SDK ships its own copy of Claude Code (~300 MB). We run the one you've installed instead.
+  - '!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+extraResources:
+  - from: resources/tray
+    to: tray
+asarUnpack:
+  - '**/*.node'
+mac:
+  category: public.app-category.productivity
+  # Don't sign local builds (it would pick up any Developer ID in your Keychain and prompt for it).
+  identity: null
+  target: dmg
+  extendInfo:
+    # Menu bar only: no Dock icon, no app menu.
+    LSUIElement: true
+# Signing, notarization and auto-update come with the public release.

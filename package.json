@@ -1,0 +1,71 @@
+{
+  "name": "pockagent",
+  "version": "0.1.0",
+  "description": "A menu bar chat app for talking to AI models with your own keys.",
+  "main": "./out/main/index.js",
+  "author": "Liam",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "postinstall": "electron-builder install-app-deps",
+    "icons": "python3 scripts/make-icons.py",
+    "package": "electron-vite build && electron-builder --mac --dir"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.95",
+    "@ai-sdk/openai": "^4.0.107",
+    "@ai-sdk/provider": "^4.0.35",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.317",
+    "ai": "^7.0.161",
+    "better-sqlite3": "^13.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "electron": "^45.2.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "eslint": "^10.14.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "highlight.js": "^11.12.0",
+    "lucide-react": "^1.66.0",
+    "prettier": "^3.9.10",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0",
+    "zustand": "^5.0.16"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "better-sqlite3",
+      "esbuild",
+      "electron-winstaller"
+    ]
+  }
+}
