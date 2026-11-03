@@ -37,7 +37,7 @@ failures. You also get a notification when a reply finishes while the window is 
 
 ## v1 scope
 
-The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md).
+The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 In: API-key chat with Anthropic and OpenAI, Claude Code chat on your Claude plan, streaming Markdown replies, image and text attachments, the
 clipboard chip, paste-back, regenerate / edit last / stop, auto titles, full-text search, the Mangle theme in

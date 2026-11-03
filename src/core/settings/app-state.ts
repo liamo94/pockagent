@@ -1,0 +1,86 @@
+import { existsSync } from 'node:fs'
+import type { ModelInfo, ProviderId } from '@shared/types'
+import { readJson, writeJson } from '../lib/json-file'
+
+export type WindowMode = 'compact' | 'expanded'
+
+/**
+ * Things the app remembers for you, saved as state.json. Not preferences: nothing here is
+ * shown in Settings, and deleting the file only costs a refresh.
+ */
+interface State {
+  /** Last fetched model lists, so the picker works instantly and offline. */
+  models: Partial<Record<ProviderId, ModelInfo[]>>
+  windowSizes: Record<WindowMode, [number, number]>
+  /** How to reach providers that don't use an API key, e.g. where `claude` is installed. */
+  connections: Partial<Record<ProviderId, unknown>>
+}
+
+const DEFAULT_STATE: State = {
+  models: {},
+  windowSizes: { compact: [440, 580], expanded: [980, 700] },
+  connections: {},
+}
+
+export class AppState {
+  private state: State
+
+  constructor(private path: string | null) {
+    const saved = path ? readJson<Partial<State>>(path, {}) : {}
+    this.state = {
+      ...DEFAULT_STATE,
+      ...saved,
+      windowSizes: { ...DEFAULT_STATE.windowSizes, ...saved.windowSizes },
+    }
+  }
+
+  models(providerId: ProviderId): ModelInfo[] {
+    return this.state.models[providerId] ?? []
+  }
+
+  setModels(providerId: ProviderId, models: ModelInfo[] | null): void {
+    if (models) this.state.models[providerId] = models
+    else delete this.state.models[providerId]
+    this.save()
+  }
+
+  connection<T>(providerId: ProviderId): T | null {
+    return (this.state.connections[providerId] as T | undefined) ?? null
+  }
+
+  setConnection(providerId: ProviderId, connection: unknown): void {
+    if (connection) this.state.connections[providerId] = connection
+    else delete this.state.connections[providerId]
+    this.save()
+  }
+
+  windowSize(mode: WindowMode): [number, number] {
+    return this.state.windowSizes[mode]
+  }
+
+  setWindowSize(mode: WindowMode, size: [number, number]): void {
+    this.state.windowSizes[mode] = size
+    this.save()
+  }
+
+  private save(): void {
+    if (this.path) writeJson(this.path, this.state)
+  }
+}
+
+/**
+ * v1 kept settings and remembered state together in settings.json. Splits that file into
+ * settings.json and state.json, once. Safe to call every launch.
+ */
+export function splitLegacySettings(settingsPath: string, statePath: string): void {
+  if (existsSync(statePath)) return
+  const legacy = readJson<Record<string, unknown> | null>(settingsPath, null)
+  if (!legacy || typeof legacy.settings !== 'object') return
+  const state: Partial<State> = {
+    models: (legacy.models as State['models'] | undefined) ?? {},
+    windowSizes: legacy.windowSizes as State['windowSizes'] | undefined,
+    connections: legacy.claudeCode ? { 'claude-code': legacy.claudeCode } : {},
+  }
+  writeJson(statePath, state)
+  writeJson(settingsPath, legacy.settings)
+}

@@ -4,10 +4,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 const shared = { '@shared': resolve('src/shared') }
+const core = { '@core': resolve('src/core') }
 
 export default defineConfig({
   main: {
-    resolve: { alias: shared },
+    resolve: { alias: { ...shared, ...core } },
   },
   preload: {
     resolve: { alias: shared },

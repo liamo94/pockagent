@@ -1,17 +1,20 @@
-import { join } from 'node:path'
-import { app, safeStorage } from 'electron'
-import type { KeyProviderId } from '@shared/types'
-import { readJson, writeJson } from './json-file'
+import { safeStorage } from 'electron'
+import type { SecretStore } from '@core/ai/models/secret-store'
+import { readJson, writeJson } from '@core/lib/json-file'
+import type { ProviderId } from '@shared/types'
 
 /**
  * API keys, encrypted with Electron's safeStorage (the macOS Keychain). Only the main
  * process reads them; the UI only ever sees the last four characters.
  */
-export class KeyVault {
-  private path = join(app.getPath('userData'), 'keys.json')
-  private encrypted: Partial<Record<KeyProviderId, string>> = readJson(this.path, {})
+export class KeyVault implements SecretStore {
+  private encrypted: Partial<Record<ProviderId, string>>
 
-  get(providerId: KeyProviderId): string | null {
+  constructor(private path: string) {
+    this.encrypted = readJson(path, {})
+  }
+
+  get(providerId: ProviderId): string | null {
     const stored = this.encrypted[providerId]
     if (!stored) return null
     try {
@@ -22,7 +25,7 @@ export class KeyVault {
     }
   }
 
-  set(providerId: KeyProviderId, key: string): void {
+  set(providerId: ProviderId, key: string): void {
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error('Secure storage isn’t available, so the key can’t be saved safely.')
     }
@@ -30,12 +33,12 @@ export class KeyVault {
     writeJson(this.path, this.encrypted)
   }
 
-  remove(providerId: KeyProviderId): void {
+  remove(providerId: ProviderId): void {
     delete this.encrypted[providerId]
     writeJson(this.path, this.encrypted)
   }
 
-  hint(providerId: KeyProviderId): string | null {
+  hint(providerId: ProviderId): string | null {
     const key = this.get(providerId)
     return key ? key.slice(-4) : null
   }

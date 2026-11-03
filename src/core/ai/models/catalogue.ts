@@ -1,5 +1,5 @@
 import type { ModelPrice, ModelRef, ProviderId } from '@shared/types'
-import { readJson, writeJson } from '../json-file'
+import { readJson, writeJson } from '../../lib/json-file'
 
 /**
  * Rough prices and one-line descriptions from models.dev, a community-maintained catalogue.

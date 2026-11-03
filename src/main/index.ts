@@ -1,17 +1,18 @@
 import { join } from 'node:path'
 import { app, nativeTheme, Notification, protocol } from 'electron'
+import { ModelCatalogue } from '@core/ai/models/catalogue'
+import { ProviderRegistry } from '@core/ai/models/registry'
+import { ChatService } from '@core/chats/chat-service'
+import { AppState, splitLegacySettings } from '@core/settings/app-state'
+import { SettingsStore } from '@core/settings/settings-store'
+import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import type { ApiGroups } from '@shared/api'
 import type { AttachmentInput, Settings } from '@shared/types'
-import { ChatService } from './chat-service'
 import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { platform } from './platform'
-import { ModelCatalogue } from './providers/catalogue'
-import { ProviderRegistry } from './providers/registry'
-import { SettingsStore } from './settings'
-import { SqliteChatStore } from './storage/sqlite-chat-store'
 import { TrayIcon } from './tray'
 import { ChatWindow } from './window'
 
@@ -39,13 +40,16 @@ function checkAttachments(attachments: AttachmentInput[]): void {
 async function start(): Promise<void> {
   app.dock?.hide() // menu bar only, like Mangle
 
-  const settings = new SettingsStore()
-  const store = new SqliteChatStore(join(app.getPath('userData'), 'chats.sqlite'))
+  const dataDir = app.getPath('userData')
+  splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
+  const settings = new SettingsStore(join(dataDir, 'settings.json'))
+  const state = new AppState(join(dataDir, 'state.json'))
+  const store = new SqliteChatStore(join(dataDir, 'chats.sqlite'))
   await store.recoverInterrupted()
   const clipboardOffers = new ClipboardOffers()
   const notifications = new Set<Notification>() // held so they aren't garbage-collected
 
-  const window: ChatWindow = new ChatWindow(settings, {
+  const window: ChatWindow = new ChatWindow(state, {
     onShown: () => {
       chats.markSeen()
       void clipboardOffers.offer().then((clipboard) => window.send({ type: 'window-shown', clipboard }))
@@ -55,9 +59,10 @@ async function start(): Promise<void> {
   const emit = window.send.bind(window)
 
   const providers = new ProviderRegistry(
-    new KeyVault(),
+    new KeyVault(join(dataDir, 'keys.json')),
     settings,
-    new ModelCatalogue(join(app.getPath('userData'), 'models.json')),
+    state,
+    new ModelCatalogue(join(dataDir, 'models.json')),
     () => emit({ type: 'providers-changed' }),
   )
 
@@ -69,7 +74,7 @@ async function start(): Promise<void> {
       emit({ type: 'navigate', view: 'settings' })
     },
     recentChats: () => store.listChats(),
-    newChatShortcut: () => settings.settings.shortcuts.newChat,
+    newChatShortcut: () => settings.settings.shortcuts['new-chat'] ?? '',
   })
 
   const chats = new ChatService({
@@ -103,8 +108,8 @@ async function start(): Promise<void> {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     }
     const failed = registerHotkeys(next.shortcuts, {
-      toggle: () => window.toggle(),
-      newChat: () => openChat(null),
+      'toggle-window': () => window.toggle(),
+      'new-chat': () => openChat(null),
     })
     if (failed.length > 0) {
       emit({
@@ -164,7 +169,7 @@ async function start(): Promise<void> {
     settings: {
       get: async () => settings.settings,
       update: async (patch) => {
-        const next = settings.updateSettings(patch)
+        const next = settings.update(patch)
         applySettings(next)
         emit({ type: 'settings-changed', settings: next })
         return next

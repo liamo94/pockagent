@@ -1,4 +1,5 @@
 // Types shared by the main process and the UI.
+import type { Settings } from './settings'
 
 /** Providers you connect with an API key. */
 export type KeyProviderId = 'anthropic' | 'openai'
@@ -107,18 +108,7 @@ export interface SearchResult {
 
 export type ChatStatus = 'streaming' | 'unread' | 'error'
 
-export type Appearance = 'system' | 'light' | 'dark'
-
-export interface Settings {
-  defaultModel: ModelRef | null
-  systemPrompt: string
-  appearance: Appearance
-  theme: string
-  /** Electron accelerators, e.g. "Control+Alt+Space". */
-  shortcuts: { toggle: string; newChat: string }
-  notifications: boolean
-  launchAtLogin: boolean
-}
+export type { Appearance, Settings } from './settings'
 
 export interface ClipboardOffer {
   kind: 'text' | 'image'

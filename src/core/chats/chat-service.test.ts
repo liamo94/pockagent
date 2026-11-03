@@ -3,9 +3,9 @@ import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import type { AppEvent } from '@shared/types'
 import { ChatService } from './chat-service'
-import type { ProviderRegistry } from './providers/registry'
-import type { SettingsStore } from './settings'
-import { SqliteChatStore } from './storage/sqlite-chat-store'
+import type { ProviderRegistry } from '../ai/models/registry'
+import { SettingsStore } from '../settings/settings-store'
+import { SqliteChatStore } from '../storage/sqlite-chat-store'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
 const usage = {
@@ -54,10 +54,12 @@ function setup(chat: MockLanguageModelV4, options: { visible?: boolean } = {}) {
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
   } as unknown as ProviderRegistry
+  const settings = new SettingsStore(null)
+  settings.update({ systemPrompt: 'Be brief.' })
   const service = new ChatService({
     store,
     providers,
-    settings: { settings: { systemPrompt: 'Be brief.' } } as SettingsStore,
+    settings,
     emit: (event) => events.push(event),
     isWindowVisible: () => options.visible ?? false,
     onUnseenReply: unseen,

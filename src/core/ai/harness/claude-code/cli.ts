@@ -6,8 +6,14 @@ import { promisify } from 'node:util'
 import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModel } from 'ai'
 import type { ModelInfo } from '@shared/types'
-import type { ClaudeCodeConnection } from '../settings'
-import { ClaudeCodeModel, type RunClaude } from './claude-code-model'
+import { ClaudeCodeModel, type RunClaude } from './model'
+
+/** How to reach Claude Code: saved in state.json once you connect. */
+export interface ClaudeCodeConnection {
+  path: string
+  /** e.g. "Pro plan", shown in Settings. */
+  account: string
+}
 
 const run = promisify(execFile)
 

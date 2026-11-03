@@ -1,10 +1,10 @@
 import { generateText, streamText, type ModelMessage, type UserContent } from 'ai'
 import type { AppEvent, AttachmentInput, Chat, ChatStatus, Message } from '@shared/types'
-import type { ChatStore } from './storage/chat-store'
-import type { ProviderRegistry } from './providers/registry'
-import type { SettingsStore } from './settings'
-import { pickTitleModel } from './providers/models'
-import { describeError } from './providers/provider'
+import { describeError } from '../ai/errors'
+import { pickTitleModel } from '../ai/models/model-lists'
+import type { ProviderRegistry } from '../ai/models/registry'
+import type { SettingsStore } from '../settings/settings-store'
+import type { ChatStore } from '../storage/chat-store'
 
 interface Deps {
   store: ChatStore

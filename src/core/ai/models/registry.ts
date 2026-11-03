@@ -1,11 +1,19 @@
 import type { LanguageModel } from 'ai'
 import { pickDefaultModel } from '@shared/default-model'
 import type { KeyProviderId, ModelInfo, ModelRef, ProviderId, ProviderInfo } from '@shared/types'
-import type { KeyVault } from '../keys'
-import type { SettingsStore } from '../settings'
+import type { AppState } from '../../settings/app-state'
+import type { SettingsStore } from '../../settings/settings-store'
+import { describeError } from '../errors'
+import {
+  claudeCodeModel,
+  findClaude,
+  listModels as listClaudeModels,
+  readAccount,
+  type ClaudeCodeConnection,
+} from '../harness/claude-code/cli'
 import type { ModelCatalogue } from './catalogue'
-import { claudeCodeModel, findClaude, listModels as listClaudeModels, readAccount } from './claude-code'
-import { describeError, PROVIDERS } from './provider'
+import { PROVIDERS } from './providers'
+import type { SecretStore } from './secret-store'
 
 /** Ties providers to your saved keys, your Claude Code connection and remembered model lists. */
 export class ProviderRegistry {
@@ -13,8 +21,9 @@ export class ProviderRegistry {
   private claudeCodeProblem: string | null = null
 
   constructor(
-    private vault: KeyVault,
+    private vault: SecretStore,
     private settings: SettingsStore,
+    private state: AppState,
     private catalogue: ModelCatalogue,
     private onChange: () => void,
   ) {}
@@ -30,17 +39,17 @@ export class ProviderRegistry {
         keyPlaceholder: p.keyPlaceholder,
         connected: !!hint,
         status: hint && `Key ending ${hint}`,
-        models: hint ? this.settings.models(p.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
+        models: hint ? this.state.models(p.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
       }
     })
-    const claude = this.settings.claudeCode
+    const claude = this.claudeCode()
     const claudeCode: ProviderInfo = {
       kind: 'claude-code',
       id: 'claude-code',
       name: 'Claude Code',
       connected: !!claude,
       status: claude && (this.claudeCodeProblem ?? `Signed in · ${claude.account}`),
-      models: claude ? this.settings.models('claude-code') : [],
+      models: claude ? this.state.models('claude-code') : [],
     }
     return [...keyed, claudeCode]
   }
@@ -76,7 +85,7 @@ export class ProviderRegistry {
     } catch (error) {
       return describeError(error)
     }
-    this.settings.setModels(providerId, models)
+    this.state.setModels(providerId, models)
     this.onChange()
     return null
   }
@@ -89,8 +98,8 @@ export class ProviderRegistry {
       const account = await readAccount(path)
       const models = await listClaudeModels(path)
       if (models.length === 0) return 'Claude Code didn’t list any models.'
-      this.settings.setModels('claude-code', models)
-      this.settings.setClaudeCode({ path, account })
+      this.state.setModels('claude-code', models)
+      this.state.setConnection('claude-code', { path, account })
     } catch (error) {
       return describeError(error)
     }
@@ -100,9 +109,9 @@ export class ProviderRegistry {
   }
 
   disconnect(providerId: ProviderId): void {
-    if (providerId === 'claude-code') this.settings.setClaudeCode(null)
+    if (providerId === 'claude-code') this.state.setConnection('claude-code', null)
     else this.vault.remove(providerId)
-    this.settings.setModels(providerId, null)
+    this.state.setModels(providerId, null)
     this.onChange()
   }
 
@@ -115,7 +124,7 @@ export class ProviderRegistry {
         const key = this.vault.get(p.id)
         if (!key) return
         try {
-          this.settings.setModels(p.id, await p.listModels(key))
+          this.state.setModels(p.id, await p.listModels(key))
         } catch {
           // Offline or a temporary error: the saved list is still fine.
         }
@@ -125,21 +134,25 @@ export class ProviderRegistry {
   }
 
   private async refreshClaudeCode(): Promise<void> {
-    const connection = this.settings.claudeCode
+    const connection = this.claudeCode()
     if (!connection) return
     try {
       const account = await readAccount(connection.path)
-      if (account !== connection.account) this.settings.setClaudeCode({ ...connection, account })
-      this.settings.setModels('claude-code', await listClaudeModels(connection.path))
+      if (account !== connection.account) this.state.setConnection('claude-code', { ...connection, account })
+      this.state.setModels('claude-code', await listClaudeModels(connection.path))
       this.claudeCodeProblem = null
     } catch (error) {
       this.claudeCodeProblem = describeError(error)
     }
   }
 
+  private claudeCode(): ClaudeCodeConnection | null {
+    return this.state.connection<ClaudeCodeConnection>('claude-code')
+  }
+
   languageModel(ref: ModelRef): LanguageModel {
     if (ref.providerId === 'claude-code') {
-      const connection = this.settings.claudeCode
+      const connection = this.claudeCode()
       if (!connection) throw new Error('Connect Claude Code in Settings to use this model.')
       return claudeCodeModel(connection, ref.modelId)
     }

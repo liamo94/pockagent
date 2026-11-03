@@ -1,0 +1,62 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS, parseSettings } from '@shared/settings'
+import { AppState, splitLegacySettings } from './app-state'
+import { SettingsStore } from './settings-store'
+
+const tempDir = (): string => mkdtempSync(join(tmpdir(), 'pockagent-test-'))
+
+describe('settings schema', () => {
+  it('fills in defaults and keeps good values when one is bad', () => {
+    const settings = parseSettings({ systemPrompt: 'Be brief.', appearance: 'purple', unknown: 1 })
+    expect(settings.systemPrompt).toBe('Be brief.')
+    expect(settings.appearance).toBe('system')
+    expect(settings).not.toHaveProperty('unknown')
+    expect(parseSettings('nonsense')).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('renames v1 shortcut names and keeps defaults for the rest', () => {
+    const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
+    expect(settings.shortcuts).toEqual({ 'toggle-window': 'Command+Shift+Space', 'new-chat': 'Control+Alt+N' })
+  })
+})
+
+describe('SettingsStore', () => {
+  it('saves patches', () => {
+    const path = join(tempDir(), 'settings.json')
+    new SettingsStore(path).update({ notifications: false })
+    expect(new SettingsStore(path).settings.notifications).toBe(false)
+  })
+})
+
+describe('splitLegacySettings', () => {
+  it('splits the v1 file into settings and state', () => {
+    const dir = tempDir()
+    const settingsPath = join(dir, 'settings.json')
+    const statePath = join(dir, 'state.json')
+    writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        settings: { systemPrompt: 'Hi', shortcuts: { toggle: 'A', newChat: 'B' } },
+        models: { anthropic: [{ providerId: 'anthropic', modelId: 'claude-x', name: 'X' }] },
+        windowSizes: { compact: [500, 600] },
+        claudeCode: { path: '/bin/claude', account: 'Pro plan' },
+      }),
+    )
+    splitLegacySettings(settingsPath, statePath)
+
+    expect(JSON.parse(readFileSync(settingsPath, 'utf8')).systemPrompt).toBe('Hi')
+    const state = new AppState(statePath)
+    expect(state.models('anthropic')).toHaveLength(1)
+    expect(state.windowSize('compact')).toEqual([500, 600])
+    expect(state.windowSize('expanded')).toEqual([980, 700])
+    expect(state.connection('claude-code')).toEqual({ path: '/bin/claude', account: 'Pro plan' })
+    expect(new SettingsStore(settingsPath).settings.shortcuts['new-chat']).toBe('B')
+
+    // A second launch leaves both files alone.
+    splitLegacySettings(settingsPath, statePath)
+    expect(new SettingsStore(settingsPath).settings.systemPrompt).toBe('Hi')
+  })
+})

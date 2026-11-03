@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickDefaultModel, pickModelForProvider } from '@shared/default-model'
-import { chatModels, pickTitleModel, prettyName } from './models'
+import { chatModels, pickTitleModel, prettyName } from './model-lists'
 
 describe('chatModels', () => {
   it('keeps only OpenAI chat models, newest first', () => {

@@ -153,14 +153,14 @@ export function SettingsView() {
         <Section title="Shortcuts">
           <Row label="Show or hide pockagent">
             <ShortcutRecorder
-              value={settings.shortcuts.toggle}
-              onChange={(toggle) => update({ shortcuts: { ...settings.shortcuts, toggle } })}
+              value={settings.shortcuts['toggle-window'] ?? ''}
+              onChange={(keys) => update({ shortcuts: { ...settings.shortcuts, 'toggle-window': keys } })}
             />
           </Row>
           <Row label="New chat">
             <ShortcutRecorder
-              value={settings.shortcuts.newChat}
-              onChange={(newChat) => update({ shortcuts: { ...settings.shortcuts, newChat } })}
+              value={settings.shortcuts['new-chat'] ?? ''}
+              onChange={(keys) => update({ shortcuts: { ...settings.shortcuts, 'new-chat': keys } })}
             />
           </Row>
         </Section>
