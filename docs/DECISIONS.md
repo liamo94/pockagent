@@ -42,7 +42,9 @@ something, and paste the answer back where you were.
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
   Claude Code models show "Your plan" instead, with descriptions from Claude Code itself.
-- **No per-message token or cost counts** yet.
+- **Token usage is saved on every reply** but not shown yet.
+- **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
+  API key or command-line app. Nothing else in the app checks which provider it's talking to.
 
 ## Keys and privacy
 
@@ -71,9 +73,14 @@ something, and paste the answer back where you were.
 ## Chatting
 
 - **Plain chat only for now.** Attachments are images and text files. More capabilities come later.
+- **Replies run through our own agent loop** (`core/ai/loop/`), with no tools yet, so tools and approvals
+  can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
+  because it's the part worth understanding and approvals need to pause it.
+- **Replies are stored as parts:** text, reasoning and tool calls, in order. Each message records the one
+  before it (`parentId`) so branching can come later.
 - **System prompt:** one global prompt ("Custom instructions"). No per-chat prompts yet.
 - **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, and Retry on errors.
-- **No alternate reply branches.**
+- **No alternate reply branches** yet, though storage is ready for them.
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, streaming (animated), unread (teal dot) and error (red dot).
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.
@@ -98,6 +105,15 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   - Every record has created, updated and deleted timestamps.
   - Deletes are soft.
 
+## Settings
+
+- **Preferences** (`settings.json`) are a zod schema in `shared/settings.ts`. Each field has its own default,
+  so a new setting or one bad value never resets the rest.
+- **Things the app remembers** (model lists, window sizes, how to reach Claude Code) go in `state.json`, apart
+  from preferences. v1's combined file is split on first launch.
+- **Global shortcuts** are saved by command ID. Commands come from one registry (`core/commands/`), so a new
+  command can get a rebindable shortcut by setting `global: true`.
+
 ## Look and feel
 
 - Mangle's teal (`#33C799`), in light and dark.
@@ -110,6 +126,13 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
 - **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
+- **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only
+  talks to main through `window.pockagent`. Lint enforces this. Details in [ARCHITECTURE.md](ARCHITECTURE.md).
+- **No workspace packages.** Folders and lint rules separate the code without a build step per package. Code
+  can move into a package if something turns out to be reusable on its own.
+- **The repo doubles as a way to learn how AI apps work.** AI code is named after the concepts in
+  [concepts/](concepts/README.md), those pages stay current, and [CHANGELOG-AI.md](CHANGELOG-AI.md) logs
+  outside changes that affected us.
 
 ## Not yet
 
@@ -120,4 +143,4 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
 - Accounts and sync.
 - Per-chat system prompts.
 - Alternate reply branches.
-- Per-message token and cost counts.
+- Showing token and cost counts.

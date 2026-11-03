@@ -24,10 +24,15 @@ Small to build, and they make every chat better.
 ## Phase 2: Model controls
 
 - **Reasoning controls:** turn extended thinking on or off and set its effort per chat or per saved prompt.
-  Show the model's thinking in a collapsible block.
+  The plumbing is done: `AgentRun.reasoning` takes the AI SDK's level, and thinking already shows in a
+  collapsible block. What's left is the picker and saving the choice.
 - **Per-chat system prompts and personas:** save a system prompt and model together as a persona and switch
   personas from ⌘K or the header.
-- **Token and cost counts** on each message, a running total per chat, and monthly spend in Settings.
+- **Token and cost counts** on each message, a running total per chat, and monthly spend in Settings. Usage is
+  already saved on every reply.
+- **Inspector:** a panel (dev mode, or opt-in) showing exactly what went to the model and what came back: system
+  prompt, history, tool definitions, tool calls, thinking, token counts, timing and cost. The fastest way to see
+  how context and the agent loop really behave.
 - **Alternate reply branches:** keep every regenerated reply and flip between them. Fork a new chat from
   any message.
 - **Side by side:** send one prompt to two models and compare the replies.
@@ -63,6 +68,15 @@ The big step: pockagent goes from chat to agent.
 - Folders or tags, and archive.
 - Better search: filter by model, date, and chats with attachments.
 - Export a chat as Markdown, or copy a share link once accounts exist.
+
+## Ongoing: learning
+
+The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
+[CHANGELOG-AI.md](CHANGELOG-AI.md).
+
+- Update the concept page whenever its code changes, and log outside changes in CHANGELOG-AI.md.
+- Add a concept page with each new idea we build (compaction, prompt caching, MCP, structured output).
+- When upgrading the AI SDK or Agent SDK, read their changelogs and note what's new and worth trying.
 
 ## Ongoing: UX and UI polish
 

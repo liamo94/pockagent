@@ -1,0 +1,23 @@
+# Prompts
+
+A prompt is any text you send a model to steer it. pockagent sends three kinds.
+
+**The system prompt.** Instructions above the conversation. Models treat it as more important
+than what users say, so it's where you set tone, rules and role. Yours comes from Settings, under
+Custom instructions, and `buildContext` sends it as `instructions` on every request. Per-chat
+system prompts and personas are on the roadmap (Phase 2).
+
+**Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
+as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.
+`title.md` is the only one so far. It goes to a small, cheap model with the first exchange.
+
+**Tool descriptions.** When a model can call tools, it decides when to use each one by reading its
+description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or
+ignored. Write them for the model, the way you'd brief a colleague.
+
+## Habits that help
+
+- Say what you want, not what you don't. "Reply in plain text" works better than "don't use Markdown".
+- Give the model a way out. "If you don't know, say so" cuts down on made-up answers.
+- Ask for exactly the output format you need. The title prompt says "reply with the title only",
+  and `Titler` still strips stray quotes and full stops, because models don't always comply.

@@ -1,0 +1,114 @@
+# Architecture
+
+How the code is laid out, and where new things go. For what the AI pieces mean, read
+[concepts/](concepts/README.md). For what we decided and why, read [DECISIONS.md](DECISIONS.md).
+
+## Layers
+
+```
+src/
+  shared/    Types and small pure helpers that both sides use, plus the API the UI calls.
+  core/      The app's logic in plain TypeScript. No Electron, so tests run all of it directly.
+  main/      Electron: the window, menu bar, Keychain, global shortcuts, OS features.
+             Builds the core pieces and connects them to the UI.
+  preload/   Builds window.pockagent from the API method list.
+  renderer/  The React UI.
+```
+
+ESLint enforces three rules (see `eslint.config.js`):
+
+- `core/` can't import Electron, `main/` or the UI.
+- `shared/` can't import Node, Electron, `core/` or the UI.
+- The UI can't import `core/` or `main/`. It calls `window.pockagent` and listens for events.
+
+The first rule matters most. Anything in `core/` can be read and tested without starting the app.
+
+## core/
+
+```
+core/
+  ai/
+    models/       Providers and models. definition.ts is the shape every provider has;
+                  providers/ has one file each; registry.ts connects them to your keys.
+    harness/      Running outside agents as models. claude-code/ wraps the Claude Code CLI.
+    context/      buildContext: saved messages in, what the model sees out.
+    loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
+    tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
+    prompts/      Every prompt we write, as .md files.
+    errors.ts     Turns provider errors into one readable sentence.
+  chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
+                  reply, StatusTracker drives the dots, Titler names the chat.
+  commands/       Commands with IDs. Global shortcuts and Settings read this list.
+  settings/       SettingsStore (your preferences) and AppState (things the app remembers).
+  storage/        ChatStore, the interface, and SqliteChatStore, the version we use.
+  lib/            Small helpers, like atomic JSON file writes.
+```
+
+## What happens when you send a message
+
+1. The composer calls `api.messages.send`. The preload script turns that into one IPC call.
+2. `main/api/messages.ts` checks the attachments and calls `ChatService.send`.
+3. `ChatService` saves your message and starts `ChatRunner` for the reply.
+4. `ChatRunner` loads the chat, and `buildContext` turns it into a system prompt plus model messages.
+5. `runAgent` sends that to the model through the AI SDK. Text, thinking and tool calls stream back
+   as events.
+6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the
+   update to the UI as a `message-delta` event.
+7. The UI's store applies it with `applyPartUpdate`, the same file main used, and React re-renders.
+8. When the run ends, `ChatRunner` saves the parts, status and token usage. `StatusTracker`
+   decides whether you saw it, and you get a notification if you didn't. `Titler` names new chats.
+
+## Where data lives
+
+All in `~/Library/Application Support/pockagent/`:
+
+| File            | What                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| `chats.sqlite`  | Chats, messages with their parts, attachments, a full-text search index |
+| `settings.json` | Your preferences. The schema in `shared/settings.ts` fills in defaults  |
+| `state.json`    | Model lists, window sizes, how to reach Claude Code. Safe to delete     |
+| `keys.json`     | API keys, encrypted with the macOS Keychain                             |
+| `models.json`   | Prices and capabilities from models.dev, refreshed daily                |
+
+Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data.
+
+## Adding things
+
+**A provider.** Add a file to `core/ai/models/providers/` that exports an `ApiKeyProvider` or a
+`CliProvider`, and list it in `providers/index.ts`. Settings, the model picker and the Connect
+button pick it up from there. A provider with a new kind of sign-in (a local server like Ollama)
+needs a third type in `definition.ts` and a case in `registry.ts`.
+
+**A tool.** Write it with `defineTool` and register it in the `ToolRegistry` that main passes to
+`ChatService`. Set `needsApproval` to true for anything that changes something or sends data out.
+Until the popup can ask you, tools that need approval are refused (`tools/approval.ts`).
+
+**A global shortcut.** Register a command with `global: true` in `main/index.ts` and give it a
+default in `DEFAULT_SHORTCUTS` (`shared/settings.ts`). Settings lists it automatically.
+
+**A setting.** Add one line to `settingsSchema` in `shared/settings.ts`, with its default.
+
+**A prompt.** Add a `.md` file to `core/ai/prompts/` and export it from `prompts/index.ts`.
+
+**An API method for the UI.** Add it to `PockagentApi` and `API_METHODS` in `shared/api.ts`, then
+implement it in the matching `main/api/` file. Typecheck fails until both sides agree.
+
+**Something OS-specific.** Add it to the `Platform` interface in `main/platform/index.ts`, with
+a fallback, and implement it in `mac.ts`. `selectedText`, `captureScreen` and `frontmostApp`
+are already there as placeholders for roadmap features.
+
+**A theme.** Copy `renderer/src/themes/mangle.css`, rename the selector, import it in
+`styles.css`, and add it to the picker in Settings.
+
+## Tests
+
+`pnpm test` runs everything in `core/` and `shared/`. Tests use an in-memory SQLite database
+and `MockLanguageModelV4` from `ai/test`, which plays back a scripted model reply, so nothing
+needs a network or an API key. `core/ai/loop/agent-loop.test.ts` is a good one to read first: it
+fakes a model that calls a tool, then answers.
+
+## Keeping the docs current
+
+This repo is also how we keep up with how AI apps work. When you change something in `core/ai/`,
+update the matching page in `docs/concepts/`. When an SDK, provider or model changes something we
+rely on, add an entry to [CHANGELOG-AI.md](CHANGELOG-AI.md).

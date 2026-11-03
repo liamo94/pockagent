@@ -1,0 +1,38 @@
+# AI changelog
+
+Changes in the AI world that touched this repo: SDK upgrades, provider changes, new model
+features, and things we learned the hard way. Newest first. Each entry says what changed, what
+we did about it, and where. When a concept page goes out of date, fix it and log it here.
+
+## 2026-11-03: architecture overhaul
+
+- **AI SDK v7 can run tools for us, but we run them ourselves.** A tool defined without
+  `execute` makes `streamText` stop after the model asks for it and hand us the call. That's how
+  `runAgent` puts approvals in the middle of the loop. See `core/ai/loop/agent-loop.ts`.
+- **The SDK checks tool input before we see it.** A tool call whose input fails the schema
+  arrives with `invalid: true`, followed by a `tool-error` part, and the SDK puts the error result
+  in the response messages itself. Our first loop sent a second result for the same call. Now
+  invalid calls are left to the SDK, and the loop still goes round again so the model can retry.
+  Covered by `agent-loop.test.ts`.
+- **One `reasoning` option for every provider.** v7 has `reasoning: 'none' | 'minimal' | ... |
+'max'` on every call and translates it per provider. `AgentRun.reasoning` passes it through.
+  Nothing sets it yet. See [concepts/reasoning.md](concepts/reasoning.md).
+- **Anthropic's signed thinking.** While tools are in play, thinking blocks have to go back
+  exactly as sent. `runAgent` keeps the provider's own response messages for the rest of the run,
+  and `buildContext` drops old thinking between turns.
+- **models.dev has capabilities.** Besides prices, it lists `reasoning`, `tool_call` and input
+  modalities per model. We store them as `ModelInfo.capabilities`.
+- **Electron 45 deprecates `safeStorage.decryptString`** in favour of `decryptStringAsync`. It
+  still works and logs a warning. To do: switch `main/keys.ts` over, which makes `SecretStore`
+  async.
+
+## 2026-11 (v1): first release
+
+- **AI SDK v7** renamed `system` to `instructions` and moved providers to the `LanguageModelV4`
+  spec. `ClaudeCodeModel` implements V4 by hand.
+- **Claude Agent SDK.** `query()` runs the installed `claude` CLI. We pass `tools: []`,
+  `mcpServers: {}`, `settingSources: []` and `skills: []` for plain chat, and read the plan's models
+  with `supportedModels()`. We use your installed `claude`, not the roughly 300 MB copy bundled
+  with the SDK.
+- **Anthropic's terms** say third-party apps shouldn't offer Claude.ai sign-in without approval.
+  Claude Code chat stays personal-use until that's checked (DECISIONS.md).
