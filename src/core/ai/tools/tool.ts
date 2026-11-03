@@ -1,0 +1,38 @@
+import type { z } from 'zod'
+
+/**
+ * A tool is a function the model can ask us to run. The model never runs anything itself: it
+ * sees each tool's name, description and input schema, and replies with "call X with this
+ * input". The agent loop runs it and sends back the result. See docs/concepts/tools.md.
+ *
+ * No tools ship yet. Web search and fetching a URL come first (ROADMAP.md, Phase 3); MCP servers
+ * will add tools to the same registry.
+ */
+export interface Tool<Input = unknown, Output = unknown> {
+  /** What the model calls it. Short snake_case works best. */
+  name: string
+  /** Written for the model: when to use it and what it returns. This is a prompt. */
+  description: string
+  /** Becomes the JSON Schema the model fills in. Inputs are checked against it before running. */
+  inputSchema: z.ZodType<Input>
+  /** Whether to ask you first. Anything that changes something, or sends data out, should. */
+  needsApproval: boolean
+  execute(input: Input, context: { signal: AbortSignal }): Promise<Output>
+}
+
+/** Keeps the input type when defining a tool, then stores it as a plain Tool. */
+export const defineTool = <Input, Output>(tool: Tool<Input, Output>): Tool => tool as unknown as Tool
+
+/** The tools a run can use. Empty for now. */
+export class ToolRegistry {
+  private tools = new Map<string, Tool>()
+
+  register(tool: Tool): void {
+    if (this.tools.has(tool.name)) throw new Error(`A tool called ${tool.name} already exists.`)
+    this.tools.set(tool.name, tool)
+  }
+
+  list(): Tool[] {
+    return [...this.tools.values()]
+  }
+}

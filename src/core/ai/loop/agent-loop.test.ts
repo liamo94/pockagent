@@ -1,0 +1,140 @@
+import { describe, expect, it, vi } from 'vitest'
+import { MockLanguageModelV4 } from 'ai/test'
+import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import { z } from 'zod'
+import { defineTool, type Tool } from '../tools/tool'
+import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
+
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 5, text: 5, reasoning: 0 },
+}
+
+/** One model call's reply, as the provider would stream it. */
+function reply(parts: LanguageModelV4StreamPart[], finish: 'stop' | 'tool-calls' = 'stop') {
+  return {
+    stream: new ReadableStream<LanguageModelV4StreamPart>({
+      start(controller) {
+        for (const part of parts) controller.enqueue(part)
+        controller.enqueue({ type: 'finish', usage, finishReason: { unified: finish, raw: finish } })
+        controller.close()
+      },
+    }),
+  }
+}
+const say = (text: string): LanguageModelV4StreamPart[] => [
+  { type: 'text-start', id: 't' },
+  { type: 'text-delta', id: 't', delta: text },
+  { type: 'text-end', id: 't' },
+]
+const callTool = (toolName: string, input: unknown): LanguageModelV4StreamPart => ({
+  type: 'tool-call',
+  toolCallId: 'call-1',
+  toolName,
+  input: JSON.stringify(input),
+})
+
+const addTool = defineTool({
+  name: 'add',
+  description: 'Adds two numbers.',
+  inputSchema: z.object({ a: z.number(), b: z.number() }),
+  needsApproval: false,
+  execute: async ({ a, b }) => ({ sum: a + b }),
+})
+
+function run(model: MockLanguageModelV4, tools: Tool[], overrides: Partial<AgentRun> = {}) {
+  const events: AgentEvent[] = []
+  const result = runAgent(
+    {
+      chatId: 'chat',
+      model,
+      instructions: 'Be brief.',
+      messages: [{ role: 'user', content: 'What is 2 + 3?' }],
+      tools,
+      approve: async () => true,
+      signal: new AbortController().signal,
+      ...overrides,
+    },
+    (event) => events.push(event),
+  )
+  return { result, events }
+}
+
+describe('runAgent', () => {
+  it('stops after one step when the model asks for no tools', async () => {
+    const model = new MockLanguageModelV4({ doStream: [reply(say('Hi!'))] })
+    const { result, events } = run(model, [])
+    expect(await result).toEqual({ steps: 1, usage: { inputTokens: 10, outputTokens: 5 } })
+    expect(events).toEqual([{ type: 'text', text: 'Hi!' }])
+    expect(model.doStreamCalls[0]!.tools).toBeUndefined()
+  })
+
+  it('runs a tool, sends the result back, and lets the model finish', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [reply([callTool('add', { a: 2, b: 3 })], 'tool-calls'), reply(say('It is 5.'))],
+    })
+    const { result, events } = run(model, [addTool])
+
+    expect((await result).steps).toBe(2)
+    expect((await result).usage).toEqual({ inputTokens: 20, outputTokens: 10 })
+    expect(events).toEqual([
+      { type: 'tool-call', toolCallId: 'call-1', toolName: 'add', input: { a: 2, b: 3 }, state: 'running' },
+      { type: 'tool-state', toolCallId: 'call-1', state: 'running' },
+      { type: 'tool-state', toolCallId: 'call-1', state: 'done', output: { sum: 5 } },
+      { type: 'text', text: 'It is 5.' },
+    ])
+
+    // The model saw the tool's schema, then its own call and the result on the second step.
+    expect(model.doStreamCalls[0]!.tools?.[0]).toMatchObject({ name: 'add', description: 'Adds two numbers.' })
+    const second = model.doStreamCalls[1]!.prompt
+    expect(second.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool'])
+    expect(second[3]).toMatchObject({
+      content: [{ type: 'tool-result', toolCallId: 'call-1', output: { type: 'json', value: { sum: 5 } } }],
+    })
+  })
+
+  it('asks before running tools that need approval, and tells the model when you say no', async () => {
+    const execute = vi.fn()
+    const risky = defineTool({ ...addTool, needsApproval: true, execute })
+    const approve = vi.fn(async () => false)
+    const model = new MockLanguageModelV4({
+      doStream: [reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'), reply(say('OK, I won’t.'))],
+    })
+    const { result, events } = run(model, [risky], { approve })
+    await result
+
+    expect(approve).toHaveBeenCalledWith({
+      chatId: 'chat',
+      toolCallId: 'call-1',
+      toolName: 'add',
+      input: { a: 1, b: 1 },
+    })
+    expect(execute).not.toHaveBeenCalled()
+    expect(events[0]).toMatchObject({ type: 'tool-call', state: 'awaiting-approval' })
+    expect(events[1]).toEqual({ type: 'tool-state', toolCallId: 'call-1', state: 'denied' })
+    expect(model.doStreamCalls[1]!.prompt[3]).toMatchObject({
+      content: [{ type: 'tool-result', output: { type: 'execution-denied' } }],
+    })
+  })
+
+  it('reports bad input back to the model instead of running the tool', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [reply([callTool('add', { a: 'two' })], 'tool-calls'), reply(say('Sorry.'))],
+    })
+    const { result, events } = run(model, [addTool])
+    expect((await result).steps).toBe(2)
+    expect(events[0]).toMatchObject({ type: 'tool-call', state: 'error' })
+    expect(events[1]).toMatchObject({ type: 'tool-state', state: 'error' })
+    const toolMessages = model.doStreamCalls[1]!.prompt.filter((m) => m.role === 'tool')
+    expect(toolMessages).toHaveLength(1)
+    expect(toolMessages[0]).toMatchObject({ content: [{ type: 'tool-result', output: { type: 'error-text' } }] })
+  })
+
+  it('gives up after maxSteps rounds of tools', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [reply([callTool('add', { a: 1, b: 1 })], 'tool-calls')],
+    })
+    const { result } = run(model, [addTool], { maxSteps: 1 })
+    await expect(result).rejects.toThrow('Stopped after 1 rounds of tools.')
+  })
+})
