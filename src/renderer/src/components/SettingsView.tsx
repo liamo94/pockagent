@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
-import type { Appearance, KeyProviderInfo, Settings } from '@shared/types'
+import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -16,7 +16,7 @@ import { modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
-import { ConnectClaudeCode } from './ConnectClaudeCode'
+import { ConnectCliProvider } from './ConnectCliProvider'
 import { ModelRow } from './ModelPicker'
 import { ShortcutRecorder } from './ShortcutRecorder'
 
@@ -67,8 +67,8 @@ export function SettingsView() {
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
   const withKeys = providers.filter((p) => p.connected)
-  const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.kind === 'api-key' && !p.connected)
-  const claudeCode = providers.find((p) => p.id === 'claude-code')
+  const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !p.connected)
+  const cliToConnect = providers.filter((p): p is CliProviderInfo => p.auth === 'cli' && !p.connected)
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -90,16 +90,16 @@ export function SettingsView() {
                 className="text-destructive"
                 onClick={() => void api.providers.disconnect(p.id)}
               >
-                {p.kind === 'api-key' ? 'Remove' : 'Disconnect'}
+                {p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
               </Button>
             </Row>
           ))}
-          {claudeCode && !claudeCode.connected && (
-            <div className="px-3.5 py-3">
-              <p className="mb-1 font-medium">Claude Code</p>
-              <ConnectClaudeCode />
+          {cliToConnect.map((p) => (
+            <div key={p.id} className="px-3.5 py-3">
+              <p className="mb-1 font-medium">{p.name}</p>
+              <ConnectCliProvider provider={p} />
             </div>
-          )}
+          ))}
           {withoutKeys.length > 0 &&
             (adding || withKeys.length === 0 ? (
               <div className="px-3.5 py-3">

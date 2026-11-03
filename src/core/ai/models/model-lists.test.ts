@@ -1,23 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { pickDefaultModel, pickModelForProvider } from '@shared/default-model'
 import { chatModels, pickTitleModel, prettyName } from './model-lists'
+import { isOpenAIChatModel } from './providers/openai'
+
+const isClaude = (id: string): boolean => id.startsWith('claude-')
 
 describe('chatModels', () => {
   it('keeps only OpenAI chat models, newest first', () => {
-    const models = chatModels('openai', [
-      { id: 'gpt-5.1', created: 3 },
-      { id: 'gpt-5.1-mini', created: 4 },
-      { id: 'gpt-5.1-2026-01-01', created: 5 },
-      { id: 'gpt-4o-realtime-preview', created: 6 },
-      { id: 'text-embedding-3-large', created: 7 },
-      { id: 'dall-e-3', created: 8 },
-      { id: 'o4', created: 2 },
-    ])
+    const models = chatModels(
+      'openai',
+      [
+        { id: 'gpt-5.1', created: 3 },
+        { id: 'gpt-5.1-mini', created: 4 },
+        { id: 'gpt-5.1-2026-01-01', created: 5 },
+        { id: 'gpt-4o-realtime-preview', created: 6 },
+        { id: 'text-embedding-3-large', created: 7 },
+        { id: 'dall-e-3', created: 8 },
+        { id: 'o4', created: 2 },
+      ],
+      isOpenAIChatModel,
+    )
     expect(models.map((m) => m.modelId)).toEqual(['gpt-5.1-mini', 'gpt-5.1', 'o4'])
   })
 
   it('uses the display name Anthropic sends', () => {
-    const [model] = chatModels('anthropic', [{ id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', created: 1 }])
+    const [model] = chatModels(
+      'anthropic',
+      [{ id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', created: 1 }],
+      isClaude,
+    )
     expect(model).toEqual({ providerId: 'anthropic', modelId: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' })
   })
 })
@@ -29,15 +40,23 @@ describe('prettyName', () => {
   })
 })
 
-const anthropic = chatModels('anthropic', [
-  { id: 'claude-opus-5-5', created: 3 },
-  { id: 'claude-sonnet-5-5', created: 2 },
-  { id: 'claude-haiku-5-5', created: 1 },
-])
-const openai = chatModels('openai', [
-  { id: 'gpt-5.1-mini', created: 2 },
-  { id: 'gpt-5.1', created: 1 },
-])
+const anthropic = chatModels(
+  'anthropic',
+  [
+    { id: 'claude-opus-5-5', created: 3 },
+    { id: 'claude-sonnet-5-5', created: 2 },
+    { id: 'claude-haiku-5-5', created: 1 },
+  ],
+  isClaude,
+)
+const openai = chatModels(
+  'openai',
+  [
+    { id: 'gpt-5.1-mini', created: 2 },
+    { id: 'gpt-5.1', created: 1 },
+  ],
+  isOpenAIChatModel,
+)
 
 describe('pickDefaultModel', () => {
   it('prefers Sonnet, then a full-size GPT', () => {

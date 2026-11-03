@@ -28,7 +28,7 @@ export class AppState {
   constructor(private path: string | null) {
     const saved = path ? readJson<Partial<State>>(path, {}) : {}
     this.state = {
-      ...DEFAULT_STATE,
+      ...structuredClone(DEFAULT_STATE),
       ...saved,
       windowSizes: { ...DEFAULT_STATE.windowSizes, ...saved.windowSizes },
     }

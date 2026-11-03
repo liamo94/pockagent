@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, nativeTheme, Notification, protocol } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
+import { PROVIDERS } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
@@ -60,10 +61,16 @@ async function start(): Promise<void> {
   const emit = window.send.bind(window)
 
   const providers = new ProviderRegistry(
+    PROVIDERS,
     new KeyVault(join(dataDir, 'keys.json')),
     settings,
     state,
-    new ModelCatalogue(join(dataDir, 'models.json')),
+    new ModelCatalogue(
+      join(dataDir, 'models.json'),
+      Object.fromEntries(
+        PROVIDERS.flatMap((p) => (p.auth === 'api-key' && p.catalogueId ? [[p.id, p.catalogueId]] : [])),
+      ),
+    ),
     () => emit({ type: 'providers-changed' }),
   )
 
@@ -162,7 +169,7 @@ async function start(): Promise<void> {
     providers: {
       list: async () => providers.list(),
       addKey: (providerId, key) => providers.addKey(providerId, key),
-      connectClaudeCode: () => providers.connectClaudeCode(),
+      connect: (providerId) => providers.connect(providerId),
       disconnect: async (providerId) => providers.disconnect(providerId),
       refreshModels: () => providers.refreshModels(),
       defaultModel: async () => providers.defaultModel(),

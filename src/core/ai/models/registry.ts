@@ -1,27 +1,24 @@
 import type { LanguageModel } from 'ai'
 import { pickDefaultModel } from '@shared/default-model'
-import type { KeyProviderId, ModelInfo, ModelRef, ProviderId, ProviderInfo } from '@shared/types'
+import type { ModelInfo, ModelRef, ProviderId, ProviderInfo } from '@shared/types'
 import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
 import { describeError } from '../errors'
-import {
-  claudeCodeModel,
-  findClaude,
-  listModels as listClaudeModels,
-  readAccount,
-  type ClaudeCodeConnection,
-} from '../harness/claude-code/cli'
 import type { ModelCatalogue } from './catalogue'
-import { PROVIDERS } from './providers'
+import type { ApiKeyProvider, CliProvider, ProviderDefinition } from './definition'
 import type { SecretStore } from './secret-store'
 
-/** Ties providers to your saved keys, your Claude Code connection and remembered model lists. */
+/**
+ * Ties provider definitions to how you've connected them: API keys in the SecretStore,
+ * CLI connections and remembered model lists in AppState, prices from the catalogue.
+ */
 export class ProviderRegistry {
-  /** A problem found when re-checking Claude Code (e.g. signed out), shown in Settings. */
-  private claudeCodeProblem: string | null = null
+  /** Problems found when re-checking a CLI provider (e.g. signed out), shown in Settings. */
+  private problems = new Map<ProviderId, string>()
 
   constructor(
-    private vault: SecretStore,
+    private definitions: ProviderDefinition[],
+    private secrets: SecretStore,
     private settings: SettingsStore,
     private state: AppState,
     private catalogue: ModelCatalogue,
@@ -29,29 +26,30 @@ export class ProviderRegistry {
   ) {}
 
   list(): ProviderInfo[] {
-    const keyed = Object.values(PROVIDERS).map((p): ProviderInfo => {
-      const hint = this.vault.hint(p.id)
+    return this.definitions.map((d): ProviderInfo => {
+      const base = { id: d.id, name: d.name, billing: d.billing }
+      if (d.auth === 'api-key') {
+        const hint = this.secrets.hint(d.id)
+        return {
+          ...base,
+          auth: 'api-key',
+          keyUrl: d.keyUrl,
+          keyPlaceholder: d.keyPlaceholder,
+          connected: !!hint,
+          status: hint && `Key ending ${hint}`,
+          models: hint ? this.state.models(d.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
+        }
+      }
+      const connection = this.state.connection(d.id)
       return {
-        kind: 'api-key',
-        id: p.id,
-        name: p.name,
-        keyUrl: p.keyUrl,
-        keyPlaceholder: p.keyPlaceholder,
-        connected: !!hint,
-        status: hint && `Key ending ${hint}`,
-        models: hint ? this.state.models(p.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
+        ...base,
+        auth: 'cli',
+        about: d.about,
+        connected: !!connection,
+        status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
+        models: connection ? this.state.models(d.id) : [],
       }
     })
-    const claude = this.claudeCode()
-    const claudeCode: ProviderInfo = {
-      kind: 'claude-code',
-      id: 'claude-code',
-      name: 'Claude Code',
-      connected: !!claude,
-      status: claude && (this.claudeCodeProblem ?? `Signed in · ${claude.account}`),
-      models: claude ? this.state.models('claude-code') : [],
-    }
-    return [...keyed, claudeCode]
   }
 
   /** Models from every connected provider. */
@@ -70,95 +68,97 @@ export class ProviderRegistry {
   }
 
   /** Tests the key by listing models, then saves both. Returns an error message or null. */
-  async addKey(providerId: KeyProviderId, rawKey: string): Promise<string | null> {
+  async addKey(providerId: ProviderId, rawKey: string): Promise<string | null> {
+    const provider = this.find(providerId)
+    if (provider.auth !== 'api-key') return `${provider.name} doesn’t use an API key.`
     const key = rawKey.trim()
     if (!key) return 'Paste a key first.'
-    let models: ModelInfo[]
     try {
-      models = await PROVIDERS[providerId].listModels(key)
+      const models = await provider.listModels(key)
+      if (models.length === 0) return 'That key works, but it has no chat models available.'
+      this.secrets.set(providerId, key)
+      this.state.setModels(providerId, models)
     } catch (error) {
       return describeError(error)
     }
-    if (models.length === 0) return 'That key works, but it has no chat models available.'
-    try {
-      this.vault.set(providerId, key)
-    } catch (error) {
-      return describeError(error)
-    }
-    this.state.setModels(providerId, models)
     this.onChange()
     return null
   }
 
-  /** Finds Claude Code, checks it's signed in to a Claude plan, and loads its models. */
-  async connectClaudeCode(): Promise<string | null> {
-    const path = await findClaude()
-    if (!path) return 'Claude Code isn’t installed. Install it from claude.com/code, sign in, then try again.'
+  /** Connects a CLI provider: finds it, checks you're signed in, loads its models. */
+  async connect(providerId: ProviderId): Promise<string | null> {
+    const provider = this.find(providerId)
+    if (provider.auth !== 'cli') return `${provider.name} uses an API key.`
     try {
-      const account = await readAccount(path)
-      const models = await listClaudeModels(path)
-      if (models.length === 0) return 'Claude Code didn’t list any models.'
-      this.state.setModels('claude-code', models)
-      this.state.setConnection('claude-code', { path, account })
+      const connection = await provider.connect()
+      const models = await provider.listModels(connection)
+      if (models.length === 0) return `${provider.name} didn’t list any models.`
+      this.state.setModels(providerId, models)
+      this.state.setConnection(providerId, connection)
     } catch (error) {
       return describeError(error)
     }
-    this.claudeCodeProblem = null
+    this.problems.delete(providerId)
     this.onChange()
     return null
   }
 
   disconnect(providerId: ProviderId): void {
-    if (providerId === 'claude-code') this.state.setConnection('claude-code', null)
-    else this.vault.remove(providerId)
+    if (this.find(providerId).auth === 'api-key') this.secrets.remove(providerId)
+    else this.state.setConnection(providerId, null)
     this.state.setModels(providerId, null)
     this.onChange()
   }
 
   /** Re-fetches model lists (and the price catalogue) in the background; failures keep the last known data. */
   async refreshModels(): Promise<void> {
-    await Promise.all([
-      this.catalogue.refresh(),
-      this.refreshClaudeCode(),
-      ...Object.values(PROVIDERS).map(async (p) => {
-        const key = this.vault.get(p.id)
-        if (!key) return
-        try {
-          this.state.setModels(p.id, await p.listModels(key))
-        } catch {
-          // Offline or a temporary error: the saved list is still fine.
-        }
-      }),
-    ])
+    await Promise.all([this.catalogue.refresh(), ...this.definitions.map((d) => this.refresh(d))])
     this.onChange()
   }
 
-  private async refreshClaudeCode(): Promise<void> {
-    const connection = this.claudeCode()
-    if (!connection) return
-    try {
-      const account = await readAccount(connection.path)
-      if (account !== connection.account) this.state.setConnection('claude-code', { ...connection, account })
-      this.state.setModels('claude-code', await listClaudeModels(connection.path))
-      this.claudeCodeProblem = null
-    } catch (error) {
-      this.claudeCodeProblem = describeError(error)
-    }
-  }
-
-  private claudeCode(): ClaudeCodeConnection | null {
-    return this.state.connection<ClaudeCodeConnection>('claude-code')
-  }
-
   languageModel(ref: ModelRef): LanguageModel {
-    if (ref.providerId === 'claude-code') {
-      const connection = this.claudeCode()
-      if (!connection) throw new Error('Connect Claude Code in Settings to use this model.')
-      return claudeCodeModel(connection, ref.modelId)
+    const provider = this.find(ref.providerId)
+    if (provider.auth === 'api-key') {
+      const key = this.secrets.get(provider.id)
+      if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
+      return provider.languageModel(key, ref.modelId)
     }
-    const provider = PROVIDERS[ref.providerId]
-    const key = this.vault.get(ref.providerId)
-    if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
-    return provider.model(key, ref.modelId)
+    const connection = this.state.connection(provider.id)
+    if (!connection) throw new Error(`Connect ${provider.name} in Settings to use this model.`)
+    return provider.languageModel(connection, ref.modelId)
+  }
+
+  private find(providerId: ProviderId): ProviderDefinition {
+    const provider = this.definitions.find((d) => d.id === providerId)
+    if (!provider) throw new Error(`pockagent doesn’t know a provider called ${providerId}.`)
+    return provider
+  }
+
+  private async refresh(provider: ProviderDefinition): Promise<void> {
+    if (provider.auth === 'api-key') return this.refreshKeyed(provider)
+    return this.refreshCli(provider)
+  }
+
+  private async refreshKeyed(provider: ApiKeyProvider): Promise<void> {
+    const key = this.secrets.get(provider.id)
+    if (!key) return
+    try {
+      this.state.setModels(provider.id, await provider.listModels(key))
+    } catch {
+      // Offline or a temporary error: the saved list is still fine.
+    }
+  }
+
+  private async refreshCli(provider: CliProvider): Promise<void> {
+    const saved = this.state.connection(provider.id)
+    if (!saved) return
+    try {
+      const connection = await provider.check(saved)
+      this.state.setConnection(provider.id, connection)
+      this.state.setModels(provider.id, await provider.listModels(connection))
+      this.problems.delete(provider.id)
+    } catch (error) {
+      this.problems.set(provider.id, describeError(error))
+    }
   }
 }

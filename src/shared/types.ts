@@ -2,10 +2,8 @@
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
 
-/** Providers you connect with an API key. */
-export type KeyProviderId = 'anthropic' | 'openai'
-/** Claude Code uses the Claude subscription you're signed in to on this Mac. */
-export type ProviderId = KeyProviderId | 'claude-code'
+/** e.g. 'anthropic', 'openai', 'claude-code'. Providers are defined in core/ai/models/providers. */
+export type ProviderId = string
 
 export interface ModelRef {
   providerId: ProviderId
@@ -18,6 +16,16 @@ export interface ModelPrice {
   output: number
 }
 
+/** What a model can do, when the catalogue knows. Missing means unknown, not no. */
+export interface ModelCapabilities {
+  /** Can think before answering (extended thinking / reasoning effort). */
+  reasoning?: boolean
+  /** Can read images. */
+  vision?: boolean
+  /** Can call tools. */
+  tools?: boolean
+}
+
 export interface ModelInfo extends ModelRef {
   name: string
   /** Rough price, when the catalogue knows the model. */
@@ -26,10 +34,13 @@ export interface ModelInfo extends ModelRef {
   about?: string
   /** 'plan': covered by your subscription (Claude Code) rather than billed per token. */
   billing?: 'plan'
+  capabilities?: ModelCapabilities
 }
 
 interface ProviderBase {
+  id: ProviderId
   name: string
+  billing: 'per-token' | 'plan'
   /** Ready to chat with: a key is saved, or Claude Code is connected. */
   connected: boolean
   /** One line for Settings, e.g. "Key ending 4f2a" or "Signed in · Pro plan". */
@@ -37,17 +48,22 @@ interface ProviderBase {
   models: ModelInfo[]
 }
 
+/** How you sign in: paste an API key, or connect a command-line app you're signed in to. */
 export type ProviderInfo =
   | (ProviderBase & {
-      kind: 'api-key'
-      id: KeyProviderId
+      auth: 'api-key'
       /** Where to get a key, shown in the add-key form. */
       keyUrl: string
       keyPlaceholder: string
     })
-  | (ProviderBase & { kind: 'claude-code'; id: 'claude-code' })
+  | (ProviderBase & {
+      auth: 'cli'
+      /** One line for the Connect button. */
+      about: string
+    })
 
-export type KeyProviderInfo = Extract<ProviderInfo, { kind: 'api-key' }>
+export type KeyProviderInfo = Extract<ProviderInfo, { auth: 'api-key' }>
+export type CliProviderInfo = Extract<ProviderInfo, { auth: 'cli' }>
 
 /** Every record carries these so a future sync service can merge without a migration. */
 export interface Timestamps {

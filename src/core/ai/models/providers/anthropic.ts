@@ -1,0 +1,23 @@
+import { createAnthropic } from '@ai-sdk/anthropic'
+import type { ApiKeyProvider } from '../definition'
+import { chatModels } from '../model-lists'
+import { getJson } from './http'
+
+export const anthropic: ApiKeyProvider = {
+  id: 'anthropic',
+  name: 'Anthropic',
+  auth: 'api-key',
+  billing: 'per-token',
+  keyUrl: 'https://console.anthropic.com/settings/keys',
+  keyPlaceholder: 'sk-ant-…',
+  catalogueId: 'anthropic',
+  async listModels(key) {
+    const body = (await getJson('https://api.anthropic.com/v1/models?limit=100', {
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+    })) as { data: { id: string; display_name: string; created_at: string }[] }
+    const raw = body.data.map((m) => ({ id: m.id, name: m.display_name, created: Date.parse(m.created_at) }))
+    return chatModels('anthropic', raw, (id) => id.startsWith('claude-'))
+  },
+  languageModel: (key, modelId) => createAnthropic({ apiKey: key })(modelId),
+}

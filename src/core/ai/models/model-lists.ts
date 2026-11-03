@@ -7,17 +7,10 @@ export interface RawModel {
   created: number
 }
 
-/** OpenAI's list includes audio, image, embedding and dated snapshot models; keep chat models. */
-const OPENAI_CHAT = /^(gpt-\d|o\d|chatgpt-)/
-const OPENAI_SKIP =
-  /(audio|realtime|transcribe|tts|image|search|embedding|instruct|moderation|codex|deep-research|-\d{4}-\d{2}-\d{2}$|-\d{4}$)/
-
-export function chatModels(providerId: ProviderId, raw: RawModel[]): ModelInfo[] {
-  const kept =
-    providerId === 'openai'
-      ? raw.filter((m) => OPENAI_CHAT.test(m.id) && !OPENAI_SKIP.test(m.id))
-      : raw.filter((m) => m.id.startsWith('claude-'))
-  return kept
+/** Sorts a provider's models newest first, keeping the ones `keep` accepts. */
+export function chatModels(providerId: ProviderId, raw: RawModel[], keep: (id: string) => boolean): ModelInfo[] {
+  return raw
+    .filter((m) => keep(m.id))
     .sort((a, b) => b.created - a.created || a.id.localeCompare(b.id))
     .map((m) => ({ providerId, modelId: m.id, name: m.name ?? prettyName(m.id) }))
 }

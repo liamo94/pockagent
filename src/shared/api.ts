@@ -2,7 +2,6 @@ import type {
   AppEvent,
   AttachmentInput,
   Chat,
-  KeyProviderId,
   Message,
   ModelRef,
   ProviderId,
@@ -36,10 +35,10 @@ export interface PockagentApi {
   providers: {
     list(): Promise<ProviderInfo[]>
     /** Tests the key with a small request, then saves it. Resolves to an error message or null. */
-    addKey(providerId: KeyProviderId, key: string): Promise<string | null>
-    /** Finds Claude Code on this Mac and checks you're signed in. Resolves to an error message or null. */
-    connectClaudeCode(): Promise<string | null>
-    /** Removes a key, or disconnects Claude Code. */
+    addKey(providerId: ProviderId, key: string): Promise<string | null>
+    /** Connects a command-line provider (Claude Code): finds it and checks you're signed in. Resolves to an error message or null. */
+    connect(providerId: ProviderId): Promise<string | null>
+    /** Removes a key, or disconnects a command-line provider. */
     disconnect(providerId: ProviderId): Promise<void>
     refreshModels(): Promise<void>
     /** The model new chats start with, or null when nothing is connected. */
@@ -70,7 +69,7 @@ export type ApiGroups = Omit<PockagentApi, 'onEvent'>
 export const API_METHODS = {
   chats: ['list', 'create', 'rename', 'setModel', 'delete', 'search', 'viewing'],
   messages: ['list', 'send', 'stop', 'regenerate', 'editLast'],
-  providers: ['list', 'addKey', 'connectClaudeCode', 'disconnect', 'refreshModels', 'defaultModel'],
+  providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
   settings: ['get', 'update'],
   clipboard: ['take', 'dismiss'],
   window: ['hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
