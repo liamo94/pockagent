@@ -1,0 +1,23 @@
+import type { ProviderRegistry } from '@core/ai/models/registry'
+import type { ChatService } from '@core/chats/chat-service'
+import type { CommandRegistry } from '@core/commands/registry'
+import type { SettingsStore } from '@core/settings/settings-store'
+import type { ChatStore } from '@core/storage/chat-store'
+import type { AppEvent, Settings } from '@shared/types'
+import type { ClipboardOffers } from './clipboard'
+import type { ChatWindow } from './window'
+
+/** Everything the app is made of, built once in index.ts and handed to the API handlers. */
+export interface AppContext {
+  store: ChatStore
+  chats: ChatService
+  providers: ProviderRegistry
+  settings: SettingsStore
+  commands: CommandRegistry
+  clipboard: ClipboardOffers
+  window: ChatWindow
+  emit: (event: AppEvent) => void
+  /** Applies settings that live outside the UI: theme, login item, global shortcuts. */
+  applySettings: (settings: Settings) => void
+  openChat: (chatId: string | null) => void
+}

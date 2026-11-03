@@ -1,0 +1,116 @@
+import { textParts } from '@shared/message-parts'
+import type { AppEvent, AttachmentInput, Chat, ChatStatus, Message } from '@shared/types'
+import type { ProviderRegistry } from '../ai/models/registry'
+import { refuseAll, type Approver } from '../ai/tools/approval'
+import { ToolRegistry } from '../ai/tools/tool'
+import type { SettingsStore } from '../settings/settings-store'
+import type { ChatStore } from '../storage/chat-store'
+import { ChatRunner } from './chat-runner'
+import { StatusTracker } from './status-tracker'
+import { firstLine, Titler } from './titler'
+
+interface Deps {
+  store: ChatStore
+  providers: Pick<ProviderRegistry, 'languageModel' | 'models'>
+  settings: SettingsStore
+  emit: (event: AppEvent) => void
+  /** Whether the window is on screen; a chat only counts as seen when it is. */
+  isWindowVisible: () => boolean
+  /** Called when a reply finishes while you weren't looking at it. */
+  onUnseenReply: (chat: Chat, message: Message) => void
+  onStatusesChanged: (statuses: Record<string, ChatStatus>) => void
+  tools?: ToolRegistry
+  approve?: Approver
+}
+
+/**
+ * What you can do in a chat: send, regenerate, edit your last message, stop, delete. Each one
+ * changes the saved messages, then hands over to ChatRunner for the reply.
+ */
+export class ChatService {
+  private statuses: StatusTracker
+  private runner: ChatRunner
+
+  constructor(private deps: Deps) {
+    this.statuses = new StatusTracker(deps.isWindowVisible, (statuses) => {
+      deps.emit({ type: 'statuses', statuses })
+      deps.onStatusesChanged(statuses)
+    })
+    this.runner = new ChatRunner({
+      ...deps,
+      tools: deps.tools ?? new ToolRegistry(),
+      approve: deps.approve ?? refuseAll,
+      statuses: this.statuses,
+      titler: new Titler(deps),
+    })
+  }
+
+  async send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
+    const { store, emit } = this.deps
+    const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments })
+    emit({ type: 'message-added', message })
+
+    // Until a model writes a title, the chat is named after its first message.
+    const chat = await store.getChat(chatId)
+    if (chat?.titleSource === 'pending' && chat.title === 'New chat') {
+      const fallback = firstLine(text, 50) || attachments[0]?.name || 'New chat'
+      await store.updateChat(chatId, { title: fallback })
+    }
+    emit({ type: 'chats-changed' })
+    this.runner.start(chatId)
+  }
+
+  async regenerate(chatId: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) return
+    const messages = await this.deps.store.listMessages(chatId)
+    const last = messages.at(-1)
+    if (!last) return
+    if (last.role === 'assistant') await this.deps.store.deleteMessagesFrom(chatId, last.id)
+    this.deps.emit({ type: 'messages-changed', chatId })
+    this.runner.start(chatId)
+  }
+
+  /** Replaces the text of your last message and asks again. Its attachments stay. */
+  async editLast(chatId: string, text: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) return
+    const { store } = this.deps
+    const messages = await store.listMessages(chatId)
+    const index = messages.findLastIndex((m) => m.role === 'user')
+    const lastUser = messages[index]
+    if (!lastUser) return
+    const after = messages[index + 1]
+    if (after) await store.deleteMessagesFrom(chatId, after.id)
+    await store.updateMessage(lastUser.id, { parts: textParts(text) })
+    this.deps.emit({ type: 'messages-changed', chatId })
+    this.runner.start(chatId)
+  }
+
+  stop(chatId: string): void {
+    this.runner.stop(chatId)
+  }
+
+  isRunning(chatId: string): boolean {
+    return this.runner.isRunning(chatId)
+  }
+
+  async deleteChat(chatId: string): Promise<void> {
+    this.runner.stop(chatId)
+    await this.deps.store.deleteChat(chatId)
+    this.statuses.set(chatId, null)
+    this.deps.emit({ type: 'chats-changed' })
+  }
+
+  setViewing(chatId: string | null): void {
+    this.statuses.setViewing(chatId)
+  }
+
+  /** Call when the window appears. */
+  markSeen(): void {
+    this.statuses.markSeen()
+  }
+
+  getStatuses(): Record<string, ChatStatus> {
+    return this.statuses.all()
+  }
+}

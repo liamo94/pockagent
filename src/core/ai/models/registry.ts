@@ -1,0 +1,164 @@
+import type { LanguageModel } from 'ai'
+import { pickDefaultModel } from '@shared/default-model'
+import type { ModelInfo, ModelRef, ProviderId, ProviderInfo } from '@shared/types'
+import type { AppState } from '../../settings/app-state'
+import type { SettingsStore } from '../../settings/settings-store'
+import { describeError } from '../errors'
+import type { ModelCatalogue } from './catalogue'
+import type { ApiKeyProvider, CliProvider, ProviderDefinition } from './definition'
+import type { SecretStore } from './secret-store'
+
+/**
+ * Ties provider definitions to how you've connected them: API keys in the SecretStore,
+ * CLI connections and remembered model lists in AppState, prices from the catalogue.
+ */
+export class ProviderRegistry {
+  /** Problems found when re-checking a CLI provider (e.g. signed out), shown in Settings. */
+  private problems = new Map<ProviderId, string>()
+
+  constructor(
+    private definitions: ProviderDefinition[],
+    private secrets: SecretStore,
+    private settings: SettingsStore,
+    private state: AppState,
+    private catalogue: ModelCatalogue,
+    private onChange: () => void,
+  ) {}
+
+  list(): ProviderInfo[] {
+    return this.definitions.map((d): ProviderInfo => {
+      const base = { id: d.id, name: d.name, billing: d.billing }
+      if (d.auth === 'api-key') {
+        const hint = this.secrets.hint(d.id)
+        return {
+          ...base,
+          auth: 'api-key',
+          keyUrl: d.keyUrl,
+          keyPlaceholder: d.keyPlaceholder,
+          connected: !!hint,
+          status: hint && `Key ending ${hint}`,
+          models: hint ? this.state.models(d.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
+        }
+      }
+      const connection = this.state.connection(d.id)
+      return {
+        ...base,
+        auth: 'cli',
+        about: d.about,
+        connected: !!connection,
+        status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
+        models: connection ? this.state.models(d.id) : [],
+      }
+    })
+  }
+
+  /** Models from every connected provider. */
+  models(): ModelInfo[] {
+    return this.list().flatMap((p) => p.models)
+  }
+
+  /** Your chosen default if it's still usable, otherwise a sensible pick. */
+  defaultModel(): ModelRef | null {
+    const chosen = this.settings.settings.defaultModel
+    const models = this.models()
+    if (chosen && models.some((m) => m.providerId === chosen.providerId && m.modelId === chosen.modelId)) {
+      return chosen
+    }
+    return pickDefaultModel(models)
+  }
+
+  /** Tests the key by listing models, then saves both. Returns an error message or null. */
+  async addKey(providerId: ProviderId, rawKey: string): Promise<string | null> {
+    const provider = this.find(providerId)
+    if (provider.auth !== 'api-key') return `${provider.name} doesn’t use an API key.`
+    const key = rawKey.trim()
+    if (!key) return 'Paste a key first.'
+    try {
+      const models = await provider.listModels(key)
+      if (models.length === 0) return 'That key works, but it has no chat models available.'
+      this.secrets.set(providerId, key)
+      this.state.setModels(providerId, models)
+    } catch (error) {
+      return describeError(error)
+    }
+    this.onChange()
+    return null
+  }
+
+  /** Connects a CLI provider: finds it, checks you're signed in, loads its models. */
+  async connect(providerId: ProviderId): Promise<string | null> {
+    const provider = this.find(providerId)
+    if (provider.auth !== 'cli') return `${provider.name} uses an API key.`
+    try {
+      const connection = await provider.connect()
+      const models = await provider.listModels(connection)
+      if (models.length === 0) return `${provider.name} didn’t list any models.`
+      this.state.setModels(providerId, models)
+      this.state.setConnection(providerId, connection)
+    } catch (error) {
+      return describeError(error)
+    }
+    this.problems.delete(providerId)
+    this.onChange()
+    return null
+  }
+
+  disconnect(providerId: ProviderId): void {
+    if (this.find(providerId).auth === 'api-key') this.secrets.remove(providerId)
+    else this.state.setConnection(providerId, null)
+    this.state.setModels(providerId, null)
+    this.onChange()
+  }
+
+  /** Re-fetches model lists (and the price catalogue) in the background; failures keep the last known data. */
+  async refreshModels(): Promise<void> {
+    await Promise.all([this.catalogue.refresh(), ...this.definitions.map((d) => this.refresh(d))])
+    this.onChange()
+  }
+
+  languageModel(ref: ModelRef): LanguageModel {
+    const provider = this.find(ref.providerId)
+    if (provider.auth === 'api-key') {
+      const key = this.secrets.get(provider.id)
+      if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
+      return provider.languageModel(key, ref.modelId)
+    }
+    const connection = this.state.connection(provider.id)
+    if (!connection) throw new Error(`Connect ${provider.name} in Settings to use this model.`)
+    return provider.languageModel(connection, ref.modelId)
+  }
+
+  private find(providerId: ProviderId): ProviderDefinition {
+    const provider = this.definitions.find((d) => d.id === providerId)
+    if (!provider) throw new Error(`pockagent doesn’t know a provider called ${providerId}.`)
+    return provider
+  }
+
+  private async refresh(provider: ProviderDefinition): Promise<void> {
+    if (provider.auth === 'api-key') return this.refreshKeyed(provider)
+    return this.refreshCli(provider)
+  }
+
+  private async refreshKeyed(provider: ApiKeyProvider): Promise<void> {
+    const key = this.secrets.get(provider.id)
+    if (!key) return
+    try {
+      this.state.setModels(provider.id, await provider.listModels(key))
+    } catch {
+      // Offline or a temporary error: the saved list is still fine.
+    }
+  }
+
+  private async refreshCli(provider: CliProvider): Promise<void> {
+    const saved = this.state.connection(provider.id)
+    if (!saved) return
+    try {
+      const connection = await provider.check(saved)
+      this.state.setConnection(provider.id, connection)
+      this.state.setModels(provider.id, await provider.listModels(connection))
+      this.problems.delete(provider.id)
+    } catch (error) {
+      this.problems.set(provider.id, describeError(error))
+    }
+  }
+}

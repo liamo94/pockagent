@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { app, systemPreferences } from 'electron'
 import type { Platform } from './index'
+import { notYet } from './not-yet'
 
 const run = promisify(execFile)
 
@@ -17,4 +18,7 @@ export const mac: Platform = {
   paste: async () => {
     await run('osascript', ['-e', 'tell application "System Events" to keystroke "v" using command down'])
   },
+  selectedText: notYet,
+  captureScreen: notYet,
+  frontmostApp: notYet,
 }

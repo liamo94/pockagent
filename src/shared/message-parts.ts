@@ -1,0 +1,65 @@
+import type { Message, MessagePart } from './types'
+
+/**
+ * Building a reply out of parts as it streams in. Main builds the parts with PartsBuilder and
+ * sends each change to the UI as a PartUpdate; the UI applies it with applyPartUpdate. Both
+ * sides use this file, so they can't disagree about what a reply looks like.
+ */
+
+/** Add text to the part at `index`, or put `part` at `index` (a new part, or a replacement). */
+export type PartUpdate = { index: number; append: string } | { index: number; part: MessagePart }
+
+export function applyPartUpdate(parts: MessagePart[], update: PartUpdate): MessagePart[] {
+  const next = [...parts]
+  if ('part' in update) {
+    next[update.index] = update.part
+    return next
+  }
+  const current = next[update.index]
+  if (current && (current.type === 'text' || current.type === 'reasoning')) {
+    next[update.index] = { ...current, text: current.text + update.append }
+  }
+  return next
+}
+
+/** Collects a streaming reply's parts. Each method returns the update to send to the UI. */
+export class PartsBuilder {
+  readonly parts: MessagePart[] = []
+
+  /** Text and thinking stream in pieces: a piece joins the last part if it's the same kind. */
+  append(type: 'text' | 'reasoning', text: string): PartUpdate {
+    const index = this.parts.length - 1
+    const last = this.parts[index]
+    if (last?.type === type) {
+      this.parts[index] = { ...last, text: last.text + text }
+      return { index, append: text }
+    }
+    return this.add({ type, text })
+  }
+
+  add(part: MessagePart): PartUpdate {
+    this.parts.push(part)
+    // A copy, so later changes here can't leak into an update that's already been sent.
+    return { index: this.parts.length - 1, part: { ...part } }
+  }
+
+  /** Replaces the tool part with this call ID, e.g. when it finishes running. */
+  updateTool(toolCallId: string, change: Partial<Extract<MessagePart, { type: 'tool' }>>): PartUpdate | null {
+    const index = this.parts.findIndex((p) => p.type === 'tool' && p.toolCallId === toolCallId)
+    const current = this.parts[index]
+    if (current?.type !== 'tool') return null
+    const part = { ...current, ...change }
+    this.parts[index] = part
+    return { index, part }
+  }
+}
+
+/** A message's visible text: what Copy, Paste back and search use. */
+export function messageText(message: Pick<Message, 'parts'>): string {
+  return message.parts
+    .flatMap((p) => (p.type === 'text' && p.text ? [p.text] : []))
+    .join('\n\n')
+    .trim()
+}
+
+export const textParts = (text: string): MessagePart[] => (text ? [{ type: 'text', text }] : [])

@@ -1,0 +1,59 @@
+import type {
+  AttachmentInput,
+  Chat,
+  Message,
+  MessagePart,
+  MessageRole,
+  MessageStatus,
+  ModelRef,
+  SearchResult,
+  TitleSource,
+  TokenUsage,
+} from '@shared/types'
+
+export interface NewMessage {
+  chatId: string
+  role: MessageRole
+  parts: MessagePart[]
+  model?: ModelRef | null
+  status?: MessageStatus
+  attachments?: AttachmentInput[]
+}
+
+export interface MessagePatch {
+  parts?: MessagePart[]
+  status?: MessageStatus
+  error?: string | null
+  usage?: TokenUsage | null
+}
+
+export interface ChatPatch {
+  title?: string
+  titleSource?: TitleSource
+  model?: ModelRef
+}
+
+/**
+ * Where chats live. v1 is SQLite on this machine (`SqliteChatStore`); an account-backed
+ * store can implement the same interface later. Methods are async so a network store fits.
+ * Deletes are soft (they set `deletedAt`) so a sync service can pass them on.
+ */
+export interface ChatStore {
+  listChats(): Promise<Chat[]>
+  getChat(id: string): Promise<Chat | null>
+  createChat(model: ModelRef): Promise<Chat>
+  updateChat(id: string, patch: ChatPatch): Promise<Chat>
+  deleteChat(id: string): Promise<void>
+
+  listMessages(chatId: string): Promise<Message[]>
+  addMessage(input: NewMessage): Promise<Message>
+  updateMessage(id: string, patch: MessagePatch): Promise<Message>
+  /** New messages follow the chat's last message (their parentId). Removes `messageId` and every message after it. */
+  deleteMessagesFrom(chatId: string, messageId: string): Promise<void>
+  getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null>
+
+  search(query: string): Promise<SearchResult[]>
+  /** Marks messages left 'streaming' by a crash or quit as stopped. */
+  recoverInterrupted(): Promise<void>
+  close(): void
+}

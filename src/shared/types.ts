@@ -1,9 +1,9 @@
 // Types shared by the main process and the UI.
+import type { PartUpdate } from './message-parts'
+import type { Settings } from './settings'
 
-/** Providers you connect with an API key. */
-export type KeyProviderId = 'anthropic' | 'openai'
-/** Claude Code uses the Claude subscription you're signed in to on this Mac. */
-export type ProviderId = KeyProviderId | 'claude-code'
+/** e.g. 'anthropic', 'openai', 'claude-code'. Providers are defined in core/ai/models/providers. */
+export type ProviderId = string
 
 export interface ModelRef {
   providerId: ProviderId
@@ -16,6 +16,16 @@ export interface ModelPrice {
   output: number
 }
 
+/** What a model can do, when the catalogue knows. Missing means unknown, not no. */
+export interface ModelCapabilities {
+  /** Can think before answering (extended thinking / reasoning effort). */
+  reasoning?: boolean
+  /** Can read images. */
+  vision?: boolean
+  /** Can call tools. */
+  tools?: boolean
+}
+
 export interface ModelInfo extends ModelRef {
   name: string
   /** Rough price, when the catalogue knows the model. */
@@ -24,10 +34,13 @@ export interface ModelInfo extends ModelRef {
   about?: string
   /** 'plan': covered by your subscription (Claude Code) rather than billed per token. */
   billing?: 'plan'
+  capabilities?: ModelCapabilities
 }
 
 interface ProviderBase {
+  id: ProviderId
   name: string
+  billing: 'per-token' | 'plan'
   /** Ready to chat with: a key is saved, or Claude Code is connected. */
   connected: boolean
   /** One line for Settings, e.g. "Key ending 4f2a" or "Signed in · Pro plan". */
@@ -35,17 +48,22 @@ interface ProviderBase {
   models: ModelInfo[]
 }
 
+/** How you sign in: paste an API key, or connect a command-line app you're signed in to. */
 export type ProviderInfo =
   | (ProviderBase & {
-      kind: 'api-key'
-      id: KeyProviderId
+      auth: 'api-key'
       /** Where to get a key, shown in the add-key form. */
       keyUrl: string
       keyPlaceholder: string
     })
-  | (ProviderBase & { kind: 'claude-code'; id: 'claude-code' })
+  | (ProviderBase & {
+      auth: 'cli'
+      /** One line for the Connect button. */
+      about: string
+    })
 
-export type KeyProviderInfo = Extract<ProviderInfo, { kind: 'api-key' }>
+export type KeyProviderInfo = Extract<ProviderInfo, { auth: 'api-key' }>
+export type CliProviderInfo = Extract<ProviderInfo, { auth: 'cli' }>
 
 /** Every record carries these so a future sync service can merge without a migration. */
 export interface Timestamps {
@@ -77,16 +95,61 @@ export interface AttachmentMeta {
   size: number
 }
 
+/**
+ * One piece of a message. A reply can mix several, in order: the model's thinking, some text,
+ * a tool call, more text. User messages are a single text part (attachments sit alongside).
+ * See docs/concepts/messages-and-parts.md.
+ */
+export type MessagePart = TextPart | ReasoningPart | ToolPart
+
+export interface TextPart {
+  type: 'text'
+  text: string
+}
+
+/** The model's thinking before it answers, when reasoning is on. */
+export interface ReasoningPart {
+  type: 'reasoning'
+  text: string
+}
+
+/** 'awaiting-approval' waits for you; 'denied' means you said no. */
+export type ToolState = 'awaiting-approval' | 'running' | 'done' | 'error' | 'denied'
+
+/** The model asked to run a tool, and (once it has run) what came back. */
+export interface ToolPart {
+  type: 'tool'
+  toolCallId: string
+  toolName: string
+  input: unknown
+  state: ToolState
+  output?: unknown
+  error?: string
+}
+
+/** Tokens a reply used, added up over every step of the run. */
+export interface TokenUsage {
+  inputTokens: number
+  outputTokens: number
+  /** Included in outputTokens. */
+  reasoningTokens?: number
+  /** Included in inputTokens: read from the provider's prompt cache, which is cheaper. */
+  cachedInputTokens?: number
+}
+
 export interface Message extends Timestamps {
   id: string
   chatId: string
+  /** The message this one answers or follows. Null for the first. Lets chats branch later. */
+  parentId: string | null
   role: MessageRole
-  content: string
+  parts: MessagePart[]
   /** The model that wrote an assistant message. */
   model: ModelRef | null
   status: MessageStatus
   error: string | null
   attachments: AttachmentMeta[]
+  usage: TokenUsage | null
 }
 
 /** An attachment on its way in from the UI, before it's saved. */
@@ -107,17 +170,14 @@ export interface SearchResult {
 
 export type ChatStatus = 'streaming' | 'unread' | 'error'
 
-export type Appearance = 'system' | 'light' | 'dark'
+export type { Appearance, Settings } from './settings'
 
-export interface Settings {
-  defaultModel: ModelRef | null
-  systemPrompt: string
-  appearance: Appearance
-  theme: string
-  /** Electron accelerators, e.g. "Control+Alt+Space". */
-  shortcuts: { toggle: string; newChat: string }
-  notifications: boolean
-  launchAtLogin: boolean
+/** A command you can run or give a shortcut to. See core/commands. */
+export interface CommandInfo {
+  id: string
+  title: string
+  /** Can have a system-wide shortcut, set in Settings. */
+  global?: boolean
 }
 
 export interface ClipboardOffer {
@@ -129,7 +189,8 @@ export interface ClipboardOffer {
 /** Events the main process pushes to the UI. */
 export type AppEvent =
   | { type: 'message-added'; message: Message }
-  | { type: 'message-delta'; chatId: string; messageId: string; text: string }
+  /** A streaming reply grew: see shared/message-parts.ts. */
+  | { type: 'message-delta'; chatId: string; messageId: string; update: PartUpdate }
   | { type: 'message-updated'; message: Message }
   | { type: 'chats-changed' }
   /** Messages were removed or rewritten (edit, regenerate); reload the chat. */

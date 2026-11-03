@@ -1,0 +1,175 @@
+import {
+  streamText,
+  tool as sdkTool,
+  type JSONValue,
+  type LanguageModel,
+  type LanguageModelUsage,
+  type ModelMessage,
+  type ToolResultPart,
+} from 'ai'
+import type { TokenUsage, ToolState } from '@shared/types'
+import type { Approver } from '../tools/approval'
+import type { Tool } from '../tools/tool'
+
+/**
+ * The agent loop: the idea behind Claude Code, Codex and every other agent.
+ *
+ *   1. Send the conversation to the model, along with the tools it may use.
+ *   2. If the reply asks for tools, run them and add the results to the conversation.
+ *   3. Go back to 1. Stop when a reply asks for no tools.
+ *
+ * Plain chat is the same loop with no tools: it stops after one step. The AI SDK can run this
+ * loop for you (`stopWhen`); we write it out because it's the part worth understanding, and
+ * because approvals need to sit in the middle of it. See docs/concepts/agent-loop.md.
+ */
+
+/** What happens during a run, in order. ChatRunner turns these into message parts. */
+export type AgentEvent =
+  | { type: 'text'; text: string }
+  | { type: 'reasoning'; text: string }
+  | { type: 'tool-call'; toolCallId: string; toolName: string; input: unknown; state: ToolState }
+  | { type: 'tool-state'; toolCallId: string; state: ToolState; output?: unknown; error?: string }
+
+/** How hard the model should think first. 'provider-default' leaves it to the provider. */
+export type ReasoningLevel = 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+export interface AgentRun {
+  chatId: string
+  model: LanguageModel
+  instructions: string | undefined
+  messages: ModelMessage[]
+  tools: Tool[]
+  approve: Approver
+  signal: AbortSignal
+  reasoning?: ReasoningLevel
+  /** A safety stop so a confused model can't loop forever. */
+  maxSteps?: number
+}
+
+export interface AgentResult {
+  usage: TokenUsage
+  steps: number
+}
+
+export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => void): Promise<AgentResult> {
+  const messages = [...run.messages]
+  const tools = toSdkTools(run.tools)
+  const maxSteps = run.maxSteps ?? 20
+  let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
+
+  for (let step = 1; ; step++) {
+    // 1. One model call. Its reply streams in as parts.
+    const result = streamText({
+      model: run.model,
+      instructions: run.instructions,
+      messages,
+      tools,
+      reasoning: run.reasoning,
+      abortSignal: run.signal,
+      onError: () => {}, // errors arrive as stream parts below
+    })
+    const calls: { toolCallId: string; toolName: string; input: unknown }[] = []
+    let askedForTools = false
+    for await (const part of result.fullStream) {
+      if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
+      else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
+      else if (part.type === 'tool-call') {
+        askedForTools = true
+        const { toolCallId, toolName, input } = part
+        // The SDK checks input against the tool's schema. When it doesn't fit, it answers the
+        // model with the error itself (the tool-error part below), so the model can try again.
+        if (part.invalid) {
+          onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'error' })
+          continue
+        }
+        calls.push({ toolCallId, toolName, input })
+        const tool = run.tools.find((t) => t.name === toolName)
+        onEvent({
+          type: 'tool-call',
+          toolCallId,
+          toolName,
+          input,
+          state: tool?.needsApproval ? 'awaiting-approval' : 'running',
+        })
+      } else if (part.type === 'tool-error') {
+        onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
+      } else if (part.type === 'finish-step') usage = addUsage(usage, part.usage)
+      else if (part.type === 'error') throw part.error
+    }
+    if (run.signal.aborted) return { usage, steps: step }
+
+    // The reply goes into the conversation exactly as the provider sent it (including any
+    // signatures on its thinking, which some providers need back while tools are in play).
+    messages.push(...(await result.response).messages)
+
+    // 2. No tool calls means the model is done.
+    if (!askedForTools) return { usage, steps: step }
+    if (step >= maxSteps) throw new Error(`Stopped after ${maxSteps} rounds of tools.`)
+
+    // Run the tools and send the results back. 3. Then loop.
+    const results: ToolResultPart[] = []
+    for (const call of calls) results.push(await runTool(run, call, onEvent))
+    if (results.length > 0) messages.push({ role: 'tool', content: results })
+  }
+}
+
+async function runTool(
+  run: AgentRun,
+  call: { toolCallId: string; toolName: string; input: unknown },
+  onEvent: (event: AgentEvent) => void,
+): Promise<ToolResultPart> {
+  const { toolCallId, toolName } = call
+  const result = (output: ToolResultPart['output']): ToolResultPart => ({
+    type: 'tool-result',
+    toolCallId,
+    toolName,
+    output,
+  })
+  const failed = (error: string): ToolResultPart => {
+    onEvent({ type: 'tool-state', toolCallId, state: 'error', error })
+    return result({ type: 'error-text', value: error })
+  }
+
+  const tool = run.tools.find((t) => t.name === toolName)
+  if (!tool) return failed(`There is no tool called ${toolName}.`) // the SDK normally catches this first
+
+  if (tool.needsApproval && !(await run.approve({ chatId: run.chatId, toolCallId, toolName, input: call.input }))) {
+    onEvent({ type: 'tool-state', toolCallId, state: 'denied' })
+    return result({ type: 'execution-denied', reason: 'The user said no.' })
+  }
+  onEvent({ type: 'tool-state', toolCallId, state: 'running' })
+  try {
+    // Already checked against the schema by the SDK.
+    const output = await tool.execute(call.input, { signal: run.signal })
+    onEvent({ type: 'tool-state', toolCallId, state: 'done', output })
+    return result(
+      typeof output === 'string' ? { type: 'text', value: output } : { type: 'json', value: output as JSONValue },
+    )
+  } catch (error) {
+    return failed(errorText(error))
+  }
+}
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/**
+ * What the provider sees: each tool's description and input schema. No `execute`, so the SDK
+ * stops after the model asks for a tool and hands the call to us.
+ */
+function toSdkTools(tools: Tool[]) {
+  if (tools.length === 0) return undefined
+  return Object.fromEntries(
+    tools.map((t) => [t.name, sdkTool({ description: t.description, inputSchema: t.inputSchema })]),
+  )
+}
+
+function addUsage(total: TokenUsage, step: LanguageModelUsage): TokenUsage {
+  const reasoning = (total.reasoningTokens ?? 0) + (step.outputTokenDetails?.reasoningTokens ?? 0)
+  const cached = (total.cachedInputTokens ?? 0) + (step.inputTokenDetails?.cacheReadTokens ?? 0)
+  return {
+    inputTokens: total.inputTokens + (step.inputTokens ?? 0),
+    outputTokens: total.outputTokens + (step.outputTokens ?? 0),
+    ...(reasoning ? { reasoningTokens: reasoning } : {}),
+    ...(cached ? { cachedInputTokens: cached } : {}),
+  }
+}

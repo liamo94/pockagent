@@ -1,19 +1,17 @@
 import { globalShortcut } from 'electron'
-import type { Settings } from '@shared/types'
 
-interface Handlers {
-  toggle: () => void
-  newChat: () => void
-}
-
-/** Registers the global shortcuts. Returns the ones another app already owns. */
-export function registerHotkeys(shortcuts: Settings['shortcuts'], handlers: Handlers): string[] {
+/**
+ * Registers global shortcuts: an Electron accelerator per command ID. Returns the accelerators
+ * another app already owns.
+ */
+export function registerHotkeys(shortcuts: Record<string, string>, handlers: Record<string, () => void>): string[] {
   globalShortcut.unregisterAll()
   const failed: string[] = []
-  for (const [name, accelerator] of Object.entries(shortcuts) as [keyof Handlers, string][]) {
-    if (!accelerator) continue
+  for (const [id, accelerator] of Object.entries(shortcuts)) {
+    const handler = handlers[id]
+    if (!accelerator || !handler) continue
     try {
-      if (!globalShortcut.register(accelerator, handlers[name])) failed.push(accelerator)
+      if (!globalShortcut.register(accelerator, handler)) failed.push(accelerator)
     } catch {
       failed.push(accelerator)
     }

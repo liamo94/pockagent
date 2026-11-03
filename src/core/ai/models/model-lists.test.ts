@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import { pickDefaultModel, pickModelForProvider } from '@shared/default-model'
+import { chatModels, pickTitleModel, prettyName } from './model-lists'
+import { isOpenAIChatModel } from './providers/openai'
+
+const isClaude = (id: string): boolean => id.startsWith('claude-')
+
+describe('chatModels', () => {
+  it('keeps only OpenAI chat models, newest first', () => {
+    const models = chatModels(
+      'openai',
+      [
+        { id: 'gpt-5.1', created: 3 },
+        { id: 'gpt-5.1-mini', created: 4 },
+        { id: 'gpt-5.1-2026-01-01', created: 5 },
+        { id: 'gpt-4o-realtime-preview', created: 6 },
+        { id: 'text-embedding-3-large', created: 7 },
+        { id: 'dall-e-3', created: 8 },
+        { id: 'o4', created: 2 },
+      ],
+      isOpenAIChatModel,
+    )
+    expect(models.map((m) => m.modelId)).toEqual(['gpt-5.1-mini', 'gpt-5.1', 'o4'])
+  })
+
+  it('uses the display name Anthropic sends', () => {
+    const [model] = chatModels(
+      'anthropic',
+      [{ id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', created: 1 }],
+      isClaude,
+    )
+    expect(model).toEqual({ providerId: 'anthropic', modelId: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' })
+  })
+})
+
+describe('prettyName', () => {
+  it('formats OpenAI ids', () => {
+    expect(prettyName('gpt-5.1-mini')).toBe('GPT-5.1 Mini')
+    expect(prettyName('o4-mini')).toBe('o4 Mini')
+  })
+})
+
+const anthropic = chatModels(
+  'anthropic',
+  [
+    { id: 'claude-opus-5-5', created: 3 },
+    { id: 'claude-sonnet-5-5', created: 2 },
+    { id: 'claude-haiku-5-5', created: 1 },
+  ],
+  isClaude,
+)
+const openai = chatModels(
+  'openai',
+  [
+    { id: 'gpt-5.1-mini', created: 2 },
+    { id: 'gpt-5.1', created: 1 },
+  ],
+  isOpenAIChatModel,
+)
+
+describe('pickDefaultModel', () => {
+  it('prefers Sonnet, then a full-size GPT', () => {
+    expect(pickDefaultModel([...openai, ...anthropic])?.modelId).toBe('claude-sonnet-5-5')
+    expect(pickDefaultModel(openai)?.modelId).toBe('gpt-5.1')
+    expect(pickDefaultModel([])).toBeNull()
+  })
+})
+
+describe('pickTitleModel', () => {
+  it('picks the small model from the same provider', () => {
+    const all = [...anthropic, ...openai]
+    expect(pickTitleModel(all, { providerId: 'anthropic', modelId: 'claude-opus-5-5' }).modelId).toBe(
+      'claude-haiku-5-5',
+    )
+    expect(pickTitleModel(all, { providerId: 'openai', modelId: 'gpt-5.1' }).modelId).toBe('gpt-5.1-mini')
+  })
+
+  it('falls back to the chat model', () => {
+    const chat = { providerId: 'openai', modelId: 'gpt-5.1' } as const
+    expect(pickTitleModel([], chat)).toEqual(chat)
+  })
+})
+
+describe('pickModelForProvider', () => {
+  const gpt = (modelId: string, output: number) => ({
+    providerId: 'openai' as const,
+    modelId,
+    name: modelId,
+    price: { input: 1, output },
+  })
+  const models = [gpt('gpt-6.1-terra', 5), gpt('gpt-5.5-pro', 180), gpt('gpt-6-luna', 0.5)]
+  const ref = (modelId: string) => ({ providerId: 'openai' as const, modelId })
+
+  it('returns the model you used last with that provider', () => {
+    expect(
+      pickModelForProvider(models, [{ providerId: 'claude-code', modelId: 'sonnet' }, ref('gpt-6-luna')], null),
+    ).toEqual(ref('gpt-6-luna'))
+  })
+
+  it('skips a Pro-tier model you used before', () => {
+    expect(pickModelForProvider(models, [ref('gpt-5.5-pro'), ref('gpt-6-luna')], null)).toEqual(ref('gpt-6-luna'))
+    expect(pickModelForProvider(models, [ref('gpt-5.5-pro')], null)).toEqual(ref('gpt-6.1-terra'))
+  })
+
+  it('falls back to your default, then the best model', () => {
+    expect(pickModelForProvider(models, [], ref('gpt-6-luna'))).toEqual(ref('gpt-6-luna'))
+    expect(pickModelForProvider(models, [], null)).toEqual(ref('gpt-6.1-terra'))
+  })
+})

@@ -37,7 +37,7 @@ failures. You also get a notification when a reply finishes while the window is 
 
 ## v1 scope
 
-The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md).
+The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 In: API-key chat with Anthropic and OpenAI, Claude Code chat on your Claude plan, streaming Markdown replies, image and text attachments, the
 clipboard chip, paste-back, regenerate / edit last / stop, auto titles, full-text search, the Mangle theme in
@@ -48,48 +48,12 @@ accounts and sync, per-chat system prompts, alternate reply branches, per-messag
 
 ## How it's built
 
-Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, Vercel AI SDK, SQLite (better-sqlite3).
+Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, the Vercel AI SDK, SQLite (better-sqlite3).
 
-```
-src/
-  shared/            Types and the API contract shared by both sides
-    api.ts           Everything the UI can ask of the main process (window.pockagent)
-    types.ts         Chat, Message, Settings, AppEvent…
-  main/              Electron main process: owns all data, keys and network calls
-    index.ts         Starts the app and wires everything together, incl. the API handlers
-    chat-service.ts  Sends messages, streams replies, titles, unread/streaming/error state
-    storage/         ChatStore interface + SqliteChatStore (swap for an account-backed store later)
-    providers/       Anthropic + OpenAI via the AI SDK, Claude Code via the Agent SDK, model lists and prices
-    keys.ts          API keys encrypted with safeStorage (macOS Keychain)
-    settings.ts      settings.json: preferences, cached model lists, window sizes
-    window.ts        The one chat window: placement, hide on blur, expand, pin
-    tray.ts          Menu bar icon states and right-click menu
-    clipboard.ts     Clipboard chip offers
-    hotkeys.ts       Global shortcuts
-    platform/        OS-specific bits (paste into other apps, focus handoff); only mac.ts so far
-  preload/           Builds window.pockagent from the API method list
-  renderer/src/      React UI
-    lib/store.ts     Zustand store, kept in sync by events from main
-    components/      Chat, composer, sidebar, palette, settings; components/ui is shadcn
-    themes/          One CSS file per theme (CSS variables)
-resources/tray/      Generated menu bar icons
-scripts/             Icon generator
-```
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is laid out, what happens when you send a message,
+  and where to add a provider, tool, command or setting.
+- [docs/concepts/](docs/concepts/README.md): short explainers for the AI ideas behind the app (context, streaming,
+  reasoning, tools, the agent loop, MCP, harnesses), each linked to the code that does it.
+- [docs/CHANGELOG-AI.md](docs/CHANGELOG-AI.md): SDK and provider changes that affected us, and what we did.
 
-A few rules that keep it maintainable:
-
-- **Main owns the data.** The UI never touches SQLite, keys or the network; it calls `window.pockagent` and
-  listens for `AppEvent`s. Adding an API call means adding it to `shared/api.ts` (type and method list) and
-  implementing it in `main/index.ts`.
-- **Storage is swappable.** Everything goes through `ChatStore`. IDs are UUIDs, every record has
-  `createdAt`/`updatedAt`/`deletedAt`, and deletes are soft, so a sync backend can merge without a migration.
-- **Every provider ends up as an AI SDK model.** Key providers implement `Provider` in
-  `main/providers/provider.ts`. Claude Code wraps the CLI in a small AI SDK model
-  (`main/providers/claude-code-model.ts`), so chats, titles and streaming don't care which one you use.
-- **Themes are just variables.** Copy `themes/mangle.css`, rename the selector, import it in `styles.css`, and
-  add a picker in Settings.
-- **OS code stays in `platform/`.** Windows support means adding `platform/windows.ts` and checking `window.ts`
-  placement and tray behaviour.
-
-Data lives in `~/Library/Application Support/pockagent/`: `chats.sqlite`, `settings.json`, and `keys.json`
-(encrypted).
+Data lives in `~/Library/Application Support/pockagent/`. Set `POCKAGENT_DATA_DIR` to run against another folder.

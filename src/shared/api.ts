@@ -2,7 +2,7 @@ import type {
   AppEvent,
   AttachmentInput,
   Chat,
-  KeyProviderId,
+  CommandInfo,
   Message,
   ModelRef,
   ProviderId,
@@ -13,7 +13,7 @@ import type {
 
 /**
  * Everything the UI can ask of the main process. The preload script exposes this as
- * `window.pockagent`; `src/main/ipc.ts` implements it. Keys never cross this boundary.
+ * `window.pockagent`; `src/main/api/` implements it, one file per group. Keys never cross this boundary.
  */
 export interface PockagentApi {
   chats: {
@@ -36,10 +36,10 @@ export interface PockagentApi {
   providers: {
     list(): Promise<ProviderInfo[]>
     /** Tests the key with a small request, then saves it. Resolves to an error message or null. */
-    addKey(providerId: KeyProviderId, key: string): Promise<string | null>
-    /** Finds Claude Code on this Mac and checks you're signed in. Resolves to an error message or null. */
-    connectClaudeCode(): Promise<string | null>
-    /** Removes a key, or disconnects Claude Code. */
+    addKey(providerId: ProviderId, key: string): Promise<string | null>
+    /** Connects a command-line provider (Claude Code): finds it and checks you're signed in. Resolves to an error message or null. */
+    connect(providerId: ProviderId): Promise<string | null>
+    /** Removes a key, or disconnects a command-line provider. */
     disconnect(providerId: ProviderId): Promise<void>
     refreshModels(): Promise<void>
     /** The model new chats start with, or null when nothing is connected. */
@@ -61,6 +61,10 @@ export interface PockagentApi {
     /** Puts the text on the clipboard, hides the window and pastes into the previous app. */
     pasteBack(text: string): Promise<void>
   }
+  commands: {
+    list(): Promise<CommandInfo[]>
+    run(id: string): Promise<void>
+  }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
 
@@ -70,10 +74,11 @@ export type ApiGroups = Omit<PockagentApi, 'onEvent'>
 export const API_METHODS = {
   chats: ['list', 'create', 'rename', 'setModel', 'delete', 'search', 'viewing'],
   messages: ['list', 'send', 'stop', 'regenerate', 'editLast'],
-  providers: ['list', 'addKey', 'connectClaudeCode', 'disconnect', 'refreshModels', 'defaultModel'],
+  providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
   settings: ['get', 'update'],
   clipboard: ['take', 'dismiss'],
   window: ['hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
+  commands: ['list', 'run'],
 } as const satisfies { [G in keyof ApiGroups]: ReadonlyArray<keyof ApiGroups[G]> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

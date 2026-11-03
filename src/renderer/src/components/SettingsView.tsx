@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
-import type { Appearance, KeyProviderInfo, Settings } from '@shared/types'
+import type { Appearance, CliProviderInfo, CommandInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -16,7 +16,7 @@ import { modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
-import { ConnectClaudeCode } from './ConnectClaudeCode'
+import { ConnectCliProvider } from './ConnectCliProvider'
 import { ModelRow } from './ModelPicker'
 import { ShortcutRecorder } from './ShortcutRecorder'
 
@@ -58,17 +58,27 @@ function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string
   )
 }
 
+/** Commands that can have a system-wide shortcut. Fixed while the app runs, so loaded once. */
+function useGlobalCommands(): CommandInfo[] {
+  const [commands, setCommands] = useState<CommandInfo[]>([])
+  useEffect(() => {
+    void api.commands.list().then((all) => setCommands(all.filter((c) => c.global)))
+  }, [])
+  return commands
+}
+
 export function SettingsView() {
   const settings = useStore((s) => s.settings)
   const providers = useStore((s) => s.providers)
   const defaultModel = useStore((s) => s.defaultModel)
   const [adding, setAdding] = useState(false)
+  const globalCommands = useGlobalCommands()
   if (!settings) return null
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
   const withKeys = providers.filter((p) => p.connected)
-  const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.kind === 'api-key' && !p.connected)
-  const claudeCode = providers.find((p) => p.id === 'claude-code')
+  const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !p.connected)
+  const cliToConnect = providers.filter((p): p is CliProviderInfo => p.auth === 'cli' && !p.connected)
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -90,16 +100,16 @@ export function SettingsView() {
                 className="text-destructive"
                 onClick={() => void api.providers.disconnect(p.id)}
               >
-                {p.kind === 'api-key' ? 'Remove' : 'Disconnect'}
+                {p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
               </Button>
             </Row>
           ))}
-          {claudeCode && !claudeCode.connected && (
-            <div className="px-3.5 py-3">
-              <p className="mb-1 font-medium">Claude Code</p>
-              <ConnectClaudeCode />
+          {cliToConnect.map((p) => (
+            <div key={p.id} className="px-3.5 py-3">
+              <p className="mb-1 font-medium">{p.name}</p>
+              <ConnectCliProvider provider={p} />
             </div>
-          )}
+          ))}
           {withoutKeys.length > 0 &&
             (adding || withKeys.length === 0 ? (
               <div className="px-3.5 py-3">
@@ -151,18 +161,14 @@ export function SettingsView() {
         </Section>
 
         <Section title="Shortcuts">
-          <Row label="Show or hide pockagent">
-            <ShortcutRecorder
-              value={settings.shortcuts.toggle}
-              onChange={(toggle) => update({ shortcuts: { ...settings.shortcuts, toggle } })}
-            />
-          </Row>
-          <Row label="New chat">
-            <ShortcutRecorder
-              value={settings.shortcuts.newChat}
-              onChange={(newChat) => update({ shortcuts: { ...settings.shortcuts, newChat } })}
-            />
-          </Row>
+          {globalCommands.map((command) => (
+            <Row key={command.id} label={command.title}>
+              <ShortcutRecorder
+                value={settings.shortcuts[command.id] ?? ''}
+                onChange={(keys) => update({ shortcuts: { ...settings.shortcuts, [command.id]: keys } })}
+              />
+            </Row>
+          ))}
         </Section>
 
         <Section title="Appearance">

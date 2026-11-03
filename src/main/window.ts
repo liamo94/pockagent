@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { BrowserWindow, screen, shell, type Rectangle } from 'electron'
 import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
-import type { SettingsStore } from './settings'
+import type { AppState } from '@core/settings/app-state'
 import { platform } from './platform'
 
 type Mode = 'compact' | 'expanded'
@@ -27,10 +27,10 @@ export class ChatWindow {
   private saveSizeTimer: NodeJS.Timeout | undefined
 
   constructor(
-    private settings: SettingsStore,
+    private state: AppState,
     private callbacks: Callbacks,
   ) {
-    const [width, height] = settings.windowSize('compact')
+    const [width, height] = state.windowSize('compact')
     this.win = new BrowserWindow({
       width,
       height,
@@ -80,7 +80,7 @@ export class ChatWindow {
       clearTimeout(this.saveSizeTimer)
       this.saveSizeTimer = setTimeout(() => {
         const [w, h] = this.win.getSize()
-        this.settings.setWindowSize(this.mode, [w!, h!])
+        this.state.setWindowSize(this.mode, [w!, h!])
       }, 400)
     })
   }
@@ -120,7 +120,7 @@ export class ChatWindow {
 
   toggleExpanded(): void {
     this.expanded = !this.expanded
-    const [width, height] = this.settings.windowSize(this.mode)
+    const [width, height] = this.state.windowSize(this.mode)
     const current = this.win.getBounds()
     const area = screen.getDisplayMatching(current).workArea
     // Grow around the window's centre, then keep it on screen.
@@ -145,7 +145,7 @@ export class ChatWindow {
   }
 
   private place(anchor: Anchor): void {
-    const [width, height] = this.settings.windowSize(this.mode)
+    const [width, height] = this.state.windowSize(this.mode)
     if (anchor.type === 'tray') {
       const { bounds } = anchor
       const area = screen.getDisplayMatching(bounds).workArea

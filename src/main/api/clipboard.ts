@@ -1,0 +1,7 @@
+import type { ApiGroups } from '@shared/api'
+import type { AppContext } from '../app-context'
+
+export const clipboardApi = ({ clipboard }: AppContext): ApiGroups['clipboard'] => ({
+  take: () => clipboard.take(),
+  dismiss: () => void clipboard.dismiss(),
+})

@@ -36,4 +36,4 @@ export function modelName(models: ModelInfo[], ref: ModelRef | null | undefined)
 
 /** How a provider is paid for, in a few words. */
 export const billingNote = (provider: ProviderInfo): string =>
-  provider.kind === 'claude-code' ? 'Uses your Claude plan' : 'Your API key · pay per use'
+  provider.billing === 'plan' ? 'Uses your subscription' : 'Your API key · pay per use'

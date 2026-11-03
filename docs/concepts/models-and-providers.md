@@ -1,0 +1,32 @@
+# Models and providers
+
+A **model** is the thing that writes replies: Claude Sonnet, GPT-5.1, Haiku. You never run it
+yourself. You send it text over HTTP and it sends text back.
+
+A **provider** is who you send it to, and how you prove you may. pockagent has two kinds:
+
+- **API key providers** (Anthropic, OpenAI). You paste a key, we send it with every request, and
+  the provider bills you per token. See `core/ai/models/providers/anthropic.ts`.
+- **CLI providers** (Claude Code). You've already signed in to a command-line app with your
+  subscription. We run that app and it talks to the model, so we never see your login and usage
+  counts against your plan. See `core/ai/models/providers/claude-code.ts`.
+
+Each provider has its own API shape. The [Vercel AI SDK](https://ai-sdk.dev) hides that: every
+provider becomes a `LanguageModel`, and `streamText` works the same way on all of them. Our Claude
+Code wrapper implements the same `LanguageModel` interface by hand (`core/ai/harness/claude-code/model.ts`),
+which is a good way to see what the interface asks for.
+
+## Model lists, prices and capabilities
+
+Providers' `/models` endpoints tell you which models exist, and not much else. OpenAI's list also
+mixes in audio, image and embedding models, so `providers/openai.ts` filters them out.
+
+Prices, one-line descriptions and capabilities (can it reason, read images, call tools) come from
+[models.dev](https://models.dev), a community catalogue. `core/ai/models/catalogue.ts` downloads it
+once a day. Treat it as a guide: it can lag behind a launch.
+
+## Picking a model
+
+Bigger models are smarter, slower and cost more. Most chats don't need the biggest one. pockagent
+defaults to a Sonnet-class model (`shared/default-model.ts`) and uses the smallest model from the
+same provider to write chat titles (`pickTitleModel`), because naming a chat is easy.

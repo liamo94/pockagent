@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Loader2Icon } from 'lucide-react'
-import type { KeyProviderId, KeyProviderInfo } from '@shared/types'
+import type { KeyProviderInfo, ProviderId } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 
 /** Paste a key, test it with a small request, save it. Used on first run and in Settings. */
 export function AddKeyForm({ providers, onAdded }: { providers: KeyProviderInfo[]; onAdded?: () => void }) {
-  const [providerId, setProviderId] = useState<KeyProviderId>(providers[0]?.id ?? 'anthropic')
+  const [providerId, setProviderId] = useState<ProviderId>(providers[0]?.id ?? 'anthropic')
   const [key, setKey] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [testing, setTesting] = useState(false)
