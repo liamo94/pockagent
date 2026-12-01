@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
@@ -105,6 +106,9 @@ export function Sidebar() {
                   onSelect={() => {
                     void api.chats.delete(row.id)
                     if (row.id === currentChatId) void openChat(null)
+                    toast(`Deleted “${row.title}”`, {
+                      action: { label: 'Undo', onClick: () => void api.chats.restore(row.id) },
+                    })
                   }}
                 >
                   Delete

@@ -46,13 +46,17 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
   )
 }
 
-/** Reply text: GitHub-flavoured Markdown with highlighted code. Links open in your browser. */
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+/**
+ * Reply text: GitHub-flavoured Markdown with highlighted code. Links open in your browser.
+ * Guessing a code block's language means trying every grammar, too slow to redo on each streamed
+ * token, so it waits until `streaming` ends. Blocks that name their language highlight as they stream.
+ */
+export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
   return (
     <div className="markdown selectable">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+        rehypePlugins={[[rehypeHighlight, { detect: !streaming, ignoreMissing: true }]]}
         components={{
           pre: CodeBlock,
           a: ({ href, children }) => (

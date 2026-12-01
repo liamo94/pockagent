@@ -49,6 +49,8 @@ export interface ChatStore {
   createChat(model: ModelRef): Promise<Chat>
   updateChat(id: string, patch: ChatPatch): Promise<Chat>
   deleteChat(id: string): Promise<void>
+  /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
+  restoreChat(id: string): Promise<void>
 
   listMessages(chatId: string): Promise<Message[]>
   addMessage(input: NewMessage): Promise<Message>

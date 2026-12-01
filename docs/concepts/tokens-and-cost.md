@@ -2,7 +2,9 @@
 
 Models don't read characters or words. They read **tokens**: chunks of text, roughly four
 characters of English each. "pockagent" might be three tokens. Images become tokens too, a few
-hundred to a few thousand depending on size.
+hundred to a few thousand depending on size. Providers shrink big images before the model sees
+them (Anthropic to about 1568 pixels on the longest side), so the composer does that first
+(`renderer/src/lib/attachments.ts`, `shrinkImage`): same answer, smaller upload.
 
 Everything is counted in tokens:
 

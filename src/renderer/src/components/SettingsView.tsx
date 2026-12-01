@@ -42,6 +42,27 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   )
 }
 
+/** For things that are hard to undo: the first click asks, the second does it. */
+function ConfirmButton({ label, confirm, onConfirm }: { label: string; confirm: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    if (!asking) return
+    const timer = setTimeout(() => setAsking(false), 3000)
+    return () => clearTimeout(timer)
+  }, [asking])
+  return (
+    <Button
+      size="sm"
+      variant={asking ? 'destructive' : 'ghost'}
+      className={cn(!asking && 'text-destructive')}
+      onBlur={() => setAsking(false)}
+      onClick={() => (asking ? onConfirm() : setAsking(true))}
+    >
+      {asking ? confirm : label}
+    </Button>
+  )
+}
+
 function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string) => void }) {
   const [draft, setDraft] = useState(value)
   return (
@@ -95,14 +116,11 @@ export function SettingsView() {
         <Section title="Providers">
           {withKeys.map((p) => (
             <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-destructive"
-                onClick={() => void api.providers.disconnect(p.id)}
-              >
-                {p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
-              </Button>
+              <ConfirmButton
+                label={p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
+                confirm={p.auth === 'api-key' ? 'Remove key?' : 'Disconnect?'}
+                onConfirm={() => void api.providers.disconnect(p.id)}
+              />
             </Row>
           ))}
           {cliToConnect.map((p) => (

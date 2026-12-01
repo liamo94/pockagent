@@ -69,6 +69,25 @@ describe('SqliteChatStore', () => {
     expect(await store.getChat(chat.id)).toBeNull()
   })
 
+  it('restores a deleted chat, but not messages you had already removed', async () => {
+    const chat = await store.createChat(model)
+    await store.addMessage({
+      chatId: chat.id,
+      role: 'user',
+      parts: textParts('keep'),
+      attachments: [{ kind: 'text', name: 'a.txt', mediaType: 'text/plain', data: new TextEncoder().encode('a') }],
+    })
+    const regenerated = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('old reply') })
+    await store.deleteMessagesFrom(chat.id, regenerated.id)
+    await store.deleteChat(chat.id)
+
+    await store.restoreChat(chat.id)
+    expect(await store.getChat(chat.id)).not.toBeNull()
+    const messages = await store.listMessages(chat.id)
+    expect(messages.map((m) => messageText(m))).toEqual(['keep'])
+    expect(await store.getAttachmentData(messages[0]!.attachments[0]!.id)).not.toBeNull()
+  })
+
   it('searches titles and message text', async () => {
     const recipes = await store.createChat(model)
     await store.updateChat(recipes.id, { title: 'Pasta recipes', titleSource: 'user' })

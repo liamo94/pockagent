@@ -22,6 +22,8 @@ export interface PockagentApi {
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
     delete(chatId: string): Promise<void>
+    /** Undoes delete. */
+    restore(chatId: string): Promise<void>
     search(query: string): Promise<SearchResult[]>
     /** Tells main which chat is on screen, so it can clear unread and error dots. */
     viewing(chatId: string | null): void
@@ -72,7 +74,7 @@ export type ApiGroups = Omit<PockagentApi, 'onEvent'>
 
 /** Every method name, so the preload script can build the bridge without a hand-kept copy. */
 export const API_METHODS = {
-  chats: ['list', 'create', 'rename', 'setModel', 'delete', 'search', 'viewing'],
+  chats: ['list', 'create', 'rename', 'setModel', 'delete', 'restore', 'search', 'viewing'],
   messages: ['list', 'send', 'stop', 'regenerate', 'editLast'],
   providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
   settings: ['get', 'update'],

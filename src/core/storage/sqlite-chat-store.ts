@@ -233,6 +233,26 @@ export class SqliteChatStore implements ChatStore {
     })()
   }
 
+  async restoreChat(id: string): Promise<void> {
+    const row = this.db.prepare('SELECT deleted_at FROM chats WHERE id = ?').get(id) as
+      { deleted_at: number | null } | undefined
+    if (!row?.deleted_at) return
+    // Only what went with the chat: messages removed earlier (edits, regenerates) share no timestamp.
+    const params = { id, at: row.deleted_at, now: this.now() }
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE attachments SET deleted_at = NULL, updated_at = @now
+           WHERE deleted_at = @at AND message_id IN (SELECT id FROM messages WHERE chat_id = @id)`,
+        )
+        .run(params)
+      this.db
+        .prepare('UPDATE messages SET deleted_at = NULL, updated_at = @now WHERE chat_id = @id AND deleted_at = @at')
+        .run(params)
+      this.db.prepare('UPDATE chats SET deleted_at = NULL, updated_at = @now WHERE id = @id').run(params)
+    })()
+  }
+
   async listMessages(chatId: string): Promise<Message[]> {
     const rows = this.db
       .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')

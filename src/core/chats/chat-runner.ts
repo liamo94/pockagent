@@ -53,7 +53,10 @@ export class ChatRunner {
         this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
         this.deps.statuses.set(chatId, null)
       })
-      .finally(() => this.runs.delete(chatId))
+      // Only if it's still ours: a new run can start once this one has saved its reply.
+      .finally(() => {
+        if (this.runs.get(chatId) === controller) this.runs.delete(chatId)
+      })
   }
 
   private async run(chatId: string, controller: AbortController): Promise<void> {
