@@ -25,6 +25,8 @@ export class ChatWindow {
   private pinned = false
   private quitting = false
   private saveSizeTimer: NodeJS.Timeout | undefined
+  private listening = false
+  private waiting: AppEvent[] = []
 
   constructor(
     private state: AppState,
@@ -66,6 +68,10 @@ export class ChatWindow {
       return { action: 'deny' }
     })
     this.win.webContents.on('will-navigate', (event) => event.preventDefault())
+    // A reload (e.g. in development) starts a new UI that isn't listening yet.
+    this.win.webContents.on('did-start-loading', () => {
+      this.listening = false
+    })
 
     this.win.on('blur', () => {
       if (!this.pinned && !this.win.webContents.isDevToolsFocused()) this.hide(false)
@@ -93,8 +99,17 @@ export class ChatWindow {
     return this.win.isVisible()
   }
 
+  /** Events go out once the UI is listening; until then (launch, a reload) they wait here. */
   send(event: AppEvent): void {
-    if (!this.win.isDestroyed()) this.win.webContents.send(IPC.event, event)
+    if (this.win.isDestroyed()) return
+    if (this.listening) this.win.webContents.send(IPC.event, event)
+    else this.waiting.push(event)
+  }
+
+  /** The UI calls this once it's listening for events. */
+  uiReady(): void {
+    this.listening = true
+    for (const event of this.waiting.splice(0)) this.send(event)
   }
 
   show(anchor: Anchor = { type: 'cursor' }): void {

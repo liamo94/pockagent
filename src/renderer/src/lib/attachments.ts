@@ -12,8 +12,9 @@ const MAX_IMAGE_EDGE = 1568
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 /**
- * Scales an image down to what models actually use. Screenshots stay PNG so text stays sharp,
- * unless that's still too big. GIFs are left alone (shrinking one would lose its animation).
+ * Scales an image down to what models actually use, keeping its format (so screenshots stay PNG
+ * and text stays sharp). Only if that's still too big does it become a JPEG. GIFs are left
+ * alone (shrinking one would lose its animation).
  */
 export async function shrinkImage(image: AttachmentInput): Promise<AttachmentInput> {
   if (image.kind !== 'image' || image.mediaType === 'image/gif') return image
@@ -24,11 +25,25 @@ export async function shrinkImage(image: AttachmentInput): Promise<AttachmentInp
     return image
   }
   const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale))
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  const type = image.mediaType === 'image/png' ? 'image/png' : 'image/jpeg'
-  let blob = await canvas.convertToBlob({ type, quality: 0.9 })
-  if (blob.size > MAX_IMAGE_BYTES) blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 })
+  const context = canvas.getContext('2d')!
+  const encode = (type: string): Promise<Blob> => {
+    context.clearRect(0, 0, canvas.width, canvas.height)
+    // JPEG has no transparency: without a background, see-through pixels (like the shadow
+    // around a macOS window screenshot) would turn black.
+    if (type === 'image/jpeg') {
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    return canvas.convertToBlob({ type, quality: 0.9 })
+  }
+  let blob: Blob
+  try {
+    blob = await encode(image.mediaType)
+    if (blob.size > MAX_IMAGE_BYTES) blob = await encode('image/jpeg')
+  } finally {
+    bitmap.close()
+  }
   const name = blob.type === image.mediaType ? image.name : image.name.replace(/(\.\w+)?$/, '.jpg')
   return { ...image, name, mediaType: blob.type, data: new Uint8Array(await blob.arrayBuffer()) }
 }

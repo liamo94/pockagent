@@ -43,7 +43,10 @@ const PRIVATE_TYPES = ['org.nspasteboard.ConcealedType', 'org.nspasteboard.Trans
 
 async function isPrivate(): Promise<boolean> {
   const found = await Promise.all(
-    PRIVATE_TYPES.map((type) => clipboard.has(`electron application/osclipboard;format="${type}"`)),
+    PRIVATE_TYPES.map((type) =>
+      // If this check isn't supported, carry on as before rather than breaking the clipboard chip.
+      clipboard.has(`electron application/osclipboard;format="${type}"`).catch(() => false),
+    ),
   )
   return found.includes(true)
 }

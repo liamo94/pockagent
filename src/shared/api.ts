@@ -57,6 +57,8 @@ export interface PockagentApi {
     dismiss(): void
   }
   window: {
+    /** The UI is listening for events. Main holds events until then, so none sent at launch are lost. */
+    ready(): void
     hide(): void
     toggleExpanded(): void
     togglePinned(): void
@@ -79,7 +81,7 @@ export const API_METHODS = {
   providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
   settings: ['get', 'update'],
   clipboard: ['take', 'dismiss'],
-  window: ['hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
+  window: ['ready', 'hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
   commands: ['list', 'run'],
 } as const satisfies { [G in keyof ApiGroups]: ReadonlyArray<keyof ApiGroups[G]> }
 

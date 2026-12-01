@@ -53,8 +53,13 @@ async function start(): Promise<void> {
   const window: ChatWindow = new ChatWindow(state, {
     onShown: () => {
       chats.markSeen()
+      warnAboutShortcuts()
       void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
-      void clipboard.offer().then((offer) => window.send({ type: 'window-shown', clipboard: offer }))
+      // The UI focuses the composer on this event, so it goes out even if the clipboard can't be read.
+      void clipboard
+        .offer()
+        .catch(() => null)
+        .then((offer) => window.send({ type: 'window-shown', clipboard: offer }))
     },
     onHidden: () => {},
   })
@@ -111,19 +116,23 @@ async function start(): Promise<void> {
   )
 
   let registeredShortcuts = ''
+  let shortcutWarning: string | null = null
   function applyShortcuts(shortcuts: Settings['shortcuts']): void {
     // Only when they change, or every settings change would repeat the warning below.
     const key = JSON.stringify(shortcuts)
     if (key === registeredShortcuts) return
     registeredShortcuts = key
     const failed = registerHotkeys(shortcuts, commands.globalHandlers())
-    if (failed.length > 0) {
-      emit({
-        type: 'toast',
-        kind: 'error',
-        message: `Another app is using ${failed.join(' and ')}. Pick a different shortcut in Settings.`,
-      })
-    }
+    shortcutWarning =
+      failed.length > 0 ? `Another app is using ${failed.join(' and ')}. Pick a different shortcut in Settings.` : null
+    warnAboutShortcuts()
+  }
+
+  /** Waits until the window is on screen: at launch it's hidden, and a toast there would go unseen. */
+  function warnAboutShortcuts(): void {
+    if (!shortcutWarning || !window.isVisible()) return
+    emit({ type: 'toast', kind: 'error', message: shortcutWarning })
+    shortcutWarning = null
   }
 
   function applySettings(next: Settings): void {

@@ -67,63 +67,68 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
     if (draft.trim() && draft !== text) void api.messages.editLast(message.chatId, draft)
   }
 
+  const canEdit = editable && !busy
+  // Beside the message, not under it, so they take no space until you hover.
+  const actions = (text || canEdit) && !editing && (
+    <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
+      {text && <CopyButton text={text} iconOnly />}
+      {canEdit && (
+        <button
+          type="button"
+          aria-label="Edit"
+          title="Edit"
+          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          onClick={() => {
+            setDraft(text)
+            setEditing(true)
+          }}
+        >
+          <PencilIcon className="size-3.5" />
+        </button>
+      )}
+    </div>
+  )
+
   return (
-    <div className="group flex flex-col items-end">
-      <Attachments items={message.attachments} />
-      {editing ? (
-        <div className="w-full max-w-[85%]">
-          <Textarea
-            autoFocus
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              // ⌘↩ saves too. Handling it here stops it also pasting the last reply.
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                save()
-              }
-              if (e.key === 'Escape') {
-                e.stopPropagation()
-                setEditing(false)
-              }
-            }}
-          />
-          <div className="mt-1.5 flex justify-end gap-1.5">
-            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-            <Button size="sm" onClick={save}>
-              Send
-            </Button>
-          </div>
-        </div>
-      ) : (
-        text && (
-          // Actions sit beside the bubble, not under it, so they take no space until you hover.
-          <div className="flex max-w-[85%] items-end gap-1">
-            <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
-              <CopyButton text={text} iconOnly />
-              {editable && !busy && (
-                <button
-                  type="button"
-                  aria-label="Edit"
-                  title="Edit"
-                  className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  onClick={() => {
-                    setDraft(text)
-                    setEditing(true)
-                  }}
-                >
-                  <PencilIcon className="size-3.5" />
-                </button>
-              )}
+    <div className="group flex items-end justify-end gap-1">
+      {actions}
+      <div className={cn('flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
+        <Attachments items={message.attachments} />
+        {editing ? (
+          <div className="w-full">
+            <Textarea
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                // ⌘↩ saves too. Handling it here stops it also pasting the last reply.
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  save()
+                }
+                if (e.key === 'Escape') {
+                  e.stopPropagation()
+                  setEditing(false)
+                }
+              }}
+            />
+            <div className="mt-1.5 flex justify-end gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={save}>
+                Send
+              </Button>
             </div>
-            <div className="selectable min-w-0 rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2 whitespace-pre-wrap">
+          </div>
+        ) : (
+          text && (
+            <div className="selectable max-w-full rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2 whitespace-pre-wrap">
               {text}
             </div>
-          </div>
-        )
-      )}
+          )
+        )}
+      </div>
     </div>
   )
 }
@@ -232,26 +237,23 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
 
 export function MessageList({ messages }: { messages: Message[] }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const stickToBottom = useRef(true)
+  /** Whether you're at the bottom, so new text should keep it in view. */
   const [atBottom, setAtBottom] = useState(true)
   const busy = messages.at(-1)?.status === 'streaming'
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
-  // Changes when you send something or open another chat. Either way, show the bottom.
-  const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
-  const seenAnchor = useRef(anchor)
 
-  const scrollToBottom = (): void => {
-    const el = scroller.current
-    if (el) el.scrollTop = el.scrollHeight
+  // Changes when you send something or open another chat. Either way, go to the bottom.
+  const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
+  const [seenAnchor, setSeenAnchor] = useState(anchor)
+  if (anchor !== seenAnchor) {
+    setSeenAnchor(anchor)
+    setAtBottom(true)
   }
 
   // Follow new text while you're at the bottom; stay put if you've scrolled up to read.
   useLayoutEffect(() => {
-    if (anchor !== seenAnchor.current) {
-      seenAnchor.current = anchor
-      stickToBottom.current = true
-    }
-    if (stickToBottom.current) scrollToBottom()
+    const el = scroller.current
+    if (el && atBottom) el.scrollTop = el.scrollHeight
   })
 
   return (
@@ -261,9 +263,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
         className="h-full overflow-y-auto"
         onScroll={(e) => {
           const el = e.currentTarget
-          const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-          stickToBottom.current = nearBottom
-          setAtBottom(nearBottom)
+          setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
         }}
       >
         <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-6">
@@ -283,10 +283,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
           type="button"
           aria-label="Jump to the latest message"
           title="Jump to the latest message"
-          onClick={() => {
-            stickToBottom.current = true
-            scrollToBottom()
-          }}
+          onClick={() => setAtBottom(true)}
           className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-card p-1.5 text-muted-foreground shadow-sm hover:text-foreground"
         >
           <ArrowDownIcon className="size-4" />
