@@ -56,7 +56,7 @@ function Title() {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') save()
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) save()
           if (e.key === 'Escape') {
             e.stopPropagation()
             setEditing(false)

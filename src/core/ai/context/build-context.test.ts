@@ -12,6 +12,7 @@ const message = (role: Message['role'], parts: MessagePart[], extra: Partial<Mes
   model: null,
   status: 'complete',
   error: null,
+  finishReason: null,
   attachments: [],
   usage: null,
   createdAt: 0,
@@ -58,11 +59,24 @@ describe('buildContext', () => {
     ])
   })
 
-  it('leaves out failed replies with nothing in them', async () => {
+  it('leaves out failed replies, even with some text in them', async () => {
     const { messages } = await build([
       message('user', [{ type: 'text', text: 'hi' }]),
       message('assistant', [], { status: 'error', error: 'boom' }),
+      message('user', [{ type: 'text', text: 'again' }]),
+      message('assistant', [{ type: 'text', text: 'Half an ans' }], { status: 'error', error: 'boom' }),
     ])
-    expect(messages).toEqual([{ role: 'user', content: 'hi' }])
+    expect(messages).toEqual([
+      { role: 'user', content: 'hi' },
+      { role: 'user', content: 'again' },
+    ])
+  })
+
+  it('keeps replies you stopped', async () => {
+    const { messages } = await build([
+      message('user', [{ type: 'text', text: 'hi' }]),
+      message('assistant', [{ type: 'text', text: 'Hel' }], { status: 'stopped' }),
+    ])
+    expect(messages.at(-1)).toEqual({ role: 'assistant', content: [{ type: 'text', text: 'Hel' }] })
   })
 })

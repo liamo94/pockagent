@@ -64,6 +64,13 @@ describe('pickDefaultModel', () => {
     expect(pickDefaultModel(openai)?.modelId).toBe('gpt-5.1')
     expect(pickDefaultModel([])).toBeNull()
   })
+
+  it('never picks a Pro-tier model, even the newest', () => {
+    const pro = { providerId: 'openai', modelId: 'gpt-5.5-pro', name: 'GPT-5.5 Pro' }
+    const priced = { ...pro, modelId: 'gpt-5.5-max', price: { input: 15, output: 120 } }
+    expect(pickDefaultModel([pro, priced, ...openai])?.modelId).toBe('gpt-5.1')
+    expect(pickDefaultModel([pro])?.modelId).toBe('gpt-5.5-pro') // better than nothing
+  })
 })
 
 describe('pickTitleModel', () => {

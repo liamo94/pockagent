@@ -25,3 +25,18 @@ change crosses IPC as a small update, not the whole reply:
 Every run gets an `AbortController`. Pressing ⌘. aborts it, the AI SDK closes the HTTP stream, and
 the provider stops writing, so you stop paying for tokens too. Whatever arrived so far is saved
 with status `stopped`.
+
+## Why a reply ends
+
+The last part of every model call, `finish-step`, says why the model stopped: its **finish
+reason**. The common ones:
+
+- `stop`: it finished what it wanted to say.
+- `tool-calls`: it stopped to ask for tools. The agent loop runs them and calls the model again.
+- `length`: it hit its output token limit (`max_tokens`) partway through. The reply looks
+  finished but isn't.
+- `content-filter`: the provider's safety filter cut it off.
+
+A cut-off reply still arrives as a normal stream, so without the finish reason you can't tell it
+apart. `runAgent` returns the last one, `ChatRunner` saves it on the message, and the UI shows
+"Cut off" or "Blocked" next to the model name.

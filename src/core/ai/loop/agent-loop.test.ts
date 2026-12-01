@@ -11,7 +11,7 @@ const usage = {
 }
 
 /** One model call's reply, as the provider would stream it. */
-function reply(parts: LanguageModelV4StreamPart[], finish: 'stop' | 'tool-calls' = 'stop') {
+function reply(parts: LanguageModelV4StreamPart[], finish: 'stop' | 'tool-calls' | 'length' = 'stop') {
   return {
     stream: new ReadableStream<LanguageModelV4StreamPart>({
       start(controller) {
@@ -64,9 +64,14 @@ describe('runAgent', () => {
   it('stops after one step when the model asks for no tools', async () => {
     const model = new MockLanguageModelV4({ doStream: [reply(say('Hi!'))] })
     const { result, events } = run(model, [])
-    expect(await result).toEqual({ steps: 1, usage: { inputTokens: 10, outputTokens: 5 } })
+    expect(await result).toEqual({ steps: 1, usage: { inputTokens: 10, outputTokens: 5 }, finishReason: 'stop' })
     expect(events).toEqual([{ type: 'text', text: 'Hi!' }])
     expect(model.doStreamCalls[0]!.tools).toBeUndefined()
+  })
+
+  it('reports a reply cut off by the output limit', async () => {
+    const model = new MockLanguageModelV4({ doStream: [reply(say('Once upon a'), 'length')] })
+    expect((await run(model, []).result).finishReason).toBe('length')
   })
 
   it('runs a tool, sends the result back, and lets the model finish', async () => {

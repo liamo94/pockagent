@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ClipboardPasteIcon, FileTextIcon, PencilIcon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 import { messageText } from '@shared/message-parts'
-import type { AttachmentMeta, Message } from '@shared/types'
+import type { AttachmentMeta, FinishReason, Message } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
@@ -70,7 +70,8 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              // ⌘↩ saves too. Handling it here stops it also pasting the last reply.
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 save()
               }
@@ -117,11 +118,21 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
   )
 }
 
+/** Replies that ended early, rather than because the model was done. */
+const ENDINGS: Partial<Record<FinishReason, { label: string; hint: string }>> = {
+  length: {
+    label: 'Cut off',
+    hint: 'The reply hit the model’s output limit. Ask it to continue, or regenerate.',
+  },
+  'content-filter': { label: 'Blocked', hint: 'The provider’s content filter stopped this reply.' },
+}
+
 function AssistantMessage({ message, isLast }: { message: Message; isLast: boolean }) {
   const providers = useStore((s) => s.providers)
   const streaming = message.status === 'streaming'
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
+  const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
 
   return (
     <div className="group">
@@ -177,6 +188,11 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
           )}
           <span className="ml-auto text-[11px] text-muted-foreground">
             {message.status === 'stopped' && 'Stopped · '}
+            {ending && (
+              <span title={ending.hint} className="text-amber-600 dark:text-amber-400">
+                {ending.label} ·{' '}
+              </span>
+            )}
             {modelName(models, message.model)}
           </span>
         </div>

@@ -15,6 +15,9 @@ import type { SecretStore } from './secret-store'
 export class ProviderRegistry {
   /** Problems found when re-checking a CLI provider (e.g. signed out), shown in Settings. */
   private problems = new Map<ProviderId, string>()
+  /** The refresh in progress, so two callers share one. */
+  private refreshing: Promise<void> | null = null
+  private refreshedAt = -Infinity
 
   constructor(
     private definitions: ProviderDefinition[],
@@ -23,6 +26,7 @@ export class ProviderRegistry {
     private state: AppState,
     private catalogue: ModelCatalogue,
     private onChange: () => void,
+    private now: () => number = Date.now,
   ) {}
 
   list(): ProviderInfo[] {
@@ -111,9 +115,22 @@ export class ProviderRegistry {
   }
 
   /** Re-fetches model lists (and the price catalogue) in the background; failures keep the last known data. */
-  async refreshModels(): Promise<void> {
-    await Promise.all([this.catalogue.refresh(), ...this.definitions.map((d) => this.refresh(d))])
-    this.onChange()
+  refreshModels(): Promise<void> {
+    this.refreshing ??= Promise.all([this.catalogue.refresh(), ...this.definitions.map((d) => this.refresh(d))])
+      .then(() => this.onChange())
+      .finally(() => {
+        this.refreshing = null
+        this.refreshedAt = this.now()
+      })
+    return this.refreshing
+  }
+
+  /**
+   * Refreshes when the last refresh is older than `maxAge`. The app can stay open for weeks, so
+   * refreshing only at launch would miss new models and a Claude Code sign-out.
+   */
+  async refreshIfStale(maxAge: number): Promise<void> {
+    if (this.now() - this.refreshedAt >= maxAge) await this.refreshModels()
   }
 
   languageModel(ref: ModelRef): LanguageModel {

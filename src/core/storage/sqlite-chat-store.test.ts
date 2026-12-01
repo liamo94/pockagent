@@ -4,9 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
+import { KEEP_DELETED_FOR } from './chat-store'
 import { MIGRATIONS, SqliteChatStore, toFtsQuery } from './sqlite-chat-store'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
+
+/** The database underneath, to check what's really left on disk. */
+const rawDb = (store: SqliteChatStore): Database.Database => (store as unknown as { db: Database.Database }).db
 
 describe('SqliteChatStore', () => {
   let store: SqliteChatStore
@@ -89,6 +93,52 @@ describe('SqliteChatStore', () => {
     await store.updateMessage(message.id, { parts: textParts('final answer'), status: 'complete' })
     expect(await store.search('draft')).toEqual([])
     expect(await store.search('final')).toHaveLength(1)
+  })
+
+  it('saves why a reply ended', async () => {
+    const chat = await store.createChat(model)
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: [], status: 'streaming' })
+    expect(reply.finishReason).toBeNull()
+    expect((await store.updateMessage(reply.id, { status: 'complete', finishReason: 'length' })).finishReason).toBe(
+      'length',
+    )
+  })
+
+  it('deletes attachments with their messages, and purges everything a month later', async () => {
+    const count = (table: string): number =>
+      (rawDb(store).prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+    const attach = (name: string) => [
+      { kind: 'text' as const, name, mediaType: 'text/plain', data: new TextEncoder().encode(name) },
+    ]
+    const gone = await store.createChat(model)
+    const old = await store.addMessage({
+      chatId: gone.id,
+      role: 'user',
+      parts: textParts('old'),
+      attachments: attach('a'),
+    })
+    const kept = await store.createChat(model)
+    await store.addMessage({ chatId: kept.id, role: 'user', parts: textParts('keep'), attachments: attach('b') })
+    const edited = await store.addMessage({
+      chatId: kept.id,
+      role: 'user',
+      parts: textParts('edited away'),
+      attachments: attach('c'),
+    })
+
+    await store.deleteChat(gone.id)
+    await store.deleteMessagesFrom(kept.id, edited.id)
+    expect(await store.getAttachmentData(old.attachments[0]!.id)).toBeNull()
+    expect(await store.getAttachmentData(edited.attachments[0]!.id)).toBeNull()
+
+    await store.purgeDeleted() // too soon: still there for a future sync
+    expect([count('chats'), count('messages'), count('attachments')]).toEqual([2, 3, 3])
+
+    clock += KEEP_DELETED_FOR + 1
+    await store.purgeDeleted()
+    expect([count('chats'), count('messages'), count('attachments')]).toEqual([1, 1, 1])
+    expect(await store.search('old')).toEqual([])
+    expect((await store.listMessages(kept.id)).map((m) => messageText(m))).toEqual(['keep'])
   })
 
   it('marks interrupted replies as stopped', async () => {

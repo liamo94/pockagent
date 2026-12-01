@@ -7,7 +7,7 @@ import {
   type ModelMessage,
   type ToolResultPart,
 } from 'ai'
-import type { TokenUsage, ToolState } from '@shared/types'
+import type { FinishReason, TokenUsage, ToolState } from '@shared/types'
 import type { Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 
@@ -49,6 +49,8 @@ export interface AgentRun {
 export interface AgentResult {
   usage: TokenUsage
   steps: number
+  /** Why the last model call ended. 'length' means the reply was cut off. */
+  finishReason: FinishReason | null
 }
 
 export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => void): Promise<AgentResult> {
@@ -56,6 +58,7 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
   const tools = toSdkTools(run.tools)
   const maxSteps = run.maxSteps ?? 20
   let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
+  let finishReason: FinishReason | null = null
 
   for (let step = 1; ; step++) {
     // 1. One model call. Its reply streams in as parts.
@@ -93,17 +96,19 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
         })
       } else if (part.type === 'tool-error') {
         onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
-      } else if (part.type === 'finish-step') usage = addUsage(usage, part.usage)
-      else if (part.type === 'error') throw part.error
+      } else if (part.type === 'finish-step') {
+        usage = addUsage(usage, part.usage)
+        finishReason = part.finishReason
+      } else if (part.type === 'error') throw part.error
     }
-    if (run.signal.aborted) return { usage, steps: step }
+    if (run.signal.aborted) return { usage, steps: step, finishReason: null }
 
     // The reply goes into the conversation exactly as the provider sent it (including any
     // signatures on its thinking, which some providers need back while tools are in play).
     messages.push(...(await result.response).messages)
 
     // 2. No tool calls means the model is done.
-    if (!askedForTools) return { usage, steps: step }
+    if (!askedForTools) return { usage, steps: step, finishReason }
     if (step >= maxSteps) throw new Error(`Stopped after ${maxSteps} rounds of tools.`)
 
     // Run the tools and send the results back. 3. Then loop.

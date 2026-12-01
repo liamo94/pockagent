@@ -141,7 +141,10 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
         yield {
           type: 'finish',
           usage: usageOf(message.usage),
-          finishReason: { unified: 'stop', raw: message.stop_reason ?? undefined },
+          finishReason: {
+            unified: message.stop_reason === 'max_tokens' ? 'length' : 'stop',
+            raw: message.stop_reason ?? undefined,
+          },
         }
         return
       }

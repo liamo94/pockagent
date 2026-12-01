@@ -94,6 +94,7 @@ export class ChatRunner {
 
     let error: string | null = null
     let usage = null
+    let finishReason = null
     try {
       const result = await runAgent(
         {
@@ -107,12 +108,14 @@ export class ChatRunner {
         onEvent,
       )
       usage = result.usage
+      finishReason = result.finishReason
     } catch (caught) {
       if (!controller.signal.aborted) error = describeError(caught)
     }
 
     const status = controller.signal.aborted ? 'stopped' : error ? 'error' : 'complete'
-    message = await store.updateMessage(message.id, { parts: parts.parts, status, error, usage })
+    if (status !== 'complete') finishReason = null
+    message = await store.updateMessage(message.id, { parts: parts.parts, status, error, usage, finishReason })
     this.runs.delete(chatId)
     emit({ type: 'message-updated', message })
     emit({ type: 'chats-changed' })

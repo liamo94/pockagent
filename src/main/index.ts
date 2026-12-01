@@ -27,6 +27,9 @@ import { ChatWindow } from './window'
 
 registerAttachmentScheme()
 
+/** How old model lists can get before opening the window fetches them again. */
+const MODEL_REFRESH_INTERVAL = 6 * 60 * 60 * 1000
+
 // For development: run against a separate data folder, e.g. a copy of your chats.
 if (process.env.POCKAGENT_DATA_DIR) app.setPath('userData', process.env.POCKAGENT_DATA_DIR)
 
@@ -43,12 +46,14 @@ async function start(): Promise<void> {
   const state = new AppState(join(dataDir, 'state.json'))
   const store = new SqliteChatStore(join(dataDir, 'chats.sqlite'))
   await store.recoverInterrupted()
+  await store.purgeDeleted()
   const clipboard = new ClipboardOffers()
   const commands = new CommandRegistry()
 
   const window: ChatWindow = new ChatWindow(state, {
     onShown: () => {
       chats.markSeen()
+      void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
       void clipboard.offer().then((offer) => window.send({ type: 'window-shown', clipboard: offer }))
     },
     onHidden: () => {},
@@ -105,12 +110,13 @@ async function start(): Promise<void> {
     },
   )
 
-  function applySettings(next: Settings): void {
-    nativeTheme.themeSource = next.appearance
-    if (app.isPackaged && app.getLoginItemSettings().openAtLogin !== next.launchAtLogin) {
-      app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
-    }
-    const failed = registerHotkeys(next.shortcuts, commands.globalHandlers())
+  let registeredShortcuts = ''
+  function applyShortcuts(shortcuts: Settings['shortcuts']): void {
+    // Only when they change, or every settings change would repeat the warning below.
+    const key = JSON.stringify(shortcuts)
+    if (key === registeredShortcuts) return
+    registeredShortcuts = key
+    const failed = registerHotkeys(shortcuts, commands.globalHandlers())
     if (failed.length > 0) {
       emit({
         type: 'toast',
@@ -118,6 +124,14 @@ async function start(): Promise<void> {
         message: `Another app is using ${failed.join(' and ')}. Pick a different shortcut in Settings.`,
       })
     }
+  }
+
+  function applySettings(next: Settings): void {
+    nativeTheme.themeSource = next.appearance
+    if (app.isPackaged && app.getLoginItemSettings().openAtLogin !== next.launchAtLogin) {
+      app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
+    }
+    applyShortcuts(next.shortcuts)
   }
 
   const ctx: AppContext = {

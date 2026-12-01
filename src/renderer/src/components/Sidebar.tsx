@@ -64,7 +64,7 @@ export function Sidebar() {
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => saveRename(row.id)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') saveRename(row.id)
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveRename(row.id)
                     if (e.key === 'Escape') {
                       e.stopPropagation()
                       setRenaming(null)

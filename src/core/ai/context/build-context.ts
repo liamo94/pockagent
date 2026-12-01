@@ -24,7 +24,7 @@ export async function buildContext(input: {
   const messages: ModelMessage[] = []
   for (const message of input.messages) {
     if (message.role === 'user') messages.push(await userMessage(message, input.loadAttachment))
-    else messages.push(...assistantMessages(message))
+    else if (message.status !== 'error') messages.push(...assistantMessages(message))
   }
   return { instructions: input.systemPrompt.trim() || undefined, messages }
 }
@@ -53,7 +53,8 @@ async function userMessage(message: Message, loadAttachment: LoadAttachment): Pr
  * continues. We store a reply as one list of parts, so this splits it at each round of tools.
  *
  * Thinking from earlier turns is left out: providers don't need it once the turn is over, and
- * it would cost tokens on every request. Failed or empty replies are left out too.
+ * it would cost tokens on every request. Empty replies are left out too. Failed ones never get
+ * here (see buildContext): the model shouldn't see half an answer as something it said.
  */
 function assistantMessages(message: Message): ModelMessage[] {
   const result: ModelMessage[] = []

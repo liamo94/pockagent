@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { messageText } from '@shared/message-parts'
 import type { AttachmentMeta, Chat, Message, MessagePart, ModelRef, SearchResult, TokenUsage } from '@shared/types'
-import type { ChatPatch, ChatStore, MessagePatch, NewMessage } from './chat-store'
+import { KEEP_DELETED_FOR, type ChatPatch, type ChatStore, type MessagePatch, type NewMessage } from './chat-store'
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
 export const MIGRATIONS = [
@@ -72,6 +72,8 @@ export const MIGRATIONS = [
     ORDER BY p.position DESC LIMIT 1
   );
   `,
+  // Why the model stopped writing a reply, e.g. 'length' when it hit its output limit.
+  `ALTER TABLE messages ADD COLUMN finish_reason TEXT;`,
 ]
 
 interface ChatRow {
@@ -96,6 +98,7 @@ interface MessageRow {
   model_id: string | null
   status: Message['status']
   error: string | null
+  finish_reason: Message['finishReason']
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -137,6 +140,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
   status: row.status,
   error: row.error,
+  finishReason: row.finish_reason,
   attachments,
   usage: row.usage ? (JSON.parse(row.usage) as TokenUsage) : null,
   createdAt: row.created_at,
@@ -217,6 +221,12 @@ export class SqliteChatStore implements ChatStore {
     const now = this.now()
     this.db.transaction(() => {
       this.db.prepare('UPDATE chats SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+      this.db
+        .prepare(
+          `UPDATE attachments SET deleted_at = ?, updated_at = ?
+           WHERE deleted_at IS NULL AND message_id IN (SELECT id FROM messages WHERE chat_id = ?)`,
+        )
+        .run(now, now, id)
       this.db
         .prepare('UPDATE messages SET deleted_at = ?, updated_at = ? WHERE chat_id = ? AND deleted_at IS NULL')
         .run(now, now, id)
@@ -305,7 +315,7 @@ export class SqliteChatStore implements ChatStore {
     const usage = patch.usage === undefined ? current.usage : patch.usage
     this.db
       .prepare(
-        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, usage = ?, updated_at = ? WHERE id = ?',
+        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, usage = ?, finish_reason = ?, updated_at = ? WHERE id = ?',
       )
       .run(
         JSON.stringify(parts),
@@ -313,6 +323,7 @@ export class SqliteChatStore implements ChatStore {
         patch.status ?? current.status,
         patch.error === undefined ? current.error : patch.error,
         usage ? JSON.stringify(usage) : null,
+        patch.finishReason === undefined ? current.finishReason : patch.finishReason,
         this.now(),
         id,
       )
@@ -321,13 +332,19 @@ export class SqliteChatStore implements ChatStore {
 
   async deleteMessagesFrom(chatId: string, messageId: string): Promise<void> {
     const now = this.now()
-    this.db
-      .prepare(
-        `UPDATE messages SET deleted_at = ?, updated_at = ?
-         WHERE chat_id = ? AND deleted_at IS NULL
-           AND position >= (SELECT position FROM messages WHERE id = ?)`,
-      )
-      .run(now, now, chatId, messageId)
+    const from = 'chat_id = @chatId AND position >= (SELECT position FROM messages WHERE id = @messageId)'
+    const params = { now, chatId, messageId }
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE attachments SET deleted_at = @now, updated_at = @now
+           WHERE deleted_at IS NULL AND message_id IN (SELECT id FROM messages WHERE ${from})`,
+        )
+        .run(params)
+      this.db
+        .prepare(`UPDATE messages SET deleted_at = @now, updated_at = @now WHERE deleted_at IS NULL AND ${from}`)
+        .run(params)
+    })()
   }
 
   async getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null> {
@@ -373,6 +390,19 @@ export class SqliteChatStore implements ChatStore {
 
   async recoverInterrupted(): Promise<void> {
     this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
+  }
+
+  async purgeDeleted(): Promise<void> {
+    const before = this.now() - KEEP_DELETED_FOR
+    const gone =
+      'SELECT id FROM messages WHERE deleted_at < @before OR chat_id IN (SELECT id FROM chats WHERE deleted_at < @before)'
+    // Children first: attachments point at messages, and messages at chats. Deleting a message
+    // also takes its text out of the search index (the messages_ad trigger).
+    this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`).run({ before })
+      this.db.prepare(`DELETE FROM messages WHERE id IN (${gone})`).run({ before })
+      this.db.prepare('DELETE FROM chats WHERE deleted_at < @before').run({ before })
+    })()
   }
 
   close(): void {

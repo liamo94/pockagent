@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import type { Appearance, CliProviderInfo, CommandInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,7 +13,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
-import { modelName, sameModel } from '@/lib/format'
+import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
@@ -165,7 +166,13 @@ export function SettingsView() {
             <Row key={command.id} label={command.title}>
               <ShortcutRecorder
                 value={settings.shortcuts[command.id] ?? ''}
-                onChange={(keys) => update({ shortcuts: { ...settings.shortcuts, [command.id]: keys } })}
+                onChange={(keys) => {
+                  const taken = globalCommands.find(
+                    (c) => c.id !== command.id && keys && settings.shortcuts[c.id] === keys,
+                  )
+                  if (taken) toast.error(`${formatShortcut(keys)} is already the shortcut for “${taken.title}”.`)
+                  else update({ shortcuts: { ...settings.shortcuts, [command.id]: keys } })
+                }}
               />
             </Row>
           ))}
