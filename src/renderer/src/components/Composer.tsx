@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { ModelPicker, ProviderPicker } from './ModelPicker'
 
 interface Pending {
   key: number
@@ -202,6 +203,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               e.target.value = ''
             }}
           />
+          <div className="flex min-w-0 flex-1 items-center">
+            <ProviderPicker />
+            <span className="text-xs text-muted-foreground/50">/</span>
+            <ModelPicker />
+          </div>
           {busy ? (
             <Button
               size="icon"

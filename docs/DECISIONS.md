@@ -28,7 +28,9 @@ something, and paste the answer back where you were.
   - **For personal use.** Anthropic's Agent SDK docs say third-party apps shouldn't offer Claude.ai login
     unless Anthropic has approved them. Check their terms, or ask, before a public release ships this.
 - **Later:** Codex (your ChatGPT subscription) the same way, and turning tools on for agent work.
-- **Provider and model pickers:** two dropdowns in the header, `Provider / Model`. Provider lists what
+- **Provider and model pickers:** two dropdowns in the composer, next to the attach button, as
+  `Provider / Model`. They used to sit in the header, which squeezed the chat title in the small window.
+  A reply only names its model when that differs from the chat's current one. Provider lists what
   you've connected (plus "Add …" for the rest); Model lists only that provider's models.
   - Switching provider picks the model you last used with it, then your default, then its best model. It
     never switches you onto a Very expensive (Pro-tier) model; you have to pick those yourself.

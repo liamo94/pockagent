@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
-import { timeAgo } from '@/lib/format'
+import { groupByDate, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Highlight } from './Highlight'
@@ -24,6 +24,8 @@ export function Sidebar() {
   const rows = results
     ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, updatedAt: r.updatedAt }))
     : chats.map((c) => ({ id: c.id, title: c.title, snippet: null, updatedAt: c.updatedAt }))
+  // Date headings, keyed by the first chat under each. Search results are by relevance, so none there.
+  const headings = new Map(results ? [] : groupByDate(rows).map((g) => [g.items[0]!.id, g.label]))
 
   const saveRename = (id: string): void => {
     setRenaming(null)
@@ -48,74 +50,83 @@ export function Sidebar() {
           <p className="px-2 py-4 text-center text-xs text-muted-foreground">{query ? 'No matches' : 'No chats yet'}</p>
         )}
         {rows.map((row) => (
-          <div
-            key={row.id}
-            onClick={() => void openChat(row.id)}
-            className={cn(
-              'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
-              row.id === currentChatId && 'bg-accent text-accent-foreground hover:bg-accent',
-            )}
-          >
-            <div className="min-w-0 flex-1">
-              {renaming === row.id ? (
-                <input
-                  autoFocus
-                  value={draft}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onBlur={() => saveRename(row.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveRename(row.id)
-                    if (e.key === 'Escape') {
-                      e.stopPropagation()
-                      setRenaming(null)
-                    }
-                  }}
-                  className="w-full rounded border bg-card px-1 text-xs outline-none"
-                />
-              ) : (
-                <div className="truncate text-xs font-medium">{row.title}</div>
-              )}
-              <div className="truncate text-[11px] text-muted-foreground">
-                {row.snippet ? <Highlight snippet={row.snippet} /> : timeAgo(row.updatedAt)}
+          <Fragment key={row.id}>
+            {headings.get(row.id) && (
+              <div className="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground first:pt-1">
+                {headings.get(row.id)}
               </div>
+            )}
+            <div
+              title={timeAgo(row.updatedAt)}
+              onClick={() => void openChat(row.id)}
+              className={cn(
+                'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
+                row.id === currentChatId && 'bg-accent text-accent-foreground hover:bg-accent',
+              )}
+            >
+              <div className="min-w-0 flex-1">
+                {renaming === row.id ? (
+                  <input
+                    autoFocus
+                    value={draft}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={() => saveRename(row.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveRename(row.id)
+                      if (e.key === 'Escape') {
+                        e.stopPropagation()
+                        setRenaming(null)
+                      }
+                    }}
+                    className="w-full rounded border bg-card px-1 text-xs outline-none"
+                  />
+                ) : (
+                  <div className="truncate text-xs font-medium">{row.title}</div>
+                )}
+                {row.snippet && (
+                  <div className="truncate text-[11px] text-muted-foreground">
+                    <Highlight snippet={row.snippet} />
+                  </div>
+                )}
+              </div>
+              <StatusDot status={statuses[row.id]} />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Chat options"
+                    onClick={(e) => e.stopPropagation()}
+                    className="rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background data-[state=open]:opacity-100"
+                  >
+                    <MoreHorizontalIcon className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setDraft(row.title)
+                      setRenaming(row.id)
+                    }}
+                  >
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => {
+                      void api.chats.delete(row.id)
+                      if (row.id === currentChatId) void openChat(null)
+                      toast(`Deleted “${row.title}”`, {
+                        action: { label: 'Undo', onClick: () => void api.chats.restore(row.id) },
+                      })
+                    }}
+                  >
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-            <StatusDot status={statuses[row.id]} />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Chat options"
-                  onClick={(e) => e.stopPropagation()}
-                  className="rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background data-[state=open]:opacity-100"
-                >
-                  <MoreHorizontalIcon className="size-3.5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setDraft(row.title)
-                    setRenaming(row.id)
-                  }}
-                >
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => {
-                    void api.chats.delete(row.id)
-                    if (row.id === currentChatId) void openChat(null)
-                    toast(`Deleted “${row.title}”`, {
-                      action: { label: 'Undo', onClick: () => void api.chats.restore(row.id) },
-                    })
-                  }}
-                >
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          </Fragment>
         ))}
       </div>
       <button

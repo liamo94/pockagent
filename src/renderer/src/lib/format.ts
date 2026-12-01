@@ -1,4 +1,4 @@
-export { timeAgo } from '@shared/format'
+export { groupByDate, timeAgo } from '@shared/format'
 import type { ModelInfo, ModelRef, ProviderInfo } from '@shared/types'
 
 const SYMBOLS: Record<string, string> = {

@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { dateGroup, groupByDate } from './format'
+
+const now = new Date(2026, 11, 1, 9, 30).getTime() // 1 Dec 2026, 9:30
+const at = (month: number, day: number, year = 2026): number => new Date(year, month, day, 23, 0).getTime()
+
+describe('dateGroup', () => {
+  it('goes by calendar day, not hours ago', () => {
+    expect(dateGroup(at(11, 1), now)).toBe('Today')
+    expect(dateGroup(at(10, 30), now)).toBe('Yesterday') // under 11 hours ago, but yesterday
+    expect(dateGroup(at(10, 25), now)).toBe('Previous 7 days')
+    expect(dateGroup(at(10, 4), now)).toBe('Previous 30 days')
+  })
+
+  it('names the month, and the year when it isn’t this one', () => {
+    expect(dateGroup(at(9, 10), now)).toBe(new Date(at(9, 10)).toLocaleDateString(undefined, { month: 'long' }))
+    expect(dateGroup(at(9, 10, 2025), now)).toBe(
+      new Date(at(9, 10, 2025)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+    )
+  })
+})
+
+describe('groupByDate', () => {
+  it('keeps the order and groups neighbours with the same label', () => {
+    const chats = [at(11, 1), at(11, 1), at(10, 30), at(10, 25)].map((updatedAt, id) => ({ id, updatedAt }))
+    expect(groupByDate(chats, now).map((g) => [g.label, g.items.map((c) => c.id)])).toEqual([
+      ['Today', [0, 1]],
+      ['Yesterday', [2]],
+      ['Previous 7 days', [3]],
+    ])
+  })
+})

@@ -1,13 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ClipboardPasteIcon, FileTextIcon, PencilIcon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowDownIcon,
+  ClipboardPasteIcon,
+  FileTextIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  TriangleAlertIcon,
+} from 'lucide-react'
 import { messageText } from '@shared/message-parts'
 import type { AttachmentMeta, FinishReason, Message } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/attachments'
-import { modelName } from '@/lib/format'
-import { useStore } from '@/lib/store'
+import { modelName, sameModel } from '@/lib/format'
+import { useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { CopyButton } from './Markdown'
 import { MessageParts } from './MessageParts'
@@ -92,27 +99,30 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
         </div>
       ) : (
         text && (
-          <div className="selectable max-w-[85%] rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2 whitespace-pre-wrap">
-            {text}
+          // Actions sit beside the bubble, not under it, so they take no space until you hover.
+          <div className="flex max-w-[85%] items-end gap-1">
+            <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
+              <CopyButton text={text} iconOnly />
+              {editable && !busy && (
+                <button
+                  type="button"
+                  aria-label="Edit"
+                  title="Edit"
+                  className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={() => {
+                    setDraft(text)
+                    setEditing(true)
+                  }}
+                >
+                  <PencilIcon className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="selectable min-w-0 rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2 whitespace-pre-wrap">
+              {text}
+            </div>
           </div>
         )
-      )}
-      {!editing && (
-        <div className="mt-0.5 flex h-6 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-          <CopyButton text={text} />
-          {editable && !busy && (
-            <button
-              type="button"
-              className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={() => {
-                setDraft(text)
-                setEditing(true)
-              }}
-            >
-              <PencilIcon className="size-3.5" /> Edit
-            </button>
-          )}
-        </div>
       )}
     </div>
   )
@@ -127,15 +137,33 @@ const ENDINGS: Partial<Record<FinishReason, { label: string; hint: string }>> = 
   'content-filter': { label: 'Blocked', hint: 'The provider’s content filter stopped this reply.' },
 }
 
+interface Note {
+  text: string
+  hint?: string
+  warn?: boolean
+}
+
 function AssistantMessage({ message, isLast }: { message: Message; isLast: boolean }) {
   const providers = useStore((s) => s.providers)
+  const chatModel = useCurrentChat()?.model
   const streaming = message.status === 'streaming'
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
+  // The composer already shows the chat's model; only name one that differs.
+  const maybeNotes: (Note | false | null | undefined)[] = [
+    message.status === 'stopped' && { text: 'Stopped' },
+    ending && { text: ending.label, hint: ending.hint, warn: true },
+    message.model &&
+      !sameModel(message.model, chatModel) && {
+        text: modelName(models, message.model),
+        hint: 'Written by a different model from the one this chat uses now',
+      },
+  ]
+  const notes = maybeNotes.filter((note): note is Note => !!note)
 
   return (
-    <div className="group">
+    <div className="group relative">
       {message.parts.length > 0 ? (
         <MessageParts parts={message.parts} streaming={streaming} />
       ) : (
@@ -160,40 +188,41 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
       {!streaming && (
         <div
           className={cn(
-            'mt-1 flex h-6 items-center gap-0.5 transition-opacity',
-            isLast ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+            'flex h-6 items-center gap-0.5 transition-opacity',
+            // Older replies show their actions in the gap below on hover, taking no space.
+            isLast ? 'mt-1' : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100',
           )}
         >
           {text && <CopyButton text={text} />}
-          {isLast && (
-            <>
-              <button
-                type="button"
-                className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => void api.messages.regenerate(message.chatId)}
-              >
-                <RotateCcwIcon className="size-3.5" /> Regenerate
-              </button>
-              {text && (
+          {isLast &&
+            message.status !== 'error' && ( // a failed reply has Retry instead
+              <>
                 <button
                   type="button"
-                  title="Paste into the app you came from (⌘↩)"
                   className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                  onClick={() => void api.window.pasteBack(text)}
+                  onClick={() => void api.messages.regenerate(message.chatId)}
                 >
-                  <ClipboardPasteIcon className="size-3.5" /> Paste back
+                  <RotateCcwIcon className="size-3.5" /> Regenerate
                 </button>
-              )}
-            </>
-          )}
-          <span className="ml-auto text-[11px] text-muted-foreground">
-            {message.status === 'stopped' && 'Stopped · '}
-            {ending && (
-              <span title={ending.hint} className="text-amber-600 dark:text-amber-400">
-                {ending.label} ·{' '}
-              </span>
+                {text && (
+                  <button
+                    type="button"
+                    title="Paste into the app you came from (⌘↩)"
+                    className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => void api.window.pasteBack(text)}
+                  >
+                    <ClipboardPasteIcon className="size-3.5" /> Paste back
+                  </button>
+                )}
+              </>
             )}
-            {modelName(models, message.model)}
+          <span className="ml-auto text-[11px] text-muted-foreground">
+            {notes.map((note, i) => (
+              <span key={note.text} title={note.hint} className={cn(note.warn && 'text-amber-600 dark:text-amber-400')}>
+                {i > 0 && ' · '}
+                {note.text}
+              </span>
+            ))}
           </span>
         </div>
       )}
@@ -204,39 +233,65 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
 export function MessageList({ messages }: { messages: Message[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
+  const [atBottom, setAtBottom] = useState(true)
   const busy = messages.at(-1)?.status === 'streaming'
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
-  const chatId = messages[0]?.chatId
+  // Changes when you send something or open another chat. Either way, show the bottom.
+  const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
+  const seenAnchor = useRef(anchor)
+
+  const scrollToBottom = (): void => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }
 
   // Follow new text while you're at the bottom; stay put if you've scrolled up to read.
   useLayoutEffect(() => {
-    const el = scroller.current
-    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
+    if (anchor !== seenAnchor.current) {
+      seenAnchor.current = anchor
+      stickToBottom.current = true
+    }
+    if (stickToBottom.current) scrollToBottom()
   })
 
-  // A different chat always opens at the bottom.
-  useEffect(() => {
-    stickToBottom.current = true
-  }, [chatId])
-
   return (
-    <div
-      ref={scroller}
-      className="flex-1 overflow-y-auto"
-      onScroll={(e) => {
-        const el = e.currentTarget
-        stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-      }}
-    >
-      <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 py-4">
-        {messages.map((m, i) =>
-          m.role === 'user' ? (
-            <UserMessage key={m.id} message={m} editable={i === lastUserIndex} busy={busy} />
-          ) : (
-            <AssistantMessage key={m.id} message={m} isLast={i === messages.length - 1} />
-          ),
-        )}
+    <div className="relative min-h-0 flex-1">
+      <div
+        ref={scroller}
+        className="h-full overflow-y-auto"
+        onScroll={(e) => {
+          const el = e.currentTarget
+          const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+          stickToBottom.current = nearBottom
+          setAtBottom(nearBottom)
+        }}
+      >
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-6">
+          {messages.map((m, i) =>
+            m.role === 'user' ? (
+              <UserMessage key={m.id} message={m} editable={i === lastUserIndex} busy={busy} />
+            ) : (
+              <AssistantMessage key={m.id} message={m} isLast={i === messages.length - 1} />
+            ),
+          )}
+        </div>
       </div>
+      {/* Messages fade out above the composer instead of stopping at a hard edge. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background" />
+      {!atBottom && (
+        <button
+          type="button"
+          aria-label="Jump to the latest message"
+          title="Jump to the latest message"
+          onClick={() => {
+            stickToBottom.current = true
+            scrollToBottom()
+          }}
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-card p-1.5 text-muted-foreground shadow-sm hover:text-foreground"
+        >
+          <ArrowDownIcon className="size-4" />
+        </button>
+      )}
     </div>
   )
 }
