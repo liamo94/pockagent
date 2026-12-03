@@ -2,8 +2,8 @@ import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 import { checkAttachments } from '../attachments'
 
-export const messagesApi = ({ store, chats }: AppContext): ApiGroups['messages'] => ({
-  list: (chatId) => store.listMessages(chatId),
+export const messagesApi = ({ chats }: AppContext): ApiGroups['messages'] => ({
+  list: (chatId) => chats.listMessages(chatId),
   send: async (chatId, text, attachments) => {
     checkAttachments(attachments)
     await chats.send(chatId, text, attachments)

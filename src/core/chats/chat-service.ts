@@ -88,6 +88,11 @@ export class ChatService {
     this.runner.start(chatId)
   }
 
+  /** The saved messages, plus the reply streaming in this chat so far. */
+  async listMessages(chatId: string): Promise<Message[]> {
+    return this.runner.withLiveParts(chatId, await this.deps.store.listMessages(chatId))
+  }
+
   stop(chatId: string): void {
     this.runner.stop(chatId)
   }
