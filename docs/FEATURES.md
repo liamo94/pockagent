@@ -102,9 +102,6 @@ language label and a copy button.
 
 ## Composer and your messages
 
-- **Per-chat drafts** (Phase 1). The composer's text and attachments follow you from chat to chat,
-  because the `Composer` keeps one state for all chats. Keep a draft per chat, and keep it when the
-  window hides.
 - **Format your own messages** (Phase 4). Your messages show as plain text. Render them as Markdown
   too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
   indent inside a code block).
@@ -315,8 +312,6 @@ command registry makes them rebindable and lets ⌘K and a cheat sheet list them
   `finish`) as they arrive, with timings. Shows what streaming really looks like under the UI.
 - **Replay a request** (Phase 3). From the inspector, send the same request again with a different
   model, reasoning level or system prompt, and compare.
-- **A mock provider in dev mode** (Phase 1). Replays scripted replies, like `MockLanguageModelV4`
-  does in the tests, so UI work needs no key and costs nothing.
 - **Copy diagnostics** (Phase 2). A debug log and a button that copies versions, settings (without
   keys) and recent errors, for bug reports.
 

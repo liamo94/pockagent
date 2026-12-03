@@ -18,6 +18,20 @@ import { api } from './api'
 
 export type View = 'chat' | 'settings'
 
+/** A file waiting in the composer. `url` shows an image's thumbnail. */
+export interface DraftAttachment {
+  key: number
+  input: AttachmentInput
+  url?: string
+}
+
+export interface Draft {
+  text: string
+  attachments: DraftAttachment[]
+}
+
+const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
+
 interface State {
   ready: boolean
   settings: Settings | null
@@ -29,6 +43,8 @@ interface State {
   currentChatId: string | null
   /** The model picked for a new chat before its first message. */
   draftModel: ModelRef | null
+  /** What you've typed and attached but not sent, per chat. '' is the new chat. */
+  drafts: Record<string, Draft>
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
   view: View
@@ -49,6 +65,7 @@ interface Actions {
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   send(text: string, attachments: AttachmentInput[]): Promise<void>
+  updateDraft(chatId: string | null, change: (draft: Draft) => Draft): void
   /** Moves a chat out of the list, with Undo. Archiving the open chat starts a new one. */
   archive(chat: Chat): void
   focusComposer(): void
@@ -142,6 +159,7 @@ export const useStore = create<State & Actions>()((set, get) => {
     pinned: false,
     clipboardOffer: null,
     focusRequest: 0,
+    drafts: {},
 
     async init() {
       // React runs effects twice in development; listening twice would apply every event twice.
@@ -190,6 +208,11 @@ export const useStore = create<State & Actions>()((set, get) => {
       await api.messages.send(chatId, text, attachments)
     },
 
+    updateDraft(chatId, change) {
+      const key = chatId ?? ''
+      set((s) => ({ drafts: { ...s.drafts, [key]: change(s.drafts[key] ?? EMPTY_DRAFT) } }))
+    },
+
     archive(chat) {
       void api.chats.archive(chat.id)
       if (chat.id === get().currentChatId) void get().openChat(null)
@@ -216,6 +239,8 @@ export const useCurrentModel = (): ModelRef | null =>
 const EMPTY: Message[] = []
 export const useCurrentMessages = (): Message[] =>
   useStore((s) => (s.currentChatId ? (s.messages[s.currentChatId] ?? EMPTY) : EMPTY))
+
+export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 
 export const hasAnyProvider = (providers: ProviderInfo[]): boolean => providers.some((p) => p.connected)
 

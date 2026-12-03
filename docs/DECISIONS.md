@@ -90,6 +90,8 @@ something, and paste the answer back where you were.
   before it (`parentId`) so branching can come later.
 - **System prompt:** one global prompt ("Custom instructions"). No per-chat prompts yet.
 - **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, and Retry on errors.
+- **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
+  to another one or hide the window. They live in memory, so quitting the app clears them.
 - **No alternate reply branches** yet, though storage is ready for them.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in

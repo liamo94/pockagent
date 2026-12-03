@@ -11,39 +11,23 @@ to each other. "Concept page" means the change adds or updates a page in
 
 ## The order, and why
 
-1. **Phase 0 finishes trying the merged work in the app.** PRs #2, #5 and #7 passed their tests,
-   and most of that has now been tried in the real app. A few checks need real keypresses.
-2. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Long chats fail, errors
-   don't say what to do, and drafts follow you between chats. ⌘K and the inspector come early
+1. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Long chats fail and
+   errors don't say what to do. ⌘K and the inspector come early
    because every later phase adds commands, and every AI feature is easier to build and learn from
    when you can see the exact request.
-3. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
+2. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
    the model and its context.
-4. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
+3. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
    model act through tools.
-5. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
+4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in Phase 4 turns out to be cheap, pull it forward.
-
-## Phase 0: Try it in the app
-
-1. **Check what a scripted run couldn't reach,** on a copy of your data (`POCKAGENT_DATA_DIR`).
-   The rest of PRs #2, #5 and #7 was tried in the running app with the Mock provider, and the bugs
-   it found are fixed.
-   - Real keypresses through the app menu: ⌘C, ⌘V, ⌘Z and ⌘A in the composer, ⌘Q quits, and ⌘R
-     does nothing in a packaged build (`pnpm package`).
-   - The global hotkeys open the window and start a new chat.
-   - Adding a new API key.
-   - Settings refuses the same shortcut for two commands.
-   - The hover rows between messages.
 
 ## Phase 1: Reliable chat
 
 Long chats keep working, and errors say what to do next.
 
-2. **Per-chat drafts.** Keep the composer's text and attachments per chat in the store, and keep
-   them when the window hides.
 3. **Map raw provider errors.** Prompt too long, out of credit (Anthropic and OpenAI word it
    differently), overloaded, and a dropped connection (Node's fetch only says "terminated"). The
    Mock provider's `too-long`, `no-credit` and `drop` show each one raw today. Test against real response bodies in `errors.test.ts`.
