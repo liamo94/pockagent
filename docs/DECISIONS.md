@@ -89,11 +89,15 @@ something, and paste the answer back where you were.
 - **Replies are stored as parts:** text, reasoning and tool calls, in order. Each message records the one
   before it (`parentId`) so branching can come later.
 - **System prompt:** one global prompt ("Custom instructions"). No per-chat prompts yet.
-- **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, and Retry on errors.
+- **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, Retry on errors, and Continue on a
+  cut-off reply.
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
   Open Settings for a rejected key, the provider's billing page when you're out of credit, New chat
   when a chat is too long for the model, and Switch model when the model is unavailable or overloaded.
   The button is saved with the failed reply. Rate limits and dropped connections only get Retry.
+- **Continue finishes a cut-off reply in place.** It asks the model that wrote the reply to carry on
+  (a hidden `continue.md` message after it) and adds the text to the same reply, rather than
+  starting a new one, so Copy and Paste back get the whole thing.
 - **Failures that might clear up by themselves are retried for you,** before the error shows: a
   rate limit, an overloaded or broken server, or a dropped connection. Up to three retries, waiting
   1s, 2s then 4s, or as long as the provider's `retry-after` says. A wait over 30s shows the error

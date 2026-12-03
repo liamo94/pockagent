@@ -24,7 +24,12 @@ export function applyPartUpdate(parts: MessagePart[], update: PartUpdate): Messa
 
 /** Collects a streaming reply's parts. Each method returns the update to send to the UI. */
 export class PartsBuilder {
-  readonly parts: MessagePart[] = []
+  readonly parts: MessagePart[]
+
+  /** Start from `parts` to add to a reply that already has some, e.g. one being continued. */
+  constructor(parts: MessagePart[] = []) {
+    this.parts = [...parts]
+  }
 
   /** Text and thinking stream in pieces: a piece joins the last part if it's the same kind. */
   append(type: 'text' | 'reasoning', text: string): PartUpdate {

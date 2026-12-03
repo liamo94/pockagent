@@ -37,6 +37,8 @@ export interface PockagentApi {
     stop(chatId: string): Promise<void>
     regenerate(chatId: string): Promise<void>
     editLast(chatId: string, text: string): Promise<void>
+    /** Carries on with a cut-off last reply, adding to it. */
+    continueReply(chatId: string): Promise<void>
   }
   providers: {
     list(): Promise<ProviderInfo[]>
@@ -80,7 +82,7 @@ export type ApiGroups = Omit<PockagentApi, 'onEvent'>
 /** Every method name, so the preload script can build the bridge without a hand-kept copy. */
 export const API_METHODS = {
   chats: ['list', 'create', 'rename', 'setModel', 'delete', 'restore', 'archive', 'unarchive', 'search', 'viewing'],
-  messages: ['list', 'send', 'stop', 'regenerate', 'editLast'],
+  messages: ['list', 'send', 'stop', 'regenerate', 'editLast', 'continueReply'],
   providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
   settings: ['get', 'update'],
   clipboard: ['take', 'dismiss'],

@@ -81,8 +81,8 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'Done thinking. Here is the answer.',
   },
   'cut-off': {
-    about: 'stops partway through, as if it hit the output limit',
-    text: 'This reply runs out of room before it can finish the sentence it was halfway through writing',
+    about: 'stops partway through, as if it hit the output limit; Continue finishes it',
+    text: 'This reply runs out of room before it can finish the sentence it was halfway through writing.',
     cutOff: true,
   },
   drop: {
@@ -146,10 +146,20 @@ function defaultReply(message: string): Scenario {
   }
 }
 
+/** Asked to carry on after a cut-off reply: the rest of the scenario that was cut off. */
+function continuation(prompt: LanguageModelV4Prompt): Scenario {
+  const reply = prompt.findLast((m) => m.role === 'assistant')
+  const said =
+    reply?.role === 'assistant' ? reply.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('') : ''
+  const cutOff = Object.values(SCENARIOS).find((s) => s.text?.startsWith(said) && s.text.length > said.length)
+  return { about: '', text: cutOff?.text?.slice(said.length) ?? ' and that’s the rest of the reply.' }
+}
+
 /** What to play for this request. Titles get a quick, fixed answer so they never fail or crawl. */
 export function pickScenario(prompt: LanguageModelV4Prompt): Scenario {
   const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n')
   const message = textOf(prompt.findLast((m) => m.role === 'user'))
+  if (message === PROMPTS.continue) return continuation(prompt)
   if (system.includes(PROMPTS.title)) {
     const word = firstWord(message.replace(/^User:\s*/, ''))
     return { about: '', pace: 0, text: SCENARIOS[word] ? `Mock: ${word}` : 'Mock chat' }

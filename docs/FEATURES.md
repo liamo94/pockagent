@@ -61,8 +61,6 @@ _Idea_ line says what it is.
 
 ## Replies and errors
 
-- **Continue a cut-off reply** (Phase 1). A Continue button when a reply hit its length limit, so
-  you don't have to type "go on".
 - **Alternate reply branches** (Phase 6).
 - **Edit any message** (Phase 6). Only your last message can be edited today. Editing an earlier one
   should start a branch from there. Messages already store `parentId`, so storage is ready.

@@ -1,8 +1,9 @@
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
-import type { AppEvent, Chat, ErrorAction, Message } from '@shared/types'
+import type { AppEvent, Chat, ErrorAction, FinishReason, Message, TokenUsage } from '@shared/types'
 import { buildContext } from '../ai/context/build-context'
 import { classifyError, describeError, errorAction } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
+import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
 import type { ToolRegistry } from '../ai/tools/tool'
@@ -54,13 +55,16 @@ export class ChatRunner {
     return messages.map((m) => (m.id === reply.messageId ? { ...m, parts: [...reply.parts.parts] } : m))
   }
 
-  /** Starts a reply in the background. */
-  start(chatId: string): void {
+  /**
+   * Starts a reply in the background. With `continuing`, a reply that was cut off, the new text
+   * is added to that reply instead of a new one.
+   */
+  start(chatId: string, continuing?: Message): void {
     // Registered before the first await, so a second send can't slip in.
     const run: Run = { controller: new AbortController() }
     this.runs.set(chatId, run)
     this.deps.statuses.set(chatId, 'streaming')
-    void this.run(chatId, run)
+    void this.run(chatId, run, continuing)
       .catch((error) => {
         // Something failed before the reply could be saved (e.g. the database); don't leave the chat stuck.
         this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
@@ -72,7 +76,7 @@ export class ChatRunner {
       })
   }
 
-  private async run(chatId: string, run: Run): Promise<void> {
+  private async run(chatId: string, run: Run, continuing?: Message): Promise<void> {
     const { store, providers, settings, emit } = this.deps
     const { controller } = run
     const chat = await store.getChat(chatId)
@@ -86,17 +90,21 @@ export class ChatRunner {
       systemPrompt: settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
     })
+    // The model sees its cut-off reply, then a request to go on that you never see.
+    if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
+    // The model that wrote the reply finishes it.
+    const model = continuing?.model ?? chat.model
 
-    let message = await store.addMessage({
-      chatId,
-      role: 'assistant',
-      parts: [],
-      model: chat.model,
-      status: 'streaming',
-    })
-    emit({ type: 'message-added', message })
+    let message: Message
+    if (continuing) {
+      message = await store.updateMessage(continuing.id, { status: 'streaming', finishReason: null })
+      emit({ type: 'message-updated', message })
+    } else {
+      message = await store.addMessage({ chatId, role: 'assistant', parts: [], model, status: 'streaming' })
+      emit({ type: 'message-added', message })
+    }
 
-    const parts = new PartsBuilder()
+    const parts = new PartsBuilder(message.parts)
     run.reply = { messageId: message.id, parts }
     const send = (update: PartUpdate | null): void => {
       if (update) emit({ type: 'message-delta', chatId, messageId: message.id, update })
@@ -115,13 +123,13 @@ export class ChatRunner {
 
     let error: string | null = null
     let action: ErrorAction | null = null
-    let usage = null
-    let finishReason = null
+    let usage: TokenUsage | null = null
+    let finishReason: FinishReason | null = null
     try {
       const result = await runAgent(
         {
           chatId,
-          model: await providers.languageModel(chat.model),
+          model: await providers.languageModel(model),
           ...context,
           tools: this.deps.tools.list(),
           approve: this.deps.approve,
@@ -129,13 +137,13 @@ export class ChatRunner {
         },
         onEvent,
       )
-      usage = result.usage
+      usage = continuing?.usage ? addUsage(continuing.usage, result.usage) : result.usage
       finishReason = result.finishReason
     } catch (caught) {
       if (!controller.signal.aborted) {
         const { kind, message } = classifyError(caught)
         error = message
-        action = errorAction(kind, providers.billingUrl(chat.model.providerId))
+        action = errorAction(kind, providers.billingUrl(model.providerId))
       }
     }
 
@@ -162,5 +170,17 @@ export class ChatRunner {
       const question = saved.find((m) => m.role === 'user')
       void this.deps.titler.write(chat, question ? messageText(question) : '', messageText(message))
     }
+  }
+}
+
+/** Both calls' tokens, for a reply written in two goes. */
+function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
+  const reasoning = (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0)
+  const cached = (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0)
+  return {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    ...(reasoning ? { reasoningTokens: reasoning } : {}),
+    ...(cached ? { cachedInputTokens: cached } : {}),
   }
 }

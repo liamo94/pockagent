@@ -73,6 +73,14 @@ export class ChatService {
     this.runner.start(chatId)
   }
 
+  /** Asks the model to carry on with a reply that hit its output limit, adding to the same reply. */
+  async continueReply(chatId: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) return
+    const last = (await this.deps.store.listMessages(chatId)).at(-1)
+    if (last?.role !== 'assistant' || last.finishReason !== 'length') return
+    this.runner.start(chatId, last)
+  }
+
   /** Replaces the text of your last message and asks again. Its attachments stay. */
   async editLast(chatId: string, text: string): Promise<void> {
     if (this.runner.isRunning(chatId)) return
