@@ -1,5 +1,5 @@
 import type { CliProvider } from '../definition'
-import { MockModel } from '../mock-model'
+import { MOCK_LIMITS, MockModel } from '../mock-model'
 
 /**
  * Scripted replies and errors on demand, for trying the app for free. Main only lists it in dev
@@ -23,15 +23,14 @@ export const mock: CliProvider<{ connectedAt: number }> = {
       name: 'Mock',
       billing: 'plan',
       capabilities: { reasoning: true, vision: true },
-      limits: { context: 200_000, output: 64_000 },
+      limits: MOCK_LIMITS.mock,
     },
-    // A small window, so a few long replies fill it.
     {
       providerId: 'mock',
       modelId: 'mock-mini',
       name: 'Mock Mini',
       billing: 'plan',
-      limits: { context: 8000, output: 2000 },
+      limits: MOCK_LIMITS['mock-mini'],
     },
   ],
   languageModel: (_connection, modelId) => new MockModel(modelId),

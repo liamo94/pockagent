@@ -6,6 +6,7 @@ import type {
   Chat,
   ChatStatus,
   ClipboardOffer,
+  ContextSize,
   Message,
   ModelRef,
   ProviderId,
@@ -51,6 +52,8 @@ interface State {
   drafts: Record<string, Draft>
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
+  /** Context warnings you closed, per chat. A worse one (near → over) shows again. */
+  dismissedWarnings: Record<string, ContextSize['level']>
   /** Replies waiting to retry, by message id. Cleared when words arrive or the reply ends. */
   retries: Record<string, RetryNote>
   view: View
@@ -178,6 +181,7 @@ export const useStore = create<State & Actions>()((set, get) => {
     draftModel: null,
     messages: {},
     retries: {},
+    dismissedWarnings: {},
     view: 'chat',
     paletteOpen: false,
     palettePage: null,

@@ -28,15 +28,14 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Long chats keep working, and errors say what to do next.
 
-9. **Warn near the limit.** At about 80%, a bar above the composer offers Compact and New chat.
-   Claude Code's models have no limit yet: they're aliases like `opus` that models.dev doesn't list.
 10. **Summariser.** A cheap model summarises a run of messages, the way `Titler` names chats. The
     prompt goes in `core/ai/prompts/`. Compact, Move to a new chat, Copy summary and Link other
     chats all use it.
 11. **Compaction.** Save a summary marker in the chat. `buildContext` sends the summary in place of
     the turns before it. Those turns stay visible, under a "Summarised" divider. Compact
     automatically before a request would overflow, and drop the oldest turns if no summary model is
-    connected. Concept page: compaction (new). Log it in CHANGELOG-AI.md.
+    connected. The near-the-limit bar above the composer gains a Compact button. Concept page:
+    compaction (new). Log it in CHANGELOG-AI.md.
 12. **Compact and Copy summary in ⌘K.**
 
 ## Phase 2: Keyboard and ⌘K

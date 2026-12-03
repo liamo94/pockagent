@@ -18,8 +18,8 @@ _Idea_ line says what it is.
 
 - **Handle the context window** (Phase 1). A long chat eventually fails with "prompt too long", and
   the only way out is a new chat. Before a request would overflow, drop the oldest turns or
-  summarise them, and warn when a chat is getting close. Each model's limit is in the catalogue
-  now (`ModelInfo.limits`), except Claude Code's.
+  summarise them. A bar already warns when a chat is getting close, except for Claude Code's
+  models, which have no known limit: they're aliases like `opus` that models.dev doesn't list.
   _Idea: compaction replaces old turns with a short summary, so the chat fits in the context window
   and the model keeps the gist._
 - **Prompt caching** (Phase 3). We set no Anthropic cache breakpoints, so every turn pays full price

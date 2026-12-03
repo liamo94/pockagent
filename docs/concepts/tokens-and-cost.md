@@ -54,6 +54,19 @@ their contents. Every image counts as a full-size one (`IMAGE_TOKENS`, about 1,6
 warning that comes a little early is better than one that comes too late. Close enough to say "this
 chat is about 80% full", which is all it's for.
 
+## How full a chat is
+
+The estimate is compared with the room the model has for what you send (`roomToSend` in
+`core/ai/context/context-window.ts`). That's not the whole window, because the reply has to fit in
+it too. When models.dev gives an `input` limit we use that. Otherwise we keep the longest reply's
+worth free: the AI SDK asks Anthropic for that much (`max_tokens`) by default, and Anthropic refuses
+a request whose input plus `max_tokens` won't fit. So a 200K model with 64K replies has room for
+136K of chat.
+
+From 80% of that room, a bar above the composer says how full the chat is and offers a new chat.
+Past 100% the next request would fail, so it says so. `ChatService.contextSize` does the measuring;
+the bar asks again each time a reply finishes or the model changes.
+
 ## Caching
 
 A long chat resends the same beginning on every turn. Providers can cache that shared beginning
