@@ -5,7 +5,7 @@ A prompt is any text you send a model to steer it. pockagent sends three kinds.
 **The system prompt.** Instructions above the conversation. Models treat it as more important
 than what users say, so it's where you set tone, rules and role. Yours comes from Settings, under
 Custom instructions, and `buildContext` sends it as `instructions` on every request. Per-chat
-system prompts and personas are on the roadmap (Phase 2).
+system prompts and personas are on the roadmap (Phase 6).
 
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.

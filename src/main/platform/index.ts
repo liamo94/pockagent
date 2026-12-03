@@ -15,11 +15,11 @@ export interface Platform {
   paste(): Promise<void>
 
   // Not built yet: placeholders for roadmap features, so callers can be written against them.
-  /** The text selected in the app you came from (ROADMAP.md, Phase 1: act on selected text). */
+  /** The text selected in the app you came from (ROADMAP.md, Phase 4: act on selected text). */
   selectedText(): Promise<string | null>
-  /** A screenshot of a region you pick, as PNG bytes (Phase 1: screenshot to ask). */
+  /** A screenshot of a region you pick, as PNG bytes (Phase 4: screenshot to ask). */
   captureScreen(): Promise<Uint8Array | null>
-  /** The app you came from, and its page if it's a browser (Phase 4: context from your Mac). */
+  /** The app you came from, and its page if it's a browser (Phase 10: context from your Mac). */
   frontmostApp(): Promise<FrontmostApp | null>
 }
 

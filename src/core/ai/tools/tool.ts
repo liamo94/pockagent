@@ -5,7 +5,7 @@ import type { z } from 'zod'
  * sees each tool's name, description and input schema, and replies with "call X with this
  * input". The agent loop runs it and sends back the result. See docs/concepts/tools.md.
  *
- * No tools ship yet. Web search and fetching a URL come first (ROADMAP.md, Phase 3); MCP servers
+ * No tools ship yet. Web search and fetching a URL come first (ROADMAP.md, Phase 9); MCP servers
  * will add tools to the same registry.
  */
 export interface Tool<Input = unknown, Output = unknown> {
