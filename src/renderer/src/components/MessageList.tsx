@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDownIcon,
+  ChevronsRightIcon,
   ClipboardPasteIcon,
   FileTextIcon,
   PencilIcon,
@@ -154,7 +155,7 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
 const ENDINGS: Partial<Record<FinishReason, { label: string; hint: string }>> = {
   length: {
     label: 'Cut off',
-    hint: 'The reply hit the model’s output limit. Ask it to continue, or regenerate.',
+    hint: 'The reply hit the model’s output limit. Continue to get the rest.',
   },
   'content-filter': { label: 'Blocked', hint: 'The provider’s content filter stopped this reply.' },
 }
@@ -243,6 +244,16 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
           {isLast &&
             message.status !== 'error' && ( // a failed reply has Retry instead
               <>
+                {message.finishReason === 'length' && (
+                  <button
+                    type="button"
+                    title="Ask the model to carry on from where it stopped"
+                    className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => void api.messages.continueReply(message.chatId)}
+                  >
+                    <ChevronsRightIcon className="size-3.5" /> Continue
+                  </button>
+                )}
                 <button
                   type="button"
                   className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"

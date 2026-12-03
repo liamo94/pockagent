@@ -4,6 +4,7 @@ import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { messageText, textParts } from '@shared/message-parts'
 import type { AppEvent } from '@shared/types'
 import { ChatRunner } from './chat-runner'
+import { PROMPTS } from '../ai/prompts'
 import { ChatService } from './chat-service'
 import { StatusTracker } from './status-tracker'
 import type { Titler } from './titler'
@@ -20,7 +21,7 @@ const usage = {
 }
 
 /** A stream that sends `chunks` as text, then finishes; `hang` keeps it open until aborted. */
-function streamOf(chunks: string[], options: { error?: unknown; hang?: boolean } = {}) {
+function streamOf(chunks: string[], options: { error?: unknown; hang?: boolean; finish?: 'stop' | 'length' } = {}) {
   return async ({ abortSignal }: { abortSignal?: AbortSignal }) => ({
     stream: new ReadableStream<LanguageModelV4StreamPart>({
       async start(controller) {
@@ -34,7 +35,8 @@ function streamOf(chunks: string[], options: { error?: unknown; hang?: boolean }
           return
         }
         controller.enqueue({ type: 'text-end', id: '1' })
-        controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'stop', raw: 'stop' } })
+        const finish = options.finish ?? 'stop'
+        controller.enqueue({ type: 'finish', usage, finishReason: { unified: finish, raw: finish } })
         controller.close()
       },
     }),
@@ -195,6 +197,38 @@ describe('ChatService', () => {
     await service.editLast(chat.id, 'second')
     await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('two'))
     expect((await store.listMessages(chat.id)).map((m) => messageText(m))).toEqual(['second', 'two'])
+  })
+
+  it('continues a cut-off reply in the same message', async () => {
+    const replies = [streamOf(['Once upon'], { finish: 'length' }), streamOf([' a time.'])]
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'tell me a story', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const cutOff = await lastMessage(store, chat.id)
+    expect(cutOff.finishReason).toBe('length')
+
+    await service.continueReply(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const messages = await store.listMessages(chat.id)
+    expect(messages).toHaveLength(2)
+    expect(messages[1]).toMatchObject({
+      id: cutOff.id,
+      status: 'complete',
+      finishReason: 'stop',
+      usage: { inputTokens: 2, outputTokens: 2 },
+    })
+    expect(messageText(messages[1]!)).toBe('Once upon a time.')
+    // The model saw its own cut-off reply, then a request to carry on that isn't saved.
+    expect(chatModel.doStreamCalls[1]!.prompt.slice(-2)).toMatchObject([
+      { role: 'assistant', content: [{ type: 'text', text: 'Once upon' }] },
+      { role: 'user', content: [{ type: 'text', text: PROMPTS.continue }] },
+    ])
+
+    // A finished reply has nothing to continue.
+    await service.continueReply(chat.id)
+    expect(service.isRunning(chat.id)).toBe(false)
   })
 
   it('sends attachments as image and text parts', async () => {

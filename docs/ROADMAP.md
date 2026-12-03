@@ -28,8 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Long chats keep working, and errors say what to do next.
 
-6. **Continue a cut-off reply.** A Continue button on "Cut off" replies asks the model to carry on
-   and adds the text to the same reply.
 7. **Store each model's context limit** from models.dev (`limit.context` and `limit.output`) in the
    catalogue.
 8. **Estimate tokens** for a context: about four characters a token, plus an estimate per image. In

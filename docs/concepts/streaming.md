@@ -90,3 +90,17 @@ reason**. The common ones:
 A cut-off reply still arrives as a normal stream, so without the finish reason you can't tell it
 apart. `runAgent` returns the last one, `ChatRunner` saves it on the message, and the UI shows
 "Cut off" or "Blocked" next to the model name.
+
+## Continuing a cut-off reply
+
+A cut-off reply gets a Continue button. The model has no memory of writing it, so continuing is
+just another request: the conversation so far, ending with the half-finished reply, then one more
+user message, `continue.md`, asking it to carry on from exactly where it stopped. That message is
+never saved or shown. The new text streams onto the end of the same reply, joining its last text
+part, so a sentence or code block that was cut in half reads as one piece. Its tokens are added to
+the reply's usage, and if it gets cut off again, Continue appears again.
+
+Some providers offer another way, called **prefill**: end the request with the half-finished
+assistant message itself, and the model carries on writing it, with no extra user message.
+Anthropic supports it on some models, but not with extended thinking; OpenAI's APIs don't. Asking
+in words works everywhere, at the cost of trusting the model to pick up the thread cleanly.

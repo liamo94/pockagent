@@ -40,6 +40,20 @@ describe('MockModel', () => {
     expect(text.length).toBeLessThan(SCENARIOS['cut-off']!.text!.length)
   })
 
+  it('sends the rest of a cut-off reply when asked to continue', async () => {
+    const { text: start } = await stream('cut-off please')
+    const result = streamText({
+      model,
+      messages: [
+        { role: 'user', content: 'cut-off please' },
+        { role: 'assistant', content: start },
+        { role: 'user', content: PROMPTS.continue },
+      ],
+      maxRetries: 0,
+    })
+    expect(start + (await result.text)).toBe(SCENARIOS['cut-off']!.text)
+  })
+
   it('drops the connection after some words', async () => {
     const { text, error } = await stream('drop')
     expect(text.length).toBeGreaterThan(0)
