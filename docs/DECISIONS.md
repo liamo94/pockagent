@@ -86,8 +86,13 @@ something, and paste the answer back where you were.
 - **System prompt:** one global prompt ("Custom instructions"). No per-chat prompts yet.
 - **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, and Retry on errors.
 - **No alternate reply branches** yet, though storage is ready for them.
+- **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
+  deleting it, with Undo. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
+  search, and are never purged. Sending a message in one brings it back to the list.
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, streaming (animated), unread (teal dot) and error (red dot).
+  - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
+    shows "2 running" for replies in other chats, with a menu to jump to them.
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.
 
 ## Clipboard

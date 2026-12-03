@@ -81,7 +81,7 @@ export class TrayIcon {
       items.push({ type: 'separator' })
     }
 
-    const recent = chats.slice(0, 9)
+    const recent = chats.filter((c) => !c.archivedAt).slice(0, 9)
     items.push({
       label: 'Recent Chats',
       submenu:

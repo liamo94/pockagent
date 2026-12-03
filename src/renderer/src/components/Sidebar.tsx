@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
-import { MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
+import { ArchiveIcon, ChevronRightIcon, MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
@@ -10,27 +11,124 @@ import { cn } from '@/lib/utils'
 import { Highlight } from './Highlight'
 import { StatusDot } from './StatusDot'
 
-/** The chat list shown when the window is expanded. */
-export function Sidebar() {
-  const chats = useStore((s) => s.chats)
-  const statuses = useStore((s) => s.statuses)
-  const currentChatId = useStore((s) => s.currentChatId)
+/** One chat in the list. Search results pass the matching text (if it wasn't the title) as `snippet`. */
+function ChatRow({
+  chat,
+  searching = false,
+  snippet = null,
+}: {
+  chat: Chat
+  searching?: boolean
+  snippet?: string | null
+}) {
+  const status = useStore((s) => s.statuses[chat.id])
+  const current = useStore((s) => s.currentChatId === chat.id)
   const openChat = useStore((s) => s.openChat)
-  const [query, setQuery] = useState('')
-  const results = useSearch(query)
-  const [renaming, setRenaming] = useState<string | null>(null)
+  const archive = useStore((s) => s.archive)
+  const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState('')
 
-  const rows = results
-    ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
-    : chats.map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
-  // Date headings, keyed by the first chat under each. Search results are by relevance, so none there.
-  const headings = new Map(results ? [] : groupByDate(rows).map((g) => [g.items[0]!.id, g.label]))
-
-  const saveRename = (id: string): void => {
-    setRenaming(null)
-    if (draft.trim()) void api.chats.rename(id, draft)
+  const saveRename = (): void => {
+    setRenaming(false)
+    if (draft.trim()) void api.chats.rename(chat.id, draft)
   }
+
+  return (
+    <div
+      title={status === 'streaming' ? 'Replying…' : timeAgo(chat.lastActiveAt)}
+      onClick={() => void openChat(chat.id)}
+      className={cn(
+        'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
+        current && 'bg-accent text-accent-foreground hover:bg-accent',
+      )}
+    >
+      <div className="min-w-0 flex-1">
+        {renaming ? (
+          <input
+            autoFocus
+            value={draft}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={saveRename}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveRename()
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                setRenaming(false)
+              }
+            }}
+            className="w-full rounded border bg-card px-1 text-xs outline-none"
+          />
+        ) : (
+          <div className="truncate text-xs font-medium">{chat.title}</div>
+        )}
+        {snippet && (
+          <div className="truncate text-[11px] text-muted-foreground">
+            <Highlight snippet={snippet} />
+          </div>
+        )}
+      </div>
+      {searching && chat.archivedAt && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
+      <StatusDot status={status} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Chat options"
+            onClick={(e) => e.stopPropagation()}
+            className="rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background data-[state=open]:opacity-100"
+          >
+            <MoreHorizontalIcon className="size-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+          <DropdownMenuItem
+            onSelect={() => {
+              setDraft(chat.title)
+              setRenaming(true)
+            }}
+          >
+            Rename
+          </DropdownMenuItem>
+          {chat.archivedAt ? (
+            <DropdownMenuItem onSelect={() => void api.chats.unarchive(chat.id)}>Unarchive</DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => archive(chat)}>Archive</DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              void api.chats.delete(chat.id)
+              if (current) void openChat(null)
+              toast(`Deleted “${chat.title}”`, {
+                action: { label: 'Undo', onClick: () => void api.chats.restore(chat.id) },
+              })
+            }}
+          >
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+/** The chat list shown when the window is expanded. Archived chats fold away at the bottom. */
+export function Sidebar() {
+  const chats = useStore((s) => s.chats)
+  const [query, setQuery] = useState('')
+  const results = useSearch(query)
+  const [showArchived, setShowArchived] = useState(false)
+
+  const listed = chats.filter((c) => !c.archivedAt)
+  const archived = chats.filter((c) => c.archivedAt)
+  // Search results include archived chats; a result for a chat that's just been deleted is skipped.
+  const found = (results ?? []).flatMap((r) => {
+    const chat = chats.find((c) => c.id === r.chatId)
+    return chat ? [{ chat, snippet: r.snippet }] : []
+  })
+  // Date headings, keyed by the first chat under each. Search results are by relevance, so none there.
+  const headings = new Map(results ? [] : groupByDate(listed).map((g) => [g.items[0]!.id, g.label]))
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
@@ -46,88 +144,41 @@ export function Sidebar() {
         </div>
       </div>
       <div className="flex-1 overflow-y-auto px-2 pb-2">
-        {rows.length === 0 && (
-          <p className="px-2 py-4 text-center text-xs text-muted-foreground">{query ? 'No matches' : 'No chats yet'}</p>
-        )}
-        {rows.map((row) => (
-          <Fragment key={row.id}>
-            {headings.get(row.id) && (
-              <div className="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground first:pt-1">
-                {headings.get(row.id)}
-              </div>
-            )}
-            <div
-              title={timeAgo(row.lastActiveAt)}
-              onClick={() => void openChat(row.id)}
-              className={cn(
-                'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
-                row.id === currentChatId && 'bg-accent text-accent-foreground hover:bg-accent',
-              )}
-            >
-              <div className="min-w-0 flex-1">
-                {renaming === row.id ? (
-                  <input
-                    autoFocus
-                    value={draft}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onBlur={() => saveRename(row.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveRename(row.id)
-                      if (e.key === 'Escape') {
-                        e.stopPropagation()
-                        setRenaming(null)
-                      }
-                    }}
-                    className="w-full rounded border bg-card px-1 text-xs outline-none"
-                  />
-                ) : (
-                  <div className="truncate text-xs font-medium">{row.title}</div>
-                )}
-                {row.snippet && (
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    <Highlight snippet={row.snippet} />
+        {results ? (
+          <>
+            {found.length === 0 && <p className="px-2 py-4 text-center text-xs text-muted-foreground">No matches</p>}
+            {found.map(({ chat, snippet }) => (
+              <ChatRow key={chat.id} chat={chat} searching snippet={snippet} />
+            ))}
+          </>
+        ) : (
+          <>
+            {listed.length === 0 && <p className="px-2 py-4 text-center text-xs text-muted-foreground">No chats yet</p>}
+            {listed.map((chat) => (
+              <Fragment key={chat.id}>
+                {headings.get(chat.id) && (
+                  <div className="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground first:pt-1">
+                    {headings.get(chat.id)}
                   </div>
                 )}
-              </div>
-              <StatusDot status={statuses[row.id]} />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Chat options"
-                    onClick={(e) => e.stopPropagation()}
-                    className="rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background data-[state=open]:opacity-100"
-                  >
-                    <MoreHorizontalIcon className="size-3.5" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setDraft(row.title)
-                      setRenaming(row.id)
-                    }}
-                  >
-                    Rename
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => {
-                      void api.chats.delete(row.id)
-                      if (row.id === currentChatId) void openChat(null)
-                      toast(`Deleted “${row.title}”`, {
-                        action: { label: 'Undo', onClick: () => void api.chats.restore(row.id) },
-                      })
-                    }}
-                  >
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </Fragment>
-        ))}
+                <ChatRow chat={chat} />
+              </Fragment>
+            ))}
+            {archived.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowArchived(!showArchived)}
+                  className="flex w-full items-center gap-1 px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
+                  Archived ({archived.length})
+                </button>
+                {showArchived && archived.map((chat) => <ChatRow key={chat.id} chat={chat} />)}
+              </>
+            )}
+          </>
+        )}
       </div>
       <button
         type="button"

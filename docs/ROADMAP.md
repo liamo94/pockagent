@@ -76,26 +76,21 @@ Every command in one list, reachable from the keyboard.
 4. **Fuzzy matching and recently used first.** The recent list goes in `state.json`.
 5. **Search models and chats from the top level,** and add an "Open chat…" page.
 6. **Chat actions in ⌘K:** Delete, Rename, Regenerate, Edit last message, Continue.
-7. **Archive.** An `archived_at` column (a migration), Archive and Unarchive in the store, then a
-   button on sidebar rows and in the header, and Archive chat in ⌘K. Archived chats leave the list
-   but stay in search, under an "Archived" section at the bottom of the sidebar.
-8. **Copy in ⌘K:** last reply, last code block, whole chat as Markdown.
-9. **App actions in ⌘K:** Appearance, Theme, Add API key, Connect Claude Code, Refresh models,
+7. **Copy in ⌘K:** last reply, last code block, whole chat as Markdown.
+8. **App actions in ⌘K:** Appearance, Theme, Add API key, Connect Claude Code, Refresh models,
    Developer (open the data folder, copy diagnostics).
-10. **A running status you can see.** Replace the pulsing dot on running chats with a spinner and
-    "Replying…" in place of the time, and show "2 running" in the small window's header.
-11. **Getting around in ⌘K:** Next unread chat, Running chats, Reopen deleted chat.
-12. **Chat to Markdown,** one tested function in `core/`, then **Export chat** and **Open in
+9. **Getting around in ⌘K:** Next unread chat, Running chats, Reopen deleted chat.
+10. **Chat to Markdown,** one tested function in `core/`, then **Export chat** and **Open in
     editor** (pick the editor in Settings).
-13. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
+11. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
     chats until pins exist (11.1).
-14. **Shortcut cheat sheet** on ⌘/, read from the registry.
-15. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
+12. **Shortcut cheat sheet** on ⌘/, read from the registry.
+13. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
     ⌘⌫ delete), checked against macOS and our menu.
-16. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
+14. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
     regenerates.
-17. **Find in chat** on ⌘F, with Electron's `findInPage`.
-18. **Message actions show on focus,** not only on hover.
+15. **Find in chat** on ⌘F, with Electron's `findInPage`.
+16. **Message actions show on focus,** not only on hover.
 
 ## Phase 3: Tokens, cost and the inspector
 

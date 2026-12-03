@@ -1,5 +1,14 @@
 import { useState } from 'react'
-import { Maximize2Icon, Minimize2Icon, PinIcon, SquarePenIcon } from 'lucide-react'
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  LoaderCircleIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  PinIcon,
+  SquarePenIcon,
+} from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 import { hasAnyProvider, useCurrentChat, useStore } from '@/lib/store'
@@ -80,12 +89,45 @@ function Title() {
   )
 }
 
+/** The small window has no chat list, so replies running in other chats show here, one click away. */
+function RunningChats() {
+  const chats = useStore((s) => s.chats)
+  const statuses = useStore((s) => s.statuses)
+  const currentChatId = useStore((s) => s.currentChatId)
+  const openChat = useStore((s) => s.openChat)
+  const running = chats.filter((c) => c.id !== currentChatId && statuses[c.id] === 'streaming')
+  if (running.length === 0) return null
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <LoaderCircleIcon className="size-3 animate-spin" />
+          {running.length} running
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {running.map((c) => (
+          <DropdownMenuItem key={c.id} onSelect={() => void openChat(c.id)}>
+            <span className="max-w-56 truncate">{c.title}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function Header() {
   const expanded = useStore((s) => s.expanded)
   const pinned = useStore((s) => s.pinned)
   const view = useStore((s) => s.view)
   const providers = useStore((s) => s.providers)
   const openChat = useStore((s) => s.openChat)
+  const archive = useStore((s) => s.archive)
+  const chat = useCurrentChat()
   const showChatControls = view === 'chat' && hasAnyProvider(providers)
 
   return (
@@ -93,6 +135,18 @@ export function Header() {
       <div className="flex min-w-0 flex-1 items-center">
         {view === 'settings' ? <span className="font-medium">Settings</span> : <Title />}
       </div>
+      {showChatControls && !expanded && <RunningChats />}
+      {showChatControls &&
+        chat &&
+        (chat.archivedAt ? (
+          <IconButton label="Unarchive" onClick={() => void api.chats.unarchive(chat.id)}>
+            <ArchiveRestoreIcon className="size-4" />
+          </IconButton>
+        ) : (
+          <IconButton label="Archive: move out of the chat list" onClick={() => archive(chat)}>
+            <ArchiveIcon className="size-4" />
+          </IconButton>
+        ))}
       {showChatControls && (
         <IconButton label="New chat (⌘N)" onClick={() => void openChat(null)}>
           <SquarePenIcon className="size-4" />

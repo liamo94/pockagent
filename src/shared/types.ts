@@ -80,6 +80,8 @@ export interface Chat extends Timestamps {
   title: string
   titleSource: TitleSource
   model: ModelRef
+  /** When it was moved out of the chat list, or null. */
+  archivedAt: number | null
   /** When its newest message was added (or it was made). Lists sort by this, not `updatedAt`. */
   lastActiveAt: number
 }

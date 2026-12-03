@@ -74,6 +74,8 @@ export const MIGRATIONS = [
   `,
   // Why the model stopped writing a reply, e.g. 'length' when it hit its output limit.
   `ALTER TABLE messages ADD COLUMN finish_reason TEXT;`,
+  // When a chat was archived: out of the list, but kept and searchable. NULL when it isn't.
+  `ALTER TABLE chats ADD COLUMN archived_at INTEGER;`,
 ]
 
 /**
@@ -95,6 +97,7 @@ interface ChatRow {
   created_at: number
   updated_at: number
   deleted_at: number | null
+  archived_at: number | null
   last_active_at: number
 }
 
@@ -132,6 +135,7 @@ const toChat = (row: ChatRow): Chat => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
+  archivedAt: row.archived_at,
   lastActiveAt: row.last_active_at,
 })
 
@@ -227,6 +231,13 @@ export class SqliteChatStore implements ChatStore {
       )
       .run(next.title, next.titleSource, next.model.providerId, next.model.modelId, this.now(), id)
     return (await this.getChat(id))!
+  }
+
+  async setArchived(id: string, archived: boolean): Promise<void> {
+    const now = this.now()
+    this.db
+      .prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?')
+      .run(archived ? now : null, now, id)
   }
 
   async deleteChat(id: string): Promise<void> {

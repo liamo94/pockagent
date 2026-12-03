@@ -49,6 +49,8 @@ interface Actions {
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   send(text: string, attachments: AttachmentInput[]): Promise<void>
+  /** Moves a chat out of the list, with Undo. Archiving the open chat starts a new one. */
+  archive(chat: Chat): void
   focusComposer(): void
 }
 
@@ -186,6 +188,14 @@ export const useStore = create<State & Actions>()((set, get) => {
         api.chats.viewing(chat.id)
       }
       await api.messages.send(chatId, text, attachments)
+    },
+
+    archive(chat) {
+      void api.chats.archive(chat.id)
+      if (chat.id === get().currentChatId) void get().openChat(null)
+      toast(`Archived “${chat.title}”`, {
+        action: { label: 'Undo', onClick: () => void api.chats.unarchive(chat.id) },
+      })
     },
   }
 })

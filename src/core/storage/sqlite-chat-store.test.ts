@@ -49,6 +49,23 @@ describe('SqliteChatStore', () => {
     expect((await store.search('renamed'))[0]!.lastActiveAt).toBe(chats[1]!.lastActiveAt)
   })
 
+  it('archives a chat and brings it back', async () => {
+    const chat = await store.createChat(model)
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('old idea') })
+    const { lastActiveAt } = (await store.getChat(chat.id))!
+
+    await store.setArchived(chat.id, true)
+    const archived = (await store.getChat(chat.id))!
+    expect(archived.archivedAt).not.toBeNull()
+    expect(archived.lastActiveAt).toBe(lastActiveAt)
+    // Still listed (the UI needs it to open one from search) and still found.
+    expect((await store.listChats()).map((c) => c.id)).toEqual([chat.id])
+    expect((await store.search('idea')).map((r) => r.chatId)).toEqual([chat.id])
+
+    await store.setArchived(chat.id, false)
+    expect((await store.getChat(chat.id))!.archivedAt).toBeNull()
+  })
+
   it('keeps messages in order with their attachments', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({

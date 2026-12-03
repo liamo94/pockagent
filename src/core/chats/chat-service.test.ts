@@ -154,6 +154,15 @@ describe('ChatService', () => {
     expect(service.getStatuses()).toEqual({})
   })
 
+  it('brings an archived chat back when you send in it', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    await store.setArchived(chat.id, true)
+    await service.send(chat.id, 'one more thing', [])
+    expect((await store.getChat(chat.id))!.archivedAt).toBeNull()
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+  })
+
   it('edits your last message and asks again', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: [await streamOf(['one'])({}), await streamOf(['two'])({})] })
     const { store, service } = setup(chatModel)
