@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { costTier, formatPrice } from '@shared/pricing'
-import { extractEntries } from './catalogue'
+import { extractEntries, ModelCatalogue } from './catalogue'
 
 const ids = { anthropic: 'anthropic', openai: 'openai' }
 
@@ -37,9 +40,50 @@ describe('extractEntries', () => {
     })
   })
 
+  it('keeps context limits, and skips models that list none', () => {
+    const entries = extractEntries(
+      {
+        anthropic: { models: { claude: { limit: { context: 200000, output: 64000 } } } },
+        openai: {
+          models: {
+            gpt: { limit: { context: 400000, input: 272000, output: 128000 } },
+            'gpt-image': { limit: { context: 0, input: 0, output: 0 } },
+          },
+        },
+      },
+      ids,
+    )
+    expect(entries).toEqual({
+      anthropic: { claude: { limits: { context: 200000, output: 64000 } } },
+      openai: { gpt: { limits: { context: 400000, input: 272000, output: 128000 } } },
+    })
+  })
+
   it('survives junk', () => {
     expect(extractEntries(null, ids)).toEqual({})
     expect(extractEntries({ anthropic: 'nope' }, ids)).toEqual({})
+  })
+})
+
+describe('ModelCatalogue', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('fetches again straight away when its cache is from an older version', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'catalogue-')), 'models.json')
+    writeFileSync(file, JSON.stringify({ fetchedAt: Date.now(), entries: { anthropic: { claude: { about: 'Old' } } } }))
+    const fresh = { anthropic: { models: { claude: { description: 'New', limit: { context: 200000 } } } } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(fresh)),
+    )
+
+    const catalogue = new ModelCatalogue(file, ids)
+    const claude = { providerId: 'anthropic', modelId: 'claude' } as const
+    expect(catalogue.get(claude).about).toBe('Old') // until the new one arrives
+    expect(await catalogue.refresh()).toBe(true)
+    expect(catalogue.get(claude)).toEqual({ about: 'New', limits: { context: 200000 } })
+    // Saved with the version, so the next start doesn't fetch again.
+    expect(await new ModelCatalogue(file, ids).refresh()).toBe(false)
   })
 })
 

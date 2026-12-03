@@ -17,9 +17,21 @@ why the model picker labels models by output price (`shared/pricing.ts`).
 
 ## The context window
 
-A model can only read so many tokens at once: its **context window**. A long chat with big
-attachments can outgrow it, and the provider will refuse the request. pockagent doesn't trim long
-chats yet. Agents like Claude Code handle this by summarising older turns ("compaction").
+A model can only handle so many tokens in one request: its **context window**. The window holds
+everything: the system prompt, the whole chat, attachments, and the reply being written. A long
+chat with big attachments can outgrow it, and the provider will refuse the request ("prompt is too
+long"). pockagent doesn't trim long chats yet. Agents like Claude Code handle this by summarising
+older turns ("compaction").
+
+Each model's limits come from models.dev and are stored as `ModelInfo.limits`:
+
+- `context`: the whole window, e.g. 200K tokens for Claude Haiku 4.5, 1M for newer Claude models.
+- `output`: the longest reply it can write, e.g. 64K. A reply that hits it is cut off.
+- `input`: for some models, a separate cap on what you send. OpenAI's GPT-5.2 has a 400K window
+  but reads at most 272K, keeping 128K for the reply. When there's no `input`, the reply still has
+  to fit in the window alongside what you sent.
+
+Roughly speaking, a token is about four characters of English, so 200K tokens is a long novel.
 
 ## Caching
 

@@ -35,7 +35,8 @@ replies fail, and code that handles errors needs to deal with both.
 Providers' `/models` endpoints tell you which models exist, and not much else. OpenAI's list also
 mixes in audio, image and embedding models, so `providers/openai.ts` filters them out.
 
-Prices, one-line descriptions and capabilities (can it reason, read images, call tools) come from
+Prices, one-line descriptions, capabilities (can it reason, read images, call tools) and context
+limits (see [tokens and cost](tokens-and-cost.md#the-context-window)) come from
 [models.dev](https://models.dev), a community catalogue. `core/ai/models/catalogue.ts` downloads it
 once a day. Treat it as a guide: it can lag behind a launch.
 

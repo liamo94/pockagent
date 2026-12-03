@@ -4,6 +4,14 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-03: context limits
+
+- **models.dev lists each model's limits** under `limit`: `context` (the whole window), `output`
+  (the longest reply) and, for OpenAI models, `input` (the most you can send, e.g. 272K of
+  GPT-5.2's 400K). Image models list 0. `catalogue.ts` now keeps them as `ModelInfo.limits`.
+- **The catalogue cache has a version.** A `models.json` saved before a new field existed is
+  fetched again on the next start, instead of waiting up to a day.
+
 ## 2026-12-03: our own retries
 
 - **Replies no longer use the AI SDK's retries.** `streamText` retried a 429 or 5xx twice,

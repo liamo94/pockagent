@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { billingNote, modelName, sameModel } from '@/lib/format'
+import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import { useCurrentModel, useCurrentProvider, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
@@ -27,11 +27,14 @@ export function ModelRow({ model, selected }: { model: ModelInfo; selected: bool
   return (
     <div
       className="flex min-w-0 flex-1 flex-col gap-0.5"
-      title={
+      title={[
         model.billing === 'plan'
           ? 'Counts against your Claude plan’s usage limits'
-          : model.price && formatPrice(model.price)
-      }
+          : model.price && formatPrice(model.price),
+        model.limits && formatLimits(model.limits),
+      ]
+        .filter(Boolean)
+        .join('\n')}
     >
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{model.name}</span>

@@ -23,8 +23,16 @@ export const mock: CliProvider<{ connectedAt: number }> = {
       name: 'Mock',
       billing: 'plan',
       capabilities: { reasoning: true, vision: true },
+      limits: { context: 200_000, output: 64_000 },
     },
-    { providerId: 'mock', modelId: 'mock-mini', name: 'Mock Mini', billing: 'plan' },
+    // A small window, so a few long replies fill it.
+    {
+      providerId: 'mock',
+      modelId: 'mock-mini',
+      name: 'Mock Mini',
+      billing: 'plan',
+      limits: { context: 8000, output: 2000 },
+    },
   ],
   languageModel: (_connection, modelId) => new MockModel(modelId),
 }

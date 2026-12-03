@@ -1,23 +1,27 @@
-import type { ModelCapabilities, ModelPrice, ModelRef, ProviderId } from '@shared/types'
+import type { ModelCapabilities, ModelLimits, ModelPrice, ModelRef, ProviderId } from '@shared/types'
 import { readJson, writeJson } from '../../lib/json-file'
 
 /**
- * Rough prices, one-line descriptions and capabilities from models.dev, a community-maintained
+ * Rough prices, one-line descriptions, capabilities and context limits from models.dev, a community-maintained
  * catalogue. Providers' own model lists don't include these, so this is the best free source.
  * A guide, not a bill.
  */
 const SOURCE = 'https://models.dev/api.json'
 const MAX_AGE = 24 * 60 * 60 * 1000
+/** Bump when entries gain a field, so a cache saved before it is fetched again straight away. */
+const CACHE_VERSION = 2
 
 export interface CatalogueEntry {
   price?: ModelPrice
   about?: string
   capabilities?: ModelCapabilities
+  limits?: ModelLimits
 }
 
 type Entries = Partial<Record<ProviderId, Record<string, CatalogueEntry>>>
 
 interface Cache {
+  version?: number
   fetchedAt: number
   entries: Entries
 }
@@ -28,6 +32,16 @@ interface RawModel {
   reasoning?: unknown
   tool_call?: unknown
   modalities?: { input?: unknown }
+  limit?: { context?: unknown; input?: unknown; output?: unknown }
+}
+
+const positive = (value: unknown): value is number => typeof value === 'number' && value > 0
+
+function limitsOf(model: RawModel): ModelLimits | undefined {
+  const { context, input, output } = model.limit ?? {}
+  // Image and audio models list a context of 0.
+  if (!positive(context)) return undefined
+  return { context, ...(positive(input) ? { input } : {}), ...(positive(output) ? { output } : {}) }
 }
 
 function capabilitiesOf(model: RawModel): ModelCapabilities | undefined {
@@ -56,7 +70,9 @@ export function extractEntries(catalogue: unknown, catalogueIds: Record<Provider
       if (typeof model.description === 'string' && model.description) entry.about = model.description
       const capabilities = capabilitiesOf(model)
       if (capabilities) entry.capabilities = capabilities
-      if (entry.price || entry.about || entry.capabilities) kept[id] = entry
+      const limits = limitsOf(model)
+      if (limits) entry.limits = limits
+      if (Object.keys(entry).length > 0) kept[id] = entry
     }
     entries[providerId] = kept
   }
@@ -70,7 +86,9 @@ export class ModelCatalogue {
     private file: string,
     private catalogueIds: Record<ProviderId, string>,
   ) {
-    this.cache = readJson<Cache>(file, { fetchedAt: 0, entries: {} })
+    const saved = readJson<Cache>(file, { fetchedAt: 0, entries: {} })
+    // An older cache is missing fields: use it until the fresh one arrives, but fetch now.
+    this.cache = saved.version === CACHE_VERSION ? saved : { ...saved, fetchedAt: 0 }
   }
 
   /** What we know about a model, also matching dated IDs like claude-haiku-4-5-20251001. */
@@ -85,7 +103,11 @@ export class ModelCatalogue {
     try {
       const response = await fetch(SOURCE, { signal: AbortSignal.timeout(15_000) })
       if (!response.ok) return false
-      this.cache = { fetchedAt: Date.now(), entries: extractEntries(await response.json(), this.catalogueIds) }
+      this.cache = {
+        version: CACHE_VERSION,
+        fetchedAt: Date.now(),
+        entries: extractEntries(await response.json(), this.catalogueIds),
+      }
       writeJson(this.file, this.cache)
       return true
     } catch {
