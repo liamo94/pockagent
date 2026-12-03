@@ -5,22 +5,15 @@ import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
-import { useStore } from '@/lib/store'
+import { useDraft, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
-
-interface Pending {
-  key: number
-  input: AttachmentInput
-  /** Object URL for image thumbnails. */
-  url?: string
-}
 
 let nextKey = 0
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
-  const [text, setText] = useState('')
-  const [pending, setPending] = useState<Pending[]>([])
+  const { text, attachments: pending } = useDraft(chatId)
+  const updateDraft = useStore((s) => s.updateDraft)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -38,25 +31,31 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`
   }, [text])
 
-  const add = (attachment: AttachmentInput): void => {
+  // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
+  // it started in, so switching chats meanwhile can't put it in the wrong one.
+  const setText = (value: string): void => updateDraft(chatId, (draft) => ({ ...draft, text: value }))
+
+  const add = (attachment: AttachmentInput, to = chatId): void => {
     const url =
       attachment.kind === 'image'
         ? URL.createObjectURL(new Blob([attachment.data as BlobPart], { type: attachment.mediaType }))
         : undefined
-    setPending((list) => [...list, { key: nextKey++, input: attachment, url }])
+    const item = { key: nextKey++, input: attachment, url }
+    updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
   }
 
   const remove = (key: number): void =>
-    setPending((list) => {
-      const item = list.find((p) => p.key === key)
+    updateDraft(chatId, (draft) => {
+      const item = draft.attachments.find((p) => p.key === key)
       if (item?.url) URL.revokeObjectURL(item.url)
-      return list.filter((p) => p.key !== key)
+      return { ...draft, attachments: draft.attachments.filter((p) => p.key !== key) }
     })
 
   const addFiles = async (files: Iterable<File>): Promise<void> => {
+    const to = chatId
     for (const file of files) {
       try {
-        add(await fileToAttachment(file))
+        add(await fileToAttachment(file), to)
       } catch (error) {
         toast.error((error as Error).message)
       }
@@ -64,9 +63,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }
 
   const takeClipboard = async (): Promise<void> => {
+    const to = chatId
     const attachment = await api.clipboard.take()
     useStore.setState({ clipboardOffer: null })
-    if (attachment) add(await shrinkImage(attachment).catch(() => attachment))
+    if (attachment) add(await shrinkImage(attachment).catch(() => attachment), to)
     input.current?.focus()
   }
 
@@ -74,14 +74,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (busy || (!text.trim() && pending.length === 0)) return
     const attachments = pending.map((p) => p.input)
     pending.forEach((p) => p.url && URL.revokeObjectURL(p.url))
-    setText('')
-    setPending([])
+    updateDraft(chatId, () => ({ text: '', attachments: [] }))
     useStore.setState({ clipboardOffer: null })
     send(text.trim(), attachments).catch((error: Error) => {
       toast.error(error.message)
-      // Put back what you wrote so nothing is lost (unless you've started typing again).
-      setText((current) => current || text)
-      attachments.forEach(add)
+      // Put back what you wrote so nothing is lost (unless you've started typing again). A new
+      // chat may have been created before the send failed; then that's where it goes back.
+      const to = chatId ?? useStore.getState().currentChatId
+      updateDraft(to, (draft) => ({ ...draft, text: draft.text || text }))
+      attachments.forEach((attachment) => add(attachment, to))
     })
   }
 
