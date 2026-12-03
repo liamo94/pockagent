@@ -1,7 +1,9 @@
-import { APICallError } from 'ai'
+import { APICallError, RetryError } from 'ai'
 
 /** A short, readable reason for a failed request. */
 export function describeError(error: unknown): string {
+  // The AI SDK retries 429s and 5xx itself, then wraps the last failure in a RetryError.
+  if (RetryError.isInstance(error)) return describeError(error.lastError)
   if (error instanceof Error && error.name === 'AbortError') return 'Stopped.'
   if (APICallError.isInstance(error)) {
     switch (error.statusCode) {
