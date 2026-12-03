@@ -1,18 +1,17 @@
+import { LoaderCircleIcon } from 'lucide-react'
 import type { ChatStatus } from '@shared/types'
 import { cn } from '@/lib/utils'
 
-/** Matches the menu bar icon: grey pulse while replying, teal for unread, red for failed. */
+/** A spinner while replying, then like the menu bar icon: teal for unread, red for failed. */
 export function StatusDot({ status }: { status: ChatStatus | undefined }) {
   if (!status) return null
+  if (status === 'streaming') {
+    return <LoaderCircleIcon aria-label="Replying…" className="size-3 shrink-0 animate-spin text-muted-foreground" />
+  }
   return (
     <span
-      title={{ streaming: 'Replying…', unread: 'New reply', error: 'Failed' }[status]}
-      className={cn(
-        'size-2 shrink-0 rounded-full',
-        status === 'streaming' && 'animate-pulse bg-muted-foreground',
-        status === 'unread' && 'bg-teal',
-        status === 'error' && 'bg-destructive',
-      )}
+      title={status === 'unread' ? 'New reply' : 'Failed'}
+      className={cn('size-2 shrink-0 rounded-full', status === 'unread' ? 'bg-teal' : 'bg-destructive')}
     />
   )
 }

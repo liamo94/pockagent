@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { messageText } from '@shared/message-parts'
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   Building2Icon,
   CheckIcon,
   ClipboardPasteIcon,
@@ -24,7 +26,7 @@ import {
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { billingNote, modelName, sameModel, timeAgo } from '@/lib/format'
-import { useCurrentModel, useCurrentProvider, useStore } from '@/lib/store'
+import { useCurrentChat, useCurrentModel, useCurrentProvider, useStore } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
 import { StatusDot } from './StatusDot'
@@ -59,6 +61,8 @@ export function CommandPalette() {
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
   const setModel = useStore((s) => s.setModel)
+  const archive = useStore((s) => s.archive)
+  const currentChat = useCurrentChat()
   const currentModel = useCurrentModel()
   const currentProvider = useCurrentProvider()
   const [query, setQuery] = useState('')
@@ -105,6 +109,17 @@ export function CommandPalette() {
       run: () => void api.window.pasteBack(lastReply),
     })
   }
+  if (currentChat) {
+    commands.push(
+      currentChat.archivedAt
+        ? {
+            label: 'Unarchive chat',
+            icon: <ArchiveRestoreIcon />,
+            run: () => void api.chats.unarchive(currentChat.id),
+          }
+        : { label: 'Archive chat', icon: <ArchiveIcon />, run: () => archive(currentChat) },
+    )
+  }
   if (busy && currentChatId) {
     commands.push({
       label: 'Stop reply',
@@ -118,7 +133,10 @@ export function CommandPalette() {
   const shownCommands = commands.filter((c) => c.label.toLowerCase().includes(q))
   const shownChats = results
     ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
-    : chats.slice(0, 12).map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
+    : chats
+        .filter((c) => !c.archivedAt)
+        .slice(0, 12)
+        .map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
 
   const close = (then: () => void): void => {
     setOpen(false)
@@ -207,7 +225,9 @@ export function CommandPalette() {
                   )}
                 </div>
                 <StatusDot status={statuses[c.id]} />
-                <span className="text-xs text-muted-foreground">{timeAgo(c.lastActiveAt)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {statuses[c.id] === 'streaming' ? 'Replying…' : timeAgo(c.lastActiveAt)}
+                </span>
               </CommandItem>
             ))}
           </CommandGroup>

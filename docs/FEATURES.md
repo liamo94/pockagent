@@ -150,15 +150,6 @@ language label and a copy button.
   once pins exist. It has to work in the small window, without the sidebar.
 - **Find in this chat** (Phase 2). ⌘F does nothing today. Electron's `findInPage` does most of the
   work.
-- **Archive** (Phase 2). An Archive button on each chat (sidebar row, header and ⌘K) moves it out
-  of the list without deleting it. Today the only way to tidy the list is Delete, which loses the
-  chat after 30 days. Archived chats stay in search and sit under an "Archived" section at the
-  bottom of the sidebar, with Unarchive. Nothing is purged, and a reply that's still running keeps
-  going.
-- **A running status you can see** (Phase 2). Running chats get a small pulsing grey dot in the
-  sidebar and ⌘K, which is easy to miss next to the unread dot. Show a spinner and "Replying…" in
-  place of the time instead. The small window has no sidebar, so its header shows "2 running",
-  which opens Running chats in ⌘K.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
 - **Export** (Phase 2 for one chat as Markdown, Phase 11 for the rest). Export everything as JSON

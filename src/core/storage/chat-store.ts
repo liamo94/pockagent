@@ -48,6 +48,11 @@ export interface ChatStore {
   getChat(id: string): Promise<Chat | null>
   createChat(model: ModelRef): Promise<Chat>
   updateChat(id: string, patch: ChatPatch): Promise<Chat>
+  /**
+   * Archived chats stay in listChats (with `archivedAt` set) and in search, so they can still be
+   * opened. Chat lists leave them out themselves.
+   */
+  setArchived(id: string, archived: boolean): Promise<void>
   deleteChat(id: string): Promise<void>
   /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
   restoreChat(id: string): Promise<void>

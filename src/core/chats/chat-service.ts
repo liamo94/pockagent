@@ -57,6 +57,8 @@ export class ChatService {
       const fallback = firstLine(text, 50) || attachments[0]?.name || 'New chat'
       await store.updateChat(chatId, { title: fallback })
     }
+    // Carrying on in an archived chat brings it back to the list, where you can find it again.
+    if (chat?.archivedAt) await store.setArchived(chatId, false)
     emit({ type: 'chats-changed' })
     this.runner.start(chatId)
   }

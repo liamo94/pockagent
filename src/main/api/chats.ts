@@ -23,6 +23,14 @@ export const chatsApi = ({ store, chats, providers, emit }: AppContext): ApiGrou
     await store.restoreChat(chatId)
     emit({ type: 'chats-changed' })
   },
+  archive: async (chatId) => {
+    await store.setArchived(chatId, true)
+    emit({ type: 'chats-changed' })
+  },
+  unarchive: async (chatId) => {
+    await store.setArchived(chatId, false)
+    emit({ type: 'chats-changed' })
+  },
   search: (query) => store.search(query),
   viewing: (chatId) => chats.setViewing(chatId),
 })
