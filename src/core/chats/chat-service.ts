@@ -11,7 +11,7 @@ import { firstLine, Titler } from './titler'
 
 interface Deps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models'>
+  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl'>
   settings: SettingsStore
   emit: (event: AppEvent) => void
   /** Whether the window is on screen; a chat only counts as seen when it is. */

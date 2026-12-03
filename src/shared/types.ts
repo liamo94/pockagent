@@ -147,6 +147,10 @@ export interface TokenUsage {
  */
 export type FinishReason = 'stop' | 'length' | 'content-filter' | 'tool-calls' | 'error' | 'interrupted' | 'other'
 
+/** A button next to a failed reply's error, for the step most likely to fix it. */
+export type ErrorAction =
+  { type: 'open-settings' } | { type: 'open-billing'; url: string } | { type: 'new-chat' } | { type: 'switch-model' }
+
 export interface Message extends Timestamps {
   id: string
   chatId: string
@@ -158,6 +162,7 @@ export interface Message extends Timestamps {
   model: ModelRef | null
   status: MessageStatus
   error: string | null
+  errorAction: ErrorAction | null
   /** Why a finished reply ended. Null while streaming, and when it failed or you stopped it. */
   finishReason: FinishReason | null
   attachments: AttachmentMeta[]

@@ -28,11 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Long chats keep working, and errors say what to do next.
 
-3. **Map raw provider errors.** Prompt too long, out of credit (Anthropic and OpenAI word it
-   differently), overloaded, and a dropped connection (Node's fetch only says "terminated"). The
-   Mock provider's `too-long`, `no-credit` and `drop` show each one raw today. Test against real response bodies in `errors.test.ts`.
-4. **Errors with an action.** A failed reply saves an action with its message (Open Settings, Open
-   billing page, New chat, Switch model), and the error box shows it as a button. Needs a migration.
 5. **Retry with backoff.** Own retries in `runAgent`: retry a 429, 5xx or dropped connection a few
    times with growing waits, honouring `retry-after`, but only before the first words arrive, so
    text is never repeated. The UI shows "Retrying in 4s". Concept page: streaming.

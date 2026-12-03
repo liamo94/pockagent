@@ -1,7 +1,7 @@
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
-import type { AppEvent, Chat, Message } from '@shared/types'
+import type { AppEvent, Chat, ErrorAction, Message } from '@shared/types'
 import { buildContext } from '../ai/context/build-context'
-import { describeError } from '../ai/errors'
+import { classifyError, describeError, errorAction } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
@@ -13,7 +13,7 @@ import type { Titler } from './titler'
 
 export interface RunnerDeps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models'>
+  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl'>
   settings: SettingsStore
   tools: ToolRegistry
   approve: Approver
@@ -111,6 +111,7 @@ export class ChatRunner {
     }
 
     let error: string | null = null
+    let action: ErrorAction | null = null
     let usage = null
     let finishReason = null
     try {
@@ -128,12 +129,23 @@ export class ChatRunner {
       usage = result.usage
       finishReason = result.finishReason
     } catch (caught) {
-      if (!controller.signal.aborted) error = describeError(caught)
+      if (!controller.signal.aborted) {
+        const { kind, message } = classifyError(caught)
+        error = message
+        action = errorAction(kind, providers.billingUrl(chat.model.providerId))
+      }
     }
 
     const status = controller.signal.aborted ? 'stopped' : error ? 'error' : 'complete'
     if (status !== 'complete') finishReason = null
-    message = await store.updateMessage(message.id, { parts: parts.parts, status, error, usage, finishReason })
+    message = await store.updateMessage(message.id, {
+      parts: parts.parts,
+      status,
+      error,
+      errorAction: action,
+      usage,
+      finishReason,
+    })
     this.runs.delete(chatId)
     emit({ type: 'message-updated', message })
     emit({ type: 'chats-changed' })

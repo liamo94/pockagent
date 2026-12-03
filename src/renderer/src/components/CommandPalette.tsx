@@ -26,7 +26,7 @@ import {
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { billingNote, modelName, sameModel, timeAgo } from '@/lib/format'
-import { useCurrentChat, useCurrentModel, useCurrentProvider, useStore } from '@/lib/store'
+import { useCurrentChat, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
 import { StatusDot } from './StatusDot'
@@ -40,10 +40,7 @@ interface PaletteCommand {
   keepOpen?: boolean
 }
 
-/** A list the palette can switch to, e.g. "Model: …" opens the models. */
-type Page = 'provider' | 'model'
-
-const PAGE_PLACEHOLDER: Record<Page, string> = {
+const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
 }
@@ -66,7 +63,8 @@ export function CommandPalette() {
   const currentModel = useCurrentModel()
   const currentProvider = useCurrentProvider()
   const [query, setQuery] = useState('')
-  const [page, setPage] = useState<Page | null>(null)
+  const page = useStore((s) => s.palettePage)
+  const setPage = useStore((s) => s.setPalettePage)
   const results = useSearch(page ? '' : query)
 
   const lastReplyMessage = messages?.findLast((m) => m.role === 'assistant' && messageText(m))
@@ -144,7 +142,7 @@ export function CommandPalette() {
     setPage(null)
     then()
   }
-  const openPage = (next: Page | null): void => {
+  const openPage = (next: PalettePage | null): void => {
     setPage(next)
     setQuery('')
   }

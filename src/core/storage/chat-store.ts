@@ -1,6 +1,7 @@
 import type {
   AttachmentInput,
   Chat,
+  ErrorAction,
   FinishReason,
   Message,
   MessagePart,
@@ -25,6 +26,7 @@ export interface MessagePatch {
   parts?: MessagePart[]
   status?: MessageStatus
   error?: string | null
+  errorAction?: ErrorAction | null
   usage?: TokenUsage | null
   finishReason?: FinishReason | null
 }

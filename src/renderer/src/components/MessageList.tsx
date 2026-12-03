@@ -8,7 +8,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import { messageText } from '@shared/message-parts'
-import type { AttachmentMeta, FinishReason, Message } from '@shared/types'
+import type { AttachmentMeta, ErrorAction, FinishReason, Message } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
@@ -148,9 +148,26 @@ interface Note {
   warn?: boolean
 }
 
+const ACTION_LABELS: Record<ErrorAction['type'], string> = {
+  'open-settings': 'Open Settings',
+  'open-billing': 'Open billing page',
+  'new-chat': 'New chat',
+  'switch-model': 'Switch model',
+}
+
+function runAction(action: ErrorAction): void {
+  const state = useStore.getState()
+  // Main opens the billing page in your browser, as it does any link.
+  if (action.type === 'open-settings') state.setView('settings')
+  else if (action.type === 'open-billing') window.open(action.url)
+  else if (action.type === 'new-chat') void state.openChat(null)
+  else state.openPalette('model')
+}
+
 function AssistantMessage({ message, isLast }: { message: Message; isLast: boolean }) {
   const providers = useStore((s) => s.providers)
   const chatModel = useCurrentChat()?.model
+  const action = message.errorAction
   const streaming = message.status === 'streaming'
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
@@ -178,6 +195,11 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
         <div className="mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
           <div className="flex-1 selectable">{message.error}</div>
+          {isLast && action && (
+            <Button size="sm" variant="outline" className="h-6" onClick={() => runAction(action)}>
+              {ACTION_LABELS[action.type]}
+            </Button>
+          )}
           {isLast && (
             <Button
               size="sm"

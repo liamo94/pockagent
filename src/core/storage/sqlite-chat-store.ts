@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { messageText } from '@shared/message-parts'
-import type { AttachmentMeta, Chat, Message, MessagePart, ModelRef, SearchResult, TokenUsage } from '@shared/types'
+import type {
+  AttachmentMeta,
+  Chat,
+  ErrorAction,
+  Message,
+  MessagePart,
+  ModelRef,
+  SearchResult,
+  TokenUsage,
+} from '@shared/types'
 import { KEEP_DELETED_FOR, type ChatPatch, type ChatStore, type MessagePatch, type NewMessage } from './chat-store'
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
@@ -76,6 +85,8 @@ export const MIGRATIONS = [
   `ALTER TABLE messages ADD COLUMN finish_reason TEXT;`,
   // When a chat was archived: out of the list, but kept and searchable. NULL when it isn't.
   `ALTER TABLE chats ADD COLUMN archived_at INTEGER;`,
+  // What a failed reply's error box offers to do about it, as JSON, e.g. {"type":"open-settings"}.
+  `ALTER TABLE messages ADD COLUMN error_action TEXT;`,
 ]
 
 /**
@@ -112,6 +123,7 @@ interface MessageRow {
   model_id: string | null
   status: Message['status']
   error: string | null
+  error_action: string | null
   finish_reason: Message['finishReason']
   created_at: number
   updated_at: number
@@ -156,6 +168,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
   status: row.status,
   error: row.error,
+  errorAction: row.error_action ? (JSON.parse(row.error_action) as ErrorAction) : null,
   finishReason: row.finish_reason,
   attachments,
   usage: row.usage ? (JSON.parse(row.usage) as TokenUsage) : null,
@@ -235,9 +248,7 @@ export class SqliteChatStore implements ChatStore {
 
   async setArchived(id: string, archived: boolean): Promise<void> {
     const now = this.now()
-    this.db
-      .prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?')
-      .run(archived ? now : null, now, id)
+    this.db.prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?').run(archived ? now : null, now, id)
   }
 
   async deleteChat(id: string): Promise<void> {
@@ -356,15 +367,17 @@ export class SqliteChatStore implements ChatStore {
     const current = this.getMessage(id)
     const parts = patch.parts ?? current.parts
     const usage = patch.usage === undefined ? current.usage : patch.usage
+    const errorAction = patch.errorAction === undefined ? current.errorAction : patch.errorAction
     this.db
       .prepare(
-        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, usage = ?, finish_reason = ?, updated_at = ? WHERE id = ?',
+        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, error_action = ?, usage = ?, finish_reason = ?, updated_at = ? WHERE id = ?',
       )
       .run(
         JSON.stringify(parts),
         messageText({ parts }),
         patch.status ?? current.status,
         patch.error === undefined ? current.error : patch.error,
+        errorAction ? JSON.stringify(errorAction) : null,
         usage ? JSON.stringify(usage) : null,
         patch.finishReason === undefined ? current.finishReason : patch.finishReason,
         this.now(),

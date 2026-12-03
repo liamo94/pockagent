@@ -1,31 +1,153 @@
-import { APICallError, RetryError } from 'ai'
+import { APICallError, RetryError, StreamProviderError } from 'ai'
+import type { ErrorAction } from '@shared/types'
+
+/**
+ * What went wrong with a request, sorted by what would fix it. Providers report the same problem
+ * in different ways: OpenAI sends "out of credit" as a 429, the same status as a rate limit, and
+ * Anthropic says a prompt is too long in a 400 with its own wording. See docs/concepts/streaming.md.
+ */
+export type ErrorKind =
+  | 'stopped'
+  | 'bad-key'
+  | 'refused'
+  | 'model-unavailable'
+  | 'rate-limited'
+  | 'out-of-credit'
+  | 'too-long'
+  | 'overloaded'
+  | 'server-error'
+  | 'offline'
+  | 'dropped'
+  | 'other'
+
+export interface ErrorInfo {
+  kind: ErrorKind
+  /** One sentence for the error box. */
+  message: string
+}
+
+const KNOWN: Record<Exclude<ErrorKind, 'refused' | 'other'>, string> = {
+  stopped: 'Stopped.',
+  'bad-key': 'The provider rejected this API key. Check it in Settings.',
+  'model-unavailable': 'This model isn’t available for your key.',
+  'rate-limited': 'Rate limited by the provider. Wait a moment and retry.',
+  'out-of-credit': 'Your account with this provider is out of credit. Add some on its billing page to carry on.',
+  'too-long': 'This chat is too long for the model to read. Start a new chat, or switch to a model that reads more.',
+  overloaded: 'The provider is overloaded right now. Try again shortly, or switch model.',
+  'server-error': 'The provider had a problem answering. Try again shortly.',
+  offline: 'Couldn’t reach the provider. Check your connection.',
+  dropped: 'The connection dropped before the reply finished. Retry to get the whole reply.',
+}
+
+const known = (kind: keyof typeof KNOWN): ErrorInfo => ({ kind, message: KNOWN[kind] })
+
+/** What the provider said: its HTTP status, plus the code, type and message from its error body. */
+interface ProviderProblem {
+  status?: number
+  code?: string
+  type?: string
+  message: string
+}
+
+export function classifyError(error: unknown): ErrorInfo {
+  // The AI SDK retries 429s and 5xx itself, then wraps the last failure in a RetryError.
+  if (RetryError.isInstance(error)) return classifyError(error.lastError)
+  if (error instanceof Error && error.name === 'AbortError') return known('stopped')
+  // An APICallError without a status never got an answer.
+  if (APICallError.isInstance(error) && !error.statusCode) return known('offline')
+  const problem = readProblem(error)
+  if (problem) return classifyProblem(problem)
+
+  const message = error instanceof Error ? error.message : String(error)
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : ''
+  // Node's fetch only says "terminated" when the connection closes partway through a reply.
+  if (/^terminated$/.test(message) || /other side closed|ECONNRESET|socket hang up/i.test(`${message} ${cause}`)) {
+    return known('dropped')
+  }
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(message)) return known('offline')
+  return { kind: 'other', message }
+}
 
 /** A short, readable reason for a failed request. */
-export function describeError(error: unknown): string {
-  // The AI SDK retries 429s and 5xx itself, then wraps the last failure in a RetryError.
-  if (RetryError.isInstance(error)) return describeError(error.lastError)
-  if (error instanceof Error && error.name === 'AbortError') return 'Stopped.'
+export const describeError = (error: unknown): string => classifyError(error).message
+
+function classifyProblem({ status, code, type, message }: ProviderProblem): ErrorInfo {
+  const said = `${code ?? ''} ${type ?? ''} ${message}`
+  // Before rate limits: OpenAI sends this as a 429 too, but waiting won't help.
+  if (/insufficient_quota|credit balance is too low|exceeded your current quota/i.test(said)) {
+    return known('out-of-credit')
+  }
+  if (status === 413 || /context_length_exceeded|request_too_large|prompt is too long|context window/i.test(said)) {
+    return known('too-long')
+  }
+  switch (status) {
+    case 401:
+      return known('bad-key')
+    case 403:
+      // The key works, but the account can't do this, e.g. a model that needs verification.
+      // The provider's own message says what's missing.
+      return { kind: 'refused', message: `The provider refused this request: ${message}` }
+    case 404:
+      return known('model-unavailable')
+    case 429:
+      return known('rate-limited')
+    case 503:
+    case 529:
+      return known('overloaded')
+  }
+  if (/overloaded/i.test(said)) return known('overloaded')
+  if (status && status >= 500) return known('server-error')
+  return { kind: 'other', message }
+}
+
+function readProblem(error: unknown): ProviderProblem | null {
   if (APICallError.isInstance(error)) {
-    switch (error.statusCode) {
-      case 401:
-        return 'The provider rejected this API key. Check it in Settings.'
-      case 403:
-        // The key works, but the account can't do this, e.g. a model that needs verification.
-        // The provider's own message says what's missing.
-        return `The provider refused this request: ${error.message}`
-      case 404:
-        return 'This model isn’t available for your key.'
-      case 429:
-        return 'Rate limited by the provider. Wait a moment and retry.'
-      case 529:
-      case 503:
-        return 'The provider is overloaded right now. Try again shortly.'
+    // Anthropic sends { type: 'error', error: { type, message } }; OpenAI sends { error: { message, type, code } }.
+    const body = parseErrorBody(error.responseBody)
+    return {
+      status: error.statusCode,
+      code: text(body?.code),
+      type: text(body?.type),
+      message: text(body?.message) ?? error.message,
     }
-    if (!error.statusCode) return 'Couldn’t reach the provider. Check your connection.'
   }
-  const message = error instanceof Error ? error.message : String(error)
-  if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(message)) {
-    return 'Couldn’t reach the provider. Check your connection.'
+  // An error event partway through a stream, e.g. Anthropic's overloaded_error. The provider
+  // fills in the status it stands for.
+  if (StreamProviderError.isInstance(error)) {
+    return { status: error.statusCode, code: text(error.code), type: error.type, message: error.message }
   }
-  return message
+  return null
+}
+
+function parseErrorBody(body: string | undefined): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(body ?? '')
+    return isRecord(parsed) && isRecord(parsed.error) ? parsed.error : null
+  } catch {
+    return null
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
+
+/**
+ * The step most likely to fix a failed reply, shown as a button next to its error. Retry is
+ * always there as well, so errors that only need another try get no action of their own.
+ */
+export function errorAction(kind: ErrorKind, billingUrl: string | null): ErrorAction | null {
+  switch (kind) {
+    case 'bad-key':
+      return { type: 'open-settings' }
+    case 'out-of-credit':
+      return billingUrl ? { type: 'open-billing', url: billingUrl } : null
+    case 'too-long':
+      return { type: 'new-chat' }
+    case 'model-unavailable':
+    case 'overloaded':
+      return { type: 'switch-model' }
+    default:
+      return null
+  }
 }

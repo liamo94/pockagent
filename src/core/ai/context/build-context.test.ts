@@ -12,6 +12,7 @@ const message = (role: Message['role'], parts: MessagePart[], extra: Partial<Mes
   model: null,
   status: 'complete',
   error: null,
+  errorAction: null,
   finishReason: null,
   attachments: [],
   usage: null,

@@ -15,6 +15,8 @@ interface Base {
   name: string
   /** How it's paid for: per token on your API account, or covered by a subscription. */
   billing: 'per-token' | 'plan'
+  /** Where to add credit, offered when a request fails for lack of it. */
+  billingUrl?: string
 }
 
 /** You paste an API key. The key is stored in the Keychain and passed in on each call. */
