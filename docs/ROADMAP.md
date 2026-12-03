@@ -11,7 +11,8 @@ to each other. "Concept page" means the change adds or updates a page in
 
 ## The order, and why
 
-1. **Phase 0 checks PR #2 in the app** and clears what its review found.
+1. **Phase 0 tries the merged work in the app.** PRs #2, #5 and #7 passed their tests but were never
+   run in the real app.
 2. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Long chats fail, errors
    don't say what to do, and drafts follow you between chats. ⌘K and the inspector come early
    because every later phase adds commands, and every AI feature is easier to build and learn from
@@ -25,12 +26,18 @@ to each other. "Concept page" means the change adds or updates a page in
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in Phase 4 turns out to be cheap, pull it forward.
 
-## Phase 0: Finish PR #2
+## Phase 0: Try it in the app
 
-1. **Check PR #2 in the app** on a copy of your data (`POCKAGENT_DATA_DIR`): the migration and
-   purge, the password-manager clipboard check, image shrinking, undo, the composer footer, and a
-   clashing shortcut. It merged without being tried in the running app. Also check the app menu
-   (⌘R no longer reloads, ⌘C and ⌘V still work) and that saved keys still load.
+1. **Check the merged work in the running app,** on a copy of your data (`POCKAGENT_DATA_DIR`). Fix
+   what breaks before starting Phase 1.
+   - PR #2: the migration and purge, the password-manager clipboard check, image shrinking, undo,
+     the composer footer, and a clashing shortcut.
+   - PR #5: saved keys still load and new ones save (async Keychain), the app menu (⌘R no longer
+     reloads; ⌘C, ⌘V, ⌘Z and ⌘A work; ⌘W hides; ⌘Q quits), and a renamed or restored chat keeps
+     its place in the list.
+   - PR #7: Archive from the sidebar, header and ⌘K, with Undo; the Archived section; search finds
+     archived chats; sending in one unarchives it; spinners on running chats; "N running" in the
+     small window's header.
 
 ## Phase 1: Reliable chat
 

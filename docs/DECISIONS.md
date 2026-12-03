@@ -154,8 +154,7 @@ Reload and DevTools in development. Electron's default menu was active before, a
 
 ## Not yet
 
-- Agents and tools (Claude Code with tools on, and Codex).
-- Tools.
+- Tools and agents (Claude Code with tools on, and Codex).
 - Windows and Linux.
 - Signing and notarization, and auto-update.
 - Accounts and sync.
