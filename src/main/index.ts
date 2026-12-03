@@ -27,6 +27,9 @@ import { ChatWindow } from './window'
 
 registerAttachmentScheme()
 
+/** How old model lists can get before opening the window fetches them again. */
+const MODEL_REFRESH_INTERVAL = 6 * 60 * 60 * 1000
+
 // For development: run against a separate data folder, e.g. a copy of your chats.
 if (process.env.POCKAGENT_DATA_DIR) app.setPath('userData', process.env.POCKAGENT_DATA_DIR)
 
@@ -43,13 +46,20 @@ async function start(): Promise<void> {
   const state = new AppState(join(dataDir, 'state.json'))
   const store = new SqliteChatStore(join(dataDir, 'chats.sqlite'))
   await store.recoverInterrupted()
+  await store.purgeDeleted()
   const clipboard = new ClipboardOffers()
   const commands = new CommandRegistry()
 
   const window: ChatWindow = new ChatWindow(state, {
     onShown: () => {
       chats.markSeen()
-      void clipboard.offer().then((offer) => window.send({ type: 'window-shown', clipboard: offer }))
+      warnAboutShortcuts()
+      void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
+      // The UI focuses the composer on this event, so it goes out even if the clipboard can't be read.
+      void clipboard
+        .offer()
+        .catch(() => null)
+        .then((offer) => window.send({ type: 'window-shown', clipboard: offer }))
     },
     onHidden: () => {},
   })
@@ -105,19 +115,32 @@ async function start(): Promise<void> {
     },
   )
 
+  let registeredShortcuts = ''
+  let shortcutWarning: string | null = null
+  function applyShortcuts(shortcuts: Settings['shortcuts']): void {
+    // Only when they change, or every settings change would repeat the warning below.
+    const key = JSON.stringify(shortcuts)
+    if (key === registeredShortcuts) return
+    registeredShortcuts = key
+    const failed = registerHotkeys(shortcuts, commands.globalHandlers())
+    shortcutWarning =
+      failed.length > 0 ? `Another app is using ${failed.join(' and ')}. Pick a different shortcut in Settings.` : null
+    warnAboutShortcuts()
+  }
+
+  /** Waits until the window is on screen: at launch it's hidden, and a toast there would go unseen. */
+  function warnAboutShortcuts(): void {
+    if (!shortcutWarning || !window.isVisible()) return
+    emit({ type: 'toast', kind: 'error', message: shortcutWarning })
+    shortcutWarning = null
+  }
+
   function applySettings(next: Settings): void {
     nativeTheme.themeSource = next.appearance
     if (app.isPackaged && app.getLoginItemSettings().openAtLogin !== next.launchAtLogin) {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     }
-    const failed = registerHotkeys(next.shortcuts, commands.globalHandlers())
-    if (failed.length > 0) {
-      emit({
-        type: 'toast',
-        kind: 'error',
-        message: `Another app is using ${failed.join(' and ')}. Pick a different shortcut in Settings.`,
-      })
-    }
+    applyShortcuts(next.shortcuts)
   }
 
   const ctx: AppContext = {

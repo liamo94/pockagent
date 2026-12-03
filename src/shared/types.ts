@@ -137,6 +137,12 @@ export interface TokenUsage {
   cachedInputTokens?: number
 }
 
+/**
+ * Why the model stopped writing, in the AI SDK's words. 'stop' is a normal ending; 'length'
+ * means it hit its output token limit mid-reply. See docs/concepts/streaming.md.
+ */
+export type FinishReason = 'stop' | 'length' | 'content-filter' | 'tool-calls' | 'error' | 'interrupted' | 'other'
+
 export interface Message extends Timestamps {
   id: string
   chatId: string
@@ -148,6 +154,8 @@ export interface Message extends Timestamps {
   model: ModelRef | null
   status: MessageStatus
   error: string | null
+  /** Why a finished reply ended. Null while streaming, and when it failed or you stopped it. */
+  finishReason: FinishReason | null
   attachments: AttachmentMeta[]
   usage: TokenUsage | null
 }

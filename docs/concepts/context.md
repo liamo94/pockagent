@@ -23,7 +23,9 @@ This has consequences:
   models expect tool use as a back-and-forth (see [Tools](tools.md)).
 - Thinking from earlier turns is left out. Providers don't need it once the turn is over, and it
   would cost tokens on every request.
-- Failed or empty replies are left out.
+- Failed replies are left out, even if some text arrived before the error, so the model never
+  sees half an answer as something it said. Empty replies are left out too. Replies you stopped
+  stay in: you saw them and carried on.
 
 `build-context.test.ts` shows the exact shapes.
 

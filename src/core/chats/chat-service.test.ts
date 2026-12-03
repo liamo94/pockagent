@@ -85,6 +85,7 @@ describe('ChatService', () => {
     await service.send(chat.id, 'hi there', [])
     await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
 
+    expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete', finishReason: 'stop' })
     expect(messageText(await lastMessage(store, chat.id))).toBe('Hello!')
     expect(events.flatMap((e) => (e.type === 'message-delta' ? [e.update] : []))).toEqual([
       { index: 0, part: { type: 'text', text: 'Hel' } },
@@ -117,6 +118,7 @@ describe('ChatService', () => {
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     expect((await lastMessage(store, chat.id)).status).toBe('error')
     expect((await lastMessage(store, chat.id)).error).toBe('boom')
+    expect((await lastMessage(store, chat.id)).finishReason).toBeNull()
     expect(service.getStatuses()).toEqual({ [chat.id]: 'error' })
   })
 

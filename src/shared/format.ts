@@ -9,3 +9,30 @@ export function timeAgo(time: number, now = Date.now()): string {
   if (days < 7) return `${days}d ago`
   return new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
+
+const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)
+
+/** "Today", "Yesterday", "Previous 7 days", "Previous 30 days", then the month ("October 2025" in other years). */
+export function dateGroup(time: number, now = Date.now()): string {
+  // Rounded, because a day with a clock change is 23 or 25 hours long.
+  const days = Math.round((startOfDay(now) - startOfDay(time)) / 86_400_000)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return 'Previous 7 days'
+  if (days < 30) return 'Previous 30 days'
+  const date = new Date(time)
+  const thisYear = date.getFullYear() === new Date(now).getFullYear()
+  return date.toLocaleDateString(undefined, thisYear ? { month: 'long' } : { month: 'long', year: 'numeric' })
+}
+
+/** Splits items that are already newest first into date groups, in the same order. */
+export function groupByDate<T extends { updatedAt: number }>(items: T[], now = Date.now()) {
+  const groups: { label: string; items: T[] }[] = []
+  for (const item of items) {
+    const label = dateGroup(item.updatedAt, now)
+    const last = groups.at(-1)
+    if (last?.label === label) last.items.push(item)
+    else groups.push({ label, items: [item] })
+  }
+  return groups
+}

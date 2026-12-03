@@ -11,9 +11,11 @@ export function useShortcuts(): void {
       const chatId = state.currentChatId
       const key = e.key.toLowerCase()
 
+      // Something on the page already handled this key, e.g. ⌘↩ in the edit box.
+      if (e.defaultPrevented) return
       if (e.key === 'Escape') {
         // Dialogs and menus handle their own Esc first.
-        if (e.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"]')) return
+        if (document.querySelector('[role="dialog"], [role="menu"]')) return
         if (state.view === 'settings') state.setView('chat')
         else api.window.hide()
         return

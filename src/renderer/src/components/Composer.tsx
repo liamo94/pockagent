@@ -4,9 +4,10 @@ import { toast } from 'sonner'
 import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
-import { fileToAttachment } from '@/lib/attachments'
+import { fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { ModelPicker, ProviderPicker } from './ModelPicker'
 
 interface Pending {
   key: number
@@ -65,7 +66,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const takeClipboard = async (): Promise<void> => {
     const attachment = await api.clipboard.take()
     useStore.setState({ clipboardOffer: null })
-    if (attachment) add(attachment)
+    if (attachment) add(await shrinkImage(attachment).catch(() => attachment))
     input.current?.focus()
   }
 
@@ -202,6 +203,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               e.target.value = ''
             }}
           />
+          <div className="flex min-w-0 flex-1 items-center">
+            <ProviderPicker />
+            <span className="text-xs text-muted-foreground/50">/</span>
+            <ModelPicker />
+          </div>
           {busy ? (
             <Button
               size="icon"

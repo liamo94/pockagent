@@ -4,7 +4,8 @@ import type { AttachmentInput } from '@shared/types'
 
 /** Attachment images are served to the UI as pockagent-attachment://<id>. */
 const SCHEME = 'pockagent-attachment'
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024
+/** The UI shrinks images well below this; it's what Anthropic accepts, so nothing bigger gets saved. */
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_TEXT_BYTES = 2 * 1024 * 1024
 
 /** Must run before the app is ready. */

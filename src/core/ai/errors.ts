@@ -6,8 +6,11 @@ export function describeError(error: unknown): string {
   if (APICallError.isInstance(error)) {
     switch (error.statusCode) {
       case 401:
-      case 403:
         return 'The provider rejected this API key. Check it in Settings.'
+      case 403:
+        // The key works, but the account can't do this, e.g. a model that needs verification.
+        // The provider's own message says what's missing.
+        return `The provider refused this request: ${error.message}`
       case 404:
         return 'This model isn’t available for your key.'
       case 429:

@@ -3,6 +3,7 @@ import type { AppContext } from '../app-context'
 import { platform } from '../platform'
 
 export const windowApi = ({ window, clipboard, emit }: AppContext): ApiGroups['window'] => ({
+  ready: () => window.uiReady(),
   hide: () => window.hide(true),
   toggleExpanded: () => window.toggleExpanded(),
   togglePinned: () => window.togglePinned(),

@@ -1,6 +1,7 @@
 import type {
   AttachmentInput,
   Chat,
+  FinishReason,
   Message,
   MessagePart,
   MessageRole,
@@ -25,7 +26,11 @@ export interface MessagePatch {
   status?: MessageStatus
   error?: string | null
   usage?: TokenUsage | null
+  finishReason?: FinishReason | null
 }
+
+/** Deleted chats and messages are kept this long (for a future sync to pass on), then removed for good. */
+export const KEEP_DELETED_FOR = 30 * 24 * 60 * 60 * 1000
 
 export interface ChatPatch {
   title?: string
@@ -36,7 +41,7 @@ export interface ChatPatch {
 /**
  * Where chats live. v1 is SQLite on this machine (`SqliteChatStore`); an account-backed
  * store can implement the same interface later. Methods are async so a network store fits.
- * Deletes are soft (they set `deletedAt`) so a sync service can pass them on.
+ * Deletes are soft (they set `deletedAt`) so a sync service can pass them on, and purged later.
  */
 export interface ChatStore {
   listChats(): Promise<Chat[]>
@@ -44,6 +49,8 @@ export interface ChatStore {
   createChat(model: ModelRef): Promise<Chat>
   updateChat(id: string, patch: ChatPatch): Promise<Chat>
   deleteChat(id: string): Promise<void>
+  /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
+  restoreChat(id: string): Promise<void>
 
   listMessages(chatId: string): Promise<Message[]>
   addMessage(input: NewMessage): Promise<Message>
@@ -55,5 +62,7 @@ export interface ChatStore {
   search(query: string): Promise<SearchResult[]>
   /** Marks messages left 'streaming' by a crash or quit as stopped. */
   recoverInterrupted(): Promise<void>
+  /** Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included. */
+  purgeDeleted(): Promise<void>
   close(): void
 }

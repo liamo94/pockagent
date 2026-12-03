@@ -146,6 +146,7 @@ export const useStore = create<State & Actions>()((set, get) => {
       if (initialised) return
       initialised = true
       api.onEvent(handleEvent)
+      api.window.ready()
       const [settings] = await Promise.all([api.settings.get(), loadChats(), loadProviders()])
       set({ settings, ready: true })
     },

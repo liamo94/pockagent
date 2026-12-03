@@ -35,7 +35,24 @@ export class ClipboardOffers {
 
 const signature = (value: string | Buffer): string => createHash('sha1').update(value).digest('hex')
 
+/**
+ * Password managers mark what they copy as concealed or transient so clipboard tools leave it
+ * alone (nspasteboard.org). We never preview or attach those.
+ */
+const PRIVATE_TYPES = ['org.nspasteboard.ConcealedType', 'org.nspasteboard.TransientType']
+
+async function isPrivate(): Promise<boolean> {
+  const found = await Promise.all(
+    PRIVATE_TYPES.map((type) =>
+      // If this check isn't supported, carry on as before rather than breaking the clipboard chip.
+      clipboard.has(`electron application/osclipboard;format="${type}"`).catch(() => false),
+    ),
+  )
+  return found.includes(true)
+}
+
 async function read(): Promise<{ signature: string; offer: ClipboardOffer; attachment: AttachmentInput } | null> {
+  if (await isPrivate()) return null
   const [item] = await clipboard.read()
   if (!item) return null
   if (item.types.includes('image/png')) {

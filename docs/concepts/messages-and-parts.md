@@ -30,5 +30,7 @@ Parts are saved as JSON in the `messages.parts` column. The plain text also goes
 - `parentId`: the message before it. Today that's always the previous one. It's there so
   branching (alternate replies, forking a chat) can come later without another migration.
 - `usage`: tokens the reply used. See [Tokens and cost](tokens-and-cost.md).
+- `finishReason`: why the model stopped writing, e.g. `length` when it was cut off. See
+  [Streaming](streaming.md#why-a-reply-ends).
 
 Migration 2 in `core/storage/sqlite-chat-store.ts` converted v1's text-only messages.

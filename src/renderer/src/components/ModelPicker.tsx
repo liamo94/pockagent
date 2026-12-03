@@ -49,7 +49,7 @@ function PickerButton({ label, children }: { label: string; children: ReactNode 
       <button
         type="button"
         aria-label={label}
-        className="flex max-w-44 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="flex max-w-44 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground"
       >
         <span className="truncate">{children}</span>
         <ChevronDownIcon className="size-3 shrink-0" />
@@ -68,7 +68,7 @@ export function ProviderPicker() {
   return (
     <DropdownMenu>
       <PickerButton label="Provider">{current?.name ?? 'Provider'}</PickerButton>
-      <DropdownMenuContent align="start" className="w-64">
+      <DropdownMenuContent side="top" align="start" className="w-64">
         {providers
           .filter((p) => p.connected)
           .map((p) => (
@@ -104,7 +104,7 @@ export function ModelPicker() {
   return (
     <DropdownMenu>
       <PickerButton label="Model">{modelName(models, current)}</PickerButton>
-      <DropdownMenuContent align="start" className="max-h-[60vh] w-80 overflow-y-auto">
+      <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-80 overflow-y-auto">
         {models.map((model) => (
           <DropdownMenuItem key={model.modelId} onSelect={() => void setModel(model)}>
             <ModelRow model={model} selected={sameModel(model, current)} />

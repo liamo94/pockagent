@@ -4,7 +4,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { api } from '@/lib/api'
 import { hasAnyProvider, useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { ModelPicker, ProviderPicker } from './ModelPicker'
 
 function IconButton({
   label,
@@ -37,7 +36,7 @@ function IconButton({
   )
 }
 
-/** The chat's name (double-click to rename) and model, plus new chat, pin and expand. */
+/** The chat's name (double-click to rename), plus new chat, pin and expand. The model is picked in the composer. */
 function Title() {
   const chat = useCurrentChat()
   const [editing, setEditing] = useState(false)
@@ -56,7 +55,7 @@ function Title() {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') save()
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) save()
           if (e.key === 'Escape') {
             e.stopPropagation()
             setEditing(false)
@@ -91,16 +90,8 @@ export function Header() {
 
   return (
     <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center">
         {view === 'settings' ? <span className="font-medium">Settings</span> : <Title />}
-        {showChatControls && (
-          // The title truncates first; the pickers keep their names readable.
-          <div className="flex shrink-0 items-center">
-            <ProviderPicker />
-            <span className="text-xs text-muted-foreground/50">/</span>
-            <ModelPicker />
-          </div>
-        )}
       </div>
       {showChatControls && (
         <IconButton label="New chat (⌘N)" onClick={() => void openChat(null)}>

@@ -38,7 +38,7 @@ const cli: CliProvider<{ account: string }> = {
   languageModel: () => model,
 }
 
-function setup() {
+function setup(now: () => number = Date.now) {
   const keys = new Map<string, string>()
   const secrets: SecretStore = {
     get: (id) => keys.get(id) ?? null,
@@ -57,6 +57,7 @@ function setup() {
     new AppState(null),
     catalogue,
     () => {},
+    now,
   )
   return { registry, keys }
 }
@@ -79,6 +80,23 @@ describe('ProviderRegistry', () => {
     expect(registry.list()[1]).toMatchObject({ connected: true, status: 'Signed in · Pro' })
     await registry.refreshModels()
     expect(registry.list()[1]).toMatchObject({ connected: true, status: 'Signed out' })
+  })
+
+  it('refreshes again only once the last refresh is old enough', async () => {
+    let time = 0
+    const { registry } = setup(() => time)
+    await registry.connect('cli')
+    const check = vi.mocked(cli.check)
+    check.mockClear()
+
+    await registry.refreshIfStale(100) // never refreshed yet
+    time = 50
+    await registry.refreshIfStale(100)
+    expect(check).toHaveBeenCalledOnce()
+
+    time = 150
+    await Promise.all([registry.refreshIfStale(100), registry.refreshModels()]) // shared, not run twice
+    expect(check).toHaveBeenCalledTimes(2)
   })
 
   it('explains what to do when a model can’t be used yet', () => {

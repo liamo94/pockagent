@@ -28,13 +28,17 @@ something, and paste the answer back where you were.
   - **For personal use.** Anthropic's Agent SDK docs say third-party apps shouldn't offer Claude.ai login
     unless Anthropic has approved them. Check their terms, or ask, before a public release ships this.
 - **Later:** Codex (your ChatGPT subscription) the same way, and turning tools on for agent work.
-- **Provider and model pickers:** two dropdowns in the header, `Provider / Model`. Provider lists what
+- **Provider and model pickers:** two dropdowns in the composer, next to the attach button, as
+  `Provider / Model`. They used to sit in the header, which squeezed the chat title in the small window.
+  A reply only names its model when that differs from the chat's current one. Provider lists what
   you've connected (plus "Add …" for the rest); Model lists only that provider's models.
   - Switching provider picks the model you last used with it, then your default, then its best model. It
     never switches you onto a Very expensive (Pro-tier) model; you have to pick those yourself.
   - ⌘K has "Provider: …" and "Model: …" entries that open searchable lists. Backspace goes back.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
-  _(Default I chose; not discussed.)_
+  _(Default I chose; not discussed.)_ They're fetched at launch, and again when you open the window
+  if they're more than 6 hours old, since the app can stay running for weeks. The same refresh
+  notices if Claude Code has been signed out.
 - **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
   full-size GPT model.
 - **Chat titles** are written automatically by a cheap model (Haiku, or a GPT mini/nano model).
@@ -88,6 +92,8 @@ something, and paste the answer back where you were.
 ## Clipboard
 
 - **Clipboard in:** a chip offers what's on your clipboard, and clicking it attaches it.
+  - Never for what password managers mark as concealed or transient (nspasteboard.org), so a copied
+    password isn't shown in the chip.
 - **Clipboard out:** ⌘⏎ pastes the last reply into the app you came from.
   - This needs Accessibility permission, which it asks for the first time you use it.
 
@@ -103,7 +109,8 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
 - Built for future sync:
   - IDs are UUIDs.
   - Every record has created, updated and deleted timestamps.
-  - Deletes are soft.
+  - Deletes are soft, and purged for good (attachments and search index included) 30 days later,
+    when the app starts.
 
 ## Settings
 

@@ -11,7 +11,7 @@ export function MessageParts({ parts, streaming }: { parts: MessagePart[]; strea
         const last = i === parts.length - 1
         switch (part.type) {
           case 'text':
-            return part.text ? <Markdown key={i} text={part.text} /> : null
+            return part.text ? <Markdown key={i} text={part.text} streaming={streaming && last} /> : null
           case 'reasoning':
             return <Reasoning key={i} part={part} active={streaming && last} />
           case 'tool':

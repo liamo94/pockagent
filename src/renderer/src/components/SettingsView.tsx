@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import type { Appearance, CliProviderInfo, CommandInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,7 +13,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
-import { modelName, sameModel } from '@/lib/format'
+import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
@@ -38,6 +39,27 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </div>
       <div className="shrink-0">{children}</div>
     </div>
+  )
+}
+
+/** For things that are hard to undo: the first click asks, the second does it. */
+function ConfirmButton({ label, confirm, onConfirm }: { label: string; confirm: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    if (!asking) return
+    const timer = setTimeout(() => setAsking(false), 3000)
+    return () => clearTimeout(timer)
+  }, [asking])
+  return (
+    <Button
+      size="sm"
+      variant={asking ? 'destructive' : 'ghost'}
+      className={cn(!asking && 'text-destructive')}
+      onBlur={() => setAsking(false)}
+      onClick={() => (asking ? onConfirm() : setAsking(true))}
+    >
+      {asking ? confirm : label}
+    </Button>
   )
 }
 
@@ -94,14 +116,11 @@ export function SettingsView() {
         <Section title="Providers">
           {withKeys.map((p) => (
             <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-destructive"
-                onClick={() => void api.providers.disconnect(p.id)}
-              >
-                {p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
-              </Button>
+              <ConfirmButton
+                label={p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
+                confirm={p.auth === 'api-key' ? 'Remove key?' : 'Disconnect?'}
+                onConfirm={() => void api.providers.disconnect(p.id)}
+              />
             </Row>
           ))}
           {cliToConnect.map((p) => (
@@ -165,7 +184,13 @@ export function SettingsView() {
             <Row key={command.id} label={command.title}>
               <ShortcutRecorder
                 value={settings.shortcuts[command.id] ?? ''}
-                onChange={(keys) => update({ shortcuts: { ...settings.shortcuts, [command.id]: keys } })}
+                onChange={(keys) => {
+                  const taken = globalCommands.find(
+                    (c) => c.id !== command.id && keys && settings.shortcuts[c.id] === keys,
+                  )
+                  if (taken) toast.error(`${formatShortcut(keys)} is already the shortcut for “${taken.title}”.`)
+                  else update({ shortcuts: { ...settings.shortcuts, [command.id]: keys } })
+                }}
               />
             </Row>
           ))}
