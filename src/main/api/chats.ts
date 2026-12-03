@@ -4,7 +4,7 @@ import type { AppContext } from '../app-context'
 export const chatsApi = ({ store, chats, providers, emit }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (model) => {
-    const chosen = model ?? providers.defaultModel()
+    const chosen = model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const chat = await store.createChat(chosen)
     emit({ type: 'chats-changed' })

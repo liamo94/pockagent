@@ -29,42 +29,44 @@ export class ProviderRegistry {
     private now: () => number = Date.now,
   ) {}
 
-  list(): ProviderInfo[] {
-    return this.definitions.map((d): ProviderInfo => {
-      const base = { id: d.id, name: d.name, billing: d.billing }
-      if (d.auth === 'api-key') {
-        const hint = this.secrets.hint(d.id)
+  list(): Promise<ProviderInfo[]> {
+    return Promise.all(
+      this.definitions.map(async (d): Promise<ProviderInfo> => {
+        const base = { id: d.id, name: d.name, billing: d.billing }
+        if (d.auth === 'api-key') {
+          const hint = await this.secrets.hint(d.id)
+          return {
+            ...base,
+            auth: 'api-key',
+            keyUrl: d.keyUrl,
+            keyPlaceholder: d.keyPlaceholder,
+            connected: !!hint,
+            status: hint && `Key ending ${hint}`,
+            models: hint ? this.state.models(d.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
+          }
+        }
+        const connection = this.state.connection(d.id)
         return {
           ...base,
-          auth: 'api-key',
-          keyUrl: d.keyUrl,
-          keyPlaceholder: d.keyPlaceholder,
-          connected: !!hint,
-          status: hint && `Key ending ${hint}`,
-          models: hint ? this.state.models(d.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
+          auth: 'cli',
+          about: d.about,
+          connected: !!connection,
+          status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
+          models: connection ? this.state.models(d.id) : [],
         }
-      }
-      const connection = this.state.connection(d.id)
-      return {
-        ...base,
-        auth: 'cli',
-        about: d.about,
-        connected: !!connection,
-        status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
-        models: connection ? this.state.models(d.id) : [],
-      }
-    })
+      }),
+    )
   }
 
   /** Models from every connected provider. */
-  models(): ModelInfo[] {
-    return this.list().flatMap((p) => p.models)
+  async models(): Promise<ModelInfo[]> {
+    return (await this.list()).flatMap((p) => p.models)
   }
 
   /** Your chosen default if it's still usable, otherwise a sensible pick. */
-  defaultModel(): ModelRef | null {
+  async defaultModel(): Promise<ModelRef | null> {
     const chosen = this.settings.settings.defaultModel
-    const models = this.models()
+    const models = await this.models()
     if (chosen && models.some((m) => m.providerId === chosen.providerId && m.modelId === chosen.modelId)) {
       return chosen
     }
@@ -80,7 +82,7 @@ export class ProviderRegistry {
     try {
       const models = await provider.listModels(key)
       if (models.length === 0) return 'That key works, but it has no chat models available.'
-      this.secrets.set(providerId, key)
+      await this.secrets.set(providerId, key)
       this.state.setModels(providerId, models)
     } catch (error) {
       return describeError(error)
@@ -107,8 +109,8 @@ export class ProviderRegistry {
     return null
   }
 
-  disconnect(providerId: ProviderId): void {
-    if (this.find(providerId).auth === 'api-key') this.secrets.remove(providerId)
+  async disconnect(providerId: ProviderId): Promise<void> {
+    if (this.find(providerId).auth === 'api-key') await this.secrets.remove(providerId)
     else this.state.setConnection(providerId, null)
     this.state.setModels(providerId, null)
     this.onChange()
@@ -133,10 +135,10 @@ export class ProviderRegistry {
     if (this.now() - this.refreshedAt >= maxAge) await this.refreshModels()
   }
 
-  languageModel(ref: ModelRef): LanguageModel {
+  async languageModel(ref: ModelRef): Promise<LanguageModel> {
     const provider = this.find(ref.providerId)
     if (provider.auth === 'api-key') {
-      const key = this.secrets.get(provider.id)
+      const key = await this.secrets.get(provider.id)
       if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
       return provider.languageModel(key, ref.modelId)
     }
@@ -157,7 +159,7 @@ export class ProviderRegistry {
   }
 
   private async refreshKeyed(provider: ApiKeyProvider): Promise<void> {
-    const key = this.secrets.get(provider.id)
+    const key = await this.secrets.get(provider.id)
     if (!key) return
     try {
       this.state.setModels(provider.id, await provider.listModels(key))

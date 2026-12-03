@@ -22,8 +22,8 @@ export function Sidebar() {
   const [draft, setDraft] = useState('')
 
   const rows = results
-    ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, updatedAt: r.updatedAt }))
-    : chats.map((c) => ({ id: c.id, title: c.title, snippet: null, updatedAt: c.updatedAt }))
+    ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
+    : chats.map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
   // Date headings, keyed by the first chat under each. Search results are by relevance, so none there.
   const headings = new Map(results ? [] : groupByDate(rows).map((g) => [g.items[0]!.id, g.label]))
 
@@ -57,7 +57,7 @@ export function Sidebar() {
               </div>
             )}
             <div
-              title={timeAgo(row.updatedAt)}
+              title={timeAgo(row.lastActiveAt)}
               onClick={() => void openChat(row.id)}
               className={cn(
                 'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',

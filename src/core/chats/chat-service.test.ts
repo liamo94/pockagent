@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
-import { messageText } from '@shared/message-parts'
+import { messageText, textParts } from '@shared/message-parts'
 import type { AppEvent } from '@shared/types'
+import { ChatRunner } from './chat-runner'
 import { ChatService } from './chat-service'
+import { StatusTracker } from './status-tracker'
+import type { Titler } from './titler'
 import type { ProviderRegistry } from '../ai/models/registry'
+import { refuseAll } from '../ai/tools/approval'
+import { ToolRegistry } from '../ai/tools/tool'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
 
@@ -176,5 +181,43 @@ describe('ChatService', () => {
       { type: 'text', text: '<file name="notes.md">\n# hi\n</file>' },
       { type: 'text', text: 'what is this' },
     ])
+  })
+})
+
+describe('ChatRunner', () => {
+  it('only clears its own run when it finishes', async () => {
+    // The first reply finishes; the second hangs until stopped.
+    let calls = 0
+    const chatModel = new MockLanguageModelV4({
+      doStream: (options) => (calls++ === 0 ? streamOf(['one']) : streamOf(['two'], { hang: true }))(options),
+    })
+    const store = new SqliteChatStore(':memory:')
+    const chat = await store.createChat(model)
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
+    const runner: ChatRunner = new ChatRunner({
+      store,
+      providers: { languageModel: async () => chatModel, models: async () => [] },
+      settings: new SettingsStore(null),
+      tools: new ToolRegistry(),
+      approve: refuseAll,
+      statuses: new StatusTracker(
+        () => false,
+        () => {},
+      ),
+      titler: { write: async () => {} } as unknown as Titler,
+      // The first run has saved its reply but hasn't finished: start the next one right there.
+      emit: (event) => {
+        if (event.type === 'message-updated' && event.message.status === 'complete') runner.start(chat.id)
+      },
+      onUnseenReply: () => {},
+    })
+
+    runner.start(chat.id)
+    await vi.waitFor(() => expect(calls).toBe(2))
+    // The first run is done now. Had it cleared the chat's run, a third could start alongside the second.
+    expect(runner.isRunning(chat.id)).toBe(true)
+
+    runner.stop(chat.id)
+    await vi.waitFor(() => expect(runner.isRunning(chat.id)).toBe(false))
   })
 })

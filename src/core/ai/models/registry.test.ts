@@ -41,10 +41,10 @@ const cli: CliProvider<{ account: string }> = {
 function setup(now: () => number = Date.now) {
   const keys = new Map<string, string>()
   const secrets: SecretStore = {
-    get: (id) => keys.get(id) ?? null,
-    set: (id, key) => void keys.set(id, key),
-    remove: (id) => void keys.delete(id),
-    hint: (id) => keys.get(id)?.slice(-4) ?? null,
+    get: async (id) => keys.get(id) ?? null,
+    set: async (id, key) => void keys.set(id, key),
+    remove: async (id) => void keys.delete(id),
+    hint: async (id) => keys.get(id)?.slice(-4) ?? null,
   }
   const catalogue = {
     get: () => ({ about: 'From the catalogue' }),
@@ -68,8 +68,8 @@ describe('ProviderRegistry', () => {
     expect(await registry.addKey('keyed', 'bad')).toBe('Bad key')
     expect(keys.size).toBe(0)
     expect(await registry.addKey('keyed', ' good ')).toBeNull()
-    expect(registry.list()[0]).toMatchObject({ connected: true, status: 'Key ending good' })
-    expect(registry.models()).toEqual([
+    expect((await registry.list())[0]).toMatchObject({ connected: true, status: 'Key ending good' })
+    expect(await registry.models()).toEqual([
       { providerId: 'keyed', modelId: 'k-1', name: 'K1', about: 'From the catalogue' },
     ])
   })
@@ -77,9 +77,9 @@ describe('ProviderRegistry', () => {
   it('connects a CLI provider and shows problems found later', async () => {
     const { registry } = setup()
     expect(await registry.connect('cli')).toBeNull()
-    expect(registry.list()[1]).toMatchObject({ connected: true, status: 'Signed in · Pro' })
+    expect((await registry.list())[1]).toMatchObject({ connected: true, status: 'Signed in · Pro' })
     await registry.refreshModels()
-    expect(registry.list()[1]).toMatchObject({ connected: true, status: 'Signed out' })
+    expect((await registry.list())[1]).toMatchObject({ connected: true, status: 'Signed out' })
   })
 
   it('refreshes again only once the last refresh is old enough', async () => {
@@ -99,16 +99,16 @@ describe('ProviderRegistry', () => {
     expect(check).toHaveBeenCalledTimes(2)
   })
 
-  it('explains what to do when a model can’t be used yet', () => {
+  it('explains what to do when a model can’t be used yet', async () => {
     const { registry } = setup()
-    expect(() => registry.languageModel({ providerId: 'keyed', modelId: 'k-1' })).toThrow('Add an Keyed key')
-    expect(() => registry.languageModel({ providerId: 'cli', modelId: 'c-1' })).toThrow('Connect Some CLI')
+    await expect(registry.languageModel({ providerId: 'keyed', modelId: 'k-1' })).rejects.toThrow('Add an Keyed key')
+    await expect(registry.languageModel({ providerId: 'cli', modelId: 'c-1' })).rejects.toThrow('Connect Some CLI')
   })
 
   it('picks a default from connected providers', async () => {
     const { registry } = setup()
-    expect(registry.defaultModel()).toBeNull()
+    expect(await registry.defaultModel()).toBeNull()
     await registry.connect('cli')
-    expect(registry.defaultModel()).toEqual({ providerId: 'cli', modelId: 'c-1' })
+    expect(await registry.defaultModel()).toEqual({ providerId: 'cli', modelId: 'c-1' })
   })
 })

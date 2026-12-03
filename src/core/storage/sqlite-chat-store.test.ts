@@ -32,6 +32,23 @@ describe('SqliteChatStore', () => {
     expect((await store.listChats())[0]!.id).toBe(a.id)
   })
 
+  it('keeps a chat’s place when it is renamed or restored', async () => {
+    const older = await store.createChat(model)
+    await store.addMessage({ chatId: older.id, role: 'user', parts: textParts('first') })
+    const newer = await store.createChat(model)
+    await store.addMessage({ chatId: newer.id, role: 'user', parts: textParts('second') })
+
+    await store.updateChat(older.id, { title: 'Renamed', titleSource: 'user' })
+    await store.deleteChat(older.id)
+    await store.restoreChat(older.id)
+
+    const chats = await store.listChats()
+    expect(chats.map((c) => c.id)).toEqual([newer.id, older.id])
+    // updated_at still moves, for sync.
+    expect(chats[1]!.updatedAt).toBeGreaterThan(chats[0]!.updatedAt)
+    expect((await store.search('renamed'))[0]!.lastActiveAt).toBe(chats[1]!.lastActiveAt)
+  })
+
   it('keeps messages in order with their attachments', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({

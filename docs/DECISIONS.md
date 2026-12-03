@@ -52,7 +52,8 @@ something, and paste the answer back where you were.
 
 ## Keys and privacy
 
-- Keys are encrypted with Electron `safeStorage` (macOS Keychain).
+- Keys are encrypted with Electron `safeStorage` (macOS Keychain), using its async calls so a slow
+  Keychain doesn't freeze the app.
 - All model calls run in the main process. The UI never sees a key.
 - First run shows an inline form to add a key, and the key is tested before it's saved.
 
@@ -102,6 +103,9 @@ something, and paste the answer back where you were.
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
 ⌘W hide.
 
+We set our own app menu: only Quit and the Edit menu (which ⌘C, ⌘V and ⌘Z need in text fields), plus
+Reload and DevTools in development. Electron's default menu was active before, and its ⌘R reloaded the window.
+
 ## Storage
 
 - Chats are stored locally in SQLite with full-text search.
@@ -109,8 +113,10 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
 - Built for future sync:
   - IDs are UUIDs.
   - Every record has created, updated and deleted timestamps.
-  - Deletes are soft, and purged for good (attachments and search index included) 30 days later,
-    when the app starts.
+  - Deletes are soft, and purged for good (attachments and search index included) 30 days later.
+    The purge runs at launch and once a day.
+- The chat list is sorted by each chat's newest message, not `updated_at`. Renaming or restoring a chat
+  has to change `updated_at` for sync, and shouldn't move it to the top.
 
 ## Settings
 

@@ -11,6 +11,12 @@ A **provider** is who you send it to, and how you prove you may. pockagent has t
   subscription. We run that app and it talks to the model, so we never see your login and usage
   counts against your plan. See `core/ai/models/providers/claude-code.ts`.
 
+API keys are encrypted with the macOS Keychain (`main/keys.ts`), behind the `SecretStore`
+interface so `core/` never touches Electron. Reading a key is async because the Keychain can be
+slow to answer, and the app shouldn't freeze while it does. That's why
+`ProviderRegistry.languageModel` returns a promise: it has to read the key before it can build the
+model.
+
 Each provider has its own API shape. The [Vercel AI SDK](https://ai-sdk.dev) hides that: every
 provider becomes a `LanguageModel`, and `streamText` works the same way on all of them. Our Claude
 Code wrapper implements the same `LanguageModel` interface by hand (`core/ai/harness/claude-code/model.ts`),

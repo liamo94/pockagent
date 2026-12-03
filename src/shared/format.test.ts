@@ -22,7 +22,7 @@ describe('dateGroup', () => {
 
 describe('groupByDate', () => {
   it('keeps the order and groups neighbours with the same label', () => {
-    const chats = [at(11, 1), at(11, 1), at(10, 30), at(10, 25)].map((updatedAt, id) => ({ id, updatedAt }))
+    const chats = [at(11, 1), at(11, 1), at(10, 30), at(10, 25)].map((lastActiveAt, id) => ({ id, lastActiveAt }))
     expect(groupByDate(chats, now).map((g) => [g.label, g.items.map((c) => c.id)])).toEqual([
       ['Today', [0, 1]],
       ['Yesterday', [2]],

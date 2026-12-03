@@ -26,10 +26,10 @@ export function dateGroup(time: number, now = Date.now()): string {
 }
 
 /** Splits items that are already newest first into date groups, in the same order. */
-export function groupByDate<T extends { updatedAt: number }>(items: T[], now = Date.now()) {
+export function groupByDate<T extends { lastActiveAt: number }>(items: T[], now = Date.now()) {
   const groups: { label: string; items: T[] }[] = []
   for (const item of items) {
-    const label = dateGroup(item.updatedAt, now)
+    const label = dateGroup(item.lastActiveAt, now)
     const last = groups.at(-1)
     if (last?.label === label) last.items.push(item)
     else groups.push({ label, items: [item] })
