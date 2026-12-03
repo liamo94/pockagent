@@ -154,6 +154,16 @@ describe('ChatService', () => {
     expect(service.getStatuses()).toEqual({})
   })
 
+  it('lists a streaming reply with the text so far, which the store only has once it finishes', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['so ', 'far'], { hang: true }) }))
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(async () => expect(messageText((await service.listMessages(chat.id)).at(-1)!)).toBe('so far'))
+    expect(messageText(await lastMessage(store, chat.id))).toBe('')
+    service.stop(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+  })
+
   it('brings an archived chat back when you send in it', async () => {
     const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
     const chat = await store.createChat(model)

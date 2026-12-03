@@ -4,6 +4,17 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-03: a mock provider, and the SDK's retries
+
+- **The AI SDK wraps errors it has retried.** `streamText` retries a 429 or 5xx twice by itself
+  (`maxRetries`, default 2), then throws a `RetryError` with the failures in `errors` and the last
+  one in `lastError`. `describeError` only checked for `APICallError`, so a rate limit showed as
+  "Failed after 3 attempts. Last error: AI_APICallError: …" instead of our sentence. It now
+  unwraps `RetryError` first. Found with the mock provider's `429` scenario.
+- **A mock `LanguageModelV4` for dev builds** (`core/ai/models/mock-model.ts`). It streams
+  scripted replies and fails the way Anthropic does, with real status codes and error bodies.
+  See [concepts/models-and-providers.md](concepts/models-and-providers.md).
+
 ## 2026-11-03: architecture overhaul
 
 - **AI SDK v7 can run tools for us, but we run them ourselves.** A tool defined without

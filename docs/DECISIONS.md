@@ -49,6 +49,11 @@ something, and paste the answer back where you were.
 - **Token usage is saved on every reply** but not shown yet.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
+- **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `think`, `cut-off`,
+  `drop`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
+  Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
+  It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
 
 ## Keys and privacy
 

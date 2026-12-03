@@ -24,12 +24,18 @@ export interface RunnerDeps {
   onUnseenReply: (chat: Chat, message: Message) => void
 }
 
+interface Run {
+  controller: AbortController
+  /** The reply so far. Its parts are only saved when it finishes. */
+  reply?: { messageId: string; parts: PartsBuilder }
+}
+
 /**
  * Runs one reply for a chat: builds the context, runs the agent loop, and saves what comes back
  * as message parts, streaming each change to the UI. One run per chat at a time.
  */
 export class ChatRunner {
-  private runs = new Map<string, AbortController>()
+  private runs = new Map<string, Run>()
 
   constructor(private deps: RunnerDeps) {}
 
@@ -38,16 +44,23 @@ export class ChatRunner {
   }
 
   stop(chatId: string): void {
-    this.runs.get(chatId)?.abort()
+    this.runs.get(chatId)?.controller.abort()
+  }
+
+  /** Fills in the reply that's still streaming, so a chat opened mid-reply shows it so far. */
+  withLiveParts(chatId: string, messages: Message[]): Message[] {
+    const reply = this.runs.get(chatId)?.reply
+    if (!reply) return messages
+    return messages.map((m) => (m.id === reply.messageId ? { ...m, parts: [...reply.parts.parts] } : m))
   }
 
   /** Starts a reply in the background. */
   start(chatId: string): void {
     // Registered before the first await, so a second send can't slip in.
-    const controller = new AbortController()
-    this.runs.set(chatId, controller)
+    const run: Run = { controller: new AbortController() }
+    this.runs.set(chatId, run)
     this.deps.statuses.set(chatId, 'streaming')
-    void this.run(chatId, controller)
+    void this.run(chatId, run)
       .catch((error) => {
         // Something failed before the reply could be saved (e.g. the database); don't leave the chat stuck.
         this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
@@ -55,12 +68,13 @@ export class ChatRunner {
       })
       // Only if it's still ours: a new run can start once this one has saved its reply.
       .finally(() => {
-        if (this.runs.get(chatId) === controller) this.runs.delete(chatId)
+        if (this.runs.get(chatId) === run) this.runs.delete(chatId)
       })
   }
 
-  private async run(chatId: string, controller: AbortController): Promise<void> {
+  private async run(chatId: string, run: Run): Promise<void> {
     const { store, providers, settings, emit } = this.deps
+    const { controller } = run
     const chat = await store.getChat(chatId)
     if (!chat) {
       this.deps.statuses.set(chatId, null)
@@ -83,6 +97,7 @@ export class ChatRunner {
     emit({ type: 'message-added', message })
 
     const parts = new PartsBuilder()
+    run.reply = { messageId: message.id, parts }
     const send = (update: PartUpdate | null): void => {
       if (update) emit({ type: 'message-delta', chatId, messageId: message.id, update })
     }

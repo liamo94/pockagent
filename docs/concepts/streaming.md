@@ -20,11 +20,28 @@ change crosses IPC as a small update, not the whole reply:
 3. The UI applies it with `applyPartUpdate` from the same file, so both sides always agree on
    what the reply looks like.
 
+The parts are only saved to the database when the reply finishes. So a chat you open partway
+through a reply can't be loaded from the database alone: the updates that follow would add to
+parts the UI never got. `ChatService.listMessages` fills the reply in from `ChatRunner`, which
+keeps the `PartsBuilder` for each run in progress.
+
 ## Stopping
 
 Every run gets an `AbortController`. Pressing ⌘. aborts it, the AI SDK closes the HTTP stream, and
 the provider stops writing, so you stop paying for tokens too. Whatever arrived so far is saved
 with status `stopped`.
+
+## When a request fails
+
+A request can fail in two places. Before the stream starts, the provider answers with an HTTP
+error (429 rate limited, 529 overloaded, 400 for a prompt that's too long), and the AI SDK throws
+an `APICallError` with the status code and the provider's response body. After it starts, the
+connection can drop, and an `error` part arrives after some text already has.
+
+The AI SDK retries 429s and 5xx errors twice by itself, waiting longer each time and following the
+`retry-after` header. If every try fails, it throws a `RetryError` that wraps them, so
+`describeError` (`core/ai/errors.ts`) looks at the last one. The mock provider in dev builds can
+make each of these happen on demand; see [models and providers](models-and-providers.md).
 
 ## Why a reply ends
 

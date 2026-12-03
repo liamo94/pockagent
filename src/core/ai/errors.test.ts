@@ -1,4 +1,4 @@
-import { APICallError } from 'ai'
+import { APICallError, RetryError } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { describeError } from './errors'
 
@@ -13,5 +13,15 @@ describe('describeError', () => {
     expect(describeError(apiError(403, 'Your organization must be verified to use this model.'))).toBe(
       'The provider refused this request: Your organization must be verified to use this model.',
     )
+  })
+
+  it('describes the last error after the SDK gives up retrying', () => {
+    const last = apiError(429, 'This request would exceed the rate limit for your organization.')
+    const error = new RetryError({
+      message: 'Failed after 3 attempts.',
+      reason: 'maxRetriesExceeded',
+      errors: [last, last, last],
+    })
+    expect(describeError(error)).toBe('Rate limited by the provider. Wait a moment and retry.')
   })
 })

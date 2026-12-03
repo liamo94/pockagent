@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { ArchiveIcon, ChevronRightIcon, MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Chat } from '@shared/types'
@@ -27,6 +27,7 @@ function ChatRow({
   const archive = useStore((s) => s.archive)
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState('')
+  const renameInput = useRef<HTMLInputElement>(null)
 
   const saveRename = (): void => {
     setRenaming(false)
@@ -45,7 +46,7 @@ function ChatRow({
       <div className="min-w-0 flex-1">
         {renaming ? (
           <input
-            autoFocus
+            ref={renameInput}
             value={draft}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => setDraft(e.target.value)}
@@ -81,7 +82,16 @@ function ChatRow({
             <MoreHorizontalIcon className="size-3.5" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuContent
+          align="end"
+          onClick={(e) => e.stopPropagation()}
+          // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
+          onCloseAutoFocus={(e) => {
+            if (!renaming) return
+            e.preventDefault()
+            renameInput.current?.select()
+          }}
+        >
           <DropdownMenuItem
             onSelect={() => {
               setDraft(chat.title)

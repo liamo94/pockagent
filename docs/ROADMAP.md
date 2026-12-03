@@ -11,8 +11,8 @@ to each other. "Concept page" means the change adds or updates a page in
 
 ## The order, and why
 
-1. **Phase 0 tries the merged work in the app.** PRs #2, #5 and #7 passed their tests but were never
-   run in the real app.
+1. **Phase 0 finishes trying the merged work in the app.** PRs #2, #5 and #7 passed their tests,
+   and most of that has now been tried in the real app. A few checks need real keypresses.
 2. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Long chats fail, errors
    don't say what to do, and drafts follow you between chats. ⌘K and the inspector come early
    because every later phase adds commands, and every AI feature is easier to build and learn from
@@ -28,27 +28,25 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 0: Try it in the app
 
-1. **Check the merged work in the running app,** on a copy of your data (`POCKAGENT_DATA_DIR`). Fix
-   what breaks before starting Phase 1.
-   - PR #2: the migration and purge, the password-manager clipboard check, image shrinking, undo,
-     the composer footer, and a clashing shortcut.
-   - PR #5: saved keys still load and new ones save (async Keychain), the app menu (⌘R no longer
-     reloads; ⌘C, ⌘V, ⌘Z and ⌘A work; ⌘W hides; ⌘Q quits), and a renamed or restored chat keeps
-     its place in the list.
-   - PR #7: Archive from the sidebar, header and ⌘K, with Undo; the Archived section; search finds
-     archived chats; sending in one unarchives it; spinners on running chats; "N running" in the
-     small window's header.
+1. **Check what a scripted run couldn't reach,** on a copy of your data (`POCKAGENT_DATA_DIR`).
+   The rest of PRs #2, #5 and #7 was tried in the running app with the Mock provider, and the bugs
+   it found are fixed.
+   - Real keypresses through the app menu: ⌘C, ⌘V, ⌘Z and ⌘A in the composer, ⌘Q quits, and ⌘R
+     does nothing in a packaged build (`pnpm package`).
+   - The global hotkeys open the window and start a new chat.
+   - Adding a new API key.
+   - Settings refuses the same shortcut for two commands.
+   - The hover rows between messages.
 
 ## Phase 1: Reliable chat
 
 Long chats keep working, and errors say what to do next.
 
-1. **Mock provider in dev mode.** Scripted replies, plus errors on demand: 429, 529, "prompt too
-   long", a cut-off reply. Lets the rest of this phase be tried in the app for free.
 2. **Per-chat drafts.** Keep the composer's text and attachments per chat in the store, and keep
    them when the window hides.
 3. **Map raw provider errors.** Prompt too long, out of credit (Anthropic and OpenAI word it
-   differently), overloaded. Test against real response bodies in `errors.test.ts`.
+   differently), overloaded, and a dropped connection (Node's fetch only says "terminated"). The
+   Mock provider's `too-long`, `no-credit` and `drop` show each one raw today. Test against real response bodies in `errors.test.ts`.
 4. **Errors with an action.** A failed reply saves an action with its message (Open Settings, Open
    billing page, New chat, Switch model), and the error box shows it as a button. Needs a migration.
 5. **Retry with backoff.** Own retries in `runAgent`: retry a 429, 5xx or dropped connection a few
@@ -280,7 +278,7 @@ screen.
   - Use one spinner, one empty-state layout and one error box everywhere.
   - Check every screen in light and dark, in the small and expanded window.
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
-    title), so a change can be checked in one place. The mock provider (1.1) feeds it.
+    title), so a change can be checked in one place. The Mock provider feeds it.
 - **Provider logos:** in the provider picker, Settings, ⌘K, the add-key form and on replies that
   name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
@@ -291,6 +289,7 @@ screen.
   - Loading states for model lists, key tests and Claude Code's slow start (about 1.5 seconds), so
     nothing looks frozen.
   - Every icon button has a tooltip with its shortcut.
+  - Search snippets highlight the "…" at their end as if it matched.
   - Long chat titles, model names and error messages truncate or wrap cleanly in the small window.
 - **Animations:** short (under 200 ms), on purpose, and off when Reduce Motion is on.
   - The window fades and scales in when it opens and out when it hides, like Spotlight.
