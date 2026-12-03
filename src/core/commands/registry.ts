@@ -2,7 +2,7 @@ import type { CommandInfo } from '@shared/types'
 
 /**
  * Things you can do, each with an ID. One list feeds global shortcuts and Settings today, and
- * later ⌘K, slash commands, saved prompts and the menu bar (ROADMAP.md, Phase 1). Shortcuts
+ * later ⌘K, slash commands, saved prompts and the menu bar (ROADMAP.md, Phase 2). Shortcuts
  * are saved in Settings by command ID, so adding a command with `global: true` is all it takes
  * to get a rebindable system-wide shortcut.
  */

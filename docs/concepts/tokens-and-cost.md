@@ -31,5 +31,5 @@ to mark where the cached part ends, which pockagent doesn't do yet. Cached token
 ## What we record
 
 Every reply saves its `usage` (`shared/types.ts`, `TokenUsage`), added up over every step of the
-[agent loop](agent-loop.md). The UI doesn't show it yet (ROADMAP.md, Phase 2). Claude Code replies
+[agent loop](agent-loop.md). The UI doesn't show it yet (ROADMAP.md, Phase 3). Claude Code replies
 record usage too, though your plan covers the cost.

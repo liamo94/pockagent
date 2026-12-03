@@ -29,4 +29,4 @@ until we check (DECISIONS.md).
 
 Codex works the same way with a ChatGPT subscription, and is a planned `CliProvider`. Turning
 Claude Code's own tools on would let pockagent hand whole tasks to it. Then pockagent would be the
-outer app and Claude Code the harness doing the work (ROADMAP.md, Phase 3).
+outer app and Claude Code the harness doing the work (ROADMAP.md, Phase 9).
