@@ -27,7 +27,8 @@ This has consequences:
   sees half an answer as something it said. Empty replies are left out too. Replies you stopped
   stay in: you saw them and carried on.
 
-`build-context.test.ts` shows the exact shapes.
+`build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
+result is; see [tokens and cost](tokens-and-cost.md#estimating).
 
 ## Claude Code is different
 

@@ -50,6 +50,9 @@ something, and paste the answer back where you were.
   reads when that's less, and the longest reply). The hover in the model picker shows it, e.g.
   "1M-token context, replies up to 128K". Claude Code's models have none yet. In dev builds, Mock
   Mini has an 8K window so it's easy to fill.
+- **Context size is estimated, not counted by the provider:** about four characters a token, and
+  1,600 per image (`estimateTokens`). It's free, instant and works the same for every provider, and
+  a warning only needs to be roughly right. Nothing uses it yet; the near-the-limit warning will.
 - **Token usage is saved on every reply** but not shown yet.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.

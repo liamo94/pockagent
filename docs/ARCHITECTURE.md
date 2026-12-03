@@ -31,7 +31,8 @@ core/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside agents as models. claude-code/ wraps the Claude Code CLI.
-    context/      buildContext: saved messages in, what the model sees out.
+    context/      buildContext: saved messages in, what the model sees out. estimateTokens
+                  says roughly how many tokens that is.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
     prompts/      Every prompt we write, as .md files.

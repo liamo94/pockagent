@@ -28,8 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Long chats keep working, and errors say what to do next.
 
-8. **Estimate tokens** for a context: about four characters a token, plus an estimate per image. In
-   `core/ai/context/`, tested.
 9. **Warn near the limit.** At about 80%, a bar above the composer offers Compact and New chat.
    Claude Code's models have no limit yet: they're aliases like `opus` that models.dev doesn't list.
 10. **Summariser.** A cheap model summarises a run of messages, the way `Titler` names chats. The
