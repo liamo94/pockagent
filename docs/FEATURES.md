@@ -8,7 +8,6 @@ Each item has a tag:
 
 - **Phase N:** planned in that phase of the roadmap, where the tasks live.
 - **Ongoing:** in one of the roadmap's ongoing sections (accessibility, or UX and UI polish).
-- **PR #2:** done in [PR #2](https://github.com/liamo94/pockagent/pull/2), not merged yet.
 - **New:** not planned yet.
 
 When an item ships, delete it here and describe it in DECISIONS.md. Add new ideas here as New,
@@ -62,12 +61,11 @@ _Idea_ line says what it is.
 
 ## Replies and errors
 
-- **Show why a reply ended** (PR #2): "Cut off" for `length`, "Blocked" for `content-filter`.
 - **Continue a cut-off reply** (Phase 1). A Continue button when a reply hit its length limit, so
   you don't have to type "go on".
-- **Error messages that suggest a fix** (Phase 1). PR #2 improves 403s. Still missing: a button that
-  goes to the fix (open Settings for a bad key, the provider's billing page when you're out of
-  credit), and recognising out-of-credit errors at all.
+- **Error messages that suggest a fix** (Phase 1). 403s already show the provider's reason. Still
+  missing: a button that goes to the fix (open Settings for a bad key, the provider's billing page
+  when you're out of credit), and recognising out-of-credit errors at all.
 - **Translate raw provider errors** (Phase 1). Errors `describeError` doesn't know, like a 400
   "prompt too long", are shown as the provider wrote them. Map the common ones to a plain sentence
   and an action ("This chat is too long for this model. Start a new chat or pick a model with a
@@ -133,7 +131,6 @@ language label and a copy button.
 
 ## Attachments
 
-- **Shrink images before sending** (PR #2).
 - **PDFs, folders and audio** (Phase 4).
   _Idea: Anthropic and OpenAI read PDFs directly, as both text and page images, so charts and
   scanned pages survive._
@@ -148,9 +145,6 @@ language label and a copy button.
 
 ## Chats
 
-- **Undo deleting a chat** (PR #2).
-- **Jump to latest** (PR #2).
-- **Sidebar grouped by date** (PR #2).
 - **Quick switching** (Phase 2). ⌘K finds any chat, but nothing flips between recent ones. ⌃Tab
   cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent chats, then to pinned ones
   once pins exist. It has to work in the small window, without the sidebar.
@@ -212,7 +206,7 @@ in Settings. Lists like "Open chat…" can be pages, the way "Model: …" is now
 - **Next unread chat and Running chats** (Phase 2). `StatusTracker` already knows which chats are
   unread, streaming or failed. With replies running in the background, this is how you find the one
   that just finished.
-- **Reopen deleted chat** (Phase 2). PR #2's undo toast goes after a few seconds. This brings back
+- **Reopen deleted chat** (Phase 2). The undo toast goes after a few seconds. This brings back
   the last deleted chat afterwards.
 - **Appearance: …** and **Theme: …** (Phase 2). Light, dark or system, and the theme, without
   opening Settings.
@@ -274,7 +268,7 @@ command registry makes them rebindable and lets ⌘K and a cheat sheet list them
 
 - **Redact secrets before sending** (Phase 7). Scan outgoing messages and attachments for API keys,
   tokens and private keys, and offer to mask them. Pasting a `.env` or a log is the easiest way to
-  leak a key. (PR #2 already keeps password-manager items out of the clipboard chip.)
+  leak a key. (The clipboard chip already skips password-manager items.)
 - **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
   network call, including titles and models.dev. For work you can't send to a provider. Needs local
   models (Phase 6).
@@ -299,12 +293,11 @@ command registry makes them rebindable and lets ⌘K and a cheat sheet list them
   scroll, and drop chats you haven't looked at in a while.
 - **Streaming render cost** (Phase 5). Each delta re-parses the whole reply's Markdown, so a long
   reply gets slower as it grows. Parse finished blocks once and only re-parse the last one, and
-  batch deltas to one render per frame. PR #2 already holds back language detection until the end.
+  batch deltas to one render per frame. Language detection already waits until the end.
 - **Faster first words** (Ongoing): warm up connections when the window opens.
 
 ## Polish
 
-- **Model picker in the composer** (PR #2).
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
 - **Empty states** (Ongoing), and suggestions of what to ask based on the clipboard or the app you
@@ -338,8 +331,8 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   where it was.
 - **The 30-day purge only runs at launch** (Phase 0, from PR #2's review). The app can stay open for
   weeks. Run it once a day as well.
-- **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). PR #2 leaves
-  failed replies out entirely. Once tools exist, a failed reply may already have run a tool, and the
+- **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
+  are left out entirely. Once tools exist, a failed reply may already have run a tool, and the
   model needs to know it did, or it may run it again.
 - **Test the run-registry guard** (Phase 0, from PR #2's review). `ChatRunner` only clears its own
   run when one finishes, and nothing tests that.

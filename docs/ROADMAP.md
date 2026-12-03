@@ -11,7 +11,7 @@ to each other. "Concept page" means the change adds or updates a page in
 
 ## The order, and why
 
-1. **Phase 0 lands PR #2** and clears what its review found.
+1. **Phase 0 checks PR #2 in the app** and clears what its review found.
 2. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Long chats fail, errors
    don't say what to do, and drafts follow you between chats. ⌘K and the inspector come early
    because every later phase adds commands, and every AI feature is easier to build and learn from
@@ -25,11 +25,11 @@ to each other. "Concept page" means the change adds or updates a page in
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in Phase 4 turns out to be cheap, pull it forward.
 
-## Phase 0: Land PR #2
+## Phase 0: Finish PR #2
 
 1. **Check PR #2 in the app** on a copy of your data (`POCKAGENT_DATA_DIR`): the migration and
    purge, the password-manager clipboard check, image shrinking, undo, the composer footer, and a
-   clashing shortcut. Then merge.
+   clashing shortcut. It merged without being tried in the running app.
 2. **Keep a restored chat's place.** Restore has to bump `updated_at` for sync, so sort the chat list
    by its newest message, not `updated_at`.
 3. **Run the 30-day purge once a day,** not only at launch.
