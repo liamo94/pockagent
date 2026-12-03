@@ -260,6 +260,45 @@ Check these with every phase, not at the end.
 
 ## Ongoing: UX and UI polish
 
+The app works, but it still looks put together from parts. The goal is for it to feel like one
+native Mac app. Pick tasks from here between phases, or alongside a phase that changes the same
+screen.
+
+- **Fix first:**
+  - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
+    lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
+    pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and
+    let the sidebar slide in over a message column that keeps its width, or resize without the
+    animation and cross-fade the content. Try it with a long chat open.
+  - **Turn on the existing menu animations.** The shadcn components already use `animate-in` and
+    `fade-in-0`, but `tw-animate-css` isn't installed. Until it is, menus, dialogs and tooltips
+    appear with no transition.
+- **Consistency:**
+  - Write down one spacing scale, type scale and set of corner radii as theme tokens, and move the
+    one-off sizes (`text-[11px]` and friends) onto them.
+  - Give every button, row and menu item the same hover, pressed, focus and disabled states.
+  - Use one spinner, one empty-state layout and one error box everywhere.
+  - Check every screen in light and dark, in the small and expanded window.
+  - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
+    title), so a change can be checked in one place. The mock provider (1.1) feeds it.
+- **Provider logos:** in the provider picker, Settings, ⌘K, the add-key form and on replies that
+  name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
+  provider's definition so a new provider brings its own. Check each brand's logo rules first.
+- **Better UX:**
+  - Keep each chat's scroll position when you switch away and back.
+  - Empty states that help: a new chat suggests what to try, no search results offers to clear the
+    search, no providers goes straight to adding one.
+  - Loading states for model lists, key tests and Claude Code's slow start (about 1.5 seconds), so
+    nothing looks frozen.
+  - Every icon button has a tooltip with its shortcut.
+  - Long chat titles, model names and error messages truncate or wrap cleanly in the small window.
+- **Animations:** short (under 200 ms), on purpose, and off when Reduce Motion is on.
+  - The window fades and scales in when it opens and out when it hides, like Spotlight.
+  - New messages ease in, and streamed text doesn't make the list jump. Goes with 5.1.
+  - A calmer waiting state before the first words than a bare spinner, with "Thinking" while the
+    model reasons.
+  - Sidebar rows animate when a chat is added, archived, restored or deleted.
+  - The composer grows and shrinks smoothly as you type, and attachments animate in and out.
 - **Settings and customization:**
   - Themes beyond Mangle, accent colour, font and font size, compact mode.
   - Window size, position and opacity, and whether it opens at the cursor or under the icon.
@@ -267,7 +306,6 @@ Check these with every phase, not at the end.
   - Default model per provider and per persona.
 - **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back.
 - **Faster first words:** warm up connections when the window opens.
-- **Smoother streaming and animations, and empty states.**
 
 ## Ongoing: learning
 
