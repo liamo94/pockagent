@@ -98,6 +98,11 @@ export const SCENARIOS: Record<string, Scenario> = {
         'For details, refer to: https://docs.claude.com/en/api/rate-limits.',
     ),
   },
+  '401': {
+    about: 'the API key is rejected',
+    status: 401,
+    body: errorBody('authentication_error', 'invalid x-api-key'),
+  },
   '529': { about: 'the provider is overloaded', status: 529, body: errorBody('overloaded_error', 'Overloaded') },
   'too-long': {
     about: 'the prompt is too long for the model',

@@ -59,6 +59,7 @@ function setup(chat: MockLanguageModelV4, options: { visible?: boolean } = {}) {
       { ...model, name: 'Test' },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
+    billingUrl: () => 'https://example.com/billing',
   } as unknown as ProviderRegistry
   const settings = new SettingsStore(null)
   settings.update({ systemPrompt: 'Be brief.' })
@@ -125,6 +126,17 @@ describe('ChatService', () => {
     expect((await lastMessage(store, chat.id)).error).toBe('boom')
     expect((await lastMessage(store, chat.id)).finishReason).toBeNull()
     expect(service.getStatuses()).toEqual({ [chat.id]: 'error' })
+  })
+
+  it('saves what to do about an error with it', async () => {
+    const outOfCredit = { message: 'Your credit balance is too low to access the Anthropic API.', statusCode: 400 }
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf([], { error: outOfCredit }) }))
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const reply = await lastMessage(store, chat.id)
+    expect(reply.error).toMatch(/out of credit/)
+    expect(reply.errorAction).toEqual({ type: 'open-billing', url: 'https://example.com/billing' })
   })
 
   it('recovers when something fails before the reply starts', async () => {
@@ -215,7 +227,7 @@ describe('ChatRunner', () => {
     await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
     const runner: ChatRunner = new ChatRunner({
       store,
-      providers: { languageModel: async () => chatModel, models: async () => [] },
+      providers: { languageModel: async () => chatModel, models: async () => [], billingUrl: () => null },
       settings: new SettingsStore(null),
       tools: new ToolRegistry(),
       approve: refuseAll,

@@ -18,6 +18,9 @@ import { api } from './api'
 
 export type View = 'chat' | 'settings'
 
+/** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
+export type PalettePage = 'provider' | 'model'
+
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
   key: number
@@ -49,6 +52,7 @@ interface State {
   messages: Record<string, Message[]>
   view: View
   paletteOpen: boolean
+  palettePage: PalettePage | null
   expanded: boolean
   pinned: boolean
   clipboardOffer: ClipboardOffer | null
@@ -61,6 +65,9 @@ interface Actions {
   openChat(chatId: string | null): Promise<void>
   setView(view: View): void
   setPaletteOpen(open: boolean): void
+  /** Opens ⌘K, at one of its lists if `page` is given. */
+  openPalette(page?: PalettePage | null): void
+  setPalettePage(page: PalettePage | null): void
   setModel(model: ModelRef): Promise<void>
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
@@ -155,6 +162,7 @@ export const useStore = create<State & Actions>()((set, get) => {
     messages: {},
     view: 'chat',
     paletteOpen: false,
+    palettePage: null,
     expanded: false,
     pinned: false,
     clipboardOffer: null,
@@ -179,7 +187,9 @@ export const useStore = create<State & Actions>()((set, get) => {
     },
 
     setView: (view) => set({ view }),
-    setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+    setPaletteOpen: (paletteOpen) => set(paletteOpen ? { paletteOpen } : { paletteOpen, palettePage: null }),
+    openPalette: (page = null) => set({ paletteOpen: true, palettePage: page }),
+    setPalettePage: (palettePage) => set({ palettePage }),
     focusComposer: () => set((s) => ({ focusRequest: s.focusRequest + 1 })),
 
     async setModel(model) {

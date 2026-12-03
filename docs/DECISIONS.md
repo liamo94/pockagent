@@ -51,7 +51,7 @@ something, and paste the answer back where you were.
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
   it in Settings. The first word of your message picks what happens: `slow`, `long`, `think`, `cut-off`,
-  `drop`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
+  `drop`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
 
@@ -90,6 +90,10 @@ something, and paste the answer back where you were.
   before it (`parentId`) so branching can come later.
 - **System prompt:** one global prompt ("Custom instructions"). No per-chat prompts yet.
 - **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, and Retry on errors.
+- **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
+  Open Settings for a rejected key, the provider's billing page when you're out of credit, New chat
+  when a chat is too long for the model, and Switch model when the model is unavailable or overloaded.
+  The button is saved with the failed reply. Rate limits and dropped connections only get Retry.
 - **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **No alternate reply branches** yet, though storage is ready for them.

@@ -63,13 +63,6 @@ _Idea_ line says what it is.
 
 - **Continue a cut-off reply** (Phase 1). A Continue button when a reply hit its length limit, so
   you don't have to type "go on".
-- **Error messages that suggest a fix** (Phase 1). 403s already show the provider's reason. Still
-  missing: a button that goes to the fix (open Settings for a bad key, the provider's billing page
-  when you're out of credit), and recognising out-of-credit errors at all.
-- **Translate raw provider errors** (Phase 1). Errors `describeError` doesn't know, like a 400
-  "prompt too long", are shown as the provider wrote them. Map the common ones to a plain sentence
-  and an action ("This chat is too long for this model. Start a new chat or pick a model with a
-  bigger context window").
 - **Retry with backoff** (Phase 1). We don't set `maxRetries`, so the AI SDK's short default applies
   and you see nothing while it waits. After that, a 429, 529 or dropped connection needs a manual
   Retry. Retry a few more times with growing waits, honour `retry-after`, and show "Retrying in

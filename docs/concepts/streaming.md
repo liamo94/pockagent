@@ -39,9 +39,21 @@ an `APICallError` with the status code and the provider's response body. After i
 connection can drop, and an `error` part arrives after some text already has.
 
 The AI SDK retries 429s and 5xx errors twice by itself, waiting longer each time and following the
-`retry-after` header. If every try fails, it throws a `RetryError` that wraps them, so
-`describeError` (`core/ai/errors.ts`) looks at the last one. The mock provider in dev builds can
-make each of these happen on demand; see [models and providers](models-and-providers.md).
+`retry-after` header. If every try fails, it throws a `RetryError` that wraps them.
+
+`classifyError` (`core/ai/errors.ts`) sorts all of this into a few kinds, by what would fix it:
+a bad key, no credit, a chat too long for the model, rate limits, an overloaded provider, a dropped
+connection, and so on. Status codes alone aren't enough. OpenAI sends "out of credit" as a 429, the
+same as a rate limit, though waiting won't help. Anthropic sends "prompt is too long" as a 400, the
+same as any other bad request. So it also reads the `code`, `type` and `message` from the
+provider's error body (`{ error: { type, message } }` from both). An error event partway through a
+stream reaches us as a `StreamProviderError`, with the status it stands for filled in by the
+provider.
+
+Each kind gets one sentence, and some get an action (`errorAction`), which is saved with the
+failed reply and shown as a button: Open Settings, the billing page, New chat or Switch model. The
+mock provider in dev builds can make each of these happen on demand; see
+[models and providers](models-and-providers.md).
 
 ## Why a reply ends
 

@@ -135,6 +135,10 @@ export class ProviderRegistry {
     if (this.now() - this.refreshedAt >= maxAge) await this.refreshModels()
   }
 
+  billingUrl(providerId: ProviderId): string | null {
+    return this.definitions.find((d) => d.id === providerId)?.billingUrl ?? null
+  }
+
   async languageModel(ref: ModelRef): Promise<LanguageModel> {
     const provider = this.find(ref.providerId)
     if (provider.auth === 'api-key') {

@@ -4,6 +4,17 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-03: errors by kind
+
+- **Providers word the same problem differently.** OpenAI's "out of credit" is a 429 with
+  `code: insufficient_quota`, which looks like a rate limit unless you read the body. Its "too
+  long" is a 400 with `code: context_length_exceeded`; Anthropic's is a 400 whose message starts
+  "prompt is too long". `classifyError` reads the error body as well as the status. Tested against
+  both providers' bodies in `errors.test.ts`.
+- **Mid-stream errors are `StreamProviderError`s.** In AI SDK v7, a provider's error event (say
+  Anthropic's `overloaded_error` after some text) reaches `fullStream` as a `StreamProviderError`
+  with `type`, `code` and an inferred `statusCode`, so it can be sorted like an HTTP error.
+
 ## 2026-12-03: a mock provider, and the SDK's retries
 
 - **The AI SDK wraps errors it has retried.** `streamText` retries a 429 or 5xx twice by itself

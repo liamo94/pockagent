@@ -9,6 +9,7 @@ export const anthropic: ApiKeyProvider = {
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://console.anthropic.com/settings/keys',
+  billingUrl: 'https://console.anthropic.com/settings/billing',
   keyPlaceholder: 'sk-ant-…',
   catalogueId: 'anthropic',
   async listModels(key) {

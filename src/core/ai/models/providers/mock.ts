@@ -10,6 +10,8 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   name: 'Mock',
   auth: 'cli',
   billing: 'plan',
+  // Its `no-credit` error copies Anthropic's, so it sends you to the same place.
+  billingUrl: 'https://console.anthropic.com/settings/billing',
   about: 'Scripted replies and errors on demand, for trying the app without a key. Dev builds only.',
   connect: async () => ({ connectedAt: Date.now() }),
   check: async (connection) => connection,

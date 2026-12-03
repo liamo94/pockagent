@@ -15,6 +15,7 @@ export const openai: ApiKeyProvider = {
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://platform.openai.com/api-keys',
+  billingUrl: 'https://platform.openai.com/settings/organization/billing/overview',
   keyPlaceholder: 'sk-…',
   catalogueId: 'openai',
   async listModels(key) {
