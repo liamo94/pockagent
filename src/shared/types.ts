@@ -204,11 +204,21 @@ export interface ClipboardOffer {
 }
 
 /** Events the main process pushes to the UI. */
+/** Shown under a reply while it waits to retry, e.g. "Rate limited. Retrying in 4s". */
+export interface RetryNote {
+  reason: string
+  /** When the next try starts, in ms since the epoch. */
+  at: number
+  attempt: number
+}
+
 export type AppEvent =
   | { type: 'message-added'; message: Message }
   /** A streaming reply grew: see shared/message-parts.ts. */
   | { type: 'message-delta'; chatId: string; messageId: string; update: PartUpdate }
   | { type: 'message-updated'; message: Message }
+  /** A reply's model call failed before any words and will be tried again. */
+  | { type: 'message-retrying'; chatId: string; messageId: string; retry: RetryNote }
   | { type: 'chats-changed' }
   /** Messages were removed or rewritten (edit, regenerate); reload the chat. */
   | { type: 'messages-changed'; chatId: string }

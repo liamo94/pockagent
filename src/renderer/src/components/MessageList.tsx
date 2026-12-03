@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDownIcon,
   ClipboardPasteIcon,
@@ -8,7 +8,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import { messageText } from '@shared/message-parts'
-import type { AttachmentMeta, ErrorAction, FinishReason, Message } from '@shared/types'
+import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
@@ -53,6 +53,23 @@ function TypingDots() {
           style={{ animationDelay: `${i * 0.15}s` }}
         />
       ))}
+    </div>
+  )
+}
+
+/** "Rate limited. Retrying in 4s", counting down while a reply waits to try again. */
+function Retrying({ retry }: { retry: RetryNote }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(timer)
+  }, [])
+  const seconds = Math.ceil((retry.at - now) / 1000)
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <RotateCcwIcon className="size-3" />
+      {retry.reason}. {seconds > 0 ? `Retrying in ${seconds}s` : 'Retrying…'}
+      {retry.attempt > 1 && ` (retry ${retry.attempt})`}
     </div>
   )
 }
@@ -169,6 +186,7 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
   const chatModel = useCurrentChat()?.model
   const action = message.errorAction
   const streaming = message.status === 'streaming'
+  const retry = useStore((s) => s.retries[message.id])
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
@@ -191,6 +209,7 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
       ) : (
         streaming && <TypingDots />
       )}
+      {streaming && retry && <Retrying retry={retry} />}
       {message.status === 'error' && (
         <div className="mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />

@@ -104,7 +104,10 @@ export class ChatRunner {
     const onEvent = (event: AgentEvent): void => {
       if (event.type === 'text' || event.type === 'reasoning') send(parts.append(event.type, event.text))
       else if (event.type === 'tool-call') send(parts.add({ ...event, type: 'tool' }))
-      else {
+      else if (event.type === 'retrying') {
+        const retry = { reason: event.reason, attempt: event.attempt, at: Date.now() + event.delay }
+        emit({ type: 'message-retrying', chatId, messageId: message.id, retry })
+      } else {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
       }

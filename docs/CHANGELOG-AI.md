@@ -4,6 +4,18 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-03: our own retries
+
+- **Replies no longer use the AI SDK's retries.** `streamText` retried a 429 or 5xx twice,
+  silently. `runAgent` now passes `maxRetries: 0` and retries in `callModel` instead, with the
+  policy in `core/ai/retry.ts`: up to three retries, 1s, 2s and 4s apart, or as long as
+  `retry-after` (or OpenAI's `retry-after-ms`) says. It sends a `retrying` event, so the UI can show
+  a countdown. It only retries a call that hasn't streamed anything yet, so no text is repeated.
+  See [concepts/streaming.md](concepts/streaming.md#retrying).
+- **The SDK's own retries only cover the first response.** Its `maxRetries` retries the request
+  until a stream starts; a connection that drops before the first word still failed with no
+  retry. Our loop retries that case too.
+
 ## 2026-12-03: errors by kind
 
 - **Providers word the same problem differently.** OpenAI's "out of credit" is a 429 with

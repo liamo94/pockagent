@@ -50,7 +50,7 @@ interface ProviderProblem {
 }
 
 export function classifyError(error: unknown): ErrorInfo {
-  // The AI SDK retries 429s and 5xx itself, then wraps the last failure in a RetryError.
+  // Calls that use the AI SDK's own retries (titles) get the last failure wrapped in a RetryError.
   if (RetryError.isInstance(error)) return classifyError(error.lastError)
   if (error instanceof Error && error.name === 'AbortError') return known('stopped')
   // An APICallError without a status never got an answer.

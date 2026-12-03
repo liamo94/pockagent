@@ -10,6 +10,7 @@ import type {
   ModelRef,
   ProviderId,
   ProviderInfo,
+  RetryNote,
   Settings,
 } from '@shared/types'
 import { pickModelForProvider } from '@shared/default-model'
@@ -50,6 +51,8 @@ interface State {
   drafts: Record<string, Draft>
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
+  /** Replies waiting to retry, by message id. Cleared when words arrive or the reply ends. */
+  retries: Record<string, RetryNote>
   view: View
   paletteOpen: boolean
   palettePage: PalettePage | null
@@ -96,6 +99,15 @@ export const useStore = create<State & Actions>()((set, get) => {
       return current ? { messages: { ...s.messages, [chatId]: change(current) } } : {}
     })
 
+  const clearRetry = (messageId: string): void => {
+    if (!get().retries[messageId]) return
+    set((s) => {
+      const retries = { ...s.retries }
+      delete retries[messageId]
+      return { retries }
+    })
+  }
+
   const handleEvent = (event: AppEvent): void => {
     switch (event.type) {
       case 'message-added':
@@ -104,11 +116,16 @@ export const useStore = create<State & Actions>()((set, get) => {
         )
         break
       case 'message-delta':
+        clearRetry(event.messageId)
         updateMessages(event.chatId, (list) =>
           list.map((m) => (m.id === event.messageId ? { ...m, parts: applyPartUpdate(m.parts, event.update) } : m)),
         )
         break
+      case 'message-retrying':
+        set((s) => ({ retries: { ...s.retries, [event.messageId]: event.retry } }))
+        break
       case 'message-updated':
+        clearRetry(event.message.id)
         updateMessages(event.message.chatId, (list) => list.map((m) => (m.id === event.message.id ? event.message : m)))
         break
       case 'messages-changed':
@@ -160,6 +177,7 @@ export const useStore = create<State & Actions>()((set, get) => {
     currentChatId: null,
     draftModel: null,
     messages: {},
+    retries: {},
     view: 'chat',
     paletteOpen: false,
     palettePage: null,

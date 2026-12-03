@@ -38,9 +38,6 @@ error (429 rate limited, 529 overloaded, 400 for a prompt that's too long), and 
 an `APICallError` with the status code and the provider's response body. After it starts, the
 connection can drop, and an `error` part arrives after some text already has.
 
-The AI SDK retries 429s and 5xx errors twice by itself, waiting longer each time and following the
-`retry-after` header. If every try fails, it throws a `RetryError` that wraps them.
-
 `classifyError` (`core/ai/errors.ts`) sorts all of this into a few kinds, by what would fix it:
 a bad key, no credit, a chat too long for the model, rate limits, an overloaded provider, a dropped
 connection, and so on. Status codes alone aren't enough. OpenAI sends "out of credit" as a 429, the
@@ -54,6 +51,30 @@ Each kind gets one sentence, and some get an action (`errorAction`), which is sa
 failed reply and shown as a button: Open Settings, the billing page, New chat or Switch model. The
 mock provider in dev builds can make each of these happen on demand; see
 [models and providers](models-and-providers.md).
+
+## Retrying
+
+Some failures clear up by themselves: a rate limit resets, a busy server catches up, a dropped
+connection comes back. So `runAgent` tries those again before showing you an error.
+
+The usual way is **exponential backoff**: wait, and double the wait after each failure (1s, 2s,
+4s). If everyone hitting a struggling server retried at once and at a steady pace, it would never
+recover; backing off gives it room. Providers can also say exactly how long to wait, in a
+`retry-after` header (seconds, or a date) or OpenAI's `retry-after-ms`. When they do, we wait that
+long instead. `planRetry` (`core/ai/retry.ts`) makes the call: which errors are worth retrying, how
+long to wait, and when to give up (after three retries, or when the wait would be over 30s).
+
+There's one catch with streaming. Once words have arrived, retrying would send them again, so the
+reply would repeat itself. The loop only retries a model call that failed before saying anything.
+A connection that drops halfway shows the error, and Retry starts the reply over. In a reply that
+uses tools, each model call counts on its own, so the second call can be retried even though the
+first one already wrote text.
+
+The AI SDK can retry too (`maxRetries`, two retries by default), but it does it silently: you see
+the typing dots and nothing else. We turn it off for replies (`maxRetries: 0`) and retry
+ourselves, so the loop can send a `retrying` event and the UI can show "Rate limited. Retrying in
+4s". Titles still use the SDK's retries; when those all fail, the SDK throws a `RetryError` that
+wraps them.
 
 ## Why a reply ends
 

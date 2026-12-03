@@ -35,7 +35,8 @@ core/
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
     prompts/      Every prompt we write, as .md files.
-    errors.ts     Turns provider errors into one readable sentence.
+    errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
+    retry.ts      Which failed model calls to try again, and how long to wait first.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker drives the dots, Titler names the chat.
   commands/       Commands with IDs. Global shortcuts and Settings read this list.

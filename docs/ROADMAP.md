@@ -28,9 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Long chats keep working, and errors say what to do next.
 
-5. **Retry with backoff.** Own retries in `runAgent`: retry a 429, 5xx or dropped connection a few
-   times with growing waits, honouring `retry-after`, but only before the first words arrive, so
-   text is never repeated. The UI shows "Retrying in 4s". Concept page: streaming.
 6. **Continue a cut-off reply.** A Continue button on "Cut off" replies asks the model to carry on
    and adds the text to the same reply.
 7. **Store each model's context limit** from models.dev (`limit.context` and `limit.output`) in the
