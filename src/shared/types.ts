@@ -80,6 +80,8 @@ export interface Chat extends Timestamps {
   title: string
   titleSource: TitleSource
   model: ModelRef
+  /** When its newest message was added (or it was made). Lists sort by this, not `updatedAt`. */
+  lastActiveAt: number
 }
 
 export type MessageRole = 'user' | 'assistant'
@@ -173,7 +175,7 @@ export interface SearchResult {
   title: string
   /** A bit of matching message text with the match wrapped in [[ ]], or null for a title match. */
   snippet: string | null
-  updatedAt: number
+  lastActiveAt: number
 }
 
 export type ChatStatus = 'streaming' | 'unread' | 'error'

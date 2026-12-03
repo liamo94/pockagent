@@ -89,7 +89,7 @@ export class TrayIcon {
           ? [{ label: 'No Chats Yet', enabled: false }]
           : recent.map((chat, i) => ({
               label: chat.title,
-              sublabel: timeAgo(chat.updatedAt),
+              sublabel: timeAgo(chat.lastActiveAt),
               accelerator: String(i + 1),
               click: () => this.actions.openChat(chat.id),
             })),

@@ -22,9 +22,10 @@ we did about it, and where. When a concept page goes out of date, fix it and log
   and `buildContext` drops old thinking between turns.
 - **models.dev has capabilities.** Besides prices, it lists `reasoning`, `tool_call` and input
   modalities per model. We store them as `ModelInfo.capabilities`.
-- **Electron 45 deprecates `safeStorage.decryptString`** in favour of `decryptStringAsync`. It
-  still works and logs a warning. To do: switch `main/keys.ts` over, which makes `SecretStore`
-  async.
+- **Electron 45 deprecates `safeStorage.decryptString`** in favour of `decryptStringAsync`.
+  `main/keys.ts` uses the async calls now, and re-encrypts a key when Electron says to
+  (`shouldReEncrypt`). That made `SecretStore` async, and with it `ProviderRegistry.list`,
+  `models`, `defaultModel` and `languageModel`.
 
 ## 2026-11 (v1): first release
 

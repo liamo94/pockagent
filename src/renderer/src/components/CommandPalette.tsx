@@ -117,8 +117,8 @@ export function CommandPalette() {
   const q = query.trim().toLowerCase()
   const shownCommands = commands.filter((c) => c.label.toLowerCase().includes(q))
   const shownChats = results
-    ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, updatedAt: r.updatedAt }))
-    : chats.slice(0, 12).map((c) => ({ id: c.id, title: c.title, snippet: null, updatedAt: c.updatedAt }))
+    ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
+    : chats.slice(0, 12).map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
 
   const close = (then: () => void): void => {
     setOpen(false)
@@ -207,7 +207,7 @@ export function CommandPalette() {
                   )}
                 </div>
                 <StatusDot status={statuses[c.id]} />
-                <span className="text-xs text-muted-foreground">{timeAgo(c.updatedAt)}</span>
+                <span className="text-xs text-muted-foreground">{timeAgo(c.lastActiveAt)}</span>
               </CommandItem>
             ))}
           </CommandGroup>

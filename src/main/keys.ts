@@ -14,32 +14,36 @@ export class KeyVault implements SecretStore {
     this.encrypted = readJson(path, {})
   }
 
-  get(providerId: ProviderId): string | null {
+  async get(providerId: ProviderId): Promise<string | null> {
     const stored = this.encrypted[providerId]
     if (!stored) return null
+    let decrypted: Electron.DecryptStringAsyncReturnValue
     try {
-      return safeStorage.decryptString(Buffer.from(stored, 'base64'))
+      decrypted = await safeStorage.decryptStringAsync(Buffer.from(stored, 'base64'))
     } catch {
       // Encrypted under a different Keychain entry (e.g. a renamed app); ask for it again.
       return null
     }
+    // Electron asks for this when the key it encrypts with has changed.
+    if (decrypted.shouldReEncrypt) await this.set(providerId, decrypted.result)
+    return decrypted.result
   }
 
-  set(providerId: ProviderId, key: string): void {
-    if (!safeStorage.isEncryptionAvailable()) {
+  async set(providerId: ProviderId, key: string): Promise<void> {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) {
       throw new Error('Secure storage isn’t available, so the key can’t be saved safely.')
     }
-    this.encrypted[providerId] = safeStorage.encryptString(key).toString('base64')
+    this.encrypted[providerId] = (await safeStorage.encryptStringAsync(key)).toString('base64')
     writeJson(this.path, this.encrypted)
   }
 
-  remove(providerId: ProviderId): void {
+  async remove(providerId: ProviderId): Promise<void> {
     delete this.encrypted[providerId]
     writeJson(this.path, this.encrypted)
   }
 
-  hint(providerId: ProviderId): string | null {
-    const key = this.get(providerId)
+  async hint(providerId: ProviderId): Promise<string | null> {
+    const key = await this.get(providerId)
     return key ? key.slice(-4) : null
   }
 }

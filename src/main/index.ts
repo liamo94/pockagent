@@ -16,6 +16,7 @@ import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
 import { KeyVault } from './keys'
+import { setAppMenu } from './menu'
 import { notifyReply } from './notifications'
 import { TrayIcon } from './tray'
 import { ChatWindow } from './window'
@@ -30,6 +31,9 @@ registerAttachmentScheme()
 /** How old model lists can get before opening the window fetches them again. */
 const MODEL_REFRESH_INTERVAL = 6 * 60 * 60 * 1000
 
+/** How often deleted chats past their 30 days are removed. The app can stay open for weeks. */
+const PURGE_INTERVAL = 24 * 60 * 60 * 1000
+
 // For development: run against a separate data folder, e.g. a copy of your chats.
 if (process.env.POCKAGENT_DATA_DIR) app.setPath('userData', process.env.POCKAGENT_DATA_DIR)
 
@@ -39,6 +43,7 @@ else void app.whenReady().then(start)
 
 async function start(): Promise<void> {
   app.dock?.hide() // menu bar only, like Mangle
+  setAppMenu()
 
   const dataDir = app.getPath('userData')
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
@@ -47,6 +52,7 @@ async function start(): Promise<void> {
   const store = new SqliteChatStore(join(dataDir, 'chats.sqlite'))
   await store.recoverInterrupted()
   await store.purgeDeleted()
+  const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
   const commands = new CommandRegistry()
 
@@ -169,5 +175,8 @@ async function start(): Promise<void> {
   app.on('second-instance', () => window.show())
   app.on('activate', () => window.show()) // clicking the app icon while it's already running
   app.on('before-quit', () => window.prepareToQuit())
-  app.on('will-quit', () => store.close())
+  app.on('will-quit', () => {
+    clearInterval(purgeTimer)
+    store.close()
+  })
 }

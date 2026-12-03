@@ -238,8 +238,6 @@ command registry makes them rebindable and lets ⌘K and a cheat sheet list them
   regenerates. Reading a long chat without the mouse is slow today.
 - **Keyboard access for everything** (Phase 2). Message actions only appear on hover, so they stay
   invisible when you tab to them. Show them on focus too.
-- **Our own app menu** (Phase 0). pockagent sets no app menu, so Electron's default probably
-  applies, and its ⌘R reloads the window. Check, and replace it before giving ⌘R to Regenerate.
 
 ## Agents, tools and extensions
 
@@ -326,15 +324,6 @@ command registry makes them rebindable and lets ⌘K and a cheat sheet list them
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
-- **Undo puts the chat back at the top** (Phase 0, from PR #2's review). `restoreChat` sets
-  `updated_at` to now, so a restored chat jumps to the top of the sidebar rather than going back
-  where it was.
-- **The 30-day purge only runs at launch** (Phase 0, from PR #2's review). The app can stay open for
-  weeks. Run it once a day as well.
 - **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
   are left out entirely. Once tools exist, a failed reply may already have run a tool, and the
   model needs to know it did, or it may run it again.
-- **Test the run-registry guard** (Phase 0, from PR #2's review). `ChatRunner` only clears its own
-  run when one finishes, and nothing tests that.
-- **Switch to `safeStorage.decryptStringAsync`** (Phase 0, from CHANGELOG-AI.md). The sync version
-  is deprecated in Electron 45. This makes `SecretStore` async.

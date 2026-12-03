@@ -24,7 +24,7 @@ export class Titler {
     const { store, providers, emit } = this.deps
     try {
       const { text } = await generateText({
-        model: providers.languageModel(pickTitleModel(providers.models(), chat.model)),
+        model: await providers.languageModel(pickTitleModel(await providers.models(), chat.model)),
         instructions: PROMPTS.title,
         prompt: `User: ${question.slice(0, 2000)}\n\nAssistant: ${reply.slice(0, 1000)}`,
         maxOutputTokens: 30,

@@ -29,14 +29,8 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 1. **Check PR #2 in the app** on a copy of your data (`POCKAGENT_DATA_DIR`): the migration and
    purge, the password-manager clipboard check, image shrinking, undo, the composer footer, and a
-   clashing shortcut. It merged without being tried in the running app.
-2. **Keep a restored chat's place.** Restore has to bump `updated_at` for sync, so sort the chat list
-   by its newest message, not `updated_at`.
-3. **Run the 30-day purge once a day,** not only at launch.
-4. **Test `ChatRunner`'s run-registry guard:** a finished run only clears itself.
-5. **Switch to `safeStorage.decryptStringAsync`.** This makes `SecretStore` async.
-6. **Set our own app menu.** Check whether Electron's default menu is active (its ⌘R reloads the
-   window). Ours keeps the Edit menu, because ⌘C and ⌘V need it.
+   clashing shortcut. It merged without being tried in the running app. Also check the app menu
+   (⌘R no longer reloads, ⌘C and ⌘V still work) and that saved keys still load.
 
 ## Phase 1: Reliable chat
 

@@ -76,6 +76,16 @@ export const MIGRATIONS = [
   `ALTER TABLE messages ADD COLUMN finish_reason TEXT;`,
 ]
 
+/**
+ * Chat columns plus `last_active_at`: when its newest message was added, or when it was made if it
+ * has none. The chat list sorts by this rather than `updated_at`, which a rename or a restore
+ * also changes (sync needs it to).
+ */
+const CHAT_COLUMNS = `chats.*, COALESCE(
+  (SELECT latest.created_at FROM messages latest
+   WHERE latest.chat_id = chats.id AND latest.deleted_at IS NULL ORDER BY latest.position DESC LIMIT 1),
+  chats.created_at) AS last_active_at`
+
 interface ChatRow {
   id: string
   title: string
@@ -85,6 +95,7 @@ interface ChatRow {
   created_at: number
   updated_at: number
   deleted_at: number | null
+  last_active_at: number
 }
 
 interface MessageRow {
@@ -121,6 +132,7 @@ const toChat = (row: ChatRow): Chat => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
+  lastActiveAt: row.last_active_at,
 })
 
 const toAttachment = (row: AttachmentRow): AttachmentMeta => ({
@@ -181,13 +193,13 @@ export class SqliteChatStore implements ChatStore {
 
   async listChats(): Promise<Chat[]> {
     const rows = this.db
-      .prepare('SELECT * FROM chats WHERE deleted_at IS NULL ORDER BY updated_at DESC')
+      .prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL ORDER BY last_active_at DESC`)
       .all() as ChatRow[]
     return rows.map(toChat)
   }
 
   async getChat(id: string): Promise<Chat | null> {
-    const row = this.db.prepare('SELECT * FROM chats WHERE id = ? AND deleted_at IS NULL').get(id) as
+    const row = this.db.prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE id = ? AND deleted_at IS NULL`).get(id) as
       ChatRow | undefined
     return row ? toChat(row) : null
   }
@@ -379,30 +391,34 @@ export class SqliteChatStore implements ChatStore {
     if (!fts) return []
     const titleMatches = this.db
       .prepare(
-        `SELECT id, title, updated_at FROM chats
-         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\' ORDER BY updated_at DESC LIMIT 20`,
+        `SELECT ${CHAT_COLUMNS} FROM chats
+         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\' ORDER BY last_active_at DESC LIMIT 20`,
       )
-      .all(`%${query.trim().replace(/[\\%_]/g, '\\$&')}%`) as { id: string; title: string; updated_at: number }[]
+      .all(`%${query.trim().replace(/[\\%_]/g, '\\$&')}%`) as ChatRow[]
     const messageMatches = this.db
       .prepare(
-        `SELECT c.id, c.title, c.updated_at,
-                snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+        `SELECT ${CHAT_COLUMNS}, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
          FROM messages_fts
          JOIN messages m ON m.rowid = messages_fts.rowid
-         JOIN chats c ON c.id = m.chat_id
-         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND c.deleted_at IS NULL
+         JOIN chats ON chats.id = m.chat_id
+         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
          ORDER BY rank LIMIT 50`,
       )
-      .all(fts) as { id: string; title: string; updated_at: number; snippet: string }[]
+      .all(fts) as (ChatRow & { snippet: string })[]
 
     // One result per chat; a title match wins over a message match.
     const results = new Map<string, SearchResult>()
     for (const row of titleMatches) {
-      results.set(row.id, { chatId: row.id, title: row.title, snippet: null, updatedAt: row.updated_at })
+      results.set(row.id, { chatId: row.id, title: row.title, snippet: null, lastActiveAt: row.last_active_at })
     }
     for (const row of messageMatches) {
       if (!results.has(row.id)) {
-        results.set(row.id, { chatId: row.id, title: row.title, snippet: row.snippet, updatedAt: row.updated_at })
+        results.set(row.id, {
+          chatId: row.id,
+          title: row.title,
+          snippet: row.snippet,
+          lastActiveAt: row.last_active_at,
+        })
       }
     }
     return [...results.values()]

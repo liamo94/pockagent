@@ -102,7 +102,7 @@ export class ChatRunner {
       const result = await runAgent(
         {
           chatId,
-          model: providers.languageModel(chat.model),
+          model: await providers.languageModel(chat.model),
           ...context,
           tools: this.deps.tools.list(),
           approve: this.deps.approve,
