@@ -33,14 +33,18 @@ If Electron starts as plain Node ("does not provide an export named 'BrowserWind
 
 The window hides when you click into another app unless it's pinned. Replies keep streaming while it's hidden.
 The menu bar icon animates while a reply is streaming and shows a teal dot for unread replies and a red dot for
-failures. You also get a notification when a reply finishes while the window is hidden.
+failures. You also get a notification when a reply finishes while the window is hidden. In the window, running
+chats show a spinner, and the small window's header shows how many replies are running in other chats.
+
+Archive a chat (from its menu, the header or ⌘K) to move it out of the list without deleting it. Archived chats
+stay in search and fold away at the bottom of the sidebar.
 
 ## v1 scope
 
-The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
+The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md), and every idea we have is in [docs/FEATURES.md](docs/FEATURES.md).
 
 In: API-key chat with Anthropic and OpenAI, Claude Code chat on your Claude plan, streaming Markdown replies, image and text attachments, the
-clipboard chip, paste-back, regenerate / edit last / stop, auto titles, full-text search, the Mangle theme in
+clipboard chip, paste-back, regenerate / edit last / stop, auto titles, full-text search, archive, the Mangle theme in
 light and dark.
 
 Not yet: tools and agents (Claude Code with tools on, Codex), Windows, signing and notarization, auto-update,

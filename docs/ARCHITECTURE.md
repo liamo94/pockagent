@@ -9,7 +9,7 @@ How the code is laid out, and where new things go. For what the AI pieces mean, 
 src/
   shared/    Types and small pure helpers that both sides use, plus the API the UI calls.
   core/      The app's logic in plain TypeScript. No Electron, so tests run all of it directly.
-  main/      Electron: the window, menu bar, Keychain, global shortcuts, OS features.
+  main/      Electron: the window, menu bar icon, app menu, Keychain, global shortcuts, OS features.
              Builds the core pieces and connects them to the UI.
   preload/   Builds window.pockagent from the API method list.
   renderer/  The React UI.
