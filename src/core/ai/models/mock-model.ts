@@ -1,0 +1,251 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import { APICallError } from 'ai'
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  LanguageModelV4Content,
+  LanguageModelV4FinishReason,
+  LanguageModelV4Prompt,
+  LanguageModelV4StreamPart,
+  LanguageModelV4Usage,
+} from '@ai-sdk/provider'
+import { PROMPTS } from '../prompts'
+
+/**
+ * A fake model for trying the app without a key or a bill. The first word of your message picks
+ * a scenario: "slow" streams for a while, "429" fails the way a rate-limited provider does, and
+ * anything else gets a short reply that lists the scenarios. Errors use Anthropic's real status
+ * codes and bodies, so the code that reads them can be tried here before it meets the real thing.
+ */
+
+interface Scenario {
+  about: string
+  /** Waits between words, in ms. */
+  pace?: number
+  reasoning?: string
+  text?: string
+  /** Stop partway through `text`, the way a reply that hits the output limit does. */
+  cutOff?: boolean
+  /** Lose the connection partway through `text`. */
+  drop?: boolean
+  /** Fail before any words arrive, as an HTTP error. */
+  status?: number
+  body?: string
+  headers?: Record<string, string>
+}
+
+const errorBody = (type: string, message: string): string => JSON.stringify({ type: 'error', error: { type, message } })
+
+const LONG_REPLY = `## A longer reply
+
+Something to scroll through, with most of what Markdown can do.
+
+### A list
+
+- The first point, which runs long enough to wrap onto a second line in the small window.
+- A second point with \`inline code\` and **bold** and *italic* text.
+- A third, with a [link](https://example.com).
+
+### Some code
+
+\`\`\`ts
+export function greet(name: string): string {
+  return \`Hello, \${name}!\`
+}
+\`\`\`
+
+### A table
+
+| Scenario | What it does |
+| -------- | ------------ |
+| slow     | Streams for about 20 seconds |
+| 429      | Fails like a rate limit |
+| cut-off  | Stops partway through |
+
+> A quote, to finish.
+
+${'More text so the reply is long enough to scroll. '.repeat(12).trim()}`
+
+export const SCENARIOS: Record<string, Scenario> = {
+  slow: {
+    about: 'streams for about 20 seconds, for spinners, “N running” and Stop',
+    pace: 200,
+    text: 'This reply takes its time. '.repeat(20).trim(),
+  },
+  long: { about: 'a long Markdown reply with code, a table and a list', pace: 10, text: LONG_REPLY },
+  think: {
+    about: 'thinks first, then answers',
+    reasoning: 'The user asked me to think. Let me consider this carefully, one step at a time, before answering.',
+    text: 'Done thinking. Here is the answer.',
+  },
+  'cut-off': {
+    about: 'stops partway through, as if it hit the output limit',
+    text: 'This reply runs out of room before it can finish the sentence it was halfway through writing',
+    cutOff: true,
+  },
+  drop: {
+    about: 'loses the connection partway through',
+    text: 'This reply starts normally, and then the connection drops before it can',
+    drop: true,
+  },
+  '429': {
+    about: 'rate limited, with a retry-after header',
+    status: 429,
+    headers: { 'retry-after': '4' },
+    body: errorBody(
+      'rate_limit_error',
+      'This request would exceed the rate limit for your organization of 50,000 input tokens per minute. ' +
+        'For details, refer to: https://docs.claude.com/en/api/rate-limits.',
+    ),
+  },
+  '529': { about: 'the provider is overloaded', status: 529, body: errorBody('overloaded_error', 'Overloaded') },
+  'too-long': {
+    about: 'the prompt is too long for the model',
+    status: 400,
+    body: errorBody('invalid_request_error', 'prompt is too long: 215332 tokens > 200000 maximum'),
+  },
+  'no-credit': {
+    about: 'the account is out of credit',
+    status: 400,
+    body: errorBody(
+      'invalid_request_error',
+      'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.',
+    ),
+  },
+}
+
+const textOf = (message: LanguageModelV4Prompt[number] | undefined): string =>
+  message?.role === 'user' ? message.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('') : ''
+
+const firstWord = (text: string): string => text.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+
+function defaultReply(message: string): Scenario {
+  const quoted = message.trim().split('\n')[0]?.slice(0, 80)
+  const list = Object.entries(SCENARIOS).map(([name, s]) => `- **${name}**: ${s.about}`)
+  return {
+    about: '',
+    text: [
+      quoted ? `This is the mock model. You said: “${quoted}”` : 'This is the mock model.',
+      'Start a message with one of these words to try something:',
+      list.join('\n'),
+    ].join('\n\n'),
+  }
+}
+
+/** What to play for this request. Titles get a quick, fixed answer so they never fail or crawl. */
+export function pickScenario(prompt: LanguageModelV4Prompt): Scenario {
+  const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n')
+  const message = textOf(prompt.findLast((m) => m.role === 'user'))
+  if (system.includes(PROMPTS.title)) {
+    const word = firstWord(message.replace(/^User:\s*/, ''))
+    return { about: '', pace: 0, text: SCENARIOS[word] ? `Mock: ${word}` : 'Mock chat' }
+  }
+  return SCENARIOS[firstWord(message)] ?? defaultReply(message)
+}
+
+/** About four characters a token, which is close enough for a fake. */
+const tokens = (text: string): number => Math.ceil(text.length / 4)
+
+const usageOf = (input: number, output: number): LanguageModelV4Usage => ({
+  inputTokens: { total: input, noCache: input, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: output, text: output, reasoning: undefined },
+})
+
+/** Splits text into words with their trailing spaces, so joining the pieces gives the text back. */
+const words = (text: string): string[] => text.match(/\S+\s*|\s+/g) ?? []
+
+async function* play(
+  scenario: Scenario,
+  inputTokens: number,
+  speed: number,
+  signal: AbortSignal | undefined,
+): AsyncGenerator<LanguageModelV4StreamPart> {
+  const pace = (scenario.pace ?? 30) * speed
+  const wait = () => (pace ? sleep(pace, undefined, { signal }) : Promise.resolve())
+  yield { type: 'stream-start', warnings: [] }
+
+  if (scenario.reasoning) {
+    yield { type: 'reasoning-start', id: 'thinking' }
+    for (const word of words(scenario.reasoning)) {
+      await wait()
+      yield { type: 'reasoning-delta', id: 'thinking', delta: word }
+    }
+    yield { type: 'reasoning-end', id: 'thinking' }
+  }
+
+  const all = words(scenario.text ?? '')
+  const sent = scenario.cutOff || scenario.drop ? all.slice(0, Math.ceil(all.length * 0.6)) : all
+  yield { type: 'text-start', id: 'reply' }
+  for (const word of sent) {
+    await wait()
+    yield { type: 'text-delta', id: 'reply', delta: word }
+  }
+  // Node's fetch says this when the server closes the connection mid-reply.
+  if (scenario.drop) throw new TypeError('terminated', { cause: new Error('other side closed') })
+  yield { type: 'text-end', id: 'reply' }
+
+  const output = tokens(sent.join('') + (scenario.reasoning ?? ''))
+  const finishReason: LanguageModelV4FinishReason = scenario.cutOff
+    ? { unified: 'length', raw: 'max_tokens' }
+    : { unified: 'stop', raw: 'end_turn' }
+  yield { type: 'finish', usage: usageOf(inputTokens, output), finishReason }
+}
+
+export class MockModel implements LanguageModelV4 {
+  readonly specificationVersion = 'v4'
+  readonly provider = 'mock'
+  readonly supportedUrls = {}
+
+  /** `speed` scales every wait; tests pass 0. */
+  constructor(
+    readonly modelId: string,
+    private speed = 1,
+  ) {}
+
+  async doStream(options: LanguageModelV4CallOptions) {
+    const scenario = pickScenario(options.prompt)
+    if (scenario.status) {
+      // A real request takes a moment to fail, and a failed request throws before any stream exists.
+      await sleep(300 * this.speed, undefined, { signal: options.abortSignal })
+      throw new APICallError({
+        message: JSON.parse(scenario.body ?? '{}').error?.message ?? `Mock error ${scenario.status}`,
+        url: 'mock://messages',
+        requestBodyValues: {},
+        statusCode: scenario.status,
+        responseHeaders: scenario.headers,
+        responseBody: scenario.body,
+      })
+    }
+    const parts = play(scenario, tokens(JSON.stringify(options.prompt)), this.speed, options.abortSignal)
+    const stream = new ReadableStream<LanguageModelV4StreamPart>({
+      async pull(controller) {
+        try {
+          const next = await parts.next()
+          if (next.done) controller.close()
+          else controller.enqueue(next.value)
+        } catch (error) {
+          controller.enqueue({ type: 'error', error })
+          controller.close()
+        }
+      },
+      async cancel() {
+        await parts.return(undefined)
+      },
+    })
+    return { stream }
+  }
+
+  async doGenerate(options: LanguageModelV4CallOptions) {
+    const { stream } = await this.doStream(options)
+    let reply = ''
+    let usage = usageOf(0, 0)
+    let finishReason: LanguageModelV4FinishReason = { unified: 'other', raw: undefined }
+    for await (const part of stream) {
+      if (part.type === 'text-delta') reply += part.delta
+      else if (part.type === 'error') throw part.error
+      else if (part.type === 'finish') ({ usage, finishReason } = part)
+    }
+    const content: LanguageModelV4Content[] = [{ type: 'text', text: reply }]
+    return { content, finishReason, usage, warnings: [] }
+  }
+}

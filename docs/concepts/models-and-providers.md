@@ -22,6 +22,14 @@ provider becomes a `LanguageModel`, and `streamText` works the same way on all o
 Code wrapper implements the same `LanguageModel` interface by hand (`core/ai/harness/claude-code/model.ts`),
 which is a good way to see what the interface asks for.
 
+The smallest example is the mock model in dev builds (`core/ai/models/mock-model.ts`). It never
+calls anyone. `doStream` returns a stream of parts, in the order a real provider sends them:
+`stream-start`, then `reasoning-start`/`-delta`/`-end` if it thinks, `text-start`/`-delta`/`-end`
+for the reply, and `finish` with token usage and why it stopped (`stop`, or `length` when it ran out
+of room). A failed request throws an `APICallError` before the stream starts. A connection that drops
+mid-reply sends an `error` part after some text has already arrived. Those are the two ways real
+replies fail, and code that handles errors needs to deal with both.
+
 ## Model lists, prices and capabilities
 
 Providers' `/models` endpoints tell you which models exist, and not much else. OpenAI's list also

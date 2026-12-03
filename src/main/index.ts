@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { app, nativeTheme } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
-import { PROVIDERS } from '@core/ai/models/providers'
+import { DEV_PROVIDERS, PROVIDERS } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
 import { CommandRegistry } from '@core/commands/registry'
@@ -71,11 +71,12 @@ async function start(): Promise<void> {
   })
   const emit = window.send.bind(window)
 
+  const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
   const catalogueIds = Object.fromEntries(
-    PROVIDERS.flatMap((p) => (p.auth === 'api-key' && p.catalogueId ? [[p.id, p.catalogueId]] : [])),
+    definitions.flatMap((p) => (p.auth === 'api-key' && p.catalogueId ? [[p.id, p.catalogueId]] : [])),
   )
   const providers = new ProviderRegistry(
-    PROVIDERS,
+    definitions,
     new KeyVault(join(dataDir, 'keys.json')),
     settings,
     state,

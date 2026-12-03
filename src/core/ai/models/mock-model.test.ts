@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { APICallError, generateText, streamText } from 'ai'
+import { PROMPTS } from '../prompts'
+import { describeError } from '../errors'
+import { MockModel, SCENARIOS } from './mock-model'
+
+const model = new MockModel('mock', 0)
+
+async function stream(prompt: string) {
+  const result = streamText({ model, prompt, maxRetries: 0, onError: () => {} })
+  let text = ''
+  let reasoning = ''
+  let error: unknown
+  for await (const part of result.fullStream) {
+    if (part.type === 'text-delta') text += part.text
+    else if (part.type === 'reasoning-delta') reasoning += part.text
+    else if (part.type === 'error') error = part.error
+  }
+  return { text, reasoning, error, finishReason: error ? undefined : await result.finishReason }
+}
+
+describe('MockModel', () => {
+  it('lists the scenarios when the message names none', async () => {
+    const { text, finishReason } = await stream('hello there')
+    expect(text).toContain('You said: “hello there”')
+    for (const name of Object.keys(SCENARIOS)) expect(text).toContain(`**${name}**`)
+    expect(finishReason).toBe('stop')
+  })
+
+  it('thinks first when asked to', async () => {
+    const { reasoning, text } = await stream('think about it')
+    expect(reasoning).toContain('one step at a time')
+    expect(text).toBe('Done thinking. Here is the answer.')
+  })
+
+  it('stops partway through a cut-off reply', async () => {
+    const { text, finishReason } = await stream('cut-off please')
+    expect(finishReason).toBe('length')
+    expect(SCENARIOS['cut-off']!.text!.startsWith(text)).toBe(true)
+    expect(text.length).toBeLessThan(SCENARIOS['cut-off']!.text!.length)
+  })
+
+  it('drops the connection after some words', async () => {
+    const { text, error } = await stream('drop')
+    expect(text.length).toBeGreaterThan(0)
+    expect((error as Error).message).toBe('terminated')
+  })
+
+  it('fails like Anthropic does, before any words', async () => {
+    const { text, error } = await stream('429')
+    expect(text).toBe('')
+    expect(APICallError.isInstance(error)).toBe(true)
+    const apiError = error as APICallError
+    expect(apiError.statusCode).toBe(429)
+    expect(apiError.responseHeaders).toEqual({ 'retry-after': '4' })
+    expect(JSON.parse(apiError.responseBody!).error.type).toBe('rate_limit_error')
+    expect(describeError(error)).toBe('Rate limited by the provider. Wait a moment and retry.')
+  })
+
+  it('says why a request was too long', async () => {
+    const { error } = await stream('too-long')
+    expect((error as APICallError).statusCode).toBe(400)
+    expect((error as Error).message).toContain('prompt is too long')
+  })
+
+  it('stops when the run is stopped', async () => {
+    const controller = new AbortController()
+    const result = streamText({
+      model: new MockModel('mock'),
+      prompt: 'slow',
+      abortSignal: controller.signal,
+      onError: () => {},
+    })
+    let text = ''
+    for await (const part of result.fullStream) {
+      if (part.type === 'text-delta') {
+        text += part.text
+        controller.abort()
+      }
+    }
+    expect(text).toBe('This ')
+  })
+
+  it('names chats after the scenario, quickly, even ones that fail', async () => {
+    const { text } = await generateText({ model, instructions: PROMPTS.title, prompt: 'User: 429\n\nAssistant: ' })
+    expect(text).toBe('Mock: 429')
+  })
+})
