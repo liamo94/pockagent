@@ -69,7 +69,7 @@ All in `~/Library/Application Support/pockagent/`:
 | `settings.json` | Your preferences. The schema in `shared/settings.ts` fills in defaults  |
 | `state.json`    | Model lists, window sizes, how to reach Claude Code. Safe to delete     |
 | `keys.json`     | API keys, encrypted with the macOS Keychain                             |
-| `models.json`   | Prices and capabilities from models.dev, refreshed daily                |
+| `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily        |
 
 Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data.
 

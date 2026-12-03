@@ -46,6 +46,10 @@ something, and paste the answer back where you were.
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
   Claude Code models show "Your plan" instead, with descriptions from Claude Code itself.
+- **Each model's context limit comes from models.dev too** (`ModelInfo.limits`: the window, what it
+  reads when that's less, and the longest reply). The hover in the model picker shows it, e.g.
+  "1M-token context, replies up to 128K". Claude Code's models have none yet. In dev builds, Mock
+  Mini has an 8K window so it's easy to fill.
 - **Token usage is saved on every reply** but not shown yet.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.

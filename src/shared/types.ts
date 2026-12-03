@@ -26,6 +26,19 @@ export interface ModelCapabilities {
   tools?: boolean
 }
 
+/**
+ * How many tokens a model handles, from the catalogue. The context window holds everything in one
+ * request: what you send plus the reply. See docs/concepts/context.md.
+ */
+export interface ModelLimits {
+  /** The whole context window. */
+  context: number
+  /** The most it reads in one request, when that's less than the window (OpenAI keeps room for the reply). */
+  input?: number
+  /** The longest reply it can write. */
+  output?: number
+}
+
 export interface ModelInfo extends ModelRef {
   name: string
   /** Rough price, when the catalogue knows the model. */
@@ -35,6 +48,7 @@ export interface ModelInfo extends ModelRef {
   /** 'plan': covered by your subscription (Claude Code) rather than billed per token. */
   billing?: 'plan'
   capabilities?: ModelCapabilities
+  limits?: ModelLimits
 }
 
 interface ProviderBase {
