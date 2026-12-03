@@ -33,6 +33,27 @@ Each model's limits come from models.dev and are stored as `ModelInfo.limits`:
 
 Roughly speaking, a token is about four characters of English, so 200K tokens is a long novel.
 
+## Estimating
+
+To warn before a chat outgrows the window, we need its size before sending it. There are three
+ways to count:
+
+- **Ask the provider afterwards.** Every reply's `usage` says exactly how many input tokens the
+  request took. It's exact, but only for a request that's already been sent.
+- **Ask the provider first.** Anthropic has a free token-counting endpoint, and OpenAI publishes
+  its tokenizer. Exact, but it's a network call, or a large table of tokens to ship in the app,
+  for each provider.
+- **Estimate.** About four characters a token for English, plus a fixed amount per image. Free,
+  instant and the same for every provider, but rough: code and other languages use more tokens
+  per character.
+
+`estimateTokens` (`core/ai/context/estimate-tokens.ts`) estimates. It takes the context
+`buildContext` makes, so it counts exactly what would be sent: the system prompt, each message plus
+a few tokens of wrapping, tool calls and results as the JSON the model sees, and text files as
+their contents. Every image counts as a full-size one (`IMAGE_TOKENS`, about 1,600), because a
+warning that comes a little early is better than one that comes too late. Close enough to say "this
+chat is about 80% full", which is all it's for.
+
 ## Caching
 
 A long chat resends the same beginning on every turn. Providers can cache that shared beginning
