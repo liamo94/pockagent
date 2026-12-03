@@ -57,6 +57,18 @@ describe('MockModel', () => {
     expect(describeError(error)).toBe('Rate limited by the provider. Wait a moment and retry.')
   })
 
+  it('fails twice, then answers, when flaky', async () => {
+    const flaky = new MockModel('mock', 0)
+    const call = async () => {
+      const result = streamText({ model: flaky, prompt: 'flaky', maxRetries: 0, onError: () => {} })
+      let text = ''
+      for await (const part of result.fullStream) if (part.type === 'text-delta') text += part.text
+      return text
+    }
+    expect([await call(), await call()]).toEqual(['', ''])
+    expect(await call()).toContain('Third time lucky')
+  })
+
   it('says why a request was too long', async () => {
     const { error } = await stream('too-long')
     expect((error as APICallError).statusCode).toBe(400)

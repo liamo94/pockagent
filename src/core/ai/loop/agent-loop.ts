@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   streamText,
   tool as sdkTool,
@@ -10,6 +11,7 @@ import {
 import type { FinishReason, TokenUsage, ToolState } from '@shared/types'
 import type { Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
+import { planRetry } from '../retry'
 
 /**
  * The agent loop: the idea behind Claude Code, Codex and every other agent.
@@ -29,6 +31,8 @@ export type AgentEvent =
   | { type: 'reasoning'; text: string }
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: unknown; state: ToolState }
   | { type: 'tool-state'; toolCallId: string; state: ToolState; output?: unknown; error?: string }
+  /** A model call failed before saying anything; trying again after `delay` ms. */
+  | { type: 'retrying'; attempt: number; delay: number; reason: string }
 
 /** How hard the model should think first. 'provider-default' leaves it to the provider. */
 export type ReasoningLevel = 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -58,64 +62,112 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
   const tools = toSdkTools(run.tools)
   const maxSteps = run.maxSteps ?? 20
   let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
-  let finishReason: FinishReason | null = null
 
   for (let step = 1; ; step++) {
     // 1. One model call. Its reply streams in as parts.
-    const result = streamText({
-      model: run.model,
-      instructions: run.instructions,
-      messages,
-      tools,
-      reasoning: run.reasoning,
-      abortSignal: run.signal,
-      onError: () => {}, // errors arrive as stream parts below
-    })
-    const calls: { toolCallId: string; toolName: string; input: unknown }[] = []
-    let askedForTools = false
-    for await (const part of result.fullStream) {
-      if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
-      else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
-      else if (part.type === 'tool-call') {
-        askedForTools = true
-        const { toolCallId, toolName, input } = part
-        // The SDK checks input against the tool's schema. When it doesn't fit, it answers the
-        // model with the error itself (the tool-error part below), so the model can try again.
-        if (part.invalid) {
-          onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'error' })
-          continue
-        }
-        calls.push({ toolCallId, toolName, input })
-        const tool = run.tools.find((t) => t.name === toolName)
-        onEvent({
-          type: 'tool-call',
-          toolCallId,
-          toolName,
-          input,
-          state: tool?.needsApproval ? 'awaiting-approval' : 'running',
-        })
-      } else if (part.type === 'tool-error') {
-        onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
-      } else if (part.type === 'finish-step') {
-        usage = addUsage(usage, part.usage)
-        finishReason = part.finishReason
-      } else if (part.type === 'error') throw part.error
-    }
-    if (run.signal.aborted) return { usage, steps: step, finishReason: null }
+    const reply = await callModel(run, messages, tools, onEvent)
+    if (!reply) return { usage, steps: step, finishReason: null } // stopped
+    if (reply.usage) usage = addUsage(usage, reply.usage)
 
     // The reply goes into the conversation exactly as the provider sent it (including any
     // signatures on its thinking, which some providers need back while tools are in play).
-    messages.push(...(await result.response).messages)
+    messages.push(...reply.messages)
 
     // 2. No tool calls means the model is done.
-    if (!askedForTools) return { usage, steps: step, finishReason }
+    if (!reply.askedForTools) return { usage, steps: step, finishReason: reply.finishReason }
     if (step >= maxSteps) throw new Error(`Stopped after ${maxSteps} rounds of tools.`)
 
     // Run the tools and send the results back. 3. Then loop.
     const results: ToolResultPart[] = []
-    for (const call of calls) results.push(await runTool(run, call, onEvent))
+    for (const call of reply.calls) results.push(await runTool(run, call, onEvent))
     if (results.length > 0) messages.push({ role: 'tool', content: results })
   }
+}
+
+/** One model call's reply. */
+interface ModelReply {
+  messages: ModelMessage[]
+  calls: { toolCallId: string; toolName: string; input: unknown }[]
+  askedForTools: boolean
+  usage: LanguageModelUsage | null
+  finishReason: FinishReason | null
+}
+
+/**
+ * One model call, tried again if it fails before saying anything (see retry.ts). Once words have
+ * arrived, a retry would repeat them, so the error goes to you instead. null means it was stopped.
+ */
+async function callModel(
+  run: AgentRun,
+  messages: ModelMessage[],
+  tools: ReturnType<typeof toSdkTools>,
+  onEvent: (event: AgentEvent) => void,
+): Promise<ModelReply | null> {
+  for (let retries = 0; ; retries++) {
+    let heard = false
+    try {
+      return await streamReply(run, messages, tools, (event) => {
+        heard = true
+        onEvent(event)
+      })
+    } catch (error) {
+      const plan = heard || run.signal.aborted ? null : planRetry(error, retries)
+      if (!plan) throw error
+      onEvent({ type: 'retrying', attempt: retries + 1, delay: plan.delay, reason: plan.reason })
+      await sleep(plan.delay, undefined, { signal: run.signal }).catch(() => {})
+      if (run.signal.aborted) return null
+    }
+  }
+}
+
+async function streamReply(
+  run: AgentRun,
+  messages: ModelMessage[],
+  tools: ReturnType<typeof toSdkTools>,
+  onEvent: (event: AgentEvent) => void,
+): Promise<ModelReply | null> {
+  const result = streamText({
+    model: run.model,
+    instructions: run.instructions,
+    messages,
+    tools,
+    reasoning: run.reasoning,
+    abortSignal: run.signal,
+    maxRetries: 0, // we retry ourselves, in callModel
+    onError: () => {}, // errors arrive as stream parts below
+  })
+  const reply: ModelReply = { messages: [], calls: [], askedForTools: false, usage: null, finishReason: null }
+  for await (const part of result.fullStream) {
+    if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
+    else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
+    else if (part.type === 'tool-call') {
+      reply.askedForTools = true
+      const { toolCallId, toolName, input } = part
+      // The SDK checks input against the tool's schema. When it doesn't fit, it answers the
+      // model with the error itself (the tool-error part below), so the model can try again.
+      if (part.invalid) {
+        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'error' })
+        continue
+      }
+      reply.calls.push({ toolCallId, toolName, input })
+      const tool = run.tools.find((t) => t.name === toolName)
+      onEvent({
+        type: 'tool-call',
+        toolCallId,
+        toolName,
+        input,
+        state: tool?.needsApproval ? 'awaiting-approval' : 'running',
+      })
+    } else if (part.type === 'tool-error') {
+      onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
+    } else if (part.type === 'finish-step') {
+      reply.usage = part.usage
+      reply.finishReason = part.finishReason
+    } else if (part.type === 'error') throw part.error
+  }
+  if (run.signal.aborted) return null
+  reply.messages = (await result.response).messages
+  return reply
 }
 
 async function runTool(

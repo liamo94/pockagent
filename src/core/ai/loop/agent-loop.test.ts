@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { z } from 'zod'
@@ -141,5 +142,73 @@ describe('runAgent', () => {
     })
     const { result } = run(model, [addTool], { maxSteps: 1 })
     await expect(result).rejects.toThrow('Stopped after 1 rounds of tools.')
+  })
+})
+
+describe('runAgent retries', () => {
+  /** A failed request. `retry-after-ms: 0` keeps the tests from waiting. */
+  const failure = (statusCode: number, headers: Record<string, string> = { 'retry-after-ms': '0' }) =>
+    new APICallError({
+      message: 'failed',
+      url: 'https://example.com',
+      requestBodyValues: {},
+      statusCode,
+      responseHeaders: headers,
+    })
+
+  /** A model whose first `failures` calls fail with `error`. */
+  function failsFirst(failures: number, error: Error) {
+    let calls = 0
+    return new MockLanguageModelV4({
+      doStream: async () => {
+        if (calls++ < failures) throw error
+        return reply(say('Hi!'))
+      },
+    })
+  }
+
+  it('tries again when the provider is overloaded, then carries on', async () => {
+    const model = failsFirst(2, failure(529))
+    const { result, events } = run(model, [])
+    expect((await result).finishReason).toBe('stop')
+    expect(events).toEqual([
+      { type: 'retrying', attempt: 1, delay: 0, reason: 'Provider overloaded' },
+      { type: 'retrying', attempt: 2, delay: 0, reason: 'Provider overloaded' },
+      { type: 'text', text: 'Hi!' },
+    ])
+  })
+
+  it('gives up after three retries', async () => {
+    const model = failsFirst(Infinity, failure(429))
+    await expect(run(model, []).result).rejects.toThrow('failed')
+    expect(model.doStreamCalls).toHaveLength(4)
+  })
+
+  it('doesn’t retry what waiting won’t fix', async () => {
+    const model = failsFirst(1, failure(401))
+    await expect(run(model, []).result).rejects.toThrow('failed')
+    expect(model.doStreamCalls).toHaveLength(1)
+  })
+
+  it('doesn’t retry once words have arrived, so none are repeated', async () => {
+    const dropped = new TypeError('terminated', { cause: new Error('other side closed') })
+    const model = new MockLanguageModelV4({
+      doStream: [reply([...say('Half a'), { type: 'error', error: dropped }])],
+    })
+    const { result, events } = run(model, [])
+    await expect(result).rejects.toThrow('terminated')
+    expect(model.doStreamCalls).toHaveLength(1)
+    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+  })
+
+  it('stops while waiting to retry', async () => {
+    const controller = new AbortController()
+    const model = failsFirst(1, failure(529, {}))
+    const { result, events } = run(model, [], { signal: controller.signal })
+    await vi.waitFor(() => expect(events).toHaveLength(1))
+    expect(events[0]).toMatchObject({ type: 'retrying', delay: 1000 })
+    controller.abort()
+    expect((await result).finishReason).toBeNull()
+    expect(model.doStreamCalls).toHaveLength(1)
   })
 })

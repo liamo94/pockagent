@@ -63,10 +63,6 @@ _Idea_ line says what it is.
 
 - **Continue a cut-off reply** (Phase 1). A Continue button when a reply hit its length limit, so
   you don't have to type "go on".
-- **Retry with backoff** (Phase 1). We don't set `maxRetries`, so the AI SDK's short default applies
-  and you see nothing while it waits. After that, a 429, 529 or dropped connection needs a manual
-  Retry. Retry a few more times with growing waits, honour `retry-after`, and show "Retrying in
-  4s".
 - **Alternate reply branches** (Phase 6).
 - **Edit any message** (Phase 6). Only your last message can be edited today. Editing an earlier one
   should start a branch from there. Messages already store `parentId`, so storage is ready.

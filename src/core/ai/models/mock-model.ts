@@ -32,6 +32,8 @@ interface Scenario {
   status?: number
   body?: string
   headers?: Record<string, string>
+  /** Fail only this many times, then play `text`. Counts calls to the same MockModel. */
+  failures?: number
 }
 
 const errorBody = (type: string, message: string): string => JSON.stringify({ type: 'error', error: { type, message } })
@@ -89,7 +91,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     drop: true,
   },
   '429': {
-    about: 'rate limited, with a retry-after header',
+    about: 'rate limited, with a retry-after header, so it retries three times and gives up',
     status: 429,
     headers: { 'retry-after': '4' },
     body: errorBody(
@@ -97,6 +99,13 @@ export const SCENARIOS: Record<string, Scenario> = {
       'This request would exceed the rate limit for your organization of 50,000 input tokens per minute. ' +
         'For details, refer to: https://docs.claude.com/en/api/rate-limits.',
     ),
+  },
+  flaky: {
+    about: 'overloaded twice, then answers, to watch it retry',
+    status: 529,
+    body: errorBody('overloaded_error', 'Overloaded'),
+    failures: 2,
+    text: 'Third time lucky. This reply came through after two retries.',
   },
   '401': {
     about: 'the API key is rejected',
@@ -201,6 +210,8 @@ export class MockModel implements LanguageModelV4 {
   readonly provider = 'mock'
   readonly supportedUrls = {}
 
+  private failed = 0
+
   /** `speed` scales every wait; tests pass 0. */
   constructor(
     readonly modelId: string,
@@ -209,7 +220,7 @@ export class MockModel implements LanguageModelV4 {
 
   async doStream(options: LanguageModelV4CallOptions) {
     const scenario = pickScenario(options.prompt)
-    if (scenario.status) {
+    if (scenario.status && (scenario.failures === undefined || this.failed++ < scenario.failures)) {
       // A real request takes a moment to fail, and a failed request throws before any stream exists.
       await sleep(300 * this.speed, undefined, { signal: options.abortSignal })
       throw new APICallError({
