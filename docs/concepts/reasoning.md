@@ -12,7 +12,7 @@ times what the answer alone would.
 AI SDK v7 has one option for every provider, `reasoning`, with levels from `none` through
 `minimal`, `low`, `medium`, `high`, `xhigh` and `max`, plus `provider-default`. The SDK translates
 it into each provider's own setting. `AgentRun.reasoning` in `core/ai/loop/agent-loop.ts` passes it
-through. Nothing sets it yet: choosing it per chat or per saved prompt is in ROADMAP.md, Phase 2.
+through. Nothing sets it yet: choosing it per chat or per saved prompt is in ROADMAP.md, Phase 6.
 
 Which models can reason comes from models.dev, as `capabilities.reasoning` on each model.
 

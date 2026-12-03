@@ -32,4 +32,4 @@ The popup can't ask yet, so for now those tools are refused, and the model is to
 ## What exists today
 
 The interface, the registry, approvals and the loop are built and tested. No tools ship yet. Web
-search and fetching a URL come first (ROADMAP.md, Phase 3), then [MCP](mcp.md) servers.
+search and fetching a URL come first (ROADMAP.md, Phase 9), then [MCP](mcp.md) servers.

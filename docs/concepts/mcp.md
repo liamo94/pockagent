@@ -17,7 +17,7 @@ remotely over HTTP, usually with OAuth sign-in.
 
 ## In pockagent
 
-Not built yet (ROADMAP.md, Phase 3). The plan: an MCP client in `core/ai/` that connects to the
+Not built yet (ROADMAP.md, Phase 9). The plan: an MCP client in `core/ai/` that connects to the
 servers you add in Settings, lists their tools, and registers each one in the `ToolRegistry` as a
 `Tool` whose `execute` forwards the call to the server. The agent loop doesn't need to change,
 because to the loop an MCP tool looks like any other tool.

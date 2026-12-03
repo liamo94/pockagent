@@ -12,5 +12,5 @@ export interface ApprovalRequest {
 /** Resolves to true to run the tool, false to refuse it. */
 export type Approver = (request: ApprovalRequest) => Promise<boolean>
 
-/** Until the popup can ask you (ROADMAP.md, Phase 3), tools that need approval are refused. */
+/** Until the popup can ask you (ROADMAP.md, Phase 9), tools that need approval are refused. */
 export const refuseAll: Approver = async () => false
