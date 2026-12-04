@@ -6,8 +6,18 @@ import {
   CheckIcon,
   ClipboardListIcon,
   ClipboardPasteIcon,
+  CopyIcon,
   CpuIcon,
+  FileCodeIcon,
+  FileTextIcon,
   MessagesSquareIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  ChevronsRightIcon,
+  Trash2Icon,
+  ArchiveRestoreIcon as ReopenIcon,
+  LoaderIcon,
+  MailIcon,
   EyeOffIcon,
   Maximize2Icon,
   MessageSquareIcon,
@@ -29,6 +39,7 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
+import { api } from '@/lib/api'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
@@ -42,6 +53,17 @@ const ICONS: Partial<Record<CommandId, ReactNode>> = {
   'choose-model': <CpuIcon />,
   'new-chat': <SquarePenIcon />,
   'open-chat': <MessagesSquareIcon />,
+  'next-unread-chat': <MailIcon />,
+  'running-chats': <LoaderIcon />,
+  'reopen-deleted-chat': <ReopenIcon />,
+  'copy-last-reply': <CopyIcon />,
+  'copy-last-code-block': <FileCodeIcon />,
+  'copy-chat-markdown': <FileTextIcon />,
+  'regenerate-reply': <RotateCcwIcon />,
+  'continue-reply': <ChevronsRightIcon />,
+  'edit-last-message': <PencilIcon />,
+  'rename-chat': <PencilIcon />,
+  'delete-chat': <Trash2Icon />,
   'toggle-expanded': <Maximize2Icon />,
   'toggle-pinned': <PinIcon />,
   'hide-window': <EyeOffIcon />,
@@ -58,6 +80,8 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
   chat: 'Search chats…',
+  running: 'Search running chats…',
+  rename: 'New name…',
 }
 
 /** How many chats and models the top level shows; "Open chat…" lists every chat. */
@@ -96,6 +120,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const openPalette = useStore((s) => s.openPalette)
   const closePalette = useStore((s) => s.closePalette)
   const chats = useStore((s) => s.chats)
+  const statuses = useStore((s) => s.statuses)
   const openChat = useStore((s) => s.openChat)
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
@@ -106,7 +131,8 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const shortcuts = useStore((s) => s.settings?.windowShortcuts)
   const recent = useStore((s) => s.recentCommands)
   const addRecentCommand = useStore((s) => s.addRecentCommand)
-  const [query, setQuery] = useState('')
+  // Rename starts from the current name, so a small fix is a small edit.
+  const [query, setQuery] = useState(page === 'rename' ? (ctx.chat?.title ?? '') : '')
   const results = useSearch(!page || page === 'chat' ? query : '')
 
   // Recently picked first; the best matches first once you type, recent first among equals.
@@ -121,6 +147,12 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         .filter((c) => !c.archivedAt)
         .map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
   const shownChats = page === 'chat' ? allChats : allChats.slice(0, TOP_LEVEL_CHATS)
+  const runningChats = fuzzySort(
+    chats.filter((c) => isBusy(statuses[c.id])),
+    query,
+    (c) => c.title,
+  )
+  const newName = query.trim()
   // Models from every connected provider, once you've typed enough to narrow them down.
   const connected = providers.filter((p) => p.connected)
   const shownModels =
@@ -211,6 +243,28 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                 )}
               </CommandItem>
             ))}
+          </CommandGroup>
+        )}
+        {page === 'running' && runningChats.length > 0 && (
+          <CommandGroup heading="Running chats">
+            {runningChats.map((c) => (
+              <ChatItem key={c.id} chat={{ ...c, snippet: null }} onSelect={() => close(() => void openChat(c.id))} />
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'rename' && ctx.chat && newName && newName !== ctx.chat.title && (
+          <CommandGroup heading="Rename chat">
+            {/* Read once, so it can't rename whichever chat is open by the time the click lands. */}
+            <CommandItem
+              value="rename"
+              onSelect={() => {
+                const chatId = ctx.chat!.id
+                close(() => void api.chats.rename(chatId, newName))
+              }}
+            >
+              <PencilIcon />
+              <span className="truncate">Rename to “{newName}”</span>
+            </CommandItem>
           </CommandGroup>
         )}
         {(!page || page === 'chat') && shownChats.length > 0 && (

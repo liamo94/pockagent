@@ -28,22 +28,19 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-6. **Chat actions in ⌘K:** Delete, Rename, Regenerate, Edit last message, Continue.
-7. **Copy in ⌘K:** last reply, last code block, whole chat as Markdown.
 8. **App actions in ⌘K:** Appearance, Theme, Add API key, Connect Claude Code, Refresh models,
    Developer (open the data folder, copy diagnostics).
-9. **Getting around in ⌘K:** Next unread chat, Running chats, Reopen deleted chat.
-10. **Chat to Markdown,** one tested function in `core/`, then **Export chat** and **Open in
-    editor** (pick the editor in Settings).
-11. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
+9. **Export chat** and **Open in editor** (pick the editor in Settings), using `chatToMarkdown`
+   (`shared/markdown.ts`).
+10. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
     chats until pins exist (11.1).
-12. **Shortcut cheat sheet** on ⌘/, read from the command list.
-13. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
+11. **Shortcut cheat sheet** on ⌘/, read from the command list.
+12. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
     ⌘⌫ delete), checked against macOS and our menu.
-14. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
+13. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
     regenerates.
-15. **Find in chat** on ⌘F, with Electron's `findInPage`.
-16. **Message actions show on focus,** not only on hover.
+14. **Find in chat** on ⌘F, with Electron's `findInPage`.
+15. **Message actions show on focus,** not only on hover.
 
 ## Phase 3: Tokens, cost and the inspector
 

@@ -159,16 +159,15 @@ pages, and Backspace goes back.
   expensive.
 - **Usage** (Phase 3). Spend and tokens by day and model.
 - **Settings** (shipped).
-- **Delete chat and Rename chat** (Phase 2). Delete is only in the sidebar's menu, and the sidebar
-  only shows when the window is expanded, so the small window can't delete a chat at all. Rename
-  there is a double-click on the title, which is easy to miss.
+- **Delete chat and Rename chat** (shipped). The small window has no sidebar, so this is how it
+  deletes a chat. Rename is a page that starts from the current name.
 - **Refresh models** (Phase 2). `api.providers.refreshModels` exists, but nothing in the UI calls
   it. When a provider releases a model, you wait for the automatic refresh.
-- **Regenerate, Edit last message and Continue** (Phase 2). Buttons today, with no keyboard path.
+- **Regenerate, Edit last message and Continue** (shipped).
 - **Rerun with model…** (Phase 6). Opens the model list and regenerates the last reply on the model
   you pick, without changing the chat's model. The ⌘K side of "Rerun on another model" (Models).
-- **Copy last reply, last code block, or the whole chat** (Phase 2). The last code block is often
-  the thing you came to paste.
+- **Copy last reply, last code block, or the whole chat as Markdown** (shipped). The last code
+  block is often the thing you came to paste.
 - **Find in chat** (Phase 2). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
 - **Thinking: …** (Phase 6). A page that sets this chat's reasoning level.
@@ -176,10 +175,9 @@ pages, and Backspace goes back.
 - **New temporary chat** (Phase 7). See Privacy and security.
 - **Attach…** (Phase 4). The clipboard, a file, a screenshot, Link code, or a page from a link. One
   place for every way to add context.
-- **Next unread chat and Running chats** (Phase 2). `StatusTracker` already knows which chats are
-  unread, streaming or failed. With replies running in the background, this is how you find the one
-  that just finished.
-- **Reopen deleted chat** (Phase 2). The undo toast goes after a few seconds. This brings back
+- **Next unread chat and Running chats** (shipped). With replies running in the background, this
+  is how you find the one that just finished.
+- **Reopen deleted chat** (shipped). The undo toast goes after a few seconds. This brings back
   the last deleted chat afterwards.
 - **Appearance: …** and **Theme: …** (Phase 2). Light, dark or system, and the theme, without
   opening Settings.

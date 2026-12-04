@@ -85,6 +85,14 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
   const editing = edit.draft !== null
 
   const canEdit = editable && !busy
+  // "Edit last message" in ⌘K asks for this.
+  const editRequested = useStore((s) => s.editLastRequested)
+  const setEditRequested = useStore((s) => s.setEditLastRequested)
+  useEffect(() => {
+    if (!editable || !editRequested) return
+    setEditRequested(false)
+    if (canEdit) edit.start()
+  }, [editable, editRequested, canEdit, edit, setEditRequested])
   // Beside the message, not under it, so they take no space until you hover.
   const actions = (text || canEdit) && !editing && (
     <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100">

@@ -1,4 +1,5 @@
 import { canCompact } from './compaction'
+import { lastCodeBlock } from './markdown'
 import type { Chat, Message } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
@@ -13,6 +14,12 @@ export interface CommandContext {
   modelName: string | null
   expanded: boolean
   pinned: boolean
+  /** The newest chat with a reply you haven't seen, apart from this one. */
+  nextUnreadChatId: string | null
+  /** How many chats have a reply or a summary running. */
+  runningChats: number
+  /** The chat you deleted last in this session, while it can still come back. */
+  deletedChat: Chat | null
 }
 
 export interface CommandDefinition {
@@ -37,6 +44,11 @@ export interface CommandDefinition {
 }
 
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
+/** The chat's last message, when it's a finished reply that can be rerun. */
+const rerunnableReply = (ctx: CommandContext): Message | null => {
+  const last = ctx.messages.at(-1)
+  return ctx.chat && !ctx.busy && last?.role === 'assistant' ? last : null
+}
 
 /**
  * Everything you can do, in the order ⌘K and Settings list it. Shortcuts, Settings and ⌘K read
@@ -73,6 +85,21 @@ export const COMMANDS = [
     globalShortcut: 'Control+Alt+N',
   },
   { id: 'open-chat', title: 'Open chat…', runsIn: 'window' },
+  { id: 'next-unread-chat', title: 'Next unread chat', runsIn: 'window', when: (ctx) => !!ctx.nextUnreadChatId },
+  {
+    id: 'running-chats',
+    title: 'Running chats…',
+    label: (ctx) => `Running chats (${ctx.runningChats})…`,
+    runsIn: 'window',
+    when: (ctx) => ctx.runningChats > 0,
+  },
+  {
+    id: 'reopen-deleted-chat',
+    title: 'Reopen deleted chat',
+    label: (ctx) => `Reopen “${ctx.deletedChat?.title}”`,
+    runsIn: 'window',
+    when: (ctx) => !!ctx.deletedChat,
+  },
   {
     id: 'toggle-expanded',
     title: 'Expand or collapse window',
@@ -95,8 +122,45 @@ export const COMMANDS = [
     shortcut: 'Command+Enter',
     when: (ctx) => !!ctx.lastReply,
   },
+  { id: 'copy-last-reply', title: 'Copy last reply', runsIn: 'window', when: (ctx) => !!ctx.lastReply },
+  {
+    id: 'copy-last-code-block',
+    title: 'Copy last code block',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.lastReply && lastCodeBlock(ctx.lastReply) !== null,
+  },
+  {
+    id: 'copy-chat-markdown',
+    title: 'Copy chat as Markdown',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+  },
+  {
+    id: 'regenerate-reply',
+    title: 'Regenerate reply',
+    label: (ctx) => (rerunnableReply(ctx)?.status === 'error' ? 'Retry reply' : 'Regenerate reply'),
+    runsIn: 'window',
+    when: (ctx) => !!rerunnableReply(ctx),
+  },
+  {
+    id: 'continue-reply',
+    title: 'Continue reply',
+    runsIn: 'window',
+    when: (ctx) => {
+      const reply = rerunnableReply(ctx)
+      return reply?.finishReason === 'length' && reply.status !== 'error'
+    },
+  },
+  {
+    id: 'edit-last-message',
+    title: 'Edit last message',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && !ctx.busy && ctx.messages.some((m) => m.role === 'user'),
+  },
+  { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },
+  { id: 'delete-chat', title: 'Delete chat', runsIn: 'window', when: (ctx) => !!ctx.chat },
   {
     id: 'copy-summary',
     title: 'Copy summary of chat',
