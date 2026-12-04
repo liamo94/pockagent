@@ -216,6 +216,14 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
   last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat
   if it was open when you deleted it.
+- **App actions in ⌘K:** "Appearance: …" is a page with System, Light and Dark. Add API key opens
+  Settings with the add-key form showing; the key is typed there, never into ⌘K, so it stays a
+  password field. Connect Claude Code and Refresh models show their progress as a toast.
+  - There's no "Theme: …" yet, since Mangle is the only theme.
+  - Open data folder shows the data folder in Finder. Copy diagnostics copies the app and OS
+    versions, which providers are connected and how many models each has, and the settings that
+    matter for a bug report, with the data folder written with ~ for your home folder. It leaves
+    out keys, accounts, the system prompt and chat content (`core/diagnostics.ts`).
 - **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
   than your latest message to summarise, and not while a reply is running. Copy summary works on
   any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so

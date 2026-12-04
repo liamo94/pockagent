@@ -18,6 +18,8 @@ const base: CommandContext = {
   nextUnreadChatId: null,
   runningChats: 0,
   deletedChat: null,
+  providers: [],
+  appearance: 'system',
 }
 
 const shown = (ctx: CommandContext): string[] =>
@@ -29,7 +31,17 @@ describe('COMMANDS', () => {
   })
 
   it('only offer what applies to a new chat', () => {
-    expect(shown(base)).toEqual(['New chat', 'Open chat…', 'Expand window', 'Pin window', 'Hide window', 'Settings'])
+    expect(shown(base)).toEqual([
+      'New chat',
+      'Open chat…',
+      'Expand window',
+      'Pin window',
+      'Hide window',
+      'Settings',
+      'Appearance: System',
+      'Open data folder',
+      'Copy diagnostics',
+    ])
   })
 
   it('offer chat commands once the chat has messages', () => {
@@ -51,6 +63,9 @@ describe('COMMANDS', () => {
       'Pin window',
       'Hide window',
       'Settings',
+      'Appearance: System',
+      'Open data folder',
+      'Copy diagnostics',
       'Paste last reply into previous app',
       'Copy last reply',
       'Copy chat as Markdown',

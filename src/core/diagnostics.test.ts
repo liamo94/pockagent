@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '@shared/settings'
+import type { ProviderInfo } from '@shared/types'
+import { formatDiagnostics } from './diagnostics'
+
+describe('formatDiagnostics', () => {
+  it('describes the app and its setup without anything private', () => {
+    const text = formatDiagnostics({
+      appVersion: '0.1.0',
+      packaged: false,
+      versions: { electron: '39.0.0', chrome: '142', node: '24' },
+      os: 'macOS 26.2',
+      arch: 'arm64',
+      dataDir: '/Users/sam/Library/Application Support/pockagent',
+      homeDir: '/Users/sam',
+      providers: [
+        { id: 'anthropic', name: 'Anthropic', connected: true, status: 'sk-ant-…1234', models: [{}, {}] },
+        { id: 'openai', name: 'OpenAI', connected: false, status: '', models: [] },
+      ] as unknown as ProviderInfo[],
+      settings: { ...DEFAULT_SETTINGS, systemPrompt: 'I am Sam and I live in Leeds.' },
+      chatCount: 42,
+    })
+
+    expect(text).toContain('pockagent 0.1.0 (development)')
+    expect(text).toContain('Data folder: ~/Library/Application Support/pockagent')
+    expect(text).toContain('  Anthropic: connected, 2 models')
+    expect(text).toContain('  OpenAI: not connected')
+    expect(text).toContain('System prompt: set')
+    expect(text).toContain('Global shortcuts: toggle-window=Control+Alt+Space, new-chat=Control+Alt+N')
+    expect(text).not.toContain('Leeds')
+    expect(text).not.toContain('sk-ant')
+    expect(text).not.toContain('/Users/sam')
+  })
+})

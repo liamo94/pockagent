@@ -1,6 +1,6 @@
 import { canCompact } from './compaction'
 import { lastCodeBlock } from './markdown'
-import type { Chat, Message } from './types'
+import type { Appearance, Chat, Message, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
@@ -20,6 +20,8 @@ export interface CommandContext {
   runningChats: number
   /** The chat you deleted last in this session, while it can still come back. */
   deletedChat: Chat | null
+  providers: ProviderInfo[]
+  appearance: Appearance
 }
 
 export interface CommandDefinition {
@@ -42,6 +44,8 @@ export interface CommandDefinition {
   /** False for commands ⌘K shouldn't list, like opening ⌘K. */
   inPalette?: false
 }
+
+export const APPEARANCE_NAMES: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
 /** The chat's last message, when it's a finished reply that can be rerun. */
@@ -115,6 +119,32 @@ export const COMMANDS = [
   },
   { id: 'hide-window', title: 'Hide window', runsIn: 'main', shortcut: 'Command+W' },
   { id: 'open-settings', title: 'Settings', runsIn: 'window', shortcut: 'Command+,' },
+  {
+    id: 'choose-appearance',
+    title: 'Appearance…',
+    label: (ctx) => `Appearance: ${APPEARANCE_NAMES[ctx.appearance]}`,
+    runsIn: 'window',
+  },
+  {
+    id: 'add-api-key',
+    title: 'Add API key…',
+    runsIn: 'window',
+    when: (ctx) => ctx.providers.some((p) => p.auth === 'api-key' && !p.connected),
+  },
+  {
+    id: 'connect-claude-code',
+    title: 'Connect Claude Code',
+    runsIn: 'window',
+    when: (ctx) => ctx.providers.some((p) => p.id === 'claude-code' && !p.connected),
+  },
+  {
+    id: 'refresh-models',
+    title: 'Refresh models',
+    runsIn: 'window',
+    when: (ctx) => ctx.providers.some((p) => p.connected),
+  },
+  { id: 'open-data-folder', title: 'Open data folder', runsIn: 'main' },
+  { id: 'copy-diagnostics', title: 'Copy diagnostics', runsIn: 'main' },
   {
     id: 'paste-last-reply',
     title: 'Paste last reply into previous app',

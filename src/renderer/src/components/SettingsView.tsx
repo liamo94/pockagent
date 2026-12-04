@@ -87,7 +87,8 @@ export function SettingsView() {
   const providers = useStore((s) => s.providers)
   const defaultModel = useStore((s) => s.defaultModel)
   const setView = useStore((s) => s.setView)
-  const [adding, setAdding] = useState(false)
+  const adding = useStore((s) => s.addingKey)
+  const setAdding = (addingKey: boolean): void => useStore.setState({ addingKey })
   if (!settings) return null
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
