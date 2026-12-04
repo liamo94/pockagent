@@ -21,7 +21,7 @@ import { api } from './api'
 export type View = 'chat' | 'settings'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
-export type PalettePage = 'provider' | 'model'
+export type PalettePage = 'provider' | 'model' | 'chat'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {

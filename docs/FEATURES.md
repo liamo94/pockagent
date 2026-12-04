@@ -137,11 +137,11 @@ language label and a copy button.
 
 ⌘K can already search chats, switch provider and model, open Settings, expand or pin the window,
 paste the last reply and stop a reply. It lists the commands in `shared/commands.ts`, so a new
-command shows up there by being added to that list. Lists like "Open chat…" can be pages, the way
-"Model: …" is now, and Backspace goes back.
+command shows up there by being added to that list. Lists like "Open chat…" and "Model: …" are
+pages, and Backspace goes back.
 
-- **Open chat…** (Phase 2). A page that lists your chats, newest first, and filters as you type.
-  Today chats are mixed in with the commands.
+- **Open chat…** (shipped). A page that lists your chats, newest first, and searches them as you
+  type.
 - **Export chat** (Phase 2). As Markdown, or later JSON.
 - **Open chat in an editor** (Phase 2). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
@@ -192,8 +192,8 @@ How the palette itself works:
 
 - **Fuzzy matching.** "nwc" and "chat new" both find "New chat" (`shared/fuzzy.ts`).
 - **Recently used first.** The commands you last picked in ⌘K sit at the top before you type.
-- **Search models and chats from the top level** (Phase 2). Typing "sonnet" lists Sonnet models
-  directly, without opening "Model: …" first.
+- **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,
+  without opening "Model: …" first.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
   running and Compact in a short chat. Keep doing that as the list grows: no Continue unless the
   reply was cut off.

@@ -26,7 +26,7 @@ describe('COMMANDS', () => {
   })
 
   it('only offer what applies to a new chat', () => {
-    expect(shown(base)).toEqual(['New chat', 'Expand window', 'Pin window', 'Hide window', 'Settings'])
+    expect(shown(base)).toEqual(['New chat', 'Open chat…', 'Expand window', 'Pin window', 'Hide window', 'Settings'])
   })
 
   it('offer chat commands once the chat has messages', () => {
@@ -43,6 +43,7 @@ describe('COMMANDS', () => {
       'Provider: Anthropic',
       'Model: Claude Opus 5.5',
       'New chat',
+      'Open chat…',
       'Collapse window',
       'Pin window',
       'Hide window',
