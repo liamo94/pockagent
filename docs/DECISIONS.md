@@ -35,6 +35,9 @@ something, and paste the answer back where you were.
   - Switching provider picks the model you last used with it, then your default, then its best model. It
     never switches you onto a Very expensive (Pro-tier) model; you have to pick those yourself.
   - ⌘K has "Provider: …" and "Model: …" entries that open searchable lists. Backspace goes back.
+  - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to
+    five, named with their provider when more than one is connected. Picking one switches the
+    chat's provider and model together.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
   _(Default I chose; not discussed.)_ They're fetched at launch, and again when you open the window
   if they're more than 6 hours old, since the app can stay running for weeks. The same refresh
@@ -196,6 +199,10 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   - Only picks in ⌘K count as recent, not shortcuts. A command you run by shortcut doesn't need
     to be near the top of ⌘K.
   - The last 10 are kept in `state.json`.
+- **⌘K shows five chats; "Open chat…" shows them all.** Before you type, the top level lists the
+  five most recent chats under the commands; as you type, the five best full-text matches. "Open
+  chat…" is a page with only chats: every chat that isn't archived, newest first, and every match
+  once you type.
 - **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
   than your latest message to summarise, and not while a reply is running. Copy summary works on
   any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so

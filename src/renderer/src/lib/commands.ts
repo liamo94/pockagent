@@ -40,6 +40,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-provider': () => useStore.getState().openPalette('provider'),
   'choose-model': () => useStore.getState().openPalette('model'),
   'new-chat': () => void useStore.getState().openChat(null),
+  'open-chat': () => useStore.getState().openPalette('chat'),
   'open-settings': () => useStore.setState({ view: 'settings', palette: null }),
   'paste-last-reply': (ctx) => void api.window.pasteBack(ctx.lastReply!),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),

@@ -7,6 +7,7 @@ import {
   ClipboardListIcon,
   ClipboardPasteIcon,
   CpuIcon,
+  MessagesSquareIcon,
   EyeOffIcon,
   Maximize2Icon,
   MessageSquareIcon,
@@ -31,7 +32,7 @@ import { useSearch } from '@/hooks/useSearch'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
-import { useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
+import { useChatStatus, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
 import { StatusDot } from './StatusDot'
@@ -40,6 +41,7 @@ const ICONS: Partial<Record<CommandId, ReactNode>> = {
   'choose-provider': <Building2Icon />,
   'choose-model': <CpuIcon />,
   'new-chat': <SquarePenIcon />,
+  'open-chat': <MessagesSquareIcon />,
   'toggle-expanded': <Maximize2Icon />,
   'toggle-pinned': <PinIcon />,
   'hide-window': <EyeOffIcon />,
@@ -55,9 +57,21 @@ const ICONS: Partial<Record<CommandId, ReactNode>> = {
 const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
+  chat: 'Search chats…',
 }
 
-/** ⌘K: jump to any chat (searching titles and messages) or run a command. */
+/** How many chats and models the top level shows; "Open chat…" lists every chat. */
+const TOP_LEVEL_CHATS = 5
+const TOP_LEVEL_MODELS = 5
+
+interface ChatRow {
+  id: string
+  title: string
+  snippet: string | null
+  lastActiveAt: number
+}
+
+/** ⌘K: run a command, switch model, or jump to any chat (searching titles and messages). */
 export function CommandPalette() {
   const palette = useStore((s) => s.palette)
   const closePalette = useStore((s) => s.closePalette)
@@ -77,12 +91,11 @@ export function CommandPalette() {
   )
 }
 
-/** What ⌘K shows: the commands and chats, or one of its lists. */
+/** What ⌘K shows: commands, models and chats, or one of its lists. */
 function PaletteBody({ page }: { page: PalettePage | null }) {
   const openPalette = useStore((s) => s.openPalette)
   const closePalette = useStore((s) => s.closePalette)
   const chats = useStore((s) => s.chats)
-  const statuses = useStore((s) => s.statuses)
   const openChat = useStore((s) => s.openChat)
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
@@ -94,7 +107,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const recent = useStore((s) => s.recentCommands)
   const addRecentCommand = useStore((s) => s.addRecentCommand)
   const [query, setQuery] = useState('')
-  const results = useSearch(page ? '' : query)
+  const results = useSearch(!page || page === 'chat' ? query : '')
 
   // Recently picked first; the best matches first once you type, recent first among equals.
   const recentRank = (id: string): number => (recent.includes(id) ? recent.indexOf(id) : recent.length)
@@ -102,22 +115,28 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     .map((c) => ({ id: c.id, title: commandLabel(c, ctx), shortcut: shortcuts?.[c.id] }))
     .sort((a, b) => recentRank(a.id) - recentRank(b.id))
   const shownCommands = fuzzySort(commands, query, (c) => c.title)
-  const shownChats = results
+  const allChats: ChatRow[] = results
     ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
     : chats
         .filter((c) => !c.archivedAt)
-        .slice(0, 12)
         .map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
+  const shownChats = page === 'chat' ? allChats : allChats.slice(0, TOP_LEVEL_CHATS)
+  // Models from every connected provider, once you've typed enough to narrow them down.
+  const connected = providers.filter((p) => p.connected)
+  const shownModels =
+    query.trim().length < 2
+      ? []
+      : fuzzySort(
+          connected.flatMap((p) => p.models.map((model) => ({ model, provider: p }))),
+          query,
+          ({ model }) => `${model.name} ${model.modelId}`,
+        ).slice(0, TOP_LEVEL_MODELS)
 
   const close = (then: () => void): void => {
     closePalette()
     then()
   }
-  const pageProviders = fuzzySort(
-    providers.filter((p) => p.connected),
-    query,
-    (p) => p.name,
-  )
+  const pageProviders = fuzzySort(connected, query, (p) => p.name)
   const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
 
   return (
@@ -126,7 +145,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         autoFocus
         value={query}
         onValueChange={setQuery}
-        placeholder={page ? PAGE_PLACEHOLDER[page] : 'Search chats or type a command…'}
+        placeholder={page ? PAGE_PLACEHOLDER[page] : 'Type a command, model or chat…'}
         onKeyDown={(e) => {
           // Backspace on an empty search goes back from a list to the commands.
           if (page && e.key === 'Backspace' && !query) openPalette(null)
@@ -177,28 +196,52 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             ))}
           </CommandGroup>
         )}
-        {!page && shownChats.length > 0 && (
-          <CommandGroup heading={results ? 'Matching chats' : 'Recent chats'}>
-            {shownChats.map((c) => (
-              <CommandItem key={c.id} value={`chat:${c.id}`} onSelect={() => close(() => void openChat(c.id))}>
-                <MessageSquareIcon />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate">{c.title}</div>
-                  {c.snippet && (
-                    <div className="truncate text-xs text-muted-foreground">
-                      <Highlight snippet={c.snippet} />
-                    </div>
-                  )}
-                </div>
-                <StatusDot status={statuses[c.id]} />
-                <span className="text-xs text-muted-foreground">
-                  {isBusy(statuses[c.id]) ? STATUS_LABELS[statuses[c.id]!.type] : timeAgo(c.lastActiveAt)}
-                </span>
+        {!page && shownModels.length > 0 && (
+          <CommandGroup heading="Models">
+            {shownModels.map(({ model, provider }) => (
+              <CommandItem
+                key={`${provider.id}:${model.modelId}`}
+                value={`model:${provider.id}:${model.modelId}`}
+                onSelect={() => close(() => void setModel(model))}
+              >
+                <CpuIcon />
+                <ModelRow model={model} selected={sameModel(model, currentModel)} />
+                {connected.length > 1 && (
+                  <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>
+                )}
               </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {(!page || page === 'chat') && shownChats.length > 0 && (
+          <CommandGroup heading={results ? 'Matching chats' : page ? 'Chats' : 'Recent chats'}>
+            {shownChats.map((c) => (
+              <ChatItem key={c.id} chat={c} onSelect={() => close(() => void openChat(c.id))} />
             ))}
           </CommandGroup>
         )}
       </CommandList>
     </>
+  )
+}
+
+function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
+  const status = useChatStatus(chat.id)
+  return (
+    <CommandItem value={`chat:${chat.id}`} onSelect={onSelect}>
+      <MessageSquareIcon />
+      <div className="min-w-0 flex-1">
+        <div className="truncate">{chat.title}</div>
+        {chat.snippet && (
+          <div className="truncate text-xs text-muted-foreground">
+            <Highlight snippet={chat.snippet} />
+          </div>
+        )}
+      </div>
+      <StatusDot status={status ?? undefined} />
+      <span className="text-xs text-muted-foreground">
+        {isBusy(status) ? STATUS_LABELS[status.type] : timeAgo(chat.lastActiveAt)}
+      </span>
+    </CommandItem>
   )
 }

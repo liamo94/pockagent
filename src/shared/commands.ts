@@ -72,6 +72,7 @@ export const COMMANDS = [
     shortcut: 'Command+N',
     globalShortcut: 'Control+Alt+N',
   },
+  { id: 'open-chat', title: 'Open chat…', runsIn: 'window' },
   {
     id: 'toggle-expanded',
     title: 'Expand or collapse window',
