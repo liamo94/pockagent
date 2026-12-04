@@ -10,7 +10,9 @@ system prompts and personas are on the roadmap (Phase 6).
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.
 `title.md` goes to a small, cheap model with the first exchange, to name the chat. `summary.md`
-goes to one with a transcript of the chat, to sum it up (see [context](context.md#summarising)).
+goes to one with a transcript of the chat, to sum it up (see [context](context.md#summarising)),
+and `compacted.md` introduces that summary when it stands in for the start of a chat (see
+[compaction](compaction.md)).
 `continue.md` follows a cut-off reply when you press Continue (see
 [streaming](streaming.md#continuing-a-cut-off-reply)).
 

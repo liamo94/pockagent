@@ -1,5 +1,6 @@
 import { generateText, type ModelMessage, type ToolResultPart } from 'ai'
-import type { ModelInfo, ModelRef } from '@shared/types'
+import type { ModelInfo, ModelRef, TokenUsage } from '@shared/types'
+import { addUsage } from '../loop/agent-loop'
 import { pickSmallModel } from '../models/model-lists'
 import type { ProviderRegistry } from '../models/registry'
 import { PROMPTS } from '../prompts'
@@ -17,6 +18,13 @@ const SUMMARY_TOKENS = 2000
 
 /** The estimate is rough, so the transcript only fills this share of the model's room. */
 const SAFE_SHARE = 0.9
+
+export interface Summary {
+  text: string
+  /** The model that wrote it. */
+  model: ModelRef
+  usage: TokenUsage
+}
 
 const LABELS: Record<ModelMessage['role'], string | null> = {
   system: null,
@@ -37,11 +45,11 @@ export class Summariser {
     messages: ModelMessage[]
     previous?: string
     signal?: AbortSignal
-  }): Promise<string> {
+  }): Promise<Summary> {
     const full = transcript(input.messages, input.previous)
     const { model, room } = pickSummaryModel(await this.providers.models(), input.chatModel, tokensIn(full))
     const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(PROMPTS.summary)) * CHARS_PER_TOKEN
-    const { text } = await generateText({
+    const { text, usage } = await generateText({
       model: await this.providers.languageModel(model),
       instructions: PROMPTS.summary,
       prompt: transcript(input.messages, input.previous, maxChars),
@@ -50,7 +58,7 @@ export class Summariser {
     })
     const summary = text.trim()
     if (!summary) throw new Error('The summary came back empty.')
-    return summary
+    return { text: summary, model, usage: addUsage({ inputTokens: 0, outputTokens: 0 }, usage) }
   }
 }
 

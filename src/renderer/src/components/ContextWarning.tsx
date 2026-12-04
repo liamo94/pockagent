@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TriangleAlertIcon, XIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import type { ContextSize } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
@@ -9,22 +10,24 @@ import { cn } from '@/lib/utils'
 
 /**
  * A bar above the composer when the chat is nearly too long for its model (from 80%), or already
- * is. Measured again whenever a reply finishes or the model changes. See
- * docs/concepts/tokens-and-cost.md.
+ * is. Measured again whenever messages are added, a reply finishes or the model changes. See
+ * docs/concepts/tokens-and-cost.md and docs/concepts/compaction.md.
  */
 export function ContextWarning() {
   const chat = useCurrentChat()
   const messages = useCurrentMessages()
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const dismissed = useStore((s) => (chat ? s.dismissedWarnings[chat.id] : undefined))
+  const busy = useStore((s) => (chat ? s.statuses[chat.id] === 'streaming' : false))
   const [measured, setMeasured] = useState<{ chatId: string; size: ContextSize | null } | null>(null)
 
   const chatId = chat?.id
   const last = messages.at(-1)
   const settled = last?.status !== 'streaming'
   const model = chat ? `${chat.model.providerId}/${chat.model.modelId}` : null
+  // Not only once a reply has settled: a summary can land while one is starting.
   useEffect(() => {
-    if (!chatId || !settled) return
+    if (!chatId) return
     let current = true
     void api.messages.contextSize(chatId).then((size) => {
       if (current) setMeasured({ chatId, size })
@@ -42,6 +45,13 @@ export function ContextWarning() {
   const name = modelName(models, chat.model)
   const over = size.level === 'over'
   const state = useStore.getState()
+  // Compacting summarises what's before your latest message, back to the last summary.
+  const lastUser = messages.findLastIndex((m) => m.role === 'user')
+  const lastSummary = messages.findLastIndex((m) => m.role === 'summary')
+  const canCompact = lastUser > lastSummary + 1
+  const compact = (): void => {
+    api.messages.compact(chat.id).catch((error: Error) => toast.error(error.message))
+  }
 
   return (
     <div
@@ -58,9 +68,16 @@ export function ContextWarning() {
         title={`About ${size.tokens.toLocaleString()} of the ${size.limit.toLocaleString()} tokens ${name} can read (an estimate)`}
       >
         {over
-          ? `This chat is too long for ${name} to read. Start a new chat, or switch to a model that reads more.`
-          : `This chat is ${Math.round((size.tokens / size.limit) * 100)}% full for ${name}. Soon it won’t fit.`}
+          ? canCompact
+            ? `This chat is too long for ${name}. Its older messages will be summarised when you send.`
+            : `This chat is too long for ${name} to read. Start a new chat, or switch to a model that reads more.`
+          : `This chat is ${Math.round((size.tokens / size.limit) * 100)}% full for ${name}. ${canCompact ? 'Older messages will be summarised soon.' : 'Soon it won’t fit.'}`}
       </span>
+      {canCompact && (
+        <Button size="sm" variant="outline" className="h-6" disabled={busy} onClick={compact}>
+          Compact
+        </Button>
+      )}
       <Button size="sm" variant="outline" className="h-6" onClick={() => void state.openChat(null)}>
         New chat
       </Button>

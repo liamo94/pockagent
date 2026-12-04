@@ -56,6 +56,8 @@ interface State {
   dismissedWarnings: Record<string, ContextSize['level']>
   /** Replies waiting to retry, by message id. Cleared when words arrive or the reply ends. */
   retries: Record<string, RetryNote>
+  /** Chats whose older messages are being summarised right now. */
+  compacting: Record<string, true>
   view: View
   paletteOpen: boolean
   palettePage: PalettePage | null
@@ -134,6 +136,14 @@ export const useStore = create<State & Actions>()((set, get) => {
       case 'messages-changed':
         if (get().messages[event.chatId]) void loadMessages(event.chatId)
         break
+      case 'compacting':
+        set((s) => {
+          const compacting = { ...s.compacting }
+          if (event.active) compacting[event.chatId] = true
+          else delete compacting[event.chatId]
+          return { compacting }
+        })
+        break
       case 'chats-changed':
         void loadChats()
         break
@@ -181,6 +191,7 @@ export const useStore = create<State & Actions>()((set, get) => {
     draftModel: null,
     messages: {},
     retries: {},
+    compacting: {},
     dismissedWarnings: {},
     view: 'chat',
     paletteOpen: false,

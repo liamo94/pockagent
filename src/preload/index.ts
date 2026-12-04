@@ -9,7 +9,11 @@ const api: Record<string, unknown> = Object.fromEntries(
     Object.fromEntries(
       methods.map((method) => [
         method,
-        (...args: unknown[]) => ipcRenderer.invoke(IPC.invoke, `${group}.${method}`, args),
+        (...args: unknown[]) =>
+          ipcRenderer.invoke(IPC.invoke, `${group}.${method}`, args).catch((error: Error) => {
+            // Electron adds "Error invoking remote method '…': Error: " to errors from main.
+            throw new Error(error.message.replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, ''))
+          }),
       ]),
     ),
   ]),

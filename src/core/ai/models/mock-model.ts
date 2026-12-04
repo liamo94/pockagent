@@ -144,16 +144,22 @@ const textOf = (message: LanguageModelV4Prompt[number] | undefined): string =>
 
 const firstWord = (text: string): string => text.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
 
-function defaultReply(message: string): Scenario {
+function defaultReply(message: string, system: string): Scenario {
   const quoted = message.trim().split('\n')[0]?.slice(0, 80)
   const list = Object.entries(SCENARIOS).map(([name, s]) => `- **${name}**: ${s.about}`)
   return {
     about: '',
     text: [
       quoted ? `This is the mock model. You said: “${quoted}”` : 'This is the mock model.',
+      // So you can see compaction working: what the model was sent in place of the older messages.
+      system.includes(PROMPTS.compacted)
+        ? `The start of this chat reached me as a summary: “${system.split('<summary>\n')[1]?.split('\n</summary>')[0]}”`
+        : '',
       'Start a message with one of these words to try something:',
       list.join('\n'),
-    ].join('\n\n'),
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
   }
 }
 
@@ -195,7 +201,7 @@ export function pickScenario(prompt: LanguageModelV4Prompt): Scenario {
     const word = firstWord(message.replace(/^User:\s*/, ''))
     return { about: '', pace: 0, text: SCENARIOS[word] ? `Mock: ${word}` : 'Mock chat' }
   }
-  return SCENARIOS[firstWord(message)] ?? defaultReply(message)
+  return SCENARIOS[firstWord(message)] ?? defaultReply(message, system)
 }
 
 /** About four characters a token, which is close enough for a fake. */

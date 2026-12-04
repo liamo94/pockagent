@@ -20,8 +20,8 @@ why the model picker labels models by output price (`shared/pricing.ts`).
 A model can only handle so many tokens in one request: its **context window**. The window holds
 everything: the system prompt, the whole chat, attachments, and the reply being written. A long
 chat with big attachments can outgrow it, and the provider will refuse the request ("prompt is too
-long"). pockagent doesn't trim long chats yet. Agents like Claude Code handle this by summarising
-older turns ("compaction").
+long"). Before that happens, pockagent replaces the older messages with a summary: see
+[compaction](compaction.md).
 
 Each model's limits come from models.dev and are stored as `ModelInfo.limits`:
 
@@ -63,9 +63,9 @@ worth free: the AI SDK asks Anthropic for that much (`max_tokens`) by default, a
 a request whose input plus `max_tokens` won't fit. So a 200K model with 64K replies has room for
 136K of chat.
 
-From 80% of that room, a bar above the composer says how full the chat is and offers a new chat.
-Past 100% the next request would fail, so it says so. `ChatService.contextSize` does the measuring;
-the bar asks again each time a reply finishes or the model changes.
+From 80% of that room, a bar above the composer says how full the chat is and offers Compact and a
+new chat. From 90%, the next request compacts the chat first. `ChatService.contextSize` does the
+measuring; the bar asks again whenever messages are added, a reply finishes or the model changes.
 
 ## Caching
 

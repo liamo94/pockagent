@@ -177,6 +177,10 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   deletedAt: row.deleted_at,
 })
 
+/** What search finds a message by. Summaries repeat what was said, so they'd only add duplicate hits. */
+const searchText = (role: Message['role'], parts: MessagePart[]): string =>
+  role === 'summary' ? '' : messageText({ parts })
+
 /** Turns what you typed into an FTS5 prefix query: `foo ba` → `"foo"* "ba"*`. */
 export function toFtsQuery(input: string): string | null {
   const words = input.match(/[\p{L}\p{N}_]+/gu)
@@ -316,28 +320,48 @@ export class SqliteChatStore implements ChatStore {
     const now = this.now()
     const id = randomUUID()
     this.db.transaction(() => {
-      const { next } = this.db
-        .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM messages WHERE chat_id = ?')
-        .get(input.chatId) as { next: number }
-      const parent = this.db
-        .prepare('SELECT id FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position DESC LIMIT 1')
-        .get(input.chatId) as { id: string } | undefined
+      let position: number
+      let parentId: string | null
+      if (input.before) {
+        // Make room: everything from `before` on moves down one, and `before` now follows this one.
+        const before = this.db
+          .prepare('SELECT position, parent_id FROM messages WHERE id = ? AND chat_id = ?')
+          .get(input.before, input.chatId) as { position: number; parent_id: string | null } | undefined
+        if (!before) throw new Error(`No message ${input.before}`)
+        this.db
+          .prepare('UPDATE messages SET position = position + 1 WHERE chat_id = ? AND position >= ?')
+          .run(input.chatId, before.position)
+        this.db.prepare('UPDATE messages SET parent_id = ? WHERE id = ?').run(id, input.before)
+        position = before.position
+        parentId = before.parent_id
+      } else {
+        position = (
+          this.db
+            .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM messages WHERE chat_id = ?')
+            .get(input.chatId) as { next: number }
+        ).next
+        const parent = this.db
+          .prepare('SELECT id FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position DESC LIMIT 1')
+          .get(input.chatId) as { id: string } | undefined
+        parentId = parent?.id ?? null
+      }
       this.db
         .prepare(
-          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, usage, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
           input.chatId,
-          parent?.id ?? null,
-          next,
+          parentId,
+          position,
           input.role,
           JSON.stringify(input.parts),
-          messageText(input),
+          searchText(input.role, input.parts),
           input.model?.providerId ?? null,
           input.model?.modelId ?? null,
           input.status ?? 'complete',
+          input.usage ? JSON.stringify(input.usage) : null,
           now,
           now,
         )
@@ -374,7 +398,7 @@ export class SqliteChatStore implements ChatStore {
       )
       .run(
         JSON.stringify(parts),
-        messageText({ parts }),
+        searchText(current.role, parts),
         patch.status ?? current.status,
         patch.error === undefined ? current.error : patch.error,
         errorAction ? JSON.stringify(errorAction) : null,

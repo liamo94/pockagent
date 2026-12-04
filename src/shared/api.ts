@@ -44,6 +44,8 @@ export interface PockagentApi {
     contextSize(chatId: string): Promise<ContextSize | null>
     /** A short summary of the chat so far, written by a small model. */
     summarise(chatId: string): Promise<string>
+    /** Summarises the older messages now; the model is sent the summary in their place from then on. */
+    compact(chatId: string): Promise<void>
   }
   providers: {
     list(): Promise<ProviderInfo[]>
@@ -87,7 +89,7 @@ export type ApiGroups = Omit<PockagentApi, 'onEvent'>
 /** Every method name, so the preload script can build the bridge without a hand-kept copy. */
 export const API_METHODS = {
   chats: ['list', 'create', 'rename', 'setModel', 'delete', 'restore', 'archive', 'unarchive', 'search', 'viewing'],
-  messages: ['list', 'send', 'stop', 'regenerate', 'editLast', 'continueReply', 'contextSize', 'summarise'],
+  messages: ['list', 'send', 'stop', 'regenerate', 'editLast', 'continueReply', 'contextSize', 'summarise', 'compact'],
   providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
   settings: ['get', 'update'],
   clipboard: ['take', 'dismiss'],

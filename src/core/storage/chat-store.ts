@@ -20,6 +20,9 @@ export interface NewMessage {
   model?: ModelRef | null
   status?: MessageStatus
   attachments?: AttachmentInput[]
+  usage?: TokenUsage | null
+  /** Put it just before this message instead of at the end. */
+  before?: string
 }
 
 export interface MessagePatch {

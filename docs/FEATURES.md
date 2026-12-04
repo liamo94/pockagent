@@ -16,12 +16,6 @@ _Idea_ line says what it is.
 
 ## Context and cost
 
-- **Handle the context window** (Phase 1). A long chat eventually fails with "prompt too long", and
-  the only way out is a new chat. Before a request would overflow, drop the oldest turns or
-  summarise them. A bar already warns when a chat is getting close, except for Claude Code's
-  models, which have no known limit: they're aliases like `opus` that models.dev doesn't list.
-  _Idea: compaction replaces old turns with a short summary, so the chat fits in the context window
-  and the model keeps the gist._
 - **Prompt caching** (Phase 3). We set no Anthropic cache breakpoints, so every turn pays full price
   to resend the whole history. Mark the end of the system prompt and the latest message as
   cacheable. `TokenUsage.cachedInputTokens` is already saved, so the saving can be measured before
@@ -160,7 +154,7 @@ in Settings. Lists like "Open chat…" can be pages, the way "Model: …" is now
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too.
 - **Compact** (Phase 1). Summarise the older turns now, rather than waiting for the chat to hit the
-  limit. Needs compaction (see Context and cost).
+  limit. The bar above the composer already has it; ⌘K doesn't.
   _Idea: compaction trades the exact wording of old turns for room in the context window._
 - **Link folder** (Phase 8). Point the chat at a folder, so `@` paths, Link code and `!` commands
   start there, and agents work there later.
