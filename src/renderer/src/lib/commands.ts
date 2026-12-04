@@ -1,13 +1,7 @@
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { isBusy } from '@shared/chat-status'
-import {
-  commandApplies,
-  findCommand,
-  type CommandContext,
-  type CommandId,
-  type WindowCommandId,
-} from '@shared/commands'
+import { commandApplies, findCommand, type CommandContext, type WindowCommandId } from '@shared/commands'
 import { messageText } from '@shared/message-parts'
 import { api } from './api'
 import { modelName } from './format'
@@ -64,15 +58,17 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
 }
 
 /**
- * Runs a command if it applies right now: a 'window' one here, a 'main' one in main. The `!`s in
- * HANDLERS are safe because each command's `when` checks what its handler needs.
+ * Runs a command if it applies right now: a 'window' one here, a 'main' one in main. Returns
+ * whether it ran. The `!`s in HANDLERS are safe because each command's `when` checks what its
+ * handler needs.
  */
-export function runCommand(id: CommandId): void {
-  const command = findCommand(id)!
+export function runCommand(id: string): boolean {
+  const command = findCommand(id)
   const ctx = commandContext(useStore.getState())
-  if (!commandApplies(command, ctx)) return
-  if (command.runsIn === 'window') HANDLERS[id as WindowCommandId](ctx)
-  else void api.commands.run(id)
+  if (!command || !commandApplies(command, ctx)) return false
+  if (command.runsIn === 'window') HANDLERS[command.id as WindowCommandId](ctx)
+  else void api.commands.run(command.id)
+  return true
 }
 
 /** Runs the commands main sends, e.g. from a global shortcut. Call before the store's init. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMMANDS, commandApplies, commandTitle, type CommandContext } from './commands'
+import { COMMANDS, commandApplies, commandLabel, type CommandContext } from './commands'
 import type { Chat, Message } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
@@ -18,7 +18,7 @@ const base: CommandContext = {
 }
 
 const shown = (ctx: CommandContext): string[] =>
-  COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx)).map((c) => commandTitle(c, ctx))
+  COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx)).map((c) => commandLabel(c, ctx))
 
 describe('COMMANDS', () => {
   it('have unique IDs', () => {

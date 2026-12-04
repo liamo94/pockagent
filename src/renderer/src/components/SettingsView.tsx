@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { GLOBAL_COMMANDS } from '@shared/commands'
+import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
+import { shortcutClash } from '@shared/shortcuts'
 import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -90,6 +91,11 @@ export function SettingsView() {
   if (!settings) return null
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
+  const setShortcut = (kind: 'shortcuts' | 'windowShortcuts', commandId: string, keys: string): void => {
+    const taken = shortcutClash(keys, commandId, settings)
+    if (taken) toast.error(`${formatShortcut(keys)} is already the shortcut for ${taken}.`)
+    else update({ [kind]: { ...settings[kind], [commandId]: keys } })
+  }
   const withKeys = providers.filter((p) => p.connected)
   const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !p.connected)
   const cliToConnect = providers.filter((p): p is CliProviderInfo => p.auth === 'cli' && !p.connected)
@@ -171,18 +177,23 @@ export function SettingsView() {
           />
         </Section>
 
-        <Section title="Shortcuts">
+        <Section title="Shortcuts anywhere">
           {GLOBAL_COMMANDS.map((command) => (
             <Row key={command.id} label={command.title}>
               <ShortcutRecorder
                 value={settings.shortcuts[command.id] ?? ''}
-                onChange={(keys) => {
-                  const taken = GLOBAL_COMMANDS.find(
-                    (c) => c.id !== command.id && keys && settings.shortcuts[c.id] === keys,
-                  )
-                  if (taken) toast.error(`${formatShortcut(keys)} is already the shortcut for “${taken.title}”.`)
-                  else update({ shortcuts: { ...settings.shortcuts, [command.id]: keys } })
-                }}
+                onChange={(keys) => setShortcut('shortcuts', command.id, keys)}
+              />
+            </Row>
+          ))}
+        </Section>
+
+        <Section title="Shortcuts in pockagent">
+          {COMMANDS.map((command) => (
+            <Row key={command.id} label={command.title}>
+              <ShortcutRecorder
+                value={settings.windowShortcuts[command.id] ?? ''}
+                onChange={(keys) => setShortcut('windowShortcuts', command.id, keys)}
               />
             </Row>
           ))}

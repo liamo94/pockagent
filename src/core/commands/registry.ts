@@ -5,7 +5,7 @@ type Handler = () => void | Promise<void>
 /**
  * Runs commands by ID in the main process. The commands themselves are listed in
  * shared/commands.ts; this holds main's handler for each 'main' one, and hands 'window' ones to
- * the UI. Global shortcuts are saved in Settings by command ID, so a command with `global: true`
+ * the UI. Global shortcuts are saved in Settings by command ID, so a command with a `globalShortcut`
  * gets a rebindable system-wide shortcut.
  */
 export class CommandRegistry {

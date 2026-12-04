@@ -17,13 +17,19 @@ export interface CommandContext {
 
 export interface CommandDefinition {
   id: string
-  title: string | ((ctx: CommandContext) => string)
+  /** Its name in Settings and the shortcut list. */
+  title: string
+  /** What ⌘K calls it right now, when that changes, e.g. "Collapse window" once it's expanded. */
+  label?: (ctx: CommandContext) => string
   /** 'main' runs in the main process; 'window' runs in the UI, which main asks to when it starts one. */
   runsIn: 'main' | 'window'
-  /** Can have a system-wide shortcut, set in Settings (defaults in DEFAULT_SHORTCUTS). */
-  global?: boolean
-  /** The shortcut inside the window, as an Electron accelerator. */
+  /**
+   * The default shortcut inside the window, as an accelerator (shared/shortcuts.ts). Every command
+   * can be given one in Settings; this is only the default.
+   */
   shortcut?: string
+  /** Can have a system-wide shortcut, with this default ('' for none). */
+  globalShortcut?: string
   /** Whether it applies right now. ⌘K hides it and its shortcut does nothing when it doesn't. */
   when?: (ctx: CommandContext) => boolean
   /** False for commands ⌘K shouldn't list, like opening ⌘K. */
@@ -33,32 +39,52 @@ export interface CommandDefinition {
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
 
 /**
- * Everything you can do, in the order ⌘K lists it. Global shortcuts, Settings and ⌘K read this
- * list; main runs the 'main' commands (core/commands) and the UI the 'window' ones.
+ * Everything you can do, in the order ⌘K and Settings list it. Shortcuts, Settings and ⌘K read
+ * this list; main runs the 'main' commands (core/commands) and the UI the 'window' ones.
  */
 export const COMMANDS = [
-  { id: 'toggle-window', title: 'Show or hide pockagent', runsIn: 'main', global: true, inPalette: false },
+  {
+    id: 'toggle-window',
+    title: 'Show or hide pockagent',
+    runsIn: 'main',
+    globalShortcut: 'Control+Alt+Space',
+    inPalette: false,
+  },
   { id: 'open-palette', title: 'Command palette', runsIn: 'window', shortcut: 'Command+K', inPalette: false },
   {
     id: 'choose-provider',
-    title: (ctx) => `Provider: ${ctx.providerName}`,
+    title: 'Choose provider',
+    label: (ctx) => `Provider: ${ctx.providerName}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
   },
   {
     id: 'choose-model',
-    title: (ctx) => `Model: ${ctx.modelName}`,
+    title: 'Choose model',
+    label: (ctx) => `Model: ${ctx.modelName}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
   },
-  { id: 'new-chat', title: 'New chat', runsIn: 'window', global: true, shortcut: 'Command+N' },
+  {
+    id: 'new-chat',
+    title: 'New chat',
+    runsIn: 'window',
+    shortcut: 'Command+N',
+    globalShortcut: 'Control+Alt+N',
+  },
   {
     id: 'toggle-expanded',
-    title: (ctx) => (ctx.expanded ? 'Collapse window' : 'Expand window'),
+    title: 'Expand or collapse window',
+    label: (ctx) => (ctx.expanded ? 'Collapse window' : 'Expand window'),
     runsIn: 'main',
-    shortcut: 'Command+Shift+E',
+    shortcut: 'Shift+Command+E',
   },
-  { id: 'toggle-pinned', title: (ctx) => (ctx.pinned ? 'Unpin window' : 'Pin window'), runsIn: 'main' },
+  {
+    id: 'toggle-pinned',
+    title: 'Pin or unpin window',
+    label: (ctx) => (ctx.pinned ? 'Unpin window' : 'Pin window'),
+    runsIn: 'main',
+  },
   { id: 'hide-window', title: 'Hide window', runsIn: 'main', shortcut: 'Command+W' },
   { id: 'open-settings', title: 'Settings', runsIn: 'window', shortcut: 'Command+,' },
   {
@@ -97,12 +123,17 @@ export type CommandId = Commands['id']
 export type MainCommandId = Extract<Commands, { runsIn: 'main' }>['id']
 export type WindowCommandId = Extract<Commands, { runsIn: 'window' }>['id']
 
-/** Commands that can have a system-wide shortcut. Their titles never change. */
-export const GLOBAL_COMMANDS = COMMANDS.filter((c): c is Extract<Commands, { global: true }> => 'global' in c)
+/** Commands that can have a system-wide shortcut. */
+export const GLOBAL_COMMANDS = COMMANDS.filter((c) => 'globalShortcut' in c)
 
 export const findCommand = (id: string): CommandDefinition | undefined => COMMANDS.find((c) => c.id === id)
 
 export const commandApplies = (command: CommandDefinition, ctx: CommandContext): boolean => command.when?.(ctx) ?? true
 
-export const commandTitle = (command: CommandDefinition, ctx: CommandContext): string =>
-  typeof command.title === 'function' ? command.title(ctx) : command.title
+/** What ⌘K calls the command right now. */
+export const commandLabel = (command: CommandDefinition, ctx: CommandContext): string =>
+  command.label?.(ctx) ?? command.title
+
+/** Each command's default shortcut of one kind, by ID. */
+export const defaultShortcuts = (kind: 'shortcut' | 'globalShortcut'): Record<string, string> =>
+  Object.fromEntries(COMMANDS.flatMap((c) => (kind in c ? [[c.id, (c as CommandDefinition)[kind]!]] : [])))
