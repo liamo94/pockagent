@@ -254,6 +254,9 @@ screen.
     model reasons.
   - Sidebar rows animate when a chat is added, archived, restored or deleted.
   - The composer grows and shrinks smoothly as you type, and attachments animate in and out.
+- **A black and red look.** Change the theme from Mangle's teal to black and red, with a light
+  version as well as the dark one. Decide whether Mangle stays as a second theme; if it does,
+  that's when "Theme: …" goes into ⌘K.
 - **Settings and customization:**
   - Themes beyond Mangle, accent colour, font and font size, compact mode. With a second theme,
     add a "Theme: …" page to ⌘K next to "Appearance: …".
