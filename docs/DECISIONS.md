@@ -141,9 +141,11 @@ something, and paste the answer back where you were.
   1s, 2s then 4s, or as long as the provider's `retry-after` says. A wait over 30s shows the error
   instead. Only before any words arrive, so a reply is never repeated. The reply shows "Rate
   limited. Retrying in 4s" while it waits, and Stop works during the wait.
-- **Claude Code's errors are sorted by their text,** since it reports problems as plain messages
-  with no status. A chat too long for the model, or an overloaded provider, is handled as it is for
-  an API key. Its own messages (signed out, plan limit reached) are shown as they are.
+- **Claude Code's errors get the same retries and buttons as an API key's.** It has no HTTP
+  status, but it names some problems (signed out, overloaded, server error, model not available),
+  and the harness passes on that kind with Claude's own wording. Anything it doesn't name is sorted
+  by its text, so a chat too long for the model still compacts and retries. Reaching your plan's
+  usage limit isn't retried, since it lasts hours.
 - **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **No alternate reply branches** yet, though storage is ready for them.

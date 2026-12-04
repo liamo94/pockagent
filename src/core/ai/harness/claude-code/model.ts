@@ -8,6 +8,7 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
+import { KnownError, type ErrorKind } from '../../errors'
 
 /** Content blocks of one Claude message (text, image…). */
 export type ClaudeContent = Exclude<SDKUserMessage['message']['content'], string>
@@ -86,6 +87,23 @@ const PROBLEMS: Partial<Record<NonNullable<SDKAssistantMessage['error']>, string
   model_not_found: 'This model isn’t available on your Claude plan.',
 }
 
+/**
+ * What kind each problem is, so it gets the same retries and buttons as from an API key. A usage
+ * limit isn't 'rate-limited': it lasts hours, so retrying in a few seconds won't help.
+ */
+const KINDS: Partial<Record<NonNullable<SDKAssistantMessage['error']>, ErrorKind>> = {
+  authentication_failed: 'bad-key',
+  overloaded: 'overloaded',
+  server_error: 'server-error',
+  model_not_found: 'model-unavailable',
+}
+
+/** A KnownError when Claude Code named the problem, otherwise a plain one that classifyError reads as text. */
+const failure = (message: string, code: SDKAssistantMessage['error'] | undefined): Error => {
+  const kind = code && KINDS[code]
+  return kind ? new KnownError(kind, message) : new Error(message)
+}
+
 function usageOf(usage: {
   input_tokens?: number
   output_tokens?: number
@@ -112,6 +130,7 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
   let streamedText = false
   let fullText = ''
   let problem: string | undefined
+  let code: SDKAssistantMessage['error'] | undefined
 
   for await (const message of messages) {
     if (message.type === 'stream_event' && message.parent_tool_use_id === null) {
@@ -128,8 +147,10 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
         yield { type: 'text-end', id }
       }
     } else if (message.type === 'assistant' && message.parent_tool_use_id === null) {
-      if (message.error) problem = PROBLEMS[message.error] ?? (textOf(message) || undefined)
-      else fullText += textOf(message)
+      if (message.error) {
+        code = message.error
+        problem = PROBLEMS[message.error] ?? (textOf(message) || undefined)
+      } else fullText += textOf(message)
     } else if (message.type === 'result') {
       if (message.subtype === 'success' && !message.is_error) {
         // Partial messages normally stream the text; fall back to the full reply if they didn't.
@@ -149,10 +170,10 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
         return
       }
       const detail = message.subtype === 'success' ? message.result : message.errors?.join('\n')
-      throw new Error(problem ?? (detail || 'Claude Code couldn’t answer.'))
+      throw failure(problem ?? (detail || 'Claude Code couldn’t answer.'), code)
     }
   }
-  throw new Error(problem ?? 'Claude Code stopped without replying.')
+  throw failure(problem ?? 'Claude Code stopped without replying.', code)
 }
 
 /** Claude Code as an AI SDK model, so chats, titles and streaming work as with any other provider. */

@@ -41,6 +41,20 @@ const KNOWN: Record<Exclude<ErrorKind, 'refused' | 'other'>, string> = {
 
 const known = (kind: keyof typeof KNOWN): ErrorInfo => ({ kind, message: KNOWN[kind] })
 
+/**
+ * An error whose kind is already known, from something that names its errors without HTTP, like
+ * Claude Code. Its message is kept, since it can say more than our sentence for the kind.
+ */
+export class KnownError extends Error {
+  constructor(
+    readonly kind: ErrorKind,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'KnownError'
+  }
+}
+
 /** What the provider said: its HTTP status, plus the code, type and message from its error body. */
 interface ProviderProblem {
   status?: number
@@ -53,6 +67,7 @@ export function classifyError(error: unknown): ErrorInfo {
   // Calls that use the AI SDK's own retries (titles) get the last failure wrapped in a RetryError.
   if (RetryError.isInstance(error)) return classifyError(error.lastError)
   if (error instanceof Error && error.name === 'AbortError') return known('stopped')
+  if (error instanceof KnownError) return { kind: error.kind, message: error.message }
   // An APICallError without a status never got an answer.
   if (APICallError.isInstance(error) && !error.statusCode) return known('offline')
   const problem = readProblem(error)

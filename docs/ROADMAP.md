@@ -63,13 +63,16 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 3. **Raw stream view** in the inspector.
 4. **Prompt diff:** what changed since the last request.
 5. **Replay a request** with a different model, reasoning level or system prompt.
-6. **Tokens and cost on each message,** and a running total per chat.
+6. **Tokens and cost on each message,** and a running total per chat. A stopped reply saves no
+   usage today, though the provider charged for what it wrote.
 7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,
    replies, attachments, thinking), cache hits and cost.
 8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with
    the provider's counting endpoint where there is one, against the model's limit. Also start the
    chat's size from the last reply's real `inputTokens`, the provider's own count of what it was
-   sent, and estimate only what's been added since, so the bar and compaction drift less.
+   sent, and estimate only what's been added since, so the bar and compaction drift less. Not for
+   Claude Code as is: its count includes its own prompt (about 570 tokens with Haiku) and the way
+   the harness wraps the history, which grew faster than the chat.
 9. **Prompt caching.** Add Anthropic cache breakpoints to the end of the system prompt and the latest
    message, then compare `cachedInputTokens` before and after in the inspector. Concept page:
    prompt caching (new). Log it in CHANGELOG-AI.md.
