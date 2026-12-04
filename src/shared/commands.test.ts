@@ -15,6 +15,9 @@ const base: CommandContext = {
   modelName: null,
   expanded: false,
   pinned: false,
+  nextUnreadChatId: null,
+  runningChats: 0,
+  deletedChat: null,
 }
 
 const shown = (ctx: CommandContext): string[] =>
@@ -49,7 +52,13 @@ describe('COMMANDS', () => {
       'Hide window',
       'Settings',
       'Paste last reply into previous app',
+      'Copy last reply',
+      'Copy chat as Markdown',
+      'Regenerate reply',
+      'Edit last message',
+      'Rename chat…',
       'Archive chat',
+      'Delete chat',
       'Copy summary of chat',
       'Compact chat',
     ])
@@ -67,5 +76,23 @@ describe('COMMANDS', () => {
     expect(titles).toContain('Unarchive chat')
     expect(titles).not.toContain('Compact chat')
     expect(titles).not.toContain('Archive chat')
+    // Nothing to rerun or edit while it's busy.
+    expect(titles).not.toContain('Regenerate reply')
+    expect(titles).not.toContain('Edit last message')
+  })
+
+  it('offer Continue for a cut-off reply, Retry for a failed one, and code when there is some', () => {
+    const cutOff = { ...message('assistant'), finishReason: 'length' } as Message
+    const failed = { ...message('assistant'), status: 'error' } as Message
+    const withCode = { ...base, chat, lastReply: 'Here:\n\n```sh\nls\n```' }
+    expect(shown({ ...withCode, messages: [message('user'), cutOff] })).toEqual(
+      expect.arrayContaining(['Continue reply', 'Regenerate reply', 'Copy last code block']),
+    )
+    expect(shown({ ...base, chat, messages: [message('user'), failed] })).toContain('Retry reply')
+  })
+
+  it('help you get around other chats', () => {
+    const titles = shown({ ...base, nextUnreadChatId: 'c2', runningChats: 2, deletedChat: { ...chat, title: 'Old' } })
+    expect(titles).toEqual(expect.arrayContaining(['Next unread chat', 'Running chats (2)…', 'Reopen “Old”']))
   })
 })

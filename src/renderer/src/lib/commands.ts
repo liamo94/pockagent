@@ -2,6 +2,7 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { isBusy } from '@shared/chat-status'
 import { commandApplies, findCommand, type CommandContext, type WindowCommandId } from '@shared/commands'
+import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { messageText } from '@shared/message-parts'
 import { api } from './api'
 import { modelName } from './format'
@@ -28,8 +29,18 @@ export function commandContext(s: StoreState): CommandContext {
     modelName: provider ? modelName(provider.models, selectCurrentModel(s)) : null,
     expanded: s.expanded,
     pinned: s.pinned,
+    nextUnreadChatId: s.chats.find((c) => c.id !== s.currentChatId && s.statuses[c.id]?.type === 'unread')?.id ?? null,
+    runningChats: Object.values(s.statuses).filter(isBusy).length,
+    deletedChat: s.deletedChat,
   }
 }
+
+/** Puts text on the clipboard and says so. */
+const copy = (text: string, done: string): void =>
+  void api.clipboard.write(text).then(
+    () => toast(done),
+    (error: Error) => toast.error(error.message),
+  )
 
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
@@ -41,10 +52,27 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-model': () => useStore.getState().openPalette('model'),
   'new-chat': () => void useStore.getState().openChat(null),
   'open-chat': () => useStore.getState().openPalette('chat'),
+  'next-unread-chat': (ctx) => void useStore.getState().openChat(ctx.nextUnreadChatId),
+  'running-chats': () => useStore.getState().openPalette('running'),
+  'reopen-deleted-chat': (ctx) => void useStore.getState().restoreChat(ctx.deletedChat!, true),
   'open-settings': () => useStore.setState({ view: 'settings', palette: null }),
   'paste-last-reply': (ctx) => void api.window.pasteBack(ctx.lastReply!),
+  'copy-last-reply': (ctx) => copy(ctx.lastReply!, 'Reply copied.'),
+  'copy-last-code-block': (ctx) => copy(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),
+  'copy-chat-markdown': (ctx) => {
+    const models = useStore.getState().providers.flatMap((p) => p.models)
+    copy(
+      chatToMarkdown(ctx.chat!, ctx.messages, (ref) => modelName(models, ref)),
+      'Chat copied as Markdown.',
+    )
+  },
+  'regenerate-reply': (ctx) => void api.messages.regenerate(ctx.chat!.id),
+  'continue-reply': (ctx) => void api.messages.continueReply(ctx.chat!.id),
+  'edit-last-message': () => useStore.setState({ view: 'chat', editLastRequested: true }),
+  'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
   'unarchive-chat': (ctx) => void api.chats.unarchive(ctx.chat!.id),
+  'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),
   'copy-summary': (ctx) =>
     void toast.promise(
       api.messages.summarise(ctx.chat!.id).then((summary) => api.clipboard.write(summary)),

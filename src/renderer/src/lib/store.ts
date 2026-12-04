@@ -21,7 +21,7 @@ import { api } from './api'
 export type View = 'chat' | 'settings'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
-export type PalettePage = 'provider' | 'model' | 'chat'
+export type PalettePage = 'provider' | 'model' | 'chat' | 'running' | 'rename'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
@@ -65,6 +65,10 @@ interface State {
   clipboardOffer: ClipboardOffer | null
   /** Command IDs you last picked in ⌘K, newest first. */
   recentCommands: string[]
+  /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
+  deletedChat: Chat | null
+  /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
+  editLastRequested: boolean
 }
 
 interface Actions {
@@ -85,6 +89,10 @@ interface Actions {
   archive(chat: Chat): void
   /** Deletes a chat, with Undo. Deleting the open chat starts a new one. */
   deleteChat(chat: Chat): void
+  /** Brings back a deleted chat, opening it if `open`. */
+  restoreChat(chat: Chat, open: boolean): Promise<void>
+  /** Starts or stops a request to edit the open chat's last message. */
+  setEditLastRequested(requested: boolean): void
   dismissClipboardOffer(): void
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
@@ -203,6 +211,8 @@ export const useStore = create<StoreState>()((set, get) => {
     pinned: false,
     clipboardOffer: null,
     recentCommands: [],
+    deletedChat: null,
+    editLastRequested: false,
     drafts: {},
 
     async init() {
@@ -231,6 +241,7 @@ export const useStore = create<StoreState>()((set, get) => {
     dismissClipboardOffer: () => set({ clipboardOffer: null }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
+    setEditLastRequested: (requested) => set({ editLastRequested: requested }),
     addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
 
     async setModel(model) {
@@ -274,10 +285,19 @@ export const useStore = create<StoreState>()((set, get) => {
 
     deleteChat(chat) {
       void api.chats.delete(chat.id)
-      if (chat.id === get().currentChatId) void get().openChat(null)
+      set({ deletedChat: chat })
+      const wasOpen = chat.id === get().currentChatId
+      if (wasOpen) void get().openChat(null)
       toast(`Deleted “${chat.title}”`, {
-        action: { label: 'Undo', onClick: () => void api.chats.restore(chat.id) },
+        // Undo puts you back where you were.
+        action: { label: 'Undo', onClick: () => void get().restoreChat(chat, wasOpen) },
       })
+    },
+
+    async restoreChat(chat, open) {
+      if (get().deletedChat?.id === chat.id) set({ deletedChat: null })
+      await api.chats.restore(chat.id)
+      if (open) await get().openChat(chat.id)
     },
   }
 })

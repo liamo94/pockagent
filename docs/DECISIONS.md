@@ -203,6 +203,19 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   five most recent chats under the commands; as you type, the five best full-text matches. "Open
   chat…" is a page with only chats: every chat that isn't archived, newest first, and every match
   once you type.
+- **⌘K has the chat's actions:** Regenerate (Retry after an error), Continue, Edit last message,
+  Rename, Delete, and Copy last reply, last code block, or the whole chat as Markdown. Each shows
+  only when its button would: nothing to rerun or edit while a reply runs, and Continue only after
+  a cut-off reply.
+  - Rename is a page whose search box starts as the current name; Enter saves what you typed.
+  - Edit last message opens the same in-place editor as the pencil button.
+  - Copy last code block takes the last fenced block of the last reply, without its fences.
+  - Copy chat as Markdown (`shared/markdown.ts`) writes the title, then each message under "You"
+    or the model's name, with attachments listed by name. Summaries and thinking are left out.
+- **Getting around in ⌘K:** Next unread chat opens the newest chat with a reply you haven't seen.
+  Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
+  last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat
+  if it was open when you deleted it.
 - **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
   than your latest message to summarise, and not while a reply is running. Copy summary works on
   any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so
