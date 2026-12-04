@@ -3,7 +3,7 @@ import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { messageText, textParts } from '@shared/message-parts'
-import type { AppEvent } from '@shared/types'
+import type { AppEvent, ChatStatus } from '@shared/types'
 import { ChatRunner } from './chat-runner'
 import { PROMPTS } from '../ai/prompts'
 import { ChatService } from './chat-service'
@@ -104,7 +104,7 @@ describe('ChatService', () => {
     expect(chatModel.doStreamCalls[0]!.prompt[0]).toMatchObject({ role: 'system', content: 'Be brief.' })
 
     // Window hidden: the reply is unread and you get told about it.
-    expect(service.getStatuses()).toEqual({ [chat.id]: 'unread' })
+    expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'unread' } })
     expect(unseen).toHaveBeenCalledOnce()
 
     await vi.waitFor(async () => expect((await store.getChat(chat.id))!.title).toBe('Greeting the user'))
@@ -129,7 +129,7 @@ describe('ChatService', () => {
     expect((await lastMessage(store, chat.id)).status).toBe('error')
     expect((await lastMessage(store, chat.id)).error).toBe('boom')
     expect((await lastMessage(store, chat.id)).finishReason).toBeNull()
-    expect(service.getStatuses()).toEqual({ [chat.id]: 'error' })
+    expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'error' } })
   })
 
   it('saves what to do about an error with it', async () => {
@@ -141,6 +141,34 @@ describe('ChatService', () => {
     const reply = await lastMessage(store, chat.id)
     expect(reply.error).toMatch(/out of credit/)
     expect(reply.errorAction).toEqual({ type: 'open-billing', url: 'https://example.com/billing' })
+  })
+
+  it('shows a wait to retry in the chat status, until words arrive', async () => {
+    // `retry-after-ms: 0` keeps the test from waiting.
+    const overloaded = new APICallError({
+      message: 'Overloaded',
+      url: 'mock://messages',
+      requestBodyValues: {},
+      statusCode: 529,
+      responseHeaders: { 'retry-after-ms': '0' },
+    })
+    let calls = 0
+    const chatModel = new MockLanguageModelV4({
+      doStream: (options) => (calls++ === 0 ? streamOf([], { error: overloaded }) : streamOf(['ok']))(options),
+    })
+    const { store, service, events } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+    const statuses = events.flatMap((e) => (e.type === 'statuses' ? [e.statuses[chat.id] ?? null] : []))
+    expect(statuses).toEqual([
+      { type: 'replying' },
+      { type: 'replying', retry: { reason: 'Provider overloaded', attempt: 1, at: expect.any(Number) } },
+      { type: 'replying' },
+      { type: 'unread' },
+    ])
+    expect(messageText(await lastMessage(store, chat.id))).toBe('ok')
   })
 
   it('recovers when something fails before the reply starts', async () => {
@@ -340,7 +368,7 @@ describe('ChatService', () => {
       const messages = await store.listMessages(chat.id)
       expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'summary', 'user', 'assistant'])
       expect(messages[2]).toMatchObject({ model: { modelId: 'claude-haiku' }, usage: { inputTokens: 1 } })
-      expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: true })
+      expect(events).toContainEqual({ type: 'statuses', statuses: { [chat.id]: { type: 'compacting' } } })
       expect(events).toContainEqual({ type: 'messages-changed', chatId: chat.id })
       expect(service.getStatuses()).toEqual({})
 
@@ -402,7 +430,7 @@ describe('ChatService', () => {
 
     it('stops while summarising, saving no summary and a stopped reply', async () => {
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
-      const { store, service, events, titler } = setup(chatModel)
+      const { store, service, titler } = setup(chatModel)
       const chat = await store.createChat(model)
       await exchange(service, chat.id, 'x'.repeat(2600))
       titler.doGenerate = ({ abortSignal }) =>
@@ -412,7 +440,7 @@ describe('ChatService', () => {
           ),
         )
       await service.send(chat.id, 'y'.repeat(400), [])
-      await vi.waitFor(() => expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: true }))
+      await vi.waitFor(() => expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'compacting' } }))
       service.stop(chat.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
 
@@ -420,7 +448,6 @@ describe('ChatService', () => {
       expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant'])
       // Like Stop at any other point, so the reply offers Regenerate.
       expect(messages.at(-1)).toMatchObject({ status: 'stopped', parts: [] })
-      expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: false })
       expect(service.getStatuses()).toEqual({})
       expect(chatModel.doStreamCalls).toHaveLength(1)
     })
@@ -478,12 +505,13 @@ describe('ChatService', () => {
 })
 
 describe('ChatRunner', () => {
-  it('only clears its own run when it finishes', async () => {
-    // The first reply finishes; the second hangs until stopped.
-    let calls = 0
-    const chatModel = new MockLanguageModelV4({
-      doStream: (options) => (calls++ === 0 ? streamOf(['one']) : streamOf(['two'], { hang: true }))(options),
-    })
+  it('holds the chat until its status is settled, so the two always agree', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['one']) })
+    const statuses = new StatusTracker(
+      () => false,
+      () => {},
+    )
+    let whileSaving: { running: boolean; status: ChatStatus | null; second: unknown } | null = null
     const store = new SqliteChatStore(':memory:')
     const chat = await store.createChat(model)
     await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
@@ -493,25 +521,27 @@ describe('ChatRunner', () => {
       settings: new SettingsStore(null),
       tools: new ToolRegistry(),
       approve: refuseAll,
-      statuses: new StatusTracker(
-        () => false,
-        () => {},
-      ),
+      statuses,
       titler: { write: async () => {} } as unknown as Titler,
       compactor: { compact: async () => null } as unknown as Compactor,
-      // The first run has saved its reply but hasn't finished: start the next one right there.
+      // The reply is saved but its run hasn't finished: try to start another right there.
       emit: (event) => {
-        if (event.type === 'message-updated' && event.message.status === 'complete') runner.start(chat.id)
+        if (event.type !== 'message-updated' || event.message.status !== 'complete') return
+        let second: unknown = null
+        try {
+          runner.start(chat.id)
+        } catch (error) {
+          second = error
+        }
+        whileSaving = { running: runner.isRunning(chat.id), status: statuses.get(chat.id), second }
       },
       onUnseenReply: () => {},
     })
 
     runner.start(chat.id)
-    await vi.waitFor(() => expect(calls).toBe(2))
-    // The first run is done now. Had it cleared the chat's run, a third could start alongside the second.
-    expect(runner.isRunning(chat.id)).toBe(true)
-
-    runner.stop(chat.id)
     await vi.waitFor(() => expect(runner.isRunning(chat.id)).toBe(false))
+    expect(whileSaving).toEqual({ running: true, status: { type: 'replying' }, second: expect.any(Error) })
+    // Released and settled together, never one without the other.
+    expect(statuses.get(chat.id)).toEqual({ type: 'unread' })
   })
 })

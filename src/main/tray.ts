@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { app, Menu, nativeImage, nativeTheme, Tray, type MenuItemConstructorOptions, type NativeImage } from 'electron'
+import { isBusy, STATUS_LABELS, type ChatStatus } from '@shared/chat-status'
 import { timeAgo } from '@shared/format'
-import type { Chat, ChatStatus } from '@shared/types'
+import type { Chat } from '@shared/types'
 
 interface Actions {
   /** Left click. */
@@ -20,7 +21,7 @@ function resource(...parts: string[]): string {
 const icon = (name: string): NativeImage => nativeImage.createFromPath(resource('tray', `${name}.png`))
 
 /**
- * The menu bar icon. It shows idle, streaming (animated), unread (teal dot) or error (red dot).
+ * The menu bar icon. It shows idle, busy (animated), unread (teal dot) or error (red dot).
  * Left click opens the chat; right click shows active and recent chats.
  */
 export class TrayIcon {
@@ -46,7 +47,7 @@ export class TrayIcon {
   private render(): void {
     const states = Object.values(this.statuses)
     const bar = nativeTheme.shouldUseDarkColors ? 'Dark' : 'Light'
-    if (states.includes('streaming')) {
+    if (states.some(isBusy)) {
       if (!this.animation) {
         this.animation = setInterval(() => {
           this.frame = (this.frame + 1) % 3
@@ -57,8 +58,8 @@ export class TrayIcon {
     }
     clearInterval(this.animation)
     this.animation = undefined
-    if (states.includes('error')) this.tray.setImage(icon(`error${bar}`))
-    else if (states.includes('unread')) this.tray.setImage(icon(`unread${bar}`))
+    if (states.some((s) => s.type === 'error')) this.tray.setImage(icon(`error${bar}`))
+    else if (states.some((s) => s.type === 'unread')) this.tray.setImage(icon(`unread${bar}`))
     else this.tray.setImage(icon('idleTemplate'))
   }
 
@@ -73,8 +74,8 @@ export class TrayIcon {
         const status = this.statuses[chat.id]!
         items.push({
           label: chat.title,
-          sublabel: { streaming: 'Replying…', unread: 'New reply', error: 'Failed' }[status],
-          icon: icon({ streaming: 'dotGreyTemplate', unread: 'dotTeal', error: 'dotRed' }[status]),
+          sublabel: STATUS_LABELS[status.type],
+          icon: icon(isBusy(status) ? 'dotGreyTemplate' : status.type === 'unread' ? 'dotTeal' : 'dotRed'),
           click: () => this.actions.openChat(chat.id),
         })
       }

@@ -6,7 +6,7 @@ import type { ContextSize } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
-import { useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
+import { useBusy, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 /**
@@ -19,7 +19,7 @@ export function ContextWarning() {
   const messages = useCurrentMessages()
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const dismissed = useStore((s) => (chat ? s.dismissedWarnings[chat.id] : undefined))
-  const busy = useStore((s) => (chat ? s.statuses[chat.id] === 'streaming' : false))
+  const busy = useBusy(chat?.id)
   const [measured, setMeasured] = useState<{ chatId: string; size: ContextSize | null } | null>(null)
 
   const chatId = chat?.id

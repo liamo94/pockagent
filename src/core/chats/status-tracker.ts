@@ -1,8 +1,9 @@
-import type { ChatStatus } from '@shared/types'
+import { isBusy, type ChatStatus } from '@shared/chat-status'
 
 /**
- * Which chats are streaming, have an unread reply, or failed. Drives the menu bar icon and the
- * dots in the chat list. A chat only counts as seen while it's open and the window is showing.
+ * Each chat's status (shared/chat-status.ts): replying, compacting, an unread reply or a failed
+ * one. Drives the menu bar icon, the dots in the chat list and whether a chat is busy. A chat
+ * only counts as seen while it's open and the window is showing.
  */
 export class StatusTracker {
   private statuses = new Map<string, ChatStatus>()
@@ -17,8 +18,12 @@ export class StatusTracker {
     return Object.fromEntries(this.statuses)
   }
 
+  get(chatId: string): ChatStatus | null {
+    return this.statuses.get(chatId) ?? null
+  }
+
   set(chatId: string, status: ChatStatus | null): void {
-    if ((this.statuses.get(chatId) ?? null) === status) return
+    if (JSON.stringify(this.get(chatId)) === JSON.stringify(status)) return
     if (status) this.statuses.set(chatId, status)
     else this.statuses.delete(chatId)
     this.onChange(this.all())
@@ -33,7 +38,7 @@ export class StatusTracker {
   /** Call when the window appears. */
   markSeen(): void {
     const id = this.viewing
-    if (id && this.isWindowVisible() && this.statuses.get(id) !== 'streaming') this.set(id, null)
+    if (id && this.isWindowVisible() && !isBusy(this.get(id))) this.set(id, null)
   }
 
   isSeen(chatId: string): boolean {
@@ -46,7 +51,7 @@ export class StatusTracker {
       this.set(chatId, null)
       return false
     }
-    this.set(chatId, outcome === 'error' ? 'error' : 'unread')
+    this.set(chatId, { type: outcome === 'error' ? 'error' : 'unread' })
     return true
   }
 }

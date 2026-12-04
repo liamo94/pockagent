@@ -1,0 +1,36 @@
+/**
+ * What a chat is doing, one state at a time. Main keeps it (core/chats/status-tracker.ts) and
+ * pushes every change; the UI, the chat list and the menu bar icon only read it. A chat with no
+ * status is idle with nothing new.
+ */
+export type ChatStatus =
+  /** A reply is on its way. `retry` while a failed model call waits to try again. */
+  | { type: 'replying'; retry?: RetryNote }
+  /** Older messages are being summarised: before a reply, or on their own (Compact). */
+  | { type: 'compacting' }
+  /** A reply finished while you weren't looking. */
+  | { type: 'unread' }
+  /** A reply failed while you weren't looking. */
+  | { type: 'error' }
+
+/** Shown under a reply while it waits to retry, e.g. "Rate limited. Retrying in 4s". */
+export interface RetryNote {
+  reason: string
+  /** When the next try starts, in ms since the epoch. */
+  at: number
+  attempt: number
+}
+
+/** Whether something is running in the chat, so sending, editing and Compact wait. */
+export const isBusy = (
+  status: ChatStatus | null | undefined,
+): status is Extract<ChatStatus, { type: 'replying' | 'compacting' }> =>
+  status?.type === 'replying' || status?.type === 'compacting'
+
+/** A few words for menus and tooltips. */
+export const STATUS_LABELS: Record<ChatStatus['type'], string> = {
+  replying: 'Replying…',
+  compacting: 'Summarising…',
+  unread: 'New reply',
+  error: 'Failed',
+}

@@ -11,9 +11,9 @@ import type {
   ModelRef,
   ProviderId,
   ProviderInfo,
-  RetryNote,
   Settings,
 } from '@shared/types'
+import { isBusy } from '@shared/chat-status'
 import { pickModelForProvider } from '@shared/default-model'
 import { applyPartUpdate } from '@shared/message-parts'
 import { api } from './api'
@@ -43,6 +43,7 @@ interface State {
   providers: ProviderInfo[]
   defaultModel: ModelRef | null
   chats: Chat[]
+  /** What each chat is doing, from main. No entry means idle with nothing new. */
   statuses: Record<string, ChatStatus>
   /** null means a new chat that hasn't been sent yet. */
   currentChatId: string | null
@@ -54,10 +55,6 @@ interface State {
   messages: Record<string, Message[]>
   /** Context warnings you closed, per chat. A worse one (near → over) shows again. */
   dismissedWarnings: Record<string, ContextSize['level']>
-  /** Replies waiting to retry, by message id. Cleared when words arrive or the reply ends. */
-  retries: Record<string, RetryNote>
-  /** Chats whose older messages are being summarised right now. */
-  compacting: Record<string, true>
   view: View
   paletteOpen: boolean
   palettePage: PalettePage | null
@@ -105,15 +102,6 @@ export const useStore = create<State & Actions>()((set, get) => {
       return current ? { messages: { ...s.messages, [chatId]: change(current) } } : {}
     })
 
-  const clearRetry = (messageId: string): void => {
-    if (!get().retries[messageId]) return
-    set((s) => {
-      const retries = { ...s.retries }
-      delete retries[messageId]
-      return { retries }
-    })
-  }
-
   const handleEvent = (event: AppEvent): void => {
     switch (event.type) {
       case 'message-added':
@@ -122,28 +110,15 @@ export const useStore = create<State & Actions>()((set, get) => {
         )
         break
       case 'message-delta':
-        clearRetry(event.messageId)
         updateMessages(event.chatId, (list) =>
           list.map((m) => (m.id === event.messageId ? { ...m, parts: applyPartUpdate(m.parts, event.update) } : m)),
         )
         break
-      case 'message-retrying':
-        set((s) => ({ retries: { ...s.retries, [event.messageId]: event.retry } }))
-        break
       case 'message-updated':
-        clearRetry(event.message.id)
         updateMessages(event.message.chatId, (list) => list.map((m) => (m.id === event.message.id ? event.message : m)))
         break
       case 'messages-changed':
         if (get().messages[event.chatId]) void loadMessages(event.chatId)
-        break
-      case 'compacting':
-        set((s) => {
-          const compacting = { ...s.compacting }
-          if (event.active) compacting[event.chatId] = true
-          else delete compacting[event.chatId]
-          return { compacting }
-        })
         break
       case 'chats-changed':
         void loadChats()
@@ -189,8 +164,6 @@ export const useStore = create<State & Actions>()((set, get) => {
     currentChatId: null,
     draftModel: null,
     messages: {},
-    retries: {},
-    compacting: {},
     dismissedWarnings: {},
     view: 'chat',
     paletteOpen: false,
@@ -261,6 +234,14 @@ export const useStore = create<State & Actions>()((set, get) => {
     },
   }
 })
+
+/** What a chat is doing (shared/chat-status.ts), or null. */
+export const useChatStatus = (chatId: string | null | undefined): ChatStatus | null =>
+  useStore((s) => (chatId ? s.statuses[chatId] : undefined) ?? null)
+
+/** Whether a reply or a summary is running in the chat, so sending, editing and Compact wait. */
+export const useBusy = (chatId: string | null | undefined): boolean =>
+  useStore((s) => isBusy(chatId ? s.statuses[chatId] : null))
 
 /** The chat on screen, or null for a new one. */
 export const useCurrentChat = (): Chat | null => useStore((s) => s.chats.find((c) => c.id === s.currentChatId) ?? null)
