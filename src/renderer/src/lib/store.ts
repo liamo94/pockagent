@@ -63,6 +63,8 @@ interface State {
   expanded: boolean
   pinned: boolean
   clipboardOffer: ClipboardOffer | null
+  /** Command IDs you last picked in ⌘K, newest first. */
+  recentCommands: string[]
 }
 
 interface Actions {
@@ -87,6 +89,8 @@ interface Actions {
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
   focusComposer(): void
+  /** Remembers a command picked in ⌘K, so it's listed first next time. */
+  addRecentCommand(id: string): void
 }
 
 /** The composer's text box, set through its ref, so opening a chat or showing the window can focus it. */
@@ -198,13 +202,19 @@ export const useStore = create<StoreState>()((set, get) => {
     expanded: false,
     pinned: false,
     clipboardOffer: null,
+    recentCommands: [],
     drafts: {},
 
     async init() {
       api.onEvent(handleEvent)
       api.window.ready()
-      const [settings] = await Promise.all([api.settings.get(), loadChats(), loadProviders()])
-      set({ settings, ready: true })
+      const [settings, recentCommands] = await Promise.all([
+        api.settings.get(),
+        api.commands.recent(),
+        loadChats(),
+        loadProviders(),
+      ])
+      set({ settings, recentCommands, ready: true })
     },
 
     async openChat(chatId) {
@@ -221,6 +231,7 @@ export const useStore = create<StoreState>()((set, get) => {
     dismissClipboardOffer: () => set({ clipboardOffer: null }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
+    addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
 
     async setModel(model) {
       const { currentChatId } = get()

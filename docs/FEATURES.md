@@ -190,9 +190,8 @@ command shows up there by being added to that list. Lists like "Open chat…" ca
 
 How the palette itself works:
 
-- **Fuzzy matching** (Phase 2). Commands are filtered with a plain substring check, so "nwc" doesn't
-  find "New chat" and "chat new" finds nothing.
-- **Recently used first** (Phase 2). The commands you run most sit at the top before you type.
+- **Fuzzy matching.** "nwc" and "chat new" both find "New chat" (`shared/fuzzy.ts`).
+- **Recently used first.** The commands you last picked in ⌘K sit at the top before you type.
 - **Search models and chats from the top level** (Phase 2). Typing "sonnet" lists Sonnet models
   directly, without opening "Model: …" first.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is

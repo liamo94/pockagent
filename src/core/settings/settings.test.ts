@@ -23,6 +23,19 @@ describe('settings schema', () => {
   })
 })
 
+describe('AppState', () => {
+  it('keeps recent commands newest first, once each, and remembers them', () => {
+    const path = join(tempDir(), 'state.json')
+    const state = new AppState(path)
+    state.addRecentCommand('new-chat')
+    state.addRecentCommand('open-settings')
+    expect(state.addRecentCommand('new-chat')).toEqual(['new-chat', 'open-settings'])
+    for (let i = 0; i < 20; i++) state.addRecentCommand(`command-${i}`)
+    expect(new AppState(path).recentCommands()).toHaveLength(10)
+    expect(new AppState(path).recentCommands()[0]).toBe('command-19')
+  })
+})
+
 describe('SettingsStore', () => {
   it('saves patches', () => {
     const path = join(tempDir(), 'settings.json')
