@@ -28,11 +28,7 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-1. **Every command in the registry.** Commands that act in the window are forwarded to the UI as an
-   event. Each command gets a `when` check (does it apply right now?) and an optional in-window
-   shortcut.
-2. **⌘K reads the registry** instead of its own list in `CommandPalette.tsx`.
-3. **In-window shortcuts read the registry,** so they're rebindable in Settings and covered by the
+3. **In-window shortcuts read the command list,** so they're rebindable in Settings and covered by the
    clash check.
 4. **Fuzzy matching and recently used first.** The recent list goes in `state.json`.
 5. **Search models and chats from the top level,** and add an "Open chat…" page.
@@ -45,7 +41,7 @@ Every command in one list, reachable from the keyboard.
     editor** (pick the editor in Settings).
 11. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
     chats until pins exist (11.1).
-12. **Shortcut cheat sheet** on ⌘/, read from the registry.
+12. **Shortcut cheat sheet** on ⌘/, read from the command list.
 13. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
     ⌘⌫ delete), checked against macOS and our menu.
 14. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R

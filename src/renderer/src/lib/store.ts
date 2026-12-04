@@ -95,7 +95,9 @@ export const composerRef = (element: HTMLTextAreaElement | null): void => {
   composerInput = element
 }
 
-export const useStore = create<State & Actions>()((set, get) => {
+export type StoreState = State & Actions
+
+export const useStore = create<StoreState>()((set, get) => {
   const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
   const loadProviders = async (): Promise<void> => {
     const [providers, defaultModel] = await Promise.all([api.providers.list(), api.providers.defaultModel()])
@@ -168,10 +170,6 @@ export const useStore = create<State & Actions>()((set, get) => {
         break
       case 'open-chat':
         void get().openChat(event.chatId)
-        break
-      case 'navigate':
-        if (event.view === 'settings') set({ view: 'settings', palette: null })
-        else get().openPalette()
         break
       case 'window-mode':
         set({ expanded: event.expanded, pinned: event.pinned })
@@ -282,21 +280,23 @@ export const useBusy = (chatId: string | null | undefined): boolean =>
   useStore((s) => isBusy(chatId ? s.statuses[chatId] : null))
 
 /** The chat on screen, or null for a new one. */
-export const useCurrentChat = (): Chat | null => useStore((s) => s.chats.find((c) => c.id === s.currentChatId) ?? null)
-
-/** The provider of the model the header shows. */
-export const useCurrentProvider = (): ProviderInfo | null => {
-  const model = useCurrentModel()
-  return useStore((s) => s.providers.find((p) => p.id === model?.providerId) ?? null)
-}
+export const selectCurrentChat = (s: State): Chat | null => s.chats.find((c) => c.id === s.currentChatId) ?? null
+export const useCurrentChat = (): Chat | null => useStore(selectCurrentChat)
 
 /** The model the header shows: the chat's, the one picked for a new chat, or the default. */
-export const useCurrentModel = (): ModelRef | null =>
-  useStore((s) => s.chats.find((c) => c.id === s.currentChatId)?.model ?? s.draftModel ?? s.defaultModel)
+export const selectCurrentModel = (s: State): ModelRef | null =>
+  selectCurrentChat(s)?.model ?? s.draftModel ?? s.defaultModel
+export const useCurrentModel = (): ModelRef | null => useStore(selectCurrentModel)
+
+/** The provider of the model the header shows. */
+export const selectCurrentProvider = (s: State): ProviderInfo | null =>
+  s.providers.find((p) => p.id === selectCurrentModel(s)?.providerId) ?? null
+export const useCurrentProvider = (): ProviderInfo | null => useStore(selectCurrentProvider)
 
 const EMPTY: Message[] = []
-export const useCurrentMessages = (): Message[] =>
-  useStore((s) => (s.currentChatId ? (s.messages[s.currentChatId] ?? EMPTY) : EMPTY))
+export const selectCurrentMessages = (s: State): Message[] =>
+  s.currentChatId ? (s.messages[s.currentChatId] ?? EMPTY) : EMPTY
+export const useCurrentMessages = (): Message[] => useStore(selectCurrentMessages)
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 

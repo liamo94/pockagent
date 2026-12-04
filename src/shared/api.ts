@@ -2,7 +2,6 @@ import type {
   AppEvent,
   AttachmentInput,
   Chat,
-  CommandInfo,
   Message,
   ModelRef,
   ProviderId,
@@ -77,7 +76,7 @@ export interface PockagentApi {
     pasteBack(text: string): Promise<void>
   }
   commands: {
-    list(): Promise<CommandInfo[]>
+    /** Runs a command (shared/commands.ts) in main. */
     run(id: string): Promise<void>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
@@ -116,7 +115,7 @@ export const API_METHODS = {
   settings: { get: true, update: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, hide: true, toggleExpanded: true, togglePinned: true, pasteBack: true },
-  commands: { list: true, run: true },
+  commands: { run: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */
