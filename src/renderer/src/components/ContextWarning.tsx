@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { TriangleAlertIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { canCompact } from '@shared/compaction'
 import type { ContextSize } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
-import { canCompact, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
+import { useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 /**
@@ -53,7 +54,8 @@ export function ContextWarning() {
   return (
     <div
       className={cn(
-        'mx-auto mb-2 flex max-w-3xl items-center gap-2 rounded-lg border px-3 py-1.5 text-xs',
+        // The buttons wrap under the text in the small window rather than squeezing it.
+        'mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-1.5 text-xs',
         over
           ? 'border-destructive/30 bg-destructive/5 text-destructive'
           : 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400',
@@ -61,7 +63,7 @@ export function ContextWarning() {
     >
       <TriangleAlertIcon className="size-3.5 shrink-0" />
       <span
-        className="flex-1"
+        className="min-w-48 flex-1"
         title={`About ${size.tokens.toLocaleString()} of the ${size.limit.toLocaleString()} tokens ${name} can read (an estimate)`}
       >
         {over
@@ -70,29 +72,31 @@ export function ContextWarning() {
             : `This chat is too long for ${name} to read. Start a new chat, or switch to a model that reads more.`
           : `This chat is ${Math.round((size.tokens / size.limit) * 100)}% full for ${name}. ${compactable ? 'Older messages will be summarised soon.' : 'Soon it won’t fit.'}`}
       </span>
-      {compactable && (
-        <Button size="sm" variant="outline" className="h-6" disabled={busy} onClick={compact}>
-          Compact
+      <div className="ml-auto flex items-center gap-2">
+        {compactable && (
+          <Button size="sm" variant="outline" className="h-6" disabled={busy} onClick={compact}>
+            Compact
+          </Button>
+        )}
+        <Button size="sm" variant="outline" className="h-6" onClick={() => void state.openChat(null)}>
+          New chat
         </Button>
-      )}
-      <Button size="sm" variant="outline" className="h-6" onClick={() => void state.openChat(null)}>
-        New chat
-      </Button>
-      {over && (
-        <Button size="sm" variant="outline" className="h-6" onClick={() => state.openPalette('model')}>
-          Switch model
-        </Button>
-      )}
-      <button
-        type="button"
-        aria-label="Dismiss"
-        className="rounded-full p-1 hover:bg-muted"
-        onClick={() =>
-          useStore.setState((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chat.id]: size.level } }))
-        }
-      >
-        <XIcon className="size-3" />
-      </button>
+        {over && (
+          <Button size="sm" variant="outline" className="h-6" onClick={() => state.openPalette('model')}>
+            Switch model
+          </Button>
+        )}
+        <button
+          type="button"
+          aria-label="Dismiss"
+          className="rounded-full p-1 hover:bg-muted"
+          onClick={() =>
+            useStore.setState((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chat.id]: size.level } }))
+          }
+        >
+          <XIcon className="size-3" />
+        </button>
+      </div>
     </div>
   )
 }

@@ -65,7 +65,8 @@ export function classifyError(error: unknown): ErrorInfo {
     return known('dropped')
   }
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(message)) return known('offline')
-  return { kind: 'other', message }
+  // Harnesses like Claude Code report the provider's problem as plain text, with no status.
+  return classifyProblem({ message })
 }
 
 /** A short, readable reason for a failed request. */

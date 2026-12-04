@@ -113,7 +113,12 @@ export class ChatRunner {
     const model = continuing?.model ?? chat.model
     let context = await this.fitContext(chat, model, run, continuing)
     if (!context) {
-      // Stopped while the older messages were being summarised.
+      // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
+      // anywhere else is, so Regenerate is there. A cut-off reply being continued stays as it was.
+      if (!continuing) {
+        const stopped = await store.addMessage({ chatId, role: 'assistant', parts: [], model, status: 'stopped' })
+        emit({ type: 'message-added', message: stopped })
+      }
       this.deps.statuses.set(chatId, null)
       return
     }
@@ -163,7 +168,7 @@ export class ChatRunner {
           },
           onEvent,
         )
-        usage = continuing?.usage ? addUsage(continuing.usage, result.usage) : result.usage
+        usage = continuing?.usage ? sumUsage(continuing.usage, result.usage) : result.usage
         finishReason = result.finishReason
       } catch (caught) {
         if (controller.signal.aborted) break
@@ -267,7 +272,7 @@ export class ChatRunner {
 }
 
 /** Both calls' tokens, for a reply written in two goes. */
-function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
+function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   const reasoning = (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0)
   const cached = (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0)
   return {

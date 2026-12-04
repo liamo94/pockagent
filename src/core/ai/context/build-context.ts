@@ -1,8 +1,8 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
+import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import type { Message, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
-import { latestSummary } from './compaction'
 
 /**
  * Context: everything the model sees on a turn. Models remember nothing between calls, so every

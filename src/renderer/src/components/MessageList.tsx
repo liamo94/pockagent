@@ -10,6 +10,7 @@ import {
   RotateCcwIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -184,7 +185,7 @@ function runAction(action: ErrorAction): void {
   else state.openPalette('model')
 }
 
-function AssistantMessage({ message, isLast }: { message: Message; isLast: boolean }) {
+function AssistantMessage({ message, isLast, busy }: { message: Message; isLast: boolean; busy: boolean }) {
   const providers = useStore((s) => s.providers)
   const chatModel = useCurrentChat()?.model
   const action = message.errorAction
@@ -204,6 +205,8 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
       },
   ]
   const notes = maybeNotes.filter((note): note is Note => !!note)
+  // Not while the chat is busy, e.g. summarising before a reply: main would ignore the click.
+  const canRerun = isLast && !busy
 
   return (
     <div className="group relative">
@@ -222,7 +225,7 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
               {ACTION_LABELS[action.type]}
             </Button>
           )}
-          {isLast && (
+          {canRerun && (
             <Button
               size="sm"
               variant="outline"
@@ -246,7 +249,7 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
           {isLast &&
             message.status !== 'error' && ( // a failed reply has Retry instead
               <>
-                {message.finishReason === 'length' && (
+                {canRerun && message.finishReason === 'length' && (
                   <button
                     type="button"
                     title="Ask the model to carry on from where it stopped"
@@ -256,13 +259,15 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
                     <ChevronsRightIcon className="size-3.5" /> Continue
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                  onClick={() => void api.messages.regenerate(message.chatId)}
-                >
-                  <RotateCcwIcon className="size-3.5" /> Regenerate
-                </button>
+                {canRerun && (
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => void api.messages.regenerate(message.chatId)}
+                  >
+                    <RotateCcwIcon className="size-3.5" /> Regenerate
+                  </button>
+                )}
                 {text && (
                   <button
                     type="button"
@@ -347,11 +352,13 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
   const [atBottom, setAtBottom] = useState(true)
-  const busy = messages.at(-1)?.status === 'streaming'
+  // From the chat's status rather than the last message, which isn't a streaming reply yet while
+  // older messages are being summarised.
+  const busy = useStore((s) => !!messages[0] && s.statuses[messages[0].chatId] === 'streaming')
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
   const compacting = useStore((s) => !!messages[0] && !!s.compacting[messages[0].chatId])
   // Messages above the latest summary are only on screen; the model gets the summary instead.
-  const summaryIndex = messages.findLastIndex((m) => m.role === 'summary' && m.status === 'complete')
+  const summaryIndex = latestSummary(messages)
 
   // Changes when you send something or open another chat. Either way, go to the bottom.
   const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
@@ -389,7 +396,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
                   {m.role === 'user' ? (
                     <UserMessage message={m} editable={i === lastUserIndex} busy={busy} />
                   ) : (
-                    <AssistantMessage message={m} isLast={i === messages.length - 1} />
+                    <AssistantMessage message={m} isLast={i === messages.length - 1} busy={busy} />
                   )}
                 </div>
               )}

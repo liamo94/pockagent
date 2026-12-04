@@ -123,6 +123,15 @@ describe('classifyError', () => {
     ).toBe('offline')
   })
 
+  it('reads the plain-text errors that harnesses like Claude Code throw', () => {
+    expect(kindOf(new Error('Prompt is too long'))).toBe('too-long')
+    expect(kindOf(new Error('Claude is overloaded right now. Try again shortly.'))).toBe('overloaded')
+    expect(classifyError(new Error('Your Claude account is on hold.'))).toEqual({
+      kind: 'other',
+      message: 'Your Claude account is on hold.',
+    })
+  })
+
   it('describes the last error after the SDK gives up retrying', () => {
     const last = apiError(429, anthropic('rate_limit_error', 'This request would exceed the rate limit.'))
     const error = new RetryError({

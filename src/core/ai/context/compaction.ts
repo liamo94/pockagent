@@ -1,3 +1,4 @@
+import { compactionRange } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import type { Message, ModelLimits } from '@shared/types'
 import type { ModelContext } from './build-context'
@@ -20,11 +21,6 @@ export function shouldCompact(tokens: number, limits: ModelLimits): boolean {
   return tokens >= roomToSend(limits) * COMPACT_AT
 }
 
-/** The latest summary that finished, which stands in for every message before it. */
-export function latestSummary(messages: Message[]): number {
-  return messages.findLastIndex((m) => m.role === 'summary' && m.status === 'complete' && messageText(m))
-}
-
 export interface CompactionPlan {
   /** The messages to summarise. */
   turns: Message[]
@@ -40,14 +36,15 @@ export interface CompactionPlan {
  * answering. Null when there's nothing older to summarise.
  */
 export function planCompaction(messages: Message[]): CompactionPlan | null {
-  const at = messages.findLastIndex((m) => m.role === 'user')
-  const before = messages[at]
-  if (!before) return null
-  const from = latestSummary(messages.slice(0, at))
-  const turns = messages.slice(from + 1, at).filter((m) => m.role !== 'summary')
-  if (turns.length === 0) return null
-  const previous = from >= 0 ? messageText(messages[from]!) : undefined
-  return { turns, previous, before }
+  // The rule is in shared/ because the UI uses it too, to offer Compact.
+  const range = compactionRange(messages)
+  if (!range) return null
+  const summary = messages[range.from - 1]
+  return {
+    turns: messages.slice(range.from, range.to).filter((m) => m.role !== 'summary'),
+    previous: summary ? messageText(summary) : undefined,
+    before: messages[range.to]!,
+  }
 }
 
 /**

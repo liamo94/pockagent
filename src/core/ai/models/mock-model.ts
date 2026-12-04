@@ -185,7 +185,7 @@ function summaryOf(transcript: string): Scenario {
   const sentences = [
     `Mock summary of ${count(yours.length, 'message', 'messages')} from the user and ${count(replies, 'reply', 'replies')}.`,
     transcript.includes('<earlier_summary>') ? 'It builds on an earlier summary.' : '',
-    transcript.includes('[Earlier messages were left out') ? 'The oldest messages were left out to fit.' : '',
+    transcript.includes('messages were left out') ? 'Some messages were left out to fit.' : '',
     yours.length ? `The user started with ${quote(yours[0])} and last said ${quote(yours.at(-1))}.` : '',
   ]
   return { about: '', pace: 20, text: sentences.filter(Boolean).join(' ') }

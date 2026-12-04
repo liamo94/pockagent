@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { canCompact } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import {
   ArchiveIcon,
@@ -29,14 +30,7 @@ import {
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { billingNote, modelName, sameModel, timeAgo } from '@/lib/format'
-import {
-  canCompact,
-  useCurrentChat,
-  useCurrentModel,
-  useCurrentProvider,
-  useStore,
-  type PalettePage,
-} from '@/lib/store'
+import { useCurrentChat, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
 import { StatusDot } from './StatusDot'

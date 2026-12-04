@@ -1,4 +1,5 @@
-import { textParts } from '@shared/message-parts'
+import { latestSummary } from '@shared/compaction'
+import { messageText, textParts } from '@shared/message-parts'
 import type { AppEvent, AttachmentInput, Chat, ChatStatus, ContextSize, Message } from '@shared/types'
 import { buildContext } from '../ai/context/build-context'
 import { measureContext } from '../ai/context/context-window'
@@ -131,14 +132,18 @@ export class ChatService {
     const { store } = this.deps
     const chat = await store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
+    const saved = await store.listMessages(chatId)
     // Your custom instructions steer replies, not what the chat was about, so they're left out.
     const { messages } = await buildContext({
-      messages: await store.listMessages(chatId),
+      messages: saved,
       systemPrompt: '',
       loadAttachment: (id) => store.getAttachmentData(id),
     })
     if (messages.length === 0) throw new Error('There’s nothing to summarise yet.')
-    return (await this.summariser.summarise({ chatModel: chat.model, messages })).text
+    // In a compacted chat, buildContext starts after the summary, so fold the summary in.
+    const summary = saved[latestSummary(saved)]
+    const previous = summary ? messageText(summary) : undefined
+    return (await this.summariser.summarise({ chatModel: chat.model, messages, previous })).text
   }
 
   /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */

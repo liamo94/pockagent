@@ -341,7 +341,7 @@ describe('ChatService', () => {
       expect(calls).toBe(3)
     })
 
-    it('stops while summarising, saving neither a summary nor a reply', async () => {
+    it('stops while summarising, saving no summary and a stopped reply', async () => {
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
       const { store, service, events, titler } = setup(chatModel)
       const chat = await store.createChat(model)
@@ -357,10 +357,27 @@ describe('ChatService', () => {
       service.stop(chat.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
 
-      expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
+      const messages = await store.listMessages(chat.id)
+      expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant'])
+      // Like Stop at any other point, so the reply offers Regenerate.
+      expect(messages.at(-1)).toMatchObject({ status: 'stopped', parts: [] })
       expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: false })
       expect(service.getStatuses()).toEqual({})
       expect(chatModel.doStreamCalls).toHaveLength(1)
+    })
+
+    it('folds the summary into Copy summary, so it covers the whole chat', async () => {
+      const { store, service, titler } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'first')
+      await exchange(service, chat.id, 'second')
+      await service.compact(chat.id)
+
+      await service.summarise(chat.id)
+      const prompt = JSON.stringify(titler.doGenerateCalls.at(-1)!.prompt)
+      expect(prompt).toContain('<earlier_summary>')
+      expect(prompt).toContain('User: second')
+      expect(prompt).not.toContain('User: first')
     })
 
     it('leaves out the oldest messages when no summary can be written', async () => {
