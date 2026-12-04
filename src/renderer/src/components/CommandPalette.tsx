@@ -7,6 +7,15 @@ import {
   ClipboardListIcon,
   ClipboardPasteIcon,
   CopyIcon,
+  FolderOpenIcon,
+  KeyRoundIcon,
+  MonitorIcon,
+  MoonIcon,
+  PlugIcon,
+  RefreshCwIcon,
+  StethoscopeIcon,
+  SunIcon,
+  SunMoonIcon,
   CpuIcon,
   FileCodeIcon,
   FileTextIcon,
@@ -27,8 +36,9 @@ import {
   SquareIcon,
   SquarePenIcon,
 } from 'lucide-react'
-import { COMMANDS, commandApplies, commandLabel, type CommandId } from '@shared/commands'
+import { APPEARANCE_NAMES, COMMANDS, commandApplies, commandLabel, type CommandId } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
+import type { Appearance } from '@shared/types'
 import {
   CommandDialog,
   CommandEmpty,
@@ -68,6 +78,12 @@ const ICONS: Partial<Record<CommandId, ReactNode>> = {
   'toggle-pinned': <PinIcon />,
   'hide-window': <EyeOffIcon />,
   'open-settings': <SettingsIcon />,
+  'choose-appearance': <SunMoonIcon />,
+  'add-api-key': <KeyRoundIcon />,
+  'connect-claude-code': <PlugIcon />,
+  'refresh-models': <RefreshCwIcon />,
+  'open-data-folder': <FolderOpenIcon />,
+  'copy-diagnostics': <StethoscopeIcon />,
   'paste-last-reply': <ClipboardPasteIcon />,
   'archive-chat': <ArchiveIcon />,
   'unarchive-chat': <ArchiveRestoreIcon />,
@@ -76,12 +92,19 @@ const ICONS: Partial<Record<CommandId, ReactNode>> = {
   'stop-reply': <SquareIcon />,
 }
 
+const APPEARANCE_ICONS: Record<Appearance, ReactNode> = {
+  system: <MonitorIcon />,
+  light: <SunIcon />,
+  dark: <MoonIcon />,
+}
+
 const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
   chat: 'Search chats…',
   running: 'Search running chats…',
   rename: 'New name…',
+  appearance: 'Choose an appearance…',
 }
 
 /** How many chats and models the top level shows; "Open chat…" lists every chat. */
@@ -153,6 +176,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     (c) => c.title,
   )
   const newName = query.trim()
+  const appearances = fuzzySort(Object.entries(APPEARANCE_NAMES) as [Appearance, string][], query, ([, name]) => name)
   // Models from every connected provider, once you've typed enough to narrow them down.
   const connected = providers.filter((p) => p.connected)
   const shownModels =
@@ -249,6 +273,21 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
           <CommandGroup heading="Running chats">
             {runningChats.map((c) => (
               <ChatItem key={c.id} chat={{ ...c, snippet: null }} onSelect={() => close(() => void openChat(c.id))} />
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'appearance' && appearances.length > 0 && (
+          <CommandGroup heading="Appearance">
+            {appearances.map(([appearance, name]) => (
+              <CommandItem
+                key={appearance}
+                value={`appearance:${appearance}`}
+                onSelect={() => close(() => void api.settings.update({ appearance }))}
+              >
+                {APPEARANCE_ICONS[appearance]}
+                <span className="flex-1">{name}</span>
+                {appearance === ctx.appearance && <CheckIcon className="text-teal" />}
+              </CommandItem>
             ))}
           </CommandGroup>
         )}

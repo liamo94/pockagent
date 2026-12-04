@@ -161,8 +161,8 @@ pages, and Backspace goes back.
 - **Settings** (shipped).
 - **Delete chat and Rename chat** (shipped). The small window has no sidebar, so this is how it
   deletes a chat. Rename is a page that starts from the current name.
-- **Refresh models** (Phase 2). `api.providers.refreshModels` exists, but nothing in the UI calls
-  it. When a provider releases a model, you wait for the automatic refresh.
+- **Refresh models** (shipped). For when a provider releases a model and you don't want to wait for
+  the automatic refresh.
 - **Regenerate, Edit last message and Continue** (shipped).
 - **Rerun with model…** (Phase 6). Opens the model list and regenerates the last reply on the model
   you pick, without changing the chat's model. The ⌘K side of "Rerun on another model" (Models).
@@ -179,12 +179,11 @@ pages, and Backspace goes back.
   is how you find the one that just finished.
 - **Reopen deleted chat** (shipped). The undo toast goes after a few seconds. This brings back
   the last deleted chat afterwards.
-- **Appearance: …** and **Theme: …** (Phase 2). Light, dark or system, and the theme, without
-  opening Settings.
-- **Add API key and Connect Claude Code** (Phase 2). Today only in the provider picker and Settings.
+- **Appearance: …** (shipped) and **Theme: …** (with a second theme). Light, dark or system, and
+  the theme, without opening Settings.
+- **Add API key and Connect Claude Code** (shipped).
 - **Keyboard shortcuts** (Phase 2). Opens the ⌘/ cheat sheet (Keyboard).
-- **Developer** (Phase 2, and Phase 3 for the inspector). Open the inspector, open the data folder,
-  copy diagnostics.
+- **Developer.** Open the data folder and Copy diagnostics (shipped); open the inspector (Phase 3).
 
 How the palette itself works:
 

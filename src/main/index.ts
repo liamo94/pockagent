@@ -1,10 +1,11 @@
 import { join } from 'node:path'
-import { app, nativeTheme } from 'electron'
+import { app, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { DEV_PROVIDERS, PROVIDERS } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
 import { CommandRegistry } from '@core/commands/registry'
+import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
@@ -63,6 +64,23 @@ async function start(): Promise<void> {
       'toggle-expanded': () => chatWindow.toggleExpanded(),
       'toggle-pinned': () => chatWindow.togglePinned(),
       'hide-window': () => chatWindow.hide(true),
+      'open-data-folder': () => void shell.openPath(dataDir),
+      'copy-diagnostics': async () => {
+        const text = formatDiagnostics({
+          appVersion: app.getVersion(),
+          packaged: app.isPackaged,
+          versions: process.versions,
+          os: `macOS ${process.getSystemVersion()}`,
+          arch: process.arch,
+          dataDir,
+          homeDir: app.getPath('home'),
+          providers: await providers.list(),
+          settings: settings.settings,
+          chatCount: (await store.listChats()).length,
+        })
+        await clipboard.writeText(text)
+        emit({ type: 'toast', kind: 'info', message: 'Diagnostics copied. Nothing private is included.' })
+      },
     },
     (id) => {
       chatWindow.show()

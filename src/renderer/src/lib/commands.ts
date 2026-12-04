@@ -32,6 +32,8 @@ export function commandContext(s: StoreState): CommandContext {
     nextUnreadChatId: s.chats.find((c) => c.id !== s.currentChatId && s.statuses[c.id]?.type === 'unread')?.id ?? null,
     runningChats: Object.values(s.statuses).filter(isBusy).length,
     deletedChat: s.deletedChat,
+    providers: s.providers,
+    appearance: s.settings?.appearance ?? 'system',
   }
 }
 
@@ -55,7 +57,22 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'next-unread-chat': (ctx) => void useStore.getState().openChat(ctx.nextUnreadChatId),
   'running-chats': () => useStore.getState().openPalette('running'),
   'reopen-deleted-chat': (ctx) => void useStore.getState().restoreChat(ctx.deletedChat!, true),
-  'open-settings': () => useStore.setState({ view: 'settings', palette: null }),
+  'open-settings': () => useStore.setState({ view: 'settings', palette: null, addingKey: false }),
+  'choose-appearance': () => useStore.getState().openPalette('appearance'),
+  'add-api-key': () => useStore.setState({ view: 'settings', palette: null, addingKey: true }),
+  'connect-claude-code': () =>
+    void toast.promise(
+      api.providers.connect('claude-code').then((problem) => {
+        if (problem) throw new Error(problem)
+      }),
+      { loading: 'Connecting Claude Code…', success: 'Claude Code connected.', error: (error: Error) => error.message },
+    ),
+  'refresh-models': () =>
+    void toast.promise(api.providers.refreshModels(), {
+      loading: 'Refreshing models…',
+      success: 'Models refreshed.',
+      error: (error: Error) => error.message,
+    }),
   'paste-last-reply': (ctx) => void api.window.pasteBack(ctx.lastReply!),
   'copy-last-reply': (ctx) => copy(ctx.lastReply!, 'Reply copied.'),
   'copy-last-code-block': (ctx) => copy(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),

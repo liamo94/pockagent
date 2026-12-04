@@ -28,19 +28,17 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-8. **App actions in ⌘K:** Appearance, Theme, Add API key, Connect Claude Code, Refresh models,
-   Developer (open the data folder, copy diagnostics).
-9. **Export chat** and **Open in editor** (pick the editor in Settings), using `chatToMarkdown`
-   (`shared/markdown.ts`).
-10. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
+10. **Export chat** and **Open in editor** (pick the editor in Settings), using `chatToMarkdown`
+    (`shared/markdown.ts`).
+11. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
     chats until pins exist (11.1).
-11. **Shortcut cheat sheet** on ⌘/, read from the command list.
-12. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
+12. **Shortcut cheat sheet** on ⌘/, read from the command list.
+13. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
     ⌘⌫ delete), checked against macOS and our menu.
-13. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
+14. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
     regenerates.
-14. **Find in chat** on ⌘F, with Electron's `findInPage`.
-15. **Message actions show on focus,** not only on hover.
+15. **Find in chat** on ⌘F, with Electron's `findInPage`.
+16. **Message actions show on focus,** not only on hover.
 
 ## Phase 3: Tokens, cost and the inspector
 
@@ -256,8 +254,12 @@ screen.
     model reasons.
   - Sidebar rows animate when a chat is added, archived, restored or deleted.
   - The composer grows and shrinks smoothly as you type, and attachments animate in and out.
+- **A black and red look.** Change the theme from Mangle's teal to black and red, with a light
+  version as well as the dark one. Decide whether Mangle stays as a second theme; if it does,
+  that's when "Theme: …" goes into ⌘K.
 - **Settings and customization:**
-  - Themes beyond Mangle, accent colour, font and font size, compact mode.
+  - Themes beyond Mangle, accent colour, font and font size, compact mode. With a second theme,
+    add a "Theme: …" page to ⌘K next to "Appearance: …".
   - Window size, position and opacity, and whether it opens at the cursor or under the icon.
   - Choose the title model, notification style and menu bar icon style.
   - Default model per provider and per persona.
