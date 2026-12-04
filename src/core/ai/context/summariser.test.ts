@@ -122,7 +122,11 @@ describe('Summariser', () => {
     const { summariser, small } = setup('  The user asked about the dev server port: 5173.\n')
     const summary = await summariser.summarise({ chatModel: opus, messages: chat })
 
-    expect(summary).toBe('The user asked about the dev server port: 5173.')
+    expect(summary).toEqual({
+      text: 'The user asked about the dev server port: 5173.',
+      model: haiku,
+      usage: { inputTokens: 1, outputTokens: 1 },
+    })
     const prompt = small.doGenerateCalls[0]!.prompt
     expect(prompt[0]).toEqual({ role: 'system', content: PROMPTS.summary })
     expect(JSON.stringify(prompt[1])).toContain('User: Which port does the dev server use?')
@@ -131,7 +135,10 @@ describe('Summariser', () => {
   it('moves to the chat model when the chat is too long for the small one', async () => {
     const { summariser, small } = setup()
     const long: ModelMessage[] = [{ role: 'user', content: 'word '.repeat(2000) }]
-    expect(await summariser.summarise({ chatModel: opus, messages: long })).toBe('From the big model.')
+    expect(await summariser.summarise({ chatModel: opus, messages: long })).toMatchObject({
+      text: 'From the big model.',
+      model: opus,
+    })
     expect(small.doGenerateCalls).toHaveLength(0)
   })
 

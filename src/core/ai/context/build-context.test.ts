@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Message, MessagePart } from '@shared/types'
+import { PROMPTS } from '../prompts'
 import { buildContext } from './build-context'
 
 let nextId = 0
@@ -26,6 +27,22 @@ const build = (messages: Message[], systemPrompt = '') =>
   buildContext({ messages, systemPrompt, loadAttachment: async () => null })
 
 describe('buildContext', () => {
+  it('sends the latest summary in place of the messages before it', async () => {
+    const context = await build(
+      [
+        message('user', [{ type: 'text', text: 'Old question' }]),
+        message('assistant', [{ type: 'text', text: 'Old answer' }]),
+        message('summary', [{ type: 'text', text: 'They covered the old question.' }]),
+        message('user', [{ type: 'text', text: 'New question' }]),
+      ],
+      'Be brief.',
+    )
+    expect(context.instructions).toBe(
+      `Be brief.\n\n${PROMPTS.compacted}\n\n<summary>\nThey covered the old question.\n</summary>`,
+    )
+    expect(context.messages).toEqual([{ role: 'user', content: 'New question' }])
+  })
+
   it('sends the system prompt as instructions, and only when there is one', async () => {
     expect((await build([], '  Be brief. ')).instructions).toBe('Be brief.')
     expect((await build([], '   ')).instructions).toBeUndefined()

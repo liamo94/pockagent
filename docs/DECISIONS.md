@@ -46,8 +46,8 @@ something, and paste the answer back where you were.
   long for the cheap one. The model reads the chat as a transcript, with images and files named
   but not sent, and your custom instructions left out. If the chat is too long for both, the
   oldest turns are left out. A summary keeps the goal, decisions, open questions and exact names,
-  numbers and code, in a few sentences up to about 400 words (`summary.md`). Nothing in the UI uses
-  it yet; `api.messages.summarise` is ready for compaction and Copy summary.
+  numbers and code, in a few sentences up to about 400 words (`summary.md`). Compaction uses it;
+  `api.messages.summarise` is ready for Copy summary.
 - **Rough cost labels in the model picker:** Cheap, Mid, Pricey or Very expensive, plus a line on what
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
@@ -60,10 +60,24 @@ something, and paste the answer back where you were.
   1,600 per image (`estimateTokens`). It's free, instant and works the same for every provider, and
   a warning only needs to be roughly right.
 - **A bar above the composer warns when a chat is nearly too long for its model:** from 80% of the
-  room it has (the window, less room for the longest reply), with New chat. Past 100% it turns red
-  and adds Switch model. It's measured when a reply finishes or the model changes. Closing it hides
-  it for that chat until it gets worse. If the last reply already failed for being too long, the
-  error box says so and the bar stays hidden.
+  room it has (the window, less room for the longest reply), with Compact and New chat. Past 100%
+  it turns red and adds Switch model. Compact only shows when there's something older than your
+  latest message to summarise. It's measured whenever messages are added, a reply finishes or the
+  model changes. Closing it hides it for that chat until it gets worse. If the last reply already
+  failed for being too long, the error box says so and the bar stays hidden.
+- **Long chats are compacted, not cut off.** Before a request passes 90% of the model's room, the
+  messages before your latest one are summarised, and the model is sent the summary in their
+  place. Your latest message and its reply stay word for word. The summary is saved as a message
+  of its own, so every later request uses it, and the next compaction folds it into a new one.
+  - All messages stay on screen. The ones the model no longer sees are dimmed above a "Summarised"
+    divider, which opens to show the summary and the model that wrote it. Summaries aren't in
+    search: they'd only repeat what's already there.
+  - The summary goes in the system prompt, after your custom instructions, rather than as a
+    message, so the conversation still starts with one of yours.
+  - If the provider says the chat is too long anyway, it compacts and tries once more.
+  - If no summary can be written, that request leaves out the oldest messages instead, with a
+    toast. Nothing is saved, so the next request tries to summarise again.
+  - Stop works while it summarises, and leaves no summary and no reply.
 - **Token usage is saved on every reply** but not shown yet.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.

@@ -4,6 +4,22 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-04: compaction
+
+- **Long chats are compacted.** Before a request passes 90% of the model's room, the messages
+  before your latest one are summarised by the small model and sent in their place. The summary
+  is saved in the chat, and later ones fold it in (a rolling summary). See
+  [concepts/compaction.md](concepts/compaction.md).
+- **The summary goes in the system prompt, not in a message.** Sent as a message, it would either
+  come before your first message as a user turn of its own, or need a made-up assistant turn
+  after it. Providers differ on how strictly they want turns to alternate. In the system prompt,
+  the conversation keeps the shape every provider accepts.
+- **The provider's "too long" is the backstop for our estimate.** About four characters a token
+  runs low for code, and Claude Code's models have no known limit at all. So a request refused as
+  too long, before any words arrive, is compacted and tried once more. This relies on
+  `classifyError` recognising the refusal, which is tested for Anthropic and OpenAI. It isn't
+  tested for Claude Code.
+
 ## 2026-12-03: how full a chat is
 
 - **The AI SDK asks Anthropic for the longest reply by default.** With no `maxOutputTokens`,

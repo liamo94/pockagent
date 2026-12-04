@@ -220,7 +220,8 @@ function toSdkTools(tools: Tool[]) {
   )
 }
 
-function addUsage(total: TokenUsage, step: LanguageModelUsage): TokenUsage {
+/** Adds one model call's tokens, in the AI SDK's shape, to a running total in ours. */
+export function addUsage(total: TokenUsage, step: LanguageModelUsage): TokenUsage {
   const reasoning = (total.reasoningTokens ?? 0) + (step.outputTokenDetails?.reasoningTokens ?? 0)
   const cached = (total.cachedInputTokens ?? 0) + (step.inputTokenDetails?.cacheReadTokens ?? 0)
   return {

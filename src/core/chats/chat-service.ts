@@ -10,6 +10,7 @@ import { ToolRegistry } from '../ai/tools/tool'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { ChatRunner } from './chat-runner'
+import { Compactor } from './compactor'
 import { StatusTracker } from './status-tracker'
 import { firstLine, Titler } from './titler'
 
@@ -48,6 +49,7 @@ export class ChatService {
       approve: deps.approve ?? refuseAll,
       statuses: this.statuses,
       titler: new Titler(deps),
+      compactor: new Compactor({ ...deps, summariser: this.summariser }),
     })
   }
 
@@ -136,7 +138,12 @@ export class ChatService {
       loadAttachment: (id) => store.getAttachmentData(id),
     })
     if (messages.length === 0) throw new Error('There’s nothing to summarise yet.')
-    return this.summariser.summarise({ chatModel: chat.model, messages })
+    return (await this.summariser.summarise({ chatModel: chat.model, messages })).text
+  }
+
+  /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */
+  async compact(chatId: string): Promise<void> {
+    await this.runner.compact(chatId)
   }
 
   stop(chatId: string): void {

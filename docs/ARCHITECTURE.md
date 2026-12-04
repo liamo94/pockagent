@@ -32,14 +32,16 @@ core/
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside agents as models. claude-code/ wraps the Claude Code CLI.
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
-                  says roughly how many tokens that is. Summariser sums up a run of messages.
+                  says roughly how many tokens that is. Summariser sums up a run of messages;
+                  compaction.ts decides what a summary replaces.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
     prompts/      Every prompt we write, as .md files.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
-                  reply, StatusTracker drives the dots, Titler names the chat.
+                  reply, StatusTracker drives the dots, Titler names the chat, Compactor saves
+                  summaries of long chats.
   commands/       Commands with IDs. Global shortcuts and Settings read this list.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use.
@@ -52,6 +54,7 @@ core/
 2. `main/api/messages.ts` checks the attachments and calls `ChatService.send`.
 3. `ChatService` saves your message and starts `ChatRunner` for the reply.
 4. `ChatRunner` loads the chat, and `buildContext` turns it into a system prompt plus model messages.
+   If that's nearly too long for the model, `Compactor` summarises the older messages first.
 5. `runAgent` sends that to the model through the AI SDK. Text, thinking and tool calls stream back
    as events.
 6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the

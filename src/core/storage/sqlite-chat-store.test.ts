@@ -86,6 +86,32 @@ describe('SqliteChatStore', () => {
     expect(new TextDecoder().decode(data!.data)).toBe('abc')
   })
 
+  it('puts a summary just before a message, and leaves it out of search', async () => {
+    const chat = await store.createChat(model)
+    const first = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('first') })
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('reply') })
+    const latest = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('latest') })
+
+    const usage = { inputTokens: 10, outputTokens: 2 }
+    const summary = await store.addMessage({
+      chatId: chat.id,
+      role: 'summary',
+      parts: textParts('They talked about zebras.'),
+      usage,
+      before: latest.id,
+    })
+    expect(summary).toMatchObject({ parentId: reply.id, usage })
+
+    const messages = await store.listMessages(chat.id)
+    expect(messages.map((m) => m.id)).toEqual([first.id, reply.id, summary.id, latest.id])
+    expect(messages[3]!.parentId).toBe(summary.id)
+    // New messages still go at the end.
+    const next = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('next') })
+    expect((await store.listMessages(chat.id)).at(-1)!.id).toBe(next.id)
+
+    expect(await store.search('zebras')).toEqual([])
+  })
+
   it('deletes a message and everything after it', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('one') })

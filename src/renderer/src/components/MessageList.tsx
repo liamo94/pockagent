@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDownIcon,
   ChevronsRightIcon,
   ClipboardPasteIcon,
+  ChevronDownIcon,
   FileTextIcon,
+  LoaderCircleIcon,
   PencilIcon,
   RotateCcwIcon,
   TriangleAlertIcon,
@@ -17,7 +19,7 @@ import { formatBytes } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
 import { useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { CopyButton } from './Markdown'
+import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 
 function Attachments({ items }: { items: AttachmentMeta[] }) {
@@ -287,12 +289,69 @@ function AssistantMessage({ message, isLast }: { message: Message; isLast: boole
   )
 }
 
+/**
+ * Where a summary stands in for the messages above it: the model is sent the summary instead of
+ * them. Shows "Summarising…" while one is being written. See docs/concepts/compaction.md.
+ */
+function SummaryDivider({ message }: { message?: Message }) {
+  const [open, setOpen] = useState(false)
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const label = (
+    <span className="flex items-center gap-1.5">
+      {message ? (
+        <>
+          Summarised
+          <ChevronDownIcon className={cn('size-3 transition-transform', open && 'rotate-180')} />
+        </>
+      ) : (
+        <>
+          <LoaderCircleIcon className="size-3 animate-spin" />
+          Summarising earlier messages…
+        </>
+      )}
+    </span>
+  )
+  return (
+    <div className="text-xs text-muted-foreground">
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        {message ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            className="rounded-full px-2 py-0.5 hover:bg-muted hover:text-foreground"
+            title="The model is sent this summary instead of the messages above. Click to read it."
+            onClick={() => setOpen(!open)}
+          >
+            {label}
+          </button>
+        ) : (
+          label
+        )}
+        <div className="h-px flex-1 bg-border" />
+      </div>
+      {message && open && (
+        <div className="mt-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-foreground">
+          <Markdown text={messageText(message)} />
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            {message.model && <span>Written by {modelName(models, message.model)}</span>}
+            <CopyButton text={messageText(message)} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function MessageList({ messages }: { messages: Message[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
   const [atBottom, setAtBottom] = useState(true)
   const busy = messages.at(-1)?.status === 'streaming'
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
+  const compacting = useStore((s) => !!messages[0] && !!s.compacting[messages[0].chatId])
+  // Messages above the latest summary are only on screen; the model gets the summary instead.
+  const summaryIndex = messages.findLastIndex((m) => m.role === 'summary' && m.status === 'complete')
 
   // Changes when you send something or open another chat. Either way, go to the bottom.
   const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
@@ -319,13 +378,23 @@ export function MessageList({ messages }: { messages: Message[] }) {
         }}
       >
         <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-6">
-          {messages.map((m, i) =>
-            m.role === 'user' ? (
-              <UserMessage key={m.id} message={m} editable={i === lastUserIndex} busy={busy} />
-            ) : (
-              <AssistantMessage key={m.id} message={m} isLast={i === messages.length - 1} />
-            ),
-          )}
+          {messages.map((m, i) => (
+            <Fragment key={m.id}>
+              {/* A new summary lands just above your latest message. */}
+              {compacting && i === lastUserIndex && <SummaryDivider />}
+              {m.role === 'summary' ? (
+                m.status === 'complete' && <SummaryDivider message={m} />
+              ) : (
+                <div className={cn(i < summaryIndex && 'opacity-60')}>
+                  {m.role === 'user' ? (
+                    <UserMessage message={m} editable={i === lastUserIndex} busy={busy} />
+                  ) : (
+                    <AssistantMessage message={m} isLast={i === messages.length - 1} />
+                  )}
+                </div>
+              )}
+            </Fragment>
+          ))}
         </div>
       </div>
       {/* Messages fade out above the composer instead of stopping at a hard edge. */}

@@ -26,6 +26,8 @@ This has consequences:
 - Failed replies are left out, even if some text arrived before the error, so the model never
   sees half an answer as something it said. Empty replies are left out too. Replies you stopped
   stay in: you saw them and carried on.
+- Once a chat has been compacted, the latest summary stands in for every message before it, and
+  goes in the system prompt (see [compaction](compaction.md)).
 
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
 result is; see [tokens and cost](tokens-and-cost.md#estimating).
@@ -51,7 +53,8 @@ carry on chatting instead of stepping back to describe it.
   model to fold it in, so summaries can build on each other as a chat keeps growing.
 
 Summaries lose detail by design, so we only use them where that's the point: Copy summary, Move to
-a new chat, and compaction, which swaps old turns for a summary before a request would overflow.
+a new chat, and [compaction](compaction.md), which swaps old turns for a summary before a request
+would overflow.
 
 ## Claude Code is different
 

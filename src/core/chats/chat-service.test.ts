@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { messageText, textParts } from '@shared/message-parts'
@@ -7,6 +8,7 @@ import { ChatRunner } from './chat-runner'
 import { PROMPTS } from '../ai/prompts'
 import { ChatService } from './chat-service'
 import { StatusTracker } from './status-tracker'
+import type { Compactor } from './compactor'
 import type { Titler } from './titler'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll } from '../ai/tools/approval'
@@ -257,6 +259,130 @@ describe('ChatService', () => {
     expect(JSON.stringify(prompt)).not.toContain('Be brief.')
   })
 
+  describe('compaction', () => {
+    /** Sends `text` and waits for the reply to finish. */
+    const exchange = async (service: ChatService, chatId: string, text: string) => {
+      await service.send(chatId, text, [])
+      await vi.waitFor(() => expect(service.isRunning(chatId)).toBe(false))
+    }
+    const system = (call: { prompt: { role: string; content: unknown }[] }) =>
+      call.prompt.find((m) => m.role === 'system')?.content as string
+
+    it('summarises the older messages when you press Compact', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+      const { store, service, events } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'first')
+      await expect(service.compact(chat.id)).rejects.toThrow('nothing older')
+
+      await exchange(service, chat.id, 'second')
+      events.length = 0
+      await service.compact(chat.id)
+      const messages = await store.listMessages(chat.id)
+      expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'summary', 'user', 'assistant'])
+      expect(messages[2]).toMatchObject({ model: { modelId: 'claude-haiku' }, usage: { inputTokens: 1 } })
+      expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: true })
+      expect(events).toContainEqual({ type: 'messages-changed', chatId: chat.id })
+      expect(service.getStatuses()).toEqual({})
+
+      // From now on the model gets the summary, not the first exchange.
+      await exchange(service, chat.id, 'third')
+      const call = chatModel.doStreamCalls.at(-1)!
+      expect(system(call)).toContain('<summary>\n"Greeting the user."\n</summary>')
+      expect(JSON.stringify(call.prompt)).not.toContain('first')
+      expect(call.prompt.find((m) => m.role === 'user')).toMatchObject({ content: [{ text: 'second' }] })
+    })
+
+    it('compacts before a request that would nearly fill the model', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'x'.repeat(2600)) // 666 of 800 tokens: near, but not yet
+      expect(chatModel.doStreamCalls).toHaveLength(1)
+      await exchange(service, chat.id, 'y'.repeat(400)) // another 100 would pass 90%
+
+      expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual([
+        'user',
+        'assistant',
+        'summary',
+        'user',
+        'assistant',
+      ])
+      expect(JSON.stringify(chatModel.doStreamCalls[1]!.prompt)).not.toContain('xxxx')
+      expect(await service.contextSize(chat.id)).toMatchObject({ level: 'ok' })
+    })
+
+    it('compacts and tries once more when the provider says the chat is too long', async () => {
+      let calls = 0
+      const tooLong = new APICallError({
+        message: 'prompt is too long: 215332 tokens > 200000 maximum',
+        url: 'mock://messages',
+        requestBodyValues: {},
+        statusCode: 400,
+        responseBody: JSON.stringify({
+          type: 'error',
+          error: { type: 'invalid_request_error', message: 'prompt is too long: 215332 tokens > 200000 maximum' },
+        }),
+      })
+      const chatModel = new MockLanguageModelV4({
+        doStream: async (options) => {
+          if (calls++ === 1) throw tooLong
+          return streamOf(['ok'])(options)
+        },
+      })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'first')
+      await exchange(service, chat.id, 'second')
+
+      const messages = await store.listMessages(chat.id)
+      expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'summary', 'user', 'assistant'])
+      expect(messages.at(-1)).toMatchObject({ status: 'complete', error: null })
+      expect(calls).toBe(3)
+    })
+
+    it('stops while summarising, saving neither a summary nor a reply', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+      const { store, service, events, titler } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'x'.repeat(2600))
+      titler.doGenerate = ({ abortSignal }) =>
+        new Promise((_, reject) =>
+          abortSignal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+          ),
+        )
+      await service.send(chat.id, 'y'.repeat(400), [])
+      await vi.waitFor(() => expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: true }))
+      service.stop(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+      expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
+      expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: false })
+      expect(service.getStatuses()).toEqual({})
+      expect(chatModel.doStreamCalls).toHaveLength(1)
+    })
+
+    it('leaves out the oldest messages when no summary can be written', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+      const { store, service, events, titler } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'x'.repeat(2600))
+      titler.doGenerate = async () => {
+        throw new Error('The small model is down.')
+      }
+      await exchange(service, chat.id, 'y'.repeat(400))
+
+      expect((await store.listMessages(chat.id)).map((m) => m.role)).not.toContain('summary')
+      const prompt = chatModel.doStreamCalls[1]!.prompt
+      expect(prompt.filter((m) => m.role === 'user')).toHaveLength(1)
+      expect(JSON.stringify(prompt)).toContain('yyyy')
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: 'toast', message: expect.stringContaining('oldest messages were left out') }),
+      )
+    })
+  })
+
   it('sends attachments as image and text parts', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['seen']) })
     const { store, service } = setup(chatModel)
@@ -296,6 +422,7 @@ describe('ChatRunner', () => {
         () => {},
       ),
       titler: { write: async () => {} } as unknown as Titler,
+      compactor: { compact: async () => null } as unknown as Compactor,
       // The first run has saved its reply but hasn't finished: start the next one right there.
       emit: (event) => {
         if (event.type === 'message-updated' && event.message.status === 'complete') runner.start(chat.id)

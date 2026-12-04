@@ -120,6 +120,15 @@ describe('MockModel', () => {
     expect(text).toBe('Mock: 429')
   })
 
+  it('says when the start of the chat reached it as a summary', async () => {
+    const { text } = await generateText({
+      model,
+      instructions: `${PROMPTS.compacted}\n\n<summary>\nThey talked about ports.\n</summary>`,
+      prompt: 'and now?',
+    })
+    expect(text).toContain('The start of this chat reached me as a summary: “They talked about ports.”')
+  })
+
   it('writes a summary that says what it was given', async () => {
     const messages = [
       { role: 'user' as const, content: 'long story' },

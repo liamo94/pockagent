@@ -1,6 +1,8 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
 import { messageText } from '@shared/message-parts'
 import type { Message, ToolPart } from '@shared/types'
+import { PROMPTS } from '../prompts'
+import { latestSummary } from './compaction'
 
 /**
  * Context: everything the model sees on a turn. Models remember nothing between calls, so every
@@ -21,12 +23,21 @@ export async function buildContext(input: {
   systemPrompt: string
   loadAttachment: LoadAttachment
 }): Promise<ModelContext> {
+  // A summary stands in for everything before it (see compaction.ts).
+  const from = latestSummary(input.messages)
+  const summary = input.messages[from]
   const messages: ModelMessage[] = []
-  for (const message of input.messages) {
+  for (const message of input.messages.slice(from + 1)) {
     if (message.role === 'user') messages.push(await userMessage(message, input.loadAttachment))
-    else if (message.status !== 'error') messages.push(...assistantMessages(message))
+    else if (message.role === 'assistant' && message.status !== 'error') messages.push(...assistantMessages(message))
   }
-  return { instructions: input.systemPrompt.trim() || undefined, messages }
+  // It goes in the system prompt rather than as a message, so the conversation still starts with
+  // one of yours and takes turns, which some providers require.
+  const parts = [
+    input.systemPrompt.trim(),
+    summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
+  ]
+  return { instructions: parts.filter(Boolean).join('\n\n') || undefined, messages }
 }
 
 /** Text files are inlined as text; images go as files, which vision models can read. */

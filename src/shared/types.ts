@@ -110,7 +110,11 @@ export interface Chat extends Timestamps {
   lastActiveAt: number
 }
 
-export type MessageRole = 'user' | 'assistant'
+/**
+ * 'summary' stands in for every message before it: the model is sent the summary instead of them.
+ * See docs/concepts/compaction.md.
+ */
+export type MessageRole = 'user' | 'assistant' | 'summary'
 export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
 
 export type AttachmentKind = 'image' | 'text'
@@ -246,6 +250,8 @@ export type AppEvent =
   | { type: 'chats-changed' }
   /** Messages were removed or rewritten (edit, regenerate); reload the chat. */
   | { type: 'messages-changed'; chatId: string }
+  /** A summary of the chat's older messages is being written, or has finished. */
+  | { type: 'compacting'; chatId: string; active: boolean }
   | { type: 'statuses'; statuses: Record<string, ChatStatus> }
   | { type: 'settings-changed'; settings: Settings }
   | { type: 'providers-changed' }

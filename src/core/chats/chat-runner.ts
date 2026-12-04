@@ -1,6 +1,8 @@
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
-import type { AppEvent, Chat, ErrorAction, FinishReason, Message, TokenUsage } from '@shared/types'
-import { buildContext } from '../ai/context/build-context'
+import type { AppEvent, Chat, ErrorAction, FinishReason, Message, ModelRef, TokenUsage } from '@shared/types'
+import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { dropOldest, shouldCompact } from '../ai/context/compaction'
+import { estimateTokens } from '../ai/context/estimate-tokens'
 import { classifyError, describeError, errorAction } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
@@ -9,6 +11,7 @@ import type { Approver } from '../ai/tools/approval'
 import type { ToolRegistry } from '../ai/tools/tool'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
+import type { Compactor } from './compactor'
 import type { StatusTracker } from './status-tracker'
 import type { Titler } from './titler'
 
@@ -20,6 +23,7 @@ export interface RunnerDeps {
   approve: Approver
   statuses: StatusTracker
   titler: Titler
+  compactor: Compactor
   emit: (event: AppEvent) => void
   /** Called when a reply finishes while you weren't looking at it. */
   onUnseenReply: (chat: Chat, message: Message) => void
@@ -46,6 +50,26 @@ export class ChatRunner {
 
   stop(chatId: string): void {
     this.runs.get(chatId)?.controller.abort()
+  }
+
+  /** Summarises the chat's older messages now, as a run of its own so Stop works and sends wait. */
+  async compact(chatId: string): Promise<void> {
+    if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
+    const run: Run = { controller: new AbortController() }
+    this.runs.set(chatId, run)
+    this.deps.statuses.set(chatId, 'streaming')
+    try {
+      const chat = await this.deps.store.getChat(chatId)
+      if (!chat) return
+      const messages = await this.deps.store.listMessages(chatId)
+      const summary = await this.deps.compactor.compact(chat, messages, run.controller.signal)
+      if (!summary) throw new Error('There’s nothing older to summarise yet.')
+    } catch (error) {
+      if (!run.controller.signal.aborted) throw error
+    } finally {
+      if (this.runs.get(chatId) === run) this.runs.delete(chatId)
+      this.deps.statuses.set(chatId, null)
+    }
   }
 
   /** Fills in the reply that's still streaming, so a chat opened mid-reply shows it so far. */
@@ -77,7 +101,7 @@ export class ChatRunner {
   }
 
   private async run(chatId: string, run: Run, continuing?: Message): Promise<void> {
-    const { store, providers, settings, emit } = this.deps
+    const { store, providers, emit } = this.deps
     const { controller } = run
     const chat = await store.getChat(chatId)
     if (!chat) {
@@ -85,15 +109,14 @@ export class ChatRunner {
       return
     }
     const saved = await store.listMessages(chatId)
-    const context = await buildContext({
-      messages: saved,
-      systemPrompt: settings.settings.systemPrompt,
-      loadAttachment: (id) => store.getAttachmentData(id),
-    })
-    // The model sees its cut-off reply, then a request to go on that you never see.
-    if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
     // The model that wrote the reply finishes it.
     const model = continuing?.model ?? chat.model
+    let context = await this.fitContext(chat, model, run, continuing)
+    if (!context) {
+      // Stopped while the older messages were being summarised.
+      this.deps.statuses.set(chatId, null)
+      return
+    }
 
     let message: Message
     if (continuing) {
@@ -125,26 +148,41 @@ export class ChatRunner {
     let action: ErrorAction | null = null
     let usage: TokenUsage | null = null
     let finishReason: FinishReason | null = null
-    try {
-      const result = await runAgent(
-        {
-          chatId,
-          model: await providers.languageModel(model),
-          ...context,
-          tools: this.deps.tools.list(),
-          approve: this.deps.approve,
-          signal: controller.signal,
-        },
-        onEvent,
-      )
-      usage = continuing?.usage ? addUsage(continuing.usage, result.usage) : result.usage
-      finishReason = result.finishReason
-    } catch (caught) {
-      if (!controller.signal.aborted) {
+    const partsBefore = parts.parts.length
+    let refused = false
+    for (;;) {
+      try {
+        const result = await runAgent(
+          {
+            chatId,
+            model: await providers.languageModel(model),
+            ...context,
+            tools: this.deps.tools.list(),
+            approve: this.deps.approve,
+            signal: controller.signal,
+          },
+          onEvent,
+        )
+        usage = continuing?.usage ? addUsage(continuing.usage, result.usage) : result.usage
+        finishReason = result.finishReason
+      } catch (caught) {
+        if (controller.signal.aborted) break
         const { kind, message } = classifyError(caught)
+        // The estimate ran low and the provider refused the chat as too long. Summarise and try
+        // once more, as long as nothing has streamed yet.
+        if (kind === 'too-long' && !refused && parts.parts.length === partsBefore) {
+          refused = true
+          const smaller = await this.compacted(chat, run, continuing).catch(() => null)
+          if (smaller) {
+            context = smaller
+            continue
+          }
+          if (controller.signal.aborted) break
+        }
         error = message
         action = errorAction(kind, providers.billingUrl(model.providerId))
       }
+      break
     }
 
     const status = controller.signal.aborted ? 'stopped' : error ? 'error' : 'complete'
@@ -170,6 +208,61 @@ export class ChatRunner {
       const question = saved.find((m) => m.role === 'user')
       void this.deps.titler.write(chat, question ? messageText(question) : '', messageText(message))
     }
+  }
+
+  /** What the model is sent for this run: the saved chat, plus a request to go on when continuing. */
+  private async contextFor(chatId: string, continuing?: Message): Promise<ModelContext> {
+    const { store, settings } = this.deps
+    const context = await buildContext({
+      messages: await store.listMessages(chatId),
+      systemPrompt: settings.settings.systemPrompt,
+      loadAttachment: (id) => store.getAttachmentData(id),
+    })
+    // The model sees its cut-off reply, then a request to go on that you never see.
+    if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
+    return context
+  }
+
+  /**
+   * The context, made to fit the model when it nearly doesn't: first by summarising the older
+   * messages, then, if that fails or isn't enough, by leaving out the oldest. Null if you stopped
+   * the run while it was summarising.
+   */
+  private async fitContext(chat: Chat, model: ModelRef, run: Run, continuing?: Message): Promise<ModelContext | null> {
+    let context = await this.contextFor(chat.id, continuing)
+    const info = (await this.deps.providers.models()).find(
+      (m) => m.providerId === model.providerId && m.modelId === model.modelId,
+    )
+    const limits = info?.limits
+    if (!limits || !shouldCompact(estimateTokens(context), limits)) return context
+
+    let failure: unknown = null
+    try {
+      context = (await this.compacted(chat, run, continuing)) ?? context
+    } catch (error) {
+      if (run.controller.signal.aborted) return null
+      failure = error
+    }
+    if (!shouldCompact(estimateTokens(context), limits)) return context
+
+    const fitted = dropOldest(context, limits)
+    if (fitted.dropped > 0) {
+      this.deps.emit({
+        type: 'toast',
+        kind: 'info',
+        message: failure
+          ? `Couldn’t summarise the older messages (${describeError(failure)}), so the oldest messages were left out of this request.`
+          : 'The oldest messages were left out of this request to make it fit.',
+      })
+    }
+    return fitted.context
+  }
+
+  /** Summarises the older messages: the context with the summary in, or null if there was nothing to summarise. */
+  private async compacted(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext | null> {
+    const messages = await this.deps.store.listMessages(chat.id)
+    const summary = await this.deps.compactor.compact(chat, messages, run.controller.signal)
+    return summary ? this.contextFor(chat.id, continuing) : null
   }
 }
 
