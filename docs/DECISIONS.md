@@ -171,6 +171,13 @@ something, and paste the answer back where you were.
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
 ⌘W hide.
 
+- **Every command is in one list,** `shared/commands.ts`, and ⌘K reads it. Each says where it runs
+  (`main` or `window`), whether it applies right now (`when`), and its in-window shortcut. The list
+  is in `shared/` rather than `core/` because `when` is a function and can't cross IPC: the UI
+  checks it against its own state, so ⌘K updates while open (Stop goes the moment a reply ends).
+  A window command started from main (a global shortcut, the tray) shows the window and reaches
+  the UI as a `run-command` event. Toggles with two meanings are either two commands with opposite
+  `when`s (Archive, Unarchive) or one with a title that changes (Expand, Collapse).
 - **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
   than your latest message to summarise, and not while a reply is running. Copy summary works on
   any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so
@@ -198,7 +205,7 @@ Reload and DevTools in development. Electron's default menu was active before, a
   so a new setting or one bad value never resets the rest.
 - **Things the app remembers** (model lists, window sizes, how to reach Claude Code) go in `state.json`, apart
   from preferences. v1's combined file is split on first launch.
-- **Global shortcuts** are saved by command ID. Commands come from one registry (`core/commands/`), so a new
+- **Global shortcuts** are saved by command ID. Commands come from one list (`shared/commands.ts`), so a new
   command can get a rebindable shortcut by setting `global: true`.
 
 ## Look and feel

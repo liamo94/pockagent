@@ -2,20 +2,30 @@ import { describe, expect, it, vi } from 'vitest'
 import { CommandRegistry } from './registry'
 
 describe('CommandRegistry', () => {
-  it('runs commands by ID and offers global ones for shortcuts', async () => {
+  it('runs main commands itself and forwards window ones to the UI', async () => {
     const toggle = vi.fn()
-    const commands = new CommandRegistry()
-    commands.register(
-      { id: 'toggle-window', title: 'Show or hide pockagent', global: true, run: toggle },
-      { id: 'open-settings', title: 'Settings', run: () => {} },
+    const forward = vi.fn()
+    const commands = new CommandRegistry(
+      { 'toggle-window': toggle, 'toggle-expanded': vi.fn(), 'toggle-pinned': vi.fn(), 'hide-window': vi.fn() },
+      forward,
     )
-    expect(commands.list().map((c) => c.id)).toEqual(['toggle-window', 'open-settings'])
-    expect(Object.keys(commands.globalHandlers())).toEqual(['toggle-window'])
 
-    commands.globalHandlers()['toggle-window']!()
     await commands.run('toggle-window')
-    expect(toggle).toHaveBeenCalledTimes(2)
+    expect(toggle).toHaveBeenCalledOnce()
+    await commands.run('open-settings')
+    expect(forward).toHaveBeenCalledWith('open-settings')
     await expect(commands.run('nope')).rejects.toThrow('no command called nope')
-    expect(() => commands.register({ id: 'open-settings', title: 'Again', run: () => {} })).toThrow()
+  })
+
+  it('offers global commands for system-wide shortcuts', () => {
+    const forward = vi.fn()
+    const commands = new CommandRegistry(
+      { 'toggle-window': vi.fn(), 'toggle-expanded': vi.fn(), 'toggle-pinned': vi.fn(), 'hide-window': vi.fn() },
+      forward,
+    )
+    const handlers = commands.globalHandlers()
+    expect(Object.keys(handlers)).toEqual(['toggle-window', 'new-chat'])
+    handlers['new-chat']!()
+    expect(forward).toHaveBeenCalledWith('new-chat')
   })
 })

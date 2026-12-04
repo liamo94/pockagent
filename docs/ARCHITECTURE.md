@@ -43,7 +43,8 @@ core/
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats.
-  commands/       Commands with IDs. Global shortcuts and Settings read this list.
+  commands/       Runs commands in main: main's handler for each 'main' command, and hands
+                  'window' ones to the UI. The list itself is shared/commands.ts.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
                   reports every write, so ChatService can tell the UI the chat list changed.
@@ -96,8 +97,13 @@ needs a third type in `definition.ts` and a case in `registry.ts`.
 `ChatService`. Set `needsApproval` to true for anything that changes something or sends data out.
 Until the popup can ask you, tools that need approval are refused (`tools/approval.ts`).
 
-**A global shortcut.** Register a command with `global: true` in `main/index.ts` and give it a
-default in `DEFAULT_SHORTCUTS` (`shared/settings.ts`). Settings lists it automatically.
+**A command.** Add it to `COMMANDS` in `shared/commands.ts`, with a `when` if it only applies
+sometimes and a `shortcut` if it has one in the window. A `runsIn: 'window'` command needs a
+handler in `renderer/src/lib/commands.ts`, a `runsIn: 'main'` one a handler where `main/index.ts`
+builds the `CommandRegistry`; typecheck fails until it has one. ⌘K lists it from there.
+
+**A global shortcut.** Set `global: true` on the command and give it a default in
+`DEFAULT_SHORTCUTS` (`shared/settings.ts`). Settings lists it automatically.
 
 **A setting.** Add one line to `settingsSchema` in `shared/settings.ts`, with its default.
 

@@ -1,6 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { canCompact } from '@shared/compaction'
-import { messageText } from '@shared/message-parts'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -9,6 +7,7 @@ import {
   ClipboardListIcon,
   ClipboardPasteIcon,
   CpuIcon,
+  EyeOffIcon,
   Maximize2Icon,
   MessageSquareIcon,
   PinIcon,
@@ -17,7 +16,7 @@ import {
   SquareIcon,
   SquarePenIcon,
 } from 'lucide-react'
-import { toast } from 'sonner'
+import { COMMANDS, commandApplies, commandTitle, type CommandId } from '@shared/commands'
 import {
   CommandDialog,
   CommandEmpty,
@@ -28,21 +27,28 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
-import { api } from '@/lib/api'
-import { billingNote, modelName, sameModel, timeAgo } from '@/lib/format'
+import { runCommand, useCommandContext } from '@/lib/commands'
+import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
-import { useCurrentChat, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
+import { useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
 import { StatusDot } from './StatusDot'
 
-interface PaletteCommand {
-  label: string
-  icon: ReactNode
-  shortcut?: string
-  run: () => void
-  /** Keeps the palette open, for commands that switch it to a list. */
-  keepOpen?: boolean
+const ICONS: Partial<Record<CommandId, ReactNode>> = {
+  'choose-provider': <Building2Icon />,
+  'choose-model': <CpuIcon />,
+  'new-chat': <SquarePenIcon />,
+  'toggle-expanded': <Maximize2Icon />,
+  'toggle-pinned': <PinIcon />,
+  'hide-window': <EyeOffIcon />,
+  'open-settings': <SettingsIcon />,
+  'paste-last-reply': <ClipboardPasteIcon />,
+  'archive-chat': <ArchiveIcon />,
+  'unarchive-chat': <ArchiveRestoreIcon />,
+  'copy-summary': <ClipboardListIcon />,
+  'compact-chat': <ShrinkIcon />,
+  'stop-reply': <SquareIcon />,
 }
 
 const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
@@ -76,107 +82,20 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const closePalette = useStore((s) => s.closePalette)
   const chats = useStore((s) => s.chats)
   const statuses = useStore((s) => s.statuses)
-  const currentChatId = useStore((s) => s.currentChatId)
-  const messages = useStore((s) => (s.currentChatId ? s.messages[s.currentChatId] : undefined))
   const openChat = useStore((s) => s.openChat)
-  const expanded = useStore((s) => s.expanded)
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
   const setModel = useStore((s) => s.setModel)
-  const archive = useStore((s) => s.archive)
-  const setView = useStore((s) => s.setView)
-  const currentChat = useCurrentChat()
   const currentModel = useCurrentModel()
   const currentProvider = useCurrentProvider()
+  const ctx = useCommandContext()
   const [query, setQuery] = useState('')
   const results = useSearch(page ? '' : query)
 
-  const lastReplyMessage = messages?.findLast((m) => m.role === 'assistant' && messageText(m))
-  const lastReply = lastReplyMessage && messageText(lastReplyMessage)
-  const busy = !!currentChatId && isBusy(statuses[currentChatId])
-
-  const commands: PaletteCommand[] = []
-  if (currentProvider) {
-    commands.push(
-      {
-        label: `Provider: ${currentProvider.name}`,
-        icon: <Building2Icon />,
-        keepOpen: true,
-        run: () => openPalette('provider'),
-      },
-      {
-        label: `Model: ${modelName(currentProvider.models, currentModel)}`,
-        icon: <CpuIcon />,
-        keepOpen: true,
-        run: () => openPalette('model'),
-      },
-    )
-  }
-  commands.push(
-    { label: 'New chat', icon: <SquarePenIcon />, shortcut: '⌘N', run: () => void openChat(null) },
-    {
-      label: expanded ? 'Collapse window' : 'Expand window',
-      icon: <Maximize2Icon />,
-      shortcut: '⌘⇧E',
-      run: () => api.window.toggleExpanded(),
-    },
-    { label: 'Pin or unpin window', icon: <PinIcon />, run: () => api.window.togglePinned() },
-    { label: 'Settings', icon: <SettingsIcon />, shortcut: '⌘,', run: () => setView('settings') },
-  )
-  if (lastReply) {
-    commands.push({
-      label: 'Paste last reply into previous app',
-      icon: <ClipboardPasteIcon />,
-      shortcut: '⌘↩',
-      run: () => void api.window.pasteBack(lastReply),
-    })
-  }
-  if (currentChat) {
-    commands.push(
-      currentChat.archivedAt
-        ? {
-            label: 'Unarchive chat',
-            icon: <ArchiveRestoreIcon />,
-            run: () => void api.chats.unarchive(currentChat.id),
-          }
-        : { label: 'Archive chat', icon: <ArchiveIcon />, run: () => archive(currentChat) },
-    )
-  }
-  if (currentChat && messages?.some((m) => m.role !== 'summary')) {
-    const chatId = currentChat.id
-    commands.push({
-      label: 'Copy summary of chat',
-      icon: <ClipboardListIcon />,
-      run: () =>
-        void toast.promise(
-          api.messages.summarise(chatId).then((summary) => api.clipboard.write(summary)),
-          {
-            loading: 'Summarising the chat…',
-            success: 'Summary copied.',
-            error: (error: Error) => error.message,
-          },
-        ),
-    })
-    // Only when there's something older than your latest message to summarise.
-    if (!busy && canCompact(messages)) {
-      commands.push({
-        label: 'Compact chat',
-        icon: <ShrinkIcon />,
-        run: () => void api.messages.compact(chatId).catch((error: Error) => toast.error(error.message)),
-      })
-    }
-  }
-  if (busy && currentChatId) {
-    commands.push({
-      label: 'Stop reply',
-      icon: <SquareIcon />,
-      shortcut: '⌘.',
-      run: () => void api.messages.stop(currentChatId),
-    })
-  }
-
   const q = query.trim().toLowerCase()
-  const shownCommands = commands.filter((c) => c.label.toLowerCase().includes(q))
+  const shownCommands = COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx))
+    .map((c) => ({ id: c.id, title: commandTitle(c, ctx), shortcut: 'shortcut' in c ? c.shortcut : undefined }))
+    .filter((c) => c.title.toLowerCase().includes(q))
   const shownChats = results
     ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
     : chats
@@ -231,14 +150,11 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         {!page && shownCommands.length > 0 && (
           <CommandGroup heading="Commands">
             {shownCommands.map((c) => (
-              <CommandItem
-                key={c.label}
-                value={`command:${c.label}`}
-                onSelect={() => (c.keepOpen ? c.run() : close(c.run))}
-              >
-                {c.icon}
-                {c.label}
-                {c.shortcut && <CommandShortcut>{c.shortcut}</CommandShortcut>}
+              // Commands that open one of ⌘K's lists reopen it straight away.
+              <CommandItem key={c.id} value={`command:${c.id}`} onSelect={() => close(() => runCommand(c.id))}>
+                {ICONS[c.id]}
+                {c.title}
+                {c.shortcut && <CommandShortcut>{formatShortcut(c.shortcut)}</CommandShortcut>}
               </CommandItem>
             ))}
           </CommandGroup>

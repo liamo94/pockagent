@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import type { Appearance, CliProviderInfo, CommandInfo, KeyProviderInfo, Settings } from '@shared/types'
+import { GLOBAL_COMMANDS } from '@shared/commands'
+import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -80,22 +81,12 @@ function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string
   )
 }
 
-/** Commands that can have a system-wide shortcut. Fixed while the app runs, so loaded once. */
-function useGlobalCommands(): CommandInfo[] {
-  const [commands, setCommands] = useState<CommandInfo[]>([])
-  useEffect(() => {
-    void api.commands.list().then((all) => setCommands(all.filter((c) => c.global)))
-  }, [])
-  return commands
-}
-
 export function SettingsView() {
   const settings = useStore((s) => s.settings)
   const providers = useStore((s) => s.providers)
   const defaultModel = useStore((s) => s.defaultModel)
   const setView = useStore((s) => s.setView)
   const [adding, setAdding] = useState(false)
-  const globalCommands = useGlobalCommands()
   if (!settings) return null
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
@@ -181,12 +172,12 @@ export function SettingsView() {
         </Section>
 
         <Section title="Shortcuts">
-          {globalCommands.map((command) => (
+          {GLOBAL_COMMANDS.map((command) => (
             <Row key={command.id} label={command.title}>
               <ShortcutRecorder
                 value={settings.shortcuts[command.id] ?? ''}
                 onChange={(keys) => {
-                  const taken = globalCommands.find(
+                  const taken = GLOBAL_COMMANDS.find(
                     (c) => c.id !== command.id && keys && settings.shortcuts[c.id] === keys,
                   )
                   if (taken) toast.error(`${formatShortcut(keys)} is already the shortcut for “${taken.title}”.`)

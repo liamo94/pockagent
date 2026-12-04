@@ -1,5 +1,6 @@
 // Types shared by the main process and the UI.
 import type { ChatStatus } from './chat-status'
+import type { WindowCommandId } from './commands'
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
 
@@ -222,14 +223,6 @@ export interface SearchResult {
 export type { Appearance, Settings } from './settings'
 export type { ChatStatus, RetryNote } from './chat-status'
 
-/** A command you can run or give a shortcut to. See core/commands. */
-export interface CommandInfo {
-  id: string
-  title: string
-  /** Can have a system-wide shortcut, set in Settings. */
-  global?: boolean
-}
-
 export interface ClipboardOffer {
   kind: 'text' | 'image'
   /** A short preview for text, a size like "1280×720" for images. */
@@ -254,6 +247,7 @@ export type AppEvent =
   | { type: 'providers-changed' }
   | { type: 'window-shown'; clipboard: ClipboardOffer | null }
   | { type: 'open-chat'; chatId: string | null }
-  | { type: 'navigate'; view: 'settings' | 'palette' }
+  /** Run a command in the UI (shared/commands.ts), e.g. one started by a global shortcut. */
+  | { type: 'run-command'; id: WindowCommandId }
   | { type: 'window-mode'; expanded: boolean; pinned: boolean }
   | { type: 'toast'; message: string; kind: 'info' | 'error' }

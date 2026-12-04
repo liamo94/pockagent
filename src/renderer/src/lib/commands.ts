@@ -1,0 +1,82 @@
+import { toast } from 'sonner'
+import { useShallow } from 'zustand/react/shallow'
+import { isBusy } from '@shared/chat-status'
+import {
+  commandApplies,
+  findCommand,
+  type CommandContext,
+  type CommandId,
+  type WindowCommandId,
+} from '@shared/commands'
+import { messageText } from '@shared/message-parts'
+import { api } from './api'
+import { modelName } from './format'
+import {
+  selectCurrentChat,
+  selectCurrentMessages,
+  selectCurrentModel,
+  selectCurrentProvider,
+  useStore,
+  type StoreState,
+} from './store'
+
+/** What the commands in shared/commands.ts see of the UI's state. */
+export function commandContext(s: StoreState): CommandContext {
+  const messages = selectCurrentMessages(s)
+  const reply = messages.findLast((m) => m.role === 'assistant' && messageText(m))
+  const provider = selectCurrentProvider(s)
+  return {
+    chat: selectCurrentChat(s),
+    messages,
+    busy: !!s.currentChatId && isBusy(s.statuses[s.currentChatId]),
+    lastReply: reply ? messageText(reply) : null,
+    providerName: provider?.name ?? null,
+    modelName: provider ? modelName(provider.models, selectCurrentModel(s)) : null,
+    expanded: s.expanded,
+    pinned: s.pinned,
+  }
+}
+
+/** The command context, kept current, for components that list commands. */
+export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
+
+/** How the UI runs each 'window' command. Typecheck fails if one is missing. */
+const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
+  'open-palette': () => useStore.getState().togglePalette(),
+  'choose-provider': () => useStore.getState().openPalette('provider'),
+  'choose-model': () => useStore.getState().openPalette('model'),
+  'new-chat': () => void useStore.getState().openChat(null),
+  'open-settings': () => useStore.setState({ view: 'settings', palette: null }),
+  'paste-last-reply': (ctx) => void api.window.pasteBack(ctx.lastReply!),
+  'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
+  'unarchive-chat': (ctx) => void api.chats.unarchive(ctx.chat!.id),
+  'copy-summary': (ctx) =>
+    void toast.promise(
+      api.messages.summarise(ctx.chat!.id).then((summary) => api.clipboard.write(summary)),
+      {
+        loading: 'Summarising the chat…',
+        success: 'Summary copied.',
+        error: (error: Error) => error.message,
+      },
+    ),
+  'compact-chat': (ctx) => void api.messages.compact(ctx.chat!.id).catch((error: Error) => toast.error(error.message)),
+  'stop-reply': (ctx) => void api.messages.stop(ctx.chat!.id),
+}
+
+/**
+ * Runs a command if it applies right now: a 'window' one here, a 'main' one in main. The `!`s in
+ * HANDLERS are safe because each command's `when` checks what its handler needs.
+ */
+export function runCommand(id: CommandId): void {
+  const command = findCommand(id)!
+  const ctx = commandContext(useStore.getState())
+  if (!commandApplies(command, ctx)) return
+  if (command.runsIn === 'window') HANDLERS[id as WindowCommandId](ctx)
+  else void api.commands.run(id)
+}
+
+/** Runs the commands main sends, e.g. from a global shortcut. Call before the store's init. */
+export const listenForCommands = (): (() => void) =>
+  api.onEvent((event) => {
+    if (event.type === 'run-command') runCommand(event.id)
+  })

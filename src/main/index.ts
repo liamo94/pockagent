@@ -54,10 +54,21 @@ async function start(): Promise<void> {
   await store.purgeDeleted()
   const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
-  const commands = new CommandRegistry()
 
   const chatWindow = new ChatWindow(state)
   const emit = chatWindow.send.bind(chatWindow)
+  const commands = new CommandRegistry(
+    {
+      'toggle-window': () => chatWindow.toggle(),
+      'toggle-expanded': () => chatWindow.toggleExpanded(),
+      'toggle-pinned': () => chatWindow.togglePinned(),
+      'hide-window': () => chatWindow.hide(true),
+    },
+    (id) => {
+      chatWindow.show()
+      emit({ type: 'run-command', id })
+    },
+  )
 
   const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
   const catalogueIds = Object.fromEntries(
@@ -107,19 +118,6 @@ async function start(): Promise<void> {
     chatWindow.show()
     emit({ type: 'open-chat', chatId })
   }
-
-  commands.register(
-    { id: 'toggle-window', title: 'Show or hide pockagent', global: true, run: () => chatWindow.toggle() },
-    { id: 'new-chat', title: 'New chat', global: true, run: () => openChat(null) },
-    {
-      id: 'open-settings',
-      title: 'Settings',
-      run: () => {
-        chatWindow.show()
-        emit({ type: 'navigate', view: 'settings' })
-      },
-    },
-  )
 
   let registeredShortcuts = ''
   let shortcutWarning: string | null = null

@@ -136,9 +136,9 @@ language label and a copy button.
 ## Command palette (⌘K)
 
 ⌘K can already search chats, switch provider and model, open Settings, expand or pin the window,
-paste the last reply and stop a reply. It builds its own list in `CommandPalette.tsx`. Moving these
-commands into the command registry (`core/commands/`) would give each one a shortcut and a place
-in Settings. Lists like "Open chat…" can be pages, the way "Model: …" is now, and Backspace goes back.
+paste the last reply and stop a reply. It lists the commands in `shared/commands.ts`, so a new
+command shows up there by being added to that list. Lists like "Open chat…" can be pages, the way
+"Model: …" is now, and Backspace goes back.
 
 - **Open chat…** (Phase 2). A page that lists your chats, newest first, and filters as you type.
   Today chats are mixed in with the commands.
@@ -195,8 +195,9 @@ How the palette itself works:
 - **Recently used first** (Phase 2). The commands you run most sit at the top before you type.
 - **Search models and chats from the top level** (Phase 2). Typing "sonnet" lists Sonnet models
   directly, without opening "Model: …" first.
-- **Only show what applies** (Phase 2). It already hides Stop when nothing is running. Keep doing
-  that as the list grows: no Continue unless the reply was cut off, no Compact in a short chat.
+- **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
+  running and Compact in a short chat. Keep doing that as the list grows: no Continue unless the
+  reply was cut off.
 
 ## Keyboard
 
