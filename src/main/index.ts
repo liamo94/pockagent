@@ -56,20 +56,8 @@ async function start(): Promise<void> {
   const clipboard = new ClipboardOffers()
   const commands = new CommandRegistry()
 
-  const window: ChatWindow = new ChatWindow(state, {
-    onShown: () => {
-      chats.markSeen()
-      warnAboutShortcuts()
-      void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
-      // The UI focuses the composer on this event, so it goes out even if the clipboard can't be read.
-      void clipboard
-        .offer()
-        .catch(() => null)
-        .then((offer) => window.send({ type: 'window-shown', clipboard: offer }))
-    },
-    onHidden: () => {},
-  })
-  const emit = window.send.bind(window)
+  const chatWindow = new ChatWindow(state)
+  const emit = chatWindow.send.bind(chatWindow)
 
   const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
   const catalogueIds = Object.fromEntries(
@@ -85,7 +73,7 @@ async function start(): Promise<void> {
   )
 
   const tray = new TrayIcon({
-    toggleWindow: (bounds) => window.toggle({ type: 'tray', bounds }),
+    toggleWindow: (bounds) => chatWindow.toggle({ type: 'tray', bounds }),
     openChat: (chatId) => openChat(chatId),
     openSettings: () => void commands.run('open-settings'),
     recentChats: () => store.listChats(),
@@ -97,26 +85,37 @@ async function start(): Promise<void> {
     providers,
     settings,
     emit,
-    isWindowVisible: () => window.isVisible(),
+    isWindowVisible: () => chatWindow.isVisible(),
     onStatusesChanged: (statuses) => tray.setStatuses(statuses),
     onUnseenReply: (chat, message) => {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
     },
   })
 
+  chatWindow.onShown(() => {
+    chats.markSeen()
+    warnAboutShortcuts()
+    void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
+    // The UI focuses the composer on this event, so it goes out even if the clipboard can't be read.
+    void clipboard
+      .offer()
+      .catch(() => null)
+      .then((offer) => emit({ type: 'window-shown', clipboard: offer }))
+  })
+
   function openChat(chatId: string | null): void {
-    window.show()
+    chatWindow.show()
     emit({ type: 'open-chat', chatId })
   }
 
   commands.register(
-    { id: 'toggle-window', title: 'Show or hide pockagent', global: true, run: () => window.toggle() },
+    { id: 'toggle-window', title: 'Show or hide pockagent', global: true, run: () => chatWindow.toggle() },
     { id: 'new-chat', title: 'New chat', global: true, run: () => openChat(null) },
     {
       id: 'open-settings',
       title: 'Settings',
       run: () => {
-        window.show()
+        chatWindow.show()
         emit({ type: 'navigate', view: 'settings' })
       },
     },
@@ -137,7 +136,7 @@ async function start(): Promise<void> {
 
   /** Waits until the window is on screen: at launch it's hidden, and a toast there would go unseen. */
   function warnAboutShortcuts(): void {
-    if (!shortcutWarning || !window.isVisible()) return
+    if (!shortcutWarning || !chatWindow.isVisible()) return
     emit({ type: 'toast', kind: 'error', message: shortcutWarning })
     shortcutWarning = null
   }
@@ -157,25 +156,25 @@ async function start(): Promise<void> {
     settings,
     commands,
     clipboard,
-    window,
+    chatWindow,
     emit,
     applySettings,
     openChat,
   }
   serveAttachments(store)
-  serveApi(createApi(ctx), window.win.webContents)
+  serveApi(createApi(ctx), chatWindow.win.webContents)
 
   applySettings(settings.settings)
   void providers.refreshModels()
 
   // Opening the app yourself shows the window; starting at login stays quietly in the menu bar.
   if (!app.getLoginItemSettings().wasOpenedAtLogin) {
-    window.win.webContents.once('did-finish-load', () => window.show())
+    chatWindow.win.webContents.once('did-finish-load', () => chatWindow.show())
   }
 
-  app.on('second-instance', () => window.show())
-  app.on('activate', () => window.show()) // clicking the app icon while it's already running
-  app.on('before-quit', () => window.prepareToQuit())
+  app.on('second-instance', () => chatWindow.show())
+  app.on('activate', () => chatWindow.show()) // clicking the app icon while it's already running
+  app.on('before-quit', () => chatWindow.prepareToQuit())
   app.on('will-quit', () => {
     clearInterval(purgeTimer)
     store.close()

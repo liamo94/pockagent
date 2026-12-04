@@ -52,8 +52,28 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
 
 /** ⌘K: jump to any chat (searching titles and messages) or run a command. */
 export function CommandPalette() {
-  const open = useStore((s) => s.paletteOpen)
-  const setOpen = useStore((s) => s.setPaletteOpen)
+  const palette = useStore((s) => s.palette)
+  const closePalette = useStore((s) => s.closePalette)
+  return (
+    <CommandDialog
+      open={!!palette}
+      onOpenChange={(open) => {
+        if (!open) closePalette()
+      }}
+      shouldFilter={false}
+      showCloseButton={false}
+      className="top-16 translate-y-0 sm:max-w-md"
+    >
+      {/* The dialog only renders this while open. Keyed, so each list starts with an empty search. */}
+      <PaletteBody key={palette?.page ?? 'commands'} page={palette?.page ?? null} />
+    </CommandDialog>
+  )
+}
+
+/** What ⌘K shows: the commands and chats, or one of its lists. */
+function PaletteBody({ page }: { page: PalettePage | null }) {
+  const openPalette = useStore((s) => s.openPalette)
+  const closePalette = useStore((s) => s.closePalette)
   const chats = useStore((s) => s.chats)
   const statuses = useStore((s) => s.statuses)
   const currentChatId = useStore((s) => s.currentChatId)
@@ -64,12 +84,11 @@ export function CommandPalette() {
   const setProvider = useStore((s) => s.setProvider)
   const setModel = useStore((s) => s.setModel)
   const archive = useStore((s) => s.archive)
+  const setView = useStore((s) => s.setView)
   const currentChat = useCurrentChat()
   const currentModel = useCurrentModel()
   const currentProvider = useCurrentProvider()
   const [query, setQuery] = useState('')
-  const page = useStore((s) => s.palettePage)
-  const setPage = useStore((s) => s.setPalettePage)
   const results = useSearch(page ? '' : query)
 
   const lastReplyMessage = messages?.findLast((m) => m.role === 'assistant' && messageText(m))
@@ -83,13 +102,13 @@ export function CommandPalette() {
         label: `Provider: ${currentProvider.name}`,
         icon: <Building2Icon />,
         keepOpen: true,
-        run: () => openPage('provider'),
+        run: () => openPalette('provider'),
       },
       {
         label: `Model: ${modelName(currentProvider.models, currentModel)}`,
         icon: <CpuIcon />,
         keepOpen: true,
-        run: () => openPage('model'),
+        run: () => openPalette('model'),
       },
     )
   }
@@ -102,7 +121,7 @@ export function CommandPalette() {
       run: () => api.window.toggleExpanded(),
     },
     { label: 'Pin or unpin window', icon: <PinIcon />, run: () => api.window.togglePinned() },
-    { label: 'Settings', icon: <SettingsIcon />, shortcut: '⌘,', run: () => useStore.setState({ view: 'settings' }) },
+    { label: 'Settings', icon: <SettingsIcon />, shortcut: '⌘,', run: () => setView('settings') },
   )
   if (lastReply) {
     commands.push({
@@ -166,37 +185,23 @@ export function CommandPalette() {
         .map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
 
   const close = (then: () => void): void => {
-    setOpen(false)
-    setQuery('')
-    setPage(null)
+    closePalette()
     then()
-  }
-  const openPage = (next: PalettePage | null): void => {
-    setPage(next)
-    setQuery('')
   }
   const matches = (text: string): boolean => text.toLowerCase().includes(q)
   const pageProviders = providers.filter((p) => p.connected && matches(p.name))
   const pageModels = (currentProvider?.models ?? []).filter((m) => matches(`${m.name} ${m.modelId}`))
 
   return (
-    <CommandDialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) openPage(null)
-      }}
-      shouldFilter={false}
-      showCloseButton={false}
-      className="top-16 translate-y-0 sm:max-w-md"
-    >
+    <>
       <CommandInput
+        autoFocus
         value={query}
         onValueChange={setQuery}
         placeholder={page ? PAGE_PLACEHOLDER[page] : 'Search chats or type a command…'}
         onKeyDown={(e) => {
           // Backspace on an empty search goes back from a list to the commands.
-          if (page && e.key === 'Backspace' && !query) openPage(null)
+          if (page && e.key === 'Backspace' && !query) openPalette(null)
         }}
       />
       <CommandList>
@@ -260,6 +265,6 @@ export function CommandPalette() {
           </CommandGroup>
         )}
       </CommandList>
-    </CommandDialog>
+    </>
   )
 }

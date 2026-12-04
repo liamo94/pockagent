@@ -10,11 +10,6 @@ type Mode = 'compact' | 'expanded'
 /** Where to open: next to the mouse (hotkey) or under the menu bar icon (click). */
 export type Anchor = { type: 'cursor' } | { type: 'tray'; bounds: Rectangle }
 
-interface Callbacks {
-  onShown: () => void
-  onHidden: () => void
-}
-
 /**
  * The one chat window. It's created hidden at launch and kept alive, so the hotkey shows it
  * instantly. Like Mangle, it hides on Esc or when you click into another app.
@@ -27,11 +22,9 @@ export class ChatWindow {
   private saveSizeTimer: NodeJS.Timeout | undefined
   private listening = false
   private waiting: AppEvent[] = []
+  private shownListeners: (() => void)[] = []
 
-  constructor(
-    private state: AppState,
-    private callbacks: Callbacks,
-  ) {
+  constructor(private state: AppState) {
     const [width, height] = state.windowSize('compact')
     this.win = new BrowserWindow({
       width,
@@ -99,6 +92,11 @@ export class ChatWindow {
     return this.win.isVisible()
   }
 
+  /** Calls `listener` each time the window appears. */
+  onShown(listener: () => void): void {
+    this.shownListeners.push(listener)
+  }
+
   /** Events go out once the UI is listening; until then (launch, a reload) they wait here. */
   send(event: AppEvent): void {
     if (this.win.isDestroyed()) return
@@ -117,7 +115,7 @@ export class ChatWindow {
     platform.unhide()
     this.win.show()
     this.win.focus()
-    this.callbacks.onShown()
+    for (const listener of this.shownListeners) listener()
   }
 
   /** `returnFocus` hands focus back to the previous app (Esc, ⌘W). A blur already moved it. */
@@ -125,7 +123,6 @@ export class ChatWindow {
     if (!this.win.isVisible()) return
     this.win.hide()
     if (returnFocus) platform.returnFocus()
-    this.callbacks.onHidden()
   }
 
   toggle(anchor?: Anchor): void {

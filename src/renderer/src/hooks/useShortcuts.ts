@@ -23,7 +23,7 @@ export function useShortcuts(): void {
       if (!e.metaKey) return
 
       if (key === 'n' && !e.shiftKey) void state.openChat(null)
-      else if (key === 'k') state.setPaletteOpen(!state.paletteOpen)
+      else if (key === 'k') state.togglePalette()
       else if (key === 'e' && e.shiftKey) api.window.toggleExpanded()
       else if (key === ',') state.setView('settings')
       else if (key === 'w') api.window.hide()

@@ -15,6 +15,7 @@ import { messageText } from '@shared/message-parts'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
@@ -80,13 +81,8 @@ function Retrying({ retry }: { retry: RetryNote }) {
 
 function UserMessage({ message, editable, busy }: { message: Message; editable: boolean; busy: boolean }) {
   const text = messageText(message)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(text)
-
-  const save = (): void => {
-    setEditing(false)
-    if (draft.trim() && draft !== text) void api.messages.editLast(message.chatId, draft)
-  }
+  const edit = useInlineEdit(text, (draft) => void api.messages.editLast(message.chatId, draft))
+  const editing = edit.draft !== null
 
   const canEdit = editable && !busy
   // Beside the message, not under it, so they take no space until you hover.
@@ -94,18 +90,9 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
     <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
       {text && <CopyButton text={text} iconOnly />}
       {canEdit && (
-        <button
-          type="button"
-          aria-label="Edit"
-          title="Edit"
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          onClick={() => {
-            setDraft(text)
-            setEditing(true)
-          }}
-        >
+        <Button variant="quiet" size="icon-action" aria-label="Edit" title="Edit" onClick={edit.start}>
           <PencilIcon className="size-3.5" />
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -119,25 +106,15 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
           <div className="w-full">
             <Textarea
               autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                // ⌘↩ saves too. Handling it here stops it also pasting the last reply.
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  save()
-                }
-                if (e.key === 'Escape') {
-                  e.stopPropagation()
-                  setEditing(false)
-                }
-              }}
+              value={edit.draft ?? ''}
+              onChange={(e) => edit.setDraft(e.target.value)}
+              onKeyDown={edit.onKeyDown}
             />
             <div className="mt-1.5 flex justify-end gap-1.5">
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <Button size="sm" variant="ghost" onClick={edit.cancel}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={save}>
+              <Button size="sm" onClick={edit.save}>
                 Send
               </Button>
             </div>
@@ -222,17 +199,12 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
           <div className="flex-1 selectable">{message.error}</div>
           {isLast && action && (
-            <Button size="sm" variant="outline" className="h-6" onClick={() => runAction(action)}>
+            <Button size="xs" variant="outline" onClick={() => runAction(action)}>
               {ACTION_LABELS[action.type]}
             </Button>
           )}
           {canRerun && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-6"
-              onClick={() => void api.messages.regenerate(message.chatId)}
-            >
+            <Button size="xs" variant="outline" onClick={() => void api.messages.regenerate(message.chatId)}>
               Retry
             </Button>
           )}
@@ -251,33 +223,29 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
             message.status !== 'error' && ( // a failed reply has Retry instead
               <>
                 {canRerun && message.finishReason === 'length' && (
-                  <button
-                    type="button"
+                  <Button
                     title="Ask the model to carry on from where it stopped"
-                    className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    variant="quiet"
+                    size="action"
                     onClick={() => void api.messages.continueReply(message.chatId)}
                   >
                     <ChevronsRightIcon className="size-3.5" /> Continue
-                  </button>
+                  </Button>
                 )}
                 {canRerun && (
-                  <button
-                    type="button"
-                    className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                    onClick={() => void api.messages.regenerate(message.chatId)}
-                  >
+                  <Button variant="quiet" size="action" onClick={() => void api.messages.regenerate(message.chatId)}>
                     <RotateCcwIcon className="size-3.5" /> Regenerate
-                  </button>
+                  </Button>
                 )}
                 {text && (
-                  <button
-                    type="button"
+                  <Button
                     title="Paste into the app you came from (⌘↩)"
-                    className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    variant="quiet"
+                    size="action"
                     onClick={() => void api.window.pasteBack(text)}
                   >
                     <ClipboardPasteIcon className="size-3.5" /> Paste back
-                  </button>
+                  </Button>
                 )}
               </>
             )}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { startTransition, useActionState, useState } from 'react'
 import { Loader2Icon } from 'lucide-react'
 import type { KeyProviderInfo, ProviderId } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -6,26 +6,28 @@ import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
+interface Failure {
+  providerId: ProviderId
+  message: string
+}
+
 /** Paste a key, test it with a small request, save it. Used on first run and in Settings. */
 export function AddKeyForm({ providers, onAdded }: { providers: KeyProviderInfo[]; onAdded?: () => void }) {
   const [providerId, setProviderId] = useState<ProviderId>(providers[0]?.id ?? 'anthropic')
   const [key, setKey] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [testing, setTesting] = useState(false)
+  // What went wrong testing the last key, kept with its provider so switching tabs hides it.
+  const [failure, test, testing] = useActionState(
+    async (_: Failure | null, tried: { providerId: ProviderId; key: string }): Promise<Failure | null> => {
+      const problem = await api.providers.addKey(tried.providerId, tried.key)
+      if (problem) return { providerId: tried.providerId, message: problem }
+      setKey('')
+      onAdded?.()
+      return null
+    },
+    null,
+  )
   const provider = providers.find((p) => p.id === providerId)
-
-  const submit = async (): Promise<void> => {
-    setTesting(true)
-    setError(null)
-    const problem = await api.providers.addKey(providerId, key)
-    setTesting(false)
-    if (problem) {
-      setError(problem)
-      return
-    }
-    setKey('')
-    onAdded?.()
-  }
+  const error = !testing && failure?.providerId === providerId ? failure.message : null
 
   if (!provider) return null
 
@@ -34,7 +36,7 @@ export function AddKeyForm({ providers, onAdded }: { providers: KeyProviderInfo[
       className="flex flex-col gap-2.5"
       onSubmit={(e) => {
         e.preventDefault()
-        void submit()
+        startTransition(() => test({ providerId, key }))
       }}
     >
       {providers.length > 1 && (
@@ -43,10 +45,7 @@ export function AddKeyForm({ providers, onAdded }: { providers: KeyProviderInfo[
             <button
               key={p.id}
               type="button"
-              onClick={() => {
-                setProviderId(p.id)
-                setError(null)
-              }}
+              onClick={() => setProviderId(p.id)}
               className={cn(
                 'flex-1 rounded-md py-1 text-xs font-medium text-muted-foreground',
                 p.id === providerId && 'bg-card text-foreground shadow-sm',

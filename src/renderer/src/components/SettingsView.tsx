@@ -93,6 +93,7 @@ export function SettingsView() {
   const settings = useStore((s) => s.settings)
   const providers = useStore((s) => s.providers)
   const defaultModel = useStore((s) => s.defaultModel)
+  const setView = useStore((s) => s.setView)
   const [adding, setAdding] = useState(false)
   const globalCommands = useGlobalCommands()
   if (!settings) return null
@@ -107,7 +108,7 @@ export function SettingsView() {
       <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
         <button
           type="button"
-          onClick={() => useStore.setState({ view: 'chat' })}
+          onClick={() => setView('chat')}
           className="flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground"
         >
           <ArrowLeftIcon className="size-3.5" /> Back to chat

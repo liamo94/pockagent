@@ -63,23 +63,33 @@ and the AI pieces named after their concepts.
 
 ## Phase 4: UI tidy-up
 
-- [ ] **⌘K state is split** across `paletteOpen`, `palettePage` (store) and `query` (local), reset
+- [x] **⌘K state is split** across `paletteOpen`, `palettePage` (store) and `query` (local), reset
       three slightly different ways (⌘K doesn't clear the query). Use
       `palette: { page } | null` and key the body on open.
-- [ ] **`focusRequest` is an event stored as a counter.** Register a focus callback instead.
-- [ ] **Three copies of inline rename/edit** (Header title, Sidebar row, user message) that have
+      _Done: `palette` in the store; `PaletteBody` is keyed on the page, so its search starts
+      empty on every open and every list._
+- [x] **`focusRequest` is an event stored as a counter.** Register a focus callback instead.
+      _Done: the composer's textarea registers through `composerRef`, and `autoFocus` covers
+      mounting._
+- [x] **Three copies of inline rename/edit** (Header title, Sidebar row, user message) that have
       already drifted. Extract `<InlineEdit>`, with `draft: string | null` instead of
       `editing` + `draft`.
-- [ ] **`AddKeyForm` and `ConnectCliProvider` hand-roll pending + error state.** Use React 19's
+      _Done: `useInlineEdit` holds the draft and the keys for all three; `<InlineEdit>` is the
+      one-line box the two renames share._
+- [x] **`AddKeyForm` and `ConnectCliProvider` hand-roll pending + error state.** Use React 19's
       `useActionState`.
-- [ ] **Components call `useStore.setState` directly** (view, clipboardOffer, dismissedWarnings)
+- [x] **Components call `useStore.setState` directly** (view, clipboardOffer, dismissedWarnings)
       next to existing actions. Use actions. Move delete-with-undo into the store like archive.
-- [ ] **A repeated small-button class string** (4+ copies). Add a `Button` variant.
-- [ ] **CommandPalette is always mounted** and rebuilds its commands on every streamed token.
+- [x] **A repeated small-button class string** (4+ copies). Add a `Button` variant.
+      _Done: `variant="quiet"` with sizes `action` and `icon-action`. The outline buttons hard-
+      coded to `h-6` use the existing `xs` size, which also makes their text `text-xs`._
+- [x] **CommandPalette is always mounted** and rebuilds its commands on every streamed token.
       Render the body only while open.
-- [ ] **`main/index.ts` relies on declaration order**: ChatWindow's callbacks use `chats` and
+- [x] **`main/index.ts` relies on declaration order**: ChatWindow's callbacks use `chats` and
       `providers` declared later, and `window` reads like the DOM global. Have ChatWindow emit
       events and subscribe once everything is built.
+      _Done: `chatWindow.onShown(…)` is subscribed after everything it uses is built, and
+      `window` is `chatWindow` in main and `AppContext`._
 - [x] **`canCompact` copied `planCompaction`'s rule.** Done on main in #20: both use
       `compactionRange` in `shared/compaction.ts`.
 

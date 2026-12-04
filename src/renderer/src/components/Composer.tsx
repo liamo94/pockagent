@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { ArrowUpIcon, ClipboardIcon, FileTextIcon, PaperclipIcon, PlusIcon, SquareIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
-import { useDraft, useStore } from '@/lib/store'
+import { composerRef, useDraft, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
@@ -16,13 +16,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const { text, attachments: pending } = useDraft(chatId)
   const updateDraft = useStore((s) => s.updateDraft)
   const [dragging, setDragging] = useState(false)
-  const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const focusRequest = useStore((s) => s.focusRequest)
   const clipboardOffer = useStore((s) => s.clipboardOffer)
+  const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
+  const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
-
-  useEffect(() => input.current?.focus(), [focusRequest])
 
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
@@ -58,9 +56,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const takeClipboard = async (): Promise<void> => {
     const to = chatId
     const attachment = await api.clipboard.take()
-    useStore.setState({ clipboardOffer: null })
+    dismissClipboardOffer()
     if (attachment) add(await shrinkImage(attachment).catch(() => attachment), to)
-    input.current?.focus()
+    focusComposer()
   }
 
   const submit = (): void => {
@@ -68,7 +66,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const attachments = pending.map((p) => p.input)
     pending.forEach((p) => p.url && URL.revokeObjectURL(p.url))
     updateDraft(chatId, () => ({ text: '', attachments: [] }))
-    useStore.setState({ clipboardOffer: null })
+    dismissClipboardOffer()
     send(text.trim(), attachments).catch((error: Error) => {
       toast.error(error.message)
       // Put back what you wrote so nothing is lost (unless you've started typing again). A new
@@ -123,7 +121,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             className="rounded-full p-1 text-muted-foreground hover:bg-muted"
             onClick={() => {
               api.clipboard.dismiss()
-              useStore.setState({ clipboardOffer: null })
+              dismissClipboardOffer()
             }}
           >
             <XIcon className="size-3" />
@@ -163,7 +161,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         )}
 
         <textarea
-          ref={input}
+          ref={composerRef}
+          autoFocus
           rows={1}
           value={text}
           placeholder={dragging ? 'Drop to attach' : 'Ask anything…'}

@@ -1,15 +1,16 @@
 import { Fragment, useRef, useState } from 'react'
 import { ArchiveIcon, ChevronRightIcon, MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
-import { toast } from 'sonner'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { groupByDate, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Highlight } from './Highlight'
+import { InlineEdit } from './InlineEdit'
 import { StatusDot } from './StatusDot'
 
 /** One chat in the list. Search results pass the matching text (if it wasn't the title) as `snippet`. */
@@ -26,14 +27,9 @@ function ChatRow({
   const current = useStore((s) => s.currentChatId === chat.id)
   const openChat = useStore((s) => s.openChat)
   const archive = useStore((s) => s.archive)
-  const [renaming, setRenaming] = useState(false)
-  const [draft, setDraft] = useState('')
+  const deleteChat = useStore((s) => s.deleteChat)
+  const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
-
-  const saveRename = (): void => {
-    setRenaming(false)
-    if (draft.trim()) void api.chats.rename(chat.id, draft)
-  }
 
   return (
     <div
@@ -45,21 +41,12 @@ function ChatRow({
       )}
     >
       <div className="min-w-0 flex-1">
-        {renaming ? (
-          <input
+        {rename.draft !== null ? (
+          <InlineEdit
+            edit={rename}
             ref={renameInput}
-            value={draft}
             onClick={(e) => e.stopPropagation()}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={saveRename}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveRename()
-              if (e.key === 'Escape') {
-                e.stopPropagation()
-                setRenaming(false)
-              }
-            }}
-            className="w-full rounded border bg-card px-1 text-xs outline-none"
+            className="w-full px-1 text-xs"
           />
         ) : (
           <div className="truncate text-xs font-medium">{chat.title}</div>
@@ -88,34 +75,18 @@ function ChatRow({
           onClick={(e) => e.stopPropagation()}
           // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
           onCloseAutoFocus={(e) => {
-            if (!renaming) return
+            if (rename.draft === null) return
             e.preventDefault()
             renameInput.current?.select()
           }}
         >
-          <DropdownMenuItem
-            onSelect={() => {
-              setDraft(chat.title)
-              setRenaming(true)
-            }}
-          >
-            Rename
-          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
           {chat.archivedAt ? (
             <DropdownMenuItem onSelect={() => void api.chats.unarchive(chat.id)}>Unarchive</DropdownMenuItem>
           ) : (
             <DropdownMenuItem onSelect={() => archive(chat)}>Archive</DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => {
-              void api.chats.delete(chat.id)
-              if (current) void openChat(null)
-              toast(`Deleted “${chat.title}”`, {
-                action: { label: 'Undo', onClick: () => void api.chats.restore(chat.id) },
-              })
-            }}
-          >
+          <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -127,6 +98,7 @@ function ChatRow({
 /** The chat list shown when the window is expanded. Archived chats fold away at the bottom. */
 export function Sidebar() {
   const chats = useStore((s) => s.chats)
+  const setView = useStore((s) => s.setView)
   const [query, setQuery] = useState('')
   const results = useSearch(query)
   const [showArchived, setShowArchived] = useState(false)
@@ -193,7 +165,7 @@ export function Sidebar() {
       </div>
       <button
         type="button"
-        onClick={() => useStore.setState({ view: 'settings' })}
+        onClick={() => setView('settings')}
         className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground"
       >
         <SettingsIcon className="size-3.5" /> Settings
