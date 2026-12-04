@@ -18,6 +18,9 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // pockagent: the small actions beside and under messages (Copy, Regenerate, Edit).
+        quiet:
+          "font-normal text-muted-foreground hover:bg-muted hover:text-foreground",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
@@ -28,6 +31,9 @@ const buttonVariants = cva(
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
+        // pockagent: for the quiet variant.
+        action: "gap-1 rounded px-1.5 py-0.5 text-xs",
+        "icon-action": "rounded p-1",
       },
     },
     defaultVariants: {

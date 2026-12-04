@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { CheckIcon, CopyIcon } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 
 /** Pulls plain text back out of highlighted code, for the copy button. */
 function textOf(node: ReactNode): string {
@@ -19,14 +19,11 @@ function textOf(node: ReactNode): string {
 export function CopyButton({ text, label = 'Copy', iconOnly }: { text: string; label?: string; iconOnly?: boolean }) {
   const [copied, setCopied] = useState(false)
   return (
-    <button
-      type="button"
+    <Button
+      variant="quiet"
+      size={iconOnly ? 'icon-action' : 'action'}
       aria-label={iconOnly ? label : undefined}
       title={iconOnly ? label : undefined}
-      className={cn(
-        'flex items-center gap-1 rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground',
-        iconOnly ? 'p-1' : 'px-1.5 py-0.5',
-      )}
       onClick={() => {
         void navigator.clipboard.writeText(text)
         setCopied(true)
@@ -35,7 +32,7 @@ export function CopyButton({ text, label = 'Copy', iconOnly }: { text: string; l
     >
       {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
       {!iconOnly && (copied ? 'Copied' : label)}
-    </button>
+    </Button>
   )
 }
 

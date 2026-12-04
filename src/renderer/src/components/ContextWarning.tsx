@@ -55,15 +55,15 @@ export function ContextWarning() {
       </span>
       <div className="ml-auto flex items-center gap-2">
         {compactable && (
-          <Button size="sm" variant="outline" className="h-6" disabled={busy} onClick={compact}>
+          <Button size="xs" variant="outline" disabled={busy} onClick={compact}>
             Compact
           </Button>
         )}
-        <Button size="sm" variant="outline" className="h-6" onClick={() => void state.openChat(null)}>
+        <Button size="xs" variant="outline" onClick={() => void state.openChat(null)}>
           New chat
         </Button>
         {over && (
-          <Button size="sm" variant="outline" className="h-6" onClick={() => state.openPalette('model')}>
+          <Button size="xs" variant="outline" onClick={() => state.openPalette('model')}>
             Switch model
           </Button>
         )}
@@ -71,9 +71,7 @@ export function ContextWarning() {
           type="button"
           aria-label="Dismiss"
           className="rounded-full p-1 hover:bg-muted"
-          onClick={() =>
-            useStore.setState((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chat.id]: size.level } }))
-          }
+          onClick={() => state.dismissWarning(chat.id, size.level)}
         >
           <XIcon className="size-3" />
         </button>

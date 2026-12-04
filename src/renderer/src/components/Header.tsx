@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -10,10 +9,12 @@ import {
 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { isBusy } from '@shared/chat-status'
 import { hasAnyProvider, useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { InlineEdit } from './InlineEdit'
 
 function IconButton({
   label,
@@ -49,42 +50,16 @@ function IconButton({
 /** The chat's name (double-click to rename), plus new chat, pin and expand. The model is picked in the composer. */
 function Title() {
   const chat = useCurrentChat()
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
+  const rename = useInlineEdit(chat?.title ?? '', (title) => {
+    if (chat) void api.chats.rename(chat.id, title)
+  })
 
   if (!chat) return <span className="truncate font-medium">New chat</span>
-  if (editing) {
-    const save = (): void => {
-      setEditing(false)
-      if (draft.trim() && draft !== chat.title) void api.chats.rename(chat.id, draft)
-    }
-    return (
-      <input
-        autoFocus
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing) save()
-          if (e.key === 'Escape') {
-            e.stopPropagation()
-            setEditing(false)
-          }
-        }}
-        className="min-w-0 flex-1 rounded border bg-card px-1.5 py-0.5 font-medium outline-none"
-      />
-    )
+  if (rename.draft !== null) {
+    return <InlineEdit edit={rename} autoFocus className="min-w-0 flex-1 px-1.5 py-0.5 font-medium" />
   }
   return (
-    <span
-      role="button"
-      title="Double-click to rename"
-      className="truncate font-medium"
-      onDoubleClick={() => {
-        setDraft(chat.title)
-        setEditing(true)
-      }}
-    >
+    <span role="button" title="Double-click to rename" className="truncate font-medium" onDoubleClick={rename.start}>
       {chat.title}
     </span>
   )

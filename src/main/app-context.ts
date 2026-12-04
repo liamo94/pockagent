@@ -15,7 +15,7 @@ export interface AppContext {
   settings: SettingsStore
   commands: CommandRegistry
   clipboard: ClipboardOffers
-  window: ChatWindow
+  chatWindow: ChatWindow
   emit: (event: AppEvent) => void
   /** Applies settings that live outside the UI: theme, login item, global shortcuts. */
   applySettings: (settings: Settings) => void

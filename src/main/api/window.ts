@@ -2,11 +2,11 @@ import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 import { platform } from '../platform'
 
-export const windowApi = ({ window, clipboard, emit }: AppContext): ApiGroups['window'] => ({
-  ready: () => window.uiReady(),
-  hide: () => window.hide(true),
-  toggleExpanded: () => window.toggleExpanded(),
-  togglePinned: () => window.togglePinned(),
+export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroups['window'] => ({
+  ready: () => chatWindow.uiReady(),
+  hide: () => chatWindow.hide(true),
+  toggleExpanded: () => chatWindow.toggleExpanded(),
+  togglePinned: () => chatWindow.togglePinned(),
   pasteBack: async (text) => {
     await clipboard.writeText(text)
     if (!platform.canPaste()) {
@@ -20,7 +20,7 @@ export const windowApi = ({ window, clipboard, emit }: AppContext): ApiGroups['w
       })
       return
     }
-    window.hide(true)
+    chatWindow.hide(true)
     // Give the previous app a moment to come forward before pressing ⌘V.
     setTimeout(() => void platform.paste().catch(() => {}), 150)
   },

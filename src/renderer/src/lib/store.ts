@@ -58,13 +58,11 @@ interface State {
   /** Context warnings you closed, per chat. A worse one (near → over) shows again. */
   dismissedWarnings: Record<string, ContextSize['level']>
   view: View
-  paletteOpen: boolean
-  palettePage: PalettePage | null
+  /** ⌘K, open at its commands (page null) or one of its lists. Null when it's closed. */
+  palette: { page: PalettePage | null } | null
   expanded: boolean
   pinned: boolean
   clipboardOffer: ClipboardOffer | null
-  /** Bumped to ask the composer to take focus. */
-  focusRequest: number
 }
 
 interface Actions {
@@ -72,10 +70,10 @@ interface Actions {
   init(): Promise<void>
   openChat(chatId: string | null): Promise<void>
   setView(view: View): void
-  setPaletteOpen(open: boolean): void
-  /** Opens ⌘K, at one of its lists if `page` is given. */
+  /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
   openPalette(page?: PalettePage | null): void
-  setPalettePage(page: PalettePage | null): void
+  closePalette(): void
+  togglePalette(): void
   setModel(model: ModelRef): Promise<void>
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
@@ -83,7 +81,18 @@ interface Actions {
   updateDraft(chatId: string | null, change: (draft: Draft) => Draft): void
   /** Moves a chat out of the list, with Undo. Archiving the open chat starts a new one. */
   archive(chat: Chat): void
+  /** Deletes a chat, with Undo. Deleting the open chat starts a new one. */
+  deleteChat(chat: Chat): void
+  dismissClipboardOffer(): void
+  /** Hides the chat's context warning until it gets worse. */
+  dismissWarning(chatId: string, level: ContextSize['level']): void
   focusComposer(): void
+}
+
+/** The composer's text box, set through its ref, so opening a chat or showing the window can focus it. */
+let composerInput: HTMLTextAreaElement | null = null
+export const composerRef = (element: HTMLTextAreaElement | null): void => {
+  composerInput = element
 }
 
 export const useStore = create<State & Actions>()((set, get) => {
@@ -161,8 +170,8 @@ export const useStore = create<State & Actions>()((set, get) => {
         void get().openChat(event.chatId)
         break
       case 'navigate':
-        if (event.view === 'settings') set({ view: 'settings', paletteOpen: false })
-        else set({ paletteOpen: true })
+        if (event.view === 'settings') set({ view: 'settings', palette: null })
+        else get().openPalette()
         break
       case 'window-mode':
         set({ expanded: event.expanded, pinned: event.pinned })
@@ -187,12 +196,10 @@ export const useStore = create<State & Actions>()((set, get) => {
     contextSize: null,
     dismissedWarnings: {},
     view: 'chat',
-    paletteOpen: false,
-    palettePage: null,
+    palette: null,
     expanded: false,
     pinned: false,
     clipboardOffer: null,
-    focusRequest: 0,
     drafts: {},
 
     async init() {
@@ -203,17 +210,19 @@ export const useStore = create<State & Actions>()((set, get) => {
     },
 
     async openChat(chatId) {
-      set({ currentChatId: chatId, view: 'chat', paletteOpen: false, draftModel: null })
+      set({ currentChatId: chatId, view: 'chat', palette: null, draftModel: null })
       api.chats.viewing(chatId)
       if (chatId) await loadMessages(chatId)
       get().focusComposer()
     },
 
     setView: (view) => set({ view }),
-    setPaletteOpen: (paletteOpen) => set(paletteOpen ? { paletteOpen } : { paletteOpen, palettePage: null }),
-    openPalette: (page = null) => set({ paletteOpen: true, palettePage: page }),
-    setPalettePage: (palettePage) => set({ palettePage }),
-    focusComposer: () => set((s) => ({ focusRequest: s.focusRequest + 1 })),
+    openPalette: (page = null) => set({ palette: { page } }),
+    closePalette: () => set({ palette: null }),
+    togglePalette: () => set((s) => ({ palette: s.palette ? null : { page: null } })),
+    dismissClipboardOffer: () => set({ clipboardOffer: null }),
+    dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
+    focusComposer: () => composerInput?.focus(),
 
     async setModel(model) {
       const { currentChatId } = get()
@@ -251,6 +260,14 @@ export const useStore = create<State & Actions>()((set, get) => {
       if (chat.id === get().currentChatId) void get().openChat(null)
       toast(`Archived “${chat.title}”`, {
         action: { label: 'Undo', onClick: () => void api.chats.unarchive(chat.id) },
+      })
+    },
+
+    deleteChat(chat) {
+      void api.chats.delete(chat.id)
+      if (chat.id === get().currentChatId) void get().openChat(null)
+      toast(`Deleted “${chat.title}”`, {
+        action: { label: 'Undo', onClick: () => void api.chats.restore(chat.id) },
       })
     },
   }
