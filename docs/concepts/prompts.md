@@ -9,8 +9,10 @@ system prompts and personas are on the roadmap (Phase 6).
 
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.
-`title.md` goes to a small, cheap model with the first exchange, to name the chat. `continue.md`
-follows a cut-off reply when you press Continue (see [streaming](streaming.md#continuing-a-cut-off-reply)).
+`title.md` goes to a small, cheap model with the first exchange, to name the chat. `summary.md`
+goes to one with a transcript of the chat, to sum it up (see [context](context.md#summarising)).
+`continue.md` follows a cut-off reply when you press Continue (see
+[streaming](streaming.md#continuing-a-cut-off-reply)).
 
 **Tool descriptions.** When a model can call tools, it decides when to use each one by reading its
 description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or

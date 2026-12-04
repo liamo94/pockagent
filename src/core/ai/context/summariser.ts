@@ -1,0 +1,142 @@
+import { generateText, type ModelMessage, type ToolResultPart } from 'ai'
+import type { ModelInfo, ModelRef } from '@shared/types'
+import { pickSmallModel } from '../models/model-lists'
+import type { ProviderRegistry } from '../models/registry'
+import { PROMPTS } from '../prompts'
+import { roomToSend } from './context-window'
+import { CHARS_PER_TOKEN } from './estimate-tokens'
+
+/**
+ * Summarising: a small, cheap model reads a run of messages and writes down what matters, so a
+ * few hundred words can stand in for the exact conversation. Compaction, Copy summary and Move to
+ * a new chat use it. See docs/concepts/context.md#summarising.
+ */
+
+/** Room for a few paragraphs. The prompt asks for less. */
+const SUMMARY_TOKENS = 2000
+
+/** The estimate is rough, so the transcript only fills this share of the model's room. */
+const SAFE_SHARE = 0.9
+
+const LABELS: Record<ModelMessage['role'], string | null> = {
+  system: null,
+  user: 'User',
+  assistant: 'Assistant',
+  tool: 'Tool',
+}
+
+export class Summariser {
+  constructor(private providers: Pick<ProviderRegistry, 'languageModel' | 'models'>) {}
+
+  /**
+   * Summarises `messages`, as buildContext makes them, with a small model from the chat's
+   * provider. `previous` is an earlier summary of what came before them, to fold in.
+   */
+  async summarise(input: {
+    chatModel: ModelRef
+    messages: ModelMessage[]
+    previous?: string
+    signal?: AbortSignal
+  }): Promise<string> {
+    const full = transcript(input.messages, input.previous)
+    const { model, room } = pickSummaryModel(await this.providers.models(), input.chatModel, tokensIn(full))
+    const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(PROMPTS.summary)) * CHARS_PER_TOKEN
+    const { text } = await generateText({
+      model: await this.providers.languageModel(model),
+      instructions: PROMPTS.summary,
+      prompt: transcript(input.messages, input.previous, maxChars),
+      maxOutputTokens: SUMMARY_TOKENS,
+      abortSignal: input.signal,
+    })
+    const summary = text.trim()
+    if (!summary) throw new Error('The summary came back empty.')
+    return summary
+  }
+}
+
+const tokensIn = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
+
+/**
+ * The small model if the transcript fits in it, otherwise whichever of it and the chat's model
+ * has more room. A model with no known limit counts as having room for anything.
+ */
+export function pickSummaryModel(
+  models: ModelInfo[],
+  chatModel: ModelRef,
+  tokens: number,
+): { model: ModelRef; room: number } {
+  const roomOf = (ref: ModelRef): number => {
+    const info = models.find((m) => m.providerId === ref.providerId && m.modelId === ref.modelId)
+    return info?.limits ? roomToSend(info.limits) : Infinity
+  }
+  const smallModel = pickSmallModel(models, chatModel)
+  const small = { model: smallModel, room: roomOf(smallModel) }
+  if (tokens + tokensIn(PROMPTS.summary) <= small.room * SAFE_SHARE) return small
+  const chat = { model: chatModel, room: roomOf(chatModel) }
+  return chat.room > small.room ? chat : small
+}
+
+/**
+ * The conversation as plain text, for a model to read as a document rather than carry on. With
+ * `maxChars`, the oldest turns are left out until the rest fits.
+ */
+export function transcript(messages: ModelMessage[], previous?: string, maxChars = Infinity): string {
+  const head = previous ? `<earlier_summary>\n${previous}\n</earlier_summary>\n\n` : ''
+  const turns = messages.flatMap((m) => {
+    const label = LABELS[m.role]
+    const text = label ? textOf(m) : ''
+    return text ? [`${label}: ${text}`] : []
+  })
+
+  const cut = '[Earlier messages were left out to fit.]\n\n'
+  let room = maxChars - head.length - cut.length - '<conversation>\n\n</conversation>'.length
+  const kept: string[] = []
+  for (const turn of turns.toReversed()) {
+    if (turn.length + 2 <= room) {
+      kept.unshift(turn)
+      room -= turn.length + 2
+    } else {
+      // Even the newest turn is too long: keep its end, which is usually what matters.
+      if (kept.length === 0 && room > 0) kept.unshift(`…${turn.slice(-(room - 1))}`)
+      break
+    }
+  }
+  const leftOut = kept.length < turns.length || kept[0]?.startsWith('…') ? cut : ''
+  return `${head}<conversation>\n${leftOut}${kept.join('\n\n')}\n</conversation>`
+}
+
+function textOf(message: ModelMessage): string {
+  if (typeof message.content === 'string') return message.content.trim()
+  return message.content
+    .map((part) => {
+      switch (part.type) {
+        case 'text':
+          return part.text.trim()
+        case 'image':
+          return '[an image]'
+        case 'file':
+          return part.mediaType.startsWith('image/') ? '[an image]' : `[a ${part.mediaType} file]`
+        case 'tool-call':
+          return `[used the ${part.toolName} tool: ${JSON.stringify(part.input ?? null)}]`
+        case 'tool-result':
+          return `[${part.toolName} returned: ${resultText(part)}]`
+        default:
+          // Thinking from earlier turns, and anything rarer, isn't part of the conversation.
+          return ''
+      }
+    })
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** Tool results can be long; the summary only needs their gist. */
+function resultText(part: ToolResultPart): string {
+  const { output } = part
+  const text =
+    output.type === 'text' || output.type === 'error-text'
+      ? output.value
+      : output.type === 'execution-denied'
+        ? 'the user said no'
+        : JSON.stringify('value' in output ? output.value : output)
+  return text.length > 2000 ? `${text.slice(0, 2000)}…` : text
+}

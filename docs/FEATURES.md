@@ -152,8 +152,8 @@ in Settings. Lists like "Open chat…" can be pages, the way "Model: …" is now
 - **Open chat in an editor** (Phase 2). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
-- **Copy summary** (Phase 1). A cheap model summarises the chat, the way `Titler` names it, and the
-  summary goes on the clipboard. For handing a decision or an answer to someone else.
+- **Copy summary** (Phase 1). `Summariser` sums up the chat with a cheap model, and the summary
+  goes on the clipboard. For handing a decision or an answer to someone else.
 - **Move to a new chat** (Phase 6). Start a fresh chat that carries this one over as a summary, or as
   the last few turns. Handy when a chat drifts onto a new topic or gets long. Forking from a chosen
   message is the same idea, and lands with it.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickDefaultModel, pickModelForProvider } from '@shared/default-model'
-import { chatModels, pickTitleModel, prettyName } from './model-lists'
+import { chatModels, pickSmallModel, prettyName } from './model-lists'
 import { isOpenAIChatModel } from './providers/openai'
 
 const isClaude = (id: string): boolean => id.startsWith('claude-')
@@ -73,18 +73,18 @@ describe('pickDefaultModel', () => {
   })
 })
 
-describe('pickTitleModel', () => {
+describe('pickSmallModel', () => {
   it('picks the small model from the same provider', () => {
     const all = [...anthropic, ...openai]
-    expect(pickTitleModel(all, { providerId: 'anthropic', modelId: 'claude-opus-5-5' }).modelId).toBe(
+    expect(pickSmallModel(all, { providerId: 'anthropic', modelId: 'claude-opus-5-5' }).modelId).toBe(
       'claude-haiku-5-5',
     )
-    expect(pickTitleModel(all, { providerId: 'openai', modelId: 'gpt-5.1' }).modelId).toBe('gpt-5.1-mini')
+    expect(pickSmallModel(all, { providerId: 'openai', modelId: 'gpt-5.1' }).modelId).toBe('gpt-5.1-mini')
   })
 
   it('falls back to the chat model', () => {
     const chat = { providerId: 'openai', modelId: 'gpt-5.1' } as const
-    expect(pickTitleModel([], chat)).toEqual(chat)
+    expect(pickSmallModel([], chat)).toEqual(chat)
   })
 })
 

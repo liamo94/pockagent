@@ -44,4 +44,5 @@ once a day. Treat it as a guide: it can lag behind a launch.
 
 Bigger models are smarter, slower and cost more. Most chats don't need the biggest one. pockagent
 defaults to a Sonnet-class model (`shared/default-model.ts`) and uses the smallest model from the
-same provider to write chat titles (`pickTitleModel`), because naming a chat is easy.
+same provider to write chat titles (`pickSmallModel`), because naming a chat is easy. Summaries use
+it too, unless the chat is too long for it (see [context](context.md#summarising)).

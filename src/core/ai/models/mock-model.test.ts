@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { APICallError, generateText, streamText } from 'ai'
 import { PROMPTS } from '../prompts'
 import { describeError } from '../errors'
+import { transcript } from '../context/summariser'
 import { MockModel, SCENARIOS } from './mock-model'
 
 const model = new MockModel('mock', 0)
@@ -117,5 +118,22 @@ describe('MockModel', () => {
   it('names chats after the scenario, quickly, even ones that fail', async () => {
     const { text } = await generateText({ model, instructions: PROMPTS.title, prompt: 'User: 429\n\nAssistant: ' })
     expect(text).toBe('Mock: 429')
+  })
+
+  it('writes a summary that says what it was given', async () => {
+    const messages = [
+      { role: 'user' as const, content: 'long story' },
+      { role: 'assistant' as const, content: 'A reply.' },
+      { role: 'user' as const, content: 'and then?' },
+    ]
+    const { text } = await generateText({
+      model,
+      instructions: PROMPTS.summary,
+      prompt: transcript(messages, 'Earlier things.'),
+    })
+    expect(text).toBe(
+      'Mock summary of 2 messages from the user and 1 reply. It builds on an earlier summary. ' +
+        'The user started with “long story” and last said “and then?”.',
+    )
   })
 })
