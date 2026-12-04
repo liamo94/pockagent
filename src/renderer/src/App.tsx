@@ -55,10 +55,6 @@ export function App() {
   useShortcuts()
 
   useEffect(() => {
-    void useStore.getState().init()
-  }, [])
-
-  useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.documentElement.classList.toggle('dark', dark)
   }, [theme, dark])

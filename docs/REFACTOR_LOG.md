@@ -1,0 +1,81 @@
+# Refactor log
+
+From an architecture review on 2026-12-04: maintainability, how easy the code is to follow, React
+habits (effects, accidental state machines), library use, and how easy it is to change. Work
+through it phase by phase; tick items off and note anything that changed on the way.
+
+What's already good, so it stays that way: the layers and the ESLint rules that keep them apart,
+`shared/message-parts.ts` used by both sides, the hand-written agent loop, the settings schema,
+and the AI pieces named after their concepts.
+
+## Phase 1: cheap fixes, no change in behaviour
+
+- [x] **`API_METHODS` only checked a subset.** Adding a method to `PockagentApi` and forgetting the
+      list compiled, then failed at runtime. It's now an object of `true`s checked with
+      `satisfies`, so a missing or extra method fails typecheck. (`shared/api.ts`, `preload/index.ts`)
+- [x] **Composer auto-grow used an effect.** Replaced with CSS `field-sizing: content`
+      (`field-sizing-content` in Tailwind), which Electron's Chromium supports. (`Composer.tsx`)
+- [x] **`init()` ran from an effect, guarded by a flag** so StrictMode's double effects didn't
+      subscribe twice. It now runs once in `main.tsx`, before React renders. (`main.tsx`, `App.tsx`,
+      `store.ts`)
+- [x] **`sameModel` lived in the UI**, while core compared `providerId` and `modelId` by hand in
+      five places. Moved to `shared/model-ref.ts` and used everywhere.
+- [x] **Two functions called `addUsage` with different signatures** (agent loop and ChatRunner).
+      Now `core/ai/usage.ts`: `fromSdkUsage` converts the AI SDK's shape, `sumUsage` adds two.
+- [x] **Listing providers decrypted every API key** just to show "Key ending 4f2a", and
+      `models()` lists providers on every reply, context check, title and summary. `KeyVault`
+      now remembers the hint after the first decrypt. (`main/keys.ts`)
+
+## Phase 2: one run state per chat
+
+- [ ] **"Is this chat busy?" has three answers**: `statuses[id] === 'streaming'`, the last
+      message's status, and `ChatRunner.isRunning`. The UI also keeps `compacting` and `retries`
+      maps. During a manual Compact they disagree (the Edit pencil shows but does nothing). Main
+      should push one state per chat, e.g. `idle | compacting | replying | retrying{at, reason}`,
+      and the UI derive everything from it. Keep unread/error as a separate "seen" concern.
+      Tool approvals (Phase 9) would otherwise add a fifth place.
+- [ ] **`ChatRunner.run` is ~100 lines** with six `let`s and a `for (;;)` with `continue`/`break`.
+      Pull out an `attempt()` that returns `{ ok } | { failed, kind } | { stopped }`, and set the
+      status in one `try/finally` instead of on each early return.
+
+## Phase 3: main pushes what it knows
+
+- [ ] **ContextWarning refetches from an effect** whose deps (`settled`, `messages.length`,
+      `last?.id`, `model`) guess when the size changes. Main knows when it changes; push a
+      `context-size` event instead.
+- [ ] **Snapshot and delta race (not reproduced).** Loading messages mid-reply (opening the chat,
+      `messages-changed`) takes main's snapshot when the request arrives. Deltas sent before the
+      reply reaches the UI apply to the old list and are then overwritten, so text can skip until
+      `message-updated` at the end. Add a sequence number per run, or an offset to `append`
+      updates, so stale deltas are dropped or a gap is noticed.
+- [ ] **`chats-changed` is emitted by hand** in 10 places across `main/api/chats.ts` and core.
+      Emit it from the store after writes so a new mutation can't forget.
+
+## Phase 4: UI tidy-up
+
+- [ ] **⌘K state is split** across `paletteOpen`, `palettePage` (store) and `query` (local), reset
+      three slightly different ways (⌘K doesn't clear the query). Use
+      `palette: { page } | null` and key the body on open.
+- [ ] **`focusRequest` is an event stored as a counter.** Register a focus callback instead.
+- [ ] **Three copies of inline rename/edit** (Header title, Sidebar row, user message) that have
+      already drifted. Extract `<InlineEdit>`, with `draft: string | null` instead of
+      `editing` + `draft`.
+- [ ] **`AddKeyForm` and `ConnectCliProvider` hand-roll pending + error state.** Use React 19's
+      `useActionState`.
+- [ ] **Components call `useStore.setState` directly** (view, clipboardOffer, dismissedWarnings)
+      next to existing actions. Use actions. Move delete-with-undo into the store like archive.
+- [ ] **A repeated small-button class string** (4+ copies). Add a `Button` variant.
+- [ ] **CommandPalette is always mounted** and rebuilds its commands on every streamed token.
+      Render the body only while open.
+- [ ] **`main/index.ts` relies on declaration order**: ChatWindow's callbacks use `chats` and
+      `providers` declared later, and `window` reads like the DOM global. Have ChatWindow emit
+      events and subscribe once everything is built.
+- [ ] **`canCompact` copies `planCompaction`'s rule.** Move the rule to `shared/`.
+
+## Later
+
+- [ ] Markdown re-parses the whole reply on every token. Memoise per block (like `streamdown`)
+      if long replies get slow.
+- [ ] UI store tests: `handleEvent`, `send` for a new chat, `canCompact`. Needs the `@/` alias in
+      `vitest.config.ts`.
+- [ ] Split `store.ts` (mirror of main's data, UI state, drafts) if it keeps growing.

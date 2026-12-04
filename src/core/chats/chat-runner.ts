@@ -1,4 +1,5 @@
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
+import { sameModel } from '@shared/model-ref'
 import type { AppEvent, Chat, ErrorAction, FinishReason, Message, ModelRef, TokenUsage } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
 import { dropOldest, shouldCompact } from '../ai/context/compaction'
@@ -9,6 +10,7 @@ import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
 import type { ToolRegistry } from '../ai/tools/tool'
+import { sumUsage } from '../ai/usage'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import type { Compactor } from './compactor'
@@ -251,9 +253,7 @@ export class ChatRunner {
    */
   private async fitContext(chat: Chat, model: ModelRef, run: Run, continuing?: Message): Promise<ModelContext | null> {
     let context = await this.contextFor(chat.id, continuing)
-    const info = (await this.deps.providers.models()).find(
-      (m) => m.providerId === model.providerId && m.modelId === model.modelId,
-    )
+    const info = (await this.deps.providers.models()).find((m) => sameModel(m, model))
     const limits = info?.limits
     if (!limits || !shouldCompact(estimateTokens(context), limits)) return context
 
@@ -284,17 +284,5 @@ export class ChatRunner {
     const messages = await this.deps.store.listMessages(chat.id)
     const summary = await this.deps.compactor.compact(chat, messages, run.controller.signal)
     return summary ? this.contextFor(chat.id, continuing) : null
-  }
-}
-
-/** Both calls' tokens, for a reply written in two goes. */
-function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
-  const reasoning = (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0)
-  const cached = (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0)
-  return {
-    inputTokens: a.inputTokens + b.inputTokens,
-    outputTokens: a.outputTokens + b.outputTokens,
-    ...(reasoning ? { reasoningTokens: reasoning } : {}),
-    ...(cached ? { cachedInputTokens: cached } : {}),
   }
 }

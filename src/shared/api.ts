@@ -88,16 +88,40 @@ export interface PockagentApi {
 
 export type ApiGroups = Omit<PockagentApi, 'onEvent'>
 
-/** Every method name, so the preload script can build the bridge without a hand-kept copy. */
+/**
+ * Every method name, so the preload script can build the bridge. Typecheck fails if one in
+ * PockagentApi is missing here, or one here isn't in PockagentApi.
+ */
 export const API_METHODS = {
-  chats: ['list', 'create', 'rename', 'setModel', 'delete', 'restore', 'archive', 'unarchive', 'search', 'viewing'],
-  messages: ['list', 'send', 'stop', 'regenerate', 'editLast', 'continueReply', 'contextSize', 'summarise', 'compact'],
-  providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
-  settings: ['get', 'update'],
-  clipboard: ['take', 'write', 'dismiss'],
-  window: ['ready', 'hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
-  commands: ['list', 'run'],
-} as const satisfies { [G in keyof ApiGroups]: ReadonlyArray<keyof ApiGroups[G]> }
+  chats: {
+    list: true,
+    create: true,
+    rename: true,
+    setModel: true,
+    delete: true,
+    restore: true,
+    archive: true,
+    unarchive: true,
+    search: true,
+    viewing: true,
+  },
+  messages: {
+    list: true,
+    send: true,
+    stop: true,
+    regenerate: true,
+    editLast: true,
+    continueReply: true,
+    contextSize: true,
+    summarise: true,
+    compact: true,
+  },
+  providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
+  settings: { get: true, update: true },
+  clipboard: { take: true, write: true, dismiss: true },
+  window: { ready: true, hide: true, toggleExpanded: true, togglePinned: true, pasteBack: true },
+  commands: { list: true, run: true },
+} satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */
 export const IPC = {

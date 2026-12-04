@@ -69,6 +69,7 @@ interface State {
 }
 
 interface Actions {
+  /** Loads everything and starts listening to main. Call once, from main.tsx. */
   init(): Promise<void>
   openChat(chatId: string | null): Promise<void>
   setView(view: View): void
@@ -178,8 +179,6 @@ export const useStore = create<State & Actions>()((set, get) => {
     }
   }
 
-  let initialised = false
-
   return {
     ready: false,
     settings: null,
@@ -203,9 +202,6 @@ export const useStore = create<State & Actions>()((set, get) => {
     drafts: {},
 
     async init() {
-      // React runs effects twice in development; listening twice would apply every event twice.
-      if (initialised) return
-      initialised = true
       api.onEvent(handleEvent)
       api.window.ready()
       const [settings] = await Promise.all([api.settings.get(), loadChats(), loadProviders()])

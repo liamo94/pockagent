@@ -7,7 +7,7 @@ const api: Record<string, unknown> = Object.fromEntries(
   Object.entries(API_METHODS).map(([group, methods]) => [
     group,
     Object.fromEntries(
-      methods.map((method) => [
+      Object.keys(methods).map((method) => [
         method,
         (...args: unknown[]) =>
           ipcRenderer.invoke(IPC.invoke, `${group}.${method}`, args).catch((error: Error) => {

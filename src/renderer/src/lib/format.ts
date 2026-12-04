@@ -1,5 +1,8 @@
-export { groupByDate, timeAgo } from '@shared/format'
+import { sameModel } from '@shared/model-ref'
 import type { ModelInfo, ModelLimits, ModelRef, ProviderInfo } from '@shared/types'
+
+export { groupByDate, timeAgo } from '@shared/format'
+export { sameModel }
 
 const SYMBOLS: Record<string, string> = {
   Control: '⌃',
@@ -25,9 +28,6 @@ export function formatShortcut(accelerator: string): string {
     .map((part) => SYMBOLS[part] ?? part)
     .join('')
 }
-
-export const sameModel = (a: ModelRef | null | undefined, b: ModelRef | null | undefined): boolean =>
-  !!a && !!b && a.providerId === b.providerId && a.modelId === b.modelId
 
 export function modelName(models: ModelInfo[], ref: ModelRef | null | undefined): string {
   if (!ref) return 'No model'
