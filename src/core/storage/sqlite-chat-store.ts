@@ -190,6 +190,7 @@ export function toFtsQuery(input: string): string | null {
 
 export class SqliteChatStore implements ChatStore {
   private db: Database.Database
+  private listeners = new Set<(chatId: string) => void>()
 
   /** `path` is a file, or ':memory:' for tests. */
   constructor(
@@ -210,6 +211,15 @@ export class SqliteChatStore implements ChatStore {
         this.db.pragma(`user_version = ${i + 1}`)
       })()
     }
+  }
+
+  onChange(listener: (chatId: string) => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  private changed(chatId: string): void {
+    for (const listener of this.listeners) listener(chatId)
   }
 
   async listChats(): Promise<Chat[]> {
@@ -234,6 +244,7 @@ export class SqliteChatStore implements ChatStore {
          VALUES (?, 'New chat', 'pending', ?, ?, ?, ?)`,
       )
       .run(id, model.providerId, model.modelId, now, now)
+    this.changed(id)
     return (await this.getChat(id))!
   }
 
@@ -247,12 +258,14 @@ export class SqliteChatStore implements ChatStore {
          WHERE id = ?`,
       )
       .run(next.title, next.titleSource, next.model.providerId, next.model.modelId, this.now(), id)
+    this.changed(id)
     return (await this.getChat(id))!
   }
 
   async setArchived(id: string, archived: boolean): Promise<void> {
     const now = this.now()
     this.db.prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?').run(archived ? now : null, now, id)
+    this.changed(id)
   }
 
   async deleteChat(id: string): Promise<void> {
@@ -269,6 +282,7 @@ export class SqliteChatStore implements ChatStore {
         .prepare('UPDATE messages SET deleted_at = ?, updated_at = ? WHERE chat_id = ? AND deleted_at IS NULL')
         .run(now, now, id)
     })()
+    this.changed(id)
   }
 
   async restoreChat(id: string): Promise<void> {
@@ -289,6 +303,7 @@ export class SqliteChatStore implements ChatStore {
         .run(params)
       this.db.prepare('UPDATE chats SET deleted_at = NULL, updated_at = @now WHERE id = @id').run(params)
     })()
+    this.changed(id)
   }
 
   async listMessages(chatId: string): Promise<Message[]> {
@@ -384,6 +399,7 @@ export class SqliteChatStore implements ChatStore {
       }
       this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
     })()
+    this.changed(input.chatId)
     return this.getMessage(id)
   }
 
@@ -407,6 +423,7 @@ export class SqliteChatStore implements ChatStore {
         this.now(),
         id,
       )
+    this.changed(current.chatId)
     return this.getMessage(id)
   }
 
@@ -425,6 +442,7 @@ export class SqliteChatStore implements ChatStore {
         .prepare(`UPDATE messages SET deleted_at = @now, updated_at = @now WHERE deleted_at IS NULL AND ${from}`)
         .run(params)
     })()
+    this.changed(chatId)
   }
 
   async getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null> {

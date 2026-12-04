@@ -16,14 +16,21 @@ change crosses IPC as a small update, not the whole reply:
 
 1. `PartsBuilder.append` adds the new text to the reply's last part and returns a `PartUpdate`
    such as `{ index: 0, append: "lo!" }` (`shared/message-parts.ts`).
-2. Main sends it as a `message-delta` event.
-3. The UI applies it with `applyPartUpdate` from the same file, so both sides always agree on
-   what the reply looks like.
+2. Main sends it as a `message-delta` event, with `seq`: 1 for the reply's first update, 2 for
+   the next.
+3. The UI applies it with `applyDelta` from the same file, so both sides always agree on what
+   the reply looks like.
 
 The parts are only saved to the database when the reply finishes. So a chat you open partway
 through a reply can't be loaded from the database alone: the updates that follow would add to
 parts the UI never got. `ChatService.listMessages` fills the reply in from `ChatRunner`, which
 keeps the `PartsBuilder` for each run in progress.
+
+That reply is a snapshot, while updates keep arriving. Some may already be in the snapshot, and
+some may have been sent while it was on its way. So the snapshot carries `seq`, the number of
+updates it includes. The UI skips an update whose number it already has. A number further ahead
+than the next one means some went missing, and the UI fetches the chat again. It's the same idea
+as TCP's sequence numbers, on a much smaller scale.
 
 ## Stopping
 

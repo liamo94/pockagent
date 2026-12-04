@@ -32,6 +32,26 @@ describe('SqliteChatStore', () => {
     expect((await store.listChats())[0]!.id).toBe(a.id)
   })
 
+  it('reports each write with the chat it touched', async () => {
+    const changed: string[] = []
+    const stop = store.onChange((chatId) => changed.push(chatId))
+    const chat = await store.createChat(model)
+    await store.updateChat(chat.id, { title: 'Renamed' })
+    const message = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
+    await store.updateMessage(message.id, { parts: textParts('hello') })
+    await store.deleteMessagesFrom(chat.id, message.id)
+    await store.setArchived(chat.id, true)
+    await store.deleteChat(chat.id)
+    await store.restoreChat(chat.id)
+    expect(changed).toEqual(Array(8).fill(chat.id))
+
+    // Reading doesn't count, and a stopped listener hears nothing more.
+    await store.listMessages(chat.id)
+    stop()
+    await store.updateChat(chat.id, { title: 'Again' })
+    expect(changed).toHaveLength(8)
+  })
+
   it('keeps a chat’s place when it is renamed or restored', async () => {
     const older = await store.createChat(model)
     await store.addMessage({ chatId: older.id, role: 'user', parts: textParts('first') })

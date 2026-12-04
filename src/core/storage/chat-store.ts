@@ -70,6 +70,11 @@ export interface ChatStore {
   getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null>
 
   search(query: string): Promise<SearchResult[]>
+  /**
+   * Calls `listener` after each write with the chat it touched: the chat itself or its messages.
+   * Returns a function that stops it. A store that syncs would report changes made elsewhere too.
+   */
+  onChange(listener: (chatId: string) => void): () => void
   /** Marks messages left 'streaming' by a crash or quit as stopped. */
   recoverInterrupted(): Promise<void>
   /** Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included. */

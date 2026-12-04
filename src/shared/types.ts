@@ -196,6 +196,11 @@ export interface Message extends Timestamps {
   finishReason: FinishReason | null
   attachments: AttachmentMeta[]
   usage: TokenUsage | null
+  /**
+   * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
+   * already include. Never saved.
+   */
+  seq?: number
 }
 
 /** An attachment on its way in from the UI, before it's saved. */
@@ -234,10 +239,13 @@ export interface ClipboardOffer {
 /** Events the main process pushes to the UI. */
 export type AppEvent =
   | { type: 'message-added'; message: Message }
-  /** A streaming reply grew: see shared/message-parts.ts. */
-  | { type: 'message-delta'; chatId: string; messageId: string; update: PartUpdate }
+  /** A streaming reply grew: see shared/message-parts.ts. `seq` counts the reply's updates from 1. */
+  | { type: 'message-delta'; chatId: string; messageId: string; seq: number; update: PartUpdate }
   | { type: 'message-updated'; message: Message }
+  /** A chat or its messages were saved; reload the chat list. */
   | { type: 'chats-changed' }
+  /** How full the open chat is, sent when you open it and whenever it changes. */
+  | { type: 'context-size'; chatId: string; size: ContextSize | null }
   /** Messages were removed or rewritten (edit, regenerate); reload the chat. */
   | { type: 'messages-changed'; chatId: string }
   /** Every chat's status (shared/chat-status.ts), sent whenever one changes. */

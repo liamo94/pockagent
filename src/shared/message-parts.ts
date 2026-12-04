@@ -22,6 +22,19 @@ export function applyPartUpdate(parts: MessagePart[], update: PartUpdate): Messa
   return next
 }
 
+/**
+ * Applies update number `seq` to a streaming reply. Updates arrive in order, but a reply fetched
+ * mid-stream (opening the chat) can already include some, or miss some sent while it was on its
+ * way. An update the message already has is skipped. Null means some went missing, so fetch the
+ * message again.
+ */
+export function applyDelta(message: Message, seq: number, update: PartUpdate): Message | null {
+  const has = message.seq ?? 0
+  if (seq <= has) return message
+  if (seq > has + 1) return null
+  return { ...message, parts: applyPartUpdate(message.parts, update), seq }
+}
+
 /** Collects a streaming reply's parts. Each method returns the update to send to the UI. */
 export class PartsBuilder {
   readonly parts: MessagePart[]

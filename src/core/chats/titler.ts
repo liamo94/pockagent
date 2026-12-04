@@ -1,5 +1,5 @@
 import { generateText } from 'ai'
-import type { AppEvent, Chat } from '@shared/types'
+import type { Chat } from '@shared/types'
 import { pickSmallModel } from '../ai/models/model-lists'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { PROMPTS } from '../ai/prompts'
@@ -16,12 +16,11 @@ export class Titler {
     private deps: {
       store: ChatStore
       providers: Pick<ProviderRegistry, 'languageModel' | 'models'>
-      emit: (event: AppEvent) => void
     },
   ) {}
 
   async write(chat: Chat, question: string, reply: string): Promise<void> {
-    const { store, providers, emit } = this.deps
+    const { store, providers } = this.deps
     try {
       const { text } = await generateText({
         model: await providers.languageModel(pickSmallModel(await providers.models(), chat.model)),
@@ -34,7 +33,6 @@ export class Titler {
       // You may have renamed it while the title was being written.
       if (title && current?.titleSource === 'pending') {
         await store.updateChat(chat.id, { title, titleSource: 'auto' })
-        emit({ type: 'chats-changed' })
       }
     } catch {
       // The first-message title stays; no need to bother you about it.
