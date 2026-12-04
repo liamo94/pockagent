@@ -46,8 +46,8 @@ something, and paste the answer back where you were.
   long for the cheap one. The model reads the chat as a transcript, with images and files named
   but not sent, and your custom instructions left out. If the chat is too long for both, the
   oldest turns are left out. A summary keeps the goal, decisions, open questions and exact names,
-  numbers and code, in a few sentences up to about 400 words (`summary.md`). Compaction uses it;
-  `api.messages.summarise` is ready for Copy summary.
+  numbers and code, in a few sentences up to about 400 words (`summary.md`). Compaction and Copy
+  summary use it.
 - **Rough cost labels in the model picker:** Cheap, Mid, Pricey or Very expensive, plus a line on what
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
@@ -159,6 +159,11 @@ something, and paste the answer back where you were.
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
 ⌘W hide.
+
+- **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
+  than your latest message to summarise, and not while a reply is running. Copy summary works on
+  any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so
+  the summary isn't offered back as a clipboard attachment the next time the window opens.
 
 We set our own app menu: only Quit and the Edit menu (which ⌘C, ⌘V and ⌘Z need in text fields), plus
 Reload and DevTools in development. Electron's default menu was active before, and its ⌘R reloaded the window.

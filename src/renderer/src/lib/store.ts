@@ -283,6 +283,13 @@ const EMPTY: Message[] = []
 export const useCurrentMessages = (): Message[] =>
   useStore((s) => (s.currentChatId ? (s.messages[s.currentChatId] ?? EMPTY) : EMPTY))
 
+/**
+ * Whether Compact has anything to do: messages before your latest one, since the last summary.
+ * The same rule as planCompaction in core/ai/context/compaction.ts.
+ */
+export const canCompact = (messages: Message[]): boolean =>
+  messages.findLastIndex((m) => m.role === 'user') > messages.findLastIndex((m) => m.role === 'summary') + 1
+
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 
 export const hasAnyProvider = (providers: ProviderInfo[]): boolean => providers.some((p) => p.connected)

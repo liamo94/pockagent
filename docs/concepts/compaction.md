@@ -40,7 +40,8 @@ sent:                               summary  +  you (latest)
 - **After the provider refuses a chat as too long anyway.** If nothing has streamed yet,
   `ChatRunner` compacts and tries once more. This catches the estimate being wrong. It also covers
   models whose limit we don't know, like Claude Code's.
-- **When you press Compact** in the bar above the composer, which shows from 80%.
+- **When you choose Compact,** in the bar above the composer (which shows from 80%) or as Compact
+  chat in ⌘K.
 
 If no summary can be written (the small model fails, say), the request leaves out the oldest
 messages until the rest fits (`dropOldest`), and a toast says so. Nothing is saved, so the next

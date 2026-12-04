@@ -5,7 +5,7 @@ import type { ContextSize } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
-import { useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
+import { canCompact, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 /**
@@ -45,10 +45,7 @@ export function ContextWarning() {
   const name = modelName(models, chat.model)
   const over = size.level === 'over'
   const state = useStore.getState()
-  // Compacting summarises what's before your latest message, back to the last summary.
-  const lastUser = messages.findLastIndex((m) => m.role === 'user')
-  const lastSummary = messages.findLastIndex((m) => m.role === 'summary')
-  const canCompact = lastUser > lastSummary + 1
+  const compactable = canCompact(messages)
   const compact = (): void => {
     api.messages.compact(chat.id).catch((error: Error) => toast.error(error.message))
   }
@@ -68,12 +65,12 @@ export function ContextWarning() {
         title={`About ${size.tokens.toLocaleString()} of the ${size.limit.toLocaleString()} tokens ${name} can read (an estimate)`}
       >
         {over
-          ? canCompact
+          ? compactable
             ? `This chat is too long for ${name}. Its older messages will be summarised when you send.`
             : `This chat is too long for ${name} to read. Start a new chat, or switch to a model that reads more.`
-          : `This chat is ${Math.round((size.tokens / size.limit) * 100)}% full for ${name}. ${canCompact ? 'Older messages will be summarised soon.' : 'Soon it won’t fit.'}`}
+          : `This chat is ${Math.round((size.tokens / size.limit) * 100)}% full for ${name}. ${compactable ? 'Older messages will be summarised soon.' : 'Soon it won’t fit.'}`}
       </span>
-      {canCompact && (
+      {compactable && (
         <Button size="sm" variant="outline" className="h-6" disabled={busy} onClick={compact}>
           Compact
         </Button>

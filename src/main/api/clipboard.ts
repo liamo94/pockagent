@@ -3,5 +3,6 @@ import type { AppContext } from '../app-context'
 
 export const clipboardApi = ({ clipboard }: AppContext): ApiGroups['clipboard'] => ({
   take: () => clipboard.take(),
+  write: (text) => clipboard.writeText(text),
   dismiss: () => void clipboard.dismiss(),
 })
