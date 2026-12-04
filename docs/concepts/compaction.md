@@ -17,14 +17,17 @@ sent:                               summary  +  you (latest)
 ```
 
 - **What gets summarised.** Everything before your latest message, back to the last summary
-  (`planCompaction` in `core/ai/context/compaction.ts`). Your latest message and the reply to it
-  stay as they are, so the model still has the exact words it's answering.
+  (`planCompaction` in `core/ai/context/compaction.ts`). The rule itself, `compactionRange`, is in
+  `shared/compaction.ts`, because the UI uses it too, to offer Compact only when it would do
+  something. Your latest message and the reply to it stay as they are, so the model still has the
+  exact words it's answering.
 - **Who writes it.** `Summariser`, with the same small model that writes titles (see
   [context](context.md#summarising)). When there's already a summary, the new one folds it in, so
   each summary covers the whole chat before it. This is a **rolling summary**.
 - **Where it's saved.** As a message of its own (`role: 'summary'`), just above your latest
   message. `Compactor` (`core/chats/compactor.ts`) saves it only once it's written, so a summary
-  that fails or that you stop leaves nothing behind.
+  that fails or that you stop leaves nothing behind. Stopping while it summarises before a reply
+  saves a stopped reply, as Stop does at any other point, so Regenerate is there to try again.
 - **What the model is sent.** `buildContext` finds the latest summary and leaves out every message
   before it. The summary goes at the end of the system prompt, under `compacted.md`, which tells
   the model to treat it as what was said before. It goes there rather than as a message, so the
@@ -39,7 +42,8 @@ sent:                               summary  +  you (latest)
   code, and a summary costs less than a failed request.
 - **After the provider refuses a chat as too long anyway.** If nothing has streamed yet,
   `ChatRunner` compacts and tries once more. This catches the estimate being wrong. It also covers
-  models whose limit we don't know, like Claude Code's.
+  models whose limit we don't know, like Claude Code's, whose refusal arrives as plain text that
+  `classifyError` reads too. (That's untested against the real Claude Code so far.)
 - **When you choose Compact,** in the bar above the composer (which shows from 80%) or as Compact
   chat in ⌘K.
 
@@ -53,6 +57,10 @@ yours, so a tool result is never sent without the call that asked for it.
 - **A summary loses detail.** An exact error message or a line of code from early on may not
   survive. The prompt (`summary.md`) asks for exact names, numbers and code, but it's still a
   summary.
+- **The summary model may not read it all.** When the summary model has no more room than the
+  chat's own (a chat on Haiku, whose small model is Haiku too), the transcript is a little too
+  long, so some turns from the middle are left out. The first one stays, since it usually says
+  what the chat is for.
 - **Attachments don't survive as themselves.** A file sent before the summary is only what the
   summary says about it. Pinned context (Phase 6) is meant to fix this.
 - **Compacting costs a request,** to the small model, and its tokens are saved on the summary

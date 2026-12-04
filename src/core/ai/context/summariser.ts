@@ -86,7 +86,8 @@ export function pickSummaryModel(
 
 /**
  * The conversation as plain text, for a model to read as a document rather than carry on. With
- * `maxChars`, the oldest turns are left out until the rest fits.
+ * `maxChars`, turns are left out until the rest fits: the newest are kept, and so is the first,
+ * which usually says what the chat is for.
  */
 export function transcript(messages: ModelMessage[], previous?: string, maxChars = Infinity): string {
   const head = previous ? `<earlier_summary>\n${previous}\n</earlier_summary>\n\n` : ''
@@ -96,10 +97,13 @@ export function transcript(messages: ModelMessage[], previous?: string, maxChars
     return text ? [`${label}: ${text}`] : []
   })
 
-  const cut = '[Earlier messages were left out to fit.]\n\n'
+  const cut = '[Some messages were left out here to fit.]\n\n'
   let room = maxChars - head.length - cut.length - '<conversation>\n\n</conversation>'.length
+  // An earlier summary already covers the start. Otherwise keep the first turn, if it's short.
+  const first = !previous && turns.length > 1 && turns[0]!.length + 2 <= room / 4 ? `${turns[0]}\n\n` : ''
+  room -= first.length
   const kept: string[] = []
-  for (const turn of turns.toReversed()) {
+  for (const turn of turns.slice(first ? 1 : 0).toReversed()) {
     if (turn.length + 2 <= room) {
       kept.unshift(turn)
       room -= turn.length + 2
@@ -109,8 +113,8 @@ export function transcript(messages: ModelMessage[], previous?: string, maxChars
       break
     }
   }
-  const leftOut = kept.length < turns.length || kept[0]?.startsWith('…') ? cut : ''
-  return `${head}<conversation>\n${leftOut}${kept.join('\n\n')}\n</conversation>`
+  const leftOut = (first ? 1 : 0) + kept.length < turns.length || kept[0]?.startsWith('…') ? cut : ''
+  return `${head}<conversation>\n${first}${leftOut}${kept.join('\n\n')}\n</conversation>`
 }
 
 function textOf(message: ModelMessage): string {

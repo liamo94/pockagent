@@ -45,7 +45,9 @@ same as a rate limit, though waiting won't help. Anthropic sends "prompt is too 
 same as any other bad request. So it also reads the `code`, `type` and `message` from the
 provider's error body (`{ error: { type, message } }` from both). An error event partway through a
 stream reaches us as a `StreamProviderError`, with the status it stands for filled in by the
-provider.
+provider. A harness like Claude Code has no status codes to give. When it names the problem
+("overloaded", "model_not_found"), the harness throws a `KnownError` with that kind. Otherwise its
+error is plain text, and the same rules read that text on its own.
 
 Each kind gets one sentence, and some get an action (`errorAction`), which is saved with the
 failed reply and shown as a button: Open Settings, the billing page, New chat or Switch model. The
@@ -99,6 +101,11 @@ user message, `continue.md`, asking it to carry on from exactly where it stopped
 never saved or shown. The new text streams onto the end of the same reply, joining its last text
 part, so a sentence or code block that was cut in half reads as one piece. Its tokens are added to
 the reply's usage, and if it gets cut off again, Continue appears again.
+
+A Continue that you stop, or that fails, never makes the reply worse. The reply keeps the text it
+had plus whatever arrived, and stays cut off, so you can press Continue again; an error shows as a
+toast instead of in the reply. The alternative, marking the reply as failed, would leave the model
+out of it from then on (failed replies aren't sent) and make Retry start the whole reply over.
 
 Some providers offer another way, called **prefill**: end the request with the half-finished
 assistant message itself, and the model carries on writing it, with no extra user message.

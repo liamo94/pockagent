@@ -87,12 +87,24 @@ describe('transcript', () => {
     )
   })
 
-  it('leaves out the oldest turns to fit, and says so', () => {
-    const text = transcript(chat, undefined, 120)
-    expect(text.length).toBeLessThanOrEqual(120)
-    expect(text).toContain('[Earlier messages were left out to fit.]')
-    expect(text).not.toContain('Which port')
+  it('leaves out turns from the middle to fit, keeping the first and the newest', () => {
+    const long: ModelMessage[] = [
+      { role: 'user', content: 'Goal: ship v2.' },
+      { role: 'assistant', content: [{ type: 'text', text: 'a'.repeat(200) }] },
+      ...chat,
+    ]
+    const text = transcript(long, undefined, 200)
+    expect(text.length).toBeLessThanOrEqual(200)
+    expect(text).toMatch(/^<conversation>\nUser: Goal: ship v2.\n\n\[Some messages were left out here to fit.\]/)
+    expect(text).not.toContain('aaaa')
     expect(text).toContain('Assistant: Port 5173')
+  })
+
+  it('leaves out the oldest turns after an earlier summary, which covers the start', () => {
+    const text = transcript(chat, 'They set up the project.', 200)
+    expect(text.length).toBeLessThanOrEqual(200)
+    expect(text).toContain('<conversation>\n[Some messages were left out here to fit.]')
+    expect(text).not.toContain('Which port')
   })
 
   it('keeps the end of a single turn that is too long by itself', () => {

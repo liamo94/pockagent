@@ -47,8 +47,9 @@ carry on chatting instead of stepping back to describe it.
 - **Which model.** Summarising is easy, so it uses the same small, cheap model as titles
   (`pickSmallModel`). If the chat is too long for that model, it uses the chat's own model, which
   has read the whole chat before.
-- **When even that's too small,** the oldest turns are left out of the transcript, and the
-  transcript says so. Better a summary of most of the chat than none.
+- **When even that's too small,** turns are left out of the transcript, and the transcript says
+  so. The newest stay, and so does the first, which usually says what the chat is for. Better a
+  summary of most of the chat than none.
 - **An earlier summary** can be passed in with the turns that came after it. The prompt asks the
   model to fold it in, so summaries can build on each other as a chat keeps growing.
 

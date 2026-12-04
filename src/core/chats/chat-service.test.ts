@@ -233,6 +233,65 @@ describe('ChatService', () => {
     expect(service.isRunning(chat.id)).toBe(false)
   })
 
+  describe('a Continue that stops or fails', () => {
+    /** A cut-off reply, "Once upon", whose Continue plays `then`. */
+    const cutOffThen = async (then: ReturnType<typeof streamOf>) => {
+      const replies = [streamOf(['Once upon'], { finish: 'length' }), then, streamOf([' a time.'])]
+      const { store, service, events } = setup(
+        new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }),
+      )
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'tell me a story', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const before = await lastMessage(store, chat.id)
+      await service.continueReply(chat.id)
+      return { store, service, events, chat, before }
+    }
+
+    it('keeps the reply as it was when it fails before any words', async () => {
+      const { store, service, events, chat, before } = await cutOffThen(streamOf([], { error: new Error('boom') }))
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+      expect(await lastMessage(store, chat.id)).toMatchObject({
+        status: 'complete',
+        finishReason: 'length',
+        error: null,
+        usage: before.usage,
+        parts: before.parts,
+      })
+      expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'Couldn’t continue the reply. boom' })
+    })
+
+    it('keeps what arrived before the connection dropped, and can continue again', async () => {
+      const dropped = new TypeError('terminated', { cause: new Error('other side closed') })
+      const { store, service, events, chat } = await cutOffThen(streamOf([' a'], { error: dropped }))
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(events).toContainEqual({
+        type: 'toast',
+        kind: 'error',
+        message: 'Couldn’t continue the reply. The connection dropped. Press Continue to get the rest.',
+      })
+      const reply = await lastMessage(store, chat.id)
+      expect(reply).toMatchObject({ status: 'complete', finishReason: 'length' })
+      expect(messageText(reply)).toBe('Once upon a')
+
+      await service.continueReply(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(messageText(await lastMessage(store, chat.id))).toBe('Once upon a a time.')
+    })
+
+    it('stays cut off when you stop it', async () => {
+      const { store, service, chat } = await cutOffThen(streamOf([' a'], { hang: true }))
+      // The words so far are only in the live reply until it's saved.
+      await vi.waitFor(async () =>
+        expect(messageText((await service.listMessages(chat.id)).at(-1)!)).toBe('Once upon a'),
+      )
+      service.stop(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete', finishReason: 'length' })
+    })
+  })
+
   it('says how full a chat is for its model, when its limit is known', async () => {
     const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
     const chat = await store.createChat(model)
@@ -341,7 +400,7 @@ describe('ChatService', () => {
       expect(calls).toBe(3)
     })
 
-    it('stops while summarising, saving neither a summary nor a reply', async () => {
+    it('stops while summarising, saving no summary and a stopped reply', async () => {
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
       const { store, service, events, titler } = setup(chatModel)
       const chat = await store.createChat(model)
@@ -357,10 +416,27 @@ describe('ChatService', () => {
       service.stop(chat.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
 
-      expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
+      const messages = await store.listMessages(chat.id)
+      expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant'])
+      // Like Stop at any other point, so the reply offers Regenerate.
+      expect(messages.at(-1)).toMatchObject({ status: 'stopped', parts: [] })
       expect(events).toContainEqual({ type: 'compacting', chatId: chat.id, active: false })
       expect(service.getStatuses()).toEqual({})
       expect(chatModel.doStreamCalls).toHaveLength(1)
+    })
+
+    it('folds the summary into Copy summary, so it covers the whole chat', async () => {
+      const { store, service, titler } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'first')
+      await exchange(service, chat.id, 'second')
+      await service.compact(chat.id)
+
+      await service.summarise(chat.id)
+      const prompt = JSON.stringify(titler.doGenerateCalls.at(-1)!.prompt)
+      expect(prompt).toContain('<earlier_summary>')
+      expect(prompt).toContain('User: second')
+      expect(prompt).not.toContain('User: first')
     })
 
     it('leaves out the oldest messages when no summary can be written', async () => {

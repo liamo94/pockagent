@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateText, streamText } from 'ai'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { classifyError } from '../../errors'
 import { ClaudeCodeModel, toClaudeInput, type RunClaude } from './model'
 
 const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 0 }
@@ -81,6 +82,23 @@ describe('ClaudeCodeModel', () => {
       { type: 'result', subtype: 'success', is_error: true, result: 'Claude AI usage limit reached', usage },
     ] as unknown as SDKMessage[])
     await expect(generateText({ model, prompt: 'hi' })).rejects.toThrow(/usage limit/)
+  })
+
+  it('names the kind of problem when Claude Code does, so it gets the usual buttons', async () => {
+    const failed = (error: string) =>
+      fakeClaude([
+        { type: 'assistant', parent_tool_use_id: null, error, message: { content: [] } },
+        { type: 'result', subtype: 'success', is_error: true, result: '', usage },
+      ] as unknown as SDKMessage[]).model
+    const kindOf = (error: string) =>
+      generateText({ model: failed(error), prompt: 'hi', maxRetries: 0 }).catch((e: unknown) => classifyError(e))
+    expect(await kindOf('model_not_found')).toEqual({
+      kind: 'model-unavailable',
+      message: 'This model isn’t available on your Claude plan.',
+    })
+    expect(await kindOf('overloaded')).toMatchObject({ kind: 'overloaded' })
+    // A plan's usage limit lasts hours, so it isn't retried like a rate limit.
+    expect(await kindOf('rate_limit')).toMatchObject({ kind: 'other' })
   })
 
   it('reports a run that ends without an answer', async () => {

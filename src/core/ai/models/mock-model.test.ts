@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APICallError, generateText, streamText } from 'ai'
+import { APICallError, generateText, streamText, type ModelMessage } from 'ai'
 import { PROMPTS } from '../prompts'
 import { describeError } from '../errors'
 import { transcript } from '../context/summariser'
@@ -7,8 +7,13 @@ import { MockModel, SCENARIOS } from './mock-model'
 
 const model = new MockModel('mock', 0)
 
-async function stream(prompt: string, withModel = model) {
-  const result = streamText({ model: withModel, prompt, maxRetries: 0, onError: () => {} })
+async function stream(prompt: string, withModel = model, messages?: ModelMessage[]) {
+  const result = streamText({
+    model: withModel,
+    ...(messages ? { messages } : { prompt }),
+    maxRetries: 0,
+    onError: () => {},
+  })
   let text = ''
   let reasoning = ''
   let error: unknown
@@ -53,6 +58,23 @@ describe('MockModel', () => {
       maxRetries: 0,
     })
     expect(start + (await result.text)).toBe(SCENARIOS['cut-off']!.text)
+  })
+
+  it('drops the first Continue of cut-off-drop partway, then finishes on the next', async () => {
+    const full = SCENARIOS['cut-off-drop']!.text!
+    const goOn = async (said: string) =>
+      stream('', undefined, [
+        { role: 'user', content: 'cut-off-drop please' },
+        { role: 'assistant', content: said },
+        { role: 'user', content: PROMPTS.continue },
+      ])
+    const { text: start } = await stream('cut-off-drop please')
+    const first = await goOn(start)
+    expect(first.error).toBeDefined()
+    expect(first.text.length).toBeGreaterThan(0)
+    const second = await goOn(start + first.text)
+    expect(second.error).toBeUndefined()
+    expect(start + first.text + second.text).toBe(full)
   })
 
   it('drops the connection after some words', async () => {

@@ -30,6 +30,8 @@ interface Scenario {
   cutOff?: boolean
   /** Lose the connection partway through `text`. */
   drop?: boolean
+  /** With `cutOff`, the first Continue loses the connection partway through the rest. */
+  continueDrops?: boolean
   /** Fail before any words arrive, as an HTTP error. */
   status?: number
   body?: string
@@ -86,6 +88,14 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'stops partway through, as if it hit the output limit; Continue finishes it',
     text: 'This reply runs out of room before it can finish the sentence it was halfway through writing.',
     cutOff: true,
+  },
+  'cut-off-drop': {
+    about: 'cut off, and the first Continue slowly loses the connection partway; the next one finishes',
+    text:
+      'This reply is cut off twice: once by the output limit, and once more when the connection drops ' +
+      'during Continue, so you can see the reply keep its text and stay ready to continue.',
+    cutOff: true,
+    continueDrops: true,
   },
   drop: {
     about: 'loses the connection partway through',
@@ -169,7 +179,10 @@ function continuation(prompt: LanguageModelV4Prompt): Scenario {
   const said =
     reply?.role === 'assistant' ? reply.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('') : ''
   const cutOff = Object.values(SCENARIOS).find((s) => s.text?.startsWith(said) && s.text.length > said.length)
-  return { about: '', text: cutOff?.text?.slice(said.length) ?? ' and that’s the rest of the reply.' }
+  const rest = cutOff?.text?.slice(said.length) ?? ' and that’s the rest of the reply.'
+  // Only the first Continue drops, so the next one can finish.
+  const first = said === firstCut(cutOff?.text ?? '')
+  return cutOff?.continueDrops && first ? { about: '', text: rest, drop: true, pace: 150 } : { about: '', text: rest }
 }
 
 /**
@@ -185,7 +198,7 @@ function summaryOf(transcript: string): Scenario {
   const sentences = [
     `Mock summary of ${count(yours.length, 'message', 'messages')} from the user and ${count(replies, 'reply', 'replies')}.`,
     transcript.includes('<earlier_summary>') ? 'It builds on an earlier summary.' : '',
-    transcript.includes('[Earlier messages were left out') ? 'The oldest messages were left out to fit.' : '',
+    transcript.includes('messages were left out') ? 'Some messages were left out to fit.' : '',
     yours.length ? `The user started with ${quote(yours[0])} and last said ${quote(yours.at(-1))}.` : '',
   ]
   return { about: '', pace: 20, text: sentences.filter(Boolean).join(' ') }
@@ -225,6 +238,12 @@ const usageOf = (input: number, output: number): LanguageModelV4Usage => ({
 /** Splits text into words with their trailing spaces, so joining the pieces gives the text back. */
 const words = (text: string): string[] => text.match(/\S+\s*|\s+/g) ?? []
 
+/** The part of `text` that a cut-off or dropped reply gets through. */
+function firstCut(text: string): string {
+  const all = words(text)
+  return all.slice(0, Math.ceil(all.length * 0.6)).join('')
+}
+
 async function* play(
   scenario: Scenario,
   inputTokens: number,
@@ -244,8 +263,8 @@ async function* play(
     yield { type: 'reasoning-end', id: 'thinking' }
   }
 
-  const all = words(scenario.text ?? '')
-  const sent = scenario.cutOff || scenario.drop ? all.slice(0, Math.ceil(all.length * 0.6)) : all
+  const text = scenario.text ?? ''
+  const sent = scenario.cutOff || scenario.drop ? words(firstCut(text)) : words(text)
   yield { type: 'text-start', id: 'reply' }
   for (const word of sent) {
     await wait()

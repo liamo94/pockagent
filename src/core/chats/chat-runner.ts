@@ -3,7 +3,7 @@ import type { AppEvent, Chat, ErrorAction, FinishReason, Message, ModelRef, Toke
 import { buildContext, type ModelContext } from '../ai/context/build-context'
 import { dropOldest, shouldCompact } from '../ai/context/compaction'
 import { estimateTokens } from '../ai/context/estimate-tokens'
-import { classifyError, describeError, errorAction } from '../ai/errors'
+import { classifyError, describeError, errorAction, type ErrorKind } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -113,7 +113,12 @@ export class ChatRunner {
     const model = continuing?.model ?? chat.model
     let context = await this.fitContext(chat, model, run, continuing)
     if (!context) {
-      // Stopped while the older messages were being summarised.
+      // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
+      // anywhere else is, so Regenerate is there. A cut-off reply being continued stays as it was.
+      if (!continuing) {
+        const stopped = await store.addMessage({ chatId, role: 'assistant', parts: [], model, status: 'stopped' })
+        emit({ type: 'message-added', message: stopped })
+      }
       this.deps.statuses.set(chatId, null)
       return
     }
@@ -145,6 +150,7 @@ export class ChatRunner {
     }
 
     let error: string | null = null
+    let failure: ErrorKind | null = null
     let action: ErrorAction | null = null
     let usage: TokenUsage | null = null
     let finishReason: FinishReason | null = null
@@ -163,11 +169,12 @@ export class ChatRunner {
           },
           onEvent,
         )
-        usage = continuing?.usage ? addUsage(continuing.usage, result.usage) : result.usage
+        usage = continuing?.usage ? sumUsage(continuing.usage, result.usage) : result.usage
         finishReason = result.finishReason
       } catch (caught) {
         if (controller.signal.aborted) break
         const { kind, message } = classifyError(caught)
+        failure = kind
         // The estimate ran low and the provider refused the chat as too long. Summarise and try
         // once more, as long as nothing has streamed yet.
         if (kind === 'too-long' && !refused && parts.parts.length === partsBefore) {
@@ -185,8 +192,22 @@ export class ChatRunner {
       break
     }
 
-    const status = controller.signal.aborted ? 'stopped' : error ? 'error' : 'complete'
+    let status: Message['status'] = controller.signal.aborted ? 'stopped' : error ? 'error' : 'complete'
     if (status !== 'complete') finishReason = null
+    if (continuing && status !== 'complete') {
+      // A Continue that stops or fails never makes the reply worse: it keeps the text it had, plus
+      // any that arrived, and stays cut off so you can continue again. The error goes in a toast.
+      if (error) {
+        // Its usual sentence says to retry, but here Continue is what tries again.
+        const said = failure === 'dropped' ? 'The connection dropped. Press Continue to get the rest.' : error
+        emit({ type: 'toast', kind: 'error', message: `Couldn’t continue the reply. ${said}` })
+      }
+      status = 'complete'
+      finishReason = 'length'
+      error = null
+      action = null
+      usage = continuing.usage
+    }
     message = await store.updateMessage(message.id, {
       parts: parts.parts,
       status,
@@ -267,7 +288,7 @@ export class ChatRunner {
 }
 
 /** Both calls' tokens, for a reply written in two goes. */
-function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
+function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   const reasoning = (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0)
   const cached = (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0)
   return {

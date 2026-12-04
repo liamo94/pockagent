@@ -44,8 +44,9 @@ something, and paste the answer back where you were.
 - **Chat titles** are written automatically by a cheap model (Haiku, or a GPT mini/nano model).
 - **Summaries come from the same cheap model,** or from the chat's own model when the chat is too
   long for the cheap one. The model reads the chat as a transcript, with images and files named
-  but not sent, and your custom instructions left out. If the chat is too long for both, the
-  oldest turns are left out. A summary keeps the goal, decisions, open questions and exact names,
+  but not sent, and your custom instructions left out. If the chat is too long for both, turns
+  from the middle are left out: the newest stay, and so does the first, which usually says what
+  the chat is for. A summary keeps the goal, decisions, open questions and exact names,
   numbers and code, in a few sentences up to about 400 words (`summary.md`). Compaction and Copy
   summary use it.
 - **Rough cost labels in the model picker:** Cheap, Mid, Pricey or Very expensive, plus a line on what
@@ -77,13 +78,16 @@ something, and paste the answer back where you were.
   - If the provider says the chat is too long anyway, it compacts and tries once more.
   - If no summary can be written, that request leaves out the oldest messages instead, with a
     toast. Nothing is saved, so the next request tries to summarise again.
-  - Stop works while it summarises, and leaves no summary and no reply.
+  - Stop works while it summarises. It leaves no summary, and a stopped reply with Regenerate, as
+    Stop does anywhere else.
+  - While it summarises, the last reply hides Regenerate, Continue and Retry, as it does while a
+    reply streams.
 - **Token usage is saved on every reply** but not shown yet.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
   it in Settings. The first word of your message picks what happens: `slow`, `long`, `think`, `cut-off`,
-  `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
+  `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
 
@@ -129,12 +133,19 @@ something, and paste the answer back where you were.
   The button is saved with the failed reply. Rate limits and dropped connections only get Retry.
 - **Continue finishes a cut-off reply in place.** It asks the model that wrote the reply to carry on
   (a hidden `continue.md` message after it) and adds the text to the same reply, rather than
-  starting a new one, so Copy and Paste back get the whole thing.
+  starting a new one, so Copy and Paste back get the whole thing. If Continue is stopped or fails,
+  the reply keeps its text and anything new, stays cut off with Continue, and the error shows as a
+  toast.
 - **Failures that might clear up by themselves are retried for you,** before the error shows: a
   rate limit, an overloaded or broken server, or a dropped connection. Up to three retries, waiting
   1s, 2s then 4s, or as long as the provider's `retry-after` says. A wait over 30s shows the error
   instead. Only before any words arrive, so a reply is never repeated. The reply shows "Rate
   limited. Retrying in 4s" while it waits, and Stop works during the wait.
+- **Claude Code's errors get the same retries and buttons as an API key's.** It has no HTTP
+  status, but it names some problems (signed out, overloaded, server error, model not available),
+  and the harness passes on that kind with Claude's own wording. Anything it doesn't name is sorted
+  by its text, so a chat too long for the model still compacts and retries. Reaching your plan's
+  usage limit isn't retried, since it lasts hours.
 - **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **No alternate reply branches** yet, though storage is ready for them.
@@ -163,7 +174,8 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
 - **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
   than your latest message to summarise, and not while a reply is running. Copy summary works on
   any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so
-  the summary isn't offered back as a clipboard attachment the next time the window opens.
+  the summary isn't offered back as a clipboard attachment the next time the window opens. In a
+  compacted chat it folds in the latest summary, so it still covers the whole chat.
 
 We set our own app menu: only Quit and the Edit menu (which ⌘C, ⌘V and ⌘Z need in text fields), plus
 Reload and DevTools in development. Electron's default menu was active before, and its ⌘R reloaded the window.
