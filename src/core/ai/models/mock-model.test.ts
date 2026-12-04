@@ -6,8 +6,8 @@ import { MockModel, SCENARIOS } from './mock-model'
 
 const model = new MockModel('mock', 0)
 
-async function stream(prompt: string) {
-  const result = streamText({ model, prompt, maxRetries: 0, onError: () => {} })
+async function stream(prompt: string, withModel = model) {
+  const result = streamText({ model: withModel, prompt, maxRetries: 0, onError: () => {} })
   let text = ''
   let reasoning = ''
   let error: unknown
@@ -81,6 +81,13 @@ describe('MockModel', () => {
     }
     expect([await call(), await call()]).toEqual(['', ''])
     expect(await call()).toContain('Third time lucky')
+  })
+
+  it('refuses a chat too long for Mock Mini', async () => {
+    const { error } = await stream('x'.repeat(12_100), new MockModel('mock-mini', 0))
+    expect((error as Error).message).toContain('prompt is too long')
+    const { text } = await stream('think ' + 'x'.repeat(11_000), new MockModel('mock-mini', 0))
+    expect(text).toBe('Done thinking. Here is the answer.')
   })
 
   it('says why a request was too long', async () => {

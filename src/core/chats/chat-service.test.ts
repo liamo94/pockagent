@@ -58,7 +58,7 @@ function setup(chat: MockLanguageModelV4, options: { visible?: boolean } = {}) {
   const providers = {
     languageModel: (ref: { modelId: string }) => (ref.modelId === 'claude-haiku' ? titler : chat),
     models: () => [
-      { ...model, name: 'Test' },
+      { ...model, name: 'Test', limits: { context: 1000, output: 200 } },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
     billingUrl: () => 'https://example.com/billing',
@@ -229,6 +229,18 @@ describe('ChatService', () => {
     // A finished reply has nothing to continue.
     await service.continueReply(chat.id)
     expect(service.isRunning(chat.id)).toBe(false)
+  })
+
+  it('says how full a chat is for its model, when its limit is known', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'x'.repeat(2600), [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    // "Be brief." (3 + 4), the message (650 + 4) and the reply (1 + 4), of 800 left after the reply's room.
+    expect(await service.contextSize(chat.id)).toEqual({ tokens: 666, limit: 800, level: 'near' })
+
+    const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
+    expect(await service.contextSize(unknown.id)).toBeNull()
   })
 
   it('sends attachments as image and text parts', async () => {

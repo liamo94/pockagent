@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { useDraft, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
 
 let nextKey = 0
@@ -110,6 +111,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
+      <ContextWarning />
       {clipboardOffer && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
           <button

@@ -4,6 +4,14 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-03: how full a chat is
+
+- **The AI SDK asks Anthropic for the longest reply by default.** With no `maxOutputTokens`,
+  `@ai-sdk/anthropic` sends `max_tokens` set to the model's output limit (64K for Haiku 4.5, 128K
+  for newer models). The reply has to fit in the window with the input, so `roomToSend` keeps that
+  much free when it works out how full a chat is. See
+  [concepts/tokens-and-cost.md](concepts/tokens-and-cost.md#how-full-a-chat-is).
+
 ## 2026-12-03: context limits
 
 - **models.dev lists each model's limits** under `limit`: `context` (the whole window), `output`

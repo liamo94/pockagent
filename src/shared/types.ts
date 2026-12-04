@@ -39,6 +39,16 @@ export interface ModelLimits {
   output?: number
 }
 
+/** How full a chat is for its model, by estimate. */
+export interface ContextSize {
+  /** The chat's estimated size, in tokens. */
+  tokens: number
+  /** The most the model can be sent. */
+  limit: number
+  /** 'near' from 80% of the limit, 'over' past it. */
+  level: 'ok' | 'near' | 'over'
+}
+
 export interface ModelInfo extends ModelRef {
   name: string
   /** Rough price, when the catalogue knows the model. */

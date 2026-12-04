@@ -49,10 +49,15 @@ something, and paste the answer back where you were.
 - **Each model's context limit comes from models.dev too** (`ModelInfo.limits`: the window, what it
   reads when that's less, and the longest reply). The hover in the model picker shows it, e.g.
   "1M-token context, replies up to 128K". Claude Code's models have none yet. In dev builds, Mock
-  Mini has an 8K window so it's easy to fill.
+  Mini has a 4K window so it's easy to fill, and refuses a chat that no longer fits, like a real model.
 - **Context size is estimated, not counted by the provider:** about four characters a token, and
   1,600 per image (`estimateTokens`). It's free, instant and works the same for every provider, and
-  a warning only needs to be roughly right. Nothing uses it yet; the near-the-limit warning will.
+  a warning only needs to be roughly right.
+- **A bar above the composer warns when a chat is nearly too long for its model:** from 80% of the
+  room it has (the window, less room for the longest reply), with New chat. Past 100% it turns red
+  and adds Switch model. It's measured when a reply finishes or the model changes. Closing it hides
+  it for that chat until it gets worse. If the last reply already failed for being too long, the
+  error box says so and the bar stays hidden.
 - **Token usage is saved on every reply** but not shown yet.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.

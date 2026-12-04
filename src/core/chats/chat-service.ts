@@ -1,5 +1,8 @@
 import { textParts } from '@shared/message-parts'
-import type { AppEvent, AttachmentInput, Chat, ChatStatus, Message } from '@shared/types'
+import type { AppEvent, AttachmentInput, Chat, ChatStatus, ContextSize, Message } from '@shared/types'
+import { buildContext } from '../ai/context/build-context'
+import { measureContext } from '../ai/context/context-window'
+import { estimateTokens } from '../ai/context/estimate-tokens'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import { ToolRegistry } from '../ai/tools/tool'
@@ -99,6 +102,23 @@ export class ChatService {
   /** The saved messages, plus the reply streaming in this chat so far. */
   async listMessages(chatId: string): Promise<Message[]> {
     return this.runner.withLiveParts(chatId, await this.deps.store.listMessages(chatId))
+  }
+
+  /** How full the chat is for its model, or null when the model's limit isn't known. */
+  async contextSize(chatId: string): Promise<ContextSize | null> {
+    const { store, providers, settings } = this.deps
+    const chat = await store.getChat(chatId)
+    if (!chat) return null
+    const model = (await providers.models()).find(
+      (m) => m.providerId === chat.model.providerId && m.modelId === chat.model.modelId,
+    )
+    if (!model?.limits) return null
+    const context = await buildContext({
+      messages: await store.listMessages(chatId),
+      systemPrompt: settings.settings.systemPrompt,
+      loadAttachment: (id) => store.getAttachmentData(id),
+    })
+    return measureContext(estimateTokens(context), model.limits)
   }
 
   stop(chatId: string): void {

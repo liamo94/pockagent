@@ -9,6 +9,8 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
+import type { ModelLimits } from '@shared/types'
+import { roomToSend } from '../context/context-window'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -128,6 +130,15 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 }
 
+/**
+ * Each mock model's window. Mock Mini's is tiny so a few long replies fill it, and like a real
+ * model it refuses a chat that no longer fits.
+ */
+export const MOCK_LIMITS: Record<string, ModelLimits> = {
+  mock: { context: 200_000, output: 64_000 },
+  'mock-mini': { context: 4000, output: 1000 },
+}
+
 const textOf = (message: LanguageModelV4Prompt[number] | undefined): string =>
   message?.role === 'user' ? message.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('') : ''
 
@@ -169,6 +180,16 @@ export function pickScenario(prompt: LanguageModelV4Prompt): Scenario {
 
 /** About four characters a token, which is close enough for a fake. */
 const tokens = (text: string): number => Math.ceil(text.length / 4)
+
+/** All the text in a request. */
+const promptText = (prompt: LanguageModelV4Prompt): string =>
+  prompt
+    .map((m) =>
+      typeof m.content === 'string'
+        ? m.content
+        : m.content.map((p) => (p.type === 'text' || p.type === 'reasoning' ? p.text : '')).join(''),
+    )
+    .join('')
 
 const usageOf = (input: number, output: number): LanguageModelV4Usage => ({
   inputTokens: { total: input, noCache: input, cacheRead: 0, cacheWrite: 0 },
@@ -229,7 +250,9 @@ export class MockModel implements LanguageModelV4 {
   ) {}
 
   async doStream(options: LanguageModelV4CallOptions) {
-    const scenario = pickScenario(options.prompt)
+    const limits = MOCK_LIMITS[this.modelId]
+    const fits = !limits || tokens(promptText(options.prompt)) <= roomToSend(limits)
+    const scenario = fits ? pickScenario(options.prompt) : SCENARIOS['too-long']!
     if (scenario.status && (scenario.failures === undefined || this.failed++ < scenario.failures)) {
       // A real request takes a moment to fail, and a failed request throws before any stream exists.
       await sleep(300 * this.speed, undefined, { signal: options.abortSignal })
