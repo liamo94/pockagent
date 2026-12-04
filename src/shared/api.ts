@@ -66,6 +66,8 @@ export interface PockagentApi {
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
     take(): Promise<AttachmentInput | null>
+    /** Puts text on the clipboard, without offering it back as an attachment next time. */
+    write(text: string): Promise<void>
     dismiss(): void
   }
   window: {
@@ -92,7 +94,7 @@ export const API_METHODS = {
   messages: ['list', 'send', 'stop', 'regenerate', 'editLast', 'continueReply', 'contextSize', 'summarise', 'compact'],
   providers: ['list', 'addKey', 'connect', 'disconnect', 'refreshModels', 'defaultModel'],
   settings: ['get', 'update'],
-  clipboard: ['take', 'dismiss'],
+  clipboard: ['take', 'write', 'dismiss'],
   window: ['ready', 'hide', 'toggleExpanded', 'togglePinned', 'pasteBack'],
   commands: ['list', 'run'],
 } as const satisfies { [G in keyof ApiGroups]: ReadonlyArray<keyof ApiGroups[G]> }

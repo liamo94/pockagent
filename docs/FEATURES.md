@@ -146,16 +146,11 @@ in Settings. Lists like "Open chat…" can be pages, the way "Model: …" is now
 - **Open chat in an editor** (Phase 2). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
-- **Copy summary** (Phase 1). `Summariser` sums up the chat with a cheap model, and the summary
-  goes on the clipboard. For handing a decision or an answer to someone else.
 - **Move to a new chat** (Phase 6). Start a fresh chat that carries this one over as a summary, or as
   the last few turns. Handy when a chat drifts onto a new topic or gets long. Forking from a chosen
   message is the same idea, and lands with it.
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too.
-- **Compact** (Phase 1). Summarise the older turns now, rather than waiting for the chat to hit the
-  limit. The bar above the composer already has it; ⌘K doesn't.
-  _Idea: compaction trades the exact wording of old turns for room in the context window._
 - **Link folder** (Phase 8). Point the chat at a folder, so `@` paths, Link code and `!` commands
   start there, and agents work there later.
 - **Chat info** (Phase 3). The chat's model, created date, message count, and where its tokens go:

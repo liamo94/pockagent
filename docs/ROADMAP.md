@@ -28,7 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Long chats keep working, and errors say what to do next.
 
-12. **Compact and Copy summary in ⌘K.**
 13. **Checkpoint: sanity check and review.** Stop before Phase 2. Use the app end to end with Mock
     and a real provider, review what Phase 1 built for correctness and consistency, check the docs
     still match the code, and fix or note what turns up.

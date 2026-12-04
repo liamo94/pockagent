@@ -5,15 +5,18 @@ import {
   ArchiveRestoreIcon,
   Building2Icon,
   CheckIcon,
+  ClipboardListIcon,
   ClipboardPasteIcon,
   CpuIcon,
   Maximize2Icon,
   MessageSquareIcon,
   PinIcon,
   SettingsIcon,
+  ShrinkIcon,
   SquareIcon,
   SquarePenIcon,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   CommandDialog,
   CommandEmpty,
@@ -26,7 +29,14 @@ import {
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { billingNote, modelName, sameModel, timeAgo } from '@/lib/format'
-import { useCurrentChat, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
+import {
+  canCompact,
+  useCurrentChat,
+  useCurrentModel,
+  useCurrentProvider,
+  useStore,
+  type PalettePage,
+} from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
 import { StatusDot } from './StatusDot'
@@ -117,6 +127,30 @@ export function CommandPalette() {
           }
         : { label: 'Archive chat', icon: <ArchiveIcon />, run: () => archive(currentChat) },
     )
+  }
+  if (currentChat && messages?.some((m) => m.role !== 'summary')) {
+    const chatId = currentChat.id
+    commands.push({
+      label: 'Copy summary of chat',
+      icon: <ClipboardListIcon />,
+      run: () =>
+        void toast.promise(
+          api.messages.summarise(chatId).then((summary) => api.clipboard.write(summary)),
+          {
+            loading: 'Summarising the chat…',
+            success: 'Summary copied.',
+            error: (error: Error) => error.message,
+          },
+        ),
+    })
+    // Only when there's something older than your latest message to summarise.
+    if (!busy && canCompact(messages)) {
+      commands.push({
+        label: 'Compact chat',
+        icon: <ShrinkIcon />,
+        run: () => void api.messages.compact(chatId).catch((error: Error) => toast.error(error.message)),
+      })
+    }
   }
   if (busy && currentChatId) {
     commands.push({
