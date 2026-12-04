@@ -70,7 +70,8 @@ and the AI pieces named after their concepts.
 - [ ] **`main/index.ts` relies on declaration order**: ChatWindow's callbacks use `chats` and
       `providers` declared later, and `window` reads like the DOM global. Have ChatWindow emit
       events and subscribe once everything is built.
-- [ ] **`canCompact` copies `planCompaction`'s rule.** Move the rule to `shared/`.
+- [x] **`canCompact` copied `planCompaction`'s rule.** Done on main in #20: both use
+      `compactionRange` in `shared/compaction.ts`.
 
 ## Later
 
