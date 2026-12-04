@@ -1,6 +1,6 @@
 import { generateText } from 'ai'
 import type { AppEvent, Chat } from '@shared/types'
-import { pickTitleModel } from '../ai/models/model-lists'
+import { pickSmallModel } from '../ai/models/model-lists'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { PROMPTS } from '../ai/prompts'
 import type { ChatStore } from '../storage/chat-store'
@@ -24,7 +24,7 @@ export class Titler {
     const { store, providers, emit } = this.deps
     try {
       const { text } = await generateText({
-        model: await providers.languageModel(pickTitleModel(await providers.models(), chat.model)),
+        model: await providers.languageModel(pickSmallModel(await providers.models(), chat.model)),
         instructions: PROMPTS.title,
         prompt: `User: ${question.slice(0, 2000)}\n\nAssistant: ${reply.slice(0, 1000)}`,
         maxOutputTokens: 30,

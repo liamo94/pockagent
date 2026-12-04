@@ -9,7 +9,7 @@ import type { ModelContext } from './build-context'
  * See docs/concepts/tokens-and-cost.md.
  */
 
-const CHARS_PER_TOKEN = 4
+export const CHARS_PER_TOKEN = 4
 
 /**
  * Images are priced by size: Anthropic charges about width × height / 750 tokens, up to about 1,600

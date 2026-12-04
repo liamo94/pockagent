@@ -29,8 +29,8 @@ export function prettyName(id: string): string {
     .replace(/^GPT /, 'GPT-')
 }
 
-/** The cheapest model from the same provider, for writing chat titles. */
-export function pickTitleModel(models: ModelInfo[], chatModel: ModelRef): ModelRef {
+/** The cheapest model from the same provider, for side jobs like titles and summaries. */
+export function pickSmallModel(models: ModelInfo[], chatModel: ModelRef): ModelRef {
   const sameProvider = models.filter((m) => m.providerId === chatModel.providerId)
   const small =
     sameProvider.find((m) => m.modelId.includes('haiku')) ??

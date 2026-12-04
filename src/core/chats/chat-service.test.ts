@@ -243,6 +243,20 @@ describe('ChatService', () => {
     expect(await service.contextSize(unknown.id)).toBeNull()
   })
 
+  it('summarises the chat with the small model, without your custom instructions', async () => {
+    const { store, service, titler } = setup(new MockLanguageModelV4({ doStream: streamOf(['Port 5173.']) }))
+    const chat = await store.createChat(model)
+    await expect(service.summarise(chat.id)).rejects.toThrow('nothing to summarise')
+
+    await service.send(chat.id, 'Which port?', [])
+    await vi.waitFor(async () => expect((await store.getChat(chat.id))!.titleSource).toBe('auto'))
+    expect(await service.summarise(chat.id)).toBe('"Greeting the user."')
+    const prompt = titler.doGenerateCalls.at(-1)!.prompt
+    expect(prompt[0]).toEqual({ role: 'system', content: PROMPTS.summary })
+    expect(JSON.stringify(prompt)).toContain('User: Which port?\\n\\nAssistant: Port 5173.')
+    expect(JSON.stringify(prompt)).not.toContain('Be brief.')
+  })
+
   it('sends attachments as image and text parts', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['seen']) })
     const { store, service } = setup(chatModel)

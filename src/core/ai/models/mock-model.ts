@@ -166,11 +166,31 @@ function continuation(prompt: LanguageModelV4Prompt): Scenario {
   return { about: '', text: cutOff?.text?.slice(said.length) ?? ' and that’s the rest of the reply.' }
 }
 
+/**
+ * A summary request gets a made-up summary that says what it was given, so you can see which
+ * messages went in: how many, where they started and ended, and whether an earlier summary came too.
+ */
+function summaryOf(transcript: string): Scenario {
+  const turns = [...transcript.matchAll(/^(User|Assistant): (.*)$/gm)]
+  const yours = turns.filter((t) => t[1] === 'User')
+  const quote = (turn: RegExpMatchArray | undefined) => `“${(turn?.[2] ?? '').slice(0, 60)}”`
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  const replies = turns.length - yours.length
+  const sentences = [
+    `Mock summary of ${count(yours.length, 'message', 'messages')} from the user and ${count(replies, 'reply', 'replies')}.`,
+    transcript.includes('<earlier_summary>') ? 'It builds on an earlier summary.' : '',
+    transcript.includes('[Earlier messages were left out') ? 'The oldest messages were left out to fit.' : '',
+    yours.length ? `The user started with ${quote(yours[0])} and last said ${quote(yours.at(-1))}.` : '',
+  ]
+  return { about: '', pace: 20, text: sentences.filter(Boolean).join(' ') }
+}
+
 /** What to play for this request. Titles get a quick, fixed answer so they never fail or crawl. */
 export function pickScenario(prompt: LanguageModelV4Prompt): Scenario {
   const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n')
   const message = textOf(prompt.findLast((m) => m.role === 'user'))
   if (message === PROMPTS.continue) return continuation(prompt)
+  if (system.includes(PROMPTS.summary)) return summaryOf(message)
   if (system.includes(PROMPTS.title)) {
     const word = firstWord(message.replace(/^User:\s*/, ''))
     return { about: '', pace: 0, text: SCENARIOS[word] ? `Mock: ${word}` : 'Mock chat' }

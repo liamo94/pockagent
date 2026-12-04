@@ -3,6 +3,7 @@ import type { AppEvent, AttachmentInput, Chat, ChatStatus, ContextSize, Message 
 import { buildContext } from '../ai/context/build-context'
 import { measureContext } from '../ai/context/context-window'
 import { estimateTokens } from '../ai/context/estimate-tokens'
+import { Summariser } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import { ToolRegistry } from '../ai/tools/tool'
@@ -33,8 +34,10 @@ interface Deps {
 export class ChatService {
   private statuses: StatusTracker
   private runner: ChatRunner
+  private summariser: Summariser
 
   constructor(private deps: Deps) {
+    this.summariser = new Summariser(deps.providers)
     this.statuses = new StatusTracker(deps.isWindowVisible, (statuses) => {
       deps.emit({ type: 'statuses', statuses })
       deps.onStatusesChanged(statuses)
@@ -119,6 +122,21 @@ export class ChatService {
       loadAttachment: (id) => store.getAttachmentData(id),
     })
     return measureContext(estimateTokens(context), model.limits)
+  }
+
+  /** A short summary of the chat so far, written by a small model. */
+  async summarise(chatId: string): Promise<string> {
+    const { store } = this.deps
+    const chat = await store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    // Your custom instructions steer replies, not what the chat was about, so they're left out.
+    const { messages } = await buildContext({
+      messages: await store.listMessages(chatId),
+      systemPrompt: '',
+      loadAttachment: (id) => store.getAttachmentData(id),
+    })
+    if (messages.length === 0) throw new Error('There’s nothing to summarise yet.')
+    return this.summariser.summarise({ chatModel: chat.model, messages })
   }
 
   stop(chatId: string): void {

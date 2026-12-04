@@ -13,4 +13,5 @@ export const messagesApi = ({ chats }: AppContext): ApiGroups['messages'] => ({
   editLast: (chatId, text) => chats.editLast(chatId, text),
   continueReply: (chatId) => chats.continueReply(chatId),
   contextSize: (chatId) => chats.contextSize(chatId),
+  summarise: (chatId) => chats.summarise(chatId),
 })

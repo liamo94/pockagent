@@ -42,6 +42,12 @@ something, and paste the answer back where you were.
 - **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
   full-size GPT model.
 - **Chat titles** are written automatically by a cheap model (Haiku, or a GPT mini/nano model).
+- **Summaries come from the same cheap model,** or from the chat's own model when the chat is too
+  long for the cheap one. The model reads the chat as a transcript, with images and files named
+  but not sent, and your custom instructions left out. If the chat is too long for both, the
+  oldest turns are left out. A summary keeps the goal, decisions, open questions and exact names,
+  numbers and code, in a few sentences up to about 400 words (`summary.md`). Nothing in the UI uses
+  it yet; `api.messages.summarise` is ready for compaction and Copy summary.
 - **Rough cost labels in the model picker:** Cheap, Mid, Pricey or Very expensive, plus a line on what
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.

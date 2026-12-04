@@ -30,6 +30,29 @@ This has consequences:
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
 result is; see [tokens and cost](tokens-and-cost.md#estimating).
 
+## Summarising
+
+A chat can't grow forever: every model has a limit on how much context it reads. One way to make
+room is to replace older turns with a **summary**: a few hundred words that keep the gist (what
+you're trying to do, what was decided, the exact names and numbers) and drop the wording.
+
+`core/ai/context/summariser.ts` writes them. `Summariser` takes messages as `buildContext` makes
+them and writes them out as a plain **transcript** ("User: …", "Assistant: …"), with stand-ins
+like `[an image]` for things a text model can't read. That goes to a model as one document, under
+the `summary.md` prompt, rather than as a conversation. Sent as a conversation, a model tends to
+carry on chatting instead of stepping back to describe it.
+
+- **Which model.** Summarising is easy, so it uses the same small, cheap model as titles
+  (`pickSmallModel`). If the chat is too long for that model, it uses the chat's own model, which
+  has read the whole chat before.
+- **When even that's too small,** the oldest turns are left out of the transcript, and the
+  transcript says so. Better a summary of most of the chat than none.
+- **An earlier summary** can be passed in with the turns that came after it. The prompt asks the
+  model to fold it in, so summaries can build on each other as a chat keeps growing.
+
+Summaries lose detail by design, so we only use them where that's the point: Copy summary, Move to
+a new chat, and compaction, which swaps old turns for a summary before a request would overflow.
+
 ## Claude Code is different
 
 Claude Code takes one new message per run, not a conversation. So for Claude Code we put the

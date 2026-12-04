@@ -28,15 +28,15 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Long chats keep working, and errors say what to do next.
 
-10. **Summariser.** A cheap model summarises a run of messages, the way `Titler` names chats. The
-    prompt goes in `core/ai/prompts/`. Compact, Move to a new chat, Copy summary and Link other
-    chats all use it.
 11. **Compaction.** Save a summary marker in the chat. `buildContext` sends the summary in place of
     the turns before it. Those turns stay visible, under a "Summarised" divider. Compact
     automatically before a request would overflow, and drop the oldest turns if no summary model is
     connected. The near-the-limit bar above the composer gains a Compact button. Concept page:
     compaction (new). Log it in CHANGELOG-AI.md.
 12. **Compact and Copy summary in ⌘K.**
+13. **Checkpoint: sanity check and review.** Stop before Phase 2. Use the app end to end with Mock
+    and a real provider, review what Phase 1 built for correctness and consistency, check the docs
+    still match the code, and fix or note what turns up.
 
 ## Phase 2: Keyboard and ⌘K
 
