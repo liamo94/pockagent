@@ -87,7 +87,7 @@ something, and paste the answer back where you were.
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
   it in Settings. The first word of your message picks what happens: `slow`, `long`, `think`, `cut-off`,
-  `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
+  `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
 
@@ -133,7 +133,9 @@ something, and paste the answer back where you were.
   The button is saved with the failed reply. Rate limits and dropped connections only get Retry.
 - **Continue finishes a cut-off reply in place.** It asks the model that wrote the reply to carry on
   (a hidden `continue.md` message after it) and adds the text to the same reply, rather than
-  starting a new one, so Copy and Paste back get the whole thing.
+  starting a new one, so Copy and Paste back get the whole thing. If Continue is stopped or fails,
+  the reply keeps its text and anything new, stays cut off with Continue, and the error shows as a
+  toast.
 - **Failures that might clear up by themselves are retried for you,** before the error shows: a
   rate limit, an overloaded or broken server, or a dropped connection. Up to three retries, waiting
   1s, 2s then 4s, or as long as the provider's `retry-after` says. A wait over 30s shows the error

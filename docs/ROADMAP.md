@@ -133,7 +133,11 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 5. **Edit any message,** which starts a branch from it (`parentId` is ready).
 6. **Alternate reply branches.** Keep every regenerated reply and flip between them. The context
    follows the branch on screen.
-7. **Fork from a message, and Move to a new chat** (as a summary or the last few turns).
+7. **Fork from a message, and Move to a new chat** (as a summary or the last few turns). Summarise
+   a chat too long for the summary model in chunks, each building on the last one's summary
+   (`Summariser` already takes an earlier summary), rather than leaving out its middle. Compaction
+   and Copy summary use it too. Not with the provider's biggest model: a surprise bill is worse
+   than a thinner summary.
 8. **Rerun with model,** as a button and in ⌘K. The new reply is a branch.
 9. **Side by side.** One prompt to two models, in two columns. Keep the better reply.
 10. **Capability checks** before sending: images to a model without vision, a long chat to a small

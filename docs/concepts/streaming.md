@@ -101,6 +101,11 @@ never saved or shown. The new text streams onto the end of the same reply, joini
 part, so a sentence or code block that was cut in half reads as one piece. Its tokens are added to
 the reply's usage, and if it gets cut off again, Continue appears again.
 
+A Continue that you stop, or that fails, never makes the reply worse. The reply keeps the text it
+had plus whatever arrived, and stays cut off, so you can press Continue again; an error shows as a
+toast instead of in the reply. The alternative, marking the reply as failed, would leave the model
+out of it from then on (failed replies aren't sent) and make Retry start the whole reply over.
+
 Some providers offer another way, called **prefill**: end the request with the half-finished
 assistant message itself, and the model carries on writing it, with no extra user message.
 Anthropic supports it on some models, but not with extended thinking; OpenAI's APIs don't. Asking
