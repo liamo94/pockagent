@@ -14,12 +14,17 @@ interface State {
   windowSizes: Record<WindowMode, [number, number]>
   /** How to reach providers that don't use an API key, e.g. where `claude` is installed. */
   connections: Partial<Record<ProviderId, unknown>>
+  /** Command IDs you last picked in ⌘K, newest first, so ⌘K can list them first. */
+  recentCommands: string[]
 }
+
+const MAX_RECENT_COMMANDS = 10
 
 const DEFAULT_STATE: State = {
   models: {},
   windowSizes: { compact: [440, 580], expanded: [980, 700] },
   connections: {},
+  recentCommands: [],
 }
 
 export class AppState {
@@ -61,6 +66,17 @@ export class AppState {
   setWindowSize(mode: WindowMode, size: [number, number]): void {
     this.state.windowSizes[mode] = size
     this.save()
+  }
+
+  recentCommands(): string[] {
+    return this.state.recentCommands
+  }
+
+  /** Moves a command to the front of the recent list. Returns the new list. */
+  addRecentCommand(id: string): string[] {
+    this.state.recentCommands = [id, ...this.state.recentCommands.filter((c) => c !== id)].slice(0, MAX_RECENT_COMMANDS)
+    this.save()
+    return this.state.recentCommands
   }
 
   private save(): void {

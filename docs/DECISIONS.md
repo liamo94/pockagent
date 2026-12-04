@@ -188,6 +188,14 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   A window command started from main (a global shortcut, the tray) shows the window and reaches
   the UI as a `run-command` event. Toggles with two meanings are either two commands with opposite
   `when`s (Archive, Unarchive) or one with a title that changes (Expand, Collapse).
+- **⌘K matches fuzzily and lists what you picked recently first.** Each word you type has to
+  match, in any order: as a whole word, or as letters in order that start at a word ("nwc" for New
+  chat). Matches at the start of the title rank highest. Before you type, the commands you last
+  picked come first; once you type, the best match does, with recent first among equal matches.
+  The provider and model lists match the same way. Chats still come from full-text search.
+  - Only picks in ⌘K count as recent, not shortcuts. A command you run by shortcut doesn't need
+    to be near the top of ⌘K.
+  - The last 10 are kept in `state.json`.
 - **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
   than your latest message to summarise, and not while a reply is running. Copy summary works on
   any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so

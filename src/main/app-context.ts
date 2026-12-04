@@ -1,6 +1,7 @@
 import type { ProviderRegistry } from '@core/ai/models/registry'
 import type { ChatService } from '@core/chats/chat-service'
 import type { CommandRegistry } from '@core/commands/registry'
+import type { AppState } from '@core/settings/app-state'
 import type { SettingsStore } from '@core/settings/settings-store'
 import type { ChatStore } from '@core/storage/chat-store'
 import type { AppEvent, Settings } from '@shared/types'
@@ -13,6 +14,8 @@ export interface AppContext {
   chats: ChatService
   providers: ProviderRegistry
   settings: SettingsStore
+  /** Things the app remembers, like ⌘K's recent commands (state.json). */
+  state: AppState
   commands: CommandRegistry
   clipboard: ClipboardOffers
   chatWindow: ChatWindow

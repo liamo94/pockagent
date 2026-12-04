@@ -152,6 +152,7 @@ async function start(): Promise<void> {
     chats,
     providers,
     settings,
+    state,
     commands,
     clipboard,
     chatWindow,

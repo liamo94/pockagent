@@ -76,13 +76,13 @@ core/
 
 All in `~/Library/Application Support/pockagent/`:
 
-| File            | What                                                                    |
-| --------------- | ----------------------------------------------------------------------- |
-| `chats.sqlite`  | Chats, messages with their parts, attachments, a full-text search index |
-| `settings.json` | Your preferences. The schema in `shared/settings.ts` fills in defaults  |
-| `state.json`    | Model lists, window sizes, how to reach Claude Code. Safe to delete     |
-| `keys.json`     | API keys, encrypted with the macOS Keychain                             |
-| `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily        |
+| File            | What                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `chats.sqlite`  | Chats, messages with their parts, attachments, a full-text search index                   |
+| `settings.json` | Your preferences. The schema in `shared/settings.ts` fills in defaults                    |
+| `state.json`    | Model lists, window sizes, how to reach Claude Code, ⌘K's recent commands. Safe to delete |
+| `keys.json`     | API keys, encrypted with the macOS Keychain                                               |
+| `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                          |
 
 Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data.
 

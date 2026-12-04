@@ -17,6 +17,7 @@ import {
   SquarePenIcon,
 } from 'lucide-react'
 import { COMMANDS, commandApplies, commandLabel, type CommandId } from '@shared/commands'
+import { fuzzySort } from '@shared/fuzzy'
 import {
   CommandDialog,
   CommandEmpty,
@@ -90,13 +91,17 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const currentProvider = useCurrentProvider()
   const ctx = useCommandContext()
   const shortcuts = useStore((s) => s.settings?.windowShortcuts)
+  const recent = useStore((s) => s.recentCommands)
+  const addRecentCommand = useStore((s) => s.addRecentCommand)
   const [query, setQuery] = useState('')
   const results = useSearch(page ? '' : query)
 
-  const q = query.trim().toLowerCase()
-  const shownCommands = COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx))
+  // Recently picked first; the best matches first once you type, recent first among equals.
+  const recentRank = (id: string): number => (recent.includes(id) ? recent.indexOf(id) : recent.length)
+  const commands = COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx))
     .map((c) => ({ id: c.id, title: commandLabel(c, ctx), shortcut: shortcuts?.[c.id] }))
-    .filter((c) => c.title.toLowerCase().includes(q))
+    .sort((a, b) => recentRank(a.id) - recentRank(b.id))
+  const shownCommands = fuzzySort(commands, query, (c) => c.title)
   const shownChats = results
     ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
     : chats
@@ -108,9 +113,12 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     closePalette()
     then()
   }
-  const matches = (text: string): boolean => text.toLowerCase().includes(q)
-  const pageProviders = providers.filter((p) => p.connected && matches(p.name))
-  const pageModels = (currentProvider?.models ?? []).filter((m) => matches(`${m.name} ${m.modelId}`))
+  const pageProviders = fuzzySort(
+    providers.filter((p) => p.connected),
+    query,
+    (p) => p.name,
+  )
+  const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
 
   return (
     <>
@@ -152,7 +160,16 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
           <CommandGroup heading="Commands">
             {shownCommands.map((c) => (
               // Commands that open one of ⌘K's lists reopen it straight away.
-              <CommandItem key={c.id} value={`command:${c.id}`} onSelect={() => close(() => runCommand(c.id))}>
+              <CommandItem
+                key={c.id}
+                value={`command:${c.id}`}
+                onSelect={() =>
+                  close(() => {
+                    addRecentCommand(c.id)
+                    runCommand(c.id)
+                  })
+                }
+              >
                 {ICONS[c.id]}
                 {c.title}
                 {c.shortcut && <CommandShortcut>{formatShortcut(c.shortcut)}</CommandShortcut>}

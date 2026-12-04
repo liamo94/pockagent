@@ -78,6 +78,10 @@ export interface PockagentApi {
   commands: {
     /** Runs a command (shared/commands.ts) in main. */
     run(id: string): Promise<void>
+    /** Command IDs you last picked in ⌘K, newest first. */
+    recent(): Promise<string[]>
+    /** Notes that you picked a command in ⌘K. Resolves to the new recent list. */
+    addRecent(id: string): Promise<string[]>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
@@ -115,7 +119,7 @@ export const API_METHODS = {
   settings: { get: true, update: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, hide: true, toggleExpanded: true, togglePinned: true, pasteBack: true },
-  commands: { run: true },
+  commands: { run: true, recent: true, addRecent: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */
