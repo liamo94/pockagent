@@ -1,5 +1,6 @@
 import { latestSummary } from '@shared/compaction'
 import { messageText, textParts } from '@shared/message-parts'
+import { sameModel } from '@shared/model-ref'
 import type { AppEvent, AttachmentInput, Chat, ChatStatus, ContextSize, Message } from '@shared/types'
 import { buildContext } from '../ai/context/build-context'
 import { measureContext } from '../ai/context/context-window'
@@ -115,9 +116,7 @@ export class ChatService {
     const { store, providers, settings } = this.deps
     const chat = await store.getChat(chatId)
     if (!chat) return null
-    const model = (await providers.models()).find(
-      (m) => m.providerId === chat.model.providerId && m.modelId === chat.model.modelId,
-    )
+    const model = (await providers.models()).find((m) => sameModel(m, chat.model))
     if (!model?.limits) return null
     const context = await buildContext({
       messages: await store.listMessages(chatId),

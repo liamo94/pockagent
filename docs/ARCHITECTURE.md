@@ -39,6 +39,7 @@ core/
     prompts/      Every prompt we write, as .md files.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
+    usage.ts      Token counts: converts the AI SDK's and adds them up across steps.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker drives the dots, Titler names the chat, Compactor saves
                   summaries of long chats.

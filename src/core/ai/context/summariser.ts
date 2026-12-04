@@ -1,9 +1,10 @@
 import { generateText, type ModelMessage, type ToolResultPart } from 'ai'
+import { sameModel } from '@shared/model-ref'
 import type { ModelInfo, ModelRef, TokenUsage } from '@shared/types'
-import { addUsage } from '../loop/agent-loop'
 import { pickSmallModel } from '../models/model-lists'
 import type { ProviderRegistry } from '../models/registry'
 import { PROMPTS } from '../prompts'
+import { fromSdkUsage } from '../usage'
 import { roomToSend } from './context-window'
 import { CHARS_PER_TOKEN } from './estimate-tokens'
 
@@ -58,7 +59,7 @@ export class Summariser {
     })
     const summary = text.trim()
     if (!summary) throw new Error('The summary came back empty.')
-    return { text: summary, model, usage: addUsage({ inputTokens: 0, outputTokens: 0 }, usage) }
+    return { text: summary, model, usage: fromSdkUsage(usage) }
   }
 }
 
@@ -74,7 +75,7 @@ export function pickSummaryModel(
   tokens: number,
 ): { model: ModelRef; room: number } {
   const roomOf = (ref: ModelRef): number => {
-    const info = models.find((m) => m.providerId === ref.providerId && m.modelId === ref.modelId)
+    const info = models.find((m) => sameModel(m, ref))
     return info?.limits ? roomToSend(info.limits) : Infinity
   }
   const smallModel = pickSmallModel(models, chatModel)

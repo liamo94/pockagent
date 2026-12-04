@@ -9,6 +9,11 @@ import type { ProviderId } from '@shared/types'
  */
 export class KeyVault implements SecretStore {
   private encrypted: Partial<Record<ProviderId, string>>
+  /**
+   * Each key's last four characters, once decrypted. Provider lists ask for them on every reply,
+   * and they shouldn't go to the Keychain each time.
+   */
+  private hints = new Map<ProviderId, string | null>()
 
   constructor(private path: string) {
     this.encrypted = readJson(path, {})
@@ -35,15 +40,23 @@ export class KeyVault implements SecretStore {
     }
     this.encrypted[providerId] = (await safeStorage.encryptStringAsync(key)).toString('base64')
     writeJson(this.path, this.encrypted)
+    this.hints.set(providerId, key.slice(-4))
   }
 
   async remove(providerId: ProviderId): Promise<void> {
     delete this.encrypted[providerId]
     writeJson(this.path, this.encrypted)
+    this.hints.set(providerId, null)
   }
 
   async hint(providerId: ProviderId): Promise<string | null> {
-    const key = await this.get(providerId)
-    return key ? key.slice(-4) : null
+    if (!this.hints.has(providerId)) {
+      const stored = this.encrypted[providerId]
+      const key = await this.get(providerId)
+      // Unless the key was replaced or removed while it was being decrypted.
+      if (this.encrypted[providerId] === stored) this.hints.set(providerId, key ? key.slice(-4) : null)
+      else return this.hint(providerId)
+    }
+    return this.hints.get(providerId) ?? null
   }
 }

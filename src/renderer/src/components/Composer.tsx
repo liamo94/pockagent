@@ -24,14 +24,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   useEffect(() => input.current?.focus(), [focusRequest])
 
-  // Grow with the text, up to a limit.
-  useEffect(() => {
-    const el = input.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`
-  }, [text])
-
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
   const setText = (value: string): void => updateDraft(chatId, (draft) => ({ ...draft, text: value }))
@@ -183,7 +175,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               submit()
             }
           }}
-          className="block max-h-[200px] w-full resize-none bg-transparent px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
+          // Grows with the text (field-sizing), up to max-h.
+          className="block field-sizing-content max-h-[200px] w-full resize-none bg-transparent px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
         />
 
         <div className="flex items-center justify-between px-2 pb-2">

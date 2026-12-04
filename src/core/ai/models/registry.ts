@@ -1,5 +1,6 @@
 import type { LanguageModel } from 'ai'
 import { pickDefaultModel } from '@shared/default-model'
+import { sameModel } from '@shared/model-ref'
 import type { ModelInfo, ModelRef, ProviderId, ProviderInfo } from '@shared/types'
 import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
@@ -67,7 +68,7 @@ export class ProviderRegistry {
   async defaultModel(): Promise<ModelRef | null> {
     const chosen = this.settings.settings.defaultModel
     const models = await this.models()
-    if (chosen && models.some((m) => m.providerId === chosen.providerId && m.modelId === chosen.modelId)) {
+    if (models.some((m) => sameModel(m, chosen))) {
       return chosen
     }
     return pickDefaultModel(models)

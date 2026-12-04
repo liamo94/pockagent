@@ -12,6 +12,7 @@ import type { FinishReason, TokenUsage, ToolState } from '@shared/types'
 import type { Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
+import { fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
 /**
  * The agent loop: the idea behind Claude Code, Codex and every other agent.
@@ -61,13 +62,13 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
   const messages = [...run.messages]
   const tools = toSdkTools(run.tools)
   const maxSteps = run.maxSteps ?? 20
-  let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
+  let usage = NO_USAGE
 
   for (let step = 1; ; step++) {
     // 1. One model call. Its reply streams in as parts.
     const reply = await callModel(run, messages, tools, onEvent)
     if (!reply) return { usage, steps: step, finishReason: null } // stopped
-    if (reply.usage) usage = addUsage(usage, reply.usage)
+    if (reply.usage) usage = sumUsage(usage, fromSdkUsage(reply.usage))
 
     // The reply goes into the conversation exactly as the provider sent it (including any
     // signatures on its thinking, which some providers need back while tools are in play).
@@ -218,16 +219,4 @@ function toSdkTools(tools: Tool[]) {
   return Object.fromEntries(
     tools.map((t) => [t.name, sdkTool({ description: t.description, inputSchema: t.inputSchema })]),
   )
-}
-
-/** Adds one model call's tokens, in the AI SDK's shape, to a running total in ours. */
-export function addUsage(total: TokenUsage, step: LanguageModelUsage): TokenUsage {
-  const reasoning = (total.reasoningTokens ?? 0) + (step.outputTokenDetails?.reasoningTokens ?? 0)
-  const cached = (total.cachedInputTokens ?? 0) + (step.inputTokenDetails?.cacheReadTokens ?? 0)
-  return {
-    inputTokens: total.inputTokens + (step.inputTokens ?? 0),
-    outputTokens: total.outputTokens + (step.outputTokens ?? 0),
-    ...(reasoning ? { reasoningTokens: reasoning } : {}),
-    ...(cached ? { cachedInputTokens: cached } : {}),
-  }
 }

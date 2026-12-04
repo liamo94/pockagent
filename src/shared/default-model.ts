@@ -1,3 +1,4 @@
+import { sameModel } from './model-ref'
 import { costTier } from './pricing'
 import type { ModelInfo, ModelRef } from './types'
 
@@ -32,9 +33,6 @@ export function pickDefaultModel(all: ModelInfo[]): ModelRef | null {
   return null
 }
 
-const same = (a: ModelRef, b: ModelRef | null | undefined): boolean =>
-  !!b && a.providerId === b.providerId && a.modelId === b.modelId
-
 /**
  * The model to use after switching to a provider (given its models): the one you used last
  * with it, then your default if it's from there, then its best model. Never a Pro-tier model
@@ -45,7 +43,7 @@ export function pickModelForProvider(
   recentlyUsed: ModelRef[],
   defaultModel: ModelRef | null,
 ): ModelRef | null {
-  const find = (ref: ModelRef | null | undefined): ModelInfo | undefined => models.find((m) => same(m, ref))
+  const find = (ref: ModelRef | null | undefined): ModelInfo | undefined => models.find((m) => sameModel(m, ref))
   const affordable = (m: ModelInfo | undefined): m is ModelInfo => !!m && !isVeryExpensive(m)
   const lastUsed = recentlyUsed.map(find).find(affordable)
   const chosen = lastUsed ?? (affordable(find(defaultModel)) ? find(defaultModel) : undefined)
