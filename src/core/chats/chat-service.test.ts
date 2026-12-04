@@ -97,9 +97,9 @@ describe('ChatService', () => {
 
     expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete', finishReason: 'stop' })
     expect(messageText(await lastMessage(store, chat.id))).toBe('Hello!')
-    expect(events.flatMap((e) => (e.type === 'message-delta' ? [e.update] : []))).toEqual([
-      { index: 0, part: { type: 'text', text: 'Hel' } },
-      { index: 0, append: 'lo!' },
+    expect(events.flatMap((e) => (e.type === 'message-delta' ? [{ seq: e.seq, update: e.update }] : []))).toEqual([
+      { seq: 1, update: { index: 0, part: { type: 'text', text: 'Hel' } } },
+      { seq: 2, update: { index: 0, append: 'lo!' } },
     ])
     expect(chatModel.doStreamCalls[0]!.prompt[0]).toMatchObject({ role: 'system', content: 'Be brief.' })
 
@@ -196,6 +196,22 @@ describe('ChatService', () => {
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('stopped'))
     expect(messageText(await lastMessage(store, chat.id))).toBe('partial')
     expect(service.getStatuses()).toEqual({})
+  })
+
+  it('says how many updates a reply fetched mid-stream already includes', async () => {
+    const { store, service, events } = setup(
+      new MockLanguageModelV4({ doStream: streamOf(['one ', 'two'], { hang: true }) }),
+    )
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'message-delta')).toHaveLength(2))
+    const reply = (await service.listMessages(chat.id)).at(-1)!
+    expect(reply).toMatchObject({ status: 'streaming', seq: 2 })
+    expect(messageText(reply)).toBe('one two')
+    service.stop(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    // Once saved, it's an ordinary message again.
+    expect((await service.listMessages(chat.id)).at(-1)!.seq).toBeUndefined()
   })
 
   it('lists a streaming reply with the text so far, which the store only has once it finishes', async () => {
@@ -330,6 +346,41 @@ describe('ChatService', () => {
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
     expect(await service.contextSize(unknown.id)).toBeNull()
+  })
+
+  it('tells the UI once when a send writes several times', async () => {
+    const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    await vi.waitFor(() => expect(events).toContainEqual({ type: 'chats-changed' }))
+    events.length = 0
+    // Your message, the chat's first-message title and the reply's start are all written at once.
+    await service.send(chat.id, 'hi', [])
+    await new Promise((r) => setTimeout(r))
+    expect(events.filter((e) => e.type === 'chats-changed')).toHaveLength(1)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+  })
+
+  it('sends the open chat’s context size when you open it and when it changes', async () => {
+    const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    const other = await store.createChat(model)
+    const sizes = () => events.flatMap((e) => (e.type === 'context-size' ? [e] : []))
+    await new Promise((r) => setTimeout(r))
+
+    service.setViewing(chat.id)
+    await vi.waitFor(() =>
+      expect(sizes()).toEqual([{ type: 'context-size', chatId: chat.id, size: expect.anything() }]),
+    )
+
+    await service.send(chat.id, 'x'.repeat(2600), [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await vi.waitFor(() => expect(sizes().at(-1)?.size).toEqual({ tokens: 666, limit: 800, level: 'near' }))
+
+    // Chats you aren't looking at aren't measured.
+    const before = sizes().length
+    await store.addMessage({ chatId: other.id, role: 'user', parts: textParts('hi') })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(sizes()).toHaveLength(before)
   })
 
   it('summarises the chat with the small model, without your custom instructions', async () => {

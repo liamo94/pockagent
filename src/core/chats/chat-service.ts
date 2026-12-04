@@ -32,12 +32,19 @@ interface Deps {
 
 /**
  * What you can do in a chat: send, regenerate, edit your last message, stop, delete. Each one
- * changes the saved messages, then hands over to ChatRunner for the reply.
+ * changes the saved messages, then hands over to ChatRunner for the reply. It also tells the UI
+ * when chats change, and how full the open chat is.
  */
 export class ChatService {
   private statuses: StatusTracker
   private runner: ChatRunner
   private summariser: Summariser
+  /** The chat open in the window, whose context size the UI is kept up to date with. */
+  private viewing: string | null = null
+  /** Chats written to since the UI was last told. */
+  private changed = new Set<string>()
+  /** Counts measurements, so one that finishes late can't replace a newer one. */
+  private measurements = 0
 
   constructor(private deps: Deps) {
     this.summariser = new Summariser(deps.providers)
@@ -53,6 +60,35 @@ export class ChatService {
       titler: new Titler(deps),
       compactor: new Compactor({ ...deps, summariser: this.summariser }),
     })
+    deps.store.onChange((chatId) => this.storeChanged(chatId))
+  }
+
+  /**
+   * A send or a reply writes several times in a row, so the UI is told once they're done: the chat
+   * list reloads, and the open chat is measured again.
+   */
+  private storeChanged(chatId: string): void {
+    if (this.changed.size === 0) setTimeout(() => this.announceChanges())
+    this.changed.add(chatId)
+  }
+
+  private announceChanges(): void {
+    const changed = this.changed
+    this.changed = new Set()
+    this.deps.emit({ type: 'chats-changed' })
+    if (this.viewing && changed.has(this.viewing)) this.measure(this.viewing)
+  }
+
+  /** Sends the UI the chat's context size, for the warning above the composer. */
+  private measure(chatId: string): void {
+    const measurement = ++this.measurements
+    this.contextSize(chatId)
+      .then((size) => {
+        if (measurement === this.measurements) this.deps.emit({ type: 'context-size', chatId, size })
+      })
+      .catch(() => {
+        // The warning stays as it was; it's only an estimate anyway.
+      })
   }
 
   async send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void> {
@@ -69,7 +105,6 @@ export class ChatService {
     }
     // Carrying on in an archived chat brings it back to the list, where you can find it again.
     if (chat?.archivedAt) await store.setArchived(chatId, false)
-    emit({ type: 'chats-changed' })
     this.runner.start(chatId)
   }
 
@@ -162,11 +197,12 @@ export class ChatService {
     this.runner.stop(chatId)
     await this.deps.store.deleteChat(chatId)
     this.statuses.set(chatId, null)
-    this.deps.emit({ type: 'chats-changed' })
   }
 
   setViewing(chatId: string | null): void {
+    this.viewing = chatId
     this.statuses.setViewing(chatId)
+    if (chatId) this.measure(chatId)
   }
 
   /** Call when the window appears. */

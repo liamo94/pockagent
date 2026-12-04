@@ -65,7 +65,8 @@ a request whose input plus `max_tokens` won't fit. So a 200K model with 64K repl
 
 From 80% of that room, a bar above the composer says how full the chat is and offers Compact and a
 new chat. From 90%, the next request compacts the chat first. `ChatService.contextSize` does the
-measuring; the bar asks again whenever messages are added, a reply finishes or the model changes.
+measuring. Main measures the open chat when you open it and whenever it's saved, and sends the
+UI a `context-size` event.
 
 ## Caching
 

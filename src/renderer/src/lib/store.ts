@@ -15,7 +15,7 @@ import type {
 } from '@shared/types'
 import { isBusy } from '@shared/chat-status'
 import { pickModelForProvider } from '@shared/default-model'
-import { applyPartUpdate } from '@shared/message-parts'
+import { applyDelta } from '@shared/message-parts'
 import { api } from './api'
 
 export type View = 'chat' | 'settings'
@@ -53,6 +53,8 @@ interface State {
   drafts: Record<string, Draft>
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
+  /** How full the open chat is, from main. Check `chatId`: it can still be the last chat's. */
+  contextSize: { chatId: string; size: ContextSize | null } | null
   /** Context warnings you closed, per chat. A worse one (near → over) shows again. */
   dismissedWarnings: Record<string, ContextSize['level']>
   view: View
@@ -94,6 +96,13 @@ export const useStore = create<State & Actions>()((set, get) => {
     const messages = await api.messages.list(chatId)
     set((s) => ({ messages: { ...s.messages, [chatId]: messages } }))
   }
+  /** Chats being fetched again because streamed updates went missing; once at a time is enough. */
+  const resyncing = new Set<string>()
+  const resync = (chatId: string): void => {
+    if (resyncing.has(chatId)) return
+    resyncing.add(chatId)
+    void loadMessages(chatId).finally(() => resyncing.delete(chatId))
+  }
 
   /** Applies `change` to one chat's loaded messages; chats that aren't loaded are skipped. */
   const updateMessages = (chatId: string, change: (messages: Message[]) => Message[]): void =>
@@ -109,11 +118,19 @@ export const useStore = create<State & Actions>()((set, get) => {
           list.some((m) => m.id === event.message.id) ? list : [...list, event.message],
         )
         break
-      case 'message-delta':
+      case 'message-delta': {
+        let missed = false
         updateMessages(event.chatId, (list) =>
-          list.map((m) => (m.id === event.messageId ? { ...m, parts: applyPartUpdate(m.parts, event.update) } : m)),
+          list.map((m) => {
+            if (m.id !== event.messageId) return m
+            const next = applyDelta(m, event.seq, event.update)
+            if (!next) missed = true
+            return next ?? m
+          }),
         )
+        if (missed) resync(event.chatId)
         break
+      }
       case 'message-updated':
         updateMessages(event.message.chatId, (list) => list.map((m) => (m.id === event.message.id ? event.message : m)))
         break
@@ -122,6 +139,9 @@ export const useStore = create<State & Actions>()((set, get) => {
         break
       case 'chats-changed':
         void loadChats()
+        break
+      case 'context-size':
+        set({ contextSize: { chatId: event.chatId, size: event.size } })
         break
       case 'statuses':
         set({ statuses: event.statuses })
@@ -164,6 +184,7 @@ export const useStore = create<State & Actions>()((set, get) => {
     currentChatId: null,
     draftModel: null,
     messages: {},
+    contextSize: null,
     dismissedWarnings: {},
     view: 'chat',
     paletteOpen: false,

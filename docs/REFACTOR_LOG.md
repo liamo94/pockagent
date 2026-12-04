@@ -44,16 +44,22 @@ and the AI pieces named after their concepts.
 
 ## Phase 3: main pushes what it knows
 
-- [ ] **ContextWarning refetches from an effect** whose deps (`settled`, `messages.length`,
+- [x] **ContextWarning refetches from an effect** whose deps (`settled`, `messages.length`,
       `last?.id`, `model`) guess when the size changes. Main knows when it changes; push a
       `context-size` event instead.
-- [ ] **Snapshot and delta race (not reproduced).** Loading messages mid-reply (opening the chat,
+      _Done: ChatService measures the open chat on `setViewing` and after it's saved, and pushes
+      `context-size`. `messages.contextSize` left the UI API._
+- [x] **Snapshot and delta race (not reproduced).** Loading messages mid-reply (opening the chat,
       `messages-changed`) takes main's snapshot when the request arrives. Deltas sent before the
       reply reaches the UI apply to the old list and are then overwritten, so text can skip until
       `message-updated` at the end. Add a sequence number per run, or an offset to `append`
       updates, so stale deltas are dropped or a gap is noticed.
-- [ ] **`chats-changed` is emitted by hand** in 10 places across `main/api/chats.ts` and core.
+      _Done: `message-delta` carries `seq`, a reply fetched mid-stream carries how many it
+      includes, and `applyDelta` skips old ones or reports a gap, which refetches the chat._
+- [x] **`chats-changed` is emitted by hand** in 10 places across `main/api/chats.ts` and core.
       Emit it from the store after writes so a new mutation can't forget.
+      _Done: `ChatStore.onChange` reports each write; ChatService sends one `chats-changed` per
+      burst of writes._
 
 ## Phase 4: UI tidy-up
 

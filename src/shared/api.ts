@@ -2,7 +2,6 @@ import type {
   AppEvent,
   AttachmentInput,
   Chat,
-  ContextSize,
   CommandInfo,
   Message,
   ModelRef,
@@ -40,8 +39,6 @@ export interface PockagentApi {
     editLast(chatId: string, text: string): Promise<void>
     /** Carries on with a cut-off last reply, adding to it. */
     continueReply(chatId: string): Promise<void>
-    /** How full the chat is for its model, by estimate; null when its limit isn't known. */
-    contextSize(chatId: string): Promise<ContextSize | null>
     /** A short summary of the chat so far, written by a small model. */
     summarise(chatId: string): Promise<string>
     /** Summarises the older messages now; the model is sent the summary in their place from then on. */
@@ -112,7 +109,6 @@ export const API_METHODS = {
     regenerate: true,
     editLast: true,
     continueReply: true,
-    contextSize: true,
     summarise: true,
     compact: true,
   },

@@ -45,7 +45,8 @@ core/
                   Compactor saves summaries of long chats.
   commands/       Commands with IDs. Global shortcuts and Settings read this list.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
-  storage/        ChatStore, the interface, and SqliteChatStore, the version we use.
+  storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
+                  reports every write, so ChatService can tell the UI the chat list changed.
   lib/            Small helpers, like atomic JSON file writes.
 ```
 
@@ -62,11 +63,13 @@ core/
 5. `runAgent` sends that to the model through the AI SDK. Text, thinking and tool calls stream back
    as events. A call waiting to retry puts a `retry` note in the status.
 6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the
-   update to the UI as a `message-delta` event.
-7. The UI's store applies it with `applyPartUpdate`, the same file main used, and React re-renders.
+   update to the UI as a `message-delta` event, numbered so the UI can keep them in order.
+7. The UI's store applies it with `applyDelta`, the same file main used, and React re-renders.
 8. When the run ends, `ChatRunner` saves the parts, status and token usage. `StatusTracker`
    settles the status (cleared, `unread` or `error`) as the run lets go of the chat, so the two
    never disagree. It decides whether you saw it, and you get a notification if you didn't. `Titler` names new chats.
+9. Each save along the way reaches `ChatService` through `ChatStore.onChange`. Once the writes
+   settle it sends `chats-changed`, and if the chat is open, its new `context-size`.
 
 ## Where data lives
 

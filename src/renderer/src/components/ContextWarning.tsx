@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
 import { TriangleAlertIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { canCompact } from '@shared/compaction'
-import type { ContextSize } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
@@ -11,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * A bar above the composer when the chat is nearly too long for its model (from 80%), or already
- * is. Measured again whenever messages are added, a reply finishes or the model changes. See
+ * is. Main measures the open chat whenever it's saved and sends the size. See
  * docs/concepts/tokens-and-cost.md and docs/concepts/compaction.md.
  */
 export function ContextWarning() {
@@ -20,26 +18,9 @@ export function ContextWarning() {
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const dismissed = useStore((s) => (chat ? s.dismissedWarnings[chat.id] : undefined))
   const busy = useBusy(chat?.id)
-  const [measured, setMeasured] = useState<{ chatId: string; size: ContextSize | null } | null>(null)
-
-  const chatId = chat?.id
-  const last = messages.at(-1)
-  const settled = last?.status !== 'streaming'
-  const model = chat ? `${chat.model.providerId}/${chat.model.modelId}` : null
-  // Not only once a reply has settled: a summary can land while one is starting.
-  useEffect(() => {
-    if (!chatId) return
-    let current = true
-    void api.messages.contextSize(chatId).then((size) => {
-      if (current) setMeasured({ chatId, size })
-    })
-    return () => {
-      current = false
-    }
-  }, [chatId, settled, messages.length, last?.id, model])
-
   // Until the new chat's size arrives, show nothing rather than the last chat's.
-  const size = measured && measured.chatId === chatId ? measured.size : null
+  const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chat?.id ? s.contextSize.size : null))
+  const last = messages.at(-1)
   if (!chat || !size || size.level === 'ok' || dismissed === size.level) return null
   // A reply that failed for being too long already says this, with the same buttons.
   if (last?.status === 'error' && last.errorAction?.type === 'new-chat') return null

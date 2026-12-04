@@ -35,7 +35,14 @@ export interface RunnerDeps {
 interface Run {
   controller: AbortController
   /** The reply so far. Its parts are only saved when it finishes. */
-  reply?: { messageId: string; parts: PartsBuilder }
+  reply?: LiveReply
+}
+
+interface LiveReply {
+  messageId: string
+  parts: PartsBuilder
+  /** How many updates have been sent to the UI, so it can line them up (Message.seq). */
+  seq: number
 }
 
 /** How one go at the agent loop turned out. Whether you stopped it is read from the run's signal. */
@@ -98,7 +105,7 @@ export class ChatRunner {
   withLiveParts(chatId: string, messages: Message[]): Message[] {
     const reply = this.runs.get(chatId)?.reply
     if (!reply) return messages
-    return messages.map((m) => (m.id === reply.messageId ? { ...m, parts: [...reply.parts.parts] } : m))
+    return messages.map((m) => (m.id === reply.messageId ? { ...m, parts: [...reply.parts.parts], seq: reply.seq } : m))
   }
 
   /**
@@ -159,8 +166,8 @@ export class ChatRunner {
 
     const parts = new PartsBuilder(message.parts)
     const partsBefore = parts.parts.length
-    run.reply = { messageId: message.id, parts }
-    const onEvent = this.streamTo(chatId, message.id, parts)
+    run.reply = { messageId: message.id, parts, seq: 0 }
+    const onEvent = this.streamTo(chatId, run.reply)
 
     let attempt = await this.attempt(chatId, model, context, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
@@ -179,7 +186,6 @@ export class ChatRunner {
     const ending = this.ending(attempt, signal.aborted, model, continuing)
     message = await store.updateMessage(message.id, { parts: parts.parts, ...ending })
     emit({ type: 'message-updated', message })
-    emit({ type: 'chats-changed' })
     return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
   }
 
@@ -243,10 +249,11 @@ export class ChatRunner {
   }
 
   /** Turns the agent loop's events into part updates for the UI, and waits to retry into the chat's status. */
-  private streamTo(chatId: string, messageId: string, parts: PartsBuilder): (event: AgentEvent) => void {
+  private streamTo(chatId: string, reply: LiveReply): (event: AgentEvent) => void {
     const { emit, statuses } = this.deps
+    const { messageId, parts } = reply
     const send = (update: PartUpdate | null): void => {
-      if (update) emit({ type: 'message-delta', chatId, messageId, update })
+      if (update) emit({ type: 'message-delta', chatId, messageId, seq: ++reply.seq, update })
     }
     let retrying = false
     return (event) => {
