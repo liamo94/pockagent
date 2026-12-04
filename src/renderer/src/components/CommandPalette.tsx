@@ -16,7 +16,7 @@ import {
   SquareIcon,
   SquarePenIcon,
 } from 'lucide-react'
-import { COMMANDS, commandApplies, commandTitle, type CommandId } from '@shared/commands'
+import { COMMANDS, commandApplies, commandLabel, type CommandId } from '@shared/commands'
 import {
   CommandDialog,
   CommandEmpty,
@@ -89,12 +89,13 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const currentModel = useCurrentModel()
   const currentProvider = useCurrentProvider()
   const ctx = useCommandContext()
+  const shortcuts = useStore((s) => s.settings?.windowShortcuts)
   const [query, setQuery] = useState('')
   const results = useSearch(page ? '' : query)
 
   const q = query.trim().toLowerCase()
   const shownCommands = COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx))
-    .map((c) => ({ id: c.id, title: commandTitle(c, ctx), shortcut: 'shortcut' in c ? c.shortcut : undefined }))
+    .map((c) => ({ id: c.id, title: commandLabel(c, ctx), shortcut: shortcuts?.[c.id] }))
     .filter((c) => c.title.toLowerCase().includes(q))
   const shownChats = results
     ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))

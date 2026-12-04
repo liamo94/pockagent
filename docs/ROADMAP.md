@@ -28,8 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-3. **In-window shortcuts read the command list,** so they're rebindable in Settings and covered by the
-   clash check.
 4. **Fuzzy matching and recently used first.** The recent list goes in `state.json`.
 5. **Search models and chats from the top level,** and add an "Open chat…" page.
 6. **Chat actions in ⌘K:** Delete, Rename, Regenerate, Edit last message, Continue.

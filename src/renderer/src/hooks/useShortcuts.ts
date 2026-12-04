@@ -1,15 +1,17 @@
 import { useEffect } from 'react'
-import { messageText } from '@shared/message-parts'
+import { toAccelerator } from '@shared/shortcuts'
 import { api } from '@/lib/api'
+import { runCommand } from '@/lib/commands'
 import { useStore } from '@/lib/store'
 
-/** Shortcuts inside the window. The global ones (show/hide, new chat) live in the main process. */
+/**
+ * Shortcuts inside the window: each command's from Settings (shared/commands.ts), plus Esc. The
+ * global ones (show/hide, new chat) are registered by the main process.
+ */
 export function useShortcuts(): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const state = useStore.getState()
-      const chatId = state.currentChatId
-      const key = e.key.toLowerCase()
 
       // Something on the page already handled this key, e.g. ⌘↩ in the edit box.
       if (e.defaultPrevented) return
@@ -20,19 +22,13 @@ export function useShortcuts(): void {
         else api.window.hide()
         return
       }
-      if (!e.metaKey) return
 
-      if (key === 'n' && !e.shiftKey) void state.openChat(null)
-      else if (key === 'k') state.togglePalette()
-      else if (key === 'e' && e.shiftKey) api.window.toggleExpanded()
-      else if (key === ',') state.setView('settings')
-      else if (key === 'w') api.window.hide()
-      else if (key === '.' && chatId) void api.messages.stop(chatId)
-      else if (e.key === 'Enter' && chatId) {
-        const reply = state.messages[chatId]?.findLast((m) => m.role === 'assistant' && messageText(m))
-        if (reply) void api.window.pasteBack(messageText(reply))
-      } else return
-      e.preventDefault()
+      const keys = toAccelerator(e)
+      if (!keys) return
+      const shortcuts = state.settings?.windowShortcuts ?? {}
+      const id = Object.keys(shortcuts).find((commandId) => shortcuts[commandId] === keys)
+      // A shortcut whose command doesn't apply right now (⌘. with nothing running) is left alone.
+      if (id && runCommand(id)) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

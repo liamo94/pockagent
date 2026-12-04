@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { defaultShortcuts } from './commands'
 import type { ProviderId } from './types'
 
 /**
@@ -7,11 +8,10 @@ import type { ProviderId } from './types'
  * Adding a setting means adding one line here; the Settings type follows.
  */
 
-/** Global shortcuts per command ID (see core/commands). An empty string turns one off. */
-export const DEFAULT_SHORTCUTS: Record<string, string> = {
-  'toggle-window': 'Control+Alt+Space',
-  'new-chat': 'Control+Alt+N',
-}
+/** Global shortcuts per command ID (shared/commands.ts). An empty string turns one off. */
+export const DEFAULT_SHORTCUTS = defaultShortcuts('globalShortcut')
+/** Shortcuts inside the window per command ID. An empty string turns one off. */
+export const DEFAULT_WINDOW_SHORTCUTS = defaultShortcuts('shortcut')
 
 /** v1 saved shortcuts under these names. */
 const LEGACY_SHORTCUT_IDS: Record<string, string> = { toggle: 'toggle-window', newChat: 'new-chat' }
@@ -20,6 +20,10 @@ const shortcuts = z.record(z.string(), z.string()).transform((saved) => {
   const renamed = Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
   return { ...DEFAULT_SHORTCUTS, ...renamed }
 })
+
+const windowShortcuts = z
+  .record(z.string(), z.string())
+  .transform((saved) => ({ ...DEFAULT_WINDOW_SHORTCUTS, ...saved }))
 
 const modelRef = z.object({
   providerId: z.custom<ProviderId>((value) => typeof value === 'string'),
@@ -33,6 +37,7 @@ export const settingsSchema = z.object({
   appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
   theme: z.string().default('mangle').catch('mangle'),
   shortcuts: shortcuts.default(DEFAULT_SHORTCUTS).catch(DEFAULT_SHORTCUTS),
+  windowShortcuts: windowShortcuts.default(DEFAULT_WINDOW_SHORTCUTS).catch(DEFAULT_WINDOW_SHORTCUTS),
   notifications: z.boolean().default(true).catch(true),
   launchAtLogin: z.boolean().default(false).catch(false),
 })

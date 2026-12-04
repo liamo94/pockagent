@@ -98,12 +98,14 @@ needs a third type in `definition.ts` and a case in `registry.ts`.
 Until the popup can ask you, tools that need approval are refused (`tools/approval.ts`).
 
 **A command.** Add it to `COMMANDS` in `shared/commands.ts`, with a `when` if it only applies
-sometimes and a `shortcut` if it has one in the window. A `runsIn: 'window'` command needs a
+sometimes and a default `shortcut` if it has one in the window. Settings lets you change it either way. A `runsIn: 'window'` command needs a
 handler in `renderer/src/lib/commands.ts`, a `runsIn: 'main'` one a handler where `main/index.ts`
 builds the `CommandRegistry`; typecheck fails until it has one. ⌘K lists it from there.
 
-**A global shortcut.** Set `global: true` on the command and give it a default in
-`DEFAULT_SHORTCUTS` (`shared/settings.ts`). Settings lists it automatically.
+**A global shortcut.** Give the command a `globalShortcut` (its default, or `''` for none).
+Settings lists it automatically. Shortcuts are written the way `toAccelerator`
+(`shared/shortcuts.ts`) writes them, modifiers in the order Control, Alt, Shift, Command; a test
+checks the defaults.
 
 **A setting.** Add one line to `settingsSchema` in `shared/settings.ts`, with its default.
 

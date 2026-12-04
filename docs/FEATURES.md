@@ -201,8 +201,7 @@ How the palette itself works:
 
 ## Keyboard
 
-The in-app shortcuts are hard-coded in `renderer/src/hooks/useShortcuts.ts`. Moving them into the
-command registry makes them rebindable and lets ⌘K and a cheat sheet list them (Phase 2).
+Every command can have an in-window shortcut, changed in Settings, and ⌘K shows it.
 
 - **A shortcut cheat sheet** (Phase 2), on ⌘/.
 - **More shortcuts** (Phase 2): copy the last reply (⌘⇧C), copy its last code block, regenerate

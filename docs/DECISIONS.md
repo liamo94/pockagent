@@ -171,6 +171,16 @@ something, and paste the answer back where you were.
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
 ⌘W hide.
 
+- **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
+  pockagent". The defaults live on each command in `shared/commands.ts`, and are saved by command
+  ID in `windowShortcuts`, apart from the global ones. A shortcut whose command doesn't apply right
+  now (⌘. with nothing running) does nothing, and the key goes through to the page.
+- **The clash check** refuses keys another command has, global or in-window, since a global
+  shortcut also fires inside the window. One command can have the same keys as both. It also
+  refuses the Edit menu's keys and ⌘Q.
+- **Shortcuts follow the key's position, not its letter** (`KeyboardEvent.code`), the same as the
+  recorder. On a layout like Dvorak, ⌘K is the key where K is on a US keyboard.
+
 - **Every command is in one list,** `shared/commands.ts`, and ⌘K reads it. Each says where it runs
   (`main` or `window`), whether it applies right now (`when`), and its in-window shortcut. The list
   is in `shared/` rather than `core/` because `when` is a function and can't cross IPC: the UI
@@ -206,7 +216,7 @@ Reload and DevTools in development. Electron's default menu was active before, a
 - **Things the app remembers** (model lists, window sizes, how to reach Claude Code) go in `state.json`, apart
   from preferences. v1's combined file is split on first launch.
 - **Global shortcuts** are saved by command ID. Commands come from one list (`shared/commands.ts`), so a new
-  command can get a rebindable shortcut by setting `global: true`.
+  command can get a rebindable shortcut by setting a `globalShortcut`.
 
 ## Look and feel
 
