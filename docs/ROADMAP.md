@@ -11,8 +11,8 @@ to each other. "Concept page" means the change adds or updates a page in
 
 ## The order, and why
 
-1. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Long chats fail and
-   errors don't say what to do. ⌘K and the inspector come early
+1. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Phase 1, done, made long
+   chats keep working and errors say what to do. ⌘K and the inspector come early
    because every later phase adds commands, and every AI feature is easier to build and learn from
    when you can see the exact request.
 2. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
@@ -23,14 +23,6 @@ to each other. "Concept page" means the change adds or updates a page in
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in Phase 4 turns out to be cheap, pull it forward.
-
-## Phase 1: Reliable chat
-
-Long chats keep working, and errors say what to do next.
-
-13. **Checkpoint: sanity check and review.** Stop before Phase 2. Use the app end to end with Mock
-    and a real provider, review what Phase 1 built for correctness and consistency, check the docs
-    still match the code, and fix or note what turns up.
 
 ## Phase 2: Keyboard and ⌘K
 
@@ -74,12 +66,18 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 6. **Tokens and cost on each message,** and a running total per chat.
 7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,
    replies, attachments, thinking), cache hits and cost.
-8. **Token counter in the composer.** The estimate (1.8) as you type, checked with the provider's
-   counting endpoint where there is one, against the model's limit.
+8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with
+   the provider's counting endpoint where there is one, against the model's limit. Also start the
+   chat's size from the last reply's real `inputTokens`, the provider's own count of what it was
+   sent, and estimate only what's been added since, so the bar and compaction drift less.
 9. **Prompt caching.** Add Anthropic cache breakpoints to the end of the system prompt and the latest
    message, then compare `cachedInputTokens` before and after in the inspector. Concept page:
    prompt caching (new). Log it in CHANGELOG-AI.md.
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K.
+11. **Limits for Claude Code's models.** They have none, so a long Claude Code chat gets no warning
+    bar and is only compacted after a refusal. Take them from Anthropic's models.dev entries (the
+    `opus`, `sonnet` and `haiku` aliases mean the newest of each), and check what a too-long
+    refusal from the CLI looks like.
 
 ## Phase 4: Faster quick loop
 

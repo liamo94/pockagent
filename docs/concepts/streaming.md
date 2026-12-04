@@ -45,7 +45,8 @@ same as a rate limit, though waiting won't help. Anthropic sends "prompt is too 
 same as any other bad request. So it also reads the `code`, `type` and `message` from the
 provider's error body (`{ error: { type, message } }` from both). An error event partway through a
 stream reaches us as a `StreamProviderError`, with the status it stands for filled in by the
-provider.
+provider. A harness like Claude Code has no status codes to give: it throws an error with the
+provider's message as plain text, so the same rules read that text on its own.
 
 Each kind gets one sentence, and some get an action (`errorAction`), which is saved with the
 failed reply and shown as a button: Open Settings, the billing page, New chat or Switch model. The
