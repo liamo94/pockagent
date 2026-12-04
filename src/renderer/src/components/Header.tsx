@@ -11,6 +11,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
+import { isBusy } from '@shared/chat-status'
 import { hasAnyProvider, useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -95,7 +96,7 @@ function RunningChats() {
   const statuses = useStore((s) => s.statuses)
   const currentChatId = useStore((s) => s.currentChatId)
   const openChat = useStore((s) => s.openChat)
-  const running = chats.filter((c) => c.id !== currentChatId && statuses[c.id] === 'streaming')
+  const running = chats.filter((c) => c.id !== currentChatId && isBusy(statuses[c.id]))
   if (running.length === 0) return null
 
   return (

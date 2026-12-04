@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
-import { useCurrentChat, useStore } from '@/lib/store'
+import { useBusy, useChatStatus, useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
@@ -190,7 +190,8 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
   const chatModel = useCurrentChat()?.model
   const action = message.errorAction
   const streaming = message.status === 'streaming'
-  const retry = useStore((s) => s.retries[message.id])
+  const status = useChatStatus(message.chatId)
+  const retry = streaming && status?.type === 'replying' ? status.retry : undefined
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
@@ -215,7 +216,7 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
       ) : (
         streaming && <TypingDots />
       )}
-      {streaming && retry && <Retrying retry={retry} />}
+      {retry && <Retrying retry={retry} />}
       {message.status === 'error' && (
         <div className="mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
@@ -354,9 +355,10 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const [atBottom, setAtBottom] = useState(true)
   // From the chat's status rather than the last message, which isn't a streaming reply yet while
   // older messages are being summarised.
-  const busy = useStore((s) => !!messages[0] && s.statuses[messages[0].chatId] === 'streaming')
+  const status = useChatStatus(messages[0]?.chatId)
+  const busy = useBusy(messages[0]?.chatId)
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
-  const compacting = useStore((s) => !!messages[0] && !!s.compacting[messages[0].chatId])
+  const compacting = status?.type === 'compacting'
   // Messages above the latest summary are only on screen; the model gets the summary instead.
   const summaryIndex = latestSummary(messages)
 

@@ -30,6 +30,7 @@ import {
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { billingNote, modelName, sameModel, timeAgo } from '@/lib/format'
+import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { useCurrentChat, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
@@ -73,7 +74,7 @@ export function CommandPalette() {
 
   const lastReplyMessage = messages?.findLast((m) => m.role === 'assistant' && messageText(m))
   const lastReply = lastReplyMessage && messageText(lastReplyMessage)
-  const busy = currentChatId ? statuses[currentChatId] === 'streaming' : false
+  const busy = !!currentChatId && isBusy(statuses[currentChatId])
 
   const commands: PaletteCommand[] = []
   if (currentProvider) {
@@ -252,7 +253,7 @@ export function CommandPalette() {
                 </div>
                 <StatusDot status={statuses[c.id]} />
                 <span className="text-xs text-muted-foreground">
-                  {statuses[c.id] === 'streaming' ? 'Replying…' : timeAgo(c.lastActiveAt)}
+                  {isBusy(statuses[c.id]) ? STATUS_LABELS[statuses[c.id]!.type] : timeAgo(c.lastActiveAt)}
                 </span>
               </CommandItem>
             ))}

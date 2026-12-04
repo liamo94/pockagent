@@ -41,8 +41,8 @@ core/
     retry.ts      Which failed model calls to try again, and how long to wait first.
     usage.ts      Token counts: converts the AI SDK's and adds them up across steps.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
-                  reply, StatusTracker drives the dots, Titler names the chat, Compactor saves
-                  summaries of long chats.
+                  reply, StatusTracker keeps each chat's status, Titler names the chat,
+                  Compactor saves summaries of long chats.
   commands/       Commands with IDs. Global shortcuts and Settings read this list.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use.
@@ -53,16 +53,20 @@ core/
 
 1. The composer calls `api.messages.send`. The preload script turns that into one IPC call.
 2. `main/api/messages.ts` checks the attachments and calls `ChatService.send`.
-3. `ChatService` saves your message and starts `ChatRunner` for the reply.
+3. `ChatService` saves your message and starts `ChatRunner` for the reply. The chat's status
+   (`shared/chat-status.ts`) becomes `replying`; the UI, the chat list and the menu bar icon all
+   read whether a chat is busy from it.
 4. `ChatRunner` loads the chat, and `buildContext` turns it into a system prompt plus model messages.
-   If that's nearly too long for the model, `Compactor` summarises the older messages first.
+   If that's nearly too long for the model, `Compactor` summarises the older messages first, with
+   the status `compacting` meanwhile.
 5. `runAgent` sends that to the model through the AI SDK. Text, thinking and tool calls stream back
-   as events.
+   as events. A call waiting to retry puts a `retry` note in the status.
 6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the
    update to the UI as a `message-delta` event.
 7. The UI's store applies it with `applyPartUpdate`, the same file main used, and React re-renders.
 8. When the run ends, `ChatRunner` saves the parts, status and token usage. `StatusTracker`
-   decides whether you saw it, and you get a notification if you didn't. `Titler` names new chats.
+   settles the status (cleared, `unread` or `error`) as the run lets go of the chat, so the two
+   never disagree. It decides whether you saw it, and you get a notification if you didn't. `Titler` names new chats.
 
 ## Where data lives
 

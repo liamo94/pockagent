@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState } from 'react'
 import { ArchiveIcon, ChevronRightIcon, MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useSearch } from '@/hooks/useSearch'
@@ -36,7 +37,7 @@ function ChatRow({
 
   return (
     <div
-      title={status === 'streaming' ? 'Replying…' : timeAgo(chat.lastActiveAt)}
+      title={isBusy(status) ? STATUS_LABELS[status.type] : timeAgo(chat.lastActiveAt)}
       onClick={() => void openChat(chat.id)}
       className={cn(
         'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',

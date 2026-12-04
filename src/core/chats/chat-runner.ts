@@ -1,8 +1,9 @@
+import type { ChatStatus } from '@shared/chat-status'
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import type { AppEvent, Chat, ErrorAction, FinishReason, Message, ModelRef, TokenUsage } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
-import { dropOldest, shouldCompact } from '../ai/context/compaction'
+import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
 import { estimateTokens } from '../ai/context/estimate-tokens'
 import { classifyError, describeError, errorAction, type ErrorKind } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
@@ -37,9 +38,32 @@ interface Run {
   reply?: { messageId: string; parts: PartsBuilder }
 }
 
+/** How one go at the agent loop turned out. Whether you stopped it is read from the run's signal. */
+type Attempt =
+  { ok: true; usage: TokenUsage; finishReason: FinishReason | null } | { ok: false; kind: ErrorKind; message: string }
+
+/** What's saved about how a reply ended. */
+interface Ending {
+  status: 'complete' | 'stopped' | 'error'
+  finishReason: FinishReason | null
+  error: string | null
+  errorAction: ErrorAction | null
+  usage: TokenUsage | null
+}
+
+/** A saved reply, with what finish() needs to know about it. */
+interface Ended {
+  chat: Chat
+  message: Message
+  status: Ending['status']
+  /** Your first message in the chat, to name it from. */
+  question: string
+}
+
 /**
  * Runs one reply for a chat: builds the context, runs the agent loop, and saves what comes back
- * as message parts, streaming each change to the UI. One run per chat at a time.
+ * as message parts, streaming each change to the UI. One run per chat at a time, and the chat's
+ * status (shared/chat-status.ts) says what the run is doing.
  */
 export class ChatRunner {
   private runs = new Map<string, Run>()
@@ -56,20 +80,16 @@ export class ChatRunner {
 
   /** Summarises the chat's older messages now, as a run of its own so Stop works and sends wait. */
   async compact(chatId: string): Promise<void> {
-    if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const run: Run = { controller: new AbortController() }
-    this.runs.set(chatId, run)
-    this.deps.statuses.set(chatId, 'streaming')
+    const run = this.begin(chatId, { type: 'compacting' })
     try {
       const chat = await this.deps.store.getChat(chatId)
       if (!chat) return
-      const messages = await this.deps.store.listMessages(chatId)
-      const summary = await this.deps.compactor.compact(chat, messages, run.controller.signal)
+      const summary = await this.summariseOlder(chat, run, null)
       if (!summary) throw new Error('There’s nothing older to summarise yet.')
     } catch (error) {
       if (!run.controller.signal.aborted) throw error
     } finally {
-      if (this.runs.get(chatId) === run) this.runs.delete(chatId)
+      this.runs.delete(chatId)
       this.deps.statuses.set(chatId, null)
     }
   }
@@ -86,34 +106,38 @@ export class ChatRunner {
    * is added to that reply instead of a new one.
    */
   start(chatId: string, continuing?: Message): void {
-    // Registered before the first await, so a second send can't slip in.
-    const run: Run = { controller: new AbortController() }
-    this.runs.set(chatId, run)
-    this.deps.statuses.set(chatId, 'streaming')
-    void this.run(chatId, run, continuing)
+    const run = this.begin(chatId, { type: 'replying' })
+    void this.reply(chatId, run, continuing)
       .catch((error) => {
-        // Something failed before the reply could be saved (e.g. the database); don't leave the chat stuck.
+        // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
         this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
-        this.deps.statuses.set(chatId, null)
+        return null
       })
-      // Only if it's still ours: a new run can start once this one has saved its reply.
-      .finally(() => {
-        if (this.runs.get(chatId) === run) this.runs.delete(chatId)
-      })
+      .then((ended) => this.finish(chatId, ended))
   }
 
-  private async run(chatId: string, run: Run, continuing?: Message): Promise<void> {
-    const { store, providers, emit } = this.deps
-    const { controller } = run
+  /**
+   * Registers a run before the first await, so a second one can't slip in. The chat stays held
+   * until the run's status is settled, so "running" and the status never disagree.
+   */
+  private begin(chatId: string, status: ChatStatus): Run {
+    if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
+    const run: Run = { controller: new AbortController() }
+    this.runs.set(chatId, run)
+    this.deps.statuses.set(chatId, status)
+    return run
+  }
+
+  /** Writes the reply and saves it. Null when there's no reply to report on. */
+  private async reply(chatId: string, run: Run, continuing?: Message): Promise<Ended | null> {
+    const { store, emit } = this.deps
+    const { signal } = run.controller
     const chat = await store.getChat(chatId)
-    if (!chat) {
-      this.deps.statuses.set(chatId, null)
-      return
-    }
-    const saved = await store.listMessages(chatId)
+    if (!chat) return null
+    const question = (await store.listMessages(chatId)).find((m) => m.role === 'user')
     // The model that wrote the reply finishes it.
     const model = continuing?.model ?? chat.model
-    let context = await this.fitContext(chat, model, run, continuing)
+    const context = await this.fitContext(chat, model, run, continuing)
     if (!context) {
       // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
       // anywhere else is, so Regenerate is there. A cut-off reply being continued stays as it was.
@@ -121,8 +145,7 @@ export class ChatRunner {
         const stopped = await store.addMessage({ chatId, role: 'assistant', parts: [], model, status: 'stopped' })
         emit({ type: 'message-added', message: stopped })
       }
-      this.deps.statuses.set(chatId, null)
-      return
+      return null
     }
 
     let message: Message
@@ -135,101 +158,115 @@ export class ChatRunner {
     }
 
     const parts = new PartsBuilder(message.parts)
+    const partsBefore = parts.parts.length
     run.reply = { messageId: message.id, parts }
-    const send = (update: PartUpdate | null): void => {
-      if (update) emit({ type: 'message-delta', chatId, messageId: message.id, update })
+    const onEvent = this.streamTo(chatId, message.id, parts)
+
+    let attempt = await this.attempt(chatId, model, context, run, onEvent)
+    // The estimate ran low and the provider refused the chat as too long. Summarise and try once
+    // more, as long as nothing has streamed yet.
+    if (!attempt.ok && attempt.kind === 'too-long' && !signal.aborted && parts.parts.length === partsBefore) {
+      const smaller = await this.compacted(chat, run, continuing).catch(() => null)
+      if (smaller) attempt = await this.attempt(chatId, model, smaller, run, onEvent)
     }
-    const onEvent = (event: AgentEvent): void => {
+
+    if (continuing && !attempt.ok && !signal.aborted) {
+      // Its usual sentence says to retry, but here Continue is what tries again.
+      const said =
+        attempt.kind === 'dropped' ? 'The connection dropped. Press Continue to get the rest.' : attempt.message
+      emit({ type: 'toast', kind: 'error', message: `Couldn’t continue the reply. ${said}` })
+    }
+    const ending = this.ending(attempt, signal.aborted, model, continuing)
+    message = await store.updateMessage(message.id, { parts: parts.parts, ...ending })
+    emit({ type: 'message-updated', message })
+    emit({ type: 'chats-changed' })
+    return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
+  }
+
+  /** Ends a reply's run: sets the chat's status, tells you if you weren't looking, names a new chat. */
+  private async finish(chatId: string, ended: Ended | null): Promise<void> {
+    this.runs.delete(chatId)
+    if (!ended) return this.deps.statuses.set(chatId, null)
+    const { chat, message, status, question } = ended
+    if (this.deps.statuses.finished(chatId, status)) {
+      const latest = await this.deps.store.getChat(chatId).catch(() => null)
+      if (latest) this.deps.onUnseenReply(latest, message)
+    }
+    if (status === 'complete' && chat.titleSource === 'pending') {
+      void this.deps.titler.write(chat, question, messageText(message))
+    }
+  }
+
+  /** One go at the agent loop. Never throws: a failure comes back as its kind and sentence. */
+  private async attempt(
+    chatId: string,
+    model: ModelRef,
+    context: ModelContext,
+    run: Run,
+    onEvent: (event: AgentEvent) => void,
+  ): Promise<Attempt> {
+    try {
+      const result = await runAgent(
+        {
+          chatId,
+          model: await this.deps.providers.languageModel(model),
+          ...context,
+          tools: this.deps.tools.list(),
+          approve: this.deps.approve,
+          signal: run.controller.signal,
+        },
+        onEvent,
+      )
+      return { ok: true, usage: result.usage, finishReason: result.finishReason }
+    } catch (error) {
+      return { ok: false, ...classifyError(error) }
+    }
+  }
+
+  /**
+   * What to save about how the reply ended. A Continue that stops or fails never makes the reply
+   * worse: it keeps the text it had, plus any that arrived, and stays cut off so you can continue
+   * again.
+   */
+  private ending(attempt: Attempt, stopped: boolean, model: ModelRef, continuing?: Message): Ending {
+    const none = { error: null, errorAction: null }
+    if (continuing && (stopped || !attempt.ok)) {
+      return { status: 'complete', finishReason: 'length', ...none, usage: continuing.usage }
+    }
+    if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: attempt.ok ? attempt.usage : null }
+    if (!attempt.ok) {
+      const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId))
+      return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: null }
+    }
+    const usage = continuing?.usage ? sumUsage(continuing.usage, attempt.usage) : attempt.usage
+    return { status: 'complete', finishReason: attempt.finishReason, ...none, usage }
+  }
+
+  /** Turns the agent loop's events into part updates for the UI, and waits to retry into the chat's status. */
+  private streamTo(chatId: string, messageId: string, parts: PartsBuilder): (event: AgentEvent) => void {
+    const { emit, statuses } = this.deps
+    const send = (update: PartUpdate | null): void => {
+      if (update) emit({ type: 'message-delta', chatId, messageId, update })
+    }
+    let retrying = false
+    return (event) => {
+      if (event.type === 'retrying') {
+        retrying = true
+        const retry = { reason: event.reason, attempt: event.attempt, at: Date.now() + event.delay }
+        statuses.set(chatId, { type: 'replying', retry })
+        return
+      }
+      if (retrying) {
+        // Something arrived, so the wait is over.
+        retrying = false
+        statuses.set(chatId, { type: 'replying' })
+      }
       if (event.type === 'text' || event.type === 'reasoning') send(parts.append(event.type, event.text))
       else if (event.type === 'tool-call') send(parts.add({ ...event, type: 'tool' }))
-      else if (event.type === 'retrying') {
-        const retry = { reason: event.reason, attempt: event.attempt, at: Date.now() + event.delay }
-        emit({ type: 'message-retrying', chatId, messageId: message.id, retry })
-      } else {
+      else {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
       }
-    }
-
-    let error: string | null = null
-    let failure: ErrorKind | null = null
-    let action: ErrorAction | null = null
-    let usage: TokenUsage | null = null
-    let finishReason: FinishReason | null = null
-    const partsBefore = parts.parts.length
-    let refused = false
-    for (;;) {
-      try {
-        const result = await runAgent(
-          {
-            chatId,
-            model: await providers.languageModel(model),
-            ...context,
-            tools: this.deps.tools.list(),
-            approve: this.deps.approve,
-            signal: controller.signal,
-          },
-          onEvent,
-        )
-        usage = continuing?.usage ? sumUsage(continuing.usage, result.usage) : result.usage
-        finishReason = result.finishReason
-      } catch (caught) {
-        if (controller.signal.aborted) break
-        const { kind, message } = classifyError(caught)
-        failure = kind
-        // The estimate ran low and the provider refused the chat as too long. Summarise and try
-        // once more, as long as nothing has streamed yet.
-        if (kind === 'too-long' && !refused && parts.parts.length === partsBefore) {
-          refused = true
-          const smaller = await this.compacted(chat, run, continuing).catch(() => null)
-          if (smaller) {
-            context = smaller
-            continue
-          }
-          if (controller.signal.aborted) break
-        }
-        error = message
-        action = errorAction(kind, providers.billingUrl(model.providerId))
-      }
-      break
-    }
-
-    let status: Message['status'] = controller.signal.aborted ? 'stopped' : error ? 'error' : 'complete'
-    if (status !== 'complete') finishReason = null
-    if (continuing && status !== 'complete') {
-      // A Continue that stops or fails never makes the reply worse: it keeps the text it had, plus
-      // any that arrived, and stays cut off so you can continue again. The error goes in a toast.
-      if (error) {
-        // Its usual sentence says to retry, but here Continue is what tries again.
-        const said = failure === 'dropped' ? 'The connection dropped. Press Continue to get the rest.' : error
-        emit({ type: 'toast', kind: 'error', message: `Couldn’t continue the reply. ${said}` })
-      }
-      status = 'complete'
-      finishReason = 'length'
-      error = null
-      action = null
-      usage = continuing.usage
-    }
-    message = await store.updateMessage(message.id, {
-      parts: parts.parts,
-      status,
-      error,
-      errorAction: action,
-      usage,
-      finishReason,
-    })
-    this.runs.delete(chatId)
-    emit({ type: 'message-updated', message })
-    emit({ type: 'chats-changed' })
-
-    if (this.deps.statuses.finished(chatId, status)) {
-      const latest = await store.getChat(chatId)
-      if (latest) this.deps.onUnseenReply(latest, message)
-    }
-
-    if (status === 'complete' && chat.titleSource === 'pending') {
-      const question = saved.find((m) => m.role === 'user')
-      void this.deps.titler.write(chat, question ? messageText(question) : '', messageText(message))
     }
   }
 
@@ -281,8 +318,22 @@ export class ChatRunner {
 
   /** Summarises the older messages: the context with the summary in, or null if there was nothing to summarise. */
   private async compacted(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext | null> {
-    const messages = await this.deps.store.listMessages(chat.id)
-    const summary = await this.deps.compactor.compact(chat, messages, run.controller.signal)
+    const summary = await this.summariseOlder(chat, run, { type: 'replying' })
     return summary ? this.contextFor(chat.id, continuing) : null
+  }
+
+  /**
+   * Summarises the messages before your latest one, with the chat showing as compacting until it's
+   * done, then as `after`. The saved summary, or null when there's nothing older to summarise.
+   */
+  private async summariseOlder(chat: Chat, run: Run, after: ChatStatus | null): Promise<Message | null> {
+    const plan = planCompaction(await this.deps.store.listMessages(chat.id))
+    if (!plan) return null
+    this.deps.statuses.set(chat.id, { type: 'compacting' })
+    try {
+      return await this.deps.compactor.compact(chat, plan, run.controller.signal)
+    } finally {
+      this.deps.statuses.set(chat.id, after)
+    }
   }
 }

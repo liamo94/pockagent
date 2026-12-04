@@ -1,4 +1,5 @@
 // Types shared by the main process and the UI.
+import type { ChatStatus } from './chat-status'
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
 
@@ -213,9 +214,8 @@ export interface SearchResult {
   lastActiveAt: number
 }
 
-export type ChatStatus = 'streaming' | 'unread' | 'error'
-
 export type { Appearance, Settings } from './settings'
+export type { ChatStatus, RetryNote } from './chat-status'
 
 /** A command you can run or give a shortcut to. See core/commands. */
 export interface CommandInfo {
@@ -232,26 +232,15 @@ export interface ClipboardOffer {
 }
 
 /** Events the main process pushes to the UI. */
-/** Shown under a reply while it waits to retry, e.g. "Rate limited. Retrying in 4s". */
-export interface RetryNote {
-  reason: string
-  /** When the next try starts, in ms since the epoch. */
-  at: number
-  attempt: number
-}
-
 export type AppEvent =
   | { type: 'message-added'; message: Message }
   /** A streaming reply grew: see shared/message-parts.ts. */
   | { type: 'message-delta'; chatId: string; messageId: string; update: PartUpdate }
   | { type: 'message-updated'; message: Message }
-  /** A reply's model call failed before any words and will be tried again. */
-  | { type: 'message-retrying'; chatId: string; messageId: string; retry: RetryNote }
   | { type: 'chats-changed' }
   /** Messages were removed or rewritten (edit, regenerate); reload the chat. */
   | { type: 'messages-changed'; chatId: string }
-  /** A summary of the chat's older messages is being written, or has finished. */
-  | { type: 'compacting'; chatId: string; active: boolean }
+  /** Every chat's status (shared/chat-status.ts), sent whenever one changes. */
   | { type: 'statuses'; statuses: Record<string, ChatStatus> }
   | { type: 'settings-changed'; settings: Settings }
   | { type: 'providers-changed' }

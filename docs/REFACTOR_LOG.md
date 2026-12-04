@@ -28,15 +28,19 @@ and the AI pieces named after their concepts.
 
 ## Phase 2: one run state per chat
 
-- [ ] **"Is this chat busy?" has three answers**: `statuses[id] === 'streaming'`, the last
-      message's status, and `ChatRunner.isRunning`. The UI also keeps `compacting` and `retries`
-      maps. During a manual Compact they disagree (the Edit pencil shows but does nothing). Main
-      should push one state per chat, e.g. `idle | compacting | replying | retrying{at, reason}`,
-      and the UI derive everything from it. Keep unread/error as a separate "seen" concern.
-      Tool approvals (Phase 9) would otherwise add a fifth place.
-- [ ] **`ChatRunner.run` is ~100 lines** with six `let`s and a `for (;;)` with `continue`/`break`.
-      Pull out an `attempt()` that returns `{ ok } | { failed, kind } | { stopped }`, and set the
-      status in one `try/finally` instead of on each early return.
+- [x] **"Is this chat busy?" had several answers**: `statuses[id] === 'streaming'`, the last
+      message's status, `ChatRunner.isRunning`, plus `compacting` and `retries` maps in the UI.
+      Now `ChatStatus` (`shared/chat-status.ts`) is one union per chat: `replying` (with an
+      optional `retry` note), `compacting`, `unread`, `error`. The `compacting` and
+      `message-retrying` events are gone, and `isBusy`, `useBusy` and `STATUS_LABELS` answer
+      everything else. Unread and error stayed in the same union: a chat is never both busy and
+      unread, so one state is simpler than two.
+- [x] **`ChatRunner.run` was ~100 lines** with six `let`s and a `for (;;)`. Now `reply()` reads top
+      to bottom: `attempt()` returns `{ ok } | { ok: false, kind }`, the too-long retry is one
+      `if`, `ending()` decides what's saved, and `finish()` releases the chat and settles its
+      status together. `begin()` refuses a second run while one holds the chat, which replaced
+      the old "only clear your own run" guard. Compactor no longer plans or reports progress;
+      the runner plans and sets the status around it.
 
 ## Phase 3: main pushes what it knows
 

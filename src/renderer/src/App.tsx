@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useShortcuts } from '@/hooks/useShortcuts'
-import { hasAnyProvider, useCurrentMessages, useStore } from '@/lib/store'
+import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
 import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { Header } from './components/Header'
@@ -36,7 +36,7 @@ function EmptyChat() {
 function ChatView() {
   const messages = useCurrentMessages()
   const chatId = useStore((s) => s.currentChatId)
-  const busy = useStore((s) => (s.currentChatId ? s.statuses[s.currentChatId] === 'streaming' : false))
+  const busy = useBusy(chatId)
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       {messages.length === 0 ? <EmptyChat /> : <MessageList messages={messages} />}
