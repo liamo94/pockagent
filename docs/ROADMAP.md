@@ -12,9 +12,9 @@ to each other. "Concept page" means the change adds or updates a page in
 ## The order, and why
 
 1. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Phase 1, done, made long
-   chats keep working and errors say what to do. ⌘K and the inspector come early
-   because every later phase adds commands, and every AI feature is easier to build and learn from
-   when you can see the exact request.
+   chats keep working and errors say what to do. Phase 2, done, put every command in ⌘K and on the
+   keyboard. ⌘K and the inspector come early because every later phase adds commands, and every
+   AI feature is easier to build and learn from when you can see the exact request.
 2. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
    the model and its context.
 3. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
@@ -23,12 +23,6 @@ to each other. "Concept page" means the change adds or updates a page in
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in Phase 4 turns out to be cheap, pull it forward.
-
-## Phase 2: Keyboard and ⌘K
-
-Every command in one list, reachable from the keyboard.
-
-16. **Message actions show on focus,** not only on hover.
 
 ## Phase 3: Tokens, cost and the inspector
 

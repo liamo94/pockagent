@@ -128,7 +128,7 @@ language label and a copy button.
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
-- **Export** (Phase 2 for one chat as Markdown, Phase 11 for the rest). Export everything as JSON
+- **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
   for backups, and import ChatGPT and Claude exports so your history can live in one place.
 
 ## Command palette (⌘K)
@@ -203,8 +203,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   by default; Settings can give them one.
 - **Move between messages** (shipped). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
   regenerates.
-- **Keyboard access for everything** (Phase 2). Message actions only appear on hover, so they stay
-  invisible when you tab to them. Show them on focus too.
+- **Keyboard access for everything** (shipped). Message actions, hidden until you hover, also show
+  when you tab to them or select the message with ⌥↑, and so does a sidebar row's ⋯ button.
 
 ## Agents, tools and extensions
 
@@ -282,8 +282,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   `finish`) as they arrive, with timings. Shows what streaming really looks like under the UI.
 - **Replay a request** (Phase 3). From the inspector, send the same request again with a different
   model, reasoning level or system prompt, and compare.
-- **Copy diagnostics** (Phase 2). A debug log and a button that copies versions, settings (without
-  keys) and recent errors, for bug reports.
+- **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,
+  settings (without keys) and recent errors, for bug reports. The button copies versions,
+  providers and settings today; the log and recent errors are still to do.
 
 ## Loose ends
 

@@ -65,7 +65,7 @@ function ChatRow({
             type="button"
             aria-label="Chat options"
             onClick={(e) => e.stopPropagation()}
-            className="rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background data-[state=open]:opacity-100"
+            className="rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
           >
             <MoreHorizontalIcon className="size-3.5" />
           </button>
