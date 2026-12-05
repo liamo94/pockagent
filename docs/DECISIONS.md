@@ -266,6 +266,8 @@ all.
   - It only finds what's on the page: folded thinking and summaries aren't searched. Once long
     chats render only the messages on screen (5.2), it'll need to search the messages instead.
   - Opening another chat closes it.
+- **Buttons hidden until you hover also show when you tab to them:** a message's actions (and when
+  it's selected with ⌥↑), and a sidebar row's ⋯ button.
 - **The shortcut cheat sheet is a page in ⌘K,** "Keyboard shortcuts…", on ⌘/. Being a ⌘K page means
   you can search it, and Enter runs the command (if it applies right now). It reads each command's
   keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in

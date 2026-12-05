@@ -100,9 +100,9 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
     setEditRequested(false)
     if (canEdit) edit.start()
   }, [editable, editRequested, canEdit, edit, setEditRequested])
-  // Beside the message, not under it, so they take no space until you hover.
+  // Beside the message, not under it, so they take no space until you hover, tab to them or select it.
   const actions = (text || canEdit) && !editing && (
-    <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 in-data-selected:opacity-100">
+    <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100">
       {text && <CopyButton text={text} iconOnly />}
       {canEdit && (
         <Button variant="quiet" size="icon-action" aria-label="Edit" title="Edit" onClick={edit.start}>
@@ -229,10 +229,11 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
         <div
           className={cn(
             'flex h-6 items-center gap-0.5 transition-opacity',
-            // Older replies show their actions in the gap below on hover, taking no space.
+            // Older replies show their actions in the gap below on hover, on focus or when selected,
+            // taking no space.
             isLast
               ? 'mt-1'
-              : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100 in-data-selected:opacity-100',
+              : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100',
           )}
         >
           {text && <CopyButton text={text} />}
