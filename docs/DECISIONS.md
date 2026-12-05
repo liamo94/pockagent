@@ -172,7 +172,7 @@ something, and paste the answer back where you were.
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
-⌘W hide.
+⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
   pockagent". The defaults live on each command in `shared/commands.ts`, and are saved by command
@@ -220,6 +220,18 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   - Settings picks the editor: the default app for Markdown, VS Code, Cursor, Zed, Sublime Text
     or TextEdit. macOS opens it by bundle ID, wherever it's installed. All of them are listed, and
     one that isn't installed says so when you try. ⌘K names it: "Open chat in Zed".
+- **⌃Tab switches chats in the order you used them,** like ⌘Tab for apps. One ⌃Tab flips to the
+  chat you had open before; keep holding ⌃ and each Tab goes one further back, and ⌃⇧Tab goes the
+  other way. The order holds still until you let go, and only the chat you stop on counts as
+  opened (`shared/recent-chats.ts`).
+  - The order is the chats you opened this session, then the rest of the sidebar, newest first. It
+    isn't saved: after a restart, the sidebar's order is close enough. Archived chats are skipped.
+  - It opens each chat as you pass it rather than showing a list first, so it works the same in
+    the small window, which has no sidebar.
+- **⌘1 to ⌘9 open the sidebar's first nine chats,** the most recently active, skipping archived
+  ones. Not the ⌃Tab order: that changes every time you switch, so ⌘2 wouldn't stay put. Once pins
+  exist, they'll open pinned chats instead. They're nine commands, so Settings can change each one,
+  but ⌘K leaves them out, as it does ⌃Tab.
 - **Getting around in ⌘K:** Next unread chat opens the newest chat with a reply you haven't seen.
   Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
   last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMMANDS, commandApplies, commandLabel, type CommandContext } from './commands'
+import { COMMANDS, commandApplies, commandLabel, findCommand, type CommandContext } from './commands'
 import type { Chat, Message } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
@@ -15,6 +15,7 @@ const base: CommandContext = {
   modelName: null,
   expanded: false,
   pinned: false,
+  chats: [],
   nextUnreadChatId: null,
   runningChats: 0,
   deletedChat: null,
@@ -112,6 +113,17 @@ describe('COMMANDS', () => {
   it('help you get around other chats', () => {
     const titles = shown({ ...base, nextUnreadChatId: 'c2', runningChats: 2, deletedChat: { ...chat, title: 'Old' } })
     expect(titles).toEqual(expect.arrayContaining(['Next unread chat', 'Running chats (2)…', 'Reopen “Old”']))
+  })
+
+  it('switch chats only when there is somewhere to go', () => {
+    const applies = (id: string, ctx: CommandContext): boolean => commandApplies(findCommand(id)!, ctx)
+    const two = [chat, { ...chat, id: 'c2' }]
+    expect(applies('cycle-chats', { ...base, chat, chats: [chat] })).toBe(false)
+    expect(applies('cycle-chats', { ...base, chat, chats: two })).toBe(true)
+    expect(applies('cycle-chats-back', { ...base, chats: [chat] })).toBe(true)
+    expect(applies('go-to-chat-2', { ...base, chats: two })).toBe(true)
+    expect(applies('go-to-chat-3', { ...base, chats: two })).toBe(false)
+    expect(applies('go-to-chat-2', { ...base, chats: [chat, { ...chat, id: 'c2', archivedAt: 1 }] })).toBe(false)
   })
 
   it('name the editor a chat opens in', () => {
