@@ -4,6 +4,17 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-05: recording requests
+
+- **Middleware sees every call.** `wrapLanguageModel` from the AI SDK wraps a model with
+  `wrapStream` and `wrapGenerate`, which get the call options on the way in and the stream on the
+  way out. `RequestRecorder` (`core/ai/recorder.ts`) uses it to record each request. Provider
+  definitions now return `LanguageModelV4`, the spec `wrapLanguageModel` takes, rather than the
+  looser `LanguageModel`. See [concepts/requests.md](concepts/requests.md).
+- **A stream result can carry the body sent over the wire.** `doStream` and `doGenerate` return
+  `request.body` alongside the stream, in the provider's own format. The recorder keeps it next to
+  the AI SDK's call options, so you can see both what we asked for and what the provider was sent.
+
 ## 2026-12-05: tokens and cost on screen
 
 - **Claude Code says what a run would have cost at API prices** (`total_cost_usd` on its result).

@@ -281,6 +281,19 @@ export function SettingsView() {
             </DropdownMenu>
           </Row>
         </Section>
+
+        <Section title="Developer">
+          <Row
+            label="Record requests"
+            hint="Keeps the last 50 requests to the model in memory, to see what was sent. Forgotten when you quit or turn this off."
+          >
+            <Switch
+              // Until you choose, dev builds record and the installed app doesn't.
+              checked={settings.recordRequests ?? import.meta.env.DEV}
+              onCheckedChange={(recordRequests) => update({ recordRequests })}
+            />
+          </Row>
+        </Section>
       </div>
     </div>
   )

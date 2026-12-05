@@ -132,7 +132,7 @@ describe('pickSummaryModel', () => {
 describe('Summariser', () => {
   it('sends the transcript to the small model with the summary prompt', async () => {
     const { summariser, small } = setup('  The user asked about the dev server port: 5173.\n')
-    const summary = await summariser.summarise({ chatModel: opus, messages: chat })
+    const summary = await summariser.summarise({ chatId: 'c', chatModel: opus, messages: chat })
 
     expect(summary).toEqual({
       text: 'The user asked about the dev server port: 5173.',
@@ -147,7 +147,7 @@ describe('Summariser', () => {
   it('moves to the chat model when the chat is too long for the small one', async () => {
     const { summariser, small } = setup()
     const long: ModelMessage[] = [{ role: 'user', content: 'word '.repeat(2000) }]
-    expect(await summariser.summarise({ chatModel: opus, messages: long })).toMatchObject({
+    expect(await summariser.summarise({ chatId: 'c', chatModel: opus, messages: long })).toMatchObject({
       text: 'From the big model.',
       model: opus,
     })
@@ -156,6 +156,6 @@ describe('Summariser', () => {
 
   it('fails when the summary comes back empty', async () => {
     const { summariser } = setup('   ')
-    await expect(summariser.summarise({ chatModel: opus, messages: chat })).rejects.toThrow('empty')
+    await expect(summariser.summarise({ chatId: 'c', chatModel: opus, messages: chat })).rejects.toThrow('empty')
   })
 })

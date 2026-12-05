@@ -135,6 +135,14 @@ something, and paste the answer back where you were.
 ## Chatting
 
 - **Plain chat only for now.** Attachments are images and text files. More capabilities come later.
+- **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record
+  requests). On by default in dev builds and off in the installed app until you choose. The last 50
+  model calls stay in memory: what the AI SDK handed the provider, the body it sent over the wire,
+  every stream part with its time, the usage and cost, and any error. Titles and summaries are
+  recorded too, each labelled with what it was for and its chat. Attachments are left out, named by
+  their size, so memory stays small. Turning it off or quitting forgets them, and they're never in
+  Copy diagnostics. ⌘K → Copy last request copies the latest reply's request as JSON, until the
+  inspector shows them.
 - **Replies run through our own agent loop** (`core/ai/loop/`), with no tools yet, so tools and approvals
   can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.

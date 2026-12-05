@@ -28,6 +28,7 @@ export class Compactor {
       loadAttachment: (id) => store.getAttachmentData(id),
     })
     const summary = await summariser.summarise({
+      chatId: chat.id,
       chatModel: chat.model,
       messages: turns,
       previous: plan.previous,

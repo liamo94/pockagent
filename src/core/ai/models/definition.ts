@@ -1,4 +1,4 @@
-import type { LanguageModel } from 'ai'
+import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo, ProviderId } from '@shared/types'
 
 /**
@@ -7,7 +7,7 @@ import type { ModelInfo, ProviderId } from '@shared/types'
  * OpenRouter, Ollama, Codex) means adding a file there and listing it in providers/index.ts.
  * See docs/concepts/models-and-providers.md.
  *
- * Whatever the sign-in, a provider hands back an AI SDK LanguageModel, so chats, titles and
+ * Whatever the sign-in, a provider hands back an AI SDK model (LanguageModelV4), so chats, titles and
  * the agent loop never need to know which provider they're talking to.
  */
 interface Base {
@@ -28,7 +28,7 @@ export interface ApiKeyProvider extends Base {
   keyPlaceholder: string
   /** Lists chat models. Also how a new key gets tested: a bad key throws. */
   listModels(key: string): Promise<ModelInfo[]>
-  languageModel(key: string, modelId: string): LanguageModel
+  languageModel(key: string, modelId: string): LanguageModelV4
 }
 
 /**
@@ -46,7 +46,7 @@ export interface CliProvider<Connection = unknown> extends Base {
   /** For Settings, e.g. "Signed in · Pro plan". */
   describe(connection: Connection): string
   listModels(connection: Connection): Promise<ModelInfo[]>
-  languageModel(connection: Connection, modelId: string): LanguageModel
+  languageModel(connection: Connection, modelId: string): LanguageModelV4
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each CLI provider has its own Connection type

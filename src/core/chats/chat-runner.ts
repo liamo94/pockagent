@@ -9,6 +9,7 @@ import type {
   Message,
   ModelPrice,
   ModelRef,
+  RequestLabel,
   TokenUsage,
 } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
@@ -180,15 +181,16 @@ export class ChatRunner {
     run.reply = { messageId: message.id, parts, seq: 0, written: '' }
     const onEvent = this.streamTo(chatId, run.reply)
 
+    const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     let sent = context
-    let attempt = await this.attempt(chatId, model, context, run, onEvent)
+    let attempt = await this.attempt(chatId, model, label, context, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
     // more, as long as nothing has streamed yet.
     if (!attempt.ok && attempt.kind === 'too-long' && !signal.aborted && parts.parts.length === partsBefore) {
       const smaller = await this.compacted(chat, run, continuing).catch(() => null)
       if (smaller) {
         sent = smaller
-        attempt = await this.attempt(chatId, model, smaller, run, onEvent)
+        attempt = await this.attempt(chatId, model, label, smaller, run, onEvent)
       }
     }
 
@@ -226,6 +228,7 @@ export class ChatRunner {
   private async attempt(
     chatId: string,
     model: ModelRef,
+    label: RequestLabel,
     context: ModelContext,
     run: Run,
     onEvent: (event: AgentEvent) => void,
@@ -234,7 +237,7 @@ export class ChatRunner {
       const result = await runAgent(
         {
           chatId,
-          model: await this.deps.providers.languageModel(model),
+          model: await this.deps.providers.languageModel(model, label),
           ...context,
           tools: this.deps.tools.list(),
           approve: this.deps.approve,

@@ -42,6 +42,7 @@ export class Summariser {
    * provider. `previous` is an earlier summary of what came before them, to fold in.
    */
   async summarise(input: {
+    chatId: string
     chatModel: ModelRef
     messages: ModelMessage[]
     previous?: string
@@ -52,7 +53,7 @@ export class Summariser {
     const { model, room } = pickSummaryModel(models, input.chatModel, tokensIn(full))
     const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(PROMPTS.summary)) * CHARS_PER_TOKEN
     const { text, usage } = await generateText({
-      model: await this.providers.languageModel(model),
+      model: await this.providers.languageModel(model, { kind: 'summary', chatId: input.chatId }),
       instructions: PROMPTS.summary,
       prompt: transcript(input.messages, input.previous, maxChars),
       maxOutputTokens: SUMMARY_TOKENS,
