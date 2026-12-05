@@ -48,10 +48,9 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
    message, then compare `cachedInputTokens` before and after in the inspector. Concept page:
    prompt caching (new). Log it in CHANGELOG-AI.md.
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K.
-11. **Limits for Claude Code's models.** They have none, so a long Claude Code chat gets no warning
-    bar and is only compacted after a refusal. Take them from Anthropic's models.dev entries (the
-    `opus`, `sonnet` and `haiku` aliases mean the newest of each), and check what a too-long
-    refusal from the CLI looks like.
+11. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
+    work before a refusal. The refusal itself, our backstop, is still untested against the real
+    CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
 
 ## Phase 4: Faster quick loop
 

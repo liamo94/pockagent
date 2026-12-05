@@ -90,9 +90,7 @@ async function start(): Promise<void> {
   )
 
   const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
-  const catalogueIds = Object.fromEntries(
-    definitions.flatMap((p) => (p.auth === 'api-key' && p.catalogueId ? [[p.id, p.catalogueId]] : [])),
-  )
+  const catalogueIds = Object.fromEntries(definitions.flatMap((p) => (p.catalogueId ? [[p.id, p.catalogueId]] : [])))
   const providers = new ProviderRegistry(
     definitions,
     new KeyVault(join(dataDir, 'keys.json')),

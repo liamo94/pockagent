@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-05: Claude Code's context limits
+
+- **The Agent SDK says what an alias stands for.** `supportedModels()` gives each model a
+  `resolvedModel`: `opus` is claude-opus-5-5, `fable` is claude-fable-5-1. We save it as
+  `ModelInfo.resolvesTo` and look the model's limits up on models.dev's Anthropic list with it, so
+  Claude Code chats get the warning bar and compact before a refusal. The roadmap's plan was to
+  take the newest model of each family, but that would have been wrong for `fable`, which still
+  meant 5.1 after 5.2 came out. See
+  [concepts/models-and-providers.md](concepts/models-and-providers.md).
+- **Claude Code reports its own windows,** through `getContextUsage({ detail: 'summary' })`, which
+  sends nothing to the model: 1M tokens for the 5.x models and 200K for Haiku 4.5, the same as
+  models.dev. It also keeps 33K free for its own autocompact on the 1M models. Ours compacts much
+  earlier (90% of the room left after the longest reply), so the two don't meet.
+
 ## 2026-12-04: compaction
 
 - **Long chats are compacted.** Before a request passes 90% of the model's room, the messages

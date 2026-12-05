@@ -41,8 +41,8 @@ sent:                               summary  +  you (latest)
   passes 90% of the model's room (`COMPACT_AT`). It's below 100% because the estimate runs low for
   code, and a summary costs less than a failed request.
 - **After the provider refuses a chat as too long anyway.** If nothing has streamed yet,
-  `ChatRunner` compacts and tries once more. This catches the estimate being wrong. It also covers
-  models whose limit we don't know, like Claude Code's, whose refusal arrives as plain text that
+  `ChatRunner` compacts and tries once more. This catches the estimate being wrong, and covers
+  models whose limit we don't know. Claude Code's refusal arrives as plain text that
   `classifyError` reads too. (That's untested against the real Claude Code so far.)
 - **When you choose Compact,** in the bar above the composer (which shows from 80%) or as Compact
   chat in ⌘K.

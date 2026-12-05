@@ -1,8 +1,9 @@
 import { MockLanguageModelV4 } from 'ai/test'
+import type { ModelRef } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
 import { AppState } from '../../settings/app-state'
 import { SettingsStore } from '../../settings/settings-store'
-import type { ModelCatalogue } from './catalogue'
+import type { CatalogueEntry, ModelCatalogue } from './catalogue'
 import type { ApiKeyProvider, CliProvider } from './definition'
 import { ProviderRegistry } from './registry'
 import type { SecretStore } from './secret-store'
@@ -34,7 +35,10 @@ const cli: CliProvider<{ account: string }> = {
     throw new Error('Signed out')
   }),
   describe: (c) => `Signed in · ${c.account}`,
-  listModels: async () => [{ providerId: 'cli', modelId: 'c-1', name: 'C1', billing: 'plan' }],
+  listModels: async () => [
+    { providerId: 'cli', modelId: 'c-1', name: 'C1', billing: 'plan' },
+    { providerId: 'cli', modelId: 'alias', name: 'Alias', billing: 'plan', resolvesTo: 'c-2' },
+  ],
   languageModel: () => model,
 }
 
@@ -46,8 +50,13 @@ function setup(now: () => number = Date.now) {
     remove: async (id) => void keys.delete(id),
     hint: async (id) => keys.get(id)?.slice(-4) ?? null,
   }
+  const entry: CatalogueEntry = {
+    about: 'From the catalogue',
+    price: { input: 1, output: 5 },
+    limits: { context: 200000, output: 64000 },
+  }
   const catalogue = {
-    get: () => ({ about: 'From the catalogue' }),
+    get: (ref: ModelRef) => (ref.modelId === 'alias' ? {} : entry),
     refresh: async () => false,
   } as unknown as ModelCatalogue
   const registry = new ProviderRegistry(
@@ -70,7 +79,24 @@ describe('ProviderRegistry', () => {
     expect(await registry.addKey('keyed', ' good ')).toBeNull()
     expect((await registry.list())[0]).toMatchObject({ connected: true, status: 'Key ending good' })
     expect(await registry.models()).toEqual([
-      { providerId: 'keyed', modelId: 'k-1', name: 'K1', about: 'From the catalogue' },
+      {
+        providerId: 'keyed',
+        modelId: 'k-1',
+        name: 'K1',
+        about: 'From the catalogue',
+        price: { input: 1, output: 5 },
+        limits: { context: 200000, output: 64000 },
+      },
+    ])
+  })
+
+  it('gives CLI models only their limits from the catalogue, finding an alias by what it stands for', async () => {
+    const { registry } = setup()
+    await registry.connect('cli')
+    const limits = { context: 200000, output: 64000 }
+    expect(await registry.models()).toEqual([
+      { providerId: 'cli', modelId: 'c-1', name: 'C1', billing: 'plan', limits },
+      { providerId: 'cli', modelId: 'alias', name: 'Alias', billing: 'plan', resolvesTo: 'c-2', limits },
     ])
   })
 
