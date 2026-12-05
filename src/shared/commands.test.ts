@@ -45,6 +45,7 @@ describe('COMMANDS', () => {
       'Appearance: System',
       'Open data folder',
       'Copy diagnostics',
+      'Copy last request',
     ])
   })
 
@@ -72,6 +73,7 @@ describe('COMMANDS', () => {
       'Appearance: System',
       'Open data folder',
       'Copy diagnostics',
+      'Copy last request',
       'Paste last reply into previous app',
       'Copy last reply',
       'Copy chat as Markdown',

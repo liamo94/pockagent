@@ -1,0 +1,164 @@
+import { randomUUID } from 'node:crypto'
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  LanguageModelV4Middleware,
+  LanguageModelV4StreamPart,
+  LanguageModelV4Usage,
+} from '@ai-sdk/provider'
+import { wrapLanguageModel } from 'ai'
+import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, TokenUsage } from '@shared/types'
+import { NO_USAGE, sumUsage, withPrice } from './usage'
+
+/**
+ * Recording requests: every model call keeps exactly what was sent and what came back, so you can
+ * see a request for what it is rather than the chat on screen. It's AI SDK middleware: a wrapper
+ * around a model that sees each call on its way in and each part of the reply on its way out,
+ * without the code making the call knowing. Off unless you turn it on (dev builds start with it
+ * on), and only in memory: the last few requests, gone when you quit or turn it off.
+ * See docs/concepts/requests.md.
+ */
+
+/** How many requests are kept. A long chat sends its whole history every time, so this is plenty. */
+const KEEP = 50
+
+/** Strings longer than this that look like base64 are an image or file, and are left out. */
+const LONG_BASE64 = 500
+
+export class RequestRecorder {
+  private requests: RecordedRequest[] = []
+
+  constructor(private enabled: boolean) {}
+
+  get on(): boolean {
+    return this.enabled
+  }
+
+  /** Turning it off forgets everything recorded so far. */
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled
+    if (!enabled) this.requests = []
+  }
+
+  /** What's been recorded, oldest first. A request still streaming is in here, filling in. */
+  list(): RecordedRequest[] {
+    return this.requests
+  }
+
+  /** The model, recording each call made through it. Unchanged while recording is off. */
+  wrap(model: LanguageModelV4, info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice }): LanguageModelV4 {
+    if (!this.enabled) return model
+    return wrapLanguageModel({ model, middleware: this.middleware(info) })
+  }
+
+  private middleware(info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice }): LanguageModelV4Middleware {
+    return {
+      specificationVersion: 'v4',
+      wrapStream: async ({ doStream, params }) => {
+        const request = this.start(info, params)
+        try {
+          const result = await doStream()
+          request.body = withoutFiles(result.request?.body)
+          const record = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
+            transform: (part, controller) => {
+              this.add(request, part, info.price)
+              controller.enqueue(part)
+            },
+            flush: () => this.end(request),
+            cancel: () => this.end(request, 'Stopped.'),
+          })
+          return { ...result, stream: result.stream.pipeThrough(record) }
+        } catch (error) {
+          this.end(request, errorText(error))
+          throw error
+        }
+      },
+      wrapGenerate: async ({ doGenerate, params }) => {
+        const request = this.start(info, params)
+        try {
+          const result = await doGenerate()
+          request.body = withoutFiles(result.request?.body)
+          const { content, finishReason, usage } = result
+          this.add(request, { type: 'result', content, finishReason, usage }, info.price)
+          request.usage = withPrice(fromProviderUsage(usage), info.price)
+          this.end(request)
+          return result
+        } catch (error) {
+          this.end(request, errorText(error))
+          throw error
+        }
+      },
+    }
+  }
+
+  private start(info: { ref: ModelRef; label: RequestLabel }, params: LanguageModelV4CallOptions): RecordedRequest {
+    // The signal and headers are plumbing, not part of what the model is asked.
+    const call: Partial<LanguageModelV4CallOptions> = { ...params }
+    delete call.abortSignal
+    delete call.headers
+    const request: RecordedRequest = {
+      id: randomUUID(),
+      label: info.label,
+      model: info.ref,
+      startedAt: Date.now(),
+      call: withoutFiles(call),
+      events: [],
+    }
+    this.requests.push(request)
+    if (this.requests.length > KEEP) this.requests.shift()
+    return request
+  }
+
+  private add(
+    request: RecordedRequest,
+    part: LanguageModelV4StreamPart | ({ type: 'result' } & Record<string, unknown>),
+    price: ModelPrice | undefined,
+  ): void {
+    request.events.push({ at: Date.now() - request.startedAt, part: withoutFiles(part) })
+    if (part.type === 'finish') request.usage = withPrice(fromProviderUsage(part.usage), price)
+    else if (part.type === 'error') request.error = errorText(part.error)
+  }
+
+  private end(request: RecordedRequest, error?: string): void {
+    request.duration ??= Date.now() - request.startedAt
+    if (error) request.error ??= error
+  }
+}
+
+/** A provider's usage, in our shape. The AI SDK converts it the same way for streamText. */
+function fromProviderUsage(usage: LanguageModelV4Usage): TokenUsage {
+  return sumUsage(NO_USAGE, {
+    inputTokens: usage.inputTokens.total ?? 0,
+    outputTokens: usage.outputTokens.total ?? 0,
+    reasoningTokens: usage.outputTokens.reasoning,
+    cachedInputTokens: usage.inputTokens.cacheRead,
+    cacheWriteTokens: usage.inputTokens.cacheWrite,
+  })
+}
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/**
+ * A copy that's safe to keep and send to the UI: images and files become a note of their size,
+ * so 50 requests with attachments don't fill memory, and errors become their message.
+ */
+export function withoutFiles(value: unknown): unknown {
+  if (value instanceof Uint8Array) return `[${value.byteLength.toLocaleString('en-US')} bytes]`
+  if (value instanceof ArrayBuffer) return `[${value.byteLength.toLocaleString('en-US')} bytes]`
+  if (value instanceof URL) return value.href
+  if (value instanceof Error) return errorText(value)
+  if (typeof value === 'string') {
+    const base64 = value.replace(/^data:[^;]+;base64,/, '')
+    if (base64.length > LONG_BASE64 && /^[A-Za-z0-9+/]+=*$/.test(base64)) {
+      return `[base64, ${Math.round((base64.length * 3) / 4).toLocaleString('en-US')} bytes]`
+    }
+    return value
+  }
+  if (Array.isArray(value)) return value.map(withoutFiles)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).flatMap(([key, item]) => (typeof item === 'function' ? [] : [[key, withoutFiles(item)]])),
+    )
+  }
+  return value
+}

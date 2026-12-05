@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
+import { RequestRecorder } from '@core/ai/recorder'
 import { DEV_PROVIDERS, PROVIDERS } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
@@ -51,6 +52,9 @@ async function start(): Promise<void> {
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
   const store = new SqliteChatStore(join(dataDir, 'chats.sqlite'))
+  // Until you choose, dev builds record requests and the installed app doesn't.
+  const recordsRequests = (s: Settings): boolean => s.recordRequests ?? !app.isPackaged
+  const recorder = new RequestRecorder(recordsRequests(settings.settings))
   await store.recoverInterrupted()
   await store.purgeDeleted()
   const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
@@ -81,6 +85,17 @@ async function start(): Promise<void> {
         await clipboard.writeText(text)
         emit({ type: 'toast', kind: 'info', message: 'Diagnostics copied. Nothing private is included.' })
       },
+      'copy-last-request': async () => {
+        // The reply's request, not the title or summary written around it.
+        const last = recorder.list().findLast((r) => r.label.kind === 'reply' || r.label.kind === 'continue')
+        if (!last) {
+          throw new Error(
+            recorder.on ? 'Nothing recorded yet. Send a message first.' : 'Turn on Record requests in Settings first.',
+          )
+        }
+        await clipboard.writeText(JSON.stringify(last, null, 2))
+        emit({ type: 'toast', kind: 'info', message: 'Copied the last reply’s request as JSON.' })
+      },
     },
     (id) => {
       chatWindow.show()
@@ -97,6 +112,7 @@ async function start(): Promise<void> {
     settings,
     state,
     new ModelCatalogue(join(dataDir, 'models.json'), catalogueIds),
+    recorder,
     () => emit({ type: 'providers-changed' }),
   )
 
@@ -163,6 +179,7 @@ async function start(): Promise<void> {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     }
     applyShortcuts(next.shortcuts)
+    recorder.setEnabled(recordsRequests(next))
   }
 
   const ctx: AppContext = {

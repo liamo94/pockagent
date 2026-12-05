@@ -192,6 +192,41 @@ export interface TokenUsage {
   apiCost?: number
 }
 
+/** What a model call was for, and the chat and reply it belongs to. */
+export interface RequestLabel {
+  kind: 'reply' | 'continue' | 'title' | 'summary'
+  chatId: string
+  /** The reply it wrote, for 'reply' and 'continue'. */
+  messageId?: string
+}
+
+/**
+ * One model call, as the request recorder saw it (core/ai/recorder.ts). Attachments are left
+ * out of `call` and `body`, named by their size instead. See docs/concepts/requests.md.
+ */
+export interface RecordedRequest {
+  id: string
+  label: RequestLabel
+  model: ModelRef
+  startedAt: number
+  /**
+   * What the AI SDK handed the provider: the prompt (system prompt and messages, in its own
+   * format), tool definitions and settings like the longest reply and the reasoning level.
+   */
+  call: unknown
+  /** The body the provider sent over the wire, in the provider's own format, when it says. */
+  body?: unknown
+  /**
+   * What came back: each stream part as it arrived, `at` milliseconds after the request started.
+   * A call that doesn't stream (titles, summaries) has one 'result' part.
+   */
+  events: { at: number; part: unknown }[]
+  /** How long it took, once it's done. */
+  duration?: number
+  usage?: TokenUsage
+  error?: string
+}
+
 /**
  * Why the model stopped writing, in the AI SDK's words. 'stop' is a normal ending; 'length'
  * means it hit its output token limit mid-reply. See docs/concepts/streaming.md.

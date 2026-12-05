@@ -40,6 +40,7 @@ core/
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
     usage.ts      Token counts: converts the AI SDK's and adds them up across steps.
+    recorder.ts   Records each model request and its reply in memory, when that's on.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.

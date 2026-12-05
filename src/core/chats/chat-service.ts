@@ -177,7 +177,7 @@ export class ChatService {
     // In a compacted chat, buildContext starts after the summary, so fold the summary in.
     const summary = saved[latestSummary(saved)]
     const previous = summary ? messageText(summary) : undefined
-    return (await this.summariser.summarise({ chatModel: chat.model, messages, previous })).text
+    return (await this.summariser.summarise({ chatId, chatModel: chat.model, messages, previous })).text
   }
 
   /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */

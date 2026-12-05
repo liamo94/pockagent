@@ -92,6 +92,11 @@ export const settingsSchema = z
     launchAtLogin: z.boolean().default(false).catch(false),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
     editor: z.enum(EDITOR_IDS).default('default').catch('default'),
+    /**
+     * Keep the last few model requests in memory, to inspect (core/ai/recorder.ts). Null until you
+     * choose, which means on in dev builds and off in the installed app.
+     */
+    recordRequests: z.boolean().nullable().default(null).catch(null),
   })
   // The two kinds of shortcut are filled in together, so each can see what the other has taken.
   .transform((settings) => ({ ...settings, ...withDefaults(settings) }))

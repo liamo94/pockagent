@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { LanguageModel } from 'ai'
+import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { ClaudeCodeModel, type RunClaude } from './model'
 
@@ -158,7 +158,7 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
   }
 }
 
-export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModel {
+export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
   const runClaude: RunClaude = async function* ({ system, content, abortSignal }) {
     const abortController = new AbortController()
     abortSignal?.addEventListener('abort', () => abortController.abort(), { once: true })

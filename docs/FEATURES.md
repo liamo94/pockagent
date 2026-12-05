@@ -182,7 +182,8 @@ pages, and Backspace goes back.
   the theme, without opening Settings.
 - **Add API key and Connect Claude Code** (shipped).
 - **Keyboard shortcuts…** (shipped). Opens the ⌘/ cheat sheet (Keyboard).
-- **Developer.** Open the data folder and Copy diagnostics (shipped); open the inspector (Phase 3).
+- **Developer.** Open the data folder, Copy diagnostics and Copy last request (shipped); open the
+  inspector (Phase 3).
 
 How the palette itself works:
 

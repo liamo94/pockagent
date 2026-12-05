@@ -1,0 +1,39 @@
+# Requests
+
+Everything else on these pages comes down to one thing: a **request**. pockagent builds it, sends
+it, and reads the reply as it streams back. A request has no memory of the last one. It carries
+everything the model gets to see this time.
+
+## What's in one
+
+Three layers, from ours to the provider's:
+
+1. **What we ask for.** `ChatRunner` hands `runAgent` a system prompt, the chat as messages, the
+   tools and a few settings. That's the context [buildContext](context.md) makes.
+2. **What the AI SDK hands the provider.** `streamText` turns that into one shape every provider
+   understands: a `prompt` (a list of messages, the system prompt first, every message split into
+   parts), the `tools` as JSON Schema, and settings such as `maxOutputTokens`, `temperature`,
+   `reasoning` and `providerOptions`. This is `LanguageModelV4CallOptions` in `@ai-sdk/provider`.
+3. **What goes over the wire.** The provider package turns that into its own JSON: Anthropic's
+   `messages` and `system` with `max_tokens`, OpenAI's `input` and `instructions`. This is where
+   provider details show up, like where the cache breakpoints fall.
+
+What comes back is a stream of parts (see [streaming](streaming.md)), ending with `finish`, which
+carries the usage the provider counted (see [tokens and cost](tokens-and-cost.md)).
+
+## Recording them
+
+With Record requests on (Settings → Developer; on by default in dev builds), pockagent keeps the
+last 50 requests in memory: layers 2 and 3, every stream part with how many milliseconds after the
+start it arrived, the usage, and any error. Each says what it was for (a reply, a Continue, a title
+or a summary) and which chat and reply it belongs to. Images and files are left out, named by their
+size. Turning it off, or quitting, forgets them. ⌘K → Copy last request copies the latest reply's
+request as JSON.
+
+It's done with **middleware**: a wrapper around a model that sees each call on its way in and
+each part of the reply on its way out. `RequestRecorder.wrap` (`core/ai/recorder.ts`) wraps the
+model `ProviderRegistry.languageModel` hands out, with the AI SDK's `wrapLanguageModel`. The code
+making the call doesn't know it's there. While recording is off, the model isn't wrapped at all.
+
+The same idea is how harnesses and observability tools work: logging, caching replies, adding
+guardrails or swapping a model all wrap the model rather than change the code that calls it.

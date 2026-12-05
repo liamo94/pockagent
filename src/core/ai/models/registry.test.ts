@@ -5,10 +5,12 @@ import { AppState } from '../../settings/app-state'
 import { SettingsStore } from '../../settings/settings-store'
 import type { CatalogueEntry, ModelCatalogue } from './catalogue'
 import type { ApiKeyProvider, CliProvider } from './definition'
+import { RequestRecorder } from '../recorder'
 import { ProviderRegistry } from './registry'
 import type { SecretStore } from './secret-store'
 
 const model = new MockLanguageModelV4()
+const label = { kind: 'reply', chatId: 'chat' } as const
 
 const keyed: ApiKeyProvider = {
   id: 'keyed',
@@ -65,6 +67,7 @@ function setup(now: () => number = Date.now) {
     new SettingsStore(null),
     new AppState(null),
     catalogue,
+    new RequestRecorder(false),
     () => {},
     now,
   )
@@ -127,8 +130,12 @@ describe('ProviderRegistry', () => {
 
   it('explains what to do when a model can’t be used yet', async () => {
     const { registry } = setup()
-    await expect(registry.languageModel({ providerId: 'keyed', modelId: 'k-1' })).rejects.toThrow('Add an Keyed key')
-    await expect(registry.languageModel({ providerId: 'cli', modelId: 'c-1' })).rejects.toThrow('Connect Some CLI')
+    await expect(registry.languageModel({ providerId: 'keyed', modelId: 'k-1' }, label)).rejects.toThrow(
+      'Add an Keyed key',
+    )
+    await expect(registry.languageModel({ providerId: 'cli', modelId: 'c-1' }, label)).rejects.toThrow(
+      'Connect Some CLI',
+    )
   })
 
   it('picks a default from connected providers', async () => {

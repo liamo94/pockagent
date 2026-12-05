@@ -1,10 +1,11 @@
-import type { LanguageModel } from 'ai'
+import type { LanguageModelV4 } from '@ai-sdk/provider'
 import { pickDefaultModel } from '@shared/default-model'
 import { sameModel } from '@shared/model-ref'
-import type { ModelInfo, ModelRef, ProviderId, ProviderInfo } from '@shared/types'
+import type { ModelInfo, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
 import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
 import { describeError } from '../errors'
+import type { RequestRecorder } from '../recorder'
 import type { ModelCatalogue } from './catalogue'
 import type { ApiKeyProvider, CliProvider, ProviderDefinition } from './definition'
 import type { SecretStore } from './secret-store'
@@ -26,6 +27,7 @@ export class ProviderRegistry {
     private settings: SettingsStore,
     private state: AppState,
     private catalogue: ModelCatalogue,
+    private recorder: RequestRecorder,
     private onChange: () => void,
     private now: () => number = Date.now,
   ) {}
@@ -140,8 +142,18 @@ export class ProviderRegistry {
     return this.definitions.find((d) => d.id === providerId)?.billingUrl ?? null
   }
 
-  async languageModel(ref: ModelRef): Promise<LanguageModel> {
+  /**
+   * The model to call, recorded (when that's on) under `label`, which says what the call is for.
+   * A per-token model's price goes in the record too, so its cost can be shown.
+   */
+  async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
+    const price = provider.billing === 'per-token' ? this.catalogue.get(ref).price : undefined
+    return this.recorder.wrap(await this.signedIn(provider, ref), { ref, label, price })
+  }
+
+  /** The provider's model, signed in with your key or connection. */
+  private async signedIn(provider: ProviderDefinition, ref: ModelRef): Promise<LanguageModelV4> {
     if (provider.auth === 'api-key') {
       const key = await this.secrets.get(provider.id)
       if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)

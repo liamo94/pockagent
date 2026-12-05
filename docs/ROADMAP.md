@@ -28,8 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 See exactly what goes to the model and what it costs. Most of this phase is for learning.
 
-1. **Record each request:** system prompt, messages, tool definitions, settings, stream events with
-   timings, usage and cost. Opt-in or dev mode, kept for the session.
 2. **Inspector panel** for any reply: what went in and what came back.
 3. **Raw stream view** in the inspector.
 4. **Prompt diff:** what changed since the last request.
