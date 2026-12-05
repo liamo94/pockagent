@@ -1,0 +1,285 @@
+import { useState } from 'react'
+import { describeCall, REQUEST_KINDS, requestTimings, streamRows, type SentPart } from '@shared/requests'
+import type { RecordedRequest } from '@shared/types'
+import { describeUsage, usageLabel } from '@shared/usage-display'
+import { Switch } from '@/components/ui/switch'
+import { api } from '@/lib/api'
+import { modelName } from '@/lib/format'
+import { useRecording, useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import { CopyButton } from './Markdown'
+
+/**
+ * The inspector: every model request recorded this session (core/ai/recorder.ts), and for one of
+ * them exactly what was sent and what came back. See docs/concepts/requests.md.
+ */
+
+type Tab = 'sent' | 'wire' | 'stream'
+
+const TABS: { id: Tab; label: string; hint: string }[] = [
+  { id: 'sent', label: 'Sent', hint: 'What the AI SDK handed the provider: the prompt, tools and settings' },
+  { id: 'wire', label: 'Wire', hint: 'The body the provider sent over the network, in its own format' },
+  { id: 'stream', label: 'Stream', hint: 'Every part of the reply as it arrived, with its time' },
+]
+
+const json = (value: unknown): string => JSON.stringify(value, null, 2)
+const ms = (n: number): string => (n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`)
+const clock = (time: number): string =>
+  new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+
+function Code({ children }: { children: string }) {
+  return (
+    <pre className="selectable overflow-x-auto rounded-lg border bg-code-bg px-3 py-2 font-mono text-xs whitespace-pre-wrap">
+      {children}
+    </pre>
+  )
+}
+
+function RequestRow({ request, selected }: { request: RecordedRequest; selected: boolean }) {
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const chat = useStore((s) => s.chats.find((c) => c.id === request.label.chatId))
+  const cost = usageLabel(request.usage ?? null)
+  const running = request.duration === undefined
+  return (
+    <button
+      className={cn(
+        'flex w-full flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-left hover:bg-muted',
+        selected && 'bg-muted',
+      )}
+      onClick={() => useStore.getState().inspectRequest(request.id)}
+    >
+      <span className="flex items-center gap-1.5">
+        <span className="font-medium">{REQUEST_KINDS[request.label.kind]}</span>
+        <span className="truncate text-muted-foreground">{modelName(models, request.model)}</span>
+      </span>
+      <span className="truncate text-xs text-muted-foreground">{chat?.title ?? 'A chat'}</span>
+      <span className="flex gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+        <span>{clock(request.startedAt)}</span>
+        {running ? <span>· running</span> : <span>· {ms(request.duration!)}</span>}
+        {cost && <span>· {cost}</span>}
+        {request.error && <span className="text-destructive">· {request.error}</span>}
+      </span>
+    </button>
+  )
+}
+
+function Part({ part }: { part: SentPart }) {
+  if ('text' in part) {
+    return (
+      <div className={cn('selectable whitespace-pre-wrap', part.type === 'reasoning' && 'text-muted-foreground')}>
+        {part.text}
+      </div>
+    )
+  }
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{part.type}</div>
+      <Code>{json(part.detail)}</Code>
+    </div>
+  )
+}
+
+function SentTab({ request }: { request: RecordedRequest }) {
+  const { settings, messages, tools } = describeCall(request.call)
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Settings</h3>
+        {settings.length === 0 ? (
+          <p className="text-muted-foreground">The provider’s defaults.</p>
+        ) : (
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-xs">
+            {settings.map(([key, value]) => (
+              <div key={key} className="contents">
+                <dt className="text-muted-foreground">{key}</dt>
+                <dd className="selectable font-mono break-all">{json(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase">
+          Messages ({messages.length}) · every request sends the whole chat again
+        </h3>
+        {messages.map((message, i) => (
+          <div key={i} className="flex flex-col gap-1 rounded-lg border px-3 py-2">
+            <div className="text-xs font-semibold text-muted-foreground">{message.role}</div>
+            {message.parts.map((part, j) => (
+              <Part key={j} part={part} />
+            ))}
+          </div>
+        ))}
+      </section>
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Tools ({tools.length})</h3>
+        {tools.length === 0 && <p className="text-muted-foreground">None. The model can only write.</p>}
+        {tools.map((tool) => (
+          <details key={tool.name} className="rounded-lg border px-3 py-2">
+            <summary className="cursor-default">
+              <span className="font-mono">{tool.name}</span>
+              {tool.description && <span className="text-muted-foreground"> · {tool.description}</span>}
+            </summary>
+            {tool.schema !== undefined && <Code>{json(tool.schema)}</Code>}
+          </details>
+        ))}
+      </section>
+    </div>
+  )
+}
+
+function WireTab({ request }: { request: RecordedRequest }) {
+  if (request.body === undefined) {
+    return (
+      <p className="text-muted-foreground">
+        This provider didn’t report the body it sent. Claude Code never does: it runs the model through its own CLI, so
+        there’s no request of ours on the wire.
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex justify-end">
+        <CopyButton text={json(request.body)} label="Copy body" />
+      </div>
+      <Code>{json(request.body)}</Code>
+    </div>
+  )
+}
+
+function StreamTab({ request }: { request: RecordedRequest }) {
+  const rows = streamRows(request)
+  if (rows.length === 0) return <p className="text-muted-foreground">Nothing has come back yet.</p>
+  return (
+    <table className="w-full text-xs">
+      <thead className="text-left text-muted-foreground">
+        <tr>
+          <th className="w-16 pr-3 text-right font-normal">At</th>
+          <th className="w-36 pr-3 font-normal">Part</th>
+          <th className="font-normal">What it carried</th>
+        </tr>
+      </thead>
+      <tbody className="font-mono">
+        {rows.map((row, i) => (
+          <tr key={i} className="align-top">
+            <td className="pr-3 text-right text-muted-foreground tabular-nums">{row.at}</td>
+            <td className="pr-3">{row.type}</td>
+            <td className="selectable break-all whitespace-pre-wrap">
+              {row.text !== undefined && <span className="rounded-sm bg-muted">{row.text}</span>}
+              {row.detail && <span className="text-muted-foreground">{JSON.stringify(row.detail)}</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function RequestDetail({ request }: { request: RecordedRequest }) {
+  const [tab, setTab] = useState<Tab>('sent')
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const { firstWords, total, tokensPerSecond } = requestTimings(request)
+  const cost = usageLabel(request.usage ?? null)
+  const facts = [
+    firstWords !== null && { label: 'First words', value: ms(firstWords), hint: 'How long until the reply started' },
+    total !== null && { label: 'Total', value: ms(total) },
+    tokensPerSecond !== null && {
+      label: 'Speed',
+      value: `${Math.round(tokensPerSecond)} tokens/s`,
+      hint: 'Output tokens a second, once words were arriving',
+    },
+    request.usage && cost && { label: 'Used', value: cost, hint: describeUsage(request.usage) },
+  ].filter((fact): fact is { label: string; value: string; hint?: string } => !!fact)
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="font-medium">
+            {REQUEST_KINDS[request.label.kind]} · {modelName(models, request.model)}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {request.model.providerId} / {request.model.modelId} · {clock(request.startedAt)}
+          </div>
+        </div>
+        <CopyButton text={json(request)} label="Copy as JSON" />
+      </div>
+      {facts.length > 0 && (
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          {facts.map((fact) => (
+            <div key={fact.label} title={fact.hint}>
+              <div className="text-[11px] text-muted-foreground">{fact.label}</div>
+              <div className="tabular-nums">{fact.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {request.error && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
+          {request.error}
+        </div>
+      )}
+      <div className="flex gap-1 border-b">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            title={t.hint}
+            className={cn(
+              '-mb-px border-b-2 px-2.5 py-1.5 text-sm',
+              tab === t.id
+                ? 'border-primary font-medium'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'sent' && <SentTab request={request} />}
+      {tab === 'wire' && <WireTab request={request} />}
+      {tab === 'stream' && <StreamTab request={request} />}
+    </div>
+  )
+}
+
+function RecordingOff() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="max-w-sm text-muted-foreground">
+        Record requests is off, so there’s nothing to show. Turn it on, then send a message to see exactly what goes to
+        the model and what comes back. Requests stay in memory and are forgotten when you quit.
+      </p>
+      <label className="flex items-center gap-2">
+        <Switch checked={false} onCheckedChange={(recordRequests) => void api.settings.update({ recordRequests })} />
+        Record requests
+      </label>
+    </div>
+  )
+}
+
+export function InspectorView() {
+  const requests = useStore((s) => s.requests)
+  const inspectedId = useStore((s) => s.inspectedRequestId)
+  const recording = useRecording()
+  if (!recording && requests.length === 0) return <RecordingOff />
+  if (requests.length === 0) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
+        Nothing recorded yet. Send a message, and its request shows up here.
+      </div>
+    )
+  }
+  const newestFirst = [...requests].reverse()
+  const inspected = requests.find((r) => r.id === inspectedId) ?? newestFirst[0]!
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1">
+      <div className="flex w-64 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-2">
+        {newestFirst.map((request) => (
+          <RequestRow key={request.id} request={request} selected={request.id === inspected.id} />
+        ))}
+      </div>
+      <RequestDetail key={inspected.id} request={inspected} />
+    </div>
+  )
+}

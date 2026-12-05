@@ -27,8 +27,23 @@ With Record requests on (Settings → Developer; on by default in dev builds), p
 last 50 requests in memory: layers 2 and 3, every stream part with how many milliseconds after the
 start it arrived, the usage, and any error. Each says what it was for (a reply, a Continue, a title
 or a summary) and which chat and reply it belongs to. Images and files are left out, named by their
-size. Turning it off, or quitting, forgets them. ⌘K → Copy last request copies the latest reply's
-request as JSON.
+size. Turning it off, or quitting, forgets them.
+
+## Inspecting them
+
+⌘K → Open inspector, or the Inspect button on a reply, shows them (`InspectorView.tsx`, laid out by
+`shared/requests.ts`). Three things are worth looking at:
+
+- **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
+  reply. A Claude Code reply is one message with the history wrapped inside it (see
+  [harnesses](harnesses.md)).
+- **Wire.** The same request in the provider's own words. Compare it with Sent to see what the AI
+  SDK does for you: renaming fields, moving the system prompt, adding `max_tokens`.
+- **Stream.** The reply as parts with their times. The gap before the first part is the model
+  reading the request: **time to first token**, which grows with the request's size. After that,
+  parts arrive at the model's writing speed, shown as tokens a second.
+
+⌘K → Copy last request copies the latest reply's request as JSON.
 
 It's done with **middleware**: a wrapper around a model that sees each call on its way in and
 each part of the reply on its way out. `RequestRecorder.wrap` (`core/ai/recorder.ts`) wraps the

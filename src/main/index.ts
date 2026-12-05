@@ -52,9 +52,6 @@ async function start(): Promise<void> {
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
   const store = new SqliteChatStore(join(dataDir, 'chats.sqlite'))
-  // Until you choose, dev builds record requests and the installed app doesn't.
-  const recordsRequests = (s: Settings): boolean => s.recordRequests ?? !app.isPackaged
-  const recorder = new RequestRecorder(recordsRequests(settings.settings))
   await store.recoverInterrupted()
   await store.purgeDeleted()
   const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
@@ -62,6 +59,17 @@ async function start(): Promise<void> {
 
   const chatWindow = new ChatWindow(state)
   const emit = chatWindow.send.bind(chatWindow)
+  // Until you choose, dev builds record requests and the installed app doesn't. "Dev" is `pnpm dev`,
+  // whose UI comes from the dev server: the same test the UI makes with import.meta.env.DEV.
+  const recordsRequests = (s: Settings): boolean => s.recordRequests ?? !!process.env.ELECTRON_RENDERER_URL
+  // A streaming reply changes its request with every word, so the inspector hears at most four times a second.
+  let requestsTimer: NodeJS.Timeout | null = null
+  const recorder = new RequestRecorder(recordsRequests(settings.settings), () => {
+    requestsTimer ??= setTimeout(() => {
+      requestsTimer = null
+      emit({ type: 'requests-changed' })
+    }, 250)
+  })
   const commands = new CommandRegistry(
     {
       'toggle-window': () => chatWindow.toggle(),
@@ -191,6 +199,7 @@ async function start(): Promise<void> {
     commands,
     clipboard,
     chatWindow,
+    recorder,
     emit,
     applySettings,
   }

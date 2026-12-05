@@ -28,8 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 See exactly what goes to the model and what it costs. Most of this phase is for learning.
 
-2. **Inspector panel** for any reply: what went in and what came back.
-3. **Raw stream view** in the inspector.
 4. **Prompt diff:** what changed since the last request.
 5. **Replay a request** with a different model, reasoning level or system prompt.
 7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,

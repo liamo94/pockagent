@@ -3,6 +3,7 @@ import type { AppContext } from '../app-context'
 import { chatsApi } from './chats'
 import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
+import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
 import { providersApi } from './providers'
 import { settingsApi } from './settings'
@@ -20,4 +21,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   clipboard: clipboardApi(ctx),
   window: windowApi(ctx),
   commands: commandsApi(ctx),
+  inspector: inspectorApi(ctx),
 })

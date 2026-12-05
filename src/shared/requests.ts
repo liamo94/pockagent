@@ -1,0 +1,97 @@
+import type { RecordedRequest, RequestLabel } from './types'
+
+/**
+ * How the inspector reads a recorded request (core/ai/recorder.ts): what was sent, laid out by
+ * kind, and the stream with its timings. See docs/concepts/requests.md.
+ */
+
+export const REQUEST_KINDS: Record<RequestLabel['kind'], string> = {
+  reply: 'Reply',
+  continue: 'Continue',
+  title: 'Title',
+  summary: 'Summary',
+}
+
+/** A part of a message that was sent: text as text, anything else (an image, a tool call) as data. */
+export type SentPart = { type: 'text' | 'reasoning'; text: string } | { type: string; detail: Record<string, unknown> }
+
+export interface SentCall {
+  /** Everything but the prompt and the tools: the longest reply, the reasoning level, provider options. */
+  settings: [string, unknown][]
+  /** The prompt, the system prompt first: what the model reads, in the AI SDK's words. */
+  messages: { role: string; parts: SentPart[] }[]
+  tools: { name: string; description?: string; schema?: unknown }[]
+}
+
+type Loose = Record<string, unknown>
+const isObject = (value: unknown): value is Loose => !!value && typeof value === 'object' && !Array.isArray(value)
+
+function sentPart(part: unknown): SentPart {
+  if (!isObject(part)) return { type: 'unknown', detail: { value: part } }
+  const { type, ...rest } = part
+  if ((type === 'text' || type === 'reasoning') && typeof rest.text === 'string' && Object.keys(rest).length === 1) {
+    return { type, text: rest.text }
+  }
+  return { type: String(type), detail: rest }
+}
+
+/** A recorded request's `call`, laid out for reading. Tolerates anything, since it's only data. */
+export function describeCall(call: unknown): SentCall {
+  const { prompt, tools, ...settings } = isObject(call) ? call : {}
+  const messages = (Array.isArray(prompt) ? prompt : []).filter(isObject).map((message) => ({
+    role: String(message.role),
+    parts:
+      typeof message.content === 'string'
+        ? [sentPart({ type: 'text', text: message.content })]
+        : (Array.isArray(message.content) ? message.content : []).map(sentPart),
+  }))
+  return {
+    settings: Object.entries(settings).filter(([, value]) => value !== undefined),
+    messages,
+    tools: (Array.isArray(tools) ? tools : []).filter(isObject).map((tool) => ({
+      name: String(tool.name),
+      ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+      ...(tool.inputSchema !== undefined ? { schema: tool.inputSchema } : {}),
+    })),
+  }
+}
+
+/** One stream part, for the raw stream view. A delta shows its text; anything else its data. */
+export interface StreamRow {
+  at: number
+  type: string
+  text?: string
+  detail?: Record<string, unknown>
+}
+
+export function streamRows(request: RecordedRequest): StreamRow[] {
+  return request.events.map(({ at, part }) => {
+    const { type, ...rest } = isObject(part) ? part : { type: 'unknown', value: part }
+    if (typeof rest.delta === 'string') {
+      // The part's id only says which block the delta belongs to.
+      const other = Object.fromEntries(Object.entries(rest).filter(([key]) => key !== 'id' && key !== 'delta'))
+      return { at, type: String(type), text: rest.delta, ...(Object.keys(other).length ? { detail: other } : {}) }
+    }
+    return { at, type: String(type), ...(Object.keys(rest).length ? { detail: rest } : {}) }
+  })
+}
+
+export interface Timings {
+  /** Milliseconds until the first words (text or thinking) arrived. Null for a call that doesn't stream. */
+  firstWords: number | null
+  /** Milliseconds from start to end, once it's done. */
+  total: number | null
+  /** Output tokens a second once words were arriving: how fast the model writes. */
+  tokensPerSecond: number | null
+}
+
+export function requestTimings(request: RecordedRequest): Timings {
+  const first = request.events.find(
+    ({ part }) => isObject(part) && (part.type === 'text-delta' || part.type === 'reasoning-delta'),
+  )
+  const firstWords = first?.at ?? null
+  const total = request.duration ?? null
+  const writing = total !== null && firstWords !== null ? (total - firstWords) / 1000 : 0
+  const output = request.usage?.outputTokens ?? 0
+  return { firstWords, total, tokensPerSecond: writing > 0 && output > 0 ? output / writing : null }
+}

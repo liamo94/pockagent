@@ -8,6 +8,7 @@ import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { FindBar } from './components/FindBar'
 import { Header } from './components/Header'
+import { InspectorView } from './components/InspectorView'
 import { Mascot } from './components/Mascot'
 import { MessageList } from './components/MessageList'
 import { SettingsView } from './components/SettingsView'
@@ -78,7 +79,15 @@ export function App() {
         <Header />
         <div className="flex min-h-0 flex-1">
           {expanded && !sidebarHidden && hasKey && view === 'chat' && <Sidebar />}
-          {view === 'settings' ? <SettingsView /> : hasKey ? <ChatView /> : <Welcome />}
+          {view === 'settings' ? (
+            <SettingsView />
+          ) : view === 'inspector' ? (
+            <InspectorView />
+          ) : hasKey ? (
+            <ChatView />
+          ) : (
+            <Welcome />
+          )}
         </div>
       </div>
       <CommandPalette />

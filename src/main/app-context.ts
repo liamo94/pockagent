@@ -1,4 +1,5 @@
 import type { ProviderRegistry } from '@core/ai/models/registry'
+import type { RequestRecorder } from '@core/ai/recorder'
 import type { ChatService } from '@core/chats/chat-service'
 import type { CommandRegistry } from '@core/commands/registry'
 import type { AppState } from '@core/settings/app-state'
@@ -19,6 +20,7 @@ export interface AppContext {
   commands: CommandRegistry
   clipboard: ClipboardOffers
   chatWindow: ChatWindow
+  recorder: RequestRecorder
   emit: (event: AppEvent) => void
   /** Applies settings that live outside the UI: theme, login item, global shortcuts. */
   applySettings: (settings: Settings) => void

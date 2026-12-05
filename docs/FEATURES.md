@@ -182,8 +182,8 @@ pages, and Backspace goes back.
   the theme, without opening Settings.
 - **Add API key and Connect Claude Code** (shipped).
 - **Keyboard shortcuts…** (shipped). Opens the ⌘/ cheat sheet (Keyboard).
-- **Developer.** Open the data folder, Copy diagnostics and Copy last request (shipped); open the
-  inspector (Phase 3).
+- **Developer.** Open the data folder, Copy diagnostics, Copy last request and Open inspector
+  (shipped).
 
 How the palette itself works:
 
@@ -273,15 +273,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Developer and learning
 
-- **Inspector** (Phase 3): exactly what went to the model and what came back.
 - **Token counter** (Phase 3). Count the chat and the draft as you type, against the model's limit,
   using the provider's token-counting endpoint where there is one. Makes the context window
   something you can see.
 - **Prompt diff** (Phase 3). Show what changed between this request and the last: the new turns,
   what compaction removed, where the cache breakpoint fell. The clearest way to see that every
   request resends the conversation.
-- **Raw stream view** (Phase 3). The stream events (`text-delta`, `reasoning-delta`, tool calls,
-  `finish`) as they arrive, with timings. Shows what streaming really looks like under the UI.
 - **Replay a request** (Phase 3). From the inspector, send the same request again with a different
   model, reasoning level or system prompt, and compare.
 - **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,

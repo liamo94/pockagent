@@ -8,6 +8,7 @@ import {
   LoaderCircleIcon,
   PencilIcon,
   RotateCcwIcon,
+  ScanSearchIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
 import { latestSummary } from '@shared/compaction'
@@ -20,9 +21,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
 import { formatBytes } from '@/lib/attachments'
-import { copyText, runCommand, useShortcutHint } from '@/lib/commands'
+import { copyText, inspect, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
-import { useBusy, useChatStatus, useCurrentChat, useStore } from '@/lib/store'
+import { useBusy, useChatStatus, useCurrentChat, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
@@ -189,6 +190,7 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
   const pasteHint = useShortcutHint('paste-last-reply')
+  const recording = useRecording()
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
   const usage = usageLabel(message.usage)
   // The composer already shows the chat's model; only name one that differs.
@@ -270,6 +272,17 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
                 )}
               </>
             )}
+          {recording && (
+            <Button
+              title="Inspect: see the request behind this reply"
+              aria-label="Inspect"
+              variant="quiet"
+              size="icon-action"
+              onClick={() => inspect(message.id)}
+            >
+              <ScanSearchIcon className="size-3.5" />
+            </Button>
+          )}
           <span className="ml-auto text-[11px] text-muted-foreground">
             {notes.map((note, i) => (
               <span key={note.text} title={note.hint} className={cn(note.warn && 'text-amber-600 dark:text-amber-400')}>

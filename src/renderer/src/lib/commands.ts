@@ -52,6 +52,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'reopen-deleted-chat': (ctx) => reportErrors(useStore.getState().restoreChat(ctx.deletedChat!, true)),
   'toggle-sidebar': () => useStore.getState().toggleSidebar(),
   'open-settings': () => useStore.getState().openSettings(),
+  'open-inspector': () => inspect(),
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.getState().openSettings(true),
@@ -123,6 +124,13 @@ export function runCommand(id: string): boolean {
   if (command.runsIn === 'window') HANDLERS[command.id as WindowCommandId](ctx)
   else reportErrors(api.commands.run(command.id))
   return true
+}
+
+/** Opens the inspector at the request behind `messageId`, growing the small window first to make room. */
+export function inspect(messageId?: string): void {
+  const state = useStore.getState()
+  if (!state.expanded) runCommand('toggle-expanded')
+  state.openInspector(messageId)
 }
 
 /** Runs the commands main sends, e.g. from a global shortcut. Call before the store's init. */

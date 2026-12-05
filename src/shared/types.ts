@@ -307,3 +307,5 @@ export type AppEvent =
   | { type: 'run-command'; id: WindowCommandId }
   | { type: 'window-mode'; expanded: boolean; pinned: boolean }
   | { type: 'toast'; message: string; kind: 'info' | 'error' }
+  /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */
+  | { type: 'requests-changed' }

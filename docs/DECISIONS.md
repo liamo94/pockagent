@@ -141,8 +141,16 @@ something, and paste the answer back where you were.
   every stream part with its time, the usage and cost, and any error. Titles and summaries are
   recorded too, each labelled with what it was for and its chat. Attachments are left out, named by
   their size, so memory stays small. Turning it off or quitting forgets them, and they're never in
-  Copy diagnostics. ⌘K → Copy last request copies the latest reply's request as JSON, until the
-  inspector shows them.
+  Copy diagnostics. ⌘K → Copy last request copies the latest reply's request as JSON.
+- **The inspector shows them,** as a page inside the window like Settings (⌘K → Open inspector, or
+  the Inspect button on a reply while recording is on). It grows the small window first, and Esc
+  goes back to the chat. On the left, every recorded request, newest first: what it was for, the
+  model, the chat, how long it took and what it cost. On the right, one request: time to the first
+  words, total time and tokens a second, then three tabs. Sent is what the AI SDK handed the
+  provider (settings, every message as parts, tools). Wire is the body sent over the network, when
+  the provider reports it (Claude Code never does). Stream is every part as it arrived, with its time
+  in milliseconds. It updates while a reply streams, at most four times a second. With recording
+  off, it says so and offers the switch.
 - **Replies run through our own agent loop** (`core/ai/loop/`), with no tools yet, so tools and approvals
   can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.

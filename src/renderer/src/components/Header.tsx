@@ -126,6 +126,8 @@ export function Header() {
       <div className="flex min-w-0 flex-1 items-center">
         {view === 'settings' ? (
           <span className="font-medium">Settings</span>
+        ) : view === 'inspector' ? (
+          <span className="font-medium">Inspector</span>
         ) : (
           <>
             <Title />
