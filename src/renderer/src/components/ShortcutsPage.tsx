@@ -12,7 +12,7 @@ const TYPING_KEYS: ShortcutRow[] = [
   { id: 'send', title: 'Send message', keys: 'Enter' },
   { id: 'new-line', title: 'New line', keys: 'Shift+Enter' },
   { id: 'escape', title: 'Hide window, or close what’s open', keys: 'Escape' },
-  { id: 'back', title: 'Back from a ⌘K list, with the search empty', keys: 'Backspace' },
+  { id: 'back', title: 'Back from a command palette list, with the search empty', keys: 'Backspace' },
 ]
 
 /** Keys for the message ⌥↑ or ⌥↓ selected. Edit and regenerate only work where their buttons show. */

@@ -79,7 +79,7 @@ describe('COMMANDS', () => {
       'Open chat in editor',
       'Regenerate reply',
       'Edit last message',
-      'Find in chat',
+      'Find in chat…',
       'Rename chat…',
       'Archive chat',
       'Delete chat',
@@ -103,6 +103,9 @@ describe('COMMANDS', () => {
     // Nothing to rerun or edit while it's busy.
     expect(titles).not.toContain('Regenerate reply')
     expect(titles).not.toContain('Edit last message')
+    // Or half of it would be pasted.
+    expect(shown({ ...ctx, lastReply: 'Half a' })).not.toContain('Paste last reply into previous app')
+    expect(shown({ ...ctx, lastReply: 'Half a' })).toContain('Copy last reply')
   })
 
   it('offer Continue for a cut-off reply, Retry for a failed one, and code when there is some', () => {

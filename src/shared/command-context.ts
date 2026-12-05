@@ -48,14 +48,17 @@ export const currentMessages = (s: Pick<CommandState, 'currentChatId' | 'message
 
 /**
  * What the commands in shared/commands.ts see of the UI's state. Settings covers the chat, so
- * there it's as if none is open, and the chat's commands (⌘⌫, ⌘R, ⌥↑) don't act on one you can't see.
+ * there it's as if none is open, and the chat's commands (⌘⌫, ⌘R, ⌥↑) don't act on one you can't
+ * see. Nor do the provider and model, which the header picks for the chat.
  */
 export function commandContext(s: CommandState): CommandContext {
   const onScreen = s.view === 'chat'
   const messages = onScreen ? currentMessages(s) : NO_MESSAGES
-  // The latest reply, even if it failed or is still coming; not an older one in its place.
-  const reply = messages.findLast((m) => m.role === 'assistant')
-  const provider = currentProvider(s)
+  // The reply to your latest message, even if it failed or is still coming. Never an older one:
+  // none until that reply starts.
+  const latest = messages.findLast((m) => m.role !== 'summary')
+  const reply = latest?.role === 'assistant' ? latest : undefined
+  const provider = onScreen ? currentProvider(s) : null
   return {
     chat: onScreen ? currentChat(s) : null,
     messages,

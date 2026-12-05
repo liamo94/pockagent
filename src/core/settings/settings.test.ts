@@ -44,10 +44,44 @@ describe('AppState', () => {
 })
 
 describe('SettingsStore', () => {
+  const saved = (path: string): Record<string, unknown> => JSON.parse(readFileSync(path, 'utf8'))
+
   it('saves patches', () => {
     const path = join(tempDir(), 'settings.json')
     new SettingsStore(path).update({ notifications: false })
     expect(new SettingsStore(path).settings.notifications).toBe(false)
+  })
+
+  it('saves only the shortcuts you set, not the defaults around them', () => {
+    const path = join(tempDir(), 'settings.json')
+    const store = new SettingsStore(path)
+    store.update({ windowShortcuts: { ...store.settings.windowShortcuts, 'export-chat': 'Shift+Command+S' } })
+    expect(saved(path).windowShortcuts).toEqual({ 'export-chat': 'Shift+Command+S' })
+    // Cleared stays cleared; set back to the default, it's the default again.
+    store.update({ windowShortcuts: { ...store.settings.windowShortcuts, 'regenerate-reply': '' } })
+    store.update({ windowShortcuts: { ...store.settings.windowShortcuts, 'export-chat': '' } })
+    expect(saved(path).windowShortcuts).toEqual({ 'export-chat': '', 'regenerate-reply': '' })
+    store.update({ windowShortcuts: { ...store.settings.windowShortcuts, 'regenerate-reply': 'Command+R' } })
+    expect(saved(path).windowShortcuts).toEqual({ 'export-chat': '' })
+  })
+
+  it('gives a default that was left off its keys back once they are free', () => {
+    const path = join(tempDir(), 'settings.json')
+    // Saved before Regenerate had ⌘R as its default.
+    writeFileSync(path, JSON.stringify({ windowShortcuts: { 'export-chat': 'Command+R' } }))
+    const store = new SettingsStore(path)
+    expect(store.settings.windowShortcuts['regenerate-reply']).toBe('')
+    store.update({ notifications: false })
+    store.update({ windowShortcuts: { ...store.settings.windowShortcuts, 'export-chat': 'Shift+Command+S' } })
+    expect(new SettingsStore(path).settings.windowShortcuts['regenerate-reply']).toBe('Command+R')
+  })
+
+  it('stops saving the defaults that older versions wrote out', () => {
+    const path = join(tempDir(), 'settings.json')
+    writeFileSync(path, JSON.stringify({ windowShortcuts: { 'new-chat': 'Command+N', 'export-chat': 'Command+E' } }))
+    const store = new SettingsStore(path)
+    store.update({ windowShortcuts: { ...store.settings.windowShortcuts, 'find-in-chat': 'Shift+Command+F' } })
+    expect(saved(path).windowShortcuts).toEqual({ 'export-chat': 'Command+E', 'find-in-chat': 'Shift+Command+F' })
   })
 })
 

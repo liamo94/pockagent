@@ -211,6 +211,7 @@ export function SettingsView() {
                 <ShortcutRecorder
                   value={chatPrefix && `${chatPrefix}1`}
                   to={chatPrefix && `${chatPrefix}9`}
+                  inWindow
                   onChange={setChatNumbers}
                 />
               </Row>
@@ -218,7 +219,13 @@ export function SettingsView() {
               <Row key={command.id} label={command.title}>
                 <ShortcutRecorder
                   value={settings.windowShortcuts[command.id] ?? ''}
-                  onChange={(keys) => setShortcut('windowShortcuts', command.id, keys)}
+                  inWindow
+                  onChange={(keys) =>
+                    // While the nine don't follow on, keys for chat 1 that end in 1 (⌃1) join them up again.
+                    command.id === 'go-to-chat-1' && keys.endsWith('+1')
+                      ? setChatNumbers(keys)
+                      : setShortcut('windowShortcuts', command.id, keys)
+                  }
                 />
               </Row>
             ),

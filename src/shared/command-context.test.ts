@@ -46,6 +46,9 @@ describe('commandContext', () => {
     expect(ctx.messages).toEqual([])
     expect(ctx.lastReply).toBeNull()
     expect(ctx.messageSelected).toBe(false)
+    // The provider and model are the chat's too, so ⌘K can't change them behind Settings.
+    expect(ctx.providerName).toBeNull()
+    expect(ctx.modelName).toBeNull()
   })
 
   it('gives the same empty list each time, so the UI can tell nothing changed', () => {
@@ -57,6 +60,14 @@ describe('commandContext', () => {
     const failed = message('m4', 'assistant', '', 'error')
     const messages = { c1: [...base.messages.c1!, message('m3', 'user', 'again'), failed] }
     expect(commandContext({ ...base, messages }).lastReply).toBeNull()
+  })
+
+  it("doesn't offer an older reply while your latest message waits for one", () => {
+    const messages = { c1: [...base.messages.c1!, message('m3', 'user', 'again')] }
+    expect(commandContext({ ...base, messages }).lastReply).toBeNull()
+    // A summary is skipped over: it's neither your message nor a reply.
+    const summarised = { c1: [...base.messages.c1!, message('s1', 'summary', 'so far')] }
+    expect(commandContext({ ...base, messages: summarised }).lastReply).toBe('hello')
   })
 
   it('finds unread and running chats, counting only chats in the list', () => {

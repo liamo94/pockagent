@@ -80,7 +80,7 @@ All in `~/Library/Application Support/pockagent/`:
 | File            | What                                                                                      |
 | --------------- | ----------------------------------------------------------------------------------------- |
 | `chats.sqlite`  | Chats, messages with their parts, attachments, a full-text search index                   |
-| `settings.json` | Your preferences. The schema in `shared/settings.ts` fills in defaults                    |
+| `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults           |
 | `state.json`    | Model lists, window sizes, how to reach Claude Code, ⌘K's recent commands. Safe to delete |
 | `keys.json`     | API keys, encrypted with the macOS Keychain                                               |
 | `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                          |

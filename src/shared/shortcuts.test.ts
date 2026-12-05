@@ -9,6 +9,7 @@ import {
   shortcutClash,
   shortcutRows,
   toAccelerator,
+  typesText,
 } from './shortcuts'
 
 const press = (code: string, mods: Partial<Record<'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey', boolean>> = {}) => ({
@@ -35,15 +36,22 @@ describe('toAccelerator', () => {
     expect(toAccelerator(press('KeyF'))).toBeNull()
   })
 
-  it('needs ⌘ or ⌃ with a key that types, so ⇧ or ⌥ alone still type', () => {
-    expect(toAccelerator(press('KeyA', { shiftKey: true }))).toBeNull()
-    expect(toAccelerator(press('KeyE', { altKey: true }))).toBeNull()
-    expect(toAccelerator(press('Enter', { shiftKey: true }))).toBeNull()
-    expect(toAccelerator(press('Space', { altKey: true }))).toBeNull()
-    expect(toAccelerator(press('KeyA', { shiftKey: true, metaKey: true }))).toBe('Shift+Command+A')
-    expect(toAccelerator(press('Tab', { ctrlKey: true }))).toBe('Control+Tab')
-    expect(toAccelerator(press('ArrowUp', { altKey: true }))).toBe('Alt+Up')
-    expect(toAccelerator(press('F5', { shiftKey: true }))).toBe('Shift+F5')
+  it('takes ⇧ or ⌥ alone with a key that types, which a global shortcut can use', () => {
+    expect(toAccelerator(press('Space', { altKey: true }))).toBe('Alt+Space')
+    expect(toAccelerator(press('KeyK', { altKey: true, shiftKey: true }))).toBe('Alt+Shift+K')
+  })
+})
+
+describe('typesText', () => {
+  it('is true for keys that type with only ⇧ or ⌥, so they stay keys for typing in the window', () => {
+    expect(typesText('Shift+A')).toBe(true)
+    expect(typesText('Alt+E')).toBe(true)
+    expect(typesText('Shift+Enter')).toBe(true)
+    expect(typesText('Alt+Space')).toBe(true)
+    expect(typesText('Shift+Command+A')).toBe(false)
+    expect(typesText('Control+Tab')).toBe(false)
+    expect(typesText('Alt+Up')).toBe(false)
+    expect(typesText('Shift+F5')).toBe(false)
   })
 })
 
@@ -135,6 +143,17 @@ describe('default shortcuts', () => {
     ).toBe('Command+R')
   })
 
+  it("drop in-window shortcuts that type, and ones for commands that can't have one there", () => {
+    const settings = parseSettings({
+      windowShortcuts: { 'export-chat': 'Alt+E', 'toggle-window': 'Command+J' },
+      shortcuts: { 'toggle-window': 'Alt+Space' },
+    })
+    expect(settings.windowShortcuts['export-chat']).toBe('')
+    expect(settings.windowShortcuts['toggle-window']).toBeUndefined()
+    // A global shortcut can type: it takes the keys everywhere.
+    expect(settings.shortcuts['toggle-window']).toBe('Alt+Space')
+  })
+
   it('give way to keys you gave a command of the other kind, but not the same command', () => {
     // A global shortcut works in the window too, so a new in-window default can't take it back.
     expect(parseSettings({ shortcuts: { 'toggle-window': 'Command+R' } }).windowShortcuts['regenerate-reply']).toBe('')
@@ -176,6 +195,9 @@ describe('the nine "Go to chat" shortcuts', () => {
     expect(chatNumberPrefix(DEFAULT_SETTINGS.windowShortcuts)).toBe('Command+')
     expect(chatNumberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat-3': 'Alt+Command+3' })).toBeNull()
     expect(chatNumberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, ...chatNumberShortcuts('') })).toBe('')
+    // ⌘F1 to ⌘F9 follow on too, but Settings couldn't set them from one row, so they're nine.
+    const fKeys = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`go-to-chat-${n}`, `Command+F${n}`]))
+    expect(chatNumberPrefix(fKeys)).toBeNull()
   })
 
   it('are all set from the keys pressed for chat 1', () => {

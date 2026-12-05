@@ -12,12 +12,9 @@ import {
   type WindowCommandId,
 } from '@shared/commands'
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
-import { api } from './api'
+import { api, reportErrors } from './api'
 import { formatShortcut, modelName } from './format'
 import { useStore } from './store'
-
-/** Waits for a call to main, and shows its error if it fails. */
-const reportErrors = (call: Promise<unknown>): void => void call.catch((error: Error) => toast.error(error.message))
 
 /** Puts text on the clipboard and says so, e.g. "Reply copied." */
 export const copyText = (text: string, done: string): void =>
@@ -52,7 +49,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   ) as Record<GoToChatId, (ctx: CommandContext) => void>),
   'next-unread-chat': (ctx) => void useStore.getState().openChat(ctx.nextUnreadChatId),
   'running-chats': () => useStore.getState().openPalette('running'),
-  'reopen-deleted-chat': (ctx) => void useStore.getState().restoreChat(ctx.deletedChat!, true),
+  'reopen-deleted-chat': (ctx) => reportErrors(useStore.getState().restoreChat(ctx.deletedChat!, true)),
   'toggle-sidebar': () => useStore.getState().toggleSidebar(),
   'open-settings': () => useStore.getState().openSettings(),
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
@@ -124,7 +121,7 @@ export function runCommand(id: string): boolean {
   const ctx = commandContext(useStore.getState())
   if (!command || !commandApplies(command, ctx)) return false
   if (command.runsIn === 'window') HANDLERS[command.id as WindowCommandId](ctx)
-  else void api.commands.run(command.id)
+  else reportErrors(api.commands.run(command.id))
   return true
 }
 

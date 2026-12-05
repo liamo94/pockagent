@@ -104,7 +104,8 @@ async function start(): Promise<void> {
   const tray = new TrayIcon({
     toggleWindow: (bounds) => chatWindow.toggle({ type: 'tray', bounds }),
     openChat: (chatId) => openChat(chatId),
-    runCommand: (id) => void commands.run(id),
+    runCommand: (id) =>
+      void commands.run(id).catch((error: Error) => emit({ type: 'toast', kind: 'error', message: error.message })),
     recentChats: () => store.listChats(),
     newChatShortcut: () => settings.settings.shortcuts['new-chat'] ?? '',
     settingsShortcut: () => settings.settings.windowShortcuts['open-settings'] ?? '',

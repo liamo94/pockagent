@@ -19,7 +19,7 @@ import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { applyDelta } from '@shared/message-parts'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
-import { api } from './api'
+import { api, reportErrors } from './api'
 
 export type View = 'chat' | 'settings'
 
@@ -82,7 +82,7 @@ interface State {
   selectedMessageId: string | null
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
   editLastRequested: boolean
-  /** Settings shows the add-key form. Changing view clears it. */
+  /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
 }
 
@@ -306,7 +306,7 @@ export const useStore = create<StoreState>()((set, get) => {
 
     selectMessage(step) {
       const s = get()
-      const next = stepSelection(selectCurrentMessages(s), s.selectedMessageId, step)
+      const next = stepSelection(currentMessages(s), s.selectedMessageId, step)
       if (next) set({ selectedMessageId: next })
       else get().clearSelectedMessage(true)
     },
@@ -327,8 +327,8 @@ export const useStore = create<StoreState>()((set, get) => {
       if (focus) get().focusComposer()
     },
 
+    setView: (view) => set({ view }),
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
-    setView: (view) => set({ view, addingKey: false }),
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
     setAddingKey: (addingKey) => set({ addingKey }),
     toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
@@ -378,28 +378,28 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     archive(chat) {
-      void api.chats.archive(chat.id)
+      reportErrors(api.chats.archive(chat.id))
       if (chat.id === get().currentChatId) void get().openChat(null)
       toast(`Archived “${chat.title}”.`, {
-        action: { label: 'Undo', onClick: () => void api.chats.unarchive(chat.id) },
+        action: { label: 'Undo', onClick: () => reportErrors(api.chats.unarchive(chat.id)) },
       })
     },
 
     unarchive(chat) {
-      void api.chats.unarchive(chat.id)
+      reportErrors(api.chats.unarchive(chat.id))
       toast(`Unarchived “${chat.title}”.`, {
-        action: { label: 'Undo', onClick: () => void api.chats.archive(chat.id) },
+        action: { label: 'Undo', onClick: () => reportErrors(api.chats.archive(chat.id)) },
       })
     },
 
     deleteChat(chat) {
-      void api.chats.delete(chat.id)
+      reportErrors(api.chats.delete(chat.id))
       set({ deletedChat: chat })
       const wasOpen = chat.id === get().currentChatId
       if (wasOpen) void get().openChat(null)
       toast(`Deleted “${chat.title}”.`, {
         // Undo puts you back where you were.
-        action: { label: 'Undo', onClick: () => void get().restoreChat(chat, wasOpen) },
+        action: { label: 'Undo', onClick: () => reportErrors(get().restoreChat(chat, wasOpen)) },
       })
     },
 
@@ -419,17 +419,11 @@ export const useChatStatus = (chatId: string | null | undefined): ChatStatus | n
 export const useBusy = (chatId: string | null | undefined): boolean =>
   useStore((s) => isBusy(chatId ? s.statuses[chatId] : null))
 
-export const selectCurrentChat = currentChat
-export const useCurrentChat = (): Chat | null => useStore(selectCurrentChat)
-
-export const selectCurrentModel = currentModel
-export const useCurrentModel = (): ModelRef | null => useStore(selectCurrentModel)
-
-export const selectCurrentProvider = currentProvider
-export const useCurrentProvider = (): ProviderInfo | null => useStore(selectCurrentProvider)
-
-export const selectCurrentMessages = currentMessages
-export const useCurrentMessages = (): Message[] => useStore(selectCurrentMessages)
+// The selectors themselves are in shared/command-context.ts, so the command context uses the same ones.
+export const useCurrentChat = (): Chat | null => useStore(currentChat)
+export const useCurrentModel = (): ModelRef | null => useStore(currentModel)
+export const useCurrentProvider = (): ProviderInfo | null => useStore(currentProvider)
+export const useCurrentMessages = (): Message[] => useStore(currentMessages)
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 

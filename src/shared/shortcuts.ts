@@ -48,14 +48,21 @@ export function toAccelerator(e: KeyPress): string | null {
   const modifiers = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Command'].filter(
     Boolean,
   )
-  const fn = /^F\d/.test(key)
   // A shortcut needs a modifier, apart from function keys.
-  if (modifiers.length === 0 && !fn) return null
-  // A key that types (a character, Space, Enter or Tab) needs ⌘ or ⌃ as well, so ⇧A still types
-  // A, ⌥E still starts an accent and ⇧↩ still starts a new line.
-  const types = !fn && !['Backspace', 'Up', 'Down', 'Left', 'Right'].includes(key)
-  if (types && !e.ctrlKey && !e.metaKey) return null
+  if (modifiers.length === 0 && !/^F\d/.test(key)) return null
   return [...modifiers, key].join('+')
+}
+
+/**
+ * Keys that type in a text box: a character, Space, Enter or Tab with only ⇧ or ⌥, like ⇧A, ⌥E
+ * (an accent) or ⇧↩ (a new line). Inside the window they stay yours for typing, so they can't be a
+ * shortcut there. A global shortcut can use them (⌥Space): you set it up to take the keys everywhere.
+ */
+export function typesText(keys: string): boolean {
+  const modifiers = keys.split('+')
+  const key = modifiers.pop()!
+  const types = !/^F\d/.test(key) && !['Backspace', 'Up', 'Down', 'Left', 'Right'].includes(key)
+  return types && !modifiers.includes('Control') && !modifiers.includes('Command')
 }
 
 /**
@@ -90,7 +97,7 @@ export function commandForKeys(
 
 /** Keys the app menu uses inside the window (main/menu.ts), so no command can have them. */
 export const RESERVED_SHORTCUTS: Record<string, string> = {
-  // Develop menu, in development only.
+  // Develop menu. It's only there in development, but a shortcut shouldn't change between builds.
   'Shift+Command+R': 'Reload',
   'Alt+Command+I': 'Toggle Developer Tools',
   'Command+Q': 'Quit',
@@ -152,7 +159,7 @@ export function chatNumberPrefix(shortcuts: Record<string, string>): string | nu
   const keys = CHAT_NUMBERS.map((n) => shortcuts[chatNumberId(n)] ?? '')
   if (keys.every((k) => !k)) return ''
   const prefix = keys[0]!.slice(0, -1)
-  return keys[0]!.endsWith('1') && keys.every((k, i) => k === `${prefix}${i + 1}`) ? prefix : null
+  return keys[0]!.endsWith('+1') && keys.every((k, i) => k === `${prefix}${i + 1}`) ? prefix : null
 }
 
 /**

@@ -196,14 +196,25 @@ all.
   to the cheat sheet) still work, so ⌘⌫ in an empty ⌘K search can't delete the chat behind it
   (`commandForKeys` in `shared/shortcuts.ts`).
 - **Settings covers the chat,** so the chat's commands don't apply there, by shortcut or in ⌘K:
-  ⌘⌫, ⌘R or ⌥↑ won't act on a chat you can't see. App commands (New chat, Appearance, Expand)
-  still work.
-- **A shortcut that types needs ⌘ or ⌃.** A letter, digit, punctuation, Space, Enter or Tab with
-  only ⇧ or ⌥ is refused, so ⇧A still types A, ⌥E still starts an accent and ⇧↩ still starts a
-  new line. ⌥ or ⇧ alone is fine with ⌫, an arrow or a function key (⌥↑ selects a message).
+  ⌘⌫, ⌘R or ⌥↑ won't act on a chat you can't see. Nor do Provider and Model, which pick the
+  chat's model as the header does. App commands (New chat, Appearance, Expand) still work. So does
+  ⌃Tab, which opens the chat.
+  - Stop (⌘.) is a chat command too, so it waits until you're back in the chat. "Running chats…"
+    still lists what's running.
+- **A shortcut inside the window that types needs ⌘ or ⌃.** A letter, digit, punctuation, Space,
+  Enter or Tab with only ⇧ or ⌥ is refused, so ⇧A still types A, ⌥E still starts an accent and ⇧↩
+  still starts a new line. ⌥ or ⇧ alone is fine with ⌫, an arrow or a function key (⌥↑ selects a
+  message). Ones that older versions let you record are turned off (`typesText` in
+  `shared/shortcuts.ts`).
+  - A global shortcut can be keys that type, like ⌥Space, a common choice for an app you summon:
+    you set it up to take those keys everywhere.
 - **A new default gives way to your own shortcut.** If a later version adds a default whose keys
   you've already given another command, global or in-window, that default is left off, and Settings
-  shows it as None.
+  shows it as None. Once you give those keys to something else, the default comes back.
+  - That works because settings.json keeps only the shortcuts you set (`settingsToSave` in
+    `shared/settings.ts`), with an empty one for a shortcut you turned off. A default left off isn't
+    saved as off, and a default that changes in a later version reaches you, unless you'd set that
+    command yourself.
 - **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
   changed shortcut shows as changed.
 - **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\ or ⌘⌫
@@ -224,7 +235,8 @@ all.
   - A button that does what a command does runs the command (`runCommand`), so the header, the
     tray, Esc and ⌘K all take the same path and check the same `when`.
   - A title ends with "…" when it opens something to pick from or type into first (a ⌘K page,
-    Settings, the save dialog), as macOS menus do.
+    Settings, the save dialog, the find bar), as macOS menus do. A label that shows the current
+    value instead ("Model: Opus", "Appearance: System") doesn't: the value already says there's a choice.
   - A toast is a sentence and ends with a full stop: "Reply copied.", "Archived “Plans”." Ones
     that change the chat list (Archive, Unarchive, Delete) have Undo.
   - A toggle's icon in ⌘K shows what it will do, like its title: Collapse has the collapse icon.
@@ -248,9 +260,10 @@ all.
   a cut-off reply.
   - Rename is a page whose search box starts as the current name; Enter saves what you typed.
   - Edit last message opens the same in-place editor as the pencil button.
-  - "Last reply" is the chat's latest reply, even while it's coming in. If it has no text (it
-    failed, or was stopped before any), Copy and Paste last reply don't show, rather than using an
-    older reply in its place.
+  - "Last reply" is the reply to your latest message, even while it's coming in. If it has no text
+    (it failed, or was stopped before any), or hasn't started yet, Copy and Paste last reply don't
+    show, rather than using an older reply in its place. Paste waits until the reply has finished,
+    so it can't paste half of one.
   - Copy last code block takes the last fenced block of the last reply, without its fences.
   - Copy chat as Markdown (`shared/markdown.ts`) writes the title, then each message under "You"
     or the model's name, with attachments listed by name. Summaries and thinking are left out.
@@ -278,6 +291,8 @@ all.
   switch, so ⌘2 wouldn't stay put. Once pins exist, they'll open pinned chats instead.
   - They're nine commands, but Settings shows them as one row, "Go to chat 1–9": the keys you press
     for chat 1 (⌃1, say) set all nine. ⌘K leaves them out, as it does ⌃Tab.
+  - If their keys stop following on (changed in settings.json, or by an older version that listed
+    them one by one), Settings lists all nine. Keys for chat 1 that end in 1 join them up again.
 - **⌥↑ and ⌥↓ select a message,** with a ring round it and its buttons showing. The selected
   message has the keyboard, so plain letters act on it: C copies it, E edits it and R regenerates
   it, each only where its button would work (E on your last message, R on the last reply, until
@@ -348,7 +363,8 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 ## Settings
 
 - **Preferences** (`settings.json`) are a zod schema in `shared/settings.ts`. Each field has its own default,
-  so a new setting or one bad value never resets the rest.
+  so a new setting or one bad value never resets the rest. The file keeps only what you changed, so
+  defaults that change later still reach you.
 - **Things the app remembers** (model lists, window sizes, how to reach Claude Code) go in `state.json`, apart
   from preferences. v1's combined file is split on first launch.
 - **Global shortcuts** are saved by command ID. Commands come from one list (`shared/commands.ts`), so a new

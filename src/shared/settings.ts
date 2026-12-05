@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defaultShortcuts, findCommand } from './commands'
 import { EDITOR_IDS } from './editors'
+import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
 
 /**
@@ -54,6 +55,23 @@ const savedShortcuts = z.record(z.string(), z.string())
 const renameLegacy = (saved: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
 
+/**
+ * Only what can be a shortcut inside the window: nothing for a command Settings doesn't offer one
+ * for there (inWindow: false), and keys that type (⇧A), which older versions let you record, off.
+ */
+const forTheWindow = (saved: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(saved)
+      .filter(([id]) => findCommand(id)?.inWindow !== false)
+      .map(([id, keys]) => [id, keys && typesText(keys) ? '' : keys]),
+  )
+
+/** Your own shortcuts of each kind, from settings.json. withDefaults fills in the rest. */
+const OWN_SHORTCUTS = {
+  shortcuts: savedShortcuts.transform(renameLegacy).default({}).catch({}),
+  windowShortcuts: savedShortcuts.transform(forTheWindow).default({}).catch({}),
+}
+
 const modelRef = z.object({
   providerId: z.custom<ProviderId>((value) => typeof value === 'string'),
   modelId: z.string(),
@@ -66,10 +84,10 @@ export const settingsSchema = z
     systemPrompt: z.string().default('').catch(''),
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
     theme: z.string().default('mangle').catch('mangle'),
-    /** Global shortcuts per command ID. withDefaults fills in the rest below. */
-    shortcuts: savedShortcuts.transform(renameLegacy).default({}).catch({}),
+    /** Global shortcuts per command ID. */
+    shortcuts: OWN_SHORTCUTS.shortcuts,
     /** Shortcuts inside the window per command ID. */
-    windowShortcuts: savedShortcuts.default({}).catch({}),
+    windowShortcuts: OWN_SHORTCUTS.windowShortcuts,
     notifications: z.boolean().default(true).catch(true),
     launchAtLogin: z.boolean().default(false).catch(false),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
@@ -87,3 +105,30 @@ export function parseSettings(raw: unknown): Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = parseSettings({})
+
+/**
+ * What settings.json keeps once `patch` is applied to `saved` (what it kept before). Shortcuts are
+ * only the ones you set yourself, not the defaults filled in around them, so a default added or
+ * changed in a later version still reaches you, and one left off for a clash comes back once its
+ * keys are free. Settings sends every shortcut of a kind, so only the ones that changed count, and
+ * one set back to its default stops being yours.
+ */
+export function settingsToSave(saved: Record<string, unknown>, patch: Partial<Settings>): Record<string, unknown> {
+  const current = parseSettings(saved)
+  const next: Record<string, unknown> = { ...saved, ...patch }
+  for (const kind of ['shortcuts', 'windowShortcuts'] as const) {
+    const changes = patch[kind]
+    if (!changes) continue
+    // Older versions saved every default too; those stop counting as yours here.
+    const own = Object.fromEntries(
+      Object.entries(OWN_SHORTCUTS[kind].parse(saved[kind])).filter(([id, keys]) => keys !== DEFAULTS[kind][id]),
+    )
+    for (const [id, keys] of Object.entries(changes)) {
+      if (keys === current[kind][id]) continue
+      if (keys === DEFAULTS[kind][id]) delete own[id]
+      else own[id] = keys
+    }
+    next[kind] = own
+  }
+  return next
+}

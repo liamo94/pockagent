@@ -17,7 +17,7 @@ import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } fr
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { formatBytes } from '@/lib/attachments'
 import { copyText, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
@@ -84,7 +84,7 @@ function Retrying({ retry }: { retry: RetryNote }) {
 /** `editable`: it's your last message, so "Edit last message" in ⌘K reaches it. `canEdit`: right now. */
 function UserMessage({ message, editable, canEdit }: { message: Message; editable: boolean; canEdit: boolean }) {
   const text = messageText(message)
-  const edit = useInlineEdit(text, (draft) => void api.messages.editLast(message.chatId, draft))
+  const edit = useInlineEdit(text, (draft) => reportErrors(api.messages.editLast(message.chatId, draft)))
   const editing = edit.draft !== null
 
   // Back to the composer once you save or cancel, rather than leaving the keyboard nowhere.
@@ -260,7 +260,7 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
                     title={`Paste into the app you came from${pasteHint}`}
                     variant="quiet"
                     size="action"
-                    onClick={() => void api.window.pasteBack(text)}
+                    onClick={() => reportErrors(api.window.pasteBack(text))}
                   >
                     <ClipboardPasteIcon className="size-3.5" /> Paste back
                   </Button>

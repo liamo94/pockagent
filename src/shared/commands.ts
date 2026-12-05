@@ -15,7 +15,9 @@ export interface CommandContext {
   messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean
+  /** The text of the reply to your latest message, or null (none yet, or no text). */
   lastReply: string | null
+  /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null
   expanded: boolean
@@ -225,7 +227,8 @@ export const COMMANDS = [
     title: 'Paste last reply into previous app',
     runsIn: 'window',
     shortcut: 'Command+Enter',
-    when: (ctx) => !!ctx.lastReply,
+    // Not while it's still coming, or you'd paste half of it.
+    when: (ctx) => !!ctx.lastReply && !ctx.busy,
   },
   {
     id: 'copy-last-reply',
@@ -302,7 +305,7 @@ export const COMMANDS = [
   },
   {
     id: 'find-in-chat',
-    title: 'Find in chat',
+    title: 'Find in chat…',
     runsIn: 'window',
     shortcut: 'Command+F',
     when: chatHasMessages,
