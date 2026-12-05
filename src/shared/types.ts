@@ -13,9 +13,14 @@ export interface ModelRef {
 }
 
 /** US dollars per million tokens. */
+/** USD per million tokens. */
 export interface ModelPrice {
   input: number
   output: number
+  /** Reading from the prompt cache, usually a tenth of `input`. Missing means the same as `input`. */
+  cacheRead?: number
+  /** Writing to the prompt cache: Anthropic charges a little more than `input`. Missing means the same as `input`. */
+  cacheWrite?: number
 }
 
 /** What a model can do, when the catalogue knows. Missing means unknown, not no. */
@@ -171,6 +176,15 @@ export interface TokenUsage {
   reasoningTokens?: number
   /** Included in inputTokens: read from the provider's prompt cache, which is cheaper. */
   cachedInputTokens?: number
+  /** Included in inputTokens: written to the provider's prompt cache, which costs a little more. */
+  cacheWriteTokens?: number
+  /**
+   * Our estimate, not the provider's count. Providers count a reply when it finishes, so one that
+   * was stopped or broke off partway has no count, though the provider charged for it.
+   */
+  estimated?: true
+  /** The model's price when this was used, so the cost stays what it was. Missing on a plan or an unknown price. */
+  price?: ModelPrice
 }
 
 /**

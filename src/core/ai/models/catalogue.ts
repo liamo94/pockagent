@@ -9,7 +9,7 @@ import { readJson, writeJson } from '../../lib/json-file'
 const SOURCE = 'https://models.dev/api.json'
 const MAX_AGE = 24 * 60 * 60 * 1000
 /** Bump when entries gain a field, so a cache saved before it is fetched again straight away. */
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 
 export interface CatalogueEntry {
   price?: ModelPrice
@@ -28,7 +28,7 @@ interface Cache {
 
 interface RawModel {
   description?: unknown
-  cost?: { input?: unknown; output?: unknown }
+  cost?: { input?: unknown; output?: unknown; cache_read?: unknown; cache_write?: unknown }
   reasoning?: unknown
   tool_call?: unknown
   modalities?: { input?: unknown }
@@ -42,6 +42,17 @@ function limitsOf(model: RawModel): ModelLimits | undefined {
   // Image and audio models list a context of 0.
   if (!positive(context)) return undefined
   return { context, ...(positive(input) ? { input } : {}), ...(positive(output) ? { output } : {}) }
+}
+
+function priceOf(model: RawModel): ModelPrice | undefined {
+  const { input, output, cache_read: cacheRead, cache_write: cacheWrite } = model.cost ?? {}
+  if (typeof input !== 'number' || typeof output !== 'number') return undefined
+  return {
+    input,
+    output,
+    ...(typeof cacheRead === 'number' ? { cacheRead } : {}),
+    ...(typeof cacheWrite === 'number' ? { cacheWrite } : {}),
+  }
 }
 
 function capabilitiesOf(model: RawModel): ModelCapabilities | undefined {
@@ -64,9 +75,9 @@ export function extractEntries(catalogue: unknown, catalogueIds: Record<Provider
     if (!models || typeof models !== 'object') continue
     const kept: Record<string, CatalogueEntry> = {}
     for (const [id, model] of Object.entries(models)) {
-      const { input, output } = model.cost ?? {}
       const entry: CatalogueEntry = {}
-      if (typeof input === 'number' && typeof output === 'number') entry.price = { input, output }
+      const price = priceOf(model)
+      if (price) entry.price = price
       if (typeof model.description === 'string' && model.description) entry.about = model.description
       const capabilities = capabilitiesOf(model)
       if (capabilities) entry.capabilities = capabilities

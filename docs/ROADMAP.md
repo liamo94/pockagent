@@ -34,8 +34,9 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 3. **Raw stream view** in the inspector.
 4. **Prompt diff:** what changed since the last request.
 5. **Replay a request** with a different model, reasoning level or system prompt.
-6. **Tokens and cost on each message,** and a running total per chat. A stopped reply saves no
-   usage today, though the provider charged for what it wrote.
+6. **Tokens and cost on each message,** and a running total per chat. Estimated usage (a reply
+   that was stopped or broke off) shows with a "~". Claude Code replies show tokens, and what
+   they'd have cost at API prices as a hover note only (the SDK's `costUSD`), never in totals.
 7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,
    replies, attachments, thinking), cache hits and cost.
 8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with
@@ -47,7 +48,9 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 9. **Prompt caching.** Add Anthropic cache breakpoints to the end of the system prompt and the latest
    message, then compare `cachedInputTokens` before and after in the inspector. Concept page:
    prompt caching (new). Log it in CHANGELOG-AI.md.
-10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K.
+10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
+    save no usage yet: record every model call, titles included, somewhere the dashboard can add
+    up by model and day.
 11. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
     CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.

@@ -1,7 +1,16 @@
 import type { ChatStatus } from '@shared/chat-status'
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
-import type { AppEvent, Chat, ErrorAction, FinishReason, Message, ModelRef, TokenUsage } from '@shared/types'
+import type {
+  AppEvent,
+  Chat,
+  ErrorAction,
+  FinishReason,
+  Message,
+  ModelPrice,
+  ModelRef,
+  TokenUsage,
+} from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
 import { estimateTokens } from '../ai/context/estimate-tokens'
@@ -11,7 +20,7 @@ import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
 import type { ToolRegistry } from '../ai/tools/tool'
-import { sumUsage } from '../ai/usage'
+import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import type { Compactor } from './compactor'
@@ -43,6 +52,8 @@ interface LiveReply {
   parts: PartsBuilder
   /** How many updates have been sent to the UI, so it can line them up (Message.seq). */
   seq: number
+  /** The text and thinking that arrived in this run, to estimate usage from if it breaks off. */
+  written: string
 }
 
 /** How one go at the agent loop turned out. Whether you stopped it is read from the run's signal. */
@@ -166,15 +177,19 @@ export class ChatRunner {
 
     const parts = new PartsBuilder(message.parts)
     const partsBefore = parts.parts.length
-    run.reply = { messageId: message.id, parts, seq: 0 }
+    run.reply = { messageId: message.id, parts, seq: 0, written: '' }
     const onEvent = this.streamTo(chatId, run.reply)
 
+    let sent = context
     let attempt = await this.attempt(chatId, model, context, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
     // more, as long as nothing has streamed yet.
     if (!attempt.ok && attempt.kind === 'too-long' && !signal.aborted && parts.parts.length === partsBefore) {
       const smaller = await this.compacted(chat, run, continuing).catch(() => null)
-      if (smaller) attempt = await this.attempt(chatId, model, smaller, run, onEvent)
+      if (smaller) {
+        sent = smaller
+        attempt = await this.attempt(chatId, model, smaller, run, onEvent)
+      }
     }
 
     if (continuing && !attempt.ok && !signal.aborted) {
@@ -183,8 +198,12 @@ export class ChatRunner {
         attempt.kind === 'dropped' ? 'The connection dropped. Press Continue to get the rest.' : attempt.message
       emit({ type: 'toast', kind: 'error', message: `Couldn’t continue the reply. ${said}` })
     }
-    const ending = this.ending(attempt, signal.aborted, model, continuing)
-    message = await store.updateMessage(message.id, { parts: parts.parts, ...ending })
+    // A reply that broke off after words arrived has no count from the provider, but was charged.
+    const brokeOff = (signal.aborted || !attempt.ok) && run.reply.written
+    const partial = brokeOff ? estimateUsage(sent, run.reply.written) : null
+    const ending = this.ending(attempt, signal.aborted, model, partial, continuing)
+    const usage = ending.usage && withPrice(ending.usage, await this.priceOf(model))
+    message = await store.updateMessage(message.id, { parts: parts.parts, ...ending, usage })
     emit({ type: 'message-updated', message })
     return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
   }
@@ -232,17 +251,27 @@ export class ChatRunner {
   /**
    * What to save about how the reply ended. A Continue that stops or fails never makes the reply
    * worse: it keeps the text it had, plus any that arrived, and stays cut off so you can continue
-   * again.
+   * again. `partial` is the estimated usage of a reply that broke off after words arrived.
    */
-  private ending(attempt: Attempt, stopped: boolean, model: ModelRef, continuing?: Message): Ending {
+  private ending(
+    attempt: Attempt,
+    stopped: boolean,
+    model: ModelRef,
+    partial: TokenUsage | null,
+    continuing?: Message,
+  ): Ending {
     const none = { error: null, errorAction: null }
+    const plus = (usage: TokenUsage | null): TokenUsage | null =>
+      usage && partial ? sumUsage(usage, partial) : (usage ?? partial)
     if (continuing && (stopped || !attempt.ok)) {
-      return { status: 'complete', finishReason: 'length', ...none, usage: continuing.usage }
+      return { status: 'complete', finishReason: 'length', ...none, usage: plus(continuing.usage) }
     }
-    if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: attempt.ok ? attempt.usage : null }
+    if (stopped) {
+      return { status: 'stopped', finishReason: null, ...none, usage: plus(attempt.ok ? attempt.usage : null) }
+    }
     if (!attempt.ok) {
       const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId))
-      return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: null }
+      return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: partial }
     }
     const usage = continuing?.usage ? sumUsage(continuing.usage, attempt.usage) : attempt.usage
     return { status: 'complete', finishReason: attempt.finishReason, ...none, usage }
@@ -268,13 +297,20 @@ export class ChatRunner {
         retrying = false
         statuses.set(chatId, { type: 'replying' })
       }
-      if (event.type === 'text' || event.type === 'reasoning') send(parts.append(event.type, event.text))
-      else if (event.type === 'tool-call') send(parts.add({ ...event, type: 'tool' }))
+      if (event.type === 'text' || event.type === 'reasoning') {
+        reply.written += event.text
+        send(parts.append(event.type, event.text))
+      } else if (event.type === 'tool-call') send(parts.add({ ...event, type: 'tool' }))
       else {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
       }
     }
+  }
+
+  /** The model's price now, saved with the reply's usage. */
+  private async priceOf(model: ModelRef): Promise<ModelPrice | undefined> {
+    return (await this.deps.providers.models()).find((m) => sameModel(m, model))?.price
   }
 
   /** What the model is sent for this run: the saved chat, plus a request to go on when continuing. */

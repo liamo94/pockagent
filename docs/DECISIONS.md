@@ -87,7 +87,11 @@ something, and paste the answer back where you were.
     Stop does anywhere else.
   - While it summarises, the last reply hides Regenerate, Continue and Retry, as it does while a
     reply streams.
-- **Token usage is saved on every reply** but not shown yet.
+- **Token usage is saved on every reply** but not shown yet, with the model's price at the time
+  (cache reads and writes included), so a reply's cost doesn't change when prices do. Prices are
+  in USD. A reply that was stopped or broke off after words arrived saves an estimate, marked as
+  one, because the provider charged for it but never counted it. Claude Code replies save tokens
+  and no price.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
