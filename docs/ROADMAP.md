@@ -65,6 +65,14 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
     chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
     breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
     one if it's as good. Concept page: prompt caching.
+15. **Tell the model it has no tools.** Asked to check a port, Sonnet 5.5 through Claude Code said
+    "I can run the check for you", then wrote `<invoke name="Bash">` markup into its reply as text.
+    Claude Code runs with `tools: []`, and no tools ship for API keys either, but the system prompt
+    is only your custom instructions, so nothing tells the model it can't act. Add a built-in prompt
+    in `core/ai/prompts/`, sent while a chat has no tools: it can't run commands, read files or
+    browse, so it gives you the commands to run instead. Put it first in the system prompt, where it
+    never changes, so it doesn't break the prompt cache. It goes away when tools arrive (9.4, 9.12).
+    A bug fix, so it can go any time. Concept page: prompts.
 
 ## Phase 4: Faster quick loop
 
