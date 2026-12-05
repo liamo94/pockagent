@@ -18,8 +18,11 @@ export type SentPart = { type: 'text' | 'reasoning'; text: string } | { type: st
 export interface SentCall {
   /** Everything but the prompt and the tools: the longest reply, the reasoning level, provider options. */
   settings: [string, unknown][]
-  /** The prompt, the system prompt first: what the model reads, in the AI SDK's words. */
-  messages: { role: string; parts: SentPart[] }[]
+  /**
+   * The prompt, the system prompt first: what the model reads, in the AI SDK's words. `breakpoint`
+   * marks a message that ends with a prompt cache breakpoint (see docs/concepts/prompt-caching.md).
+   */
+  messages: { role: string; parts: SentPart[]; breakpoint?: true }[]
   tools: { name: string; description?: string; schema?: unknown }[]
 }
 
@@ -35,6 +38,10 @@ function sentPart(part: unknown): SentPart {
   return { type: String(type), detail: rest }
 }
 
+/** Whether any provider's options on a message ask to cache the prompt up to it (`cacheControl`). */
+const hasBreakpoint = (options: unknown): boolean =>
+  isObject(options) && Object.values(options).some((o) => isObject(o) && o.cacheControl !== undefined)
+
 /** A recorded request's `call`, laid out for reading. Tolerates anything, since it's only data. */
 export function describeCall(call: unknown): SentCall {
   const { prompt, tools, ...settings } = isObject(call) ? call : {}
@@ -44,6 +51,7 @@ export function describeCall(call: unknown): SentCall {
       typeof message.content === 'string'
         ? [sentPart({ type: 'text', text: message.content })]
         : (Array.isArray(message.content) ? message.content : []).map(sentPart),
+    ...(hasBreakpoint(message.providerOptions) ? { breakpoint: true as const } : {}),
   }))
   return {
     settings: Object.entries(settings).filter(([, value]) => value !== undefined),
@@ -103,6 +111,19 @@ export function requestTimings(request: RecordedRequest): Timings {
 export function openingRequest(requests: RequestSummary[], messageId?: string): string | null {
   const found = messageId ? requests.findLast((r) => r.label.messageId === messageId) : requests.at(-1)
   return found?.id ?? null
+}
+
+/**
+ * The request a prompt diff compares `id` with: the one before it that sent the same chat. Null
+ * when there's none, or it's no longer kept.
+ */
+export function previousRequest(requests: RequestSummary[], id: string): RequestSummary | null {
+  const at = requests.findIndex((r) => r.id === id)
+  const current = requests[at]
+  if (!current || !sendsWholeChat(current.label)) return null
+  return (
+    requests.slice(0, at).findLast((r) => r.label.chatId === current.label.chatId && sendsWholeChat(r.label)) ?? null
+  )
 }
 
 /** Whether a request sent the whole chat: replies do, while a title or summary sends a prompt of its own. */

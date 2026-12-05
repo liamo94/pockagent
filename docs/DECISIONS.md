@@ -106,6 +106,14 @@ something, and paste the answer back where you were.
 - **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
   tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
   from the cache. A reply's hover and the chat's total say what was read from it too.
+- **The inspector's Diff tab compares a request with the last one in the same chat** that sent the
+  whole chat (a reply or Continue, not a title or summary). It lists both requests' messages lined
+  up by their longest shared run: the same ones folded, new ones open, removed ones struck
+  through. A divider marks how far the start matches and the last request's cache breakpoint,
+  which is as far as the cache can read. It also notes a different model, changed settings and
+  changed tools, since each starts the cache over. A breakpoint is ignored when comparing
+  messages: it moves every turn, and the cache matches what's said. Sent marks each message that
+  ends with one.
 - **Titles save no usage yet,** so the chat's total leaves them out. There's nowhere to keep a
   call that isn't a message; the usage dashboard (roadmap 3.10) will log every call, titles
   included.

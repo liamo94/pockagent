@@ -32,10 +32,16 @@ size. Turning it off, or quitting, forgets them.
 ## Inspecting them
 
 ⌘K → Open inspector, or the Inspect button on a reply, shows them (`InspectorView.tsx`, laid out by
-`shared/requests.ts`). Three things are worth looking at:
+`shared/requests.ts`). Four things are worth looking at:
 
 - **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
   reply.
+- **Diff.** What changed since the last request in the same chat (`shared/prompt-diff.ts`). Most
+  of it is the same: usually one new reply and one new message at the end. A divider marks how far
+  the start matches, which is as far as a [prompt cache](prompt-caching.md) can read. An edited
+  message stops the match there; compaction swaps the system prompt and the old turns for a
+  summary, so nothing matches. It lines the two requests up by their longest run of shared
+  messages, so it shows that as just those messages removed and added, and the rest the same.
 - **Wire.** The same request in the provider's own words. Compare it with Sent to see what the AI
   SDK does for you: renaming fields, moving the system prompt, adding `max_tokens`. For Claude
   Code it's what we hand the CLI instead: a system prompt and one message, with the earlier turns

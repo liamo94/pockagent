@@ -275,9 +275,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Token counter** (Phase 3). Count the chat and the draft as you type, against the model's limit,
   using the provider's token-counting endpoint where there is one. Makes the context window
   something you can see.
-- **Prompt diff** (Phase 3). Show what changed between this request and the last: the new turns,
-  what compaction removed, where the cache breakpoint fell. The clearest way to see that every
-  request resends the conversation.
 - **Why a request missed the cache** (Phase 3). Anthropic's cache diagnostics say where a request
   stopped matching the one before. In the inspector, it turns a "None" under Prompt cache into a
   reason: the system prompt changed, an earlier message was edited, a different model.
@@ -286,7 +283,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Automatic caching, to compare** (Phase 3). Let Anthropic place the cache breakpoint and move it
   as the chat grows, and compare it with the two pockagent places.
 - **Replay a request** (Phase 3). From the inspector, send the same request again with a different
-  model, reasoning level or system prompt, and compare.
+  model, reasoning level or system prompt, and compare. The Diff tab can show what the replay changed.
 - **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,
   settings (without keys) and recent errors, for bug reports. The button copies versions,
   providers and settings today; the log and recent errors are still to do.
