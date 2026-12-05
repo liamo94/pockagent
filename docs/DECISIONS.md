@@ -172,7 +172,8 @@ something, and paste the answer back where you were.
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
-⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘/ lists them all.
+⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘R regenerates it, ⌘\\ shows or
+hides the sidebar, ⌘⌫ deletes the chat, ⌘/ lists them all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
   pockagent". The defaults live on each command in `shared/commands.ts`, and are saved by command
@@ -181,6 +182,16 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
 - **The clash check** refuses keys another command has, global or in-window, since a global
   shortcut also fires inside the window. One command can have the same keys as both. It also
   refuses the Edit menu's keys and ⌘Q.
+- **A text box with text keeps its editing keys.** ⌫ or an arrow with ⌘, ⌥ or ⇧ (⌘⌫ deletes to
+  the start of the line, ⌥← goes back a word) goes to the text box you're in while it has text,
+  even when a command has those keys (`editsText` in `shared/shortcuts.ts`). So ⌘⌫ only deletes
+  the chat from an empty composer, or from outside a text box. Deleting has Undo, so a slip is
+  cheap.
+- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\ or ⌘⌫
+  is a system-wide shortcut, and the Edit menu uses none of them. In development, Reload moved
+  to ⇧⌘R, since ⌘R regenerates.
+- **⌘\\ hides the expanded window's sidebar** until you press it again or quit. The small window
+  has no sidebar, so there it does nothing.
 - **Shortcuts follow the key's position, not its letter** (`KeyboardEvent.code`), the same as the
   recorder. On a layout like Dvorak, ⌘K is the key where K is on a US keyboard.
 
@@ -260,7 +271,7 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   compacted chat it folds in the latest summary, so it still covers the whole chat.
 
 We set our own app menu: only Quit and the Edit menu (which ⌘C, ⌘V and ⌘Z need in text fields), plus
-Reload and DevTools in development. Electron's default menu was active before, and its ⌘R reloaded the window.
+Reload (⇧⌘R) and DevTools in development. Electron's default menu was active before, and its ⌘R reloaded the window.
 
 ## Storage
 

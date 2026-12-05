@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
-import { toAccelerator } from '@shared/shortcuts'
+import { editsText, toAccelerator } from '@shared/shortcuts'
 import { api } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { useStore } from '@/lib/store'
+
+const hasText = (target: EventTarget | null): boolean =>
+  (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && target.value !== ''
 
 /**
  * Shortcuts inside the window: each command's from Settings (shared/commands.ts), plus Esc. The
@@ -25,6 +28,8 @@ export function useShortcuts(): void {
 
       const keys = toAccelerator(e)
       if (!keys) return
+      // A text box with text in it keeps its editing keys, so ⌘⌫ deletes a line, not the chat.
+      if (editsText(keys) && hasText(e.target)) return
       const shortcuts = state.settings?.windowShortcuts ?? {}
       const id = Object.keys(shortcuts).find((commandId) => shortcuts[commandId] === keys)
       // A shortcut whose command doesn't apply right now (⌘. with nothing running) is left alone.

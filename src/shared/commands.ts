@@ -15,6 +15,8 @@ export interface CommandContext {
   modelName: string | null
   expanded: boolean
   pinned: boolean
+  /** You hid the sidebar of the expanded window. */
+  sidebarHidden: boolean
   /** Every chat, archived ones too, most recently active first. */
   chats: Chat[]
   /** The newest chat with a reply you haven't seen, apart from this one. */
@@ -152,6 +154,15 @@ export const COMMANDS = [
     shortcut: 'Shift+Command+E',
   },
   {
+    id: 'toggle-sidebar',
+    title: 'Show or hide sidebar',
+    label: (ctx) => (ctx.sidebarHidden ? 'Show sidebar' : 'Hide sidebar'),
+    runsIn: 'window',
+    shortcut: 'Command+\\',
+    // The small window has no sidebar.
+    when: (ctx) => ctx.expanded,
+  },
+  {
     id: 'toggle-pinned',
     title: 'Pin or unpin window',
     label: (ctx) => (ctx.pinned ? 'Unpin window' : 'Pin window'),
@@ -193,7 +204,13 @@ export const COMMANDS = [
     shortcut: 'Command+Enter',
     when: (ctx) => !!ctx.lastReply,
   },
-  { id: 'copy-last-reply', title: 'Copy last reply', runsIn: 'window', when: (ctx) => !!ctx.lastReply },
+  {
+    id: 'copy-last-reply',
+    title: 'Copy last reply',
+    runsIn: 'window',
+    shortcut: 'Shift+Command+C',
+    when: (ctx) => !!ctx.lastReply,
+  },
   {
     id: 'copy-last-code-block',
     title: 'Copy last code block',
@@ -224,6 +241,7 @@ export const COMMANDS = [
     title: 'Regenerate reply',
     label: (ctx) => (rerunnableReply(ctx)?.status === 'error' ? 'Retry reply' : 'Regenerate reply'),
     runsIn: 'window',
+    shortcut: 'Command+R',
     when: (ctx) => !!rerunnableReply(ctx),
   },
   {
@@ -244,7 +262,13 @@ export const COMMANDS = [
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },
-  { id: 'delete-chat', title: 'Delete chat', runsIn: 'window', when: (ctx) => !!ctx.chat },
+  {
+    id: 'delete-chat',
+    title: 'Delete chat',
+    runsIn: 'window',
+    shortcut: 'Command+Backspace',
+    when: (ctx) => !!ctx.chat,
+  },
   {
     id: 'copy-summary',
     title: 'Copy summary of chat',

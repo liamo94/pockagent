@@ -12,7 +12,9 @@ export function setAppMenu(): void {
     { role: 'editMenu' },
   ]
   if (!app.isPackaged) {
-    template.push({ label: 'Develop', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] })
+    // ⇧⌘R, since ⌘R regenerates the reply.
+    const reload: MenuItemConstructorOptions = { role: 'reload', accelerator: 'Shift+Command+R' }
+    template.push({ label: 'Develop', submenu: [reload, { role: 'toggleDevTools' }] })
   }
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }

@@ -199,9 +199,9 @@ How the palette itself works:
 Every command can have an in-window shortcut, changed in Settings, and ⌘K shows it.
 
 - **A shortcut cheat sheet** (shipped), on ⌘/, as a page in ⌘K.
-- **More shortcuts** (Phase 2): copy the last reply (⌘⇧C), copy its last code block, regenerate
-  (⌘R), edit your last message, toggle the sidebar (⌘\\), delete the chat
-  (⌘⌫).
+- **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R), show or hide the
+  sidebar (⌘\\) and delete the chat (⌘⌫). Copy last code block and Edit last message have none
+  by default; Settings can give them one.
 - **Move between messages** (Phase 2). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
   regenerates. Reading a long chat without the mouse is slow today.
 - **Keyboard access for everything** (Phase 2). Message actions only appear on hover, so they stay

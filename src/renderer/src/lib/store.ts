@@ -70,6 +70,8 @@ interface State {
   palette: { page: PalettePage | null } | null
   expanded: boolean
   pinned: boolean
+  /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
+  sidebarHidden: boolean
   clipboardOffer: ClipboardOffer | null
   /** Command IDs you last picked in ⌘K, newest first. */
   recentCommands: string[]
@@ -225,6 +227,7 @@ export const useStore = create<StoreState>()((set, get) => {
     palette: null,
     expanded: false,
     pinned: false,
+    sidebarHidden: false,
     clipboardOffer: null,
     recentCommands: [],
     deletedChat: null,
