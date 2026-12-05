@@ -53,6 +53,17 @@ export function toAccelerator(e: KeyPress): string | null {
   return [...modifiers, key].join('+')
 }
 
+/**
+ * Keys that move or delete in a text box: ⌫ or an arrow with ⌘, ⌥ or ⇧, like ⌘⌫ (delete to the
+ * start of the line) or ⌥← (back a word). While a text box you're in has text, they go to it
+ * rather than to a command.
+ */
+export function editsText(keys: string): boolean {
+  const modifiers = keys.split('+')
+  const key = modifiers.pop()!
+  return ['Backspace', 'Left', 'Right', 'Up', 'Down'].includes(key) && !modifiers.includes('Control')
+}
+
 /** Keys the app menu uses inside the window (main/menu.ts), so no command can have them. */
 export const RESERVED_SHORTCUTS: Record<string, string> = {
   'Command+Q': 'Quit',

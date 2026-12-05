@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from './commands'
 import { DEFAULT_SETTINGS, parseSettings } from './settings'
-import { shortcutClash, shortcutRows, toAccelerator } from './shortcuts'
+import { editsText, shortcutClash, shortcutRows, toAccelerator } from './shortcuts'
 
 const press = (code: string, mods: Partial<Record<'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey', boolean>> = {}) => ({
   code,
@@ -23,6 +23,16 @@ describe('toAccelerator', () => {
     expect(toAccelerator(press('KeyK'))).toBeNull()
     expect(toAccelerator(press('F5'))).toBe('F5')
     expect(toAccelerator(press('ShiftLeft', { shiftKey: true }))).toBeNull()
+  })
+})
+
+describe('editsText', () => {
+  it('knows the keys that move or delete in text', () => {
+    expect(editsText('Command+Backspace')).toBe(true)
+    expect(editsText('Alt+Left')).toBe(true)
+    expect(editsText('Shift+Command+Down')).toBe(true)
+    expect(editsText('Command+R')).toBe(false)
+    expect(editsText('Control+Left')).toBe(false)
   })
 })
 

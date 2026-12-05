@@ -49,6 +49,7 @@ export function App() {
   const ready = useStore((s) => s.ready)
   const view = useStore((s) => s.view)
   const expanded = useStore((s) => s.expanded)
+  const sidebarHidden = useStore((s) => s.sidebarHidden)
   const theme = useStore((s) => s.settings?.theme ?? 'mangle')
   const providers = useStore((s) => s.providers)
   const dark = useDarkMode()
@@ -67,7 +68,7 @@ export function App() {
       <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background">
         <Header />
         <div className="flex min-h-0 flex-1">
-          {expanded && hasKey && view === 'chat' && <Sidebar />}
+          {expanded && !sidebarHidden && hasKey && view === 'chat' && <Sidebar />}
           {view === 'settings' ? <SettingsView /> : hasKey ? <ChatView /> : <Welcome />}
         </div>
       </div>
