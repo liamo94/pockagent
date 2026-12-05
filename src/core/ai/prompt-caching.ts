@@ -1,0 +1,57 @@
+import type { LanguageModelV4, LanguageModelV4Message, LanguageModelV4Prompt } from '@ai-sdk/provider'
+import { wrapLanguageModel } from 'ai'
+import type { RequestLabel } from '@shared/types'
+
+/**
+ * Prompt caching: a long chat resends the same beginning on every turn, and the provider can keep
+ * what it worked out from that beginning for a few minutes and charge much less to read it again.
+ * Anthropic only caches up to a **breakpoint** the request marks. This marks two: the end of the
+ * system prompt, and the end of the latest message, which is the beginning the next request will
+ * share. See docs/concepts/prompt-caching.md.
+ *
+ * It's middleware, like the request recorder, and it goes outside it, so the recorder sees the
+ * markers (`providerOptions.anthropic.cacheControl`) in what it records.
+ */
+
+/**
+ * The 5-minute cache, written out so the Wire tab shows it. A write costs 1.25× the input price,
+ * the cache-write price models.dev gives. The 1-hour cache costs 2×, so costOf would come out low.
+ */
+export const CACHE_CONTROL = { type: 'ephemeral', ttl: '5m' } as const
+
+/**
+ * Only calls whose beginning the next call will send again. A title or summary is a one-off, and
+ * writing it to the cache would only add a quarter to its price.
+ */
+const REPEATS: RequestLabel['kind'][] = ['reply', 'continue']
+
+/** The model, with cache breakpoints on each call made for `label`. Unchanged for one-off calls. */
+export function withCacheBreakpoints(model: LanguageModelV4, label: RequestLabel): LanguageModelV4 {
+  if (!REPEATS.includes(label.kind)) return model
+  return wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: 'v4',
+      transformParams: async ({ params }) => ({ ...params, prompt: markBreakpoints(params.prompt) }),
+    },
+  })
+}
+
+/**
+ * The prompt with a breakpoint on the system prompt and on the last message. Each call in the agent
+ * loop gets its own, so after a round of tools the breakpoint moves to the tool results.
+ */
+export function markBreakpoints(prompt: LanguageModelV4Prompt): LanguageModelV4Prompt {
+  // The system prompt is the system messages the prompt starts with: -1 when there's none.
+  const firstMessage = prompt.findIndex((message) => message.role !== 'system')
+  const systemEnd = (firstMessage === -1 ? prompt.length : firstMessage) - 1
+  return prompt.map((message, i) => (i === systemEnd || i === prompt.length - 1 ? marked(message) : message))
+}
+
+function marked(message: LanguageModelV4Message): LanguageModelV4Message {
+  const options = message.providerOptions
+  return {
+    ...message,
+    providerOptions: { ...options, anthropic: { ...options?.anthropic, cacheControl: CACHE_CONTROL } },
+  }
+}

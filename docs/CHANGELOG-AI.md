@@ -4,6 +4,26 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-05: prompt caching
+
+- **Anthropic cache breakpoints.** Replies to Anthropic models mark the end of the system prompt
+  and of the latest message with `cache_control: { type: 'ephemeral', ttl: '5m' }`, so each turn
+  reads the chat so far from the cache. It's middleware outside the recorder
+  (`core/ai/prompt-caching.ts`), on for providers with `cacheBreakpoints`. See
+  [concepts/prompt-caching.md](concepts/prompt-caching.md).
+- **How the AI SDK says it.** `providerOptions.anthropic.cacheControl` on a message, which
+  `@ai-sdk/anthropic` puts on the message's last block. `streamText`'s `instructions` can be a
+  string or a system message with its own `providerOptions`; a string becomes a system message in
+  the prompt, which middleware can mark. `@ai-sdk/anthropic` also takes a top-level `cacheControl`
+  provider option for Anthropic's automatic caching, which we don't use: two breakpoints we place
+  ourselves are easier to see and explain.
+- **The minimum is lower than the roadmap said.** Anthropic's newest models (Fable 5.1, Opus 5.5,
+  Sonnet 5.5, Haiku 5.5, Opus 5) cache from 512 tokens; older ones need 1,024 to 4,096. Reads cost
+  0.1× input, 0.05× on Opus 5.5 and Sonnet 5.5, and 0.025× on Fable 5.1.
+- **Usage already counted it right.** `@ai-sdk/anthropic` adds `cache_read_input_tokens` and
+  `cache_creation_input_tokens` into `inputTokens.total`, which is what `costOf` expects. The
+  inspector now shows tokens in, the cache's reads and writes, and tokens out on each request.
+
 ## 2026-12-05: Phase 3 review
 
 - **`streamText` keeps no request body unless asked.** A model returns `request.body` from

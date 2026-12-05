@@ -16,12 +16,6 @@ _Idea_ line says what it is.
 
 ## Context and cost
 
-- **Prompt caching** (Phase 3). We set no Anthropic cache breakpoints, so every turn pays full price
-  to resend the whole history. Mark the end of the system prompt and the latest message as
-  cacheable. `TokenUsage.cachedInputTokens` is already saved, so the saving can be measured before
-  and after.
-  _Idea: the provider keeps the processed start of a request for a few minutes, and reading it again
-  costs about a tenth of the normal price._
 - **A usage dashboard** (Phase 3). Each reply and chat shows its cost; spend by day and model
   doesn't exist yet.
 - **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives

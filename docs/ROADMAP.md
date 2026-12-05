@@ -41,13 +41,6 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
    added since, so the bar and compaction drift less. Not for
    Claude Code as is: its count includes its own prompt (about 570 tokens with Haiku) and the way
    the harness wraps the history, which grew faster than the chat.
-9. **Prompt caching.** Add Anthropic cache breakpoints to the end of the system prompt and the latest
-   message, then compare `cachedInputTokens` before and after in the inspector. Concept page:
-   prompt caching (new). Log it in CHANGELOG-AI.md. Add the breakpoints where the recorder sees
-   them (in the context, or middleware outside `RequestRecorder.wrap`), and show cache reads and
-   writes on the request, not only in its hover. Use the 5-minute cache: the cache-write price from
-   models.dev is the 5-minute one, and a 1-hour write costs twice the input price. Anthropic
-   caches nothing under a minimum length (1,024 to 4,096 tokens by model), so try it on a long chat.
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
     save no usage yet: record every model call, titles included, somewhere the dashboard can add
     up by model and day.

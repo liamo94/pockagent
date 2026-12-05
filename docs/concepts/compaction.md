@@ -65,8 +65,8 @@ yours, so a tool result is never sent without the call that asked for it.
   summary says about it. Pinned context (Phase 6) is meant to fix this.
 - **Compacting costs a request,** to the small model, and its tokens are saved on the summary
   message.
-- **It changes the start of the request,** so a prompt cache (Phase 3) starts over after each
-  compaction. Compacting rarely and in one go, rather than trimming a little every turn, keeps that
+- **It changes the start of the request,** so the [prompt cache](prompt-caching.md) starts over
+  after each compaction. Compacting rarely and in one go, rather than trimming a little every turn, keeps that
   cost low.
 
 The tests show each piece: `compaction.test.ts` for what's summarised and dropped,

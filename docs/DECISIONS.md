@@ -95,6 +95,17 @@ something, and paste the answer back where you were.
   no price. A continued reply saves one total at today's price, unless the Continue added nothing.
   Each reply also saves its last call's input tokens (`contextTokens`), the chat's size as the
   provider counted it, for the token counter (roadmap 3.8).
+- **Anthropic replies use the prompt cache.** Each reply's request marks a cache breakpoint at the
+  end of the system prompt and of the latest message, so the next turn reads the chat so far from
+  the cache. Reads cost a tenth of input or less; writes a quarter more. It's the 5-minute cache,
+  since its write price is the one models.dev gives and `costOf` uses; the 1-hour one costs twice
+  the input price. Titles and summaries get no breakpoints, since nothing reads them back. OpenAI
+  caches by itself and Claude Code manages its own cache, so neither gets any; a provider opts in
+  with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
+  chats show no caching.
+- **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
+  tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
+  from the cache. A reply's hover and the chat's total say what was read from it too.
 - **Titles save no usage yet,** so the chat's total leaves them out. There's nowhere to keep a
   call that isn't a message; the usage dashboard (roadmap 3.10) will log every call, titles
   included.

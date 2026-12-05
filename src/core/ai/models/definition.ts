@@ -19,6 +19,12 @@ interface Base {
   billingUrl?: string
   /** This provider's name on models.dev, where prices, capabilities and context limits come from. */
   catalogueId?: string
+  /**
+   * The provider only caches a prompt up to breakpoints the request marks, so pockagent marks them
+   * (core/ai/prompt-caching.ts). Anthropic does. OpenAI caches without being asked, and a harness
+   * like Claude Code manages its own cache.
+   */
+  cacheBreakpoints?: boolean
 }
 
 /** You paste an API key. The key is stored in the Keychain and passed in on each call. */

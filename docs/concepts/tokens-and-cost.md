@@ -72,8 +72,9 @@ UI a `context-size` event.
 
 A long chat resends the same beginning on every turn. Providers can cache that shared beginning
 and charge much less to read it again. OpenAI does this automatically. Anthropic needs the request
-to mark where the cached part ends, which pockagent doesn't do yet. Cached tokens show up in
-`TokenUsage.cachedInputTokens`.
+to mark where the cached part ends, which pockagent does at the end of the system prompt and of
+the latest message. Cached tokens show up in `TokenUsage.cachedInputTokens`, and tokens written to
+the cache in `cacheWriteTokens`. See [prompt caching](prompt-caching.md).
 
 ## What we record
 

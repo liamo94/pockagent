@@ -12,6 +12,7 @@ export const anthropic: ApiKeyProvider = {
   billingUrl: 'https://console.anthropic.com/settings/billing',
   keyPlaceholder: 'sk-ant-…',
   catalogueId: 'anthropic',
+  cacheBreakpoints: true,
   async listModels(key) {
     const body = (await getJson('https://api.anthropic.com/v1/models?limit=100', {
       'x-api-key': key,

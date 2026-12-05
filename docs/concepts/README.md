@@ -10,12 +10,13 @@ it. Read them in order the first time; each one builds on the last.
 5. [Prompts](prompts.md): the instructions we write, and the ones you write
 6. [Streaming](streaming.md): how a reply arrives a few words at a time
 7. [Requests](requests.md): exactly what goes to the model, and recording it
-8. [Messages and parts](messages-and-parts.md): how we store a reply that's more than text
-9. [Reasoning](reasoning.md): models that think before they answer
-10. [Tools](tools.md): letting a model ask us to do things
-11. [The agent loop](agent-loop.md): tools in a loop is all an agent is
-12. [MCP](mcp.md): tools from other programs, through one standard
-13. [Harnesses](harnesses.md): Claude Code, Codex, and what pockagent does with them
+8. [Prompt caching](prompt-caching.md): paying less to resend the same start
+9. [Messages and parts](messages-and-parts.md): how we store a reply that's more than text
+10. [Reasoning](reasoning.md): models that think before they answer
+11. [Tools](tools.md): letting a model ask us to do things
+12. [The agent loop](agent-loop.md): tools in a loop is all an agent is
+13. [MCP](mcp.md): tools from other programs, through one standard
+14. [Harnesses](harnesses.md): Claude Code, Codex, and what pockagent does with them
 
 These pages describe how things work as of the date in [CHANGELOG-AI.md](../CHANGELOG-AI.md).
 This field moves fast, so when something here stops being true, fix the page and log the change.

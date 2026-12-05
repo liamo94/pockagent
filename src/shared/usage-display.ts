@@ -51,9 +51,26 @@ export function describeUsage(usage: TokenUsage): string {
   return lines.join('\n')
 }
 
+/**
+ * What a request did with the prompt cache, for the inspector: "10,000 read · 1,500 written", or
+ * "None". Shown on every request, so one with caching can be compared with one without.
+ */
+export function cacheLabel(usage: TokenUsage): string {
+  const read = usage.cachedInputTokens ?? 0
+  const written = usage.cacheWriteTokens ?? 0
+  if (!read && !written) return 'None'
+  return [read && `${count(read)} read`, written && `${count(written)} written`].filter(Boolean).join(' · ')
+}
+
+/** "10K from cache" for a request that read from the cache, short enough for the inspector's list. */
+export const cacheHitLabel = (usage: TokenUsage): string | null =>
+  usage.cachedInputTokens ? `${formatTokens(usage.cachedInputTokens)} from cache` : null
+
 /** Every reply and summary in a chat, added up. */
 export interface UsageTotal {
   inputTokens: number
+  /** Of `inputTokens`, read from the prompt cache. */
+  cachedInputTokens: number
   outputTokens: number
   /** What the priced replies cost, each at its own price. Null when none had a price (a plan). */
   cost: number | null
@@ -66,10 +83,19 @@ export interface UsageTotal {
 }
 
 export function totalUsage(usages: (TokenUsage | null)[]): UsageTotal {
-  const total: UsageTotal = { inputTokens: 0, outputTokens: 0, cost: null, apiCost: 0, unpriced: 0, estimated: false }
+  const total: UsageTotal = {
+    inputTokens: 0,
+    cachedInputTokens: 0,
+    outputTokens: 0,
+    cost: null,
+    apiCost: 0,
+    unpriced: 0,
+    estimated: false,
+  }
   for (const usage of usages) {
     if (!usage) continue
     total.inputTokens += usage.inputTokens
+    total.cachedInputTokens += usage.cachedInputTokens ?? 0
     total.outputTokens += usage.outputTokens
     const cost = costOf(usage)
     if (cost !== null) total.cost = (total.cost ?? 0) + cost
@@ -86,6 +112,8 @@ export const totalLabel = (total: UsageTotal): string | null =>
 /** The lines of a chat total's tooltip. */
 export function describeTotal(total: UsageTotal): string {
   const lines = ['This chat so far', `${count(total.inputTokens)} tokens in, ${count(total.outputTokens)} out`]
+  if (total.cachedInputTokens)
+    lines.push(`${count(total.cachedInputTokens)} of the tokens in read from the cache, for less`)
   if (total.cost !== null) {
     lines.push(`${formatCost(total.cost)}${total.estimated ? ', partly estimated' : ''}`)
     // Only worth saying when some replies have a cost: otherwise none do, and the tokens are the total.
