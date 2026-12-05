@@ -22,5 +22,4 @@ export interface AppContext {
   emit: (event: AppEvent) => void
   /** Applies settings that live outside the UI: theme, login item, global shortcuts. */
   applySettings: (settings: Settings) => void
-  openChat: (chatId: string | null) => void
 }

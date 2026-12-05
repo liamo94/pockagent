@@ -7,6 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import { useCurrentModel, useCurrentProvider, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -65,7 +66,6 @@ function PickerButton({ label, children }: { label: string; children: ReactNode 
 export function ProviderPicker() {
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
-  const setView = useStore((s) => s.setView)
   const current = useCurrentProvider()
   const missing = providers.filter((p) => !p.connected)
 
@@ -87,7 +87,7 @@ export function ProviderPicker() {
         {missing.length > 0 && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setView('settings')}>
+            <DropdownMenuItem onSelect={() => runCommand('open-settings')}>
               <KeyRoundIcon className="size-3.5" />
               Add {missing.map((p) => p.name).join(', ')}
             </DropdownMenuItem>

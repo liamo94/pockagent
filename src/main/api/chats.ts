@@ -1,10 +1,13 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app } from 'electron'
 import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 import { openInEditor } from '../editor'
+
+/** Where "Open chat in editor" writes a chat's copy: a folder per chat, so two chats with the same title don't collide. */
+const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pockagent', chatId)
 
 export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
@@ -19,7 +22,11 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   setModel: async (chatId, model) => {
     await store.updateChat(chatId, { model })
   },
-  delete: (chatId) => chats.deleteChat(chatId),
+  delete: async (chatId) => {
+    await chats.deleteChat(chatId)
+    // The chat's text shouldn't outlive it. Undo doesn't need the copy: opening it again writes a new one.
+    await rm(editorCopies(chatId), { recursive: true, force: true })
+  },
   restore: (chatId) => store.restoreChat(chatId),
   archive: (chatId) => store.setArchived(chatId, true),
   unarchive: (chatId) => store.setArchived(chatId, false),
@@ -36,8 +43,9 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   },
   openInEditor: async (chatId) => {
     const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId)
-    // A fresh copy each time, in a folder per chat so two chats with the same title don't collide.
-    const dir = join(app.getPath('temp'), 'pockagent', chatId)
+    // A fresh copy each time. Emptied first, so a renamed chat doesn't leave its old copy behind.
+    const dir = editorCopies(chatId)
+    await rm(dir, { recursive: true, force: true })
     await mkdir(dir, { recursive: true })
     const path = join(dir, fileName)
     await writeFile(path, markdown)

@@ -27,3 +27,29 @@ export function stepThrough(order: string[], currentChatId: string | null, step:
   const next = at === -1 ? (step === 1 ? 0 : order.length - 1) : (at + step + order.length) % order.length
   return order[next] === currentChatId ? null : order[next]!
 }
+
+/**
+ * A ⌃Tab in progress: the order it goes through, and the recent list from before it started. Only
+ * the chat you stop on counts as opened, so the order holds still until you let go.
+ */
+export interface ChatCycle {
+  order: string[]
+  recent: string[]
+}
+
+/** One ⌃Tab (`step` 1) or ⌃⇧Tab (-1): the chat to open, and the cycle to keep. Null if there's nowhere to go. */
+export function stepChatCycle(
+  cycle: ChatCycle | null,
+  chats: Chat[],
+  recent: string[],
+  currentChatId: string | null,
+  step: 1 | -1,
+): { cycle: ChatCycle; chatId: string } | null {
+  const active = cycle ?? { order: chatsByUse(chats, recent), recent }
+  const chatId = stepThrough(active.order, currentChatId, step)
+  return chatId ? { cycle: active, chatId } : null
+}
+
+/** Letting go of ⌃: the recent list, with only the chat you stopped on moved to the front. */
+export const finishChatCycle = (cycle: ChatCycle, currentChatId: string | null): string[] =>
+  currentChatId ? touchRecent(cycle.recent, currentChatId) : cycle.recent

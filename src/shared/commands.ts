@@ -1,18 +1,23 @@
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
+import { fuzzySort } from './fuzzy'
 import { lastCodeBlock } from './markdown'
+import { messageActions } from './message-actions'
 import type { Appearance, Chat, Message, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
-  /** The chat on screen, or null for a new one. */
+  /** The chat on screen, or null for a new one or while Settings covers it. */
   chat: Chat | null
+  /** The chat on screen's messages, or none. */
   messages: Message[]
   /** A message picked with ⌥↑ or ⌥↓, so C, E and R act on it. */
   messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean
+  /** The text of the reply to your latest message, or null (none yet, or no text). */
   lastReply: string | null
+  /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null
   expanded: boolean
@@ -51,16 +56,30 @@ export interface CommandDefinition {
   when?: (ctx: CommandContext) => boolean
   /** False for commands ⌘K shouldn't list, like opening ⌘K. */
   inPalette?: false
+  /** Holding its shortcut runs it again and again, for commands that move through a list (⌃Tab, ⌥↑). */
+  repeats?: true
+  /** False for commands Settings doesn't offer a shortcut inside the window for. */
+  inWindow?: false
 }
 
 export const APPEARANCE_NAMES: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
-/** The chat's last message, when it's a finished reply that can be rerun. */
+/** A chat on screen with something in it to copy, export or find. */
+const chatHasMessages = (ctx: CommandContext): boolean => !!ctx.chat && hasMessages(ctx)
+/** The chat's last message, when it's a reply that can be rerun (shared/message-actions.ts). */
 const rerunnableReply = (ctx: CommandContext): Message | null => {
-  const last = ctx.messages.at(-1)
-  return ctx.chat && !ctx.busy && last?.role === 'assistant' ? last : null
+  const last = ctx.messages.length - 1
+  return ctx.chat && messageActions(ctx.messages, last, ctx.busy).canRegenerate ? ctx.messages[last]! : null
 }
+/** Your last message can be edited right now. */
+const canEditLast = (ctx: CommandContext): boolean =>
+  !!ctx.chat &&
+  messageActions(
+    ctx.messages,
+    ctx.messages.findLastIndex((m) => m.role === 'user'),
+    ctx.busy,
+  ).canEdit
 
 /** The chats in the sidebar, newest first. */
 export const listedChats = (ctx: CommandContext): Chat[] => ctx.chats.filter((c) => !c.archivedAt)
@@ -92,18 +111,20 @@ export const COMMANDS = [
     runsIn: 'main',
     globalShortcut: 'Control+Alt+Space',
     inPalette: false,
+    // Inside the window it could only hide it, which ⌘W already does.
+    inWindow: false,
   },
   { id: 'open-palette', title: 'Command palette', runsIn: 'window', shortcut: 'Command+K', inPalette: false },
   {
     id: 'choose-provider',
-    title: 'Choose provider',
+    title: 'Choose provider…',
     label: (ctx) => `Provider: ${ctx.providerName}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
   },
   {
     id: 'choose-model',
-    title: 'Choose model',
+    title: 'Choose model…',
     label: (ctx) => `Model: ${ctx.modelName}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
@@ -123,6 +144,7 @@ export const COMMANDS = [
     shortcut: 'Control+Tab',
     when: canSwitchChat,
     inPalette: false,
+    repeats: true,
   },
   {
     id: 'cycle-chats-back',
@@ -131,6 +153,7 @@ export const COMMANDS = [
     shortcut: 'Control+Shift+Tab',
     when: canSwitchChat,
     inPalette: false,
+    repeats: true,
   },
   ...CHAT_NUMBERS.map(goToChat),
   { id: 'next-unread-chat', title: 'Next unread chat', runsIn: 'window', when: (ctx) => !!ctx.nextUnreadChatId },
@@ -171,7 +194,7 @@ export const COMMANDS = [
     runsIn: 'main',
   },
   { id: 'hide-window', title: 'Hide window', runsIn: 'main', shortcut: 'Command+W' },
-  { id: 'open-settings', title: 'Settings', runsIn: 'window', shortcut: 'Command+,' },
+  { id: 'open-settings', title: 'Settings…', runsIn: 'window', shortcut: 'Command+,' },
   { id: 'show-shortcuts', title: 'Keyboard shortcuts…', runsIn: 'window', shortcut: 'Command+/' },
   {
     id: 'choose-appearance',
@@ -204,7 +227,8 @@ export const COMMANDS = [
     title: 'Paste last reply into previous app',
     runsIn: 'window',
     shortcut: 'Command+Enter',
-    when: (ctx) => !!ctx.lastReply,
+    // Not while it's still coming, or you'd paste half of it.
+    when: (ctx) => !!ctx.lastReply && !ctx.busy,
   },
   {
     id: 'copy-last-reply',
@@ -223,20 +247,20 @@ export const COMMANDS = [
     id: 'copy-chat-markdown',
     title: 'Copy chat as Markdown',
     runsIn: 'window',
-    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+    when: chatHasMessages,
   },
   {
     id: 'export-chat',
     title: 'Export chat…',
     runsIn: 'window',
-    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+    when: chatHasMessages,
   },
   {
     id: 'open-in-editor',
     title: 'Open chat in editor',
     label: (ctx) => (ctx.editor === 'default' ? 'Open chat in editor' : `Open chat in ${EDITORS[ctx.editor].name}`),
     runsIn: 'window',
-    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+    when: chatHasMessages,
   },
   {
     id: 'regenerate-reply',
@@ -259,7 +283,7 @@ export const COMMANDS = [
     id: 'edit-last-message',
     title: 'Edit last message',
     runsIn: 'window',
-    when: (ctx) => !!ctx.chat && !ctx.busy && ctx.messages.some((m) => m.role === 'user'),
+    when: canEditLast,
   },
   {
     id: 'select-previous-message',
@@ -268,6 +292,7 @@ export const COMMANDS = [
     shortcut: 'Alt+Up',
     when: hasMessages,
     inPalette: false,
+    repeats: true,
   },
   {
     id: 'select-next-message',
@@ -276,13 +301,14 @@ export const COMMANDS = [
     shortcut: 'Alt+Down',
     when: (ctx) => ctx.messageSelected,
     inPalette: false,
+    repeats: true,
   },
   {
     id: 'find-in-chat',
-    title: 'Find in chat',
+    title: 'Find in chat…',
     runsIn: 'window',
     shortcut: 'Command+F',
-    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+    when: chatHasMessages,
   },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },
@@ -298,7 +324,7 @@ export const COMMANDS = [
     id: 'copy-summary',
     title: 'Copy summary of chat',
     runsIn: 'window',
-    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+    when: chatHasMessages,
   },
   {
     id: 'compact-chat',
@@ -320,6 +346,11 @@ type Commands = (typeof COMMANDS)[number]
 export type CommandId = Commands['id']
 export type MainCommandId = Extract<Commands, { runsIn: 'main' }>['id']
 export type WindowCommandId = Extract<Commands, { runsIn: 'window' }>['id']
+type PaletteCommand = Exclude<Commands, { inPalette: false }>
+export type PaletteCommandId = PaletteCommand['id']
+
+/** The commands ⌘K lists (when they apply), in order. */
+export const PALETTE_COMMANDS = COMMANDS.filter((c): c is PaletteCommand => !('inPalette' in c))
 
 /** Commands that can have a system-wide shortcut. */
 export const GLOBAL_COMMANDS = COMMANDS.filter((c) => 'globalShortcut' in c)
@@ -331,6 +362,22 @@ export const commandApplies = (command: CommandDefinition, ctx: CommandContext):
 /** What ⌘K calls the command right now. */
 export const commandLabel = (command: CommandDefinition, ctx: CommandContext): string =>
   command.label?.(ctx) ?? command.title
+
+/**
+ * The commands ⌘K lists for `query`: those that apply, the best match first. Before you type, the
+ * ones in `recent` (picked in ⌘K, newest first) come first; once you type, they win ties.
+ */
+export function paletteCommands(
+  ctx: CommandContext,
+  recent: string[],
+  query: string,
+): { id: PaletteCommandId; label: string }[] {
+  const rank = (id: string): number => (recent.includes(id) ? recent.indexOf(id) : recent.length)
+  const applying = PALETTE_COMMANDS.filter((c) => commandApplies(c, ctx))
+    .map((c) => ({ id: c.id, label: commandLabel(c, ctx) }))
+    .sort((a, b) => rank(a.id) - rank(b.id))
+  return fuzzySort(applying, query, (c) => c.label)
+}
 
 /** Each command's default shortcut of one kind, by ID. */
 export const defaultShortcuts = (kind: 'shortcut' | 'globalShortcut'): Record<string, string> =>

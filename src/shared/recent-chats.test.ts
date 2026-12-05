@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chatsByUse, stepThrough, touchRecent } from './recent-chats'
+import { chatsByUse, finishChatCycle, stepChatCycle, stepThrough, touchRecent, type ChatCycle } from './recent-chats'
 import type { Chat } from './types'
 
 const chat = (id: string, archived = false): Chat => ({ id, archivedAt: archived ? 1 : null }) as Chat
@@ -44,5 +44,33 @@ describe('stepThrough', () => {
   it('has nowhere to go with only the open chat, or none', () => {
     expect(stepThrough(['a'], 'a', 1)).toBeNull()
     expect(stepThrough([], null, 1)).toBeNull()
+  })
+})
+
+describe('a ⌃Tab cycle', () => {
+  const chats = [chat('a'), chat('b'), chat('c')]
+  /** Presses ⌃Tab (1) or ⌃⇧Tab (-1) while holding ⌃, then lets go. Returns the chat it stopped on and the new recent list. */
+  const hold = (recent: string[], from: string, steps: (1 | -1)[]): [string, string[]] => {
+    let cycle: ChatCycle | null = null
+    let current = from
+    for (const step of steps) {
+      const next: { cycle: ChatCycle; chatId: string } = stepChatCycle(cycle, chats, recent, current, step)!
+      cycle = next.cycle
+      current = next.chatId
+    }
+    return [current, finishChatCycle(cycle!, current)]
+  }
+
+  it('flips to the chat you had open before', () => {
+    expect(hold(['a', 'b', 'c'], 'a', [1])).toEqual(['b', ['b', 'a', 'c']])
+  })
+
+  it('goes further back while you hold ⌃, and only counts the chat you stop on', () => {
+    expect(hold(['a', 'b', 'c'], 'a', [1, 1])).toEqual(['c', ['c', 'a', 'b']])
+    expect(hold(['a', 'b', 'c'], 'a', [1, 1, -1])).toEqual(['b', ['b', 'a', 'c']])
+  })
+
+  it('has nowhere to go with one chat', () => {
+    expect(stepChatCycle(null, [chat('a')], ['a'], 'a', 1)).toBeNull()
   })
 })

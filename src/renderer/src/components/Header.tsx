@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
+import { runCommand, useShortcutHint } from '@/lib/commands'
 import { isBusy } from '@shared/chat-status'
 import { hasAnyProvider, useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -101,10 +102,10 @@ export function Header() {
   const pinned = useStore((s) => s.pinned)
   const view = useStore((s) => s.view)
   const providers = useStore((s) => s.providers)
-  const openChat = useStore((s) => s.openChat)
-  const archive = useStore((s) => s.archive)
   const chat = useCurrentChat()
   const showChatControls = view === 'chat' && hasAnyProvider(providers)
+  const newChatHint = useShortcutHint('new-chat')
+  const expandHint = useShortcutHint('toggle-expanded')
 
   return (
     <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
@@ -115,27 +116,30 @@ export function Header() {
       {showChatControls &&
         chat &&
         (chat.archivedAt ? (
-          <IconButton label="Unarchive" onClick={() => void api.chats.unarchive(chat.id)}>
+          <IconButton label="Unarchive" onClick={() => runCommand('unarchive-chat')}>
             <ArchiveRestoreIcon className="size-4" />
           </IconButton>
         ) : (
-          <IconButton label="Archive: move out of the chat list" onClick={() => archive(chat)}>
+          <IconButton label="Archive: move out of the chat list" onClick={() => runCommand('archive-chat')}>
             <ArchiveIcon className="size-4" />
           </IconButton>
         ))}
       {showChatControls && (
-        <IconButton label="New chat (⌘N)" onClick={() => void openChat(null)}>
+        <IconButton label={`New chat${newChatHint}`} onClick={() => runCommand('new-chat')}>
           <SquarePenIcon className="size-4" />
         </IconButton>
       )}
       <IconButton
         label={pinned ? 'Unpin: hide when you click away' : 'Pin: stay open when you click away'}
         active={pinned}
-        onClick={() => api.window.togglePinned()}
+        onClick={() => runCommand('toggle-pinned')}
       >
         <PinIcon className={cn('size-4', pinned && 'fill-current')} />
       </IconButton>
-      <IconButton label={expanded ? 'Collapse (⌘⇧E)' : 'Expand (⌘⇧E)'} onClick={() => api.window.toggleExpanded()}>
+      <IconButton
+        label={`${expanded ? 'Collapse' : 'Expand'}${expandHint}`}
+        onClick={() => runCommand('toggle-expanded')}
+      >
         {expanded ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
       </IconButton>
     </header>

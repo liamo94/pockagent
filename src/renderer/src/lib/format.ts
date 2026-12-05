@@ -1,8 +1,8 @@
-import { sameModel } from '@shared/model-ref'
-import type { ModelInfo, ModelLimits, ModelRef, ProviderInfo } from '@shared/types'
+import { modelName, sameModel } from '@shared/model-ref'
+import type { ModelLimits, ProviderInfo } from '@shared/types'
 
 export { groupByDate, timeAgo } from '@shared/format'
-export { sameModel }
+export { modelName, sameModel }
 
 const SYMBOLS: Record<string, string> = {
   Control: '⌃',
@@ -27,11 +27,6 @@ export function formatShortcut(accelerator: string): string {
     .split('+')
     .map((part) => SYMBOLS[part] ?? part)
     .join('')
-}
-
-export function modelName(models: ModelInfo[], ref: ModelRef | null | undefined): string {
-  if (!ref) return 'No model'
-  return models.find((m) => sameModel(m, ref))?.name ?? ref.modelId
 }
 
 /** How a provider is paid for, in a few words. */

@@ -73,9 +73,6 @@ export interface PockagentApi {
   window: {
     /** The UI is listening for events. Main holds events until then, so none sent at launch are lost. */
     ready(): void
-    hide(): void
-    toggleExpanded(): void
-    togglePinned(): void
     /** Puts the text on the clipboard, hides the window and pastes into the previous app. */
     pasteBack(text: string): Promise<void>
   }
@@ -124,7 +121,7 @@ export const API_METHODS = {
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
   clipboard: { take: true, write: true, dismiss: true },
-  window: { ready: true, hide: true, toggleExpanded: true, togglePinned: true, pasteBack: true },
+  window: { ready: true, pasteBack: true },
   commands: { run: true, recent: true, addRecent: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 

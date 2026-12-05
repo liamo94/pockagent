@@ -1,10 +1,23 @@
 import { useState } from 'react'
-import { toAccelerator } from '@shared/shortcuts'
+import { toAccelerator, typesText } from '@shared/shortcuts'
 import { formatShortcut } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/** Click, then press the new shortcut. Esc cancels; Backspace clears. */
-export function ShortcutRecorder({ value, onChange }: { value: string; onChange: (accelerator: string) => void }) {
+/**
+ * Click, then press the new shortcut. Esc cancels; Backspace clears. `to` shows a range, like ⌘1–⌘9.
+ * `inWindow` is for a shortcut inside the window, which can't be keys that type, like ⇧A.
+ */
+export function ShortcutRecorder({
+  value,
+  to,
+  inWindow = false,
+  onChange,
+}: {
+  value: string
+  to?: string
+  inWindow?: boolean
+  onChange: (accelerator: string) => void
+}) {
   const [recording, setRecording] = useState(false)
 
   return (
@@ -22,7 +35,7 @@ export function ShortcutRecorder({ value, onChange }: { value: string; onChange:
           return setRecording(false)
         }
         const accelerator = toAccelerator(e)
-        if (accelerator) {
+        if (accelerator && !(inWindow && typesText(accelerator))) {
           onChange(accelerator)
           setRecording(false)
         }
@@ -32,7 +45,7 @@ export function ShortcutRecorder({ value, onChange }: { value: string; onChange:
         recording && 'border-teal text-teal',
       )}
     >
-      {recording ? 'Press keys…' : value ? formatShortcut(value) : 'None'}
+      {recording ? 'Press keys…' : value ? `${formatShortcut(value)}${to ? `–${formatShortcut(to)}` : ''}` : 'None'}
     </button>
   )
 }

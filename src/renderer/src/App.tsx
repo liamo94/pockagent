@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useShortcuts } from '@/hooks/useShortcuts'
+import { formatShortcut } from '@/lib/format'
 import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
 import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
@@ -26,10 +27,13 @@ function useDarkMode(): boolean {
 }
 
 function EmptyChat() {
+  const paletteKeys = useStore((s) => s.settings?.windowShortcuts['open-palette'])
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground">
       <p className="font-medium text-foreground">What can I help with?</p>
-      <p className="text-xs">Paste or drop images and text files. ⌘K finds old chats.</p>
+      <p className="text-xs">
+        Paste or drop images and text files.{paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
+      </p>
     </div>
   )
 }

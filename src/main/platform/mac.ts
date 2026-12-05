@@ -18,6 +18,9 @@ export const mac: Platform = {
   paste: async () => {
     await run('osascript', ['-e', 'tell application "System Events" to keystroke "v" using command down'])
   },
+  openWith: async (path, bundleId) => {
+    await run('open', ['-b', bundleId, path])
+  },
   selectedText: notYet,
   captureScreen: notYet,
   frontmostApp: notYet,

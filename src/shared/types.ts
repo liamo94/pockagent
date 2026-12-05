@@ -246,7 +246,7 @@ export type AppEvent =
   | { type: 'settings-changed'; settings: Settings }
   | { type: 'providers-changed' }
   | { type: 'window-shown'; clipboard: ClipboardOffer | null }
-  | { type: 'open-chat'; chatId: string | null }
+  | { type: 'open-chat'; chatId: string }
   /** Run a command in the UI (shared/commands.ts), e.g. one started by a global shortcut. */
   | { type: 'run-command'; id: WindowCommandId }
   | { type: 'window-mode'; expanded: boolean; pinned: boolean }

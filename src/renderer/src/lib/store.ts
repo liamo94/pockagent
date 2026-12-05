@@ -14,10 +14,12 @@ import type {
   Settings,
 } from '@shared/types'
 import { isBusy } from '@shared/chat-status'
+import { currentChat, currentMessages, currentModel, currentProvider } from '@shared/command-context'
 import { pickModelForProvider } from '@shared/default-model'
+import { stepSelection } from '@shared/message-actions'
 import { applyDelta } from '@shared/message-parts'
-import { chatsByUse, stepThrough, touchRecent } from '@shared/recent-chats'
-import { api } from './api'
+import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
+import { api, reportErrors } from './api'
 
 export type View = 'chat' | 'settings'
 
@@ -54,11 +56,8 @@ interface State {
   drafts: Record<string, Draft>
   /** Chats you opened this session, latest first, for ⌃Tab. */
   recentChatIds: string[]
-  /**
-   * A ⌃Tab in progress: the order it goes through, and `recentChatIds` from before it started.
-   * Only the chat you stop on counts as opened, so the order holds still until you let go.
-   */
-  chatCycle: { order: string[]; recent: string[] } | null
+  /** A ⌃Tab in progress (shared/recent-chats.ts). */
+  chatCycle: ChatCycle | null
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
   /** How full the open chat is, from main. Check `chatId`: it can still be the last chat's. */
@@ -83,7 +82,7 @@ interface State {
   selectedMessageId: string | null
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
   editLastRequested: boolean
-  /** Settings shows the add-key form. */
+  /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
 }
 
@@ -96,6 +95,11 @@ interface Actions {
   /** Ends a ⌃Tab once you let go of its modifier keys. */
   endChatCycle(): void
   setView(view: View): void
+  /** Opens Settings, with the add-key form showing if `addingKey`. Closes ⌘K. */
+  openSettings(addingKey?: boolean): void
+  setAddingKey(adding: boolean): void
+  /** Shows or hides the expanded window's sidebar. */
+  toggleSidebar(): void
   /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
   openPalette(page?: PalettePage | null): void
   closePalette(): void
@@ -107,6 +111,8 @@ interface Actions {
   updateDraft(chatId: string | null, change: (draft: Draft) => Draft): void
   /** Moves a chat out of the list, with Undo. Archiving the open chat starts a new one. */
   archive(chat: Chat): void
+  /** Brings an archived chat back to the list, with Undo. */
+  unarchive(chat: Chat): void
   /** Deletes a chat, with Undo. Deleting the open chat starts a new one. */
   deleteChat(chat: Chat): void
   /** Brings back a deleted chat, opening it if `open`. */
@@ -287,30 +293,21 @@ export const useStore = create<StoreState>()((set, get) => {
 
     cycleChats(step) {
       const s = get()
-      const cycle = s.chatCycle ?? { order: chatsByUse(s.chats, s.recentChatIds), recent: s.recentChatIds }
-      const next = stepThrough(cycle.order, s.currentChatId, step)
+      const next = stepChatCycle(s.chatCycle, s.chats, s.recentChatIds, s.currentChatId, step)
       if (!next) return
-      set({ chatCycle: cycle })
-      void get().openChat(next)
+      set({ chatCycle: next.cycle })
+      void get().openChat(next.chatId)
     },
 
     endChatCycle() {
       const { chatCycle, currentChatId } = get()
-      if (!chatCycle) return
-      const recent = currentChatId ? touchRecent(chatCycle.recent, currentChatId) : chatCycle.recent
-      set({ chatCycle: null, recentChatIds: recent })
+      if (chatCycle) set({ chatCycle: null, recentChatIds: finishChatCycle(chatCycle, currentChatId) })
     },
 
     selectMessage(step) {
       const s = get()
-      const ids = selectCurrentMessages(s)
-        .filter((m) => m.role !== 'summary')
-        .map((m) => m.id)
-      // A selected message can be gone, e.g. a regenerated reply.
-      const found = s.selectedMessageId ? ids.indexOf(s.selectedMessageId) : -1
-      const at = found === -1 ? ids.length : found
-      const next = Math.max(0, at + step)
-      if (next < ids.length) set({ selectedMessageId: ids[next] })
+      const next = stepSelection(currentMessages(s), s.selectedMessageId, step)
+      if (next) set({ selectedMessageId: next })
       else get().clearSelectedMessage(true)
     },
 
@@ -331,6 +328,10 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     setView: (view) => set({ view }),
+    // Settings opens without the add-key form; only "Add API key…" opens it straight away.
+    openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
+    setAddingKey: (addingKey) => set({ addingKey }),
+    toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
     openPalette: (page = null) => set({ palette: { page } }),
     closePalette: () => set({ palette: null }),
     togglePalette: () => set((s) => ({ palette: s.palette ? null : { page: null } })),
@@ -377,21 +378,28 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     archive(chat) {
-      void api.chats.archive(chat.id)
+      reportErrors(api.chats.archive(chat.id))
       if (chat.id === get().currentChatId) void get().openChat(null)
-      toast(`Archived “${chat.title}”`, {
-        action: { label: 'Undo', onClick: () => void api.chats.unarchive(chat.id) },
+      toast(`Archived “${chat.title}”.`, {
+        action: { label: 'Undo', onClick: () => reportErrors(api.chats.unarchive(chat.id)) },
+      })
+    },
+
+    unarchive(chat) {
+      reportErrors(api.chats.unarchive(chat.id))
+      toast(`Unarchived “${chat.title}”.`, {
+        action: { label: 'Undo', onClick: () => reportErrors(api.chats.archive(chat.id)) },
       })
     },
 
     deleteChat(chat) {
-      void api.chats.delete(chat.id)
+      reportErrors(api.chats.delete(chat.id))
       set({ deletedChat: chat })
       const wasOpen = chat.id === get().currentChatId
       if (wasOpen) void get().openChat(null)
-      toast(`Deleted “${chat.title}”`, {
+      toast(`Deleted “${chat.title}”.`, {
         // Undo puts you back where you were.
-        action: { label: 'Undo', onClick: () => void get().restoreChat(chat, wasOpen) },
+        action: { label: 'Undo', onClick: () => reportErrors(get().restoreChat(chat, wasOpen)) },
       })
     },
 
@@ -411,24 +419,11 @@ export const useChatStatus = (chatId: string | null | undefined): ChatStatus | n
 export const useBusy = (chatId: string | null | undefined): boolean =>
   useStore((s) => isBusy(chatId ? s.statuses[chatId] : null))
 
-/** The chat on screen, or null for a new one. */
-export const selectCurrentChat = (s: State): Chat | null => s.chats.find((c) => c.id === s.currentChatId) ?? null
-export const useCurrentChat = (): Chat | null => useStore(selectCurrentChat)
-
-/** The model the header shows: the chat's, the one picked for a new chat, or the default. */
-export const selectCurrentModel = (s: State): ModelRef | null =>
-  selectCurrentChat(s)?.model ?? s.draftModel ?? s.defaultModel
-export const useCurrentModel = (): ModelRef | null => useStore(selectCurrentModel)
-
-/** The provider of the model the header shows. */
-export const selectCurrentProvider = (s: State): ProviderInfo | null =>
-  s.providers.find((p) => p.id === selectCurrentModel(s)?.providerId) ?? null
-export const useCurrentProvider = (): ProviderInfo | null => useStore(selectCurrentProvider)
-
-const EMPTY: Message[] = []
-export const selectCurrentMessages = (s: State): Message[] =>
-  s.currentChatId ? (s.messages[s.currentChatId] ?? EMPTY) : EMPTY
-export const useCurrentMessages = (): Message[] => useStore(selectCurrentMessages)
+// The selectors themselves are in shared/command-context.ts, so the command context uses the same ones.
+export const useCurrentChat = (): Chat | null => useStore(currentChat)
+export const useCurrentModel = (): ModelRef | null => useStore(currentModel)
+export const useCurrentProvider = (): ProviderInfo | null => useStore(currentProvider)
+export const useCurrentMessages = (): Message[] => useStore(currentMessages)
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 

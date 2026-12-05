@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMMANDS, commandApplies, commandLabel, findCommand, type CommandContext } from './commands'
+import { COMMANDS, commandApplies, findCommand, paletteCommands, type CommandContext } from './commands'
 import type { Chat, Message } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
@@ -26,8 +26,7 @@ const base: CommandContext = {
   editor: 'default',
 }
 
-const shown = (ctx: CommandContext): string[] =>
-  COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx)).map((c) => commandLabel(c, ctx))
+const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, [], '').map((c) => c.label)
 
 describe('COMMANDS', () => {
   it('have unique IDs', () => {
@@ -41,7 +40,7 @@ describe('COMMANDS', () => {
       'Expand window',
       'Pin window',
       'Hide window',
-      'Settings',
+      'Settings…',
       'Keyboard shortcuts…',
       'Appearance: System',
       'Open data folder',
@@ -68,7 +67,7 @@ describe('COMMANDS', () => {
       'Hide sidebar',
       'Pin window',
       'Hide window',
-      'Settings',
+      'Settings…',
       'Keyboard shortcuts…',
       'Appearance: System',
       'Open data folder',
@@ -80,7 +79,7 @@ describe('COMMANDS', () => {
       'Open chat in editor',
       'Regenerate reply',
       'Edit last message',
-      'Find in chat',
+      'Find in chat…',
       'Rename chat…',
       'Archive chat',
       'Delete chat',
@@ -104,6 +103,9 @@ describe('COMMANDS', () => {
     // Nothing to rerun or edit while it's busy.
     expect(titles).not.toContain('Regenerate reply')
     expect(titles).not.toContain('Edit last message')
+    // Or half of it would be pasted.
+    expect(shown({ ...ctx, lastReply: 'Half a' })).not.toContain('Paste last reply into previous app')
+    expect(shown({ ...ctx, lastReply: 'Half a' })).toContain('Copy last reply')
   })
 
   it('offer Continue for a cut-off reply, Retry for a failed one, and code when there is some', () => {
@@ -134,5 +136,35 @@ describe('COMMANDS', () => {
 
   it('name the editor a chat opens in', () => {
     expect(shown({ ...base, chat, messages: [message('user')], editor: 'zed' })).toContain('Open chat in Zed')
+  })
+
+  it('apply the commands ⌘K leaves out only when they can act', () => {
+    const applies = (id: string, ctx: CommandContext): boolean => commandApplies(findCommand(id)!, ctx)
+    const withMessages = { ...base, chat, messages: [message('user')] }
+    expect(applies('select-previous-message', base)).toBe(false)
+    expect(applies('select-previous-message', withMessages)).toBe(true)
+    expect(applies('select-next-message', withMessages)).toBe(false)
+    expect(applies('select-next-message', { ...withMessages, messageSelected: true })).toBe(true)
+    expect(applies('toggle-sidebar', base)).toBe(false)
+    expect(applies('paste-last-reply', withMessages)).toBe(false)
+    expect(applies('copy-last-reply', { ...withMessages, lastReply: 'hi' })).toBe(true)
+  })
+})
+
+describe('paletteCommands', () => {
+  const labels = (recent: string[], query: string): string[] => paletteCommands(base, recent, query).map((c) => c.label)
+
+  it('lists what you picked recently first before you type', () => {
+    expect(labels(['copy-diagnostics', 'open-settings'], '').slice(0, 3)).toEqual([
+      'Copy diagnostics',
+      'Settings…',
+      'New chat',
+    ])
+  })
+
+  it('puts the best match first once you type, with recent first among equals', () => {
+    expect(labels([], 'open')[0]).toBe('Open chat…')
+    expect(labels(['open-data-folder'], 'open')[0]).toBe('Open data folder')
+    expect(labels(['open-data-folder'], 'chat open')).toEqual(['Open chat…'])
   })
 })

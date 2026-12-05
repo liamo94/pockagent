@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from './commands'
 import { DEFAULT_SETTINGS, parseSettings } from './settings'
-import { editsText, shortcutClash, shortcutRows, toAccelerator } from './shortcuts'
+import {
+  chatNumberPrefix,
+  chatNumberShortcuts,
+  commandForKeys,
+  editsText,
+  shortcutClash,
+  shortcutRows,
+  toAccelerator,
+  typesText,
+} from './shortcuts'
 
 const press = (code: string, mods: Partial<Record<'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey', boolean>> = {}) => ({
   code,
@@ -23,6 +32,50 @@ describe('toAccelerator', () => {
     expect(toAccelerator(press('KeyK'))).toBeNull()
     expect(toAccelerator(press('F5'))).toBe('F5')
     expect(toAccelerator(press('ShiftLeft', { shiftKey: true }))).toBeNull()
+    // F the letter isn't a function key.
+    expect(toAccelerator(press('KeyF'))).toBeNull()
+  })
+
+  it('takes ⇧ or ⌥ alone with a key that types, which a global shortcut can use', () => {
+    expect(toAccelerator(press('Space', { altKey: true }))).toBe('Alt+Space')
+    expect(toAccelerator(press('KeyK', { altKey: true, shiftKey: true }))).toBe('Alt+Shift+K')
+  })
+})
+
+describe('typesText', () => {
+  it('is true for keys that type with only ⇧ or ⌥, so they stay keys for typing in the window', () => {
+    expect(typesText('Shift+A')).toBe(true)
+    expect(typesText('Alt+E')).toBe(true)
+    expect(typesText('Shift+Enter')).toBe(true)
+    expect(typesText('Alt+Space')).toBe(true)
+    expect(typesText('Shift+Command+A')).toBe(false)
+    expect(typesText('Control+Tab')).toBe(false)
+    expect(typesText('Alt+Up')).toBe(false)
+    expect(typesText('Shift+F5')).toBe(false)
+  })
+})
+
+describe('commandForKeys', () => {
+  const shortcuts = DEFAULT_SETTINGS.windowShortcuts
+  const plain = { overlayOpen: false, repeat: false }
+
+  it('finds the command with those keys', () => {
+    expect(commandForKeys('Command+Backspace', shortcuts, plain)).toBe('delete-chat')
+    expect(commandForKeys('Shift+Command+Y', shortcuts, plain)).toBeNull()
+  })
+
+  it('leaves keys to ⌘K or a menu while one is open, apart from ⌘K and ⌘/', () => {
+    const overlay = { ...plain, overlayOpen: true }
+    expect(commandForKeys('Command+Backspace', shortcuts, overlay)).toBeNull()
+    expect(commandForKeys('Command+K', shortcuts, overlay)).toBe('open-palette')
+    expect(commandForKeys('Command+/', shortcuts, overlay)).toBe('show-shortcuts')
+  })
+
+  it('only repeats a held key for commands that move through a list', () => {
+    const held = { ...plain, repeat: true }
+    expect(commandForKeys('Shift+Command+C', shortcuts, held)).toBeNull()
+    expect(commandForKeys('Control+Tab', shortcuts, held)).toBe('cycle-chats')
+    expect(commandForKeys('Alt+Up', shortcuts, held)).toBe('select-previous-message')
   })
 })
 
@@ -39,6 +92,7 @@ describe('editsText', () => {
 describe('shortcutClash', () => {
   it('refuses keys the app menu uses', () => {
     expect(shortcutClash('Command+C', 'new-chat', DEFAULT_SETTINGS)).toBe('Copy')
+    expect(shortcutClash('Shift+Command+R', 'new-chat', DEFAULT_SETTINGS)).toBe('Reload')
   })
 
   it('checks global and in-window shortcuts against each other', () => {
@@ -77,6 +131,34 @@ describe('default shortcuts', () => {
     expect(settings.windowShortcuts['new-chat']).toBe('')
     expect(settings.windowShortcuts['open-palette']).toBe('Command+K')
   })
+
+  it("give way to keys you'd already given another command", () => {
+    // Saved before Regenerate had ⌘R as its default.
+    const settings = parseSettings({ windowShortcuts: { 'export-chat': 'Command+R' } })
+    expect(settings.windowShortcuts['export-chat']).toBe('Command+R')
+    expect(settings.windowShortcuts['regenerate-reply']).toBe('')
+    // Unless you set the default's own command too, or the keys belong to a command that's gone.
+    expect(
+      parseSettings({ windowShortcuts: { 'removed-command': 'Command+R' } }).windowShortcuts['regenerate-reply'],
+    ).toBe('Command+R')
+  })
+
+  it("drop in-window shortcuts that type, and ones for commands that can't have one there", () => {
+    const settings = parseSettings({
+      windowShortcuts: { 'export-chat': 'Alt+E', 'toggle-window': 'Command+J' },
+      shortcuts: { 'toggle-window': 'Alt+Space' },
+    })
+    expect(settings.windowShortcuts['export-chat']).toBe('')
+    expect(settings.windowShortcuts['toggle-window']).toBeUndefined()
+    // A global shortcut can type: it takes the keys everywhere.
+    expect(settings.shortcuts['toggle-window']).toBe('Alt+Space')
+  })
+
+  it('give way to keys you gave a command of the other kind, but not the same command', () => {
+    // A global shortcut works in the window too, so a new in-window default can't take it back.
+    expect(parseSettings({ shortcuts: { 'toggle-window': 'Command+R' } }).windowShortcuts['regenerate-reply']).toBe('')
+    expect(parseSettings({ shortcuts: { 'new-chat': 'Command+N' } }).windowShortcuts['new-chat']).toBe('Command+N')
+  })
 })
 
 describe('shortcutRows', () => {
@@ -105,5 +187,24 @@ describe('shortcutRows', () => {
       'Command+9',
     ])
     expect(windowRows({ ...DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat-9': '' })).toHaveLength(rows.length - 1)
+  })
+})
+
+describe('the nine "Go to chat" shortcuts', () => {
+  it('share keys while they follow on from each other', () => {
+    expect(chatNumberPrefix(DEFAULT_SETTINGS.windowShortcuts)).toBe('Command+')
+    expect(chatNumberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat-3': 'Alt+Command+3' })).toBeNull()
+    expect(chatNumberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, ...chatNumberShortcuts('') })).toBe('')
+    // ⌘F1 to ⌘F9 follow on too, but Settings couldn't set them from one row, so they're nine.
+    const fKeys = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`go-to-chat-${n}`, `Command+F${n}`]))
+    expect(chatNumberPrefix(fKeys)).toBeNull()
+  })
+
+  it('are all set from the keys pressed for chat 1', () => {
+    const all = chatNumberShortcuts('Control+1')!
+    expect(all['go-to-chat-1']).toBe('Control+1')
+    expect(all['go-to-chat-9']).toBe('Control+9')
+    expect(Object.values(chatNumberShortcuts('')!)).toEqual(Array(9).fill(''))
+    expect(chatNumberShortcuts('Control+K')).toBeNull()
   })
 })

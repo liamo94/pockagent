@@ -3,7 +3,7 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
-import { shortcutClash } from '@shared/shortcuts'
+import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -91,7 +91,7 @@ export function SettingsView() {
   const defaultModel = useStore((s) => s.defaultModel)
   const setView = useStore((s) => s.setView)
   const adding = useStore((s) => s.addingKey)
-  const setAdding = (addingKey: boolean): void => useStore.setState({ addingKey })
+  const setAdding = useStore((s) => s.setAddingKey)
   if (!settings) return null
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
@@ -99,6 +99,18 @@ export function SettingsView() {
     const taken = shortcutClash(keys, commandId, settings)
     if (taken) toast.error(`${formatShortcut(keys)} is already the shortcut for ${taken}.`)
     else update({ [kind]: { ...settings[kind], [commandId]: keys } })
+  }
+  // ⌘1 to ⌘9 are one row: the keys you press for the first set all nine.
+  const chatPrefix = chatNumberPrefix(settings.windowShortcuts)
+  const setChatNumbers = (keys: string): void => {
+    const all = chatNumberShortcuts(keys)
+    if (!all) return void toast.error('Press the keys for chat 1, like ⌘1. The other eight follow on.')
+    const windowShortcuts = { ...settings.windowShortcuts, ...all }
+    for (const [id, chatKeys] of Object.entries(all)) {
+      const taken = shortcutClash(chatKeys, id, { ...settings, windowShortcuts })
+      if (taken) return void toast.error(`${formatShortcut(chatKeys)} is already the shortcut for ${taken}.`)
+    }
+    update({ windowShortcuts })
   }
   const withKeys = providers.filter((p) => p.connected)
   const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !p.connected)
@@ -193,14 +205,31 @@ export function SettingsView() {
         </Section>
 
         <Section title="Shortcuts in pockagent">
-          {COMMANDS.map((command) => (
-            <Row key={command.id} label={command.title}>
-              <ShortcutRecorder
-                value={settings.windowShortcuts[command.id] ?? ''}
-                onChange={(keys) => setShortcut('windowShortcuts', command.id, keys)}
-              />
-            </Row>
-          ))}
+          {COMMANDS.filter((command) => !('inWindow' in command)).map((command) =>
+            command.id === 'go-to-chat-1' && chatPrefix !== null ? (
+              <Row key={command.id} label="Go to chat 1–9">
+                <ShortcutRecorder
+                  value={chatPrefix && `${chatPrefix}1`}
+                  to={chatPrefix && `${chatPrefix}9`}
+                  inWindow
+                  onChange={setChatNumbers}
+                />
+              </Row>
+            ) : command.id.startsWith('go-to-chat-') && chatPrefix !== null ? null : (
+              <Row key={command.id} label={command.title}>
+                <ShortcutRecorder
+                  value={settings.windowShortcuts[command.id] ?? ''}
+                  inWindow
+                  onChange={(keys) =>
+                    // While the nine don't follow on, keys for chat 1 that end in 1 (⌃1) join them up again.
+                    command.id === 'go-to-chat-1' && keys.endsWith('+1')
+                      ? setChatNumbers(keys)
+                      : setShortcut('windowShortcuts', command.id, keys)
+                  }
+                />
+              </Row>
+            ),
+          )}
         </Section>
 
         <Section title="Appearance">

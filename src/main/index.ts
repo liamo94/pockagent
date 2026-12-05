@@ -70,7 +70,7 @@ async function start(): Promise<void> {
           appVersion: app.getVersion(),
           packaged: app.isPackaged,
           versions: process.versions,
-          os: `macOS ${process.getSystemVersion()}`,
+          os: `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.getSystemVersion()}`,
           arch: process.arch,
           dataDir,
           homeDir: app.getPath('home'),
@@ -104,9 +104,11 @@ async function start(): Promise<void> {
   const tray = new TrayIcon({
     toggleWindow: (bounds) => chatWindow.toggle({ type: 'tray', bounds }),
     openChat: (chatId) => openChat(chatId),
-    openSettings: () => void commands.run('open-settings'),
+    runCommand: (id) =>
+      void commands.run(id).catch((error: Error) => emit({ type: 'toast', kind: 'error', message: error.message })),
     recentChats: () => store.listChats(),
     newChatShortcut: () => settings.settings.shortcuts['new-chat'] ?? '',
+    settingsShortcut: () => settings.settings.windowShortcuts['open-settings'] ?? '',
   })
 
   const chats = new ChatService({
@@ -132,7 +134,7 @@ async function start(): Promise<void> {
       .then((offer) => emit({ type: 'window-shown', clipboard: offer }))
   })
 
-  function openChat(chatId: string | null): void {
+  function openChat(chatId: string): void {
     chatWindow.show()
     emit({ type: 'open-chat', chatId })
   }
@@ -176,7 +178,6 @@ async function start(): Promise<void> {
     chatWindow,
     emit,
     applySettings,
-    openChat,
   }
   serveAttachments(store)
   serveApi(createApi(ctx), chatWindow.win.webContents)

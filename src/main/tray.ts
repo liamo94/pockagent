@@ -2,15 +2,19 @@ import { join } from 'node:path'
 import { app, Menu, nativeImage, nativeTheme, Tray, type MenuItemConstructorOptions, type NativeImage } from 'electron'
 import { isBusy, STATUS_LABELS, type ChatStatus } from '@shared/chat-status'
 import { timeAgo } from '@shared/format'
+import type { CommandId } from '@shared/commands'
 import type { Chat } from '@shared/types'
 
 interface Actions {
   /** Left click. */
   toggleWindow: (bounds: Electron.Rectangle) => void
-  openChat: (chatId: string | null) => void
-  openSettings: () => void
+  openChat: (chatId: string) => void
+  /** Runs a command (shared/commands.ts), like New chat or Settings. */
+  runCommand: (id: CommandId) => void
   recentChats: () => Promise<Chat[]>
   newChatShortcut: () => string
+  /** Settings' shortcut in the window, shown beside it in the menu. */
+  settingsShortcut: () => string
 }
 
 /** Packaged apps keep icons in Resources/; in development they're in the repo. */
@@ -113,9 +117,17 @@ export class TrayIcon {
             })),
     })
     items.push(
-      { label: 'New Chat', accelerator: this.actions.newChatShortcut(), click: () => this.actions.openChat(null) },
+      {
+        label: 'New Chat',
+        accelerator: this.actions.newChatShortcut(),
+        click: () => this.actions.runCommand('new-chat'),
+      },
       { type: 'separator' },
-      { label: 'Settings…', accelerator: 'Command+,', click: () => this.actions.openSettings() },
+      {
+        label: 'Settings…',
+        accelerator: this.actions.settingsShortcut(),
+        click: () => this.actions.runCommand('open-settings'),
+      },
       { type: 'separator' },
       { label: 'Quit pockagent', accelerator: 'Command+Q', click: () => app.quit() },
     )

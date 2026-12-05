@@ -114,7 +114,7 @@ export function FindBar() {
             // Or Esc would also hide the window.
             e.stopPropagation()
             closeFind()
-          } else if (e.key === 'Enter' || (e.code === 'KeyG' && e.metaKey)) {
+          } else if ((e.key === 'Enter' && !e.nativeEvent.isComposing) || (e.code === 'KeyG' && e.metaKey)) {
             e.preventDefault()
             step(e.shiftKey ? -1 : 1)
           }

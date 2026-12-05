@@ -13,6 +13,8 @@ export interface Platform {
   requestPastePermission(): void
   /** Presses paste in the frontmost app. */
   paste(): Promise<void>
+  /** Opens a file in the app with this ID (macOS: bundle ID), wherever it's installed. Rejects if it can't. */
+  openWith(path: string, appId: string): Promise<void>
 
   // Not built yet: placeholders for roadmap features, so callers can be written against them.
   /** The text selected in the app you came from (ROADMAP.md, Phase 4: act on selected text). */
@@ -36,6 +38,9 @@ const fallback: Platform = {
   canPaste: () => false,
   requestPastePermission: () => {},
   paste: async () => {},
+  openWith: async () => {
+    throw new Error('Opening a file in a chosen app only works on macOS so far.')
+  },
   selectedText: notYet,
   captureScreen: notYet,
   frontmostApp: notYet,
