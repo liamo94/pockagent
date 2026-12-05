@@ -96,9 +96,19 @@ your plan covers the cost.
 - **A chat's input adds up fast.** Every reply is sent the whole chat again, so a chat's tokens in
   are roughly the chat's length times the number of replies. That's why a long chat gets
   expensive, and what prompt caching makes cheaper.
+- **So `inputTokens` isn't the chat's size.** A reply's `inputTokens` adds up every model call it
+  made: each step of the agent loop, and both goes of a reply you continued. The last call's
+  count, which is how long the chat was, is saved separately as `contextTokens`. An estimate has
+  none.
+- **A continued reply is priced once.** Its usage is one total, so a Continue saves today's price
+  for all of it. A Continue that adds nothing keeps the price it had.
+- **A chat's total is what's on screen.** It adds up the replies and summaries in the chat, so a
+  reply you regenerated or edited away leaves it, though you paid for it. The usage dashboard
+  (roadmap 3.10) will keep every call.
 - **A reply that breaks off is estimated.** Providers count a reply's tokens when it finishes, in
   its last stream event. A reply you stopped, or whose connection dropped, never gets there, but
   the provider still charged for what it read and wrote. So `estimateUsage` guesses from what was
   sent and the text that arrived, and marks the usage `estimated`. It runs low when the model
-  thought in a way the provider hides. A reply that fails before any words gets no usage: a
-  refused request isn't charged.
+  thought in a way the provider hides. Only the model call that broke off is estimated: earlier
+  steps of the same run keep the provider's counts. A reply that fails before any words gets no
+  usage: a refused request isn't charged.

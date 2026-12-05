@@ -1,6 +1,14 @@
-import { useState } from 'react'
-import { describeCall, REQUEST_KINDS, requestTimings, streamRows, type SentPart } from '@shared/requests'
-import type { RecordedRequest } from '@shared/types'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ArrowLeftIcon } from 'lucide-react'
+import {
+  describeCall,
+  REQUEST_KINDS,
+  requestTimings,
+  sendsWholeChat,
+  streamRows,
+  type SentPart,
+} from '@shared/requests'
+import type { RecordedRequest, RequestSummary } from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
@@ -35,7 +43,7 @@ function Code({ children }: { children: string }) {
   )
 }
 
-function RequestRow({ request, selected }: { request: RecordedRequest; selected: boolean }) {
+function RequestRow({ request, selected }: { request: RequestSummary; selected: boolean }) {
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const chat = useStore((s) => s.chats.find((c) => c.id === request.label.chatId))
   const cost = usageLabel(request.usage ?? null)
@@ -100,7 +108,7 @@ function SentTab({ request }: { request: RecordedRequest }) {
       </section>
       <section className="flex flex-col gap-1.5">
         <h3 className="text-xs font-semibold text-muted-foreground uppercase">
-          Messages ({messages.length}) · every request sends the whole chat again
+          Messages ({messages.length}){sendsWholeChat(request.label) && ' · every reply sends the whole chat again'}
         </h3>
         {messages.map((message, i) => (
           <div key={i} className="flex flex-col gap-1 rounded-lg border px-3 py-2">
@@ -129,20 +137,20 @@ function SentTab({ request }: { request: RecordedRequest }) {
 }
 
 function WireTab({ request }: { request: RecordedRequest }) {
-  if (request.body === undefined) {
-    return (
-      <p className="text-muted-foreground">
-        This provider didn’t report the body it sent. Claude Code never does: it runs the model through its own CLI, so
-        there’s no request of ours on the wire.
-      </p>
-    )
-  }
+  const body = useMemo(() => (request.body === undefined ? null : json(request.body)), [request.body])
+  if (body === null) return <p className="text-muted-foreground">This provider didn’t report the body it sent.</p>
   return (
     <div className="flex flex-col gap-1.5">
+      {request.model.providerId === 'claude-code' && (
+        <p className="text-muted-foreground">
+          Claude Code runs the model through its own app, so this is what we hand it: a system prompt and one message,
+          with the earlier turns wrapped inside it. What Claude Code sends Anthropic isn’t ours to see.
+        </p>
+      )}
       <div className="flex justify-end">
-        <CopyButton text={json(request.body)} label="Copy body" />
+        <CopyButton text={body} label="Copy body" />
       </div>
-      <Code>{json(request.body)}</Code>
+      <Code>{body}</Code>
     </div>
   )
 }
@@ -202,7 +210,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
             {request.model.providerId} / {request.model.modelId} · {clock(request.startedAt)}
           </div>
         </div>
-        <CopyButton text={json(request)} label="Copy as JSON" />
+        <CopyButton text={() => json(request)} label="Copy as JSON" />
       </div>
       {facts.length > 0 && (
         <div className="flex flex-wrap gap-x-5 gap-y-1">
@@ -243,9 +251,31 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   )
 }
 
+function BackToChat() {
+  return (
+    <button
+      type="button"
+      onClick={() => useStore.getState().setView('chat')}
+      className="flex items-center gap-1 self-start px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeftIcon className="size-3.5" /> Back to chat
+    </button>
+  )
+}
+
+/** A page with nothing to list yet: the way back, and a message in the middle. */
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col p-2">
+      <BackToChat />
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">{children}</div>
+    </div>
+  )
+}
+
 function RecordingOff() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+    <Empty>
       <p className="max-w-sm text-muted-foreground">
         Record requests is off, so there’s nothing to show. Turn it on, then send a message to see exactly what goes to
         the model and what comes back. Requests stay in memory and are forgotten when you quit.
@@ -254,32 +284,44 @@ function RecordingOff() {
         <Switch checked={false} onCheckedChange={(recordRequests) => void api.settings.update({ recordRequests })} />
         Record requests
       </label>
-    </div>
+    </Empty>
   )
 }
 
 export function InspectorView() {
   const requests = useStore((s) => s.requests)
   const inspectedId = useStore((s) => s.inspectedRequestId)
+  const inspected = useStore((s) => s.inspectedRequest)
+  const unrecorded = useStore((s) => s.unrecordedReply)
   const recording = useRecording()
+  // Nothing recorded stays in the UI once the inspector closes.
+  useEffect(() => () => useStore.getState().forgetRequests(), [])
   if (!recording && requests.length === 0) return <RecordingOff />
   if (requests.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
-        Nothing recorded yet. Send a message, and its request shows up here.
-      </div>
+      <Empty>
+        <p className="text-muted-foreground">Nothing recorded yet. Send a message, and its request shows up here.</p>
+      </Empty>
     )
   }
-  const newestFirst = [...requests].reverse()
-  const inspected = requests.find((r) => r.id === inspectedId) ?? newestFirst[0]!
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex w-64 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-2">
-        {newestFirst.map((request) => (
-          <RequestRow key={request.id} request={request} selected={request.id === inspected.id} />
+        <BackToChat />
+        {[...requests].reverse().map((request) => (
+          <RequestRow key={request.id} request={request} selected={request.id === inspectedId} />
         ))}
       </div>
-      <RequestDetail key={inspected.id} request={inspected} />
+      {unrecorded ? (
+        <div className="flex flex-1 items-center justify-center p-6 text-center text-muted-foreground">
+          <p className="max-w-sm">
+            This reply wasn’t recorded: it came before Record requests was on or the app last started, or more than 50
+            requests ago. Pick another request on the left.
+          </p>
+        </div>
+      ) : (
+        inspected && <RequestDetail key={inspected.id} request={inspected} />
+      )}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeCall, requestTimings, streamRows } from './requests'
+import { describeCall, openingRequest, requestTimings, sendsWholeChat, streamRows } from './requests'
 import type { RecordedRequest } from './types'
 
 const request = (patch: Partial<RecordedRequest>): RecordedRequest => ({
@@ -92,5 +92,22 @@ describe('requests', () => {
     })
     expect(requestTimings(timed)).toEqual({ firstWords: 500, total: 2500, tokensPerSecond: 50 })
     expect(requestTimings(request({}))).toEqual({ firstWords: null, total: null, tokensPerSecond: null })
+  })
+
+  it('opens at the latest request behind a reply, or the newest, and says when a reply wasn’t recorded', () => {
+    const requests = [
+      request({ id: 'first-try', label: { kind: 'reply', chatId: 'c', messageId: 'm' } }),
+      request({ id: 'retry', label: { kind: 'reply', chatId: 'c', messageId: 'm' } }),
+      request({ id: 'title', label: { kind: 'title', chatId: 'c' } }),
+    ]
+    expect(openingRequest(requests, 'm')).toBe('retry')
+    expect(openingRequest(requests)).toBe('title')
+    expect(openingRequest(requests, 'not-recorded')).toBeNull()
+    expect(openingRequest([])).toBeNull()
+  })
+
+  it('knows which requests sent the whole chat', () => {
+    expect(sendsWholeChat({ kind: 'continue', chatId: 'c', messageId: 'm' })).toBe(true)
+    expect(sendsWholeChat({ kind: 'title', chatId: 'c' })).toBe(false)
   })
 })

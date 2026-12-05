@@ -208,11 +208,13 @@ export class ClaudeCodeModel implements LanguageModelV4 {
         await parts.return(undefined)
       },
     })
-    return { stream }
+    // What Claude Code is handed, for the inspector's Wire tab: the system prompt and one message,
+    // with the earlier turns wrapped inside it.
+    return { stream, request: { body: { system, content } } }
   }
 
   async doGenerate(options: LanguageModelV4CallOptions) {
-    const { stream } = await this.doStream(options)
+    const { stream, request } = await this.doStream(options)
     let reply = ''
     let usage: LanguageModelV4Usage | undefined
     let finishReason: LanguageModelV4FinishReason = { unified: 'other', raw: undefined }
@@ -222,6 +224,6 @@ export class ClaudeCodeModel implements LanguageModelV4 {
       else if (part.type === 'finish') ({ usage, finishReason } = part)
     }
     const content: LanguageModelV4Content[] = [{ type: 'text', text: reply }]
-    return { content, finishReason, usage: usage ?? usageOf({}), warnings: [] }
+    return { content, finishReason, usage: usage ?? usageOf({}), request, warnings: [] }
   }
 }

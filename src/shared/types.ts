@@ -12,7 +12,6 @@ export interface ModelRef {
   modelId: string
 }
 
-/** US dollars per million tokens. */
 /** USD per million tokens. */
 export interface ModelPrice {
   input: number
@@ -190,6 +189,12 @@ export interface TokenUsage {
    * Only ever shown as a note, never added to what you spent.
    */
   apiCost?: number
+  /**
+   * The input tokens of the last model call: how long the chat was, as the provider counted it.
+   * `inputTokens` adds up every call (each step of the agent loop, both goes of a continued
+   * reply), so it isn't the chat's size. Missing on an estimate.
+   */
+  contextTokens?: number
 }
 
 /** What a model call was for, and the chat and reply it belongs to. */
@@ -226,6 +231,9 @@ export interface RecordedRequest {
   usage?: TokenUsage
   error?: string
 }
+
+/** A recorded request without what was sent and what came back: enough for the inspector's list. */
+export type RequestSummary = Omit<RecordedRequest, 'call' | 'body' | 'events'>
 
 /**
  * Why the model stopped writing, in the AI SDK's words. 'stop' is a normal ending; 'length'

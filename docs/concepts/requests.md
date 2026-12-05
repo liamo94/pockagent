@@ -35,13 +35,21 @@ size. Turning it off, or quitting, forgets them.
 `shared/requests.ts`). Three things are worth looking at:
 
 - **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
-  reply. A Claude Code reply is one message with the history wrapped inside it (see
-  [harnesses](harnesses.md)).
+  reply.
 - **Wire.** The same request in the provider's own words. Compare it with Sent to see what the AI
-  SDK does for you: renaming fields, moving the system prompt, adding `max_tokens`.
-- **Stream.** The reply as parts with their times. The gap before the first part is the model
+  SDK does for you: renaming fields, moving the system prompt, adding `max_tokens`. For Claude
+  Code it's what we hand the CLI instead: a system prompt and one message, with the earlier turns
+  wrapped inside it in a `<history>` block (see [harnesses](harnesses.md)). Sent still shows them
+  as separate messages, because the wrapping happens inside the model, below the recorder.
+- **Stream.** The reply as parts with their times. The wait before the first words is the model
   reading the request: **time to first token**, which grows with the request's size. After that,
   parts arrive at the model's writing speed, shown as tokens a second.
+
+The inspector stays on the request you chose while others arrive, so the title written after a
+reply doesn't take its place. Its list only has each request's label, timings and usage
+(`inspector.list`); the one you're looking at is fetched in full (`inspector.get`), and again
+while it's still streaming. Everything else would be the whole chat, fifty times, four times a
+second.
 
 ⌘K → Copy last request copies the latest reply's request as JSON.
 

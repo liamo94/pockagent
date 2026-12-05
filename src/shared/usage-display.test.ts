@@ -56,18 +56,32 @@ describe('usage display', () => {
       { inputTokens: 1_000_000, outputTokens: 0, price: { input: 1, output: 5 }, estimated: true },
       { inputTokens: 500, outputTokens: 100, apiCost: 0.5 }, // on a plan
     ])
-    expect(total).toEqual({ inputTokens: 2_000_500, outputTokens: 100, cost: 4, apiCost: 0.5, estimated: true })
+    expect(total).toEqual({
+      inputTokens: 2_000_500,
+      outputTokens: 100,
+      cost: 4,
+      apiCost: 0.5,
+      unpriced: 1,
+      estimated: true,
+    })
     expect(totalLabel(total)).toBe('~$4.00')
     expect(describeTotal(total)).toBe(
       [
         'This chat so far',
         '2,000,500 tokens in, 100 out',
         '$4.00, partly estimated',
-        'Every reply sends the whole chat again, so tokens in add up fast.',
+        '1 reply isn’t in the cost: on your plan, or at a price nobody knows.',
         'Your plan covers it. About $0.50 at API prices.',
+        'Every reply sends the whole chat again, so tokens in add up fast.',
+        'Replies you regenerated or edited away aren’t counted, though they were charged.',
       ].join('\n'),
     )
-    expect(totalLabel(totalUsage([{ inputTokens: 900, outputTokens: 100 }]))).toBe('1K tokens')
+    // All on a plan: the tokens are the total, so there's no cost to leave anything out of.
+    const plan = totalUsage([{ inputTokens: 900, outputTokens: 100 }])
+    expect(totalLabel(plan)).toBe('1K tokens')
+    expect(describeTotal(plan)).not.toContain('in the cost')
+    // A reply stopped before a word has nothing to price.
+    expect(totalUsage([{ inputTokens: 0, outputTokens: 0 }]).unpriced).toBe(0)
     expect(totalLabel(totalUsage([]))).toBeNull()
   })
 })

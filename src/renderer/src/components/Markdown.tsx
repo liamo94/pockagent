@@ -16,7 +16,16 @@ function textOf(node: ReactNode): string {
 }
 
 /** `iconOnly` drops the label, for tight spots; the label becomes the tooltip. */
-export function CopyButton({ text, label = 'Copy', iconOnly }: { text: string; label?: string; iconOnly?: boolean }) {
+/** Copies `text`; a function is only called on click, for text that's costly to make. */
+export function CopyButton({
+  text,
+  label = 'Copy',
+  iconOnly,
+}: {
+  text: string | (() => string)
+  label?: string
+  iconOnly?: boolean
+}) {
   const [copied, setCopied] = useState(false)
   return (
     <Button
@@ -25,7 +34,7 @@ export function CopyButton({ text, label = 'Copy', iconOnly }: { text: string; l
       aria-label={iconOnly ? label : undefined}
       title={iconOnly ? label : undefined}
       onClick={() => {
-        void navigator.clipboard.writeText(text)
+        void navigator.clipboard.writeText(typeof text === 'function' ? text() : text)
         setCopied(true)
         setTimeout(() => setCopied(false), 1200)
       }}

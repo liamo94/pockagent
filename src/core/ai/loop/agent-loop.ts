@@ -35,6 +35,11 @@ export type AgentEvent =
   | { type: 'tool-state'; toolCallId: string; state: ToolState; output?: unknown; error?: string }
   /** A model call failed before saying anything; trying again after `delay` ms. */
   | { type: 'retrying'; attempt: number; delay: number; reason: string }
+  /**
+   * A model call finished, with what it used as the provider counted it. A run that stops or fails
+   * later keeps these, and only has to estimate the call that broke off.
+   */
+  | { type: 'step-usage'; usage: TokenUsage }
 
 /** How hard the model should think first. 'provider-default' leaves it to the provider. */
 export type ReasoningLevel = 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -69,7 +74,11 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
     // 1. One model call. Its reply streams in as parts.
     const reply = await callModel(run, messages, tools, onEvent)
     if (!reply) return { usage, steps: step, finishReason: null } // stopped
-    if (reply.usage) usage = sumUsage(usage, fromSdkUsage(reply.usage, reply.metadata))
+    if (reply.usage) {
+      const step = fromSdkUsage(reply.usage, reply.metadata)
+      usage = sumUsage(usage, step)
+      onEvent({ type: 'step-usage', usage: step })
+    }
 
     // The reply goes into the conversation exactly as the provider sent it (including any
     // signatures on its thinking, which some providers need back while tools are in play).

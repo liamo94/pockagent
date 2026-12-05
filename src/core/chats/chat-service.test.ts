@@ -3,7 +3,7 @@ import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { messageText, textParts } from '@shared/message-parts'
-import type { AppEvent, ChatStatus } from '@shared/types'
+import type { AppEvent, ChatStatus, ModelPrice } from '@shared/types'
 import { ChatRunner } from './chat-runner'
 import { PROMPTS } from '../ai/prompts'
 import { ChatService } from './chat-service'
@@ -12,9 +12,10 @@ import type { Compactor } from './compactor'
 import type { Titler } from './titler'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll } from '../ai/tools/approval'
-import { ToolRegistry } from '../ai/tools/tool'
+import { defineTool, ToolRegistry } from '../ai/tools/tool'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
+import { z } from 'zod'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
 const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
@@ -46,7 +47,10 @@ function streamOf(chunks: string[], options: { error?: unknown; hang?: boolean; 
   })
 }
 
-function setup(chat: MockLanguageModelV4, options: { visible?: boolean } = {}) {
+function setup(
+  chat: MockLanguageModelV4,
+  options: { visible?: boolean; tools?: ToolRegistry; price?: () => ModelPrice } = {},
+) {
   const store = new SqliteChatStore(':memory:')
   const events: AppEvent[] = []
   const unseen = vi.fn()
@@ -61,7 +65,7 @@ function setup(chat: MockLanguageModelV4, options: { visible?: boolean } = {}) {
   const providers = {
     languageModel: (ref: { modelId: string }) => (ref.modelId === 'claude-haiku' ? titler : chat),
     models: () => [
-      { ...model, name: 'Test', price, limits: { context: 1000, output: 200 } },
+      { ...model, name: 'Test', price: options.price?.() ?? price, limits: { context: 1000, output: 200 } },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
     billingUrl: () => 'https://example.com/billing',
@@ -76,6 +80,7 @@ function setup(chat: MockLanguageModelV4, options: { visible?: boolean } = {}) {
     isWindowVisible: () => options.visible ?? false,
     onUnseenReply: unseen,
     onStatusesChanged: () => {},
+    tools: options.tools,
   })
   return { store, service, events, unseen, titler }
 }
@@ -99,7 +104,12 @@ describe('ChatService', () => {
     expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete', finishReason: 'stop' })
     expect(messageText(await lastMessage(store, chat.id))).toBe('Hello!')
     // The provider's count, with the price at the time so its cost doesn't change later.
-    expect((await lastMessage(store, chat.id)).usage).toEqual({ inputTokens: 1, outputTokens: 1, price })
+    expect((await lastMessage(store, chat.id)).usage).toEqual({
+      inputTokens: 1,
+      outputTokens: 1,
+      contextTokens: 1,
+      price,
+    })
     expect(events.flatMap((e) => (e.type === 'message-delta' ? [{ seq: e.seq, update: e.update }] : []))).toEqual([
       { seq: 1, update: { index: 0, part: { type: 'text', text: 'Hel' } } },
       { seq: 2, update: { index: 0, append: 'lo!' } },
@@ -344,6 +354,34 @@ describe('ChatService', () => {
       expect(messageText(await lastMessage(store, chat.id))).toBe('Once upon a a time.')
     })
 
+    it('adds an estimate of what arrived to the usage it had, when the connection drops', async () => {
+      const dropped = new TypeError('terminated', { cause: new Error('other side closed') })
+      const { store, service, chat, before } = await cutOffThen(streamOf([' a time'], { error: dropped }))
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(before.usage).toEqual({ inputTokens: 1, outputTokens: 1, contextTokens: 1, price })
+      const { usage } = await lastMessage(store, chat.id)
+      // " a time" is 7 characters, about 2 tokens. What it was sent is estimated too.
+      expect(usage).toMatchObject({ outputTokens: 1 + 2, estimated: true, price })
+      expect(usage!.inputTokens).toBeGreaterThan(1)
+      // An estimate doesn't know how long the chat is now.
+      expect(usage!.contextTokens).toBeUndefined()
+    })
+
+    it('keeps the price the reply was written at when it adds nothing', async () => {
+      let current: ModelPrice = price
+      const replies = [streamOf(['Once upon'], { finish: 'length' }), streamOf([], { error: new Error('boom') })]
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }), {
+        price: () => current,
+      })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'tell me a story', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      current = { input: 6, output: 30 }
+      await service.continueReply(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).usage?.price).toEqual(price)
+    })
+
     it('stays cut off when you stop it', async () => {
       const { store, service, chat } = await cutOffThen(streamOf([' a'], { hang: true }))
       // The words so far are only in the live reply until it's saved.
@@ -353,6 +391,60 @@ describe('ChatService', () => {
       service.stop(chat.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete', finishReason: 'length' })
+    })
+  })
+
+  describe('a reply that uses tools', () => {
+    const lookup = defineTool({
+      name: 'lookup',
+      description: 'Looks something up.',
+      inputSchema: z.object({}),
+      needsApproval: false,
+      execute: async () => ({ found: true }),
+    })
+    /** A first call that says "Let me look." (3 tokens), then calls the tool. */
+    const looksItUp = async () => ({
+      stream: new ReadableStream<LanguageModelV4StreamPart>({
+        start(controller) {
+          controller.enqueue({ type: 'text-start', id: '0' })
+          controller.enqueue({ type: 'text-delta', id: '0', delta: 'Let me look.' })
+          controller.enqueue({ type: 'text-end', id: '0' })
+          controller.enqueue({ type: 'tool-call', toolCallId: 'call-1', toolName: 'lookup', input: '{}' })
+          controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+          controller.close()
+        },
+      }),
+    })
+    const withTools = (second: ReturnType<typeof streamOf>) => {
+      const tools = new ToolRegistry()
+      tools.register(lookup)
+      const replies = [looksItUp, second]
+      return setup(new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }), { tools })
+    }
+
+    // Both: the first call's 1 token out as counted, plus 3 estimated for "Twelve chars", the
+    // call that broke off. Not an estimate of everything written, which counts the first call twice.
+    it('keeps what its finished calls used when stopped, and estimates only the call that broke off', async () => {
+      const { store, service } = withTools(streamOf(['Twelve chars'], { hang: true }))
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(async () =>
+        expect(messageText((await service.listMessages(chat.id)).at(-1)!)).toContain('Twelve chars'),
+      )
+      service.stop(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).usage).toMatchObject({ outputTokens: 1 + 3, estimated: true })
+    })
+
+    it('keeps what its finished calls used when a later one fails', async () => {
+      const dropped = Object.assign(new Error('terminated'), { name: 'TypeError' })
+      const { store, service } = withTools(streamOf(['Twelve chars'], { error: dropped }))
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const reply = await lastMessage(store, chat.id)
+      expect(reply.status).toBe('error')
+      expect(reply.usage).toMatchObject({ outputTokens: 1 + 3, estimated: true })
     })
   })
 

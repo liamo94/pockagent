@@ -7,6 +7,7 @@ import type {
   ProviderId,
   ProviderInfo,
   RecordedRequest,
+  RequestSummary,
   SearchResult,
   Settings,
 } from './types'
@@ -86,8 +87,13 @@ export interface PockagentApi {
     addRecent(id: string): Promise<string[]>
   }
   inspector: {
-    /** The requests recorded so far (core/ai/recorder.ts), oldest first. Empty while recording is off. */
-    list(): Promise<RecordedRequest[]>
+    /**
+     * The requests recorded so far (core/ai/recorder.ts), oldest first, without what each sent and
+     * got back. Empty while recording is off.
+     */
+    list(): Promise<RequestSummary[]>
+    /** One recorded request in full, or null once it's no longer kept. */
+    get(id: string): Promise<RecordedRequest | null>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
@@ -128,7 +134,7 @@ export const API_METHODS = {
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true },
   commands: { run: true, recent: true, addRecent: true },
-  inspector: { list: true },
+  inspector: { list: true, get: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

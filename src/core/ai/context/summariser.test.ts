@@ -137,7 +137,7 @@ describe('Summariser', () => {
     expect(summary).toEqual({
       text: 'The user asked about the dev server port: 5173.',
       model: haiku,
-      usage: { inputTokens: 1, outputTokens: 1 },
+      usage: { inputTokens: 1, outputTokens: 1, contextTokens: 1 },
     })
     const prompt = small.doGenerateCalls[0]!.prompt
     expect(prompt[0]).toEqual({ role: 'system', content: PROMPTS.summary })

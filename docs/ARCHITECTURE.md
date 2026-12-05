@@ -39,8 +39,10 @@ core/
     prompts/      Every prompt we write, as .md files.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
-    usage.ts      Token counts: converts the AI SDK's and adds them up across steps.
+    usage.ts      Token counts: converts the AI SDK's, adds them up across steps, saves the
+                  price with them, and estimates a call that broke off.
     recorder.ts   Records each model request and its reply in memory, when that's on.
+                  ProviderRegistry wraps every model it hands out with it.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.
@@ -64,7 +66,8 @@ core/
    If that's nearly too long for the model, `Compactor` summarises the older messages first, with
    the status `compacting` meanwhile.
 5. `runAgent` sends that to the model through the AI SDK. Text, thinking and tool calls stream back
-   as events. A call waiting to retry puts a `retry` note in the status.
+   as events. A call waiting to retry puts a `retry` note in the status. With Record requests on,
+   the model is wrapped by `RequestRecorder`, which keeps the request for the inspector.
 6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the
    update to the UI as a `message-delta` event, numbered so the UI can keep them in order.
 7. The UI's store applies it with `applyDelta`, the same file main used, and React re-renders.
