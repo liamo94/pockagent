@@ -86,6 +86,7 @@ async function start(): Promise<void> {
       chatWindow.show()
       emit({ type: 'run-command', id })
     },
+    (error) => emit({ type: 'toast', kind: 'error', message: error.message }),
   )
 
   const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
@@ -104,8 +105,7 @@ async function start(): Promise<void> {
   const tray = new TrayIcon({
     toggleWindow: (bounds) => chatWindow.toggle({ type: 'tray', bounds }),
     openChat: (chatId) => openChat(chatId),
-    runCommand: (id) =>
-      void commands.run(id).catch((error: Error) => emit({ type: 'toast', kind: 'error', message: error.message })),
+    runCommand: (id) => commands.runAndReport(id),
     recentChats: () => store.listChats(),
     newChatShortcut: () => settings.settings.shortcuts['new-chat'] ?? '',
     settingsShortcut: () => settings.settings.windowShortcuts['open-settings'] ?? '',
