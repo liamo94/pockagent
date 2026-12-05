@@ -1,11 +1,12 @@
-"""Draws the menu bar icons and the app icon. Run with `pnpm icons`; output is committed.
+"""Draws the menu bar icons, the app icon and the in-app mascot. Run with `pnpm icons`; output is committed.
 
 Menu bar icons are 18pt (18px and 36px @2x). "Template" images are black-and-alpha and
 macOS tints them for light or dark menu bars; the ones with a coloured dot can't be
 templates, so they come in a light-bar and dark-bar version.
 
 The menu bar icon is drawn from resources/logo.svg, rendered with rsvg-convert
-(`brew install librsvg`).
+(`brew install librsvg`). The app icon and the mascot shown in the window come from the
+artwork in resources/app-icon.png and resources/mascot.png.
 """
 
 import io
@@ -18,6 +19,11 @@ ROOT = Path(__file__).resolve().parent.parent
 TRAY = ROOT / "resources" / "tray"
 BUILD = ROOT / "build"
 LOGO = ROOT / "resources" / "logo.svg"
+APP_ICON_ART = ROOT / "resources" / "app-icon.png"
+MASCOT_ART = ROOT / "resources" / "mascot.png"
+MASCOT = ROOT / "src" / "renderer" / "src" / "assets" / "mascot.png"
+ART_BACKGROUND = 223  # the artwork sits on flat grey (#DFDFDF)
+ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
 TEAL = (51, 199, 153, 255)
 RED = (235, 77, 75, 255)
 SUPER = 8  # draw large, then shrink, for smooth edges
@@ -25,17 +31,6 @@ LOGO_STROKE = 22  # in logo.svg units; the drawing's 14 is too thin at 18px
 GLANCE = (-20, 0, 20, 0)  # glance frames: the eyes look left, ahead, right, ahead
 HALF_OPEN = 0.35  # how open the eyes are mid-blink
 SHUT_WIDTH = 10  # shut eyes are a flat dash this long, in logo.svg units
-
-
-def bubble(draw, s, colour, dots):
-    """A speech bubble with three dots; `dots` is the alpha (0-1) of each dot."""
-    w = 1.5 * s
-    draw.rounded_rectangle([2 * s, 2.5 * s, 16 * s, 13 * s], radius=4 * s, outline=colour, width=round(w))
-    # Tail: a filled wedge at the bottom left, drawn over the outline.
-    draw.polygon([(4.5 * s, 12 * s), (4 * s, 16 * s), (8.5 * s, 12.6 * s)], fill=colour)
-    for i, alpha in enumerate(dots):
-        cx, cy, r = (6 + 3 * i) * s, 7.75 * s, 1.15 * s
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=colour[:3] + (round(255 * alpha),))
 
 
 def squint(svg, openness):
@@ -96,19 +91,47 @@ def menu_dot(colour):
 
 
 def app_icon():
-    size = 1024 * 2
+    size = 1024
+    # macOS icon grid: the artwork, on its grey, as a rounded square inset from the canvas edge.
+    inset = 100
+    side = size - 2 * inset
+    art = Image.open(APP_ICON_ART).convert("RGBA").resize((side, side), Image.LANCZOS)
+    mask = Image.new("L", (side * SUPER, side * SUPER), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, side * SUPER - 1, side * SUPER - 1], radius=185 * SUPER, fill=255)
+    art.putalpha(mask.resize((side, side), Image.LANCZOS))
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    # macOS icon grid: a rounded square inset from the canvas edge.
-    inset = 100 * 2
-    draw.rounded_rectangle([inset, inset, size - inset, size - inset], radius=185 * 2, fill=(28, 33, 33, 255))
-    s = (size - 2 * inset) / 18 * 0.62
-    offset = (size - 18 * s) / 2
-    layer = Image.new("RGBA", (round(18 * s), round(18 * s)), (0, 0, 0, 0))
-    bubble(ImageDraw.Draw(layer), s, TEAL, (1, 1, 1))
-    img.alpha_composite(layer, (round(offset), round(offset)))
+    img.alpha_composite(art, (inset, inset))
     BUILD.mkdir(exist_ok=True)
-    img.resize((1024, 1024), Image.LANCZOS).save(BUILD / "icon.png")
+    img.save(BUILD / "icon.png")
+
+
+def mascot():
+    """The mascot with its grey background cut away, so it sits on any theme."""
+    img = Image.open(MASCOT_ART).convert("RGBA")
+    w, h = img.size
+    px = img.load()
+    span = ART_BACKGROUND - ART_OUTLINE
+
+    def outside(x, y):
+        r, g, b, _ = px[x, y]
+        return abs(r - g) < 6 and abs(g - b) < 6 and r > ART_OUTLINE + 8
+
+    # Everything outside the outline is grey, or grey blending into the outline. Walk in from
+    # the edges through those pixels and turn each into the outline colour at partial alpha.
+    seen = set()
+    stack = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+    while stack:
+        x, y = stack.pop()
+        if (x, y) in seen or not (0 <= x < w and 0 <= y < h) or not outside(x, y):
+            continue
+        seen.add((x, y))
+        level = px[x, y][0]
+        alpha = max(0, min(255, round(255 * (ART_BACKGROUND - level) / span)))
+        px[x, y] = (ART_OUTLINE, ART_OUTLINE, ART_OUTLINE, alpha)
+        if level >= ART_BACKGROUND - 8:  # only keep walking through background, not into the outline
+            stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    MASCOT.parent.mkdir(parents=True, exist_ok=True)
+    img.crop(img.getbbox()).save(MASCOT)
 
 
 def main():
@@ -127,6 +150,7 @@ def main():
     render("dotRed", 16, menu_dot(RED))
     render("dotGreyTemplate", 16, menu_dot((0, 0, 0, 140)))
     app_icon()
+    mascot()
 
 
 if __name__ == "__main__":

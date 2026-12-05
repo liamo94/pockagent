@@ -8,6 +8,7 @@ import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { FindBar } from './components/FindBar'
 import { Header } from './components/Header'
+import { Mascot } from './components/Mascot'
 import { MessageList } from './components/MessageList'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar } from './components/Sidebar'
@@ -30,6 +31,7 @@ function EmptyChat() {
   const paletteKeys = useStore((s) => s.settings?.windowShortcuts['open-palette'])
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground">
+      <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       <p className="text-xs">
         Paste or drop images and text files.{paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}

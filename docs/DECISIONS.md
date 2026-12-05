@@ -380,7 +380,9 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is
   drawn too, and `main/tray.ts` can switch to it in one line. The app icon (Finder, notifications)
-  is still the old speech bubble for now.
+  is the same face in colour, from `resources/app-icon.png`, and a smaller version
+  (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
+  empty chat.
 
 ## Tech
 

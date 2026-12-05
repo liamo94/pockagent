@@ -2,6 +2,7 @@ import type { CliProviderInfo, KeyProviderInfo } from '@shared/types'
 import { useStore } from '@/lib/store'
 import { AddKeyForm } from './AddKeyForm'
 import { ConnectCliProvider } from './ConnectCliProvider'
+import { Mascot } from './Mascot'
 
 /** First run: nothing connected yet, so offer a key or Claude Code right here instead of in Settings. */
 export function Welcome() {
@@ -12,6 +13,7 @@ export function Welcome() {
   return (
     <div className="flex flex-1 items-center justify-center overflow-y-auto p-6">
       <div className="w-full max-w-sm">
+        <Mascot className="mb-3 w-14" />
         <h1 className="text-base font-semibold">Welcome to pockagent</h1>
         <p className="mt-1 mb-4 text-muted-foreground">
           Add an Anthropic or OpenAI API key to start chatting. You can add the other one later.
