@@ -15,6 +15,8 @@ export interface CommandContext {
   modelName: string | null
   expanded: boolean
   pinned: boolean
+  /** Every chat, archived ones too, most recently active first. */
+  chats: Chat[]
   /** The newest chat with a reply you haven't seen, apart from this one. */
   nextUnreadChatId: string | null
   /** How many chats have a reply or a summary running. */
@@ -56,6 +58,25 @@ const rerunnableReply = (ctx: CommandContext): Message | null => {
   return ctx.chat && !ctx.busy && last?.role === 'assistant' ? last : null
 }
 
+/** The chats in the sidebar, newest first. */
+export const listedChats = (ctx: CommandContext): Chat[] => ctx.chats.filter((c) => !c.archivedAt)
+/** Somewhere ⌃Tab can go: a chat in the sidebar other than this one. */
+const canSwitchChat = (ctx: CommandContext): boolean => listedChats(ctx).some((c) => c.id !== ctx.chat?.id)
+
+export const CHAT_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
+export type GoToChatId = `go-to-chat-${(typeof CHAT_NUMBERS)[number]}`
+
+/** ⌘1 to ⌘9 open the sidebar's first nine chats. */
+const goToChat = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
+  ({
+    id: `go-to-chat-${n}`,
+    title: `Go to chat ${n}`,
+    runsIn: 'window',
+    shortcut: `Command+${n}`,
+    when: (ctx: CommandContext) => !!listedChats(ctx)[n - 1],
+    inPalette: false,
+  }) as const
+
 /**
  * Everything you can do, in the order ⌘K and Settings list it. Shortcuts, Settings and ⌘K read
  * this list; main runs the 'main' commands (core/commands) and the UI the 'window' ones.
@@ -91,6 +112,23 @@ export const COMMANDS = [
     globalShortcut: 'Control+Alt+N',
   },
   { id: 'open-chat', title: 'Open chat…', runsIn: 'window' },
+  {
+    id: 'cycle-chats',
+    title: 'Cycle recent chats',
+    runsIn: 'window',
+    shortcut: 'Control+Tab',
+    when: canSwitchChat,
+    inPalette: false,
+  },
+  {
+    id: 'cycle-chats-back',
+    title: 'Cycle recent chats backwards',
+    runsIn: 'window',
+    shortcut: 'Control+Shift+Tab',
+    when: canSwitchChat,
+    inPalette: false,
+  },
+  ...CHAT_NUMBERS.map(goToChat),
   { id: 'next-unread-chat', title: 'Next unread chat', runsIn: 'window', when: (ctx) => !!ctx.nextUnreadChatId },
   {
     id: 'running-chats',

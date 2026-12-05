@@ -16,6 +16,7 @@ import type {
 import { isBusy } from '@shared/chat-status'
 import { pickModelForProvider } from '@shared/default-model'
 import { applyDelta } from '@shared/message-parts'
+import { chatsByUse, stepThrough, touchRecent } from '@shared/recent-chats'
 import { api } from './api'
 
 export type View = 'chat' | 'settings'
@@ -51,6 +52,13 @@ interface State {
   draftModel: ModelRef | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
+  /** Chats you opened this session, latest first, for ⌃Tab. */
+  recentChatIds: string[]
+  /**
+   * A ⌃Tab in progress: the order it goes through, and `recentChatIds` from before it started.
+   * Only the chat you stop on counts as opened, so the order holds still until you let go.
+   */
+  chatCycle: { order: string[]; recent: string[] } | null
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
   /** How full the open chat is, from main. Check `chatId`: it can still be the last chat's. */
@@ -77,6 +85,10 @@ interface Actions {
   /** Loads everything and starts listening to main. Call once, from main.tsx. */
   init(): Promise<void>
   openChat(chatId: string | null): Promise<void>
+  /** Opens the next chat in the order you used them (`step` 1), or the one before (-1). */
+  cycleChats(step: 1 | -1): void
+  /** Ends a ⌃Tab once you let go of its modifier keys. */
+  endChatCycle(): void
   setView(view: View): void
   /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
   openPalette(page?: PalettePage | null): void
@@ -203,6 +215,8 @@ export const useStore = create<StoreState>()((set, get) => {
     chats: [],
     statuses: {},
     currentChatId: null,
+    recentChatIds: [],
+    chatCycle: null,
     draftModel: null,
     messages: {},
     contextSize: null,
@@ -231,10 +245,32 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     async openChat(chatId) {
-      set({ currentChatId: chatId, view: 'chat', palette: null, draftModel: null })
+      set((s) => ({
+        currentChatId: chatId,
+        view: 'chat',
+        palette: null,
+        draftModel: null,
+        recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
+      }))
       api.chats.viewing(chatId)
       if (chatId) await loadMessages(chatId)
       get().focusComposer()
+    },
+
+    cycleChats(step) {
+      const s = get()
+      const cycle = s.chatCycle ?? { order: chatsByUse(s.chats, s.recentChatIds), recent: s.recentChatIds }
+      const next = stepThrough(cycle.order, s.currentChatId, step)
+      if (!next) return
+      set({ chatCycle: cycle })
+      void get().openChat(next)
+    },
+
+    endChatCycle() {
+      const { chatCycle, currentChatId } = get()
+      if (!chatCycle) return
+      const recent = currentChatId ? touchRecent(chatCycle.recent, currentChatId) : chatCycle.recent
+      set({ chatCycle: null, recentChatIds: recent })
     },
 
     setView: (view) => set({ view }),
@@ -267,7 +303,12 @@ export const useStore = create<StoreState>()((set, get) => {
         // A new chat is only saved once you send something.
         const chat = await api.chats.create(get().draftModel ?? undefined)
         chatId = chat.id
-        set((s) => ({ currentChatId: chat.id, draftModel: null, messages: { ...s.messages, [chat.id]: [] } }))
+        set((s) => ({
+          currentChatId: chat.id,
+          draftModel: null,
+          messages: { ...s.messages, [chat.id]: [] },
+          recentChatIds: touchRecent(s.recentChatIds, chat.id),
+        }))
         api.chats.viewing(chat.id)
       }
       await api.messages.send(chatId, text, attachments)

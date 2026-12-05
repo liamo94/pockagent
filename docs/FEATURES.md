@@ -123,9 +123,8 @@ language label and a copy button.
 
 ## Chats
 
-- **Quick switching** (Phase 2). ⌘K finds any chat, but nothing flips between recent ones. ⌃Tab
-  cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent chats, then to pinned ones
-  once pins exist. It has to work in the small window, without the sidebar.
+- **Quick switching** (shipped). ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump
+  to the newest chats. Once pins exist (Phase 11), ⌘1 to ⌘9 jump to pinned chats instead.
 - **Find in this chat** (Phase 2). ⌘F does nothing today. Electron's `findInPage` does most of the
   work.
 - **Pin, star, folders and tags** (Phase 11).

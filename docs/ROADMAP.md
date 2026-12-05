@@ -28,8 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-11. **Quick switching.** ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump to recent
-    chats until pins exist (11.1).
 12. **Shortcut cheat sheet** on ⌘/, read from the command list.
 13. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
     ⌘⌫ delete), checked against macOS and our menu.

@@ -30,7 +30,19 @@ export function useShortcuts(): void {
       // A shortcut whose command doesn't apply right now (⌘. with nothing running) is left alone.
       if (id && runCommand(id)) e.preventDefault()
     }
+    // ⌃Tab goes through chats while you hold Control, and ends when you let go (or the window
+    // loses the keyboard). Any modifier counts, in case its shortcut was changed in Settings.
+    const onKeyUp = (e: KeyboardEvent): void => {
+      if (!e.ctrlKey && !e.altKey && !e.metaKey) useStore.getState().endChatCycle()
+    }
+    const onBlur = (): void => useStore.getState().endChatCycle()
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
   }, [])
 }

@@ -1,7 +1,15 @@
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { isBusy } from '@shared/chat-status'
-import { commandApplies, findCommand, type CommandContext, type WindowCommandId } from '@shared/commands'
+import {
+  CHAT_NUMBERS,
+  commandApplies,
+  findCommand,
+  listedChats,
+  type CommandContext,
+  type GoToChatId,
+  type WindowCommandId,
+} from '@shared/commands'
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { messageText } from '@shared/message-parts'
 import { api } from './api'
@@ -29,6 +37,7 @@ export function commandContext(s: StoreState): CommandContext {
     modelName: provider ? modelName(provider.models, selectCurrentModel(s)) : null,
     expanded: s.expanded,
     pinned: s.pinned,
+    chats: s.chats,
     nextUnreadChatId: s.chats.find((c) => c.id !== s.currentChatId && s.statuses[c.id]?.type === 'unread')?.id ?? null,
     runningChats: Object.values(s.statuses).filter(isBusy).length,
     deletedChat: s.deletedChat,
@@ -55,6 +64,14 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-model': () => useStore.getState().openPalette('model'),
   'new-chat': () => void useStore.getState().openChat(null),
   'open-chat': () => useStore.getState().openPalette('chat'),
+  'cycle-chats': () => useStore.getState().cycleChats(1),
+  'cycle-chats-back': () => useStore.getState().cycleChats(-1),
+  ...(Object.fromEntries(
+    CHAT_NUMBERS.map((n) => [
+      `go-to-chat-${n}`,
+      (ctx: CommandContext) => void useStore.getState().openChat(listedChats(ctx)[n - 1]!.id),
+    ]),
+  ) as Record<GoToChatId, (ctx: CommandContext) => void>),
   'next-unread-chat': (ctx) => void useStore.getState().openChat(ctx.nextUnreadChatId),
   'running-chats': () => useStore.getState().openPalette('running'),
   'reopen-deleted-chat': (ctx) => void useStore.getState().restoreChat(ctx.deletedChat!, true),
