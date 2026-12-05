@@ -28,8 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-14. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
-    regenerates.
 15. **Find in chat** on ⌘F, with Electron's `findInPage`.
 16. **Message actions show on focus,** not only on hover.
 

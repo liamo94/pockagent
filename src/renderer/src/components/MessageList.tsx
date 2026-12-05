@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   ArrowDownIcon,
   ChevronsRightIcon,
@@ -10,6 +10,7 @@ import {
   RotateCcwIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
@@ -85,6 +86,12 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
   const editing = edit.draft !== null
 
   const canEdit = editable && !busy
+  // Back to the composer once you save or cancel, rather than leaving the keyboard nowhere.
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !editing) useStore.getState().focusComposer()
+    wasEditing.current = editing
+  }, [editing])
   // "Edit last message" in ⌘K asks for this.
   const editRequested = useStore((s) => s.editLastRequested)
   const setEditRequested = useStore((s) => s.setEditLastRequested)
@@ -95,7 +102,7 @@ function UserMessage({ message, editable, busy }: { message: Message; editable: 
   }, [editable, editRequested, canEdit, edit, setEditRequested])
   // Beside the message, not under it, so they take no space until you hover.
   const actions = (text || canEdit) && !editing && (
-    <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
+    <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 in-data-selected:opacity-100">
       {text && <CopyButton text={text} iconOnly />}
       {canEdit && (
         <Button variant="quiet" size="icon-action" aria-label="Edit" title="Edit" onClick={edit.start}>
@@ -223,7 +230,9 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
           className={cn(
             'flex h-6 items-center gap-0.5 transition-opacity',
             // Older replies show their actions in the gap below on hover, taking no space.
-            isLast ? 'mt-1' : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100',
+            isLast
+              ? 'mt-1'
+              : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100 in-data-selected:opacity-100',
           )}
         >
           {text && <CopyButton text={text} />}
@@ -335,6 +344,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const busy = useBusy(messages[0]?.chatId)
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
   const compacting = status?.type === 'compacting'
+  const selectedId = useStore((s) => s.selectedMessageId)
+  const clearSelected = useStore((s) => s.clearSelectedMessage)
   // Messages above the latest summary are only on screen; the model gets the summary instead.
   const summaryIndex = latestSummary(messages)
 
@@ -351,6 +362,37 @@ export function MessageList({ messages }: { messages: Message[] }) {
     const el = scroller.current
     if (el && atBottom) el.scrollTop = el.scrollHeight
   })
+
+  // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E and R reach it, and bring it into view.
+  useEffect(() => {
+    const el = selectedId && scroller.current?.querySelector<HTMLElement>(`[data-message-id="${selectedId}"]`)
+    if (!el) return
+    el.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'nearest' })
+  }, [selectedId])
+
+  /** C copies the selected message, E edits it and R reruns it, when its buttons would. Esc lets go. */
+  const onMessageKey = (e: KeyboardEvent, message: Message, index: number): void => {
+    if (message.id !== selectedId || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+    const text = messageText(message)
+    if (e.key === 'Escape') {
+      // Or Esc would also hide the window.
+      e.stopPropagation()
+      clearSelected(true)
+    } else if (e.code === 'KeyC' && text) {
+      void api.clipboard.write(text).then(
+        () => toast('Message copied.'),
+        (error: Error) => toast.error(error.message),
+      )
+    } else if (e.code === 'KeyE' && index === lastUserIndex && !busy) {
+      useStore.getState().setEditLastRequested(true)
+    } else if (e.code === 'KeyR' && index === messages.length - 1 && message.role === 'assistant' && !busy) {
+      // The new reply replaces this one, so hand the keyboard back first.
+      clearSelected(true)
+      void api.messages.regenerate(message.chatId)
+    } else return
+    e.preventDefault()
+  }
 
   return (
     <div className="relative min-h-0 flex-1">
@@ -370,7 +412,18 @@ export function MessageList({ messages }: { messages: Message[] }) {
               {m.role === 'summary' ? (
                 m.status === 'complete' && <SummaryDivider message={m} />
               ) : (
-                <div className={cn(i < summaryIndex && 'opacity-60')}>
+                <div
+                  data-message-id={m.id}
+                  data-selected={m.id === selectedId || undefined}
+                  tabIndex={-1}
+                  onKeyDown={(e) => onMessageKey(e, m, i)}
+                  // Clicking elsewhere, or editing it, lets go of the selection.
+                  onBlur={() => m.id === useStore.getState().selectedMessageId && clearSelected(false)}
+                  className={cn(
+                    'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background',
+                    i < summaryIndex && 'opacity-60',
+                  )}
+                >
                   {m.role === 'user' ? (
                     <UserMessage message={m} editable={i === lastUserIndex} busy={busy} />
                   ) : (

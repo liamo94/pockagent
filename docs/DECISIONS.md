@@ -173,7 +173,7 @@ something, and paste the answer back where you were.
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘R regenerates it, ⌘\\ shows or
-hides the sidebar, ⌘⌫ deletes the chat, ⌘/ lists them all.
+hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘/ lists them all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
   pockagent". The defaults live on each command in `shared/commands.ts`, and are saved by command
@@ -243,6 +243,15 @@ hides the sidebar, ⌘⌫ deletes the chat, ⌘/ lists them all.
   ones. Not the ⌃Tab order: that changes every time you switch, so ⌘2 wouldn't stay put. Once pins
   exist, they'll open pinned chats instead. They're nine commands, so Settings can change each one,
   but ⌘K leaves them out, as it does ⌃Tab.
+- **⌥↑ and ⌥↓ select a message,** with a ring round it and its buttons showing. The selected
+  message has the keyboard, so plain letters act on it: C copies it, E edits it and R regenerates
+  it, each only where its button would work (E on your last message, R on the last reply, until
+  branches exist). Esc, or ⌥↓ past the last message, goes back to the composer; so does saving
+  or cancelling an edit. Clicking elsewhere lets go of the selection.
+  - ⌥↑ from the composer starts at the last message. With a draft in the composer, ⌥↑ moves the
+    cursor instead (see above).
+  - The letters follow the key's position, like shortcuts. They're not commands, since a shortcut
+    needs a modifier; the cheat sheet lists them under "Selected message".
 - **The shortcut cheat sheet is a page in ⌘K,** "Keyboard shortcuts…", on ⌘/. Being a ⌘K page means
   you can search it, and Enter runs the command (if it applies right now). It reads each command's
   keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in

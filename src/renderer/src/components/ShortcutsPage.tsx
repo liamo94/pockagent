@@ -15,6 +15,14 @@ const TYPING_KEYS: ShortcutRow[] = [
   { id: 'back', title: 'Back from a ⌘K list, with the search empty', keys: 'Backspace' },
 ]
 
+/** Keys for the message ⌥↑ or ⌥↓ selected. Edit and regenerate only work where their buttons show. */
+const MESSAGE_KEYS: ShortcutRow[] = [
+  { id: 'copy', title: 'Copy it', keys: 'C' },
+  { id: 'edit', title: 'Edit it (your last message)', keys: 'E' },
+  { id: 'regenerate', title: 'Regenerate it (the last reply)', keys: 'R' },
+  { id: 'deselect', title: 'Back to the composer', keys: 'Escape' },
+]
+
 /** ⌘K's "Keyboard shortcuts…" page: every shortcut, read from the command list and Settings. */
 export function ShortcutsPage({ query, close }: { query: string; close: (then: () => void) => void }) {
   const settings = useStore((s) => s.settings)
@@ -22,6 +30,7 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
   const groups = [
     { heading: 'Anywhere', rows: shortcutRows(GLOBAL_COMMANDS, settings.shortcuts), runs: true },
     { heading: 'In pockagent', rows: shortcutRows(COMMANDS, settings.windowShortcuts), runs: true },
+    { heading: 'Selected message', rows: MESSAGE_KEYS, runs: false },
     { heading: 'Typing', rows: TYPING_KEYS, runs: false },
   ]
 

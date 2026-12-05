@@ -9,6 +9,7 @@ const message = (role: Message['role']): Message =>
 const base: CommandContext = {
   chat: null,
   messages: [],
+  messageSelected: false,
   busy: false,
   lastReply: null,
   providerName: null,

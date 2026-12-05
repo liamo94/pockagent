@@ -8,6 +8,8 @@ export interface CommandContext {
   /** The chat on screen, or null for a new one. */
   chat: Chat | null
   messages: Message[]
+  /** A message picked with ⌥↑ or ⌥↓, so C, E and R act on it. */
+  messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean
   lastReply: string | null
@@ -258,6 +260,22 @@ export const COMMANDS = [
     title: 'Edit last message',
     runsIn: 'window',
     when: (ctx) => !!ctx.chat && !ctx.busy && ctx.messages.some((m) => m.role === 'user'),
+  },
+  {
+    id: 'select-previous-message',
+    title: 'Select previous message',
+    runsIn: 'window',
+    shortcut: 'Alt+Up',
+    when: hasMessages,
+    inPalette: false,
+  },
+  {
+    id: 'select-next-message',
+    title: 'Select next message',
+    runsIn: 'window',
+    shortcut: 'Alt+Down',
+    when: (ctx) => ctx.messageSelected,
+    inPalette: false,
   },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },

@@ -77,6 +77,8 @@ interface State {
   recentCommands: string[]
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
+  /** The message picked with ⌥↑ or ⌥↓ in the open chat. MessageList gives it the keyboard. */
+  selectedMessageId: string | null
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
   editLastRequested: boolean
   /** Settings shows the add-key form. */
@@ -107,6 +109,13 @@ interface Actions {
   deleteChat(chat: Chat): void
   /** Brings back a deleted chat, opening it if `open`. */
   restoreChat(chat: Chat, open: boolean): Promise<void>
+  /**
+   * Selects the message before (-1) or after (1) the selected one; from none, -1 picks the last.
+   * Going past the last message goes back to the composer.
+   */
+  selectMessage(step: 1 | -1): void
+  /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
+  clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
   setEditLastRequested(requested: boolean): void
   dismissClipboardOffer(): void
@@ -231,6 +240,7 @@ export const useStore = create<StoreState>()((set, get) => {
     clipboardOffer: null,
     recentCommands: [],
     deletedChat: null,
+    selectedMessageId: null,
     editLastRequested: false,
     addingKey: false,
     drafts: {},
@@ -253,6 +263,7 @@ export const useStore = create<StoreState>()((set, get) => {
         view: 'chat',
         palette: null,
         draftModel: null,
+        selectedMessageId: null,
         recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
       }))
       api.chats.viewing(chatId)
@@ -274,6 +285,24 @@ export const useStore = create<StoreState>()((set, get) => {
       if (!chatCycle) return
       const recent = currentChatId ? touchRecent(chatCycle.recent, currentChatId) : chatCycle.recent
       set({ chatCycle: null, recentChatIds: recent })
+    },
+
+    selectMessage(step) {
+      const s = get()
+      const ids = selectCurrentMessages(s)
+        .filter((m) => m.role !== 'summary')
+        .map((m) => m.id)
+      // A selected message can be gone, e.g. a regenerated reply.
+      const found = s.selectedMessageId ? ids.indexOf(s.selectedMessageId) : -1
+      const at = found === -1 ? ids.length : found
+      const next = Math.max(0, at + step)
+      if (next < ids.length) set({ selectedMessageId: ids[next] })
+      else get().clearSelectedMessage(true)
+    },
+
+    clearSelectedMessage(focus) {
+      set({ selectedMessageId: null })
+      if (focus) get().focusComposer()
     },
 
     setView: (view) => set({ view }),
