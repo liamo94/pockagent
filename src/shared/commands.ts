@@ -1,4 +1,5 @@
 import { canCompact } from './compaction'
+import { EDITORS, type EditorId } from './editors'
 import { lastCodeBlock } from './markdown'
 import type { Appearance, Chat, Message, ProviderInfo } from './types'
 
@@ -22,6 +23,7 @@ export interface CommandContext {
   deletedChat: Chat | null
   providers: ProviderInfo[]
   appearance: Appearance
+  editor: EditorId
 }
 
 export interface CommandDefinition {
@@ -162,6 +164,19 @@ export const COMMANDS = [
   {
     id: 'copy-chat-markdown',
     title: 'Copy chat as Markdown',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+  },
+  {
+    id: 'export-chat',
+    title: 'Export chat…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+  },
+  {
+    id: 'open-in-editor',
+    title: 'Open chat in editor',
+    label: (ctx) => (ctx.editor === 'default' ? 'Open chat in editor' : `Open chat in ${EDITORS[ctx.editor].name}`),
     runsIn: 'window',
     when: (ctx) => !!ctx.chat && hasMessages(ctx),
   },

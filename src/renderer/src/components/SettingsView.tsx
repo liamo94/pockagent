@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
+import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { shortcutClash } from '@shared/shortcuts'
 import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
@@ -226,6 +229,27 @@ export function SettingsView() {
           </Row>
           <Row label="Launch at login" hint="Only applies to the installed app">
             <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
+          </Row>
+          <Row label="Editor" hint="Where “Open chat in editor” opens a chat">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  {EDITORS[settings.editor].name}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.editor}
+                  onValueChange={(editor) => update({ editor: editor as EditorId })}
+                >
+                  {EDITOR_IDS.map((id) => (
+                    <DropdownMenuRadioItem key={id} value={id}>
+                      {EDITORS[id].name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </Row>
         </Section>
       </div>

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defaultShortcuts } from './commands'
+import { EDITOR_IDS } from './editors'
 import type { ProviderId } from './types'
 
 /**
@@ -40,6 +41,8 @@ export const settingsSchema = z.object({
   windowShortcuts: windowShortcuts.default(DEFAULT_WINDOW_SHORTCUTS).catch(DEFAULT_WINDOW_SHORTCUTS),
   notifications: z.boolean().default(true).catch(true),
   launchAtLogin: z.boolean().default(false).catch(false),
+  /** Where "Open chat in editor" opens chats (shared/editors.ts). */
+  editor: z.enum(EDITOR_IDS).default('default').catch('default'),
 })
 
 export type Settings = z.output<typeof settingsSchema>

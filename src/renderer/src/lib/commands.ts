@@ -34,6 +34,7 @@ export function commandContext(s: StoreState): CommandContext {
     deletedChat: s.deletedChat,
     providers: s.providers,
     appearance: s.settings?.appearance ?? 'system',
+    editor: s.settings?.editor ?? 'default',
   }
 }
 
@@ -83,6 +84,16 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       'Chat copied as Markdown.',
     )
   },
+  'export-chat': (ctx) =>
+    void api.chats.export(ctx.chat!.id).then(
+      (name) => name && toast(`Saved ${name}.`),
+      (error: Error) => toast.error(error.message),
+    ),
+  'open-in-editor': (ctx) =>
+    void api.chats.openInEditor(ctx.chat!.id).then(
+      (error) => error && toast.error(error),
+      (error: Error) => toast.error(error.message),
+    ),
   'regenerate-reply': (ctx) => void api.messages.regenerate(ctx.chat!.id),
   'continue-reply': (ctx) => void api.messages.continueReply(ctx.chat!.id),
   'edit-last-message': () => useStore.setState({ view: 'chat', editLastRequested: true }),

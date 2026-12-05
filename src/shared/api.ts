@@ -27,6 +27,10 @@ export interface PockagentApi {
     archive(chatId: string): Promise<void>
     unarchive(chatId: string): Promise<void>
     search(query: string): Promise<SearchResult[]>
+    /** Saves the chat as a Markdown file where you choose. Resolves to its name, or null if you cancel. */
+    export(chatId: string): Promise<string | null>
+    /** Writes the chat to a Markdown file and opens it in your editor. Resolves to an error message or null. */
+    openInEditor(chatId: string): Promise<string | null>
     /** Tells main which chat is on screen, so it can clear unread and error dots. */
     viewing(chatId: string | null): void
   }
@@ -103,6 +107,8 @@ export const API_METHODS = {
     archive: true,
     unarchive: true,
     search: true,
+    export: true,
+    openInEditor: true,
     viewing: true,
   },
   messages: {
