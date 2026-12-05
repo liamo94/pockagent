@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
+import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
   describeCall,
+  previousRequest,
   REQUEST_KINDS,
   requestTimings,
   sendsWholeChat,
@@ -22,10 +24,15 @@ import { CopyButton } from './Markdown'
  * them exactly what was sent and what came back. See docs/concepts/requests.md.
  */
 
-type Tab = 'sent' | 'wire' | 'stream'
+type Tab = 'sent' | 'diff' | 'wire' | 'stream'
 
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: 'sent', label: 'Sent', hint: 'What the AI SDK handed the provider: the prompt, tools and settings' },
+  {
+    id: 'diff',
+    label: 'Diff',
+    hint: 'What changed since the last request in this chat, and how far its start matches',
+  },
   { id: 'wire', label: 'Wire', hint: 'The body the provider sent over the network, in its own format' },
   { id: 'stream', label: 'Stream', hint: 'Every part of the reply as it arrived, with its time' },
 ]
@@ -74,6 +81,17 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
   )
 }
 
+function Breakpoint() {
+  return (
+    <span
+      className="rounded-sm border px-1 text-[11px] font-normal text-muted-foreground"
+      title="A prompt cache breakpoint: the provider can cache everything up to the end of this message"
+    >
+      cache breakpoint
+    </span>
+  )
+}
+
 function Part({ part }: { part: SentPart }) {
   if ('text' in part) {
     return (
@@ -115,7 +133,10 @@ function SentTab({ request }: { request: RecordedRequest }) {
         </h3>
         {messages.map((message, i) => (
           <div key={i} className="flex flex-col gap-1 rounded-lg border px-3 py-2">
-            <div className="text-xs font-semibold text-muted-foreground">{message.role}</div>
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              {message.role}
+              {message.breakpoint && <Breakpoint />}
+            </div>
             {message.parts.map((part, j) => (
               <Part key={j} part={part} />
             ))}
@@ -135,6 +156,133 @@ function SentTab({ request }: { request: RecordedRequest }) {
           </details>
         ))}
       </section>
+    </div>
+  )
+}
+
+const CHANGES: Record<DiffRow['change'], string> = {
+  same: 'border-l-transparent',
+  added: 'border-l-primary',
+  removed: 'border-l-destructive/60 text-muted-foreground',
+}
+
+/** The first line of a message's first part, to name it while it's folded. */
+function preview(row: DiffRow): string {
+  const [first] = row.parts
+  if (!first) return ''
+  return 'text' in first ? (first.text.trim().split('\n')[0] ?? '') : `[${first.type}]`
+}
+
+/** Where the start stops matching the last request, and how far its cache can be read. */
+function Marker({ row, reachInMatch }: { row: DiffRow; reachInMatch: boolean }) {
+  if (!row.matchEnds && !row.cacheReach) return null
+  const text =
+    row.matchEnds && row.cacheReach
+      ? 'Same as the last request up to here, and its cache breakpoint was here, so everything above can be read from the cache.'
+      : row.cacheReach
+        ? 'The last request’s cache breakpoint: everything above can be read from the cache.'
+        : `Same as the last request up to here.${reachInMatch ? '' : ' It marked no cache breakpoint in this part, so a cache read depends on the provider.'}`
+  return (
+    <div className="flex items-center gap-2 py-1 text-[11px] text-muted-foreground">
+      <span className="h-px flex-1 bg-border" />
+      <span className="max-w-md text-center">{text}</span>
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
+type Loaded = RecordedRequest | null | undefined
+
+function DiffTab({ request }: { request: RecordedRequest }) {
+  const requests = useStore((s) => s.requests)
+  const previousId = previousRequest(requests, request.id)?.id ?? null
+  // Undefined while it loads, null once it's no longer kept.
+  const [fetched, setFetched] = useState<{ id: string; request: Loaded }>({ id: '', request: undefined })
+  useEffect(() => {
+    if (!previousId) return
+    let current = true
+    void api.inspector.get(previousId).then((loaded) => current && setFetched({ id: previousId, request: loaded }))
+    return () => {
+      current = false
+    }
+  }, [previousId])
+  const previous = fetched.id === previousId ? fetched.request : undefined
+  const diff = useMemo(() => (previous ? diffPrompts(previous, request) : null), [previous, request])
+
+  if (!sendsWholeChat(request.label)) {
+    return (
+      <p className="text-muted-foreground">
+        A {REQUEST_KINDS[request.label.kind].toLowerCase()} sends a prompt of its own, not the chat, so there’s nothing
+        to compare.
+      </p>
+    )
+  }
+  if (!previousId) {
+    return (
+      <p className="text-muted-foreground">
+        This is the first request recorded for this chat, so there’s nothing to compare it with yet. Send another
+        message and look at its request.
+      </p>
+    )
+  }
+  if (previous === null)
+    return <p className="text-muted-foreground">The last request in this chat is no longer kept.</p>
+  if (!previous || !diff) return null
+
+  const messages = (n: number): string => (n === 1 ? '1 message' : `${n} messages`)
+  const reachInMatch = diff.rows.some((r) => r.cacheReach)
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <p>
+          Compared with the {REQUEST_KINDS[previous.label.kind].toLowerCase()} at {clock(previous.startedAt)}.{' '}
+          {diff.matching > 0 ? `The first ${messages(diff.matching)} are the same.` : 'Nothing matches from the start.'}{' '}
+          {messages(diff.added)} added, {diff.removed} removed.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          The system prompt counts as a message. The cache can only read the start that matches, up to the last
+          request’s breakpoint, and only within 5 minutes and past the minimum length: Prompt cache above says what it
+          did.
+        </p>
+        {diff.modelChanged && (
+          <p className="text-xs">A different model. Each model has its own cache, so nothing is read back.</p>
+        )}
+        {(diff.tools.added.length > 0 || diff.tools.removed.length > 0) && (
+          <p className="text-xs">
+            Tools changed{diff.tools.added.length > 0 && `, added ${diff.tools.added.join(', ')}`}
+            {diff.tools.removed.length > 0 && `, removed ${diff.tools.removed.join(', ')}`}. Tools come before the
+            system prompt, so nothing after them matches.
+          </p>
+        )}
+        {diff.settings.map((s) => (
+          <p key={s.key} className="font-mono text-xs">
+            {s.key}: {json(s.before) ?? 'unset'} → {json(s.after) ?? 'unset'}
+          </p>
+        ))}
+      </div>
+      <div className="flex flex-col gap-1">
+        {diff.rows.map((row, i) => (
+          <div key={i}>
+            <details
+              open={row.change === 'added'}
+              className={cn('rounded-lg border border-l-2 px-3 py-1.5', CHANGES[row.change])}
+            >
+              <summary className="flex cursor-default items-center gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">{row.role}</span>
+                {row.change !== 'same' && <span className="text-[11px] text-muted-foreground">{row.change}</span>}
+                {row.breakpoint && <Breakpoint />}
+                <span className={cn('truncate', row.change === 'removed' && 'line-through')}>{preview(row)}</span>
+              </summary>
+              <div className="flex flex-col gap-1 pt-1">
+                {row.parts.map((part, j) => (
+                  <Part key={j} part={part} />
+                ))}
+              </div>
+            </details>
+            <Marker row={row} reachInMatch={reachInMatch} />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -256,6 +404,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
         ))}
       </div>
       {tab === 'sent' && <SentTab request={request} />}
+      {tab === 'diff' && <DiffTab request={request} />}
       {tab === 'wire' && <WireTab request={request} />}
       {tab === 'stream' && <StreamTab request={request} />}
     </div>

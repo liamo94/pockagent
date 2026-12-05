@@ -33,11 +33,10 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 See exactly what goes to the model and what it costs. Most of this phase is for learning.
 
-4. **Prompt diff:** what changed since the last request. Mark where the cache breakpoints fell, and
-   where this request stops matching the last one, which is where its cache read ends.
 5. **Replay a request** with a different model, reasoning level or system prompt. The record
    leaves attachments out (named by their size), so a replay rebuilds the request from the chat
-   rather than resending the record.
+   rather than resending the record. Let the Diff tab compare a replay with the request it
+   replays, not only with the last one in the chat.
 7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,
    replies, attachments, thinking), cache hits and cost.
 8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeCall, openingRequest, requestTimings, sendsWholeChat, streamRows } from './requests'
+import { describeCall, openingRequest, previousRequest, requestTimings, sendsWholeChat, streamRows } from './requests'
 import type { RecordedRequest } from './types'
 
 const request = (patch: Partial<RecordedRequest>): RecordedRequest => ({
@@ -104,6 +104,37 @@ describe('requests', () => {
     expect(openingRequest(requests)).toBe('title')
     expect(openingRequest(requests, 'not-recorded')).toBeNull()
     expect(openingRequest([])).toBeNull()
+  })
+
+  it('marks the messages that end with a cache breakpoint', () => {
+    const cacheControl = { type: 'ephemeral' }
+    const { messages } = describeCall({
+      prompt: [
+        { role: 'system', content: 'Be brief.', providerOptions: { anthropic: { cacheControl } } },
+        { role: 'user', content: 'Hi', providerOptions: { openai: { store: false } } },
+      ],
+    })
+    expect(messages.map((m) => m.breakpoint)).toEqual([true, undefined])
+  })
+
+  it('finds the request before, from the same chat, that sent the whole chat', () => {
+    const summary = (id: string, kind: 'reply' | 'title' | 'summary', chatId = 'c') => ({
+      id,
+      label: { kind, chatId },
+      model: { providerId: 'anthropic', modelId: 'claude-test' },
+      startedAt: 0,
+    })
+    const requests = [
+      summary('first', 'reply'),
+      summary('elsewhere', 'reply', 'other'),
+      summary('title', 'title'),
+      summary('second', 'reply'),
+      summary('compact', 'summary'),
+    ]
+    expect(previousRequest(requests, 'second')?.id).toBe('first')
+    expect(previousRequest(requests, 'first')).toBeNull()
+    expect(previousRequest(requests, 'compact')).toBeNull() // a summary sends a prompt of its own
+    expect(previousRequest(requests, 'gone')).toBeNull()
   })
 
   it('knows which requests sent the whole chat', () => {

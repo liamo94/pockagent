@@ -115,6 +115,9 @@ past the minimum. Paste in a long file if you need to.
   writes the whole chat ("11,000 written"). The next reads that back and writes only the new turn
   ("11,000 read · 1,200 written"). "None" means nothing was cached: too short, a provider that
   didn't cache, or more than five minutes since the last request.
+- **Diff** compares the request with the last one in the chat. A divider says how far the start
+  matches and where the last request's breakpoint was: that's as far as this one can read from
+  the cache. Each message that ends with a breakpoint says so.
 - **Sent** shows the markers as `providerOptions` on the system and last messages.
 - **Wire** shows them as `cache_control` in the body Anthropic got.
 - **Used** is the cost, with the cache's prices. Compare it with a reply from before caching, or
