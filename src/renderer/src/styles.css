@@ -126,6 +126,15 @@
   }
 }
 
+/* Find in chat (FindBar.tsx) marks matches with the CSS Custom Highlight API. */
+::highlight(find) {
+  background-color: color-mix(in oklab, var(--teal) 35%, transparent);
+}
+::highlight(find-current) {
+  background-color: #f5b041;
+  color: #1a1a1a;
+}
+
 /* highlight.js token colours come from the theme. */
 .hljs-keyword,
 .hljs-selector-tag,

@@ -28,7 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-15. **Find in chat** on ⌘F, with Electron's `findInPage`.
 16. **Message actions show on focus,** not only on hover.
 
 ## Phase 3: Tokens, cost and the inspector
@@ -90,7 +89,8 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 1. **Cheaper streaming.** Parse finished Markdown blocks once and re-parse only the last, and render
    deltas at most once a frame. First, because everything below adds rendering work.
 2. **Long chats.** Render only the messages on screen, load older ones as you scroll, and drop chats
-   from memory that you haven't looked at in a while.
+   from memory that you haven't looked at in a while. Find in chat (⌘F) searches the page, so it will need to
+   search the messages instead.
 3. **Code block wrap toggle.**
 4. **Tables:** borders, sideways scrolling, copy as Markdown or CSV.
 5. **Maths** with KaTeX.

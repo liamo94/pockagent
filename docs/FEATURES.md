@@ -125,8 +125,7 @@ language label and a copy button.
 
 - **Quick switching** (shipped). ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump
   to the newest chats. Once pins exist (Phase 11), ⌘1 to ⌘9 jump to pinned chats instead.
-- **Find in this chat** (Phase 2). ⌘F does nothing today. Electron's `findInPage` does most of the
-  work.
+- **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
 - **Export** (Phase 2 for one chat as Markdown, Phase 11 for the rest). Export everything as JSON
@@ -167,7 +166,7 @@ pages, and Backspace goes back.
   you pick, without changing the chat's model. The ⌘K side of "Rerun on another model" (Models).
 - **Copy last reply, last code block, or the whole chat as Markdown** (shipped). The last code
   block is often the thing you came to paste.
-- **Find in chat** (Phase 2). The ⌘K entry for ⌘F (Chats).
+- **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
 - **Thinking: …** (Phase 6). A page that sets this chat's reasoning level.
 - **Persona: …** (Phase 6) and **Prompt: …** (Phase 4). Switch persona, or run a saved prompt.

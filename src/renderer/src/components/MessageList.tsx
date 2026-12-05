@@ -404,7 +404,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
           setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
         }}
       >
-        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-6">
+        <div data-message-list className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-6">
           {messages.map((m, i) => (
             <Fragment key={m.id}>
               {/* A new summary lands just above your latest message. */}

@@ -77,6 +77,8 @@ interface State {
   recentCommands: string[]
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
+  /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
+  findOpen: boolean
   /** The message picked with ⌥↑ or ⌥↓ in the open chat. MessageList gives it the keyboard. */
   selectedMessageId: string | null
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
@@ -114,6 +116,10 @@ interface Actions {
    * Going past the last message goes back to the composer.
    */
   selectMessage(step: 1 | -1): void
+  /** Opens the find bar, or gives it the keyboard again if it's open. */
+  openFind(): void
+  /** Closes the find bar and gives the keyboard back to the composer. */
+  closeFind(): void
   /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
@@ -130,6 +136,12 @@ interface Actions {
 let composerInput: HTMLTextAreaElement | null = null
 export const composerRef = (element: HTMLTextAreaElement | null): void => {
   composerInput = element
+}
+
+/** The find bar's text box, so ⌘F can focus it again while it's open. */
+let findInput: HTMLInputElement | null = null
+export const findInputRef = (element: HTMLInputElement | null): void => {
+  findInput = element
 }
 
 export type StoreState = State & Actions
@@ -240,6 +252,7 @@ export const useStore = create<StoreState>()((set, get) => {
     clipboardOffer: null,
     recentCommands: [],
     deletedChat: null,
+    findOpen: false,
     selectedMessageId: null,
     editLastRequested: false,
     addingKey: false,
@@ -264,6 +277,7 @@ export const useStore = create<StoreState>()((set, get) => {
         palette: null,
         draftModel: null,
         selectedMessageId: null,
+        findOpen: false,
         recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
       }))
       api.chats.viewing(chatId)
@@ -298,6 +312,17 @@ export const useStore = create<StoreState>()((set, get) => {
       const next = Math.max(0, at + step)
       if (next < ids.length) set({ selectedMessageId: ids[next] })
       else get().clearSelectedMessage(true)
+    },
+
+    openFind() {
+      // Already open: select what's in it, ready to type over. New: it focuses itself.
+      if (get().findOpen) findInput?.select()
+      else set({ findOpen: true, view: 'chat' })
+    },
+
+    closeFind() {
+      set({ findOpen: false })
+      get().focusComposer()
     },
 
     clearSelectedMessage(focus) {

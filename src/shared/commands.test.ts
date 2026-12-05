@@ -80,6 +80,7 @@ describe('COMMANDS', () => {
       'Open chat in editor',
       'Regenerate reply',
       'Edit last message',
+      'Find in chat',
       'Rename chat…',
       'Archive chat',
       'Delete chat',
