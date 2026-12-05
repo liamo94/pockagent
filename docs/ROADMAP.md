@@ -29,18 +29,25 @@ in Phase 4 turns out to be cheap, pull it forward.
 See exactly what goes to the model and what it costs. Most of this phase is for learning.
 
 4. **Prompt diff:** what changed since the last request.
-5. **Replay a request** with a different model, reasoning level or system prompt.
+5. **Replay a request** with a different model, reasoning level or system prompt. The record
+   leaves attachments out (named by their size), so a replay rebuilds the request from the chat
+   rather than resending the record.
 7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,
    replies, attachments, thinking), cache hits and cost.
 8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with
    the provider's counting endpoint where there is one, against the model's limit. Also start the
-   chat's size from the last reply's real `inputTokens`, the provider's own count of what it was
-   sent, and estimate only what's been added since, so the bar and compaction drift less. Not for
+   chat's size from the last reply's real count, the provider's own count of what it was sent
+   (`contextTokens`; `inputTokens` adds up every call a reply made), and estimate only what's been
+   added since, so the bar and compaction drift less. Not for
    Claude Code as is: its count includes its own prompt (about 570 tokens with Haiku) and the way
    the harness wraps the history, which grew faster than the chat.
 9. **Prompt caching.** Add Anthropic cache breakpoints to the end of the system prompt and the latest
    message, then compare `cachedInputTokens` before and after in the inspector. Concept page:
-   prompt caching (new). Log it in CHANGELOG-AI.md.
+   prompt caching (new). Log it in CHANGELOG-AI.md. Add the breakpoints where the recorder sees
+   them (in the context, or middleware outside `RequestRecorder.wrap`), and show cache reads and
+   writes on the request, not only in its hover. Use the 5-minute cache: the cache-write price from
+   models.dev is the 5-minute one, and a 1-hour write costs twice the input price. Anthropic
+   caches nothing under a minimum length (1,024 to 4,096 tokens by model), so try it on a long chat.
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
     save no usage yet: record every model call, titles included, somewhere the dashboard can add
     up by model and day.

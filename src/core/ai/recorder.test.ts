@@ -62,9 +62,22 @@ describe('RequestRecorder', () => {
       'finish',
     ])
     expect(request!.events.every((e) => e.at >= 0)).toBe(true)
-    expect(request!.usage).toEqual({ inputTokens: 12, outputTokens: 4, cachedInputTokens: 10, price })
+    expect(request!.usage).toEqual({
+      inputTokens: 12,
+      outputTokens: 4,
+      cachedInputTokens: 10,
+      contextTokens: 12,
+      price,
+    })
     expect(request!.duration).toBeGreaterThanOrEqual(0)
     expect(request!.error).toBeUndefined()
+
+    // The inspector lists them without what they sent and got back, and fetches one in full.
+    const { call, body, events, ...summary } = request!
+    expect(recorder.summaries()).toEqual([summary])
+    expect([call, body, events].every(Boolean)).toBe(true)
+    expect(recorder.get(request!.id)).toBe(request)
+    expect(recorder.get('gone')).toBeNull()
   })
 
   it('says when something changed, so the inspector can update as a reply streams', async () => {
@@ -94,7 +107,7 @@ describe('RequestRecorder', () => {
     const [request] = recorder.list()
     expect(request!.events).toHaveLength(1)
     expect(request!.events[0]!.part).toMatchObject({ type: 'result', content: [{ type: 'text', text: 'A title' }] })
-    expect(request!.usage).toEqual({ inputTokens: 12, outputTokens: 4, cachedInputTokens: 10 })
+    expect(request!.usage).toEqual({ inputTokens: 12, outputTokens: 4, cachedInputTokens: 10, contextTokens: 12 })
   })
 
   it('says when a request was stopped or failed', async () => {
@@ -121,6 +134,27 @@ describe('RequestRecorder', () => {
     })
     await failed.consumeStream()
     expect(recorder.list()[1]!.error).toBe('Overloaded')
+
+    // A stream that breaks partway, like a dropped connection, says why rather than "Stopped."
+    const dropping = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'text-start', id: '1' })
+            controller.enqueue({ type: 'text-delta', id: '1', delta: 'Hi' })
+            setTimeout(() => controller.error(new TypeError('terminated')), 5)
+          },
+        }),
+      }),
+    })
+    const dropped = streamText({
+      model: recorder.wrap(dropping, { ref, label }),
+      prompt: 'hi',
+      maxRetries: 0,
+      onError: () => {},
+    })
+    await dropped.consumeStream()
+    expect(recorder.list()[2]).toMatchObject({ error: 'terminated', duration: expect.any(Number) })
   })
 
   it('records nothing while off, forgets everything when turned off, and keeps only the last 50', async () => {
@@ -137,6 +171,13 @@ describe('RequestRecorder', () => {
 
     recorder.setEnabled(false)
     expect(recorder.list()).toEqual([])
+  })
+
+  it('keeps dates as the time they stand for', () => {
+    expect(withoutFiles({ type: 'response-metadata', timestamp: new Date(0) })).toEqual({
+      type: 'response-metadata',
+      timestamp: '1970-01-01T00:00:00.000Z',
+    })
   })
 
   it('leaves images and files out, named by their size', () => {

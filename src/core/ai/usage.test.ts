@@ -11,7 +11,7 @@ describe('usage', () => {
         inputTokenDetails: { noCacheTokens: 60, cacheReadTokens: 40, cacheWriteTokens: undefined },
         outputTokenDetails: { textTokens: 20, reasoningTokens: 0 },
       }),
-    ).toEqual({ inputTokens: 100, outputTokens: 20, cachedInputTokens: 40 })
+    ).toEqual({ inputTokens: 100, outputTokens: 20, cachedInputTokens: 40, contextTokens: 100 })
     expect(
       fromSdkUsage({
         inputTokens: 100,
@@ -20,7 +20,7 @@ describe('usage', () => {
         inputTokenDetails: { noCacheTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 90 },
         outputTokenDetails: { textTokens: 20, reasoningTokens: undefined },
       }),
-    ).toEqual({ inputTokens: 100, outputTokens: 20, cacheWriteTokens: 90 })
+    ).toEqual({ inputTokens: 100, outputTokens: 20, cacheWriteTokens: 90, contextTokens: 100 })
   })
 
   it('keeps what a plan’s harness says the call would have cost at API prices', () => {
@@ -34,7 +34,7 @@ describe('usage', () => {
       },
       { plan: { apiCost: 0.04 } },
     )
-    expect(usage).toEqual({ inputTokens: 10, outputTokens: 2, apiCost: 0.04 })
+    expect(usage).toEqual({ inputTokens: 10, outputTokens: 2, apiCost: 0.04, contextTokens: 10 })
     expect(sumUsage(usage, usage).apiCost).toBeCloseTo(0.08)
   })
 
@@ -46,6 +46,14 @@ describe('usage', () => {
       ),
     ).toEqual({ inputTokens: 11, outputTokens: 6, reasoningTokens: 2, cachedInputTokens: 3 })
     expect(sumUsage(NO_USAGE, NO_USAGE)).toEqual(NO_USAGE)
+  })
+
+  it('keeps the size of the newest call, which is the chat’s size, not the sum', () => {
+    const first = { inputTokens: 100, outputTokens: 10, contextTokens: 100 }
+    const second = { inputTokens: 120, outputTokens: 10, contextTokens: 120 }
+    expect(sumUsage(first, second)).toMatchObject({ inputTokens: 220, contextTokens: 120 })
+    // An estimate of a call that broke off doesn't know the size.
+    expect(sumUsage(first, { inputTokens: 115, outputTokens: 3, estimated: true }).contextTokens).toBeUndefined()
   })
 
   it('keeps the price, and says when part of a sum is an estimate', () => {

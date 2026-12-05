@@ -7,7 +7,7 @@ import type {
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
-import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, TokenUsage } from '@shared/types'
+import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, RequestSummary, TokenUsage } from '@shared/types'
 import { NO_USAGE, sumUsage, withPrice } from './usage'
 
 /**
@@ -52,6 +52,27 @@ export class RequestRecorder {
     return this.requests
   }
 
+  /**
+   * The list without what each request sent and got back, which is the whole chat every time:
+   * small enough to send to the inspector every time something changes.
+   */
+  summaries(): RequestSummary[] {
+    return this.requests.map(({ id, label, model, startedAt, duration, usage, error }) => ({
+      id,
+      label,
+      model,
+      startedAt,
+      ...(duration !== undefined ? { duration } : {}),
+      ...(usage ? { usage } : {}),
+      ...(error ? { error } : {}),
+    }))
+  }
+
+  /** One request in full, or null once it's no longer kept. */
+  get(id: string): RecordedRequest | null {
+    return this.requests.find((r) => r.id === id) ?? null
+  }
+
   /** The model, recording each call made through it. Unchanged while recording is off. */
   wrap(model: LanguageModelV4, info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice }): LanguageModelV4 {
     if (!this.enabled) return model
@@ -72,7 +93,8 @@ export class RequestRecorder {
               controller.enqueue(part)
             },
             flush: () => this.end(request),
-            cancel: () => this.end(request, 'Stopped.'),
+            // Stopping the reply, or the stream failing partway, e.g. a dropped connection.
+            cancel: (reason) => this.end(request, endedEarly(reason)),
           })
           return { ...result, stream: result.stream.pipeThrough(record) }
         } catch (error) {
@@ -143,19 +165,26 @@ function fromProviderUsage(usage: LanguageModelV4Usage): TokenUsage {
     reasoningTokens: usage.outputTokens.reasoning,
     cachedInputTokens: usage.inputTokens.cacheRead,
     cacheWriteTokens: usage.inputTokens.cacheWrite,
+    contextTokens: usage.inputTokens.total,
   })
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
+/** Why a stream ended before it finished: you stopped it (no reason, or an abort), or it failed. */
+const endedEarly = (reason: unknown): string =>
+  reason === undefined || (reason instanceof Error && reason.name === 'AbortError') ? 'Stopped.' : errorText(reason)
+
 /**
  * A copy that's safe to keep and send to the UI: images and files become a note of their size,
- * so 50 requests with attachments don't fill memory, and errors become their message.
+ * so 50 requests with attachments don't fill memory, errors become their message and dates their
+ * ISO string.
  */
 export function withoutFiles(value: unknown): unknown {
   if (value instanceof Uint8Array) return `[${value.byteLength.toLocaleString('en-US')} bytes]`
   if (value instanceof ArrayBuffer) return `[${value.byteLength.toLocaleString('en-US')} bytes]`
   if (value instanceof URL) return value.href
+  if (value instanceof Date) return value.toISOString()
   if (value instanceof Error) return errorText(value)
   if (typeof value === 'string') {
     const base64 = value.replace(/^data:[^;]+;base64,/, '')

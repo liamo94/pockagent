@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-05: Phase 3 review
+
+- **`streamText` keeps no request body unless asked.** A model returns `request.body` from
+  `doStream`, but `streamText` only keeps it in its results with `include: { requestBody: true }`,
+  since it can be large. Middleware sees it either way, which is how the recorder gets it.
+- **Claude Code reports a body now.** `ClaudeCodeModel` returns what it hands the CLI (the system
+  prompt and the one message with the history wrapped inside) as `request.body`, so the
+  inspector's Wire tab shows it. See [concepts/harnesses.md](concepts/harnesses.md).
+- **A stream that fails partway cancels the middleware's stream with the error as its reason.** The
+  recorder used to call every cancel "Stopped."; it now keeps the error, and only an abort is a stop.
+- **Usage per step.** The agent loop sends a `step-usage` event as each model call finishes, and
+  each reply saves its last call's input as `contextTokens`. See
+  [concepts/tokens-and-cost.md](concepts/tokens-and-cost.md#what-we-record).
+
 ## 2026-12-05: recording requests
 
 - **Middleware sees every call.** `wrapLanguageModel` from the AI SDK wraps a model with

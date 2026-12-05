@@ -10,6 +10,7 @@ import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
+import { resolveSettings } from '@shared/settings'
 import type { Settings } from '@shared/types'
 import { createApi } from './api'
 import type { AppContext } from './app-context'
@@ -59,9 +60,9 @@ async function start(): Promise<void> {
 
   const chatWindow = new ChatWindow(state)
   const emit = chatWindow.send.bind(chatWindow)
-  // Until you choose, dev builds record requests and the installed app doesn't. "Dev" is `pnpm dev`,
-  // whose UI comes from the dev server: the same test the UI makes with import.meta.env.DEV.
-  const recordsRequests = (s: Settings): boolean => s.recordRequests ?? !!process.env.ELECTRON_RENDERER_URL
+  // `pnpm dev` loads the UI from the dev server. Until you choose, it records requests and the installed app doesn't.
+  const dev = !!process.env.ELECTRON_RENDERER_URL
+  const recordsRequests = (s: Settings): boolean => !!resolveSettings(s, dev).recordRequests
   // A streaming reply changes its request with every word, so the inspector hears at most four times a second.
   let requestsTimer: NodeJS.Timeout | null = null
   const recorder = new RequestRecorder(recordsRequests(settings.settings), () => {
@@ -200,6 +201,7 @@ async function start(): Promise<void> {
     clipboard,
     chatWindow,
     recorder,
+    dev,
     emit,
     applySettings,
   }

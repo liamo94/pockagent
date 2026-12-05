@@ -53,7 +53,9 @@ interface LiveReply {
   parts: PartsBuilder
   /** How many updates have been sent to the UI, so it can line them up (Message.seq). */
   seq: number
-  /** The text and thinking that arrived in this run, to estimate usage from if it breaks off. */
+  /** What this run's finished model calls used, as the provider counted them. */
+  finished: TokenUsage | null
+  /** The text and thinking since the last model call finished, to estimate usage from if it breaks off. */
   written: string
 }
 
@@ -178,7 +180,7 @@ export class ChatRunner {
 
     const parts = new PartsBuilder(message.parts)
     const partsBefore = parts.parts.length
-    run.reply = { messageId: message.id, parts, seq: 0, written: '' }
+    run.reply = { messageId: message.id, parts, seq: 0, finished: null, written: '' }
     const onEvent = this.streamTo(chatId, run.reply)
 
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
@@ -200,11 +202,15 @@ export class ChatRunner {
         attempt.kind === 'dropped' ? 'The connection dropped. Press Continue to get the rest.' : attempt.message
       emit({ type: 'toast', kind: 'error', message: `Couldn’t continue the reply. ${said}` })
     }
-    // A reply that broke off after words arrived has no count from the provider, but was charged.
-    const brokeOff = (signal.aborted || !attempt.ok) && run.reply.written
-    const partial = brokeOff ? estimateUsage(sent, run.reply.written) : null
-    const ending = this.ending(attempt, signal.aborted, model, partial, continuing)
-    const usage = ending.usage && withPrice(ending.usage, await this.priceOf(model))
+    // A run that stopped or failed keeps what its finished calls used, plus an estimate of the one
+    // that broke off after words arrived: the provider charged for it but never counted it.
+    const { finished, written } = run.reply
+    const partial = written ? estimateUsage(sent, written) : null
+    const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
+    const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing)
+    // A Continue that added nothing keeps the price the reply was written at.
+    const added = ending.usage !== continuing?.usage
+    const usage = ending.usage && added ? withPrice(ending.usage, await this.priceOf(model)) : ending.usage
     message = await store.updateMessage(message.id, { parts: parts.parts, ...ending, usage })
     emit({ type: 'message-updated', message })
     return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
@@ -254,27 +260,26 @@ export class ChatRunner {
   /**
    * What to save about how the reply ended. A Continue that stops or fails never makes the reply
    * worse: it keeps the text it had, plus any that arrived, and stays cut off so you can continue
-   * again. `partial` is the estimated usage of a reply that broke off after words arrived.
+   * again. `brokeOff` is what a run that stopped or failed used: its finished model calls, and an
+   * estimate of the one that broke off.
    */
   private ending(
     attempt: Attempt,
     stopped: boolean,
     model: ModelRef,
-    partial: TokenUsage | null,
+    brokeOff: TokenUsage | null,
     continuing?: Message,
   ): Ending {
     const none = { error: null, errorAction: null }
-    const plus = (usage: TokenUsage | null): TokenUsage | null =>
-      usage && partial ? sumUsage(usage, partial) : (usage ?? partial)
     if (continuing && (stopped || !attempt.ok)) {
-      return { status: 'complete', finishReason: 'length', ...none, usage: plus(continuing.usage) }
+      const before = continuing.usage
+      const usage = before && brokeOff ? sumUsage(before, brokeOff) : (before ?? brokeOff)
+      return { status: 'complete', finishReason: 'length', ...none, usage }
     }
-    if (stopped) {
-      return { status: 'stopped', finishReason: null, ...none, usage: plus(attempt.ok ? attempt.usage : null) }
-    }
+    if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: brokeOff }
     if (!attempt.ok) {
       const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId))
-      return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: partial }
+      return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: brokeOff }
     }
     const usage = continuing?.usage ? sumUsage(continuing.usage, attempt.usage) : attempt.usage
     return { status: 'complete', finishReason: attempt.finishReason, ...none, usage }
@@ -289,6 +294,11 @@ export class ChatRunner {
     }
     let retrying = false
     return (event) => {
+      if (event.type === 'step-usage') {
+        reply.finished = reply.finished ? sumUsage(reply.finished, event.usage) : event.usage
+        reply.written = ''
+        return
+      }
       if (event.type === 'retrying') {
         retrying = true
         const retry = { reason: event.reason, attempt: event.attempt, at: Date.now() + event.delay }

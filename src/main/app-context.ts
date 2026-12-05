@@ -21,6 +21,8 @@ export interface AppContext {
   clipboard: ClipboardOffers
   chatWindow: ChatWindow
   recorder: RequestRecorder
+  /** Whether this is `pnpm dev` rather than a built app. Its UI comes from the dev server. */
+  dev: boolean
   emit: (event: AppEvent) => void
   /** Applies settings that live outside the UI: theme, login item, global shortcuts. */
   applySettings: (settings: Settings) => void

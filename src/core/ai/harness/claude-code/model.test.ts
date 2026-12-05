@@ -71,7 +71,7 @@ describe('toClaudeInput', () => {
 describe('ClaudeCodeModel', () => {
   it('streams a reply through the AI SDK', async () => {
     const { model, calls } = fakeClaude(reply(['Hel', 'lo!']))
-    const result = streamText({ model, instructions: 'Be brief.', prompt: 'hi' })
+    const result = streamText({ model, instructions: 'Be brief.', prompt: 'hi', include: { requestBody: true } })
     const deltas: string[] = []
     for await (const part of result.fullStream) if (part.type === 'text-delta') deltas.push(part.text)
     expect(deltas).toEqual(['Hel', 'lo!'])
@@ -79,6 +79,8 @@ describe('ClaudeCodeModel', () => {
     // What it would have cost at API prices, for the note on the reply.
     expect(await result.providerMetadata).toEqual({ plan: { apiCost: 0.04 } })
     expect(calls[0]!.system).toBe('Be brief.')
+    // What Claude Code was handed stands in for the body on the wire, for the inspector.
+    expect((await result.request).body).toEqual({ system: 'Be brief.', content: [{ type: 'text', text: 'hi' }] })
   })
 
   it('answers generateText (used for chat titles)', async () => {

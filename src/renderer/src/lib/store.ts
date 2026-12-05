@@ -12,6 +12,7 @@ import type {
   ProviderId,
   ProviderInfo,
   RecordedRequest,
+  RequestSummary,
   Settings,
 } from '@shared/types'
 import { isBusy } from '@shared/chat-status'
@@ -20,6 +21,7 @@ import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { applyDelta } from '@shared/message-parts'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
+import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
 
 export type View = 'chat' | 'settings' | 'inspector'
@@ -85,10 +87,14 @@ interface State {
   editLastRequested: boolean
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
-  /** The recorded requests (core/ai/recorder.ts), loaded while the inspector is open. */
-  requests: RecordedRequest[]
-  /** The request the inspector shows. Null picks the newest. */
+  /** The recorded requests (core/ai/recorder.ts), without their contents, loaded while the inspector is open. */
+  requests: RequestSummary[]
+  /** The request the inspector shows. It stays put as others arrive; null until there's one to show. */
   inspectedRequestId: string | null
+  /** That request in full. */
+  inspectedRequest: RecordedRequest | null
+  /** Inspect was pressed on a reply that wasn't recorded, so the inspector says so. */
+  unrecordedReply: boolean
 }
 
 interface Actions {
@@ -106,6 +112,8 @@ interface Actions {
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
   openInspector(messageId?: string): void
   inspectRequest(requestId: string): void
+  /** Lets go of the recorded requests once the inspector closes, so none stay in the UI. */
+  forgetRequests(): void
   /** Shows or hides the expanded window's sidebar. */
   toggleSidebar(): void
   /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
@@ -166,10 +174,23 @@ export const useStore = create<StoreState>()((set, get) => {
     const [providers, defaultModel] = await Promise.all([api.providers.list(), api.providers.defaultModel()])
     set({ providers, defaultModel })
   }
-  const loadRequests = async (): Promise<RecordedRequest[]> => {
+  /** Fetches the inspected request in full when it's a new one, or still streaming. */
+  const loadInspected = async (): Promise<void> => {
+    const { inspectedRequestId: id, inspectedRequest: loaded, requests } = get()
+    if (!id) return set({ inspectedRequest: null })
+    if (loaded?.id === id && loaded.duration !== undefined) return
+    // Pushed out of the last 50: keep showing the copy we have.
+    if (!requests.some((r) => r.id === id)) return
+    const request = await api.inspector.get(id)
+    if (get().inspectedRequestId === id) set({ inspectedRequest: request })
+  }
+  /** Something was recorded, or a request grew. Opened before anything was, the first to arrive is shown. */
+  const reloadRequests = async (): Promise<void> => {
     const requests = await api.inspector.list()
-    set({ requests })
-    return requests
+    const { inspectedRequestId, unrecordedReply } = get()
+    if (requests.length === 0) return set({ requests, inspectedRequestId: null, inspectedRequest: null })
+    set({ requests, inspectedRequestId: inspectedRequestId ?? (unrecordedReply ? null : openingRequest(requests)) })
+    await loadInspected()
   }
   const loadMessages = async (chatId: string): Promise<void> => {
     const messages = await api.messages.list(chatId)
@@ -240,14 +261,19 @@ export const useStore = create<StoreState>()((set, get) => {
         void get().openChat(event.chatId)
         break
       case 'window-mode':
-        set({ expanded: event.expanded, pinned: event.pinned })
+        // The inspector needs the room, so collapsing the window goes back to the chat.
+        set((s) => ({
+          expanded: event.expanded,
+          pinned: event.pinned,
+          ...(!event.expanded && s.view === 'inspector' ? { view: 'chat' as const } : {}),
+        }))
         break
       case 'toast':
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
         break
       case 'requests-changed':
-        if (get().view === 'inspector') void loadRequests()
+        if (get().view === 'inspector') void reloadRequests()
         break
     }
   }
@@ -280,6 +306,8 @@ export const useStore = create<StoreState>()((set, get) => {
     addingKey: false,
     requests: [],
     inspectedRequestId: null,
+    inspectedRequest: null,
+    unrecordedReply: false,
     drafts: {},
 
     async init() {
@@ -350,13 +378,25 @@ export const useStore = create<StoreState>()((set, get) => {
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
     setAddingKey: (addingKey) => set({ addingKey }),
     openInspector: (messageId) => {
-      set({ view: 'inspector', palette: null, inspectedRequestId: null })
-      void loadRequests().then((requests) => {
-        const behind = messageId && requests.findLast((r) => r.label.messageId === messageId)
-        if (behind) set({ inspectedRequestId: behind.id })
+      set({
+        view: 'inspector',
+        palette: null,
+        inspectedRequestId: null,
+        inspectedRequest: null,
+        unrecordedReply: false,
+      })
+      void api.inspector.list().then((requests) => {
+        const id = openingRequest(requests, messageId)
+        set({ requests, inspectedRequestId: id, unrecordedReply: !!messageId && !id })
+        return loadInspected()
       })
     },
-    inspectRequest: (inspectedRequestId) => set({ inspectedRequestId }),
+    inspectRequest: (inspectedRequestId) => {
+      set({ inspectedRequestId, unrecordedReply: false })
+      void loadInspected()
+    },
+    forgetRequests: () =>
+      set({ requests: [], inspectedRequestId: null, inspectedRequest: null, unrecordedReply: false }),
     toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
     openPalette: (page = null) => set({ palette: { page } }),
     closePalette: () => set({ palette: null }),
@@ -450,8 +490,8 @@ export const useCurrentChat = (): Chat | null => useStore(currentChat)
 export const useCurrentModel = (): ModelRef | null => useStore(currentModel)
 export const useCurrentProvider = (): ProviderInfo | null => useStore(currentProvider)
 export const useCurrentMessages = (): Message[] => useStore(currentMessages)
-/** Whether requests are being recorded. Until you choose, dev builds record and the installed app doesn't. */
-export const useRecording = (): boolean => useStore((s) => s.settings?.recordRequests ?? import.meta.env.DEV)
+/** Whether requests are being recorded. Main decides the default (shared/settings.ts, resolveSettings). */
+export const useRecording = (): boolean => useStore((s) => !!s.settings?.recordRequests)
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 

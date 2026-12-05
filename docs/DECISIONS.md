@@ -90,15 +90,23 @@ something, and paste the answer back where you were.
 - **Token usage is saved on every reply,** with the model's price at the time (cache reads and
   writes included), so a reply's cost doesn't change when prices do. Prices are in USD. A reply
   that was stopped or broke off after words arrived saves an estimate, marked as one, because the
-  provider charged for it but never counted it. Claude Code replies save tokens and no price.
+  provider charged for it but never counted it. Only the model call that broke off is estimated;
+  earlier steps of the same reply keep the provider's counts. Claude Code replies save tokens and
+  no price. A continued reply saves one total at today's price, unless the Continue added nothing.
+  Each reply also saves its last call's input tokens (`contextTokens`), the chat's size as the
+  provider counted it, for the token counter (roadmap 3.8).
+- **Titles save no usage yet,** so the chat's total leaves them out. There's nowhere to keep a
+  call that isn't a message; the usage dashboard (roadmap 3.10) will log every call, titles
+  included.
 - **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
   shows the chat's total next to its title. A reply on your plan shows its tokens instead
   ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
   written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
   the hover adds what it would have cost at API prices, which Claude Code reports; that never
   goes into a total. The chat's total says every reply sends the whole chat again, which is why
-  tokens in grow so fast. A reply that cost nothing (failed or stopped before a word) shows
-  nothing.
+  tokens in grow so fast, how many replies aren't in its cost (on a plan, or with no known price),
+  and that replies you regenerated or edited away aren't counted. A reply that cost nothing
+  (failed or stopped before a word) shows nothing.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
@@ -136,21 +144,26 @@ something, and paste the answer back where you were.
 
 - **Plain chat only for now.** Attachments are images and text files. More capabilities come later.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record
-  requests). On by default in dev builds and off in the installed app until you choose. The last 50
+  requests). On by default in dev builds and off in the installed app until you choose; main
+  decides which and sends the UI the answer (`resolveSettings`). The last 50
   model calls stay in memory: what the AI SDK handed the provider, the body it sent over the wire,
   every stream part with its time, the usage and cost, and any error. Titles and summaries are
   recorded too, each labelled with what it was for and its chat. Attachments are left out, named by
-  their size, so memory stays small. Turning it off or quitting forgets them, and they're never in
-  Copy diagnostics. ⌘K → Copy last request copies the latest reply's request as JSON.
+  their size, so memory stays small. Turning it off or quitting forgets them, the UI lets go of
+  its copy when the inspector closes, and they're never in Copy diagnostics. ⌘K → Copy last request copies the latest reply's request as JSON.
 - **The inspector shows them,** as a page inside the window like Settings (⌘K → Open inspector, or
-  the Inspect button on a reply while recording is on). It grows the small window first, and Esc
-  goes back to the chat. On the left, every recorded request, newest first: what it was for, the
+  the Inspect button on a reply while recording is on). It grows the small window first, and
+  collapsing the window goes back to the chat, since the inspector needs the room. Back to chat
+  and Esc go back too. On the left, every recorded request, newest first: what it was for, the
   model, the chat, how long it took and what it cost. On the right, one request: time to the first
   words, total time and tokens a second, then three tabs. Sent is what the AI SDK handed the
   provider (settings, every message as parts, tools). Wire is the body sent over the network, when
-  the provider reports it (Claude Code never does). Stream is every part as it arrived, with its time
-  in milliseconds. It updates while a reply streams, at most four times a second. With recording
-  off, it says so and offers the switch.
+  the provider reports it; for Claude Code it's what we hand the CLI, the history wrapped into one
+  message. Stream is every part as it arrived, with its time in milliseconds. It updates while a
+  reply streams, at most four times a second, and stays on the request you chose: opened from ⌘K
+  it starts at the newest, and the title that follows a reply doesn't take over. Inspect on a
+  reply that wasn't recorded says so rather than showing another request. With recording off, it
+  says so and offers the switch.
 - **Replies run through our own agent loop** (`core/ai/loop/`), with no tools yet, so tools and approvals
   can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.

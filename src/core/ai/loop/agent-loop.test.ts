@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { z } from 'zod'
 import { defineTool, type Tool } from '../tools/tool'
+import type { TokenUsage } from '@shared/types'
 import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
 
 const usage = {
@@ -43,8 +44,10 @@ const addTool = defineTool({
   execute: async ({ a, b }) => ({ sum: a + b }),
 })
 
+/** Runs the loop. Each finished call's usage is in `usages`, and every other event in `events`. */
 function run(model: MockLanguageModelV4, tools: Tool[], overrides: Partial<AgentRun> = {}) {
   const events: AgentEvent[] = []
+  const usages: TokenUsage[] = []
   const result = runAgent(
     {
       chatId: 'chat',
@@ -56,16 +59,20 @@ function run(model: MockLanguageModelV4, tools: Tool[], overrides: Partial<Agent
       signal: new AbortController().signal,
       ...overrides,
     },
-    (event) => events.push(event),
+    (event) => (event.type === 'step-usage' ? usages.push(event.usage) : events.push(event)),
   )
-  return { result, events }
+  return { result, events, usages }
 }
 
 describe('runAgent', () => {
   it('stops after one step when the model asks for no tools', async () => {
     const model = new MockLanguageModelV4({ doStream: [reply(say('Hi!'))] })
     const { result, events } = run(model, [])
-    expect(await result).toEqual({ steps: 1, usage: { inputTokens: 10, outputTokens: 5 }, finishReason: 'stop' })
+    expect(await result).toEqual({
+      steps: 1,
+      usage: { inputTokens: 10, outputTokens: 5, contextTokens: 10 },
+      finishReason: 'stop',
+    })
     expect(events).toEqual([{ type: 'text', text: 'Hi!' }])
     expect(model.doStreamCalls[0]!.tools).toBeUndefined()
   })
@@ -79,10 +86,15 @@ describe('runAgent', () => {
     const model = new MockLanguageModelV4({
       doStream: [reply([callTool('add', { a: 2, b: 3 })], 'tool-calls'), reply(say('It is 5.'))],
     })
-    const { result, events } = run(model, [addTool])
+    const { result, events, usages } = run(model, [addTool])
 
     expect((await result).steps).toBe(2)
-    expect((await result).usage).toEqual({ inputTokens: 20, outputTokens: 10 })
+    expect((await result).usage).toEqual({ inputTokens: 20, outputTokens: 10, contextTokens: 10 })
+    // Each call says what it used as it finishes, so a run that stops later keeps them.
+    expect(usages).toEqual([
+      { inputTokens: 10, outputTokens: 5, contextTokens: 10 },
+      { inputTokens: 10, outputTokens: 5, contextTokens: 10 },
+    ])
     expect(events).toEqual([
       { type: 'tool-call', toolCallId: 'call-1', toolName: 'add', input: { a: 2, b: 3 }, state: 'running' },
       { type: 'tool-state', toolCallId: 'call-1', state: 'running' },

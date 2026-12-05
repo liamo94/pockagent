@@ -112,6 +112,16 @@ export function parseSettings(raw: unknown): Settings {
 export const DEFAULT_SETTINGS: Settings = parseSettings({})
 
 /**
+ * Settings with each "until you choose" decided, as main sends them to the UI and uses them itself.
+ * Record requests is on in dev builds (`pnpm dev`) and off in the installed app. Only main knows
+ * which this is, so the UI never has to work it out too.
+ */
+export const resolveSettings = (settings: Settings, dev: boolean): Settings => ({
+  ...settings,
+  recordRequests: settings.recordRequests ?? dev,
+})
+
+/**
  * What settings.json keeps once `patch` is applied to `saved` (what it kept before). Shortcuts are
  * only the ones you set yourself, not the defaults filled in around them, so a default added or
  * changed in a later version still reaches you, and one left off for a clash comes back once its

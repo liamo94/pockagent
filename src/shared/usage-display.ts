@@ -59,18 +59,21 @@ export interface UsageTotal {
   cost: number | null
   /** What the plan's replies would have cost at API prices. */
   apiCost: number
+  /** Replies with tokens but no price (on a plan, or a model models.dev doesn't price), left out of `cost`. */
+  unpriced: number
   /** Some of it is our estimate. */
   estimated: boolean
 }
 
 export function totalUsage(usages: (TokenUsage | null)[]): UsageTotal {
-  const total: UsageTotal = { inputTokens: 0, outputTokens: 0, cost: null, apiCost: 0, estimated: false }
+  const total: UsageTotal = { inputTokens: 0, outputTokens: 0, cost: null, apiCost: 0, unpriced: 0, estimated: false }
   for (const usage of usages) {
     if (!usage) continue
     total.inputTokens += usage.inputTokens
     total.outputTokens += usage.outputTokens
     const cost = costOf(usage)
     if (cost !== null) total.cost = (total.cost ?? 0) + cost
+    else if (usage.inputTokens + usage.outputTokens > 0) total.unpriced++
     total.apiCost += usage.apiCost ?? 0
     total.estimated ||= !!usage.estimated
   }
@@ -82,12 +85,19 @@ export const totalLabel = (total: UsageTotal): string | null =>
 
 /** The lines of a chat total's tooltip. */
 export function describeTotal(total: UsageTotal): string {
-  const lines = [
-    'This chat so far',
-    `${count(total.inputTokens)} tokens in, ${count(total.outputTokens)} out`,
-    'Every reply sends the whole chat again, so tokens in add up fast.',
-  ]
-  if (total.cost !== null) lines.splice(2, 0, `${formatCost(total.cost)}${total.estimated ? ', partly estimated' : ''}`)
+  const lines = ['This chat so far', `${count(total.inputTokens)} tokens in, ${count(total.outputTokens)} out`]
+  if (total.cost !== null) {
+    lines.push(`${formatCost(total.cost)}${total.estimated ? ', partly estimated' : ''}`)
+    // Only worth saying when some replies have a cost: otherwise none do, and the tokens are the total.
+    if (total.unpriced) {
+      const replies = total.unpriced === 1 ? '1 reply isn’t' : `${total.unpriced} replies aren’t`
+      lines.push(`${replies} in the cost: on your plan, or at a price nobody knows.`)
+    }
+  }
   if (total.apiCost) lines.push(`Your plan covers it. About ${formatCost(total.apiCost)} at API prices.`)
+  lines.push(
+    'Every reply sends the whole chat again, so tokens in add up fast.',
+    'Replies you regenerated or edited away aren’t counted, though they were charged.',
+  )
   return lines.join('\n')
 }

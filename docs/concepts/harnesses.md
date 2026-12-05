@@ -17,6 +17,10 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
   folder. It's plain chat.
 - API key environment variables are removed, so it can only use your subscription.
 - Each run takes one message, so earlier turns go in a `<history>` block (see [Context](context.md)).
+  The inspector's Wire tab shows exactly that message (see [requests](requests.md)).
+- Your plan pays, but Claude Code says what each run would have cost at API prices
+  (`total_cost_usd`). `model.ts` passes it on in the finish part's `providerMetadata`, and the
+  reply shows it as a hover note (see [tokens and cost](tokens-and-cost.md#what-we-record)).
 - Its models' context limits come from models.dev, by the model each alias stands for (see
   [models and providers](models-and-providers.md)). The harness wraps the history and adds its
   own short system prompt, so the provider's count runs a little above our estimate of the chat.

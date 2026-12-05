@@ -1,12 +1,14 @@
 import type { ApiGroups } from '@shared/api'
+import { resolveSettings } from '@shared/settings'
 import type { AppContext } from '../app-context'
 
-export const settingsApi = ({ settings, applySettings, emit }: AppContext): ApiGroups['settings'] => ({
-  get: async () => settings.settings,
+export const settingsApi = ({ settings, applySettings, emit, dev }: AppContext): ApiGroups['settings'] => ({
+  get: async () => resolveSettings(settings.settings, dev),
   update: async (patch) => {
     const next = settings.update(patch)
     applySettings(next)
-    emit({ type: 'settings-changed', settings: next })
-    return next
+    const shown = resolveSettings(next, dev)
+    emit({ type: 'settings-changed', settings: shown })
+    return shown
   },
 })

@@ -1,4 +1,4 @@
-import type { RecordedRequest, RequestLabel } from './types'
+import type { RecordedRequest, RequestLabel, RequestSummary } from './types'
 
 /**
  * How the inspector reads a recorded request (core/ai/recorder.ts): what was sent, laid out by
@@ -95,3 +95,15 @@ export function requestTimings(request: RecordedRequest): Timings {
   const output = request.usage?.outputTokens ?? 0
   return { firstWords, total, tokensPerSecond: writing > 0 && output > 0 ? output / writing : null }
 }
+
+/**
+ * Which request the inspector opens at: the latest one behind the reply `messageId`, or else the
+ * newest. Null when that reply wasn't recorded, or nothing has been yet.
+ */
+export function openingRequest(requests: RequestSummary[], messageId?: string): string | null {
+  const found = messageId ? requests.findLast((r) => r.label.messageId === messageId) : requests.at(-1)
+  return found?.id ?? null
+}
+
+/** Whether a request sent the whole chat: replies do, while a title or summary sends a prompt of its own. */
+export const sendsWholeChat = (label: RequestLabel): boolean => label.kind === 'reply' || label.kind === 'continue'
