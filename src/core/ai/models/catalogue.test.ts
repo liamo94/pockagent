@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { costTier, formatPrice } from '@shared/pricing'
+import { costOf, costTier, formatPrice } from '@shared/pricing'
 import { extractEntries, ModelCatalogue } from './catalogue'
 
 const ids = { anthropic: 'anthropic', openai: 'openai' }
@@ -31,7 +31,7 @@ describe('extractEntries', () => {
     expect(entries).toEqual({
       openai: {
         'gpt-x': {
-          price: { input: 1, output: 5 },
+          price: { input: 1, output: 5, cacheRead: 0.1 },
           about: 'Good at things',
           capabilities: { reasoning: true, tools: true, vision: true },
         },
@@ -93,6 +93,21 @@ describe('costTier', () => {
     expect(costTier({ input: 3, output: 15 })).toBe('Mid') // Sonnet
     expect(costTier({ input: 5, output: 25 })).toBe('Pricey') // Opus
     expect(costTier({ input: 30, output: 180 })).toBe('Very expensive') // Pro
+  })
+
+  it('works out a reply’s cost at the price saved with it, cache reads and writes at their own prices', () => {
+    const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
+    // 1M tokens in, of which 600K came from the cache and 200K went into it, and 100K out.
+    const usage = {
+      inputTokens: 1_000_000,
+      cachedInputTokens: 600_000,
+      cacheWriteTokens: 200_000,
+      outputTokens: 100_000,
+    }
+    expect(costOf({ ...usage, price })).toBeCloseTo(0.2 * 3 + 0.6 * 0.3 + 0.2 * 3.75 + 0.1 * 15)
+    // Without cache prices, cached tokens cost what any input does.
+    expect(costOf({ ...usage, price: { input: 3, output: 15 } })).toBeCloseTo(3 + 1.5)
+    expect(costOf(usage)).toBeNull() // a plan, or a price nobody knows
   })
 
   it('formats the exact numbers for the tooltip', () => {

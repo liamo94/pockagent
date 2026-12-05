@@ -17,6 +17,7 @@ import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
+const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
@@ -60,7 +61,7 @@ function setup(chat: MockLanguageModelV4, options: { visible?: boolean } = {}) {
   const providers = {
     languageModel: (ref: { modelId: string }) => (ref.modelId === 'claude-haiku' ? titler : chat),
     models: () => [
-      { ...model, name: 'Test', limits: { context: 1000, output: 200 } },
+      { ...model, name: 'Test', price, limits: { context: 1000, output: 200 } },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
     billingUrl: () => 'https://example.com/billing',
@@ -97,6 +98,8 @@ describe('ChatService', () => {
 
     expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete', finishReason: 'stop' })
     expect(messageText(await lastMessage(store, chat.id))).toBe('Hello!')
+    // The provider's count, with the price at the time so its cost doesn't change later.
+    expect((await lastMessage(store, chat.id)).usage).toEqual({ inputTokens: 1, outputTokens: 1, price })
     expect(events.flatMap((e) => (e.type === 'message-delta' ? [{ seq: e.seq, update: e.update }] : []))).toEqual([
       { seq: 1, update: { index: 0, part: { type: 'text', text: 'Hel' } } },
       { seq: 2, update: { index: 0, append: 'lo!' } },
@@ -129,6 +132,8 @@ describe('ChatService', () => {
     expect((await lastMessage(store, chat.id)).status).toBe('error')
     expect((await lastMessage(store, chat.id)).error).toBe('boom')
     expect((await lastMessage(store, chat.id)).finishReason).toBeNull()
+    // Nothing was written, so nothing to count.
+    expect((await lastMessage(store, chat.id)).usage).toBeNull()
     expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'error' } })
   })
 
@@ -195,7 +200,22 @@ describe('ChatService', () => {
     service.stop(chat.id)
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('stopped'))
     expect(messageText(await lastMessage(store, chat.id))).toBe('partial')
+    expect((await lastMessage(store, chat.id)).usage).toMatchObject({ outputTokens: 2, estimated: true })
     expect(service.getStatuses()).toEqual({})
+  })
+
+  it('estimates the usage of a reply that broke off, since the provider charged but never counted it', async () => {
+    const dropped = Object.assign(new Error('terminated'), { name: 'TypeError' })
+    const { store, service } = setup(
+      new MockLanguageModelV4({ doStream: streamOf(['Twelve chars'], { error: dropped }) }),
+    )
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const reply = await lastMessage(store, chat.id)
+    expect(reply.status).toBe('error')
+    expect(reply.usage).toMatchObject({ outputTokens: 3, estimated: true, price })
+    expect(reply.usage!.inputTokens).toBeGreaterThan(0)
   })
 
   it('says how many updates a reply fetched mid-stream already includes', async () => {

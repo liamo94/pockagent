@@ -4,7 +4,7 @@ import type { ModelInfo, ModelRef, TokenUsage } from '@shared/types'
 import { pickSmallModel } from '../models/model-lists'
 import type { ProviderRegistry } from '../models/registry'
 import { PROMPTS } from '../prompts'
-import { fromSdkUsage } from '../usage'
+import { fromSdkUsage, withPrice } from '../usage'
 import { roomToSend } from './context-window'
 import { CHARS_PER_TOKEN } from './estimate-tokens'
 
@@ -48,7 +48,8 @@ export class Summariser {
     signal?: AbortSignal
   }): Promise<Summary> {
     const full = transcript(input.messages, input.previous)
-    const { model, room } = pickSummaryModel(await this.providers.models(), input.chatModel, tokensIn(full))
+    const models = await this.providers.models()
+    const { model, room } = pickSummaryModel(models, input.chatModel, tokensIn(full))
     const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(PROMPTS.summary)) * CHARS_PER_TOKEN
     const { text, usage } = await generateText({
       model: await this.providers.languageModel(model),
@@ -59,7 +60,8 @@ export class Summariser {
     })
     const summary = text.trim()
     if (!summary) throw new Error('The summary came back empty.')
-    return { text: summary, model, usage: fromSdkUsage(usage) }
+    const price = models.find((m) => sameModel(m, model))?.price
+    return { text: summary, model, usage: withPrice(fromSdkUsage(usage), price) }
   }
 }
 

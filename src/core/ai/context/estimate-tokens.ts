@@ -21,22 +21,23 @@ export const IMAGE_TOKENS = 1600
 /** Each message carries a few tokens of wrapping (its role and where it starts and ends). */
 const MESSAGE_TOKENS = 4
 
-const fromText = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
+/** A rough count of the tokens in some text. */
+export const estimateTextTokens = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
 
 export function estimateTokens(context: ModelContext): number {
-  const instructions = context.instructions ? fromText(context.instructions) + MESSAGE_TOKENS : 0
+  const instructions = context.instructions ? estimateTextTokens(context.instructions) + MESSAGE_TOKENS : 0
   return context.messages.reduce((total, message) => total + messageTokens(message), instructions)
 }
 
 function messageTokens(message: ModelMessage): number {
   const content = message.content
-  if (typeof content === 'string') return MESSAGE_TOKENS + fromText(content)
+  if (typeof content === 'string') return MESSAGE_TOKENS + estimateTextTokens(content)
   let total = MESSAGE_TOKENS
   for (const part of content) {
     switch (part.type) {
       case 'text':
       case 'reasoning':
-        total += fromText(part.text)
+        total += estimateTextTokens(part.text)
         break
       case 'image':
         total += IMAGE_TOKENS
@@ -45,14 +46,14 @@ function messageTokens(message: ModelMessage): number {
         total += part.mediaType.startsWith('image/') ? IMAGE_TOKENS : fileTokens(part.data)
         break
       case 'tool-call':
-        total += fromText(part.toolName + JSON.stringify(part.input ?? null))
+        total += estimateTextTokens(part.toolName + JSON.stringify(part.input ?? null))
         break
       case 'tool-result':
-        total += fromText(JSON.stringify(part.output))
+        total += estimateTextTokens(JSON.stringify(part.output))
         break
       default:
         // Anything else is rare in a chat; count what it would look like written out.
-        total += fromText(JSON.stringify(part))
+        total += estimateTextTokens(JSON.stringify(part))
     }
   }
   return total
@@ -60,7 +61,7 @@ function messageTokens(message: ModelMessage): number {
 
 /** Files that aren't images are sent as their contents, so count them as text. */
 function fileTokens(data: unknown): number {
-  if (typeof data === 'string') return fromText(data)
+  if (typeof data === 'string') return estimateTextTokens(data)
   if (data instanceof Uint8Array) return Math.ceil(data.byteLength / CHARS_PER_TOKEN)
   return 0 // a URL or a file the provider already has: we can't see inside
 }

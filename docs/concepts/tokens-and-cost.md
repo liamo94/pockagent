@@ -80,3 +80,17 @@ to mark where the cached part ends, which pockagent doesn't do yet. Cached token
 Every reply saves its `usage` (`shared/types.ts`, `TokenUsage`), added up over every step of the
 [agent loop](agent-loop.md) by `core/ai/usage.ts`. The UI doesn't show it yet (ROADMAP.md, Phase 3). Claude Code replies
 record usage too, though your plan covers the cost.
+
+- **Input tokens include the cache.** `cachedInputTokens` were read from the prompt cache and
+  `cacheWriteTokens` were written to it, and both are part of `inputTokens`. They're priced
+  differently: on Anthropic a cache read costs a tenth of normal input and a write about 1.25×.
+- **The price is saved with the usage.** Each reply keeps the model's price per million tokens
+  (`TokenUsage.price`, from models.dev) at the time, so its cost stays what you were charged when
+  prices change later. `costOf` (`shared/pricing.ts`) works out the cost from the two. A reply on
+  your plan has no price, so no cost. Summaries save theirs the same way.
+- **A reply that breaks off is estimated.** Providers count a reply's tokens when it finishes, in
+  its last stream event. A reply you stopped, or whose connection dropped, never gets there, but
+  the provider still charged for what it read and wrote. So `estimateUsage` guesses from what was
+  sent and the text that arrived, and marks the usage `estimated`. It runs low when the model
+  thought in a way the provider hides. A reply that fails before any words gets no usage: a
+  refused request isn't charged.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fromSdkUsage, NO_USAGE, sumUsage } from './usage'
+import { estimateUsage, fromSdkUsage, NO_USAGE, sumUsage, withPrice } from './usage'
 
 describe('usage', () => {
   it('converts the SDK shape, leaving out details that are zero or missing', () => {
@@ -12,6 +12,15 @@ describe('usage', () => {
         outputTokenDetails: { textTokens: 20, reasoningTokens: 0 },
       }),
     ).toEqual({ inputTokens: 100, outputTokens: 20, cachedInputTokens: 40 })
+    expect(
+      fromSdkUsage({
+        inputTokens: 100,
+        outputTokens: 20,
+        totalTokens: 120,
+        inputTokenDetails: { noCacheTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 90 },
+        outputTokenDetails: { textTokens: 20, reasoningTokens: undefined },
+      }),
+    ).toEqual({ inputTokens: 100, outputTokens: 20, cacheWriteTokens: 90 })
   })
 
   it('adds two counts, details included', () => {
@@ -22,5 +31,24 @@ describe('usage', () => {
       ),
     ).toEqual({ inputTokens: 11, outputTokens: 6, reasoningTokens: 2, cachedInputTokens: 3 })
     expect(sumUsage(NO_USAGE, NO_USAGE)).toEqual(NO_USAGE)
+  })
+
+  it('keeps the price, and says when part of a sum is an estimate', () => {
+    const price = { input: 1, output: 5 }
+    const real = withPrice({ inputTokens: 10, outputTokens: 5, cacheWriteTokens: 8 }, price)
+    expect(sumUsage(real, { inputTokens: 1, outputTokens: 1, cacheWriteTokens: 1, estimated: true })).toEqual({
+      inputTokens: 11,
+      outputTokens: 6,
+      cacheWriteTokens: 9,
+      estimated: true,
+      price,
+    })
+    expect(withPrice(NO_USAGE, undefined)).toEqual(NO_USAGE)
+  })
+
+  it('estimates what a reply that broke off read and wrote', () => {
+    const sent = { instructions: 'Be brief.', messages: [{ role: 'user' as const, content: 'hello there' }] }
+    // 9 and 11 characters, plus a few tokens of wrapping each; 8 characters written.
+    expect(estimateUsage(sent, 'Hi there')).toEqual({ inputTokens: 14, outputTokens: 2, estimated: true })
   })
 })

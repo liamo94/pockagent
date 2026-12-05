@@ -4,6 +4,17 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-05: usage, prices and estimates
+
+- **The AI SDK reports cache writes as well as reads.** `inputTokenDetails.cacheWriteTokens` is
+  now saved as `TokenUsage.cacheWriteTokens`, next to `cachedInputTokens`. Both are included in
+  `inputTokens`, and they're priced differently, so the cost needs both. models.dev lists
+  `cache_read` and `cache_write` prices, which `ModelPrice` now keeps.
+- **A stopped stream reports no usage.** Providers send the count in the last stream event
+  (`finish`), which a stopped or dropped reply never gets to, though the provider still charged
+  for it. We estimate it instead (`estimateUsage` in `core/ai/usage.ts`) and mark it `estimated`.
+  See [concepts/tokens-and-cost.md](concepts/tokens-and-cost.md#what-we-record).
+
 ## 2026-12-05: Claude Code's context limits
 
 - **The Agent SDK says what an alias stands for.** `supportedModels()` gives each model a
