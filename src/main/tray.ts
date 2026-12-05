@@ -18,6 +18,23 @@ function resource(...parts: string[]): string {
   return app.isPackaged ? join(process.resourcesPath, ...parts) : join(app.getAppPath(), 'resources', ...parts)
 }
 
+/** A busy animation: each frame's icon and how long it shows. scripts/make-icons.py draws them. */
+type Animation = { icon: string; ms: number }[]
+
+const ANIMATIONS = {
+  /** The eyes look left, ahead, right, ahead. */
+  glance: [0, 1, 2, 3].map((i) => ({ icon: `glance${i}Template`, ms: 350 })),
+  /** A quick blink every second or so. Starts mid-blink so the change shows at once. */
+  blink: [
+    { icon: 'blinkHalfTemplate', ms: 60 },
+    { icon: 'blinkShutTemplate', ms: 120 },
+    { icon: 'blinkHalfTemplate', ms: 60 },
+    { icon: 'idleTemplate', ms: 1200 },
+  ],
+} satisfies Record<string, Animation>
+
+const BUSY: Animation = ANIMATIONS.blink
+
 const icon = (name: string): NativeImage => nativeImage.createFromPath(resource('tray', `${name}.png`))
 
 /**
@@ -27,7 +44,6 @@ const icon = (name: string): NativeImage => nativeImage.createFromPath(resource(
 export class TrayIcon {
   private tray: Tray
   private statuses: Record<string, ChatStatus> = {}
-  private frame = 0
   private animation: NodeJS.Timeout | undefined
 
   constructor(private actions: Actions) {
@@ -48,19 +64,20 @@ export class TrayIcon {
     const states = Object.values(this.statuses)
     const bar = nativeTheme.shouldUseDarkColors ? 'Dark' : 'Light'
     if (states.some(isBusy)) {
-      if (!this.animation) {
-        this.animation = setInterval(() => {
-          this.frame = (this.frame + 1) % 3
-          this.tray.setImage(icon(`streaming${this.frame}Template`))
-        }, 350)
-      }
+      if (!this.animation) this.animate(0)
       return
     }
-    clearInterval(this.animation)
+    clearTimeout(this.animation)
     this.animation = undefined
     if (states.some((s) => s.type === 'error')) this.tray.setImage(icon(`error${bar}`))
     else if (states.some((s) => s.type === 'unread')) this.tray.setImage(icon(`unread${bar}`))
     else this.tray.setImage(icon('idleTemplate'))
+  }
+
+  private animate(frame: number): void {
+    const { icon: name, ms } = BUSY[frame % BUSY.length]!
+    this.tray.setImage(icon(name))
+    this.animation = setTimeout(() => this.animate(frame + 1), ms)
   }
 
   private async showMenu(): Promise<void> {
