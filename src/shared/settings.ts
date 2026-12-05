@@ -17,46 +17,66 @@ export const DEFAULT_WINDOW_SHORTCUTS = defaultShortcuts('shortcut')
 /** v1 saved shortcuts under these names. */
 const LEGACY_SHORTCUT_IDS: Record<string, string> = { toggle: 'toggle-window', newChat: 'new-chat' }
 
-/**
- * Saved shortcuts over the defaults. A default for a command you haven't set, whose keys you've
- * given another command (a default added in a later version, say), is left off rather than taking
- * the keys back.
- */
-function withDefaults(saved: Record<string, string>, defaults: Record<string, string>): Record<string, string> {
-  const taken = new Set(Object.entries(saved).flatMap(([id, keys]) => (keys && findCommand(id) ? [keys] : [])))
-  const kept = Object.fromEntries(
-    Object.entries(defaults).map(([id, keys]) => [id, id in saved || !taken.has(keys) ? keys : '']),
-  )
-  return { ...kept, ...saved }
+type ShortcutKind = 'shortcuts' | 'windowShortcuts'
+const DEFAULTS: Record<ShortcutKind, Record<string, string>> = {
+  shortcuts: DEFAULT_SHORTCUTS,
+  windowShortcuts: DEFAULT_WINDOW_SHORTCUTS,
 }
 
-const shortcuts = z.record(z.string(), z.string()).transform((saved) => {
-  const renamed = Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
-  return withDefaults(renamed, DEFAULT_SHORTCUTS)
-})
+/**
+ * Saved shortcuts of both kinds over the defaults. A default for a command you haven't set, whose
+ * keys you've given another command (a default added in a later version, say), is left off rather
+ * than taking the keys back. Both kinds count, since a global shortcut works in the window too.
+ */
+function withDefaults(
+  saved: Record<ShortcutKind, Record<string, string>>,
+): Record<ShortcutKind, Record<string, string>> {
+  // Which commands have each keys, of the ones that still exist.
+  const owners = new Map<string, string[]>()
+  for (const record of [saved.shortcuts, saved.windowShortcuts]) {
+    for (const [id, keys] of Object.entries(record)) {
+      if (keys && findCommand(id)) owners.set(keys, [...(owners.get(keys) ?? []), id])
+    }
+  }
+  const fill = (kind: ShortcutKind): Record<string, string> => {
+    const kept = Object.entries(DEFAULTS[kind]).map(([id, keys]) => {
+      const takenByAnother = (owners.get(keys) ?? []).some((owner) => owner !== id)
+      return [id, id in saved[kind] || !takenByAnother ? keys : '']
+    })
+    return { ...Object.fromEntries(kept), ...saved[kind] }
+  }
+  return { shortcuts: fill('shortcuts'), windowShortcuts: fill('windowShortcuts') }
+}
 
-const windowShortcuts = z
-  .record(z.string(), z.string())
-  .transform((saved) => withDefaults(saved, DEFAULT_WINDOW_SHORTCUTS))
+/** The shortcuts saved in settings.json, before defaults are filled in. */
+const savedShortcuts = z.record(z.string(), z.string())
+
+const renameLegacy = (saved: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
 
 const modelRef = z.object({
   providerId: z.custom<ProviderId>((value) => typeof value === 'string'),
   modelId: z.string(),
 })
 
-export const settingsSchema = z.object({
-  defaultModel: modelRef.nullable().default(null).catch(null),
-  /** "Custom instructions": sent as the system prompt in every chat. */
-  systemPrompt: z.string().default('').catch(''),
-  appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
-  theme: z.string().default('mangle').catch('mangle'),
-  shortcuts: shortcuts.default(DEFAULT_SHORTCUTS).catch(DEFAULT_SHORTCUTS),
-  windowShortcuts: windowShortcuts.default(DEFAULT_WINDOW_SHORTCUTS).catch(DEFAULT_WINDOW_SHORTCUTS),
-  notifications: z.boolean().default(true).catch(true),
-  launchAtLogin: z.boolean().default(false).catch(false),
-  /** Where "Open chat in editor" opens chats (shared/editors.ts). */
-  editor: z.enum(EDITOR_IDS).default('default').catch('default'),
-})
+export const settingsSchema = z
+  .object({
+    defaultModel: modelRef.nullable().default(null).catch(null),
+    /** "Custom instructions": sent as the system prompt in every chat. */
+    systemPrompt: z.string().default('').catch(''),
+    appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
+    theme: z.string().default('mangle').catch('mangle'),
+    /** Global shortcuts per command ID. withDefaults fills in the rest below. */
+    shortcuts: savedShortcuts.transform(renameLegacy).default({}).catch({}),
+    /** Shortcuts inside the window per command ID. */
+    windowShortcuts: savedShortcuts.default({}).catch({}),
+    notifications: z.boolean().default(true).catch(true),
+    launchAtLogin: z.boolean().default(false).catch(false),
+    /** Where "Open chat in editor" opens chats (shared/editors.ts). */
+    editor: z.enum(EDITOR_IDS).default('default').catch('default'),
+  })
+  // The two kinds of shortcut are filled in together, so each can see what the other has taken.
+  .transform((settings) => ({ ...settings, ...withDefaults(settings) }))
 
 export type Settings = z.output<typeof settingsSchema>
 export type Appearance = Settings['appearance']

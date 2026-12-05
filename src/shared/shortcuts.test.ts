@@ -134,6 +134,12 @@ describe('default shortcuts', () => {
       parseSettings({ windowShortcuts: { 'removed-command': 'Command+R' } }).windowShortcuts['regenerate-reply'],
     ).toBe('Command+R')
   })
+
+  it('give way to keys you gave a command of the other kind, but not the same command', () => {
+    // A global shortcut works in the window too, so a new in-window default can't take it back.
+    expect(parseSettings({ shortcuts: { 'toggle-window': 'Command+R' } }).windowShortcuts['regenerate-reply']).toBe('')
+    expect(parseSettings({ shortcuts: { 'new-chat': 'Command+N' } }).windowShortcuts['new-chat']).toBe('Command+N')
+  })
 })
 
 describe('shortcutRows', () => {

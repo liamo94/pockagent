@@ -56,6 +56,8 @@ export interface CommandDefinition {
   inPalette?: false
   /** Holding its shortcut runs it again and again, for commands that move through a list (⌃Tab, ⌥↑). */
   repeats?: true
+  /** False for commands Settings doesn't offer a shortcut inside the window for. */
+  inWindow?: false
 }
 
 export const APPEARANCE_NAMES: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' }
@@ -107,6 +109,8 @@ export const COMMANDS = [
     runsIn: 'main',
     globalShortcut: 'Control+Alt+Space',
     inPalette: false,
+    // Inside the window it could only hide it, which ⌘W already does.
+    inWindow: false,
   },
   { id: 'open-palette', title: 'Command palette', runsIn: 'window', shortcut: 'Command+K', inPalette: false },
   {

@@ -177,7 +177,8 @@ hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, 
 all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
-  pockagent". The defaults live on each command in `shared/commands.ts`, and are saved by command
+  pockagent", apart from "Show or hide pockagent": inside the window it could only hide it, which ⌘W
+  does. The defaults live on each command in `shared/commands.ts`, and are saved by command
   ID in `windowShortcuts`, apart from the global ones. A shortcut whose command doesn't apply right
   now (⌘. with nothing running) does nothing, and the key goes through to the page.
 - **The clash check** refuses keys another command has, global or in-window, since a global
@@ -201,7 +202,8 @@ all.
   only ⇧ or ⌥ is refused, so ⇧A still types A, ⌥E still starts an accent and ⇧↩ still starts a
   new line. ⌥ or ⇧ alone is fine with ⌫, an arrow or a function key (⌥↑ selects a message).
 - **A new default gives way to your own shortcut.** If a later version adds a default whose keys
-  you've already given another command, that default is left off, and Settings shows it as None.
+  you've already given another command, global or in-window, that default is left off, and Settings
+  shows it as None.
 - **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
   changed shortcut shows as changed.
 - **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\ or ⌘⌫

@@ -205,7 +205,7 @@ export function SettingsView() {
         </Section>
 
         <Section title="Shortcuts in pockagent">
-          {COMMANDS.map((command) =>
+          {COMMANDS.filter((command) => !('inWindow' in command)).map((command) =>
             command.id === 'go-to-chat-1' && chatPrefix !== null ? (
               <Row key={command.id} label="Go to chat 1–9">
                 <ShortcutRecorder
