@@ -36,3 +36,7 @@ export function groupByDate<T extends { lastActiveAt: number }>(items: T[], now 
   }
   return groups
 }
+
+/** 950 → "950", 272000 → "272K", 1050000 → "1.05M" */
+export const formatTokens = (n: number): string =>
+  n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(2)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n)

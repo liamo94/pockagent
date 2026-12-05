@@ -34,9 +34,6 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 3. **Raw stream view** in the inspector.
 4. **Prompt diff:** what changed since the last request.
 5. **Replay a request** with a different model, reasoning level or system prompt.
-6. **Tokens and cost on each message,** and a running total per chat. Estimated usage (a reply
-   that was stopped or broke off) shows with a "~". Claude Code replies show tokens, and what
-   they'd have cost at API prices as a hover note only (the SDK's `costUSD`), never in totals.
 7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,
    replies, attachments, thinking), cache hits and cost.
 8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with

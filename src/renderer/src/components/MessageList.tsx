@@ -14,6 +14,7 @@ import { latestSummary } from '@shared/compaction'
 import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
+import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
@@ -189,6 +190,7 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
   const text = messageText(message)
   const pasteHint = useShortcutHint('paste-last-reply')
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
+  const usage = usageLabel(message.usage)
   // The composer already shows the chat's model; only name one that differs.
   const maybeNotes: (Note | false | null | undefined)[] = [
     message.status === 'stopped' && { text: 'Stopped' },
@@ -198,6 +200,7 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
         text: modelName(models, message.model),
         hint: 'Written by a different model from the one this chat uses now',
       },
+    usage && message.usage ? { text: usage, hint: describeUsage(message.usage) } : null,
   ]
   const notes = maybeNotes.filter((note): note is Note => !!note)
 
@@ -288,6 +291,7 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
 function SummaryDivider({ message }: { message?: Message }) {
   const [open, setOpen] = useState(false)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const usage = message ? usageLabel(message.usage) : null
   const label = (
     <span className="flex items-center gap-1.5">
       {message ? (
@@ -327,6 +331,7 @@ function SummaryDivider({ message }: { message?: Message }) {
           <Markdown text={messageText(message)} />
           <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             {message.model && <span>Written by {modelName(models, message.model)}</span>}
+            {usage && message.usage && <span title={describeUsage(message.usage)}>{usage}</span>}
             <CopyButton text={messageText(message)} />
           </div>
         </div>

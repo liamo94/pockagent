@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateGroup, groupByDate } from './format'
+import { dateGroup, formatTokens, groupByDate } from './format'
 
 const now = new Date(2026, 11, 1, 9, 30).getTime() // 1 Dec 2026, 9:30
 const at = (month: number, day: number, year = 2026): number => new Date(year, month, day, 23, 0).getTime()
@@ -28,5 +28,13 @@ describe('groupByDate', () => {
       ['Yesterday', [2]],
       ['Previous 7 days', [3]],
     ])
+  })
+})
+
+describe('formatTokens', () => {
+  it('shortens big counts', () => {
+    expect(formatTokens(950)).toBe('950')
+    expect(formatTokens(272_000)).toBe('272K')
+    expect(formatTokens(1_050_000)).toBe('1.05M')
   })
 })

@@ -185,6 +185,11 @@ export interface TokenUsage {
   estimated?: true
   /** The model's price when this was used, so the cost stays what it was. Missing on a plan or an unknown price. */
   price?: ModelPrice
+  /**
+   * On a plan: what this would have cost at API prices, when the harness says (Claude Code does).
+   * Only ever shown as a note, never added to what you spent.
+   */
+  apiCost?: number
 }
 
 /**

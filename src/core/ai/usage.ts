@@ -1,4 +1,4 @@
-import type { LanguageModelUsage } from 'ai'
+import type { LanguageModelUsage, ProviderMetadata } from 'ai'
 import type { ModelPrice, TokenUsage } from '@shared/types'
 import type { ModelContext } from './context/build-context'
 import { estimateTokens, estimateTextTokens } from './context/estimate-tokens'
@@ -11,14 +11,22 @@ import { estimateTokens, estimateTextTokens } from './context/estimate-tokens'
 
 export const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0 }
 
+/**
+ * Where a harness on a plan puts what a call would have cost at API prices, in the finish part's
+ * `providerMetadata`: `{ plan: { apiCost: 0.04 } }`. The AI SDK passes it through untouched.
+ */
+export const PLAN_METADATA = 'plan'
+
 /** One model call's usage, from the AI SDK's shape to ours. */
-export function fromSdkUsage(usage: LanguageModelUsage): TokenUsage {
+export function fromSdkUsage(usage: LanguageModelUsage, metadata?: ProviderMetadata): TokenUsage {
+  const apiCost = metadata?.[PLAN_METADATA]?.apiCost
   return sumUsage(NO_USAGE, {
     inputTokens: usage.inputTokens ?? 0,
     outputTokens: usage.outputTokens ?? 0,
     reasoningTokens: usage.outputTokenDetails?.reasoningTokens,
     cachedInputTokens: usage.inputTokenDetails?.cacheReadTokens,
     cacheWriteTokens: usage.inputTokenDetails?.cacheWriteTokens,
+    ...(typeof apiCost === 'number' ? { apiCost } : {}),
   })
 }
 
@@ -31,6 +39,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   const cached = (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0)
   const cacheWrite = (a.cacheWriteTokens ?? 0) + (b.cacheWriteTokens ?? 0)
   const price = b.price ?? a.price
+  const apiCost = (a.apiCost ?? 0) + (b.apiCost ?? 0)
   return {
     inputTokens: a.inputTokens + b.inputTokens,
     outputTokens: a.outputTokens + b.outputTokens,
@@ -39,6 +48,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
     ...(cacheWrite ? { cacheWriteTokens: cacheWrite } : {}),
     ...(a.estimated || b.estimated ? { estimated: true } : {}),
     ...(price ? { price } : {}),
+    ...(apiCost ? { apiCost } : {}),
   }
 }
 

@@ -17,7 +17,15 @@ function reply(chunks: string[]): SDKMessage[] {
     event({ type: 'content_block_stop', index: 0 }),
     { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: chunks.join('') }] } },
     event({ type: 'message_stop' }),
-    { type: 'result', subtype: 'success', is_error: false, result: chunks.join(''), usage, stop_reason: 'end_turn' },
+    {
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: chunks.join(''),
+      usage,
+      total_cost_usd: 0.04,
+      stop_reason: 'end_turn',
+    },
   ] as unknown as SDKMessage[]
 }
 
@@ -68,6 +76,8 @@ describe('ClaudeCodeModel', () => {
     for await (const part of result.fullStream) if (part.type === 'text-delta') deltas.push(part.text)
     expect(deltas).toEqual(['Hel', 'lo!'])
     expect((await result.usage).inputTokens).toBe(15)
+    // What it would have cost at API prices, for the note on the reply.
+    expect(await result.providerMetadata).toEqual({ plan: { apiCost: 0.04 } })
     expect(calls[0]!.system).toBe('Be brief.')
   })
 

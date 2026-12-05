@@ -23,6 +23,21 @@ describe('usage', () => {
     ).toEqual({ inputTokens: 100, outputTokens: 20, cacheWriteTokens: 90 })
   })
 
+  it('keeps what a plan’s harness says the call would have cost at API prices', () => {
+    const usage = fromSdkUsage(
+      {
+        inputTokens: 10,
+        outputTokens: 2,
+        totalTokens: 12,
+        inputTokenDetails: { noCacheTokens: 10, cacheReadTokens: undefined, cacheWriteTokens: undefined },
+        outputTokenDetails: { textTokens: 2, reasoningTokens: undefined },
+      },
+      { plan: { apiCost: 0.04 } },
+    )
+    expect(usage).toEqual({ inputTokens: 10, outputTokens: 2, apiCost: 0.04 })
+    expect(sumUsage(usage, usage).apiCost).toBeCloseTo(0.08)
+  })
+
   it('adds two counts, details included', () => {
     expect(
       sumUsage(

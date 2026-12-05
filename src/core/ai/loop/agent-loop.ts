@@ -6,6 +6,7 @@ import {
   type LanguageModel,
   type LanguageModelUsage,
   type ModelMessage,
+  type ProviderMetadata,
   type ToolResultPart,
 } from 'ai'
 import type { FinishReason, TokenUsage, ToolState } from '@shared/types'
@@ -68,7 +69,7 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
     // 1. One model call. Its reply streams in as parts.
     const reply = await callModel(run, messages, tools, onEvent)
     if (!reply) return { usage, steps: step, finishReason: null } // stopped
-    if (reply.usage) usage = sumUsage(usage, fromSdkUsage(reply.usage))
+    if (reply.usage) usage = sumUsage(usage, fromSdkUsage(reply.usage, reply.metadata))
 
     // The reply goes into the conversation exactly as the provider sent it (including any
     // signatures on its thinking, which some providers need back while tools are in play).
@@ -91,6 +92,8 @@ interface ModelReply {
   calls: { toolCallId: string; toolName: string; input: unknown }[]
   askedForTools: boolean
   usage: LanguageModelUsage | null
+  /** What the provider added about the call, e.g. what it would have cost at API prices. */
+  metadata?: ProviderMetadata
   finishReason: FinishReason | null
 }
 
@@ -163,6 +166,7 @@ async function streamReply(
       onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
     } else if (part.type === 'finish-step') {
       reply.usage = part.usage
+      reply.metadata = part.providerMetadata
       reply.finishReason = part.finishReason
     } else if (part.type === 'error') throw part.error
   }

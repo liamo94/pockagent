@@ -22,7 +22,8 @@ _Idea_ line says what it is.
   and after.
   _Idea: the provider keeps the processed start of a request for a few minutes, and reading it again
   costs about a tenth of the normal price._
-- **Token and cost counts, and a usage dashboard** (Phase 3).
+- **A usage dashboard** (Phase 3). Each reply and chat shows its cost; spend by day and model
+  doesn't exist yet.
 - **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives
   compaction, and can be updated in place. Today an attachment is part of one old message.
 - **Memory across chats** (Phase 6). Facts you ask it to keep ("I use pnpm", "British spelling") are
