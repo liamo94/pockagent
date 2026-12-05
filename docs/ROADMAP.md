@@ -5,6 +5,11 @@ Everything we want to build after v1, in the order we plan to build it, split in
 in what steps. Phases are a guide, not a contract: pull things forward when they turn out to be
 cheap. When a task ships, describe it in [DECISIONS.md](DECISIONS.md) and delete it here.
 
+Add ideas we missed as we go. When a task turns up something worth doing later (a follow-up, a
+bug, a better way), add it to [FEATURES.md](FEATURES.md) and give it a task here in the phase it
+fits, in the same PR, rather than leaving it in a PR description or a chat. Say so in the PR, so
+it gets a look at review.
+
 Each task is roughly one PR. Tasks are numbered by phase (2.4 is Phase 2, task 4) so they can refer
 to each other. "Concept page" means the change adds or updates a page in
 [concepts/](concepts/README.md).
