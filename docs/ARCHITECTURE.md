@@ -42,7 +42,7 @@ core/
     usage.ts      Token counts: converts the AI SDK's and adds them up across steps.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
-                  Compactor saves summaries of long chats.
+                  Compactor saves summaries of long chats, export.ts writes one as Markdown.
   commands/       Runs commands in main: main's handler for each 'main' command, and hands
                   'window' ones to the UI. The list itself is shared/commands.ts.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).

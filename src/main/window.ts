@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { BrowserWindow, screen, shell, type Rectangle } from 'electron'
+import { BrowserWindow, dialog, screen, shell, type Rectangle, type SaveDialogOptions } from 'electron'
 import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
@@ -19,6 +19,8 @@ export class ChatWindow {
   private expanded = false
   private pinned = false
   private quitting = false
+  /** A save dialog is open, so the window stays when it loses focus to it. */
+  private inDialog = false
   private saveSizeTimer: NodeJS.Timeout | undefined
   private listening = false
   private waiting: AppEvent[] = []
@@ -67,7 +69,7 @@ export class ChatWindow {
     })
 
     this.win.on('blur', () => {
-      if (!this.pinned && !this.win.webContents.isDevToolsFocused()) this.hide(false)
+      if (!this.pinned && !this.inDialog && !this.win.webContents.isDevToolsFocused()) this.hide(false)
     })
     this.win.on('close', (event) => {
       if (!this.quitting) {
@@ -86,6 +88,17 @@ export class ChatWindow {
 
   private get mode(): Mode {
     return this.expanded ? 'expanded' : 'compact'
+  }
+
+  /** Shows a save dialog on the window, which stays open behind it. Resolves to the path, or null if cancelled. */
+  async saveDialog(options: SaveDialogOptions): Promise<string | null> {
+    this.inDialog = true
+    try {
+      const { canceled, filePath } = await dialog.showSaveDialog(this.win, options)
+      return canceled || !filePath ? null : filePath
+    } finally {
+      this.inDialog = false
+    }
   }
 
   isVisible(): boolean {

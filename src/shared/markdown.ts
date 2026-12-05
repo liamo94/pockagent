@@ -30,3 +30,15 @@ export function lastCodeBlock(markdown: string): string | null {
   const code = blocks.at(-1)?.[2]
   return code === undefined ? null : code.replace(/\n$/, '')
 }
+
+/** A file name for a chat's Markdown: its title, without characters macOS or editors trip on. */
+export function markdownFileName(title: string): string {
+  const name = title
+    .replace(/[/\\:*?"<>|]/g, ' ')
+    .replace(/^\.+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100)
+    .trim()
+  return `${name || 'Untitled'}.md`
+}

@@ -20,6 +20,7 @@ const base: CommandContext = {
   deletedChat: null,
   providers: [],
   appearance: 'system',
+  editor: 'default',
 }
 
 const shown = (ctx: CommandContext): string[] =>
@@ -69,6 +70,8 @@ describe('COMMANDS', () => {
       'Paste last reply into previous app',
       'Copy last reply',
       'Copy chat as Markdown',
+      'Export chat…',
+      'Open chat in editor',
       'Regenerate reply',
       'Edit last message',
       'Rename chat…',
@@ -109,5 +112,9 @@ describe('COMMANDS', () => {
   it('help you get around other chats', () => {
     const titles = shown({ ...base, nextUnreadChatId: 'c2', runningChats: 2, deletedChat: { ...chat, title: 'Old' } })
     expect(titles).toEqual(expect.arrayContaining(['Next unread chat', 'Running chats (2)…', 'Reopen “Old”']))
+  })
+
+  it('name the editor a chat opens in', () => {
+    expect(shown({ ...base, chat, messages: [message('user')], editor: 'zed' })).toContain('Open chat in Zed')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chatToMarkdown, lastCodeBlock } from './markdown'
+import { chatToMarkdown, lastCodeBlock, markdownFileName } from './markdown'
 import type { Message } from './types'
 
 const message = (role: Message['role'], text: string, extra: Partial<Message> = {}): Message =>
@@ -47,5 +47,15 @@ describe('lastCodeBlock', () => {
   it('is null without a closed block', () => {
     expect(lastCodeBlock('Just text with `inline` code.')).toBeNull()
     expect(lastCodeBlock('```js\nstill streaming')).toBeNull()
+  })
+})
+
+describe('markdownFileName', () => {
+  it('keeps the title, without characters a file name trips on', () => {
+    expect(markdownFileName('Regex help')).toBe('Regex help.md')
+    expect(markdownFileName('a/b: "c"?')).toBe('a b c.md')
+    expect(markdownFileName('.hidden')).toBe('hidden.md')
+    expect(markdownFileName('  ')).toBe('Untitled.md')
+    expect(markdownFileName('x'.repeat(300))).toBe(`${'x'.repeat(100)}.md`)
   })
 })

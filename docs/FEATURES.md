@@ -142,8 +142,8 @@ pages, and Backspace goes back.
 
 - **Open chat…** (shipped). A page that lists your chats, newest first, and searches them as you
   type.
-- **Export chat** (Phase 2). As Markdown, or later JSON.
-- **Open chat in an editor** (Phase 2). Write the chat to a Markdown file and open it in the editor
+- **Export chat** (shipped as Markdown; JSON later).
+- **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
 - **Move to a new chat** (Phase 6). Start a fresh chat that carries this one over as a summary, or as

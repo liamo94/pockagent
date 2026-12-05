@@ -212,6 +212,14 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   - Copy last code block takes the last fenced block of the last reply, without its fences.
   - Copy chat as Markdown (`shared/markdown.ts`) writes the title, then each message under "You"
     or the model's name, with attachments listed by name. Summaries and thinking are left out.
+- **Export chat and Open in editor** use the same Markdown, built in main from the saved chat
+  (`core/chats/export.ts`), so the UI only sends the chat's ID. The file is named after the chat.
+  - Export asks where to save it, starting in Downloads. The window stays open behind the dialog.
+  - Open in editor writes a fresh copy to a temp folder (one per chat, so two chats with the same
+    title don't collide) and opens it. It's a copy to read, edit or search; Save As keeps it.
+  - Settings picks the editor: the default app for Markdown, VS Code, Cursor, Zed, Sublime Text
+    or TextEdit. macOS opens it by bundle ID, wherever it's installed. All of them are listed, and
+    one that isn't installed says so when you try. ⌘K names it: "Open chat in Zed".
 - **Getting around in ⌘K:** Next unread chat opens the newest chat with a reply you haven't seen.
   Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
   last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat
