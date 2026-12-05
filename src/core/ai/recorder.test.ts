@@ -1,7 +1,7 @@
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { generateText, streamText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { RequestRecorder, withoutFiles } from './recorder'
 
 const ref = { providerId: 'anthropic', modelId: 'claude-test' } as const
@@ -65,6 +65,16 @@ describe('RequestRecorder', () => {
     expect(request!.usage).toEqual({ inputTokens: 12, outputTokens: 4, cachedInputTokens: 10, price })
     expect(request!.duration).toBeGreaterThanOrEqual(0)
     expect(request!.error).toBeUndefined()
+  })
+
+  it('says when something changed, so the inspector can update as a reply streams', async () => {
+    const changed = vi.fn()
+    const recorder = new RequestRecorder(true, changed)
+    await streamText({ model: recorder.wrap(streaming(reply), { ref, label }), prompt: 'hi' }).consumeStream()
+    // Once when it starts, once per part, and once when it ends.
+    expect(changed).toHaveBeenCalledTimes(1 + reply.length + 1)
+    recorder.setEnabled(false)
+    expect(changed).toHaveBeenCalledTimes(reply.length + 3)
   })
 
   it('records calls that don’t stream, like titles', async () => {

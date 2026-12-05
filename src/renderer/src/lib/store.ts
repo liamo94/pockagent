@@ -11,6 +11,7 @@ import type {
   ModelRef,
   ProviderId,
   ProviderInfo,
+  RecordedRequest,
   Settings,
 } from '@shared/types'
 import { isBusy } from '@shared/chat-status'
@@ -21,7 +22,7 @@ import { applyDelta } from '@shared/message-parts'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { api, reportErrors } from './api'
 
-export type View = 'chat' | 'settings'
+export type View = 'chat' | 'settings' | 'inspector'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage = 'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts'
@@ -84,6 +85,10 @@ interface State {
   editLastRequested: boolean
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
+  /** The recorded requests (core/ai/recorder.ts), loaded while the inspector is open. */
+  requests: RecordedRequest[]
+  /** The request the inspector shows. Null picks the newest. */
+  inspectedRequestId: string | null
 }
 
 interface Actions {
@@ -98,6 +103,9 @@ interface Actions {
   /** Opens Settings, with the add-key form showing if `addingKey`. Closes ⌘K. */
   openSettings(addingKey?: boolean): void
   setAddingKey(adding: boolean): void
+  /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
+  openInspector(messageId?: string): void
+  inspectRequest(requestId: string): void
   /** Shows or hides the expanded window's sidebar. */
   toggleSidebar(): void
   /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
@@ -157,6 +165,11 @@ export const useStore = create<StoreState>()((set, get) => {
   const loadProviders = async (): Promise<void> => {
     const [providers, defaultModel] = await Promise.all([api.providers.list(), api.providers.defaultModel()])
     set({ providers, defaultModel })
+  }
+  const loadRequests = async (): Promise<RecordedRequest[]> => {
+    const requests = await api.inspector.list()
+    set({ requests })
+    return requests
   }
   const loadMessages = async (chatId: string): Promise<void> => {
     const messages = await api.messages.list(chatId)
@@ -233,6 +246,9 @@ export const useStore = create<StoreState>()((set, get) => {
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
         break
+      case 'requests-changed':
+        if (get().view === 'inspector') void loadRequests()
+        break
     }
   }
 
@@ -262,6 +278,8 @@ export const useStore = create<StoreState>()((set, get) => {
     selectedMessageId: null,
     editLastRequested: false,
     addingKey: false,
+    requests: [],
+    inspectedRequestId: null,
     drafts: {},
 
     async init() {
@@ -331,6 +349,14 @@ export const useStore = create<StoreState>()((set, get) => {
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
     setAddingKey: (addingKey) => set({ addingKey }),
+    openInspector: (messageId) => {
+      set({ view: 'inspector', palette: null, inspectedRequestId: null })
+      void loadRequests().then((requests) => {
+        const behind = messageId && requests.findLast((r) => r.label.messageId === messageId)
+        if (behind) set({ inspectedRequestId: behind.id })
+      })
+    },
+    inspectRequest: (inspectedRequestId) => set({ inspectedRequestId }),
     toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
     openPalette: (page = null) => set({ palette: { page } }),
     closePalette: () => set({ palette: null }),
@@ -424,6 +450,8 @@ export const useCurrentChat = (): Chat | null => useStore(currentChat)
 export const useCurrentModel = (): ModelRef | null => useStore(currentModel)
 export const useCurrentProvider = (): ProviderInfo | null => useStore(currentProvider)
 export const useCurrentMessages = (): Message[] => useStore(currentMessages)
+/** Whether requests are being recorded. Until you choose, dev builds record and the installed app doesn't. */
+export const useRecording = (): boolean => useStore((s) => s.settings?.recordRequests ?? import.meta.env.DEV)
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 

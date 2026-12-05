@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { describeCall, requestTimings, streamRows } from './requests'
+import type { RecordedRequest } from './types'
+
+const request = (patch: Partial<RecordedRequest>): RecordedRequest => ({
+  id: 'r',
+  label: { kind: 'reply', chatId: 'c', messageId: 'm' },
+  model: { providerId: 'anthropic', modelId: 'claude-test' },
+  startedAt: 0,
+  call: {},
+  events: [],
+  ...patch,
+})
+
+describe('requests', () => {
+  it('lays out what was sent: settings, the prompt as parts, and tools', () => {
+    const sent = describeCall({
+      maxOutputTokens: 1000,
+      temperature: undefined,
+      prompt: [
+        { role: 'system', content: 'Be brief.' },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'What is this?' },
+            { type: 'file', mediaType: 'image/png', data: '[2,048 bytes]' },
+          ],
+        },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'reasoning', text: 'Hmm.' },
+            { type: 'text', text: 'A cat.' },
+          ],
+        },
+      ],
+      tools: [{ type: 'function', name: 'search', description: 'Searches the web', inputSchema: { type: 'object' } }],
+    })
+    expect(sent.settings).toEqual([['maxOutputTokens', 1000]])
+    expect(sent.messages).toEqual([
+      { role: 'system', parts: [{ type: 'text', text: 'Be brief.' }] },
+      {
+        role: 'user',
+        parts: [
+          { type: 'text', text: 'What is this?' },
+          { type: 'file', detail: { mediaType: 'image/png', data: '[2,048 bytes]' } },
+        ],
+      },
+      {
+        role: 'assistant',
+        parts: [
+          { type: 'reasoning', text: 'Hmm.' },
+          { type: 'text', text: 'A cat.' },
+        ],
+      },
+    ])
+    expect(sent.tools).toEqual([{ name: 'search', description: 'Searches the web', schema: { type: 'object' } }])
+    // A text part with more on it (a cache breakpoint, say) shows all of it.
+    expect(
+      describeCall({ prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi', providerOptions: { a: 1 } }] }] })
+        .messages[0]!.parts,
+    ).toEqual([{ type: 'text', detail: { text: 'hi', providerOptions: { a: 1 } } }])
+    expect(describeCall(null)).toEqual({ settings: [], messages: [], tools: [] })
+  })
+
+  it('shows each stream part, deltas as their text', () => {
+    const rows = streamRows(
+      request({
+        events: [
+          { at: 0, part: { type: 'stream-start', warnings: [] } },
+          { at: 410, part: { type: 'text-delta', id: '1', delta: 'Hi' } },
+          { at: 450, part: { type: 'finish', finishReason: { unified: 'stop' } } },
+        ],
+      }),
+    )
+    expect(rows).toEqual([
+      { at: 0, type: 'stream-start', detail: { warnings: [] } },
+      { at: 410, type: 'text-delta', text: 'Hi' },
+      { at: 450, type: 'finish', detail: { finishReason: { unified: 'stop' } } },
+    ])
+  })
+
+  it('times the first words and how fast the rest came', () => {
+    const timed = request({
+      events: [
+        { at: 0, part: { type: 'stream-start' } },
+        { at: 500, part: { type: 'reasoning-delta', delta: 'Hmm' } },
+        { at: 900, part: { type: 'text-delta', delta: 'Hi' } },
+      ],
+      duration: 2500,
+      usage: { inputTokens: 10, outputTokens: 100 },
+    })
+    expect(requestTimings(timed)).toEqual({ firstWords: 500, total: 2500, tokensPerSecond: 50 })
+    expect(requestTimings(request({}))).toEqual({ firstWords: null, total: null, tokensPerSecond: null })
+  })
+})

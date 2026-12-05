@@ -6,6 +6,7 @@ import type {
   ModelRef,
   ProviderId,
   ProviderInfo,
+  RecordedRequest,
   SearchResult,
   Settings,
 } from './types'
@@ -84,6 +85,10 @@ export interface PockagentApi {
     /** Notes that you picked a command in ⌘K. Resolves to the new recent list. */
     addRecent(id: string): Promise<string[]>
   }
+  inspector: {
+    /** The requests recorded so far (core/ai/recorder.ts), oldest first. Empty while recording is off. */
+    list(): Promise<RecordedRequest[]>
+  }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
 
@@ -123,6 +128,7 @@ export const API_METHODS = {
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true },
   commands: { run: true, recent: true, addRecent: true },
+  inspector: { list: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

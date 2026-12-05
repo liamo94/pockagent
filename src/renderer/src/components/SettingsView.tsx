@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
-import { useStore } from '@/lib/store'
+import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
 import { ConnectCliProvider } from './ConnectCliProvider'
@@ -92,6 +92,7 @@ export function SettingsView() {
   const setView = useStore((s) => s.setView)
   const adding = useStore((s) => s.addingKey)
   const setAdding = useStore((s) => s.setAddingKey)
+  const recording = useRecording()
   if (!settings) return null
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
@@ -287,11 +288,7 @@ export function SettingsView() {
             label="Record requests"
             hint="Keeps the last 50 requests to the model in memory, to see what was sent. Forgotten when you quit or turn this off."
           >
-            <Switch
-              // Until you choose, dev builds record and the installed app doesn't.
-              checked={settings.recordRequests ?? import.meta.env.DEV}
-              onCheckedChange={(recordRequests) => update({ recordRequests })}
-            />
+            <Switch checked={recording} onCheckedChange={(recordRequests) => update({ recordRequests })} />
           </Row>
         </Section>
       </div>

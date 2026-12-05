@@ -28,7 +28,11 @@ const LONG_BASE64 = 500
 export class RequestRecorder {
   private requests: RecordedRequest[] = []
 
-  constructor(private enabled: boolean) {}
+  constructor(
+    private enabled: boolean,
+    /** Called whenever a request is added or grows, e.g. to tell the inspector. */
+    private onChange: () => void = () => {},
+  ) {}
 
   get on(): boolean {
     return this.enabled
@@ -37,7 +41,10 @@ export class RequestRecorder {
   /** Turning it off forgets everything recorded so far. */
   setEnabled(enabled: boolean): void {
     this.enabled = enabled
-    if (!enabled) this.requests = []
+    if (!enabled && this.requests.length > 0) {
+      this.requests = []
+      this.onChange()
+    }
   }
 
   /** What's been recorded, oldest first. A request still streaming is in here, filling in. */
@@ -106,6 +113,7 @@ export class RequestRecorder {
     }
     this.requests.push(request)
     if (this.requests.length > KEEP) this.requests.shift()
+    this.onChange()
     return request
   }
 
@@ -117,11 +125,13 @@ export class RequestRecorder {
     request.events.push({ at: Date.now() - request.startedAt, part: withoutFiles(part) })
     if (part.type === 'finish') request.usage = withPrice(fromProviderUsage(part.usage), price)
     else if (part.type === 'error') request.error = errorText(part.error)
+    this.onChange()
   }
 
   private end(request: RecordedRequest, error?: string): void {
     request.duration ??= Date.now() - request.startedAt
     if (error) request.error ??= error
+    this.onChange()
   }
 }
 

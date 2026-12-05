@@ -23,7 +23,7 @@ export function useShortcuts(): void {
       if (e.key === 'Escape') {
         // Dialogs and menus handle their own Esc first.
         if (overlayOpen()) return
-        if (state.view === 'settings') state.setView('chat')
+        if (state.view !== 'chat') state.setView('chat')
         else runCommand('hide-window')
         return
       }
