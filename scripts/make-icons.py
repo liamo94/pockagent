@@ -28,7 +28,6 @@ TEAL = (51, 199, 153, 255)
 RED = (235, 77, 75, 255)
 SUPER = 8  # draw large, then shrink, for smooth edges
 LOGO_STROKE = 22  # in logo.svg units; the drawing's 14 is too thin at 18px
-GLANCE = (-20, 0, 20, 0)  # glance frames: the eyes look left, ahead, right, ahead
 HALF_OPEN = 0.35  # how open the eyes are mid-blink
 SHUT_WIDTH = 10  # shut eyes are a flat dash this long, in logo.svg units
 
@@ -43,13 +42,12 @@ def squint(svg, openness):
     return re.sub(r'<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/>', eye, svg)
 
 
-def logo(img, colour, openness=1, eyes_dx=0):
-    """Draws logo.svg over the whole image in `colour`, with the eyes `openness` (0-1) open and moved `eyes_dx` units."""
+def logo(img, colour, openness=1):
+    """Draws logo.svg over the whole image in `colour`, with the eyes `openness` (0-1) open."""
     svg = LOGO.read_text()
     svg = re.sub(r'stroke="#000"', 'stroke="#%02x%02x%02x"' % colour[:3], svg)
     svg = re.sub(r'stroke-width="[\d.]+"', f'stroke-width="{LOGO_STROKE}"', svg)
     svg = squint(svg, openness)
-    svg = svg.replace('<g id="eyes">', f'<g id="eyes" transform="translate({eyes_dx} 0)">')
     png = subprocess.run(
         ["rsvg-convert", "-w", str(img.width), "-h", str(img.height)],
         input=svg.encode(), capture_output=True, check=True,
@@ -74,9 +72,9 @@ def render(name, size, paint):
         img.resize((px, px), Image.LANCZOS).save(TRAY / f"{name}{suffix}.png")
 
 
-def tray_icon(colour, openness=1, eyes_dx=0, badge_colour=None):
+def tray_icon(colour, openness=1, badge_colour=None):
     def paint(img, s):
-        logo(img, colour, openness, eyes_dx)
+        logo(img, colour, openness)
         if badge_colour:
             badge(img, s, badge_colour)
     return paint
@@ -138,9 +136,7 @@ def main():
     TRAY.mkdir(parents=True, exist_ok=True)
     black, white = (0, 0, 0, 255), (255, 255, 255, 255)
     render("idleTemplate", 18, tray_icon(black))
-    # Two busy animations to choose from; the sequences and timings are in src/main/tray.ts.
-    for frame, dx in enumerate(GLANCE):
-        render(f"glance{frame}Template", 18, tray_icon(black, eyes_dx=dx))
+    # The busy animation blinks: idle, half, shut, half (timings in src/main/tray.ts).
     render("blinkHalfTemplate", 18, tray_icon(black, HALF_OPEN))
     render("blinkShutTemplate", 18, tray_icon(black, 0))
     for bar, colour in (("Light", black), ("Dark", white)):

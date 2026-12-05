@@ -22,22 +22,16 @@ function resource(...parts: string[]): string {
   return app.isPackaged ? join(process.resourcesPath, ...parts) : join(app.getAppPath(), 'resources', ...parts)
 }
 
-/** A busy animation: each frame's icon and how long it shows. scripts/make-icons.py draws them. */
-type Animation = { icon: string; ms: number }[]
-
-const ANIMATIONS = {
-  /** The eyes look left, ahead, right, ahead. */
-  glance: [0, 1, 2, 3].map((i) => ({ icon: `glance${i}Template`, ms: 350 })),
-  /** A quick blink every second or so. Starts mid-blink so the change shows at once. */
-  blink: [
-    { icon: 'blinkHalfTemplate', ms: 60 },
-    { icon: 'blinkShutTemplate', ms: 120 },
-    { icon: 'blinkHalfTemplate', ms: 60 },
-    { icon: 'idleTemplate', ms: 1200 },
-  ],
-} satisfies Record<string, Animation>
-
-const BUSY: Animation = ANIMATIONS.blink
+/**
+ * The busy animation, a quick blink every second or so: each frame's icon and how long it shows.
+ * It starts mid-blink so the change shows at once. scripts/make-icons.py draws the frames.
+ */
+const BLINK = [
+  { icon: 'blinkHalfTemplate', ms: 60 },
+  { icon: 'blinkShutTemplate', ms: 120 },
+  { icon: 'blinkHalfTemplate', ms: 60 },
+  { icon: 'idleTemplate', ms: 1200 },
+]
 
 const icon = (name: string): NativeImage => nativeImage.createFromPath(resource('tray', `${name}.png`))
 
@@ -79,7 +73,7 @@ export class TrayIcon {
   }
 
   private animate(frame: number): void {
-    const { icon: name, ms } = BUSY[frame % BUSY.length]!
+    const { icon: name, ms } = BLINK[frame % BLINK.length]!
     this.tray.setImage(icon(name))
     this.animation = setTimeout(() => this.animate(frame + 1), ms)
   }
