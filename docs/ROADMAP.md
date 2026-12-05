@@ -28,7 +28,8 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 See exactly what goes to the model and what it costs. Most of this phase is for learning.
 
-4. **Prompt diff:** what changed since the last request.
+4. **Prompt diff:** what changed since the last request. Mark where the cache breakpoints fell, and
+   where this request stops matching the last one, which is where its cache read ends.
 5. **Replay a request** with a different model, reasoning level or system prompt. The record
    leaves attachments out (named by their size), so a replay rebuilds the request from the chat
    rather than resending the record.
@@ -47,6 +48,23 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 11. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
     CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
+12. **Why a request missed the cache.** Anthropic's cache diagnostics (beta
+    `cache-diagnosis-2026-04-07`): send the previous reply's message id, and the response says
+    where this request stopped matching it. Show that in the inspector next to Prompt cache, so
+    "None" comes with a reason. `@ai-sdk/anthropic` 4.0.95 has no option for it, so check a newer
+    version first. Concept page: prompt caching.
+13. **Keep the cache across a pause.** The cache lasts 5 minutes, so a reply after a longer pause
+    writes the whole chat again. Try both ways and compare the cost in the inspector: re-send the
+    last request with `max_tokens: 0` shortly before the 5 minutes run out, which Anthropic bills
+    as a cache read (not streamed: it refuses `max_tokens: 0` with `stream: true`), or the 1-hour
+    cache. A 1-hour write costs 2× input, and models.dev's `cache_write` is the 5-minute price, so
+    `ModelPrice` needs a second write price, and usage needs Anthropic's split of writes by TTL
+    (`cache_creation.ephemeral_1h_input_tokens`), which `@ai-sdk/anthropic` doesn't pass on yet.
+    Only for the chat you're in, and a few times at most. Concept page: prompt caching.
+14. **Automatic caching, to compare.** Anthropic can place the breakpoint itself and move it as the
+    chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
+    breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
+    one if it's as good. Concept page: prompt caching.
 
 ## Phase 4: Faster quick loop
 
