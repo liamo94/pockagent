@@ -16,6 +16,8 @@ export const claudeCode: CliProvider<ClaudeCodeConnection> = {
   name: 'Claude Code',
   auth: 'cli',
   billing: 'plan',
+  // Claude Code runs Anthropic's models, so their context limits are on models.dev's Anthropic list.
+  catalogueId: 'anthropic',
   about: 'Chat with your Claude subscription through the Claude Code app on this Mac. Tools stay off: it only chats.',
   async connect() {
     const path = await findClaude()

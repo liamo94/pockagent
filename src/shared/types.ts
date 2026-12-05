@@ -53,6 +53,8 @@ export interface ContextSize {
 
 export interface ModelInfo extends ModelRef {
   name: string
+  /** The model an alias stands for today, when the provider says: Claude Code's `opus` is claude-opus-5-5. */
+  resolvesTo?: string
   /** Rough price, when the catalogue knows the model. */
   price?: ModelPrice
   /** One line on what the model is good for. */

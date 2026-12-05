@@ -148,6 +148,7 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
         providerId: 'claude-code',
         modelId: m.value,
         name: m.displayName,
+        ...(m.resolvedModel ? { resolvesTo: m.resolvedModel } : {}),
         about: m.description,
         billing: 'plan',
       }))

@@ -53,7 +53,7 @@ export class ProviderRegistry {
           about: d.about,
           connected: !!connection,
           status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
-          models: connection ? this.state.models(d.id) : [],
+          models: connection ? this.state.models(d.id).map((m) => this.withLimits(m)) : [],
         }
       }),
     )
@@ -150,6 +150,15 @@ export class ProviderRegistry {
     const connection = this.state.connection(provider.id)
     if (!connection) throw new Error(`Connect ${provider.name} in Settings to use this model.`)
     return provider.languageModel(connection, ref.modelId)
+  }
+
+  /**
+   * A CLI model with its context limits from the catalogue, looked up by the model an alias stands
+   * for. Only the limits: its description comes from the CLI, and a plan has no per-token price.
+   */
+  private withLimits(model: ModelInfo): ModelInfo {
+    const { limits } = this.catalogue.get({ ...model, modelId: model.resolvesTo ?? model.modelId })
+    return limits ? { ...model, limits } : model
   }
 
   private find(providerId: ProviderId): ProviderDefinition {

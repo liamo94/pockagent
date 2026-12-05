@@ -58,7 +58,9 @@ something, and paste the answer back where you were.
   Claude Code models show "Your plan" instead, with descriptions from Claude Code itself.
 - **Each model's context limit comes from models.dev too** (`ModelInfo.limits`: the window, what it
   reads when that's less, and the longest reply). The hover in the model picker shows it, e.g.
-  "1M-token context, replies up to 128K". Claude Code's models have none yet. In dev builds, Mock
+  "1M-token context, replies up to 128K". Claude Code's models take only their limits from it,
+  looked up by the model each alias stands for, which Claude Code reports (`opus` is
+  claude-opus-5-5). In dev builds, Mock
   Mini has a 4K window so it's easy to fill, and refuses a chat that no longer fits, like a real model.
 - **Context size is estimated, not counted by the provider:** about four characters a token, and
   1,600 per image (`estimateTokens`). It's free, instant and works the same for every provider, and

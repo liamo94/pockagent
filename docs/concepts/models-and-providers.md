@@ -40,6 +40,13 @@ limits (see [tokens and cost](tokens-and-cost.md#the-context-window)) come from
 [models.dev](https://models.dev), a community catalogue. `core/ai/models/catalogue.ts` downloads it
 once a day. Treat it as a guide: it can lag behind a launch.
 
+Claude Code's models take only their limits from it: their descriptions come from Claude Code, and
+a plan has no price per token. Claude Code names some models by an alias, like `opus`, and says
+which model each one stands for today (`resolvesTo`), so that's the one we look up. It isn't
+always the newest: `fable` stood for Fable 5.1 after Fable 5.2 came out. Claude Code reports the
+same windows itself (`getContextUsage` in the Agent SDK, without sending anything), 1M tokens for
+the 5.x models and 200K for Haiku 4.5.
+
 ## Picking a model
 
 Bigger models are smarter, slower and cost more. Most chats don't need the biggest one. pockagent

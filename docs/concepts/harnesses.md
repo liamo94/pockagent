@@ -17,6 +17,9 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
   folder. It's plain chat.
 - API key environment variables are removed, so it can only use your subscription.
 - Each run takes one message, so earlier turns go in a `<history>` block (see [Context](context.md)).
+- Its models' context limits come from models.dev, by the model each alias stands for (see
+  [models and providers](models-and-providers.md)). The harness wraps the history and adds its
+  own short system prompt, so the provider's count runs a little above our estimate of the chat.
 
 `model.ts` makes this look like any other AI SDK model: it turns Claude Code's messages into
 stream parts. Reading it next to the AI SDK's provider spec is a good way to see what a "model"

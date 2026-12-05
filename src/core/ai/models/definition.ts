@@ -17,6 +17,8 @@ interface Base {
   billing: 'per-token' | 'plan'
   /** Where to add credit, offered when a request fails for lack of it. */
   billingUrl?: string
+  /** This provider's name on models.dev, where prices, capabilities and context limits come from. */
+  catalogueId?: string
 }
 
 /** You paste an API key. The key is stored in the Keychain and passed in on each call. */
@@ -24,8 +26,6 @@ export interface ApiKeyProvider extends Base {
   auth: 'api-key'
   keyUrl: string
   keyPlaceholder: string
-  /** This provider's name on models.dev, where prices and capabilities come from. */
-  catalogueId?: string
   /** Lists chat models. Also how a new key gets tested: a bad key throws. */
   listModels(key: string): Promise<ModelInfo[]>
   languageModel(key: string, modelId: string): LanguageModel
