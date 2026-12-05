@@ -120,6 +120,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'edit-last-message': () => useStore.setState({ view: 'chat', editLastRequested: true }),
   'select-previous-message': () => useStore.getState().selectMessage(-1),
   'select-next-message': () => useStore.getState().selectMessage(1),
+  'find-in-chat': () => useStore.getState().openFind(),
   'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
   'unarchive-chat': (ctx) => void api.chats.unarchive(ctx.chat!.id),

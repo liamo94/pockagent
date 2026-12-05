@@ -277,6 +277,13 @@ export const COMMANDS = [
     when: (ctx) => ctx.messageSelected,
     inPalette: false,
   },
+  {
+    id: 'find-in-chat',
+    title: 'Find in chat',
+    runsIn: 'window',
+    shortcut: 'Command+F',
+    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+  },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },

@@ -173,7 +173,8 @@ something, and paste the answer back where you were.
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘R regenerates it, ⌘\\ shows or
-hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘/ lists them all.
+hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘/ lists them
+all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
   pockagent". The defaults live on each command in `shared/commands.ts`, and are saved by command
@@ -252,6 +253,19 @@ hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, 
     cursor instead (see above).
   - The letters follow the key's position, like shortcuts. They're not commands, since a shortcut
     needs a modifier; the cheat sheet lists them under "Selected message".
+- **⌘F finds in the chat with the CSS Custom Highlight API, not Electron's `findInPage`.**
+  `findInPage` searches the whole page, so it also matches what you've typed in the find box, and
+  each search moves focus out of the box. Instead `components/FindBar.tsx` walks the text in the
+  message list, `findMatches` (`shared/find.ts`) finds the query, and `CSS.highlights` colours the
+  ranges without changing the page.
+  - It ignores case, and finds a match across bold or code inside a paragraph, but not from one
+    paragraph into the next. Button labels ("Copy", "Regenerate") aren't searched.
+  - ↩ or ⌘G goes to the next match, ⇧ the previous, and the current one scrolls into view. Esc
+    closes it. ⌘F while it's open selects the search to type over.
+  - It searches again as a reply streams in, but stays on the match you're on.
+  - It only finds what's on the page: folded thinking and summaries aren't searched. Once long
+    chats render only the messages on screen (5.2), it'll need to search the messages instead.
+  - Opening another chat closes it.
 - **The shortcut cheat sheet is a page in ⌘K,** "Keyboard shortcuts…", on ⌘/. Being a ⌘K page means
   you can search it, and Enter runs the command (if it applies right now). It reads each command's
   keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in

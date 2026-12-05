@@ -5,6 +5,7 @@ import { useShortcuts } from '@/hooks/useShortcuts'
 import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
 import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
+import { FindBar } from './components/FindBar'
 import { Header } from './components/Header'
 import { MessageList } from './components/MessageList'
 import { SettingsView } from './components/SettingsView'
@@ -37,8 +38,10 @@ function ChatView() {
   const messages = useCurrentMessages()
   const chatId = useStore((s) => s.currentChatId)
   const busy = useBusy(chatId)
+  const findOpen = useStore((s) => s.findOpen)
   return (
     <div className="flex min-w-0 flex-1 flex-col">
+      {findOpen && messages.length > 0 && <FindBar />}
       {messages.length === 0 ? <EmptyChat /> : <MessageList messages={messages} />}
       <Composer busy={busy} chatId={chatId} />
     </div>

@@ -23,6 +23,15 @@ const MESSAGE_KEYS: ShortcutRow[] = [
   { id: 'deselect', title: 'Back to the composer', keys: 'Escape' },
 ]
 
+/** Keys in the find bar (⌘F). */
+const FIND_KEYS: ShortcutRow[] = [
+  { id: 'next', title: 'Next match', keys: 'Enter' },
+  { id: 'previous', title: 'Previous match', keys: 'Shift+Enter' },
+  { id: 'next-g', title: 'Next match', keys: 'Command+G' },
+  { id: 'previous-g', title: 'Previous match', keys: 'Shift+Command+G' },
+  { id: 'close', title: 'Close the find bar', keys: 'Escape' },
+]
+
 /** ⌘K's "Keyboard shortcuts…" page: every shortcut, read from the command list and Settings. */
 export function ShortcutsPage({ query, close }: { query: string; close: (then: () => void) => void }) {
   const settings = useStore((s) => s.settings)
@@ -31,6 +40,7 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
     { heading: 'Anywhere', rows: shortcutRows(GLOBAL_COMMANDS, settings.shortcuts), runs: true },
     { heading: 'In pockagent', rows: shortcutRows(COMMANDS, settings.windowShortcuts), runs: true },
     { heading: 'Selected message', rows: MESSAGE_KEYS, runs: false },
+    { heading: 'Find in chat', rows: FIND_KEYS, runs: false },
     { heading: 'Typing', rows: TYPING_KEYS, runs: false },
   ]
 
