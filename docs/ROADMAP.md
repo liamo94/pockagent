@@ -28,7 +28,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 Every command in one list, reachable from the keyboard.
 
-12. **Shortcut cheat sheet** on ⌘/, read from the command list.
 13. **Default shortcuts for the new commands** (⌘⇧C copy last reply, ⌘R regenerate, ⌘\\ sidebar,
     ⌘⌫ delete), checked against macOS and our menu.
 14. **Move between messages.** ⌥↑ and ⌥↓ select a message, then C copies, E edits and R

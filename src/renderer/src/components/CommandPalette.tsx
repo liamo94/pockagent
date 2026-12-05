@@ -9,6 +9,7 @@ import {
   CopyIcon,
   DownloadIcon,
   FolderOpenIcon,
+  KeyboardIcon,
   KeyRoundIcon,
   MonitorIcon,
   MoonIcon,
@@ -58,6 +59,7 @@ import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { useChatStatus, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
+import { ShortcutsPage } from './ShortcutsPage'
 import { StatusDot } from './StatusDot'
 
 const ICONS: Partial<Record<CommandId, ReactNode>> = {
@@ -82,6 +84,7 @@ const ICONS: Partial<Record<CommandId, ReactNode>> = {
   'toggle-pinned': <PinIcon />,
   'hide-window': <EyeOffIcon />,
   'open-settings': <SettingsIcon />,
+  'show-shortcuts': <KeyboardIcon />,
   'choose-appearance': <SunMoonIcon />,
   'add-api-key': <KeyRoundIcon />,
   'connect-claude-code': <PlugIcon />,
@@ -109,6 +112,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   running: 'Search running chats…',
   rename: 'New name…',
   appearance: 'Choose an appearance…',
+  shortcuts: 'Search shortcuts…',
 }
 
 /** How many chats and models the top level shows; "Open chat…" lists every chat. */
@@ -295,6 +299,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             ))}
           </CommandGroup>
         )}
+        {page === 'shortcuts' && <ShortcutsPage query={query} close={close} />}
         {page === 'rename' && ctx.chat && newName && newName !== ctx.chat.title && (
           <CommandGroup heading="Rename chat">
             {/* Read once, so it can't rename whichever chat is open by the time the click lands. */}

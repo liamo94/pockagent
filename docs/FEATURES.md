@@ -181,7 +181,7 @@ pages, and Backspace goes back.
 - **Appearance: …** (shipped) and **Theme: …** (with a second theme). Light, dark or system, and
   the theme, without opening Settings.
 - **Add API key and Connect Claude Code** (shipped).
-- **Keyboard shortcuts** (Phase 2). Opens the ⌘/ cheat sheet (Keyboard).
+- **Keyboard shortcuts…** (shipped). Opens the ⌘/ cheat sheet (Keyboard).
 - **Developer.** Open the data folder and Copy diagnostics (shipped); open the inspector (Phase 3).
 
 How the palette itself works:
@@ -198,9 +198,9 @@ How the palette itself works:
 
 Every command can have an in-window shortcut, changed in Settings, and ⌘K shows it.
 
-- **A shortcut cheat sheet** (Phase 2), on ⌘/.
+- **A shortcut cheat sheet** (shipped), on ⌘/, as a page in ⌘K.
 - **More shortcuts** (Phase 2): copy the last reply (⌘⇧C), copy its last code block, regenerate
-  (⌘R), edit your last message, toggle the sidebar (⌘\\), next and previous chat, delete the chat
+  (⌘R), edit your last message, toggle the sidebar (⌘\\), delete the chat
   (⌘⌫).
 - **Move between messages** (Phase 2). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
   regenerates. Reading a long chat without the mouse is slow today.

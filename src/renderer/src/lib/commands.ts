@@ -76,6 +76,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'running-chats': () => useStore.getState().openPalette('running'),
   'reopen-deleted-chat': (ctx) => void useStore.getState().restoreChat(ctx.deletedChat!, true),
   'open-settings': () => useStore.setState({ view: 'settings', palette: null, addingKey: false }),
+  'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.setState({ view: 'settings', palette: null, addingKey: true }),
   'connect-claude-code': () =>

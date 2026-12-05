@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from './commands'
 import { DEFAULT_SETTINGS, parseSettings } from './settings'
-import { shortcutClash, toAccelerator } from './shortcuts'
+import { shortcutClash, shortcutRows, toAccelerator } from './shortcuts'
 
 const press = (code: string, mods: Partial<Record<'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey', boolean>> = {}) => ({
   code,
@@ -66,5 +66,34 @@ describe('default shortcuts', () => {
     const settings = parseSettings({ windowShortcuts: { 'new-chat': '' } })
     expect(settings.windowShortcuts['new-chat']).toBe('')
     expect(settings.windowShortcuts['open-palette']).toBe('Command+K')
+  })
+})
+
+describe('shortcutRows', () => {
+  const windowRows = (shortcuts: Record<string, string>) => shortcutRows(COMMANDS, shortcuts)
+
+  it('lists commands with a shortcut, and ⌘1 to ⌘9 as one row', () => {
+    const rows = windowRows(DEFAULT_SETTINGS.windowShortcuts)
+    expect(rows.map((r) => r.title)).toContain('Command palette')
+    expect(rows.map((r) => r.title)).not.toContain('Rename chat…')
+    expect(rows.filter((r) => r.id.startsWith('go-to-chat-'))).toEqual([
+      { id: 'go-to-chat-1', title: 'Go to chat 1–9', keys: 'Command+1', to: 'Command+9' },
+    ])
+  })
+
+  it('lists the chat shortcuts one by one once they stop following on', () => {
+    const rows = windowRows({ ...DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat-3': 'Alt+Command+3' })
+    expect(rows.filter((r) => r.id.startsWith('go-to-chat-')).map((r) => r.keys)).toEqual([
+      'Command+1',
+      'Command+2',
+      'Alt+Command+3',
+      'Command+4',
+      'Command+5',
+      'Command+6',
+      'Command+7',
+      'Command+8',
+      'Command+9',
+    ])
+    expect(windowRows({ ...DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat-9': '' })).toHaveLength(rows.length - 1)
   })
 })
