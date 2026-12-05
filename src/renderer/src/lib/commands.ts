@@ -31,6 +31,7 @@ export function commandContext(s: StoreState): CommandContext {
   return {
     chat: selectCurrentChat(s),
     messages,
+    messageSelected: !!s.selectedMessageId,
     busy: !!s.currentChatId && isBusy(s.statuses[s.currentChatId]),
     lastReply: reply ? messageText(reply) : null,
     providerName: provider?.name ?? null,
@@ -117,6 +118,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'regenerate-reply': (ctx) => void api.messages.regenerate(ctx.chat!.id),
   'continue-reply': (ctx) => void api.messages.continueReply(ctx.chat!.id),
   'edit-last-message': () => useStore.setState({ view: 'chat', editLastRequested: true }),
+  'select-previous-message': () => useStore.getState().selectMessage(-1),
+  'select-next-message': () => useStore.getState().selectMessage(1),
   'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
   'unarchive-chat': (ctx) => void api.chats.unarchive(ctx.chat!.id),

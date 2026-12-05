@@ -202,8 +202,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R), show or hide the
   sidebar (⌘\\) and delete the chat (⌘⌫). Copy last code block and Edit last message have none
   by default; Settings can give them one.
-- **Move between messages** (Phase 2). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
-  regenerates. Reading a long chat without the mouse is slow today.
+- **Move between messages** (shipped). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
+  regenerates.
 - **Keyboard access for everything** (Phase 2). Message actions only appear on hover, so they stay
   invisible when you tab to them. Show them on focus too.
 
