@@ -230,7 +230,8 @@ all.
   is in `shared/` rather than `core/` because `when` is a function and can't cross IPC: the UI
   checks it against its own state, so ⌘K updates while open (Stop goes the moment a reply ends).
   A window command started from main (a global shortcut, the tray) shows the window and reaches
-  the UI as a `run-command` event. Toggles with two meanings are either two commands with opposite
+  the UI as a `run-command` event. A command that fails shows its error as a toast, wherever it
+  was started from. Toggles with two meanings are either two commands with opposite
   `when`s (Archive, Unarchive) or one with a title that changes (Expand, Collapse).
   - A button that does what a command does runs the command (`runCommand`), so the header, the
     tray, Esc and ⌘K all take the same path and check the same `when`.

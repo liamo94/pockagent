@@ -13,6 +13,8 @@ export class CommandRegistry {
     private handlers: Record<MainCommandId, Handler>,
     /** Asks the UI to run a command, e.g. by showing the window and sending it an event. */
     private forward: (id: WindowCommandId) => void,
+    /** Tells you a command failed when nothing is waiting on it, e.g. with a toast. */
+    private report: (error: Error) => void,
   ) {}
 
   async run(id: string): Promise<void> {
@@ -22,8 +24,13 @@ export class CommandRegistry {
     else this.forward(command.id as WindowCommandId)
   }
 
+  /** Runs a command nothing waits on, like one from a shortcut or the tray, and reports if it fails. */
+  runAndReport(id: string): void {
+    this.run(id).catch((error: unknown) => this.report(error instanceof Error ? error : new Error(String(error))))
+  }
+
   /** Handlers for the commands that can have a system-wide shortcut, by ID. */
   globalHandlers(): Record<string, () => void> {
-    return Object.fromEntries(GLOBAL_COMMANDS.map((c) => [c.id, () => void this.run(c.id)]))
+    return Object.fromEntries(GLOBAL_COMMANDS.map((c) => [c.id, () => this.runAndReport(c.id)]))
   }
 }
