@@ -13,7 +13,8 @@ import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { isBusy } from '@shared/chat-status'
-import { hasAnyProvider, useCurrentChat, useStore } from '@/lib/store'
+import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
+import { hasAnyProvider, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { InlineEdit } from './InlineEdit'
 
@@ -66,6 +67,19 @@ function Title() {
   )
 }
 
+/** What the open chat has cost so far, or its tokens on a plan. The tooltip breaks it down. */
+function ChatCost() {
+  const messages = useCurrentMessages()
+  const total = totalUsage(messages.map((m) => m.usage))
+  const label = totalLabel(total)
+  if (!label) return null
+  return (
+    <span title={describeTotal(total)} className="ml-2 shrink-0 text-[11px] text-muted-foreground tabular-nums">
+      {label}
+    </span>
+  )
+}
+
 /** The small window has no chat list, so replies running in other chats show here, one click away. */
 function RunningChats() {
   const chats = useStore((s) => s.chats)
@@ -110,7 +124,14 @@ export function Header() {
   return (
     <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
       <div className="flex min-w-0 flex-1 items-center">
-        {view === 'settings' ? <span className="font-medium">Settings</span> : <Title />}
+        {view === 'settings' ? (
+          <span className="font-medium">Settings</span>
+        ) : (
+          <>
+            <Title />
+            <ChatCost />
+          </>
+        )}
       </div>
       {showChatControls && !expanded && <RunningChats />}
       {showChatControls &&

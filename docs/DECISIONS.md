@@ -87,11 +87,18 @@ something, and paste the answer back where you were.
     Stop does anywhere else.
   - While it summarises, the last reply hides Regenerate, Continue and Retry, as it does while a
     reply streams.
-- **Token usage is saved on every reply** but not shown yet, with the model's price at the time
-  (cache reads and writes included), so a reply's cost doesn't change when prices do. Prices are
-  in USD. A reply that was stopped or broke off after words arrived saves an estimate, marked as
-  one, because the provider charged for it but never counted it. Claude Code replies save tokens
-  and no price.
+- **Token usage is saved on every reply,** with the model's price at the time (cache reads and
+  writes included), so a reply's cost doesn't change when prices do. Prices are in USD. A reply
+  that was stopped or broke off after words arrived saves an estimate, marked as one, because the
+  provider charged for it but never counted it. Claude Code replies save tokens and no price.
+- **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
+  shows the chat's total next to its title. A reply on your plan shows its tokens instead
+  ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
+  written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
+  the hover adds what it would have cost at API prices, which Claude Code reports; that never
+  goes into a total. The chat's total says every reply sends the whole chat again, which is why
+  tokens in grow so fast. A reply that cost nothing (failed or stopped before a word) shows
+  nothing.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
@@ -411,4 +418,3 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 - Accounts and sync.
 - Per-chat system prompts.
 - Alternate reply branches.
-- Showing token and cost counts.

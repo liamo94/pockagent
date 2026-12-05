@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { describeTotal, describeUsage, formatCost, totalLabel, totalUsage, usageLabel } from './usage-display'
+
+const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
+
+describe('usage display', () => {
+  it('formats costs, keeping small ones readable', () => {
+    expect(formatCost(1234.5)).toBe('$1,234.50')
+    expect(formatCost(1.234)).toBe('$1.23')
+    expect(formatCost(0.5)).toBe('$0.50')
+    expect(formatCost(0.016875)).toBe('$0.017')
+    expect(formatCost(0.0031)).toBe('$0.0031')
+    expect(formatCost(0.00001)).toBe('<$0.0001')
+    expect(formatCost(0)).toBe('$0')
+  })
+
+  it('labels a reply by its cost, or its tokens on a plan, with ~ for an estimate', () => {
+    expect(usageLabel({ inputTokens: 1000, outputTokens: 200, price })).toBe('$0.006')
+    expect(usageLabel({ inputTokens: 1000, outputTokens: 200, price, estimated: true })).toBe('~$0.006')
+    expect(usageLabel({ inputTokens: 12_000, outputTokens: 450, apiCost: 0.04 })).toBe('12K tokens')
+    expect(usageLabel({ inputTokens: 0, outputTokens: 0, price })).toBeNull() // stopped before a word
+    expect(usageLabel(null)).toBeNull()
+  })
+
+  it('breaks a reply down for its tooltip', () => {
+    expect(
+      describeUsage({
+        inputTokens: 12_000,
+        cachedInputTokens: 10_000,
+        cacheWriteTokens: 1500,
+        outputTokens: 450,
+        reasoningTokens: 120,
+        price,
+      }),
+    ).toBe(
+      [
+        '12,000 tokens in, 10,000 read from the cache and 1,500 written to it',
+        '450 tokens out, 120 of them thinking',
+        '$0.017 at $3 in · $15 out per million tokens',
+      ].join('\n'),
+    )
+    expect(describeUsage({ inputTokens: 10, outputTokens: 2, apiCost: 0.04, estimated: true })).toBe(
+      [
+        '10 tokens in',
+        '2 tokens out',
+        'Your plan covers it. About $0.04 at API prices.',
+        'Estimated: it stopped before the provider counted it.',
+      ].join('\n'),
+    )
+  })
+
+  it('adds up a chat, each reply at its own price', () => {
+    const total = totalUsage([
+      null, // your messages have no usage
+      { inputTokens: 1_000_000, outputTokens: 0, price: { input: 3, output: 15 } },
+      { inputTokens: 1_000_000, outputTokens: 0, price: { input: 1, output: 5 }, estimated: true },
+      { inputTokens: 500, outputTokens: 100, apiCost: 0.5 }, // on a plan
+    ])
+    expect(total).toEqual({ inputTokens: 2_000_500, outputTokens: 100, cost: 4, apiCost: 0.5, estimated: true })
+    expect(totalLabel(total)).toBe('~$4.00')
+    expect(describeTotal(total)).toBe(
+      [
+        'This chat so far',
+        '2,000,500 tokens in, 100 out',
+        '$4.00, partly estimated',
+        'Every reply sends the whole chat again, so tokens in add up fast.',
+        'Your plan covers it. About $0.50 at API prices.',
+      ].join('\n'),
+    )
+    expect(totalLabel(totalUsage([{ inputTokens: 900, outputTokens: 100 }]))).toBe('1K tokens')
+    expect(totalLabel(totalUsage([]))).toBeNull()
+  })
+})

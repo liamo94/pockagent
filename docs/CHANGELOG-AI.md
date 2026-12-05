@@ -4,6 +4,15 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-05: tokens and cost on screen
+
+- **Claude Code says what a run would have cost at API prices** (`total_cost_usd` on its result).
+  The harness passes it on in the finish part's `providerMetadata` (`{ plan: { apiCost } }`),
+  which the AI SDK hands through untouched, and the agent loop saves it as `TokenUsage.apiCost`.
+  It shows as a hover note on Claude Code replies, never in a total.
+- **Each reply shows its cost, and the header the chat's total.** See
+  [concepts/tokens-and-cost.md](concepts/tokens-and-cost.md#what-we-record).
+
 ## 2026-12-05: usage, prices and estimates
 
 - **The AI SDK reports cache writes as well as reads.** `inputTokenDetails.cacheWriteTokens` is

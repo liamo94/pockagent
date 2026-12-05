@@ -78,8 +78,9 @@ to mark where the cached part ends, which pockagent doesn't do yet. Cached token
 ## What we record
 
 Every reply saves its `usage` (`shared/types.ts`, `TokenUsage`), added up over every step of the
-[agent loop](agent-loop.md) by `core/ai/usage.ts`. The UI doesn't show it yet (ROADMAP.md, Phase 3). Claude Code replies
-record usage too, though your plan covers the cost.
+[agent loop](agent-loop.md) by `core/ai/usage.ts`. Each reply shows its cost, and the header the
+chat's total (`shared/usage-display.ts` words them). Claude Code replies record usage too, though
+your plan covers the cost.
 
 - **Input tokens include the cache.** `cachedInputTokens` were read from the prompt cache and
   `cacheWriteTokens` were written to it, and both are part of `inputTokens`. They're priced
@@ -88,6 +89,13 @@ record usage too, though your plan covers the cost.
   (`TokenUsage.price`, from models.dev) at the time, so its cost stays what you were charged when
   prices change later. `costOf` (`shared/pricing.ts`) works out the cost from the two. A reply on
   your plan has no price, so no cost. Summaries save theirs the same way.
+- **A plan's replies say what they'd have cost.** Claude Code reports a run's cost at API prices
+  (`total_cost_usd`). The harness passes it through the AI SDK's `providerMetadata`, the place
+  for anything a provider wants to add to a call, and it's saved as `TokenUsage.apiCost`. It's
+  only shown as a note, since your plan, not your API account, pays for it.
+- **A chat's input adds up fast.** Every reply is sent the whole chat again, so a chat's tokens in
+  are roughly the chat's length times the number of replies. That's why a long chat gets
+  expensive, and what prompt caching makes cheaper.
 - **A reply that breaks off is estimated.** Providers count a reply's tokens when it finishes, in
   its last stream event. A reply you stopped, or whose connection dropped, never gets there, but
   the provider still charged for what it read and wrote. So `estimateUsage` guesses from what was

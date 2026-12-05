@@ -1,7 +1,8 @@
+import { formatTokens } from '@shared/format'
 import { modelName, sameModel } from '@shared/model-ref'
 import type { ModelLimits, ProviderInfo } from '@shared/types'
 
-export { groupByDate, timeAgo } from '@shared/format'
+export { formatTokens, groupByDate, timeAgo } from '@shared/format'
 export { modelName, sameModel }
 
 const SYMBOLS: Record<string, string> = {
@@ -33,12 +34,8 @@ export function formatShortcut(accelerator: string): string {
 export const billingNote = (provider: ProviderInfo): string =>
   provider.billing === 'plan' ? 'Uses your subscription' : 'Your API key · pay per use'
 
-/** 272000 → "272K", 1050000 → "1.05M" */
-const tokenCount = (n: number): string =>
-  n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(2)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n)
-
 /** "1M-token context, replies up to 128K", or "Reads 272K tokens, …" when sending has its own limit. */
 export function formatLimits({ context, input, output }: ModelLimits): string {
-  const reads = input ? `Reads ${tokenCount(input)} tokens` : `${tokenCount(context)}-token context`
-  return output ? `${reads}, replies up to ${tokenCount(output)}` : reads
+  const reads = input ? `Reads ${formatTokens(input)} tokens` : `${formatTokens(context)}-token context`
+  return output ? `${reads}, replies up to ${formatTokens(output)}` : reads
 }

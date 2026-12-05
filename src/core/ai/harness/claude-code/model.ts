@@ -9,6 +9,7 @@ import type {
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
 import { KnownError, type ErrorKind } from '../../errors'
+import { PLAN_METADATA } from '../../usage'
 
 /** Content blocks of one Claude message (text, image…). */
 export type ClaudeContent = Exclude<SDKUserMessage['message']['content'], string>
@@ -162,6 +163,8 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
         yield {
           type: 'finish',
           usage: usageOf(message.usage),
+          // Your plan covers it, but Claude Code says what it would have cost at API prices.
+          providerMetadata: { [PLAN_METADATA]: { apiCost: message.total_cost_usd } },
           finishReason: {
             unified: message.stop_reason === 'max_tokens' ? 'length' : 'stop',
             raw: message.stop_reason ?? undefined,
