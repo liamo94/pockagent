@@ -1,0 +1,63 @@
+import { SettingsIcon } from 'lucide-react'
+import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
+import { fuzzySort } from '@shared/fuzzy'
+import { shortcutRows, type ShortcutRow } from '@shared/shortcuts'
+import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
+import { runCommand } from '@/lib/commands'
+import { formatShortcut } from '@/lib/format'
+import { useStore } from '@/lib/store'
+
+/** Keys that aren't commands, so they're not in the command list or Settings. */
+const TYPING_KEYS: ShortcutRow[] = [
+  { id: 'send', title: 'Send message', keys: 'Enter' },
+  { id: 'new-line', title: 'New line', keys: 'Shift+Enter' },
+  { id: 'escape', title: 'Hide window, or close what’s open', keys: 'Escape' },
+  { id: 'back', title: 'Back from a ⌘K list, with the search empty', keys: 'Backspace' },
+]
+
+/** ⌘K's "Keyboard shortcuts…" page: every shortcut, read from the command list and Settings. */
+export function ShortcutsPage({ query, close }: { query: string; close: (then: () => void) => void }) {
+  const settings = useStore((s) => s.settings)
+  if (!settings) return null
+  const groups = [
+    { heading: 'Anywhere', rows: shortcutRows(GLOBAL_COMMANDS, settings.shortcuts), runs: true },
+    { heading: 'In pockagent', rows: shortcutRows(COMMANDS, settings.windowShortcuts), runs: true },
+    { heading: 'Typing', rows: TYPING_KEYS, runs: false },
+  ]
+
+  return (
+    <>
+      {groups.map(({ heading, rows, runs }) => {
+        const shown = fuzzySort(rows, query, (r) => r.title)
+        return (
+          shown.length > 0 && (
+            <CommandGroup key={heading} heading={heading}>
+              {shown.map((row) => (
+                // Picking a command runs it, if it applies right now.
+                <CommandItem
+                  key={row.id}
+                  value={`${heading}:${row.id}`}
+                  onSelect={() => close(() => runs && runCommand(row.id))}
+                >
+                  <span className="flex-1">{row.title}</span>
+                  <CommandShortcut>
+                    {formatShortcut(row.keys)}
+                    {row.to && `–${formatShortcut(row.to)}`}
+                  </CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )
+        )
+      })}
+      {!query && (
+        <CommandGroup>
+          <CommandItem value="change-shortcuts" onSelect={() => close(() => runCommand('open-settings'))}>
+            <SettingsIcon />
+            Change shortcuts in Settings
+          </CommandItem>
+        </CommandGroup>
+      )}
+    </>
+  )
+}

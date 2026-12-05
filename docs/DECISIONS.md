@@ -172,7 +172,7 @@ something, and paste the answer back where you were.
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
-⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats.
+⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘/ lists them all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
   pockagent". The defaults live on each command in `shared/commands.ts`, and are saved by command
@@ -232,6 +232,15 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
   ones. Not the ⌃Tab order: that changes every time you switch, so ⌘2 wouldn't stay put. Once pins
   exist, they'll open pinned chats instead. They're nine commands, so Settings can change each one,
   but ⌘K leaves them out, as it does ⌃Tab.
+- **The shortcut cheat sheet is a page in ⌘K,** "Keyboard shortcuts…", on ⌘/. Being a ⌘K page means
+  you can search it, and Enter runs the command (if it applies right now). It reads each command's
+  keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in
+  `shared/shortcuts.ts`).
+  - Three groups: Anywhere (the global shortcuts), In pockagent, and Typing, for the keys that
+    aren't commands (↩ sends, ⇧↩ new line, ⎋, ⌫ in ⌘K). Only commands with a shortcut are listed.
+  - ⌘1 to ⌘9 show as one row while their keys follow on from each other; change one and all nine
+    are listed.
+  - The last row opens Settings to change them.
 - **Getting around in ⌘K:** Next unread chat opens the newest chat with a reply you haven't seen.
   Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
   last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat

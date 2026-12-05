@@ -1,4 +1,4 @@
-import { COMMANDS } from './commands'
+import { CHAT_NUMBERS, COMMANDS, type CommandDefinition } from './commands'
 import type { Settings } from './settings'
 
 /**
@@ -81,4 +81,26 @@ export function shortcutClash(
     (c) => c.id !== commandId && (settings.shortcuts[c.id] === keys || settings.windowShortcuts[c.id] === keys),
   )
   return taken ? `“${taken.title}”` : null
+}
+
+/** One line of the shortcut list: a command and its keys, or a range of keys like ⌘1 to ⌘9. */
+export interface ShortcutRow {
+  id: string
+  title: string
+  keys: string
+  /** The last keys of a range, e.g. "Command+9". */
+  to?: string
+}
+
+/**
+ * The commands that have a shortcut, in list order, with their keys from `shortcuts`. The nine "Go
+ * to chat" commands make one row when their keys follow on from each other (⌘1 to ⌘9).
+ */
+export function shortcutRows(commands: readonly CommandDefinition[], shortcuts: Record<string, string>): ShortcutRow[] {
+  const rows = commands.flatMap((c) => (shortcuts[c.id] ? [{ id: c.id, title: c.title, keys: shortcuts[c.id]! }] : []))
+  const chatKeys = CHAT_NUMBERS.map((n) => shortcuts[`go-to-chat-${n}`] ?? '')
+  const prefix = chatKeys[0]!.slice(0, -1)
+  if (!prefix || !chatKeys.every((keys, i) => keys === `${prefix}${i + 1}`)) return rows
+  const range: ShortcutRow = { id: 'go-to-chat-1', title: 'Go to chat 1–9', keys: chatKeys[0]!, to: chatKeys.at(-1) }
+  return rows.flatMap((row) => (row.id === range.id ? [range] : row.id.startsWith('go-to-chat-') ? [] : [row]))
 }
