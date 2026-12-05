@@ -1,5 +1,5 @@
 import { chatToMarkdown, markdownFileName } from '@shared/markdown'
-import { sameModel } from '@shared/model-ref'
+import { modelName } from '@shared/model-ref'
 import type { ModelInfo } from '@shared/types'
 import type { ChatStore } from '../storage/chat-store'
 
@@ -12,6 +12,6 @@ export async function chatAsMarkdown(
   const chat = await store.getChat(chatId)
   if (!chat) throw new Error('That chat has been deleted.')
   const messages = await store.listMessages(chatId)
-  const markdown = chatToMarkdown(chat, messages, (ref) => models.find((m) => sameModel(m, ref))?.name ?? ref.modelId)
+  const markdown = chatToMarkdown(chat, messages, (ref) => modelName(models, ref))
   return { fileName: markdownFileName(chat.title), markdown }
 }

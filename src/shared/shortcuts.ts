@@ -1,4 +1,4 @@
-import { CHAT_NUMBERS, COMMANDS, type CommandDefinition } from './commands'
+import { CHAT_NUMBERS, COMMANDS, findCommand, type CommandDefinition, type GoToChatId } from './commands'
 import type { Settings } from './settings'
 
 /**
@@ -48,8 +48,13 @@ export function toAccelerator(e: KeyPress): string | null {
   const modifiers = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Command'].filter(
     Boolean,
   )
+  const fn = /^F\d/.test(key)
   // A shortcut needs a modifier, apart from function keys.
-  if (modifiers.length === 0 && !key.startsWith('F')) return null
+  if (modifiers.length === 0 && !fn) return null
+  // A key that types (a character, Space, Enter or Tab) needs ⌘ or ⌃ as well, so ⇧A still types
+  // A, ⌥E still starts an accent and ⇧↩ still starts a new line.
+  const types = !fn && !['Backspace', 'Up', 'Down', 'Left', 'Right'].includes(key)
+  if (types && !e.ctrlKey && !e.metaKey) return null
   return [...modifiers, key].join('+')
 }
 
@@ -64,8 +69,30 @@ export function editsText(keys: string): boolean {
   return ['Backspace', 'Left', 'Right', 'Up', 'Down'].includes(key) && !modifiers.includes('Control')
 }
 
+/** Commands whose keys still work while ⌘K, a dialog or a menu is open: ⌘K closes it, ⌘/ switches it. */
+const OVERLAY_COMMANDS = ['open-palette', 'show-shortcuts']
+
+/**
+ * The command `keys` run inside the window, or null. While ⌘K, a dialog or a menu is open, the
+ * keys belong to it, so ⌘⌫ in an empty ⌘K search doesn't delete the chat behind it. A key held
+ * down (`repeat`) only runs commands that move through a list, so holding ⌘⇧C copies once.
+ */
+export function commandForKeys(
+  keys: string,
+  shortcuts: Record<string, string>,
+  { overlayOpen, repeat }: { overlayOpen: boolean; repeat: boolean },
+): string | null {
+  const id = Object.keys(shortcuts).find((commandId) => shortcuts[commandId] === keys)
+  if (!id || (overlayOpen && !OVERLAY_COMMANDS.includes(id))) return null
+  if (repeat && !findCommand(id)?.repeats) return null
+  return id
+}
+
 /** Keys the app menu uses inside the window (main/menu.ts), so no command can have them. */
 export const RESERVED_SHORTCUTS: Record<string, string> = {
+  // Develop menu, in development only.
+  'Shift+Command+R': 'Reload',
+  'Alt+Command+I': 'Toggle Developer Tools',
   'Command+Q': 'Quit',
   'Command+Z': 'Undo',
   'Shift+Command+Z': 'Redo',
@@ -109,9 +136,34 @@ export interface ShortcutRow {
  */
 export function shortcutRows(commands: readonly CommandDefinition[], shortcuts: Record<string, string>): ShortcutRow[] {
   const rows = commands.flatMap((c) => (shortcuts[c.id] ? [{ id: c.id, title: c.title, keys: shortcuts[c.id]! }] : []))
-  const chatKeys = CHAT_NUMBERS.map((n) => shortcuts[`go-to-chat-${n}`] ?? '')
-  const prefix = chatKeys[0]!.slice(0, -1)
-  if (!prefix || !chatKeys.every((keys, i) => keys === `${prefix}${i + 1}`)) return rows
-  const range: ShortcutRow = { id: 'go-to-chat-1', title: 'Go to chat 1–9', keys: chatKeys[0]!, to: chatKeys.at(-1) }
+  const prefix = chatNumberPrefix(shortcuts)
+  if (!prefix) return rows
+  const range: ShortcutRow = { id: 'go-to-chat-1', title: 'Go to chat 1–9', keys: `${prefix}1`, to: `${prefix}9` }
   return rows.flatMap((row) => (row.id === range.id ? [range] : row.id.startsWith('go-to-chat-') ? [] : [row]))
+}
+
+const chatNumberId = (n: number): GoToChatId => `go-to-chat-${n}` as GoToChatId
+
+/**
+ * What ⌘1 to ⌘9 have in common when their keys follow on from each other: "Command+" for ⌘1 to
+ * ⌘9. '' when all nine are off, null when they don't follow on (one was changed in settings.json).
+ */
+export function chatNumberPrefix(shortcuts: Record<string, string>): string | null {
+  const keys = CHAT_NUMBERS.map((n) => shortcuts[chatNumberId(n)] ?? '')
+  if (keys.every((k) => !k)) return ''
+  const prefix = keys[0]!.slice(0, -1)
+  return keys[0]!.endsWith('1') && keys.every((k, i) => k === `${prefix}${i + 1}`) ? prefix : null
+}
+
+/**
+ * Keys for all nine "Go to chat" commands from the keys pressed for the first: "Control+1" gives
+ * ⌃1 to ⌃9, and '' turns them all off. Null unless the keys end in 1, so Settings can show them as one row.
+ */
+export function chatNumberShortcuts(keys: string): Record<GoToChatId, string> | null {
+  if (keys && !keys.endsWith('+1')) return null
+  const prefix = keys.slice(0, -1)
+  return Object.fromEntries(CHAT_NUMBERS.map((n) => [chatNumberId(n), keys && `${prefix}${n}`])) as Record<
+    GoToChatId,
+    string
+  >
 }

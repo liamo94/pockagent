@@ -190,8 +190,8 @@ How the palette itself works:
 - **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,
   without opening "Model: …" first.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
-  running and Compact in a short chat. Keep doing that as the list grows: no Continue unless the
-  reply was cut off.
+  running, Compact in a short chat and Continue unless the reply was cut off. Keep doing that as the
+  list grows.
 
 ## Keyboard
 

@@ -63,7 +63,7 @@ def logo(img, colour, openness=1, eyes_dx=0):
 
 
 def badge(img, s, colour):
-    """A dot in the top-right corner with a clear ring so it reads against the bubble."""
+    """A dot in the top-right corner with a clear ring so it reads against the icon."""
     draw = ImageDraw.Draw(img)
     cx, cy = 15 * s, 3.5 * s
     ring, r = 4.2 * s, 3 * s

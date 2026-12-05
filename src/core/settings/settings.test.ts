@@ -34,6 +34,13 @@ describe('AppState', () => {
     expect(new AppState(path).recentCommands()).toHaveLength(10)
     expect(new AppState(path).recentCommands()[0]).toBe('command-19')
   })
+
+  it('starts recent commands over when state.json has something else there', () => {
+    const path = join(tempDir(), 'state.json')
+    writeFileSync(path, JSON.stringify({ recentCommands: 'new-chat' }))
+    expect(new AppState(path).recentCommands()).toEqual([])
+    expect(new AppState(path).addRecentCommand('new-chat')).toEqual(['new-chat'])
+  })
 })
 
 describe('SettingsStore', () => {

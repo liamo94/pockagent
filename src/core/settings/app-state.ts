@@ -69,12 +69,14 @@ export class AppState {
   }
 
   recentCommands(): string[] {
-    return this.state.recentCommands
+    // state.json can be edited or come from another version; anything but a list of IDs starts over.
+    const saved: unknown = this.state.recentCommands
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
   }
 
   /** Moves a command to the front of the recent list. Returns the new list. */
   addRecentCommand(id: string): string[] {
-    this.state.recentCommands = [id, ...this.state.recentCommands.filter((c) => c !== id)].slice(0, MAX_RECENT_COMMANDS)
+    this.state.recentCommands = [id, ...this.recentCommands().filter((c) => c !== id)].slice(0, MAX_RECENT_COMMANDS)
     this.save()
     return this.state.recentCommands
   }

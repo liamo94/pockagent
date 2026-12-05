@@ -4,9 +4,6 @@ import { platform } from '../platform'
 
 export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroups['window'] => ({
   ready: () => chatWindow.uiReady(),
-  hide: () => chatWindow.hide(true),
-  toggleExpanded: () => chatWindow.toggleExpanded(),
-  togglePinned: () => chatWindow.togglePinned(),
   pasteBack: async (text) => {
     await clipboard.writeText(text)
     if (!platform.canPaste()) {

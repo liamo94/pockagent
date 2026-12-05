@@ -153,10 +153,10 @@ something, and paste the answer back where you were.
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **No alternate reply branches** yet, though storage is ready for them.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
-  deleting it, with Undo. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
+  deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
   search, and are never purged. Sending a message in one brings it back to the list.
 - **Background replies:** a reply keeps streaming while the window is hidden.
-  - The menu bar icon shows the state: idle, streaming (animated), unread (teal dot) and error (red dot).
+  - The menu bar icon shows the state: idle, busy (its eyes blink), unread (teal dot) and error (red dot).
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
     shows "2 running" for replies in other chats, with a menu to jump to them.
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.
@@ -182,12 +182,28 @@ all.
   now (⌘. with nothing running) does nothing, and the key goes through to the page.
 - **The clash check** refuses keys another command has, global or in-window, since a global
   shortcut also fires inside the window. One command can have the same keys as both. It also
-  refuses the Edit menu's keys and ⌘Q.
+  refuses the Edit menu's keys, ⌘Q, and the Develop menu's ⇧⌘R and ⌥⌘I.
+- **Holding a shortcut runs it once,** apart from the ones that move through a list (⌃Tab, ⌥↑,
+  ⌥↓), which keep going while you hold them. Holding ⌘⇧C doesn't stack up "Reply copied." toasts,
+  and holding ⌘↩ doesn't paste twice. A command says so with `repeats`.
 - **A text box with text keeps its editing keys.** ⌫ or an arrow with ⌘, ⌥ or ⇧ (⌘⌫ deletes to
   the start of the line, ⌥← goes back a word) goes to the text box you're in while it has text,
   even when a command has those keys (`editsText` in `shared/shortcuts.ts`). So ⌘⌫ only deletes
   the chat from an empty composer, or from outside a text box. Deleting has Undo, so a slip is
   cheap.
+- **While ⌘K or a menu is open, the keys are its own.** Only ⌘K (to close it) and ⌘/ (to switch
+  to the cheat sheet) still work, so ⌘⌫ in an empty ⌘K search can't delete the chat behind it
+  (`commandForKeys` in `shared/shortcuts.ts`).
+- **Settings covers the chat,** so the chat's commands don't apply there, by shortcut or in ⌘K:
+  ⌘⌫, ⌘R or ⌥↑ won't act on a chat you can't see. App commands (New chat, Appearance, Expand)
+  still work.
+- **A shortcut that types needs ⌘ or ⌃.** A letter, digit, punctuation, Space, Enter or Tab with
+  only ⇧ or ⌥ is refused, so ⇧A still types A, ⌥E still starts an accent and ⇧↩ still starts a
+  new line. ⌥ or ⇧ alone is fine with ⌫, an arrow or a function key (⌥↑ selects a message).
+- **A new default gives way to your own shortcut.** If a later version adds a default whose keys
+  you've already given another command, that default is left off, and Settings shows it as None.
+- **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
+  changed shortcut shows as changed.
 - **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\ or ⌘⌫
   is a system-wide shortcut, and the Edit menu uses none of them. In development, Reload moved
   to ⇧⌘R, since ⌘R regenerates.
@@ -203,6 +219,15 @@ all.
   A window command started from main (a global shortcut, the tray) shows the window and reaches
   the UI as a `run-command` event. Toggles with two meanings are either two commands with opposite
   `when`s (Archive, Unarchive) or one with a title that changes (Expand, Collapse).
+  - A button that does what a command does runs the command (`runCommand`), so the header, the
+    tray, Esc and ⌘K all take the same path and check the same `when`.
+  - A title ends with "…" when it opens something to pick from or type into first (a ⌘K page,
+    Settings, the save dialog), as macOS menus do.
+  - A toast is a sentence and ends with a full stop: "Reply copied.", "Archived “Plans”." Ones
+    that change the chat list (Archive, Unarchive, Delete) have Undo.
+  - A toggle's icon in ⌘K shows what it will do, like its title: Collapse has the collapse icon.
+  - Whether a message can be edited or rerun is decided in one place (`shared/message-actions.ts`)
+    for its buttons, the keys for a selected message and ⌘K.
 - **⌘K matches fuzzily and lists what you picked recently first.** Each word you type has to
   match, in any order: as a whole word, or as letters in order that start at a word ("nwc" for New
   chat). Matches at the start of the title rank highest. Before you type, the commands you last
@@ -221,6 +246,9 @@ all.
   a cut-off reply.
   - Rename is a page whose search box starts as the current name; Enter saves what you typed.
   - Edit last message opens the same in-place editor as the pencil button.
+  - "Last reply" is the chat's latest reply, even while it's coming in. If it has no text (it
+    failed, or was stopped before any), Copy and Paste last reply don't show, rather than using an
+    older reply in its place.
   - Copy last code block takes the last fenced block of the last reply, without its fences.
   - Copy chat as Markdown (`shared/markdown.ts`) writes the title, then each message under "You"
     or the model's name, with attachments listed by name. Summaries and thinking are left out.
@@ -229,6 +257,8 @@ all.
   - Export asks where to save it, starting in Downloads. The window stays open behind the dialog.
   - Open in editor writes a fresh copy to a temp folder (one per chat, so two chats with the same
     title don't collide) and opens it. It's a copy to read, edit or search; Save As keeps it.
+    Each time it empties the folder first, and deleting the chat deletes the folder, so the chat's
+    text doesn't stay on disk after it.
   - Settings picks the editor: the default app for Markdown, VS Code, Cursor, Zed, Sublime Text
     or TextEdit. macOS opens it by bundle ID, wherever it's installed. All of them are listed, and
     one that isn't installed says so when you try. ⌘K names it: "Open chat in Zed".
@@ -240,10 +270,12 @@ all.
     isn't saved: after a restart, the sidebar's order is close enough. Archived chats are skipped.
   - It opens each chat as you pass it rather than showing a list first, so it works the same in
     the small window, which has no sidebar.
-- **⌘1 to ⌘9 open the sidebar's first nine chats,** the most recently active, skipping archived
-  ones. Not the ⌃Tab order: that changes every time you switch, so ⌘2 wouldn't stay put. Once pins
-  exist, they'll open pinned chats instead. They're nine commands, so Settings can change each one,
-  but ⌘K leaves them out, as it does ⌃Tab.
+- **⌘1 to ⌘9 open the first nine chats in the sidebar's order:** the most recently active,
+  skipping archived ones. A search in the sidebar doesn't change which is which, and they work the
+  same in the small window, which has no sidebar. Not the ⌃Tab order: that changes every time you
+  switch, so ⌘2 wouldn't stay put. Once pins exist, they'll open pinned chats instead.
+  - They're nine commands, but Settings shows them as one row, "Go to chat 1–9": the keys you press
+    for chat 1 (⌃1, say) set all nine. ⌘K leaves them out, as it does ⌃Tab.
 - **⌥↑ and ⌥↓ select a message,** with a ring round it and its buttons showing. The selected
   message has the keyboard, so plain letters act on it: C copies it, E edits it and R regenerates
   it, each only where its button would work (E on your last message, R on the last reply, until
@@ -272,8 +304,9 @@ all.
   you can search it, and Enter runs the command (if it applies right now). It reads each command's
   keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in
   `shared/shortcuts.ts`).
-  - Three groups: Anywhere (the global shortcuts), In pockagent, and Typing, for the keys that
-    aren't commands (↩ sends, ⇧↩ new line, ⎋, ⌫ in ⌘K). Only commands with a shortcut are listed.
+  - Five groups: Anywhere (the global shortcuts), In pockagent, then the keys that aren't
+    commands: Selected message (C, E, R, ⎋), Find in chat (↩, ⇧↩, ⌘G, ⇧⌘G, ⎋) and Typing (↩ sends,
+    ⇧↩ new line, ⎋, ⌫ in ⌘K). Only commands with a shortcut are listed.
   - ⌘1 to ⌘9 show as one row while their keys follow on from each other; change one and all nine
     are listed.
   - The last row opens Settings to change them.
@@ -323,6 +356,10 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 
 - Mangle's teal (`#33C799`), in light and dark.
 - Themes are CSS-variable files, so more themes are easy to add later.
+- **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
+  `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is
+  drawn too, and `main/tray.ts` can switch to it in one line. The app icon (Finder, notifications)
+  is still the old speech bubble for now.
 
 ## Tech
 

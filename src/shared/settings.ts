@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { defaultShortcuts } from './commands'
+import { defaultShortcuts, findCommand } from './commands'
 import { EDITOR_IDS } from './editors'
 import type { ProviderId } from './types'
 
@@ -17,14 +17,27 @@ export const DEFAULT_WINDOW_SHORTCUTS = defaultShortcuts('shortcut')
 /** v1 saved shortcuts under these names. */
 const LEGACY_SHORTCUT_IDS: Record<string, string> = { toggle: 'toggle-window', newChat: 'new-chat' }
 
+/**
+ * Saved shortcuts over the defaults. A default for a command you haven't set, whose keys you've
+ * given another command (a default added in a later version, say), is left off rather than taking
+ * the keys back.
+ */
+function withDefaults(saved: Record<string, string>, defaults: Record<string, string>): Record<string, string> {
+  const taken = new Set(Object.entries(saved).flatMap(([id, keys]) => (keys && findCommand(id) ? [keys] : [])))
+  const kept = Object.fromEntries(
+    Object.entries(defaults).map(([id, keys]) => [id, id in saved || !taken.has(keys) ? keys : '']),
+  )
+  return { ...kept, ...saved }
+}
+
 const shortcuts = z.record(z.string(), z.string()).transform((saved) => {
   const renamed = Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
-  return { ...DEFAULT_SHORTCUTS, ...renamed }
+  return withDefaults(renamed, DEFAULT_SHORTCUTS)
 })
 
 const windowShortcuts = z
   .record(z.string(), z.string())
-  .transform((saved) => ({ ...DEFAULT_WINDOW_SHORTCUTS, ...saved }))
+  .transform((saved) => withDefaults(saved, DEFAULT_WINDOW_SHORTCUTS))
 
 const modelRef = z.object({
   providerId: z.custom<ProviderId>((value) => typeof value === 'string'),

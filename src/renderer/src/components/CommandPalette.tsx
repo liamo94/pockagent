@@ -4,44 +4,49 @@ import {
   ArchiveRestoreIcon,
   Building2Icon,
   CheckIcon,
+  ChevronsRightIcon,
   ClipboardListIcon,
   ClipboardPasteIcon,
   CopyIcon,
-  DownloadIcon,
-  FolderOpenIcon,
-  SearchIcon,
-  KeyboardIcon,
-  KeyRoundIcon,
-  MonitorIcon,
-  MoonIcon,
-  PlugIcon,
-  RefreshCwIcon,
-  StethoscopeIcon,
-  SunIcon,
-  SunMoonIcon,
   CpuIcon,
+  DownloadIcon,
+  EyeOffIcon,
   FileCodeIcon,
   FileTextIcon,
-  MessagesSquareIcon,
-  PencilIcon,
-  RotateCcwIcon,
-  ChevronsRightIcon,
-  Trash2Icon,
-  ArchiveRestoreIcon as ReopenIcon,
+  FolderOpenIcon,
+  KeyboardIcon,
+  KeyRoundIcon,
   LoaderIcon,
   MailIcon,
-  EyeOffIcon,
   Maximize2Icon,
   MessageSquareIcon,
-  PanelLeftIcon,
+  MessagesSquareIcon,
+  Minimize2Icon,
+  MonitorIcon,
+  MoonIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PencilIcon,
+  PencilLineIcon,
   PinIcon,
+  PinOffIcon,
+  PlugIcon,
+  RefreshCwIcon,
+  RotateCcwIcon,
+  SearchIcon,
   SettingsIcon,
   ShrinkIcon,
   SquareArrowOutUpRightIcon,
   SquareIcon,
   SquarePenIcon,
+  StethoscopeIcon,
+  SunIcon,
+  SunMoonIcon,
+  Trash2Icon,
+  Undo2Icon,
 } from 'lucide-react'
-import { APPEARANCE_NAMES, COMMANDS, commandApplies, commandLabel, type CommandId } from '@shared/commands'
+import { isBusy, STATUS_LABELS } from '@shared/chat-status'
+import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCommandId } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
 import type { Appearance } from '@shared/types'
 import {
@@ -57,35 +62,24 @@ import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
-import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { useChatStatus, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
 import { ShortcutsPage } from './ShortcutsPage'
 import { StatusDot } from './StatusDot'
 
-const ICONS: Partial<Record<CommandId, ReactNode>> = {
+/** Each ⌘K command's icon. A toggle shows what it will do, the way its label does. */
+const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => ReactNode)> = {
   'choose-provider': <Building2Icon />,
   'choose-model': <CpuIcon />,
   'new-chat': <SquarePenIcon />,
   'open-chat': <MessagesSquareIcon />,
   'next-unread-chat': <MailIcon />,
   'running-chats': <LoaderIcon />,
-  'reopen-deleted-chat': <ReopenIcon />,
-  'copy-last-reply': <CopyIcon />,
-  'copy-last-code-block': <FileCodeIcon />,
-  'copy-chat-markdown': <FileTextIcon />,
-  'export-chat': <DownloadIcon />,
-  'open-in-editor': <SquareArrowOutUpRightIcon />,
-  'regenerate-reply': <RotateCcwIcon />,
-  'continue-reply': <ChevronsRightIcon />,
-  'edit-last-message': <PencilIcon />,
-  'find-in-chat': <SearchIcon />,
-  'rename-chat': <PencilIcon />,
-  'delete-chat': <Trash2Icon />,
-  'toggle-expanded': <Maximize2Icon />,
-  'toggle-sidebar': <PanelLeftIcon />,
-  'toggle-pinned': <PinIcon />,
+  'reopen-deleted-chat': <Undo2Icon />,
+  'toggle-expanded': (ctx) => (ctx.expanded ? <Minimize2Icon /> : <Maximize2Icon />),
+  'toggle-sidebar': (ctx) => (ctx.sidebarHidden ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />),
+  'toggle-pinned': (ctx) => (ctx.pinned ? <PinOffIcon /> : <PinIcon />),
   'hide-window': <EyeOffIcon />,
   'open-settings': <SettingsIcon />,
   'show-shortcuts': <KeyboardIcon />,
@@ -96,11 +90,27 @@ const ICONS: Partial<Record<CommandId, ReactNode>> = {
   'open-data-folder': <FolderOpenIcon />,
   'copy-diagnostics': <StethoscopeIcon />,
   'paste-last-reply': <ClipboardPasteIcon />,
+  'copy-last-reply': <CopyIcon />,
+  'copy-last-code-block': <FileCodeIcon />,
+  'copy-chat-markdown': <FileTextIcon />,
+  'export-chat': <DownloadIcon />,
+  'open-in-editor': <SquareArrowOutUpRightIcon />,
+  'regenerate-reply': <RotateCcwIcon />,
+  'continue-reply': <ChevronsRightIcon />,
+  'edit-last-message': <PencilIcon />,
+  'find-in-chat': <SearchIcon />,
+  'rename-chat': <PencilLineIcon />,
   'archive-chat': <ArchiveIcon />,
   'unarchive-chat': <ArchiveRestoreIcon />,
+  'delete-chat': <Trash2Icon />,
   'copy-summary': <ClipboardListIcon />,
   'compact-chat': <ShrinkIcon />,
   'stop-reply': <SquareIcon />,
+}
+
+const commandIcon = (id: PaletteCommandId, ctx: CommandContext): ReactNode => {
+  const icon = ICONS[id]
+  return typeof icon === 'function' ? icon(ctx) : icon
 }
 
 const APPEARANCE_ICONS: Record<Appearance, ReactNode> = {
@@ -142,6 +152,11 @@ export function CommandPalette() {
       }}
       shouldFilter={false}
       showCloseButton={false}
+      // The dialog gives focus back to where it was (the composer) as it closes. A command that
+      // moved it, like Find in chat or Edit last message, keeps it.
+      onCloseAutoFocus={(e) => {
+        if (document.activeElement && document.activeElement !== document.body) e.preventDefault()
+      }}
       className="top-16 translate-y-0 sm:max-w-md"
     >
       {/* The dialog only renders this while open. Keyed, so each list starts with an empty search. */}
@@ -170,12 +185,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const [query, setQuery] = useState(page === 'rename' ? (ctx.chat?.title ?? '') : '')
   const results = useSearch(!page || page === 'chat' ? query : '')
 
-  // Recently picked first; the best matches first once you type, recent first among equals.
-  const recentRank = (id: string): number => (recent.includes(id) ? recent.indexOf(id) : recent.length)
-  const commands = COMMANDS.filter((c) => !('inPalette' in c) && commandApplies(c, ctx))
-    .map((c) => ({ id: c.id, title: commandLabel(c, ctx), shortcut: shortcuts?.[c.id] }))
-    .sort((a, b) => recentRank(a.id) - recentRank(b.id))
-  const shownCommands = fuzzySort(commands, query, (c) => c.title)
+  const shownCommands = paletteCommands(ctx, recent, query)
   const allChats: ChatRow[] = results
     ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
     : chats
@@ -188,6 +198,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     (c) => c.title,
   )
   const newName = query.trim()
+  const renaming = page === 'rename' ? ctx.chat : null
   const appearances = fuzzySort(Object.entries(APPEARANCE_NAMES) as [Appearance, string][], query, ([, name]) => name)
   // Models from every connected provider, once you've typed enough to narrow them down.
   const connected = providers.filter((p) => p.connected)
@@ -257,9 +268,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                   })
                 }
               >
-                {ICONS[c.id]}
-                {c.title}
-                {c.shortcut && <CommandShortcut>{formatShortcut(c.shortcut)}</CommandShortcut>}
+                {commandIcon(c.id, ctx)}
+                {c.label}
+                {shortcuts?.[c.id] && <CommandShortcut>{formatShortcut(shortcuts[c.id]!)}</CommandShortcut>}
               </CommandItem>
             ))}
           </CommandGroup>
@@ -304,16 +315,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
           </CommandGroup>
         )}
         {page === 'shortcuts' && <ShortcutsPage query={query} close={close} />}
-        {page === 'rename' && ctx.chat && newName && newName !== ctx.chat.title && (
+        {renaming && newName && newName !== renaming.title && (
           <CommandGroup heading="Rename chat">
-            {/* Read once, so it can't rename whichever chat is open by the time the click lands. */}
-            <CommandItem
-              value="rename"
-              onSelect={() => {
-                const chatId = ctx.chat!.id
-                close(() => void api.chats.rename(chatId, newName))
-              }}
-            >
+            <CommandItem value="rename" onSelect={() => close(() => void api.chats.rename(renaming.id, newName))}>
               <PencilIcon />
               <span className="truncate">Rename to “{newName}”</span>
             </CommandItem>

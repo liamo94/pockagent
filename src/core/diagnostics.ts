@@ -21,6 +21,8 @@ export interface DiagnosticsInfo {
  */
 export function formatDiagnostics(info: DiagnosticsInfo): string {
   const { settings } = info
+  const inHome = info.dataDir === info.homeDir || info.dataDir.startsWith(`${info.homeDir}/`)
+  const dataDir = inHome ? `~${info.dataDir.slice(info.homeDir.length)}` : info.dataDir
   const shortcuts = (keys: Record<string, string>): string =>
     Object.entries(keys)
       .filter(([, accelerator]) => accelerator)
@@ -30,7 +32,7 @@ export function formatDiagnostics(info: DiagnosticsInfo): string {
     `pockagent ${info.appVersion}${info.packaged ? '' : ' (development)'}`,
     `${info.os} (${info.arch})`,
     ['electron', 'chrome', 'node'].map((name) => `${name} ${info.versions[name] ?? '?'}`).join(', '),
-    `Data folder: ${info.dataDir.replace(info.homeDir, '~')}`,
+    `Data folder: ${dataDir}`,
     `Chats: ${info.chatCount}`,
     'Providers:',
     ...info.providers.map(

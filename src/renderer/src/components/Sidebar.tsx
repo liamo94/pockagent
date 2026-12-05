@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
+import { runCommand } from '@/lib/commands'
 import { groupByDate, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -27,6 +28,7 @@ function ChatRow({
   const current = useStore((s) => s.currentChatId === chat.id)
   const openChat = useStore((s) => s.openChat)
   const archive = useStore((s) => s.archive)
+  const unarchive = useStore((s) => s.unarchive)
   const deleteChat = useStore((s) => s.deleteChat)
   const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
@@ -82,7 +84,7 @@ function ChatRow({
         >
           <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
           {chat.archivedAt ? (
-            <DropdownMenuItem onSelect={() => void api.chats.unarchive(chat.id)}>Unarchive</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => unarchive(chat)}>Unarchive</DropdownMenuItem>
           ) : (
             <DropdownMenuItem onSelect={() => archive(chat)}>Archive</DropdownMenuItem>
           )}
@@ -98,7 +100,6 @@ function ChatRow({
 /** The chat list shown when the window is expanded. Archived chats fold away at the bottom. */
 export function Sidebar() {
   const chats = useStore((s) => s.chats)
-  const setView = useStore((s) => s.setView)
   const [query, setQuery] = useState('')
   const results = useSearch(query)
   const [showArchived, setShowArchived] = useState(false)
@@ -165,7 +166,7 @@ export function Sidebar() {
       </div>
       <button
         type="button"
-        onClick={() => setView('settings')}
+        onClick={() => runCommand('open-settings')}
         className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground"
       >
         <SettingsIcon className="size-3.5" /> Settings

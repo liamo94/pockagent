@@ -49,6 +49,7 @@ core/
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
                   reports every write, so ChatService can tell the UI the chat list changed.
   lib/            Small helpers, like atomic JSON file writes.
+  diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 
 ## What happens when you send a message
@@ -98,9 +99,13 @@ needs a third type in `definition.ts` and a case in `registry.ts`.
 Until the popup can ask you, tools that need approval are refused (`tools/approval.ts`).
 
 **A command.** Add it to `COMMANDS` in `shared/commands.ts`, with a `when` if it only applies
-sometimes and a default `shortcut` if it has one in the window. Settings lets you change it either way. A `runsIn: 'window'` command needs a
+sometimes and a default `shortcut` if it has one in the window. A `when` sees a `CommandContext`,
+which `shared/command-context.ts` builds from the UI's state; add a field there if it needs to know
+something new. Set `repeats` if holding its shortcut should keep running it. Settings lets you change it either way. A `runsIn: 'window'` command needs a
 handler in `renderer/src/lib/commands.ts`, a `runsIn: 'main'` one a handler where `main/index.ts`
-builds the `CommandRegistry`; typecheck fails until it has one. ⌘K lists it from there.
+builds the `CommandRegistry`; typecheck fails until it has one. ⌘K lists it from there, with its
+icon from `ICONS` in `CommandPalette.tsx` (typecheck fails without one too). A button that does the
+same thing calls `runCommand(id)` (`renderer/src/lib/commands.ts`) rather than the API.
 
 **A global shortcut.** Give the command a `globalShortcut` (its default, or `''` for none).
 Settings lists it automatically. Shortcuts are written the way `toAccelerator`

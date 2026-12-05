@@ -1,8 +1,7 @@
 import { TriangleAlertIcon, XIcon } from 'lucide-react'
-import { toast } from 'sonner'
 import { canCompact } from '@shared/compaction'
 import { Button } from '@/components/ui/button'
-import { api } from '@/lib/api'
+import { runCommand } from '@/lib/commands'
 import { modelName } from '@/lib/format'
 import { useBusy, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -28,9 +27,6 @@ export function ContextWarning() {
   const over = size.level === 'over'
   const state = useStore.getState()
   const compactable = canCompact(messages)
-  const compact = (): void => {
-    api.messages.compact(chat.id).catch((error: Error) => toast.error(error.message))
-  }
 
   return (
     <div
@@ -55,11 +51,11 @@ export function ContextWarning() {
       </span>
       <div className="ml-auto flex items-center gap-2">
         {compactable && (
-          <Button size="xs" variant="outline" disabled={busy} onClick={compact}>
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => runCommand('compact-chat')}>
             Compact
           </Button>
         )}
-        <Button size="xs" variant="outline" onClick={() => void state.openChat(null)}>
+        <Button size="xs" variant="outline" onClick={() => runCommand('new-chat')}>
           New chat
         </Button>
         {over && (

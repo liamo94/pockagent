@@ -10,8 +10,8 @@ import {
   RotateCcwIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { latestSummary } from '@shared/compaction'
+import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/attachments'
+import { copyText, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
 import { useBusy, useChatStatus, useCurrentChat, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -80,12 +81,12 @@ function Retrying({ retry }: { retry: RetryNote }) {
   )
 }
 
-function UserMessage({ message, editable, busy }: { message: Message; editable: boolean; busy: boolean }) {
+/** `editable`: it's your last message, so "Edit last message" in ⌘K reaches it. `canEdit`: right now. */
+function UserMessage({ message, editable, canEdit }: { message: Message; editable: boolean; canEdit: boolean }) {
   const text = messageText(message)
   const edit = useInlineEdit(text, (draft) => void api.messages.editLast(message.chatId, draft))
   const editing = edit.draft !== null
 
-  const canEdit = editable && !busy
   // Back to the composer once you save or cancel, rather than leaving the keyboard nowhere.
   const wasEditing = useRef(false)
   useEffect(() => {
@@ -171,13 +172,13 @@ const ACTION_LABELS: Record<ErrorAction['type'], string> = {
 function runAction(action: ErrorAction): void {
   const state = useStore.getState()
   // Main opens the billing page in your browser, as it does any link.
-  if (action.type === 'open-settings') state.setView('settings')
+  if (action.type === 'open-settings') runCommand('open-settings')
   else if (action.type === 'open-billing') window.open(action.url)
-  else if (action.type === 'new-chat') void state.openChat(null)
+  else if (action.type === 'new-chat') runCommand('new-chat')
   else state.openPalette('model')
 }
 
-function AssistantMessage({ message, isLast, busy }: { message: Message; isLast: boolean; busy: boolean }) {
+function AssistantMessage({ message, isLast, canRerun }: { message: Message; isLast: boolean; canRerun: boolean }) {
   const providers = useStore((s) => s.providers)
   const chatModel = useCurrentChat()?.model
   const action = message.errorAction
@@ -186,6 +187,7 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
   const retry = streaming && status?.type === 'replying' ? status.retry : undefined
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
+  const pasteHint = useShortcutHint('paste-last-reply')
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
   // The composer already shows the chat's model; only name one that differs.
   const maybeNotes: (Note | false | null | undefined)[] = [
@@ -198,8 +200,6 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
       },
   ]
   const notes = maybeNotes.filter((note): note is Note => !!note)
-  // Not while the chat is busy, e.g. summarising before a reply: main would ignore the click.
-  const canRerun = isLast && !busy
 
   return (
     <div className="group relative">
@@ -219,7 +219,7 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
             </Button>
           )}
           {canRerun && (
-            <Button size="xs" variant="outline" onClick={() => void api.messages.regenerate(message.chatId)}>
+            <Button size="xs" variant="outline" onClick={() => runCommand('regenerate-reply')}>
               Retry
             </Button>
           )}
@@ -245,19 +245,19 @@ function AssistantMessage({ message, isLast, busy }: { message: Message; isLast:
                     title="Ask the model to carry on from where it stopped"
                     variant="quiet"
                     size="action"
-                    onClick={() => void api.messages.continueReply(message.chatId)}
+                    onClick={() => runCommand('continue-reply')}
                   >
                     <ChevronsRightIcon className="size-3.5" /> Continue
                   </Button>
                 )}
                 {canRerun && (
-                  <Button variant="quiet" size="action" onClick={() => void api.messages.regenerate(message.chatId)}>
+                  <Button variant="quiet" size="action" onClick={() => runCommand('regenerate-reply')}>
                     <RotateCcwIcon className="size-3.5" /> Regenerate
                   </Button>
                 )}
                 {text && (
                   <Button
-                    title="Paste into the app you came from (⌘↩)"
+                    title={`Paste into the app you came from${pasteHint}`}
                     variant="quiet"
                     size="action"
                     onClick={() => void api.window.pasteBack(text)}
@@ -364,6 +364,12 @@ export function MessageList({ messages }: { messages: Message[] }) {
     if (el && atBottom) el.scrollTop = el.scrollHeight
   })
 
+  // A selected message that's gone (a reply regenerated with ⌘R) gives the keyboard back to the
+  // composer, rather than leaving it nowhere.
+  useEffect(() => {
+    if (selectedId && !messages.some((m) => m.id === selectedId)) clearSelected(true)
+  }, [messages, selectedId, clearSelected])
+
   // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E and R reach it, and bring it into view.
   useEffect(() => {
     const el = selectedId && scroller.current?.querySelector<HTMLElement>(`[data-message-id="${selectedId}"]`)
@@ -376,21 +382,19 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const onMessageKey = (e: KeyboardEvent, message: Message, index: number): void => {
     if (message.id !== selectedId || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const text = messageText(message)
+    const { canEdit, canRegenerate } = messageActions(messages, index, busy)
     if (e.key === 'Escape') {
       // Or Esc would also hide the window.
       e.stopPropagation()
       clearSelected(true)
     } else if (e.code === 'KeyC' && text) {
-      void api.clipboard.write(text).then(
-        () => toast('Message copied.'),
-        (error: Error) => toast.error(error.message),
-      )
-    } else if (e.code === 'KeyE' && index === lastUserIndex && !busy) {
+      copyText(text, 'Message copied.')
+    } else if (e.code === 'KeyE' && canEdit) {
       useStore.getState().setEditLastRequested(true)
-    } else if (e.code === 'KeyR' && index === messages.length - 1 && message.role === 'assistant' && !busy) {
+    } else if (e.code === 'KeyR' && canRegenerate) {
       // The new reply replaces this one, so hand the keyboard back first.
       clearSelected(true)
-      void api.messages.regenerate(message.chatId)
+      runCommand('regenerate-reply')
     } else return
     e.preventDefault()
   }
@@ -426,9 +430,17 @@ export function MessageList({ messages }: { messages: Message[] }) {
                   )}
                 >
                   {m.role === 'user' ? (
-                    <UserMessage message={m} editable={i === lastUserIndex} busy={busy} />
+                    <UserMessage
+                      message={m}
+                      editable={i === lastUserIndex}
+                      canEdit={messageActions(messages, i, busy).canEdit}
+                    />
                   ) : (
-                    <AssistantMessage message={m} isLast={i === messages.length - 1} busy={busy} />
+                    <AssistantMessage
+                      message={m}
+                      isLast={i === messages.length - 1}
+                      canRerun={messageActions(messages, i, busy).canRegenerate}
+                    />
                   )}
                 </div>
               )}

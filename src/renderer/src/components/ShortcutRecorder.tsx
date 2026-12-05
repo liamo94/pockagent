@@ -3,8 +3,16 @@ import { toAccelerator } from '@shared/shortcuts'
 import { formatShortcut } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/** Click, then press the new shortcut. Esc cancels; Backspace clears. */
-export function ShortcutRecorder({ value, onChange }: { value: string; onChange: (accelerator: string) => void }) {
+/** Click, then press the new shortcut. Esc cancels; Backspace clears. `to` shows a range, like ⌘1–⌘9. */
+export function ShortcutRecorder({
+  value,
+  to,
+  onChange,
+}: {
+  value: string
+  to?: string
+  onChange: (accelerator: string) => void
+}) {
   const [recording, setRecording] = useState(false)
 
   return (
@@ -32,7 +40,7 @@ export function ShortcutRecorder({ value, onChange }: { value: string; onChange:
         recording && 'border-teal text-teal',
       )}
     >
-      {recording ? 'Press keys…' : value ? formatShortcut(value) : 'None'}
+      {recording ? 'Press keys…' : value ? `${formatShortcut(value)}${to ? `–${formatShortcut(to)}` : ''}` : 'None'}
     </button>
   )
 }

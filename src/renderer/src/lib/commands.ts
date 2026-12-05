@@ -1,56 +1,26 @@
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
-import { isBusy } from '@shared/chat-status'
+import { commandContext } from '@shared/command-context'
 import {
   CHAT_NUMBERS,
   commandApplies,
   findCommand,
   listedChats,
   type CommandContext,
+  type CommandId,
   type GoToChatId,
   type WindowCommandId,
 } from '@shared/commands'
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
-import { messageText } from '@shared/message-parts'
 import { api } from './api'
-import { modelName } from './format'
-import {
-  selectCurrentChat,
-  selectCurrentMessages,
-  selectCurrentModel,
-  selectCurrentProvider,
-  useStore,
-  type StoreState,
-} from './store'
+import { formatShortcut, modelName } from './format'
+import { useStore } from './store'
 
-/** What the commands in shared/commands.ts see of the UI's state. */
-export function commandContext(s: StoreState): CommandContext {
-  const messages = selectCurrentMessages(s)
-  const reply = messages.findLast((m) => m.role === 'assistant' && messageText(m))
-  const provider = selectCurrentProvider(s)
-  return {
-    chat: selectCurrentChat(s),
-    messages,
-    messageSelected: !!s.selectedMessageId,
-    busy: !!s.currentChatId && isBusy(s.statuses[s.currentChatId]),
-    lastReply: reply ? messageText(reply) : null,
-    providerName: provider?.name ?? null,
-    modelName: provider ? modelName(provider.models, selectCurrentModel(s)) : null,
-    expanded: s.expanded,
-    pinned: s.pinned,
-    sidebarHidden: s.sidebarHidden,
-    chats: s.chats,
-    nextUnreadChatId: s.chats.find((c) => c.id !== s.currentChatId && s.statuses[c.id]?.type === 'unread')?.id ?? null,
-    runningChats: Object.values(s.statuses).filter(isBusy).length,
-    deletedChat: s.deletedChat,
-    providers: s.providers,
-    appearance: s.settings?.appearance ?? 'system',
-    editor: s.settings?.editor ?? 'default',
-  }
-}
+/** Waits for a call to main, and shows its error if it fails. */
+const reportErrors = (call: Promise<unknown>): void => void call.catch((error: Error) => toast.error(error.message))
 
-/** Puts text on the clipboard and says so. */
-const copy = (text: string, done: string): void =>
+/** Puts text on the clipboard and says so, e.g. "Reply copied." */
+export const copyText = (text: string, done: string): void =>
   void api.clipboard.write(text).then(
     () => toast(done),
     (error: Error) => toast.error(error.message),
@@ -58,6 +28,12 @@ const copy = (text: string, done: string): void =>
 
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
+
+/** A command's shortcut in the window for a button's label, like " (⌘N)", or '' if it has none. */
+export function useShortcutHint(id: CommandId): string {
+  const keys = useStore((s) => s.settings?.windowShortcuts[id])
+  return keys ? ` (${formatShortcut(keys)})` : ''
+}
 
 /** How the UI runs each 'window' command. Typecheck fails if one is missing. */
 const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
@@ -77,11 +53,11 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'next-unread-chat': (ctx) => void useStore.getState().openChat(ctx.nextUnreadChatId),
   'running-chats': () => useStore.getState().openPalette('running'),
   'reopen-deleted-chat': (ctx) => void useStore.getState().restoreChat(ctx.deletedChat!, true),
-  'toggle-sidebar': () => useStore.setState((s) => ({ sidebarHidden: !s.sidebarHidden })),
-  'open-settings': () => useStore.setState({ view: 'settings', palette: null, addingKey: false }),
+  'toggle-sidebar': () => useStore.getState().toggleSidebar(),
+  'open-settings': () => useStore.getState().openSettings(),
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
-  'add-api-key': () => useStore.setState({ view: 'settings', palette: null, addingKey: true }),
+  'add-api-key': () => useStore.getState().openSettings(true),
   'connect-claude-code': () =>
     void toast.promise(
       api.providers.connect('claude-code').then((problem) => {
@@ -95,12 +71,12 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       success: 'Models refreshed.',
       error: (error: Error) => error.message,
     }),
-  'paste-last-reply': (ctx) => void api.window.pasteBack(ctx.lastReply!),
-  'copy-last-reply': (ctx) => copy(ctx.lastReply!, 'Reply copied.'),
-  'copy-last-code-block': (ctx) => copy(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),
+  'paste-last-reply': (ctx) => reportErrors(api.window.pasteBack(ctx.lastReply!)),
+  'copy-last-reply': (ctx) => copyText(ctx.lastReply!, 'Reply copied.'),
+  'copy-last-code-block': (ctx) => copyText(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),
   'copy-chat-markdown': (ctx) => {
     const models = useStore.getState().providers.flatMap((p) => p.models)
-    copy(
+    copyText(
       chatToMarkdown(ctx.chat!, ctx.messages, (ref) => modelName(models, ref)),
       'Chat copied as Markdown.',
     )
@@ -115,15 +91,15 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       (error) => error && toast.error(error),
       (error: Error) => toast.error(error.message),
     ),
-  'regenerate-reply': (ctx) => void api.messages.regenerate(ctx.chat!.id),
-  'continue-reply': (ctx) => void api.messages.continueReply(ctx.chat!.id),
-  'edit-last-message': () => useStore.setState({ view: 'chat', editLastRequested: true }),
+  'regenerate-reply': (ctx) => reportErrors(api.messages.regenerate(ctx.chat!.id)),
+  'continue-reply': (ctx) => reportErrors(api.messages.continueReply(ctx.chat!.id)),
+  'edit-last-message': () => useStore.getState().setEditLastRequested(true),
   'select-previous-message': () => useStore.getState().selectMessage(-1),
   'select-next-message': () => useStore.getState().selectMessage(1),
   'find-in-chat': () => useStore.getState().openFind(),
   'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
-  'unarchive-chat': (ctx) => void api.chats.unarchive(ctx.chat!.id),
+  'unarchive-chat': (ctx) => useStore.getState().unarchive(ctx.chat!),
   'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),
   'copy-summary': (ctx) =>
     void toast.promise(
@@ -134,8 +110,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
         error: (error: Error) => error.message,
       },
     ),
-  'compact-chat': (ctx) => void api.messages.compact(ctx.chat!.id).catch((error: Error) => toast.error(error.message)),
-  'stop-reply': (ctx) => void api.messages.stop(ctx.chat!.id),
+  'compact-chat': (ctx) => reportErrors(api.messages.compact(ctx.chat!.id)),
+  'stop-reply': (ctx) => reportErrors(api.messages.stop(ctx.chat!.id)),
 }
 
 /**

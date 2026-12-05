@@ -5,6 +5,7 @@ import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
+import { runCommand, useShortcutHint } from '@/lib/commands'
 import { composerRef, useDraft, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ContextWarning } from './ContextWarning'
@@ -21,6 +22,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
   const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
+  const stopHint = useShortcutHint('stop-reply')
 
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
@@ -208,8 +210,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               size="icon"
               variant="secondary"
               className="size-7 rounded-full"
-              aria-label="Stop (⌘.)"
-              onClick={() => chatId && void api.messages.stop(chatId)}
+              aria-label={`Stop${stopHint}`}
+              onClick={() => runCommand('stop-reply')}
             >
               <SquareIcon className="size-3 fill-current" />
             </Button>

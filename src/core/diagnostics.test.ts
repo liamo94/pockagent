@@ -31,4 +31,26 @@ describe('formatDiagnostics', () => {
     expect(text).not.toContain('sk-ant')
     expect(text).not.toContain('/Users/sam')
   })
+
+  it('says what is missing, and only shortens a data folder inside your home folder', () => {
+    const text = formatDiagnostics({
+      appVersion: '0.1.0',
+      packaged: true,
+      versions: {},
+      os: 'macOS 26.2',
+      arch: 'arm64',
+      dataDir: '/Users/samuel/pockagent',
+      homeDir: '/Users/sam',
+      providers: [],
+      settings: { ...DEFAULT_SETTINGS, shortcuts: { 'toggle-window': '', 'new-chat': '' } },
+      chatCount: 0,
+    })
+
+    expect(text).toContain('pockagent 0.1.0\n')
+    expect(text).toContain('electron ?, chrome ?, node ?')
+    expect(text).toContain('Data folder: /Users/samuel/pockagent')
+    expect(text).toContain('Default model: none')
+    expect(text).toContain('System prompt: none')
+    expect(text).toContain('Global shortcuts: none')
+  })
 })
