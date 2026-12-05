@@ -9,7 +9,7 @@ import {
   type SentPart,
 } from '@shared/requests'
 import type { RecordedRequest, RequestSummary } from '@shared/types'
-import { describeUsage, usageLabel } from '@shared/usage-display'
+import { cacheHitLabel, cacheLabel, describeUsage, usageLabel } from '@shared/usage-display'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
@@ -31,6 +31,7 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
 ]
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2)
+const count = (n: number): string => n.toLocaleString('en-US')
 const ms = (n: number): string => (n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`)
 const clock = (time: number): string =>
   new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
@@ -47,6 +48,7 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const chat = useStore((s) => s.chats.find((c) => c.id === request.label.chatId))
   const cost = usageLabel(request.usage ?? null)
+  const cacheHit = request.usage && cacheHitLabel(request.usage)
   const running = request.duration === undefined
   return (
     <button
@@ -61,10 +63,11 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
         <span className="truncate text-muted-foreground">{modelName(models, request.model)}</span>
       </span>
       <span className="truncate text-xs text-muted-foreground">{chat?.title ?? 'A chat'}</span>
-      <span className="flex gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+      <span className="flex flex-wrap gap-x-1.5 text-[11px] text-muted-foreground tabular-nums">
         <span>{clock(request.startedAt)}</span>
         {running ? <span>· running</span> : <span>· {ms(request.duration!)}</span>}
         {cost && <span>· {cost}</span>}
+        {cacheHit && <span>· {cacheHit}</span>}
         {request.error && <span className="text-destructive">· {request.error}</span>}
       </span>
     </button>
@@ -187,7 +190,8 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   const [tab, setTab] = useState<Tab>('sent')
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
-  const cost = usageLabel(request.usage ?? null)
+  const { usage } = request
+  const cost = usageLabel(usage ?? null)
   const facts = [
     firstWords !== null && { label: 'First words', value: ms(firstWords), hint: 'How long until the reply started' },
     total !== null && { label: 'Total', value: ms(total) },
@@ -196,7 +200,14 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
       value: `${Math.round(tokensPerSecond)} tokens/s`,
       hint: 'Output tokens a second, once words were arriving',
     },
-    request.usage && cost && { label: 'Used', value: cost, hint: describeUsage(request.usage) },
+    usage && { label: 'Tokens in', value: count(usage.inputTokens), hint: 'Everything sent, cached or not' },
+    usage && {
+      label: 'Prompt cache',
+      value: cacheLabel(usage),
+      hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model.',
+    },
+    usage && { label: 'Tokens out', value: count(usage.outputTokens) },
+    usage && cost && { label: 'Used', value: cost, hint: describeUsage(usage) },
   ].filter((fact): fact is { label: string; value: string; hint?: string } => !!fact)
 
   return (

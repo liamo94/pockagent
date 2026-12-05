@@ -1,10 +1,11 @@
+import { generateText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { ModelRef } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
 import { AppState } from '../../settings/app-state'
 import { SettingsStore } from '../../settings/settings-store'
 import type { CatalogueEntry, ModelCatalogue } from './catalogue'
-import type { ApiKeyProvider, CliProvider } from './definition'
+import type { ApiKeyProvider, CliProvider, ProviderDefinition } from './definition'
 import { RequestRecorder } from '../recorder'
 import { ProviderRegistry } from './registry'
 import type { SecretStore } from './secret-store'
@@ -44,7 +45,7 @@ const cli: CliProvider<{ account: string }> = {
   languageModel: () => model,
 }
 
-function setup(now: () => number = Date.now) {
+function setup(now: () => number = Date.now, definitions: ProviderDefinition[] = [keyed, cli]) {
   const keys = new Map<string, string>()
   const secrets: SecretStore = {
     get: async (id) => keys.get(id) ?? null,
@@ -62,7 +63,7 @@ function setup(now: () => number = Date.now) {
     refresh: async () => false,
   } as unknown as ModelCatalogue
   const registry = new ProviderRegistry(
-    [keyed, cli],
+    definitions,
     secrets,
     new SettingsStore(null),
     new AppState(null),
@@ -143,5 +144,41 @@ describe('ProviderRegistry', () => {
     expect(await registry.defaultModel()).toBeNull()
     await registry.connect('cli')
     expect(await registry.defaultModel()).toEqual({ providerId: 'cli', modelId: 'c-1' })
+  })
+
+  it('adds cache breakpoints only for a provider that needs them', async () => {
+    const answering = () =>
+      new MockLanguageModelV4({
+        doGenerate: {
+          content: [{ type: 'text', text: 'Hi' }],
+          finishReason: { unified: 'stop', raw: undefined },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          warnings: [],
+        },
+      })
+    const plain = answering()
+    const breakpoints = answering()
+    const caching: ApiKeyProvider = {
+      ...keyed,
+      id: 'caching',
+      cacheBreakpoints: true,
+      languageModel: () => breakpoints,
+    }
+    const { registry, keys } = setup(Date.now, [{ ...keyed, languageModel: () => plain }, caching])
+    keys.set('keyed', 'good').set('caching', 'good')
+
+    for (const providerId of ['keyed', 'caching']) {
+      const model = await registry.languageModel({ providerId, modelId: 'k-1' }, label)
+      await generateText({ model, instructions: 'Be brief.', prompt: 'Hello' })
+    }
+    expect(plain.doGenerateCalls[0]!.prompt.map((m) => m.providerOptions)).toEqual([undefined, undefined])
+    const cacheControl = { type: 'ephemeral', ttl: '5m' }
+    expect(breakpoints.doGenerateCalls[0]!.prompt.map((m) => m.providerOptions)).toEqual([
+      { anthropic: { cacheControl } },
+      { anthropic: { cacheControl } },
+    ])
   })
 })

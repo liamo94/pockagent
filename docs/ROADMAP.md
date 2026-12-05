@@ -5,6 +5,11 @@ Everything we want to build after v1, in the order we plan to build it, split in
 in what steps. Phases are a guide, not a contract: pull things forward when they turn out to be
 cheap. When a task ships, describe it in [DECISIONS.md](DECISIONS.md) and delete it here.
 
+Add ideas we missed as we go. When a task turns up something worth doing later (a follow-up, a
+bug, a better way), add it to [FEATURES.md](FEATURES.md) and give it a task here in the phase it
+fits, in the same PR, rather than leaving it in a PR description or a chat. Say so in the PR, so
+it gets a look at review.
+
 Each task is roughly one PR. Tasks are numbered by phase (2.4 is Phase 2, task 4) so they can refer
 to each other. "Concept page" means the change adds or updates a page in
 [concepts/](concepts/README.md).
@@ -28,7 +33,8 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 See exactly what goes to the model and what it costs. Most of this phase is for learning.
 
-4. **Prompt diff:** what changed since the last request.
+4. **Prompt diff:** what changed since the last request. Mark where the cache breakpoints fell, and
+   where this request stops matching the last one, which is where its cache read ends.
 5. **Replay a request** with a different model, reasoning level or system prompt. The record
    leaves attachments out (named by their size), so a replay rebuilds the request from the chat
    rather than resending the record.
@@ -41,19 +47,37 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
    added since, so the bar and compaction drift less. Not for
    Claude Code as is: its count includes its own prompt (about 570 tokens with Haiku) and the way
    the harness wraps the history, which grew faster than the chat.
-9. **Prompt caching.** Add Anthropic cache breakpoints to the end of the system prompt and the latest
-   message, then compare `cachedInputTokens` before and after in the inspector. Concept page:
-   prompt caching (new). Log it in CHANGELOG-AI.md. Add the breakpoints where the recorder sees
-   them (in the context, or middleware outside `RequestRecorder.wrap`), and show cache reads and
-   writes on the request, not only in its hover. Use the 5-minute cache: the cache-write price from
-   models.dev is the 5-minute one, and a 1-hour write costs twice the input price. Anthropic
-   caches nothing under a minimum length (1,024 to 4,096 tokens by model), so try it on a long chat.
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
     save no usage yet: record every model call, titles included, somewhere the dashboard can add
     up by model and day.
 11. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
     CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
+12. **Why a request missed the cache.** Anthropic's cache diagnostics (beta
+    `cache-diagnosis-2026-04-07`): send the previous reply's message id, and the response says
+    where this request stopped matching it. Show that in the inspector next to Prompt cache, so
+    "None" comes with a reason. `@ai-sdk/anthropic` 4.0.95 has no option for it, so check a newer
+    version first. Concept page: prompt caching.
+13. **Keep the cache across a pause.** The cache lasts 5 minutes, so a reply after a longer pause
+    writes the whole chat again. Try both ways and compare the cost in the inspector: re-send the
+    last request with `max_tokens: 0` shortly before the 5 minutes run out, which Anthropic bills
+    as a cache read (not streamed: it refuses `max_tokens: 0` with `stream: true`), or the 1-hour
+    cache. A 1-hour write costs 2× input, and models.dev's `cache_write` is the 5-minute price, so
+    `ModelPrice` needs a second write price, and usage needs Anthropic's split of writes by TTL
+    (`cache_creation.ephemeral_1h_input_tokens`), which `@ai-sdk/anthropic` doesn't pass on yet.
+    Only for the chat you're in, and a few times at most. Concept page: prompt caching.
+14. **Automatic caching, to compare.** Anthropic can place the breakpoint itself and move it as the
+    chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
+    breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
+    one if it's as good. Concept page: prompt caching.
+15. **Tell the model it has no tools.** Asked to check a port, Sonnet 5.5 through Claude Code said
+    "I can run the check for you", then wrote `<invoke name="Bash">` markup into its reply as text.
+    Claude Code runs with `tools: []`, and no tools ship for API keys either, but the system prompt
+    is only your custom instructions, so nothing tells the model it can't act. Add a built-in prompt
+    in `core/ai/prompts/`, sent while a chat has no tools: it can't run commands, read files or
+    browse, so it gives you the commands to run instead. Put it first in the system prompt, where it
+    never changes, so it doesn't break the prompt cache. It goes away when tools arrive (9.4, 9.12).
+    A bug fix, so it can go any time. Concept page: prompts.
 
 ## Phase 4: Faster quick loop
 

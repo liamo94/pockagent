@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { describeTotal, describeUsage, formatCost, totalLabel, totalUsage, usageLabel } from './usage-display'
+import {
+  cacheHitLabel,
+  cacheLabel,
+  describeTotal,
+  describeUsage,
+  formatCost,
+  totalLabel,
+  totalUsage,
+  usageLabel,
+} from './usage-display'
 
 const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
 
@@ -49,6 +58,29 @@ describe('usage display', () => {
     )
   })
 
+  it('says what a request did with the prompt cache', () => {
+    const usage = { inputTokens: 12_000, outputTokens: 450, price }
+    expect(cacheLabel(usage)).toBe('None')
+    expect(cacheLabel({ ...usage, cacheWriteTokens: 11_000 })).toBe('11,000 written')
+    expect(cacheLabel({ ...usage, cachedInputTokens: 10_000, cacheWriteTokens: 1500 })).toBe(
+      '10,000 read · 1,500 written',
+    )
+    expect(cacheHitLabel(usage)).toBeNull()
+    expect(cacheHitLabel({ ...usage, cachedInputTokens: 10_000 })).toBe('10K from cache')
+  })
+
+  it('says how much of a chat was read from the cache', () => {
+    const total = totalUsage([
+      { inputTokens: 11_000, cacheWriteTokens: 11_000, outputTokens: 400, price },
+      { inputTokens: 12_000, cachedInputTokens: 11_000, cacheWriteTokens: 1000, outputTokens: 400, price },
+    ])
+    expect(total.cachedInputTokens).toBe(11_000)
+    expect(describeTotal(total).split('\n').slice(1, 3)).toEqual([
+      '23,000 tokens in, 800 out',
+      '11,000 of the tokens in read from the cache, for less',
+    ])
+  })
+
   it('adds up a chat, each reply at its own price', () => {
     const total = totalUsage([
       null, // your messages have no usage
@@ -58,6 +90,7 @@ describe('usage display', () => {
     ])
     expect(total).toEqual({
       inputTokens: 2_000_500,
+      cachedInputTokens: 0,
       outputTokens: 100,
       cost: 4,
       apiCost: 0.5,

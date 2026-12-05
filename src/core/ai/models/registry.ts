@@ -5,6 +5,7 @@ import type { ModelInfo, ModelRef, ProviderId, ProviderInfo, RequestLabel } from
 import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
 import { describeError } from '../errors'
+import { withCacheBreakpoints } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
 import type { ModelCatalogue } from './catalogue'
 import type { ApiKeyProvider, CliProvider, ProviderDefinition } from './definition'
@@ -144,12 +145,14 @@ export class ProviderRegistry {
 
   /**
    * The model to call, recorded (when that's on) under `label`, which says what the call is for.
-   * A per-token model's price goes in the record too, so its cost can be shown.
+   * A per-token model's price goes in the record too, so its cost can be shown. For a provider that
+   * needs them, cache breakpoints are added outside the recorder, so the record shows them.
    */
   async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
     const price = provider.billing === 'per-token' ? this.catalogue.get(ref).price : undefined
-    return this.recorder.wrap(await this.signedIn(provider, ref), { ref, label, price })
+    const recorded = this.recorder.wrap(await this.signedIn(provider, ref), { ref, label, price })
+    return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label) : recorded
   }
 
   /** The provider's model, signed in with your key or connection. */

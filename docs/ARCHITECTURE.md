@@ -43,6 +43,8 @@ core/
                   price with them, and estimates a call that broke off.
     recorder.ts   Records each model request and its reply in memory, when that's on.
                   ProviderRegistry wraps every model it hands out with it.
+    prompt-caching.ts  Marks Anthropic's cache breakpoints on a reply's request. Wraps the
+                  recorded model, so the inspector shows them.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.
@@ -67,7 +69,8 @@ core/
    the status `compacting` meanwhile.
 5. `runAgent` sends that to the model through the AI SDK. Text, thinking and tool calls stream back
    as events. A call waiting to retry puts a `retry` note in the status. With Record requests on,
-   the model is wrapped by `RequestRecorder`, which keeps the request for the inspector.
+   the model is wrapped by `RequestRecorder`, which keeps the request for the inspector. For
+   Anthropic, `withCacheBreakpoints` wraps that, marking where the prompt cache ends.
 6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the
    update to the UI as a `message-delta` event, numbered so the UI can keep them in order.
 7. The UI's store applies it with `applyDelta`, the same file main used, and React re-renders.
@@ -94,7 +97,8 @@ Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your 
 ## Adding things
 
 **A provider.** Add a file to `core/ai/models/providers/` that exports an `ApiKeyProvider` or a
-`CliProvider`, and list it in `providers/index.ts`. Settings, the model picker and the Connect
+`CliProvider`, and list it in `providers/index.ts`. Set `cacheBreakpoints` if it only caches a
+prompt where the request marks it, as Anthropic does. Settings, the model picker and the Connect
 button pick it up from there. A provider with a new kind of sign-in (a local server like Ollama)
 needs a third type in `definition.ts` and a case in `registry.ts`.
 

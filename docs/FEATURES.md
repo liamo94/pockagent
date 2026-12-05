@@ -16,12 +16,11 @@ _Idea_ line says what it is.
 
 ## Context and cost
 
-- **Prompt caching** (Phase 3). We set no Anthropic cache breakpoints, so every turn pays full price
-  to resend the whole history. Mark the end of the system prompt and the latest message as
-  cacheable. `TokenUsage.cachedInputTokens` is already saved, so the saving can be measured before
-  and after.
-  _Idea: the provider keeps the processed start of a request for a few minutes, and reading it again
-  costs about a tenth of the normal price._
+- **Keep the cache across a pause** (Phase 3). Anthropic's prompt cache lasts 5 minutes, so a reply
+  after a longer pause pays to write the whole chat again. Keep it warm with a cheap re-send, or
+  use the 1-hour cache, whichever costs less.
+  _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
+  (`max_tokens: 0`) costs only that read._
 - **A usage dashboard** (Phase 3). Each reply and chat shows its cost; spend by day and model
   doesn't exist yet.
 - **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives
@@ -279,6 +278,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Prompt diff** (Phase 3). Show what changed between this request and the last: the new turns,
   what compaction removed, where the cache breakpoint fell. The clearest way to see that every
   request resends the conversation.
+- **Why a request missed the cache** (Phase 3). Anthropic's cache diagnostics say where a request
+  stopped matching the one before. In the inspector, it turns a "None" under Prompt cache into a
+  reason: the system prompt changed, an earlier message was edited, a different model.
+  _Idea: the cache is a prefix match, so one changed token early on means everything after it is
+  read at full price._
+- **Automatic caching, to compare** (Phase 3). Let Anthropic place the cache breakpoint and move it
+  as the chat grows, and compare it with the two pockagent places.
 - **Replay a request** (Phase 3). From the inspector, send the same request again with a different
   model, reasoning level or system prompt, and compare.
 - **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,
