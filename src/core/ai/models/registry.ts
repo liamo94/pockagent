@@ -4,6 +4,8 @@ import { sameModel } from '@shared/model-ref'
 import type { ModelInfo, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
 import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
+import { countTokens } from '../count-tokens'
+import type { ModelContext } from '../context/build-context'
 import { describeError } from '../errors'
 import { withCacheBreakpoints } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
@@ -153,6 +155,25 @@ export class ProviderRegistry {
     const price = provider.billing === 'per-token' ? this.catalogue.get(ref).price : undefined
     const recorded = this.recorder.wrap(await this.signedIn(provider, ref), { ref, label, price })
     return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label) : recorded
+  }
+
+  /**
+   * What a provider can say about a chat's size. `chatSize`: a reply's input count is the chat's
+   * size, so the bar can start from it; not for a harness, which adds its own prompt. `exact`: it
+   * can count a request's tokens before it's sent.
+   */
+  counting(providerId: ProviderId): { chatSize: boolean; exact: boolean } {
+    const provider = this.find(providerId)
+    return { chatSize: provider.auth === 'api-key', exact: provider.auth === 'api-key' && !!provider.tokenCounter }
+  }
+
+  /** How many tokens `context` is for the model, counted by its provider. Null when the provider can't count. */
+  async countTokens(ref: ModelRef, context: ModelContext): Promise<number | null> {
+    const provider = this.find(ref.providerId)
+    if (provider.auth !== 'api-key' || !provider.tokenCounter) return null
+    const key = await this.secrets.get(provider.id)
+    if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
+    return countTokens((fetch) => provider.languageModel(key, ref.modelId, fetch), provider.tokenCounter, context)
   }
 
   /** The provider's model, signed in with your key or connection. */

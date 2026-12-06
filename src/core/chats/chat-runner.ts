@@ -13,8 +13,8 @@ import type {
   TokenUsage,
 } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { chatSize } from '../ai/context/chat-size'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
-import { estimateTokens } from '../ai/context/estimate-tokens'
 import { classifyError, describeError, errorAction, type ErrorKind } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
@@ -30,7 +30,7 @@ import type { Titler } from './titler'
 
 export interface RunnerDeps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl'>
+  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting'>
   settings: SettingsStore
   tools: ToolRegistry
   approve: Approver
@@ -328,15 +328,31 @@ export class ChatRunner {
 
   /** What the model is sent for this run: the saved chat, plus a request to go on when continuing. */
   private async contextFor(chatId: string, continuing?: Message): Promise<ModelContext> {
-    const { store, settings } = this.deps
-    const context = await buildContext({
-      messages: await store.listMessages(chatId),
-      systemPrompt: settings.settings.systemPrompt,
-      loadAttachment: (id) => store.getAttachmentData(id),
-    })
+    const context = await this.contextOf(await this.deps.store.listMessages(chatId))
     // The model sees its cut-off reply, then a request to go on that you never see.
     if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
     return context
+  }
+
+  private contextOf(messages: Message[]): Promise<ModelContext> {
+    const { store, settings } = this.deps
+    return buildContext({
+      messages,
+      systemPrompt: settings.settings.systemPrompt,
+      loadAttachment: (id) => store.getAttachmentData(id),
+    })
+  }
+
+  /** The context's size, the way the bar above the composer measures it (core/ai/context/chat-size.ts). */
+  private async sizeOf(chat: Chat, model: ModelRef, context: ModelContext): Promise<number> {
+    const size = await chatSize({
+      messages: await this.deps.store.listMessages(chat.id),
+      context,
+      contextOf: (some) => this.contextOf(some),
+      model,
+      countsChat: this.deps.providers.counting(model.providerId).chatSize,
+    })
+    return size.tokens
   }
 
   /**
@@ -348,7 +364,7 @@ export class ChatRunner {
     let context = await this.contextFor(chat.id, continuing)
     const info = (await this.deps.providers.models()).find((m) => sameModel(m, model))
     const limits = info?.limits
-    if (!limits || !shouldCompact(estimateTokens(context), limits)) return context
+    if (!limits || !shouldCompact(await this.sizeOf(chat, model, context), limits)) return context
 
     let failure: unknown = null
     try {
@@ -357,7 +373,7 @@ export class ChatRunner {
       if (run.controller.signal.aborted) return null
       failure = error
     }
-    if (!shouldCompact(estimateTokens(context), limits)) return context
+    if (!shouldCompact(await this.sizeOf(chat, model, context), limits)) return context
 
     const fitted = dropOldest(context, limits)
     if (fitted.dropped > 0) {

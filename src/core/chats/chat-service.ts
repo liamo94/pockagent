@@ -12,8 +12,9 @@ import type {
   ModelLimits,
 } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
-import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
+import { estimateBreakdown } from '../ai/context/estimate-tokens'
 import { Summariser } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
@@ -27,7 +28,7 @@ import { firstLine, Titler } from './titler'
 
 interface Deps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl'>
+  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'countTokens'>
   settings: SettingsStore
   emit: (event: AppEvent) => void
   /** Whether the window is on screen; a chat only counts as seen when it is. */
@@ -37,6 +38,13 @@ interface Deps {
   onStatusesChanged: (statuses: Record<string, ChatStatus>) => void
   tools?: ToolRegistry
   approve?: Approver
+}
+
+interface NextRequest {
+  chat: Chat
+  messages: Message[]
+  context: ModelContext
+  limits?: ModelLimits
 }
 
 /**
@@ -157,32 +165,57 @@ export class ChatService {
 
   /** How full the chat is for its model, or null when the model's limit isn't known. */
   async contextSize(chatId: string): Promise<ContextSize | null> {
-    const found = await this.nextContext(chatId)
-    if (!found?.limits) return null
-    return measureContext(estimateTokens(found.context), found.limits)
+    const next = await this.nextRequest(chatId)
+    if (!next?.limits) return null
+    return measureContext((await this.sizeOf(next)).tokens, next.limits)
   }
 
   /** What Chat info needs from main: where the tokens of the chat's next request would go. */
   async info(chatId: string): Promise<ChatInfo | null> {
-    const found = await this.nextContext(chatId)
-    if (!found) return null
-    const breakdown = estimateBreakdown(found.context)
-    const tokens = Object.values(breakdown).reduce((a, b) => a + b, 0)
-    return { breakdown, size: { tokens, limit: found.limits ? roomToSend(found.limits) : null } }
+    const next = await this.nextRequest(chatId)
+    if (!next) return null
+    const { tokens, counted } = await this.sizeOf(next)
+    return {
+      breakdown: estimateBreakdown(next.context),
+      size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
+      canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
+    }
+  }
+
+  /** The chat's next request, counted exactly by its provider. Null when the provider can't count. */
+  async countTokens(chatId: string): Promise<number | null> {
+    const next = await this.nextRequest(chatId)
+    if (!next) throw new Error('That chat no longer exists.')
+    return this.deps.providers.countTokens(next.chat.model, next.context)
   }
 
   /** What the chat's next request would send, and its model's limits when they're known. */
-  private async nextContext(chatId: string): Promise<{ context: ModelContext; limits?: ModelLimits } | null> {
-    const { store, providers, settings } = this.deps
+  private async nextRequest(chatId: string): Promise<NextRequest | null> {
+    const { store, providers } = this.deps
     const chat = await store.getChat(chatId)
     if (!chat) return null
     const model = (await providers.models()).find((m) => sameModel(m, chat.model))
-    const context = await buildContext({
-      messages: await store.listMessages(chatId),
+    const messages = await store.listMessages(chatId)
+    return { chat, messages, context: await this.contextOf(messages), limits: model?.limits }
+  }
+
+  private sizeOf({ chat, messages, context }: NextRequest): Promise<ChatSize> {
+    return chatSize({
+      messages,
+      context,
+      contextOf: (some) => this.contextOf(some),
+      model: chat.model,
+      countsChat: this.deps.providers.counting(chat.model.providerId).chatSize,
+    })
+  }
+
+  private contextOf(messages: Message[]): Promise<ModelContext> {
+    const { store, settings } = this.deps
+    return buildContext({
+      messages,
       systemPrompt: settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
     })
-    return { context, limits: model?.limits }
   }
 
   /** A short summary of the chat so far, written by a small model. */

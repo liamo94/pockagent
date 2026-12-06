@@ -24,8 +24,14 @@ const usage = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 }
 
-/** A stream that sends `chunks` as text, then finishes; `hang` keeps it open until aborted. */
-function streamOf(chunks: string[], options: { error?: unknown; hang?: boolean; finish?: 'stop' | 'length' } = {}) {
+/**
+ * A stream that sends `chunks` as text, then finishes; `hang` keeps it open until aborted.
+ * `inputTokens` is what the provider says it was sent (1 by default).
+ */
+function streamOf(
+  chunks: string[],
+  options: { error?: unknown; hang?: boolean; finish?: 'stop' | 'length'; inputTokens?: number } = {},
+) {
   return async ({ abortSignal }: { abortSignal?: AbortSignal }) => ({
     stream: new ReadableStream<LanguageModelV4StreamPart>({
       async start(controller) {
@@ -40,7 +46,12 @@ function streamOf(chunks: string[], options: { error?: unknown; hang?: boolean; 
         }
         controller.enqueue({ type: 'text-end', id: '1' })
         const finish = options.finish ?? 'stop'
-        controller.enqueue({ type: 'finish', usage, finishReason: { unified: finish, raw: finish } })
+        const input = options.inputTokens ?? 1
+        controller.enqueue({
+          type: 'finish',
+          usage: { ...usage, inputTokens: { total: input, noCache: input, cacheRead: 0, cacheWrite: 0 } },
+          finishReason: { unified: finish, raw: finish },
+        })
         controller.close()
       },
     }),
@@ -49,7 +60,13 @@ function streamOf(chunks: string[], options: { error?: unknown; hang?: boolean; 
 
 function setup(
   chat: MockLanguageModelV4,
-  options: { visible?: boolean; tools?: ToolRegistry; price?: () => ModelPrice } = {},
+  options: {
+    visible?: boolean
+    tools?: ToolRegistry
+    price?: () => ModelPrice
+    /** The provider's counts are the chat's size, and it can count exactly (returning this). */
+    counts?: number
+  } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
   const events: AppEvent[] = []
@@ -69,6 +86,8 @@ function setup(
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
     billingUrl: () => 'https://example.com/billing',
+    counting: () => ({ chatSize: options.counts !== undefined, exact: options.counts !== undefined }),
+    countTokens: async () => options.counts ?? null,
   } as unknown as ProviderRegistry
   const settings = new SettingsStore(null)
   settings.update({ systemPrompt: 'Be brief.' })
@@ -470,12 +489,24 @@ describe('ChatService', () => {
     expect(await service.info(chat.id)).toEqual({
       // The message's wrapping counts as yours, and the inlined file (427 characters, with its tag) as an attachment.
       breakdown: { instructions: 3 + 4, user: 4 + 10, assistant: 4 + 1, tools: 0, attachments: 107 },
-      size: { tokens: 7 + 14 + 5 + 107, limit: 800 },
+      size: { tokens: 7 + 14 + 5 + 107, counted: false, limit: 800 },
+      canCount: false,
     })
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
     expect(await service.info(unknown.id)).toMatchObject({ size: { tokens: 7, limit: null } })
     expect(await service.info('missing')).toBeNull()
+  })
+
+  it('starts the chat’s size from the provider’s count of the last reply, and counts exactly', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }), { counts: 650 })
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'x'.repeat(2600), [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    // The mock provider counted the reply's request as 1 token; only the reply (1 + 4) is estimated.
+    expect(await service.contextSize(chat.id)).toEqual({ tokens: 1 + 5, limit: 800, level: 'ok' })
+    expect(await service.info(chat.id)).toMatchObject({ size: { tokens: 6, counted: true }, canCount: true })
+    expect(await service.countTokens(chat.id)).toBe(650)
   })
 
   it('tells the UI once when a send writes several times', async () => {
@@ -559,6 +590,18 @@ describe('ChatService', () => {
       expect(system(call)).toContain('<summary>\n"Greeting the user."\n</summary>')
       expect(JSON.stringify(call.prompt)).not.toContain('first')
       expect(call.prompt.find((m) => m.role === 'user')).toMatchObject({ content: [{ text: 'second' }] })
+    })
+
+    it('compacts when the provider counted the chat as nearly full, though the estimate is small', async () => {
+      // Code, say: the provider counted the first request as 750 tokens, where the estimate says 10.
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok'], { inputTokens: 750 }) })
+      const { store, service } = setup(chatModel, { counts: 750 })
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'first')
+      await exchange(service, chat.id, 'second') // 750 and a few more passes 90% of 800
+
+      const roles = (await store.listMessages(chat.id)).map((m) => m.role)
+      expect(roles).toEqual(['user', 'assistant', 'summary', 'user', 'assistant'])
     })
 
     it('compacts before a request that would nearly fill the model', async () => {
@@ -698,7 +741,12 @@ describe('ChatRunner', () => {
     await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
     const runner: ChatRunner = new ChatRunner({
       store,
-      providers: { languageModel: async () => chatModel, models: async () => [], billingUrl: () => null },
+      providers: {
+        languageModel: async () => chatModel,
+        models: async () => [],
+        billingUrl: () => null,
+        counting: () => ({ chatSize: false, exact: false }),
+      },
       settings: new SettingsStore(null),
       tools: new ToolRegistry(),
       approve: refuseAll,

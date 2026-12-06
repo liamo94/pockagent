@@ -94,7 +94,7 @@ something, and paste the answer back where you were.
   earlier steps of the same reply keep the provider's counts. Claude Code replies save tokens and
   no price. A continued reply saves one total at today's price, unless the Continue added nothing.
   Each reply also saves its last call's input tokens (`contextTokens`), the chat's size as the
-  provider counted it, for the token counter (roadmap 3.8).
+  provider counted it, which the chat's size starts from.
 - **Anthropic replies use the prompt cache.** Each reply's request marks a cache breakpoint at the
   end of the system prompt and of the latest message, so the next turn reads the chat so far from
   the cache. Reads cost a tenth of input or less; writes a quarter more. It's the 5-minute cache,
@@ -114,19 +114,35 @@ something, and paste the answer back where you were.
   changed tools, since each starts the cache over. A breakpoint is ignored when comparing
   messages: it moves every turn, and the cache matches what's said. Sent marks each message that
   ends with one.
-- **⌘K → Chat info… is one chat's summary,** a ⌘K page like Keyboard shortcuts, ending with Open
-  inspector and Compact chat (when it applies). It has three groups:
+- **⌘K → Chat info… is one chat's summary,** a ⌘K page like Keyboard shortcuts, ending with Count
+  exactly (Anthropic and OpenAI), Open inspector and Compact chat (when it applies). It has three
+  groups:
   - **Chat:** model, when it started and was last active, and how many of your messages, replies
     and summaries it has.
-  - **Next request, by estimate:** where the tokens of the next request would go (system prompt,
-    your messages, replies, tool calls, attachments), each with its share, and the total against
-    the model's room. It splits the next request rather than what you've spent because every
-    request sends the whole chat again, so what's big here is what each reply costs. It's the
-    composer bar's estimate, split up (`estimateBreakdown`), so the two agree. Main works it out
-    (`chats.info`), since it needs the attachments' contents.
+  - **Next request:** where the tokens of the next request would go (system prompt, your
+    messages, replies, tool calls, attachments), each with its share of the estimate, and the
+    total against the model's room. It splits the next request rather than what you've spent
+    because every request sends the whole chat again, so what's big here is what each reply
+    costs. The parts are estimates (`estimateBreakdown`). The total is the bar's size, which can
+    start from the provider's count, so the two agree. Count exactly adds the provider's count
+    and how far off the total was. Main works it out (`chats.info`), since it needs the
+    attachments' contents.
   - **Spent so far:** the chat's total, as the header adds it up, with cache reads and writes and
     thinking as their share of tokens in and out. Thinking only shows here, since it isn't sent
     again.
+- **The chat's size starts from the provider's count of the last reply,** and only what's been
+  added since is estimated. The bar, the composer's counter, Chat info and compaction all use
+  it. Only a reply after the latest summary and from the chat's model counts, and never Claude
+  Code's: its count includes its own prompt. Its chats are estimated throughout.
+- **The composer counts the next request as you type,** left of Send: the chat's size plus an
+  estimate of your message and attachments, against what the model can read ("13K / 136K"),
+  amber from 80% and red past it. Without a known limit it shows only your message ("~200").
+  Drafts are never sent to be counted.
+- **Counting exactly is a choice in Chat info, not automatic.** It's free, but it's a network
+  call, and the provider's count already arrives with every reply. Not in the inspector, as
+  planned: a sent request already has the provider's count there, as tokens in. It counts by
+  having the AI SDK build a reply's request and sending its body to the counting endpoint
+  (`core/ai/count-tokens.ts`), so it covers exactly what a reply sends.
 - **Titles save no usage yet,** so the chat's total leaves them out. There's nowhere to keep a
   call that isn't a message; the usage dashboard (roadmap 3.10) will log every call, titles
   included.

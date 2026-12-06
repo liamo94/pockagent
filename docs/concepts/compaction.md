@@ -37,9 +37,10 @@ sent:                               summary  +  you (latest)
 
 ## When it happens
 
-- **Before a request,** when the estimate (see [tokens and cost](tokens-and-cost.md#estimating))
-  passes 90% of the model's room (`COMPACT_AT`). It's below 100% because the estimate runs low for
-  code, and a summary costs less than a failed request.
+- **Before a request,** when the chat's size passes 90% of the model's room (`COMPACT_AT`). The
+  size starts from the provider's count of the last reply, where there is one, and estimates the
+  rest (see [tokens and cost](tokens-and-cost.md#starting-from-the-providers-count)). It's below
+  100% because the estimate runs low for code, and a summary costs less than a failed request.
 - **After the provider refuses a chat as too long anyway.** If nothing has streamed yet,
   `ChatRunner` compacts and tries once more. This catches the estimate being wrong, and covers
   models whose limit we don't know. Claude Code's refusal arrives as plain text that

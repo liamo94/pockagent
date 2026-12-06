@@ -1,12 +1,14 @@
 import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { ArrowUpIcon, ClipboardIcon, FileTextIcon, PaperclipIcon, PlusIcon, SquareIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { runCommand, useShortcutHint } from '@/lib/commands'
-import { composerRef, useDraft, useStore } from '@/lib/store'
+import { modelName } from '@/lib/format'
+import { composerRef, useCurrentChat, useDraft, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
@@ -205,6 +207,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <span className="text-xs text-muted-foreground/50">/</span>
             <ModelPicker />
           </div>
+          <TokenCounter chatId={chatId} />
           {busy ? (
             <Button
               size="icon"
@@ -229,5 +232,37 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * How many tokens the next request will be: the chat as main last measured it, plus what you're
+ * typing, against what the model can read. An estimate, counted as you type; nothing is sent.
+ */
+function TokenCounter({ chatId }: { chatId: string | null }) {
+  const { text, attachments } = useDraft(chatId)
+  const chat = useCurrentChat()
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chatId ? s.contextSize.size : null))
+  const count = composerCount({
+    chat: size,
+    draft: estimateDraft(
+      text,
+      attachments.map((a) => a.input),
+    ),
+    modelName: modelName(models, chat?.model),
+  })
+  if (!count) return null
+  return (
+    <span
+      title={count.title}
+      className={cn(
+        'mr-2 shrink-0 text-[11px] text-muted-foreground tabular-nums',
+        count.level === 'near' && 'text-amber-700 dark:text-amber-400',
+        count.level === 'over' && 'text-destructive',
+      )}
+    >
+      {count.label}
+    </span>
   )
 }

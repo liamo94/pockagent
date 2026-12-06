@@ -53,4 +53,5 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   },
   viewing: (chatId) => chats.setViewing(chatId),
   info: (chatId) => chats.info(chatId),
+  countTokens: (chatId) => chats.countTokens(chatId),
 })

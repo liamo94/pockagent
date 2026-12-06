@@ -1,5 +1,6 @@
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo, ProviderId } from '@shared/types'
+import type { TokenCounter } from '../count-tokens'
 
 /**
  * A provider is somewhere models live, plus how you sign in to it. Each one is a plain object
@@ -34,7 +35,10 @@ export interface ApiKeyProvider extends Base {
   keyPlaceholder: string
   /** Lists chat models. Also how a new key gets tested: a bad key throws. */
   listModels(key: string): Promise<ModelInfo[]>
-  languageModel(key: string, modelId: string): LanguageModelV4
+  /** `fetch` replaces the one the model sends requests with, for counting tokens. */
+  languageModel(key: string, modelId: string, fetch?: typeof globalThis.fetch): LanguageModelV4
+  /** The provider's free endpoint that counts a request's tokens without running it (core/ai/count-tokens.ts). */
+  tokenCounter?: TokenCounter
 }
 
 /**

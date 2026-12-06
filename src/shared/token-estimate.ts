@@ -1,0 +1,73 @@
+import { formatTokens } from './format'
+import type { AttachmentInput, ContextSize } from './types'
+
+/**
+ * The rough token count both sides use: main to measure a chat (core/ai/context/estimate-tokens.ts)
+ * and the composer to count what you're typing. Models read text as tokens: chunks of a few
+ * characters, from a vocabulary each provider trains itself, so the exact count depends on the
+ * model. For English, about four characters a token is close enough to tell whether a chat is
+ * getting near the model's limit. Code and other languages run a bit higher. See
+ * docs/concepts/tokens-and-cost.md.
+ */
+
+export const CHARS_PER_TOKEN = 4
+
+/**
+ * Images are priced by size: Anthropic charges about width × height / 750 tokens, up to about 1,600
+ * for a full-size image, and OpenAI a few hundred to a thousand or so. We don't read the size, so
+ * every image counts as a full-size one. Better to warn a little early than too late.
+ */
+export const IMAGE_TOKENS = 1600
+
+/** Each message carries a few tokens of wrapping (its role and where it starts and ends). */
+export const MESSAGE_TOKENS = 4
+
+/** From this share of the room, the UI warns that the chat is getting full. */
+export const NEAR_LIMIT = 0.8
+
+/** A rough count of the tokens in some text. */
+export const estimateTextTokens = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
+
+/**
+ * A message you haven't sent yet, as buildContext will send it: images as images, and text files
+ * inlined as `<file name="…">` blocks (about 20 characters around the file's).
+ */
+export function estimateDraft(text: string, attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data'>[]): number {
+  if (!text.trim() && attachments.length === 0) return 0
+  return attachments.reduce(
+    (total, a) =>
+      total +
+      (a.kind === 'image' ? IMAGE_TOKENS : Math.ceil((a.data.byteLength + a.name.length + 20) / CHARS_PER_TOKEN)),
+    MESSAGE_TOKENS + estimateTextTokens(text.trim()),
+  )
+}
+
+/**
+ * The composer's counter: the chat and what you're typing, against what the model can read
+ * ("12K / 136K"). Without a known limit, just your message ("~200"). Null when there's nothing to count.
+ */
+export function composerCount(input: {
+  chat: ContextSize | null
+  draft: number
+  modelName: string
+}): { label: string; title: string; level: ContextSize['level'] } | null {
+  const { chat, draft, modelName } = input
+  const count = (n: number): string => n.toLocaleString('en-US')
+  if (!chat) {
+    if (!draft) return null
+    return { label: `~${formatTokens(draft)}`, title: `About ${count(draft)} tokens in your message`, level: 'ok' }
+  }
+  const total = chat.tokens + draft
+  const share = total / chat.limit
+  return {
+    label: `${formatTokens(total)} / ${formatTokens(chat.limit)}`,
+    title: [
+      draft
+        ? `About ${count(total)} tokens: the chat (${count(chat.tokens)}) and your message (${count(draft)})`
+        : `About ${count(total)} tokens in the chat`,
+      `${modelName} can read ${count(chat.limit)}. Every reply sends all of it again.`,
+      'An estimate. ⌘K → Chat info says where it goes.',
+    ].join('\n'),
+    level: share >= 1 ? 'over' : share >= NEAR_LIMIT ? 'near' : 'ok',
+  }
+}

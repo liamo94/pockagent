@@ -1,3 +1,4 @@
+import { NEAR_LIMIT } from '@shared/token-estimate'
 import type { ContextSize, ModelLimits } from '@shared/types'
 
 /**
@@ -5,8 +6,7 @@ import type { ContextSize, ModelLimits } from '@shared/types'
  * docs/concepts/tokens-and-cost.md.
  */
 
-/** From this share of the room, the UI warns that the chat is getting full. */
-export const NEAR_LIMIT = 0.8
+export { NEAR_LIMIT } from '@shared/token-estimate'
 
 /** The most one request can send. */
 export function roomToSend({ context, input, output }: ModelLimits): number {

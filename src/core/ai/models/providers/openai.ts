@@ -24,5 +24,22 @@ export const openai: ApiKeyProvider = {
     })) as { data: { id: string; created: number }[] }
     return chatModels('openai', body.data, isOpenAIChatModel)
   },
-  languageModel: (key, modelId) => createOpenAI({ apiKey: key })(modelId),
+  languageModel: (key, modelId, fetch) => createOpenAI({ apiKey: key, fetch })(modelId),
+  // The AI SDK sends replies to the Responses API, and this is its counting endpoint:
+  // https://developers.openai.com/api/reference/resources/responses/subresources/input_tokens
+  tokenCounter: {
+    url: (replyUrl) => `${replyUrl}/input_tokens`,
+    fields: [
+      'model',
+      'input',
+      'instructions',
+      'tools',
+      'tool_choice',
+      'parallel_tool_calls',
+      'reasoning',
+      'text',
+      'truncation',
+    ],
+    read: (response) => (response as { input_tokens: number }).input_tokens,
+  },
 }

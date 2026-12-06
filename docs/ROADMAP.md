@@ -37,13 +37,6 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
    leaves attachments out (named by their size), so a replay rebuilds the request from the chat
    rather than resending the record. Let the Diff tab compare a replay with the request it
    replays, not only with the last one in the chat.
-8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with
-   the provider's counting endpoint where there is one, against the model's limit. Also start the
-   chat's size from the last reply's real count, the provider's own count of what it was sent
-   (`contextTokens`; `inputTokens` adds up every call a reply made), and estimate only what's been
-   added since, so the bar and compaction drift less. Not for
-   Claude Code as is: its count includes its own prompt (about 570 tokens with Haiku) and the way
-   the harness wraps the history, which grew faster than the chat.
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
     save no usage yet: record every model call, titles included, somewhere the dashboard can add
     up by model and day.
@@ -79,6 +72,10 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
     messages that take the most of the next request, by estimate, with their share. Picking one
     closes ⌘K and scrolls to it. Needs a per-message estimate from main (`estimateBreakdown` per
     model message, mapped back to the saved message). Concept page: tokens and cost.
+17. **How far off the estimate runs.** The inspector shows the provider's count of each request
+    (tokens in). Show our estimate of the same request beside it (`estimateTokens` of what was
+    sent), so you can see the four-characters-a-token guess run low on code and right on prose.
+    Concept page: tokens and cost.
 
 ## Phase 4: Faster quick loop
 
@@ -181,7 +178,8 @@ pockagent goes from chat to agent.
    refuses everything, and Settings lists what's always allowed. Concept page: tools.
 2. **Keep tool parts of failed replies** in the context. Lands with the first tool.
 3. **Tool log:** every tool run, its input and output, and who approved it.
-4. **Web search and fetch a URL,** the first tools.
+4. **Web search and fetch a URL,** the first tools. Pass the chat's tools to `countTokens` too
+   (`core/ai/count-tokens.ts`), or Count exactly in Chat info leaves their definitions out.
 5. **Agent progress:** steps so far, and stop or redirect between steps. Concept page: agent loop.
 6. **MCP over stdio.** Servers in Settings, on or off per chat. Concept page: MCP.
 7. **MCP over HTTP,** with OAuth sign-in.
