@@ -55,6 +55,8 @@ describe('RequestRecorder', () => {
       ],
     })
     expect(request!.call).not.toHaveProperty('abortSignal')
+    // Our guess at the input, beside the provider's 12: "Be brief." (3 + 4) and "hello" (2 + 4).
+    expect(request!.estimate).toBe(13)
     expect(request!.events.map((e) => (e.part as { type: string }).type)).toEqual([
       'text-start',
       'text-delta',

@@ -105,7 +105,9 @@ something, and paste the answer back where you were.
   chats show no caching.
 - **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
   tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
-  from the cache. A reply's hover and the chat's total say what was read from it too.
+  from the cache. A reply's hover and the chat's total say what was read from it too. Our
+  estimate of the same request sits beside tokens in, with how far off it was, to show where
+  four characters a token holds and where it doesn't.
 - **The inspector's Diff tab compares a request with the last one in the same chat** that sent the
   whole chat (a reply or Continue, not a title or summary). It lists both requests' messages lined
   up by their longest shared run: the same ones folded, new ones open, removed ones struck

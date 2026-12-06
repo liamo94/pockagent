@@ -62,6 +62,15 @@ export function cacheLabel(usage: TokenUsage): string {
   return [read && `${count(read)} read`, written && `${count(written)} written`].filter(Boolean).join(' · ')
 }
 
+/**
+ * Our estimate of a request against the provider's count, for the inspector: "9,800 · 4% low".
+ * The estimate guesses about four characters a token, so it runs low on code and other languages.
+ */
+export function estimateLabel(estimate: number, counted: number): string {
+  const off = counted ? Math.round(((estimate - counted) / counted) * 100) : 0
+  return `${count(estimate)} · ${off === 0 ? 'right' : `${Math.abs(off)}% ${off > 0 ? 'high' : 'low'}`}`
+}
+
 /** "10K from cache" for a request that read from the cache, short enough for the inspector's list. */
 export const cacheHitLabel = (usage: TokenUsage): string | null =>
   usage.cachedInputTokens ? `${formatTokens(usage.cachedInputTokens)} from cache` : null

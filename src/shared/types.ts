@@ -265,6 +265,11 @@ export interface RecordedRequest {
   /** The body the provider sent over the wire, in the provider's own format, when it says. */
   body?: unknown
   /**
+   * Our estimate of the request's input tokens (core/ai/context/estimate-tokens.ts), to compare
+   * with the provider's count in `usage`.
+   */
+  estimate?: number
+  /**
    * What came back: each stream part as it arrived, `at` milliseconds after the request started.
    * A call that doesn't stream (titles, summaries) has one 'result' part.
    */
