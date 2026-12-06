@@ -19,6 +19,7 @@ import { isBusy } from '@shared/chat-status'
 import { currentChat, currentMessages, currentModel, currentProvider } from '@shared/command-context'
 import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
+import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
@@ -43,6 +44,11 @@ export interface Draft {
 
 const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
 
+/** A message waiting for the chat's reply to finish (shared/message-queue.ts), and when it was queued. */
+export interface QueuedMessage extends Draft {
+  at: number
+}
+
 interface State {
   ready: boolean
   settings: Settings | null
@@ -57,6 +63,8 @@ interface State {
   draftModel: ModelRef | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
+  /** Messages sent while a reply streams, per chat, to go when it's free. */
+  queued: Record<string, QueuedMessage>
   /** Chats you opened this session, latest first, for ⌃Tab. */
   recentChatIds: string[]
   /** A ⌃Tab in progress (shared/recent-chats.ts). */
@@ -127,6 +135,10 @@ interface Actions {
   setProvider(providerId: ProviderId): Promise<void>
   send(text: string, attachments: AttachmentInput[]): Promise<void>
   updateDraft(chatId: string | null, change: (draft: Draft) => Draft): void
+  /** Queues a message to send when the chat's reply finishes, joined to any already queued. */
+  queueMessage(chatId: string, draft: Draft): void
+  /** Puts the queued message back in the composer, unsent. */
+  unqueueMessage(chatId: string): void
   /** Moves a chat out of the list, with Undo. Archiving the open chat starts a new one. */
   archive(chat: Chat): void
   /** Brings an archived chat back to the list, with Undo. */
@@ -215,6 +227,36 @@ export const useStore = create<StoreState>()((set, get) => {
       return current ? { messages: { ...s.messages, [chatId]: change(current) } } : {}
     })
 
+  const takeQueued = (chatId: string): QueuedMessage | undefined => {
+    const queued = get().queued[chatId]
+    if (queued) set((s) => ({ queued: Object.fromEntries(Object.entries(s.queued).filter(([id]) => id !== chatId)) }))
+    return queued
+  }
+  /** Puts a draft back in front of what's in the composer. */
+  const handBack = (chatId: string, draft: Draft): void =>
+    get().updateDraft(chatId, (current) => joinDrafts(draft, current))
+  /** The chat is free: send what's queued in it, or hand it back if the reply was stopped or failed. */
+  const releaseQueued = (chatId: string): void => {
+    const queued = takeQueued(chatId)
+    if (!queued) return
+    if (!sendsQueued(get().messages[chatId] ?? [], queued.at)) {
+      handBack(chatId, queued)
+      toast('The reply didn’t finish, so your queued message is back in the composer.')
+      return
+    }
+    api.messages
+      .send(
+        chatId,
+        queued.text,
+        queued.attachments.map((a) => a.input),
+      )
+      .then(() => queued.attachments.forEach((a) => a.url && URL.revokeObjectURL(a.url)))
+      .catch((error: Error) => {
+        toast.error(error.message)
+        handBack(chatId, queued)
+      })
+  }
+
   const handleEvent = (event: AppEvent): void => {
     switch (event.type) {
       case 'message-added':
@@ -249,6 +291,10 @@ export const useStore = create<StoreState>()((set, get) => {
         break
       case 'statuses':
         set({ statuses: event.statuses })
+        // Something queued behind a reply goes once the chat is free.
+        for (const chatId of Object.keys(get().queued)) {
+          if (!isBusy(event.statuses[chatId])) releaseQueued(chatId)
+        }
         break
       case 'settings-changed':
         set({ settings: event.settings })
@@ -313,6 +359,7 @@ export const useStore = create<StoreState>()((set, get) => {
     inspectedRequest: null,
     unrecordedReply: false,
     drafts: {},
+    queued: {},
 
     async init() {
       api.onEvent(handleEvent)
@@ -452,6 +499,26 @@ export const useStore = create<StoreState>()((set, get) => {
       set((s) => ({ drafts: { ...s.drafts, [key]: change(s.drafts[key] ?? EMPTY_DRAFT) } }))
     },
 
+    queueMessage(chatId, draft) {
+      set((s) => {
+        const before = s.queued[chatId]
+        return {
+          queued: {
+            ...s.queued,
+            [chatId]: { ...joinDrafts(before ?? EMPTY_DRAFT, draft), at: before?.at ?? Date.now() },
+          },
+        }
+      })
+      // The reply may have finished as you pressed Enter.
+      if (!isBusy(get().statuses[chatId])) releaseQueued(chatId)
+    },
+
+    unqueueMessage(chatId) {
+      const queued = takeQueued(chatId)
+      if (queued) handBack(chatId, queued)
+      get().focusComposer()
+    },
+
     archive(chat) {
       reportErrors(api.chats.archive(chat.id))
       if (chat.id === get().currentChatId) void get().openChat(null)
@@ -468,6 +535,10 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     deleteChat(chat) {
+      // Deleting stops the reply, which would send what's queued behind it into the deleted chat.
+      // It goes back to the chat's draft instead, so Undo brings it back too.
+      const queued = takeQueued(chat.id)
+      if (queued) handBack(chat.id, queued)
       reportErrors(api.chats.delete(chat.id))
       set({ deletedChat: chat })
       const wasOpen = chat.id === get().currentChatId
@@ -503,6 +574,8 @@ export const useCurrentMessages = (): Message[] => useStore(currentMessages)
 export const useRecording = (): boolean => useStore((s) => !!s.settings?.recordRequests)
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
+export const useQueued = (chatId: string | null): QueuedMessage | null =>
+  useStore((s) => (chatId ? s.queued[chatId] : undefined) ?? null)
 
 export const hasAnyProvider = (providers: ProviderInfo[]): boolean => providers.some((p) => p.connected)
 
