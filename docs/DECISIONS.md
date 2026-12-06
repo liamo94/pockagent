@@ -293,8 +293,9 @@ something, and paste the answer back where you were.
   shown as a "Queued" chip above the composer, and it sends when the reply finishes. A second one
   joins the first, a blank line apart, so the model gets one message. Click the chip to edit it
   instead. If the reply is stopped or fails, the message goes back to the composer rather than
-  sending, since you may want to change it (`shared/message-queue.ts`). The queue lives in the UI's
-  memory, like drafts.
+  sending, since you may want to change it (`shared/message-queue.ts`). Deleting the chat puts it
+  back in the chat's draft, so Undo brings it back too. The queue lives in the UI's memory, like
+  drafts.
 - **No alternate reply branches** yet, though storage is ready for them.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in

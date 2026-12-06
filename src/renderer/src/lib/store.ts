@@ -535,6 +535,10 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     deleteChat(chat) {
+      // Deleting stops the reply, which would send what's queued behind it into the deleted chat.
+      // It goes back to the chat's draft instead, so Undo brings it back too.
+      const queued = takeQueued(chat.id)
+      if (queued) handBack(chat.id, queued)
       reportErrors(api.chats.delete(chat.id))
       set({ deletedChat: chat })
       const wasOpen = chat.id === get().currentChatId
