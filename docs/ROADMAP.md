@@ -33,7 +33,7 @@ in Phase 4 turns out to be cheap, pull it forward.
 ## Phase 4: Faster quick loop
 
 1. **Saved prompts.** Storage and a Settings editor. Each can set its own model, system prompt and
-   attachments.
+   attachments. Its system prompt becomes the chat's own when it runs (`Chat.systemPrompt`).
 2. **Slash commands.** A `/` menu in the composer with saved prompts and built-ins (`/model`,
    `/new`, `/system`, `/clear`), and a "Prompt: …" page in ⌘K.
 3. **Act on selected text.** `platform.selectedText`, a hotkey, and a picker: Rewrite, Translate, Fix
@@ -79,8 +79,8 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
 
 1. **Reasoning controls.** A "Thinking: …" picker, saved per chat, shown only for models that can
    reason. `AgentRun.reasoning` already takes the level. Concept page: reasoning.
-2. **Per-chat system prompts, then personas:** a prompt, model and reasoning level saved together,
-   with a "Persona: …" page in ⌘K. Concept page: prompts.
+2. **Personas:** a system prompt, model and reasoning level saved together, with a "Persona: …"
+   page in ⌘K. Picking one sets the chat's own system prompt (4.1 added it). Concept page: prompts.
 3. **Pinned context.** A file, note or snippet pinned to a chat is sent every turn, kept through
    compaction, and can be edited in place. Concept page: context.
 4. **Memory across chats.** Facts you ask it to keep, added to every chat, with a Settings page to

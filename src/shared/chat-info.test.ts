@@ -4,7 +4,7 @@ import type { Chat, ChatInfo, Message, TokenUsage } from './types'
 
 const HOUR = 3_600_000
 const now = 100 * HOUR
-const chat = { createdAt: now - 3 * HOUR, lastActiveAt: now - 5 * 60_000 } as Chat
+const chat = { createdAt: now - 3 * HOUR, lastActiveAt: now - 5 * 60_000, systemPrompt: null } as Chat
 const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
 
 let nextId = 0
@@ -88,6 +88,12 @@ describe('chatInfoGroups', () => {
       'Attachments: 1K · 9% (Images and text files)',
       'Total: 11K (Sent again with every reply. An estimate. Messages before the summary aren’t sent. The model’s limit isn’t known)',
     ])
+  })
+
+  it('names a chat’s own system prompt', () => {
+    const own = { ...chat, systemPrompt: 'Answer in French.' }
+    const groups = read(chatInfoGroups({ chat: own, messages: [], modelName: 'Claude Test', info, now }))
+    expect(groups['Next request']![0]).toMatch(/\(This chat’s own instructions\)$/)
   })
 
   it('says where the total starts from the provider’s count, and how far off it was', () => {

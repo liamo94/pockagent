@@ -85,6 +85,20 @@ describe('SqliteChatStore', () => {
     expect((await store.search('renamed'))[0]!.lastActiveAt).toBe(chats[1]!.lastActiveAt)
   })
 
+  it('keeps a chat’s own system prompt, and null to use your custom instructions', async () => {
+    const chat = await store.createChat(model)
+    expect(chat.systemPrompt).toBeNull()
+    expect((await store.createChat(model, 'Answer in French.')).systemPrompt).toBe('Answer in French.')
+
+    await store.updateChat(chat.id, { systemPrompt: '' })
+    expect((await store.getChat(chat.id))!.systemPrompt).toBe('')
+    // Other changes leave it alone, and null goes back to your custom instructions.
+    await store.updateChat(chat.id, { title: 'Renamed' })
+    expect((await store.getChat(chat.id))!.systemPrompt).toBe('')
+    await store.updateChat(chat.id, { systemPrompt: null })
+    expect((await store.getChat(chat.id))!.systemPrompt).toBeNull()
+  })
+
   it('archives a chat and brings it back', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('old idea') })
@@ -292,15 +306,15 @@ describe('migrations', () => {
   it('fills the usage log from the usage replies and summaries saved before it', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
     const before = new SqliteChatStore(path)
-    const db = rawDb(before)
-    // As the app was just before the usage log: every migration but the last.
-    db.exec('DROP TABLE usage_log')
-    db.pragma(`user_version = ${MIGRATIONS.length - 1}`)
     const chat = await before.createChat(model)
     const usage = { inputTokens: 900, outputTokens: 100 }
     await before.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
     const reply = await before.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('hello'), model })
     await before.updateMessage(reply.id, { usage })
+    // As the app was just before the usage log: undo it and every migration after it.
+    const db = rawDb(before)
+    db.exec('DROP TABLE usage_log; ALTER TABLE chats DROP COLUMN system_prompt')
+    db.pragma(`user_version = ${MIGRATIONS.findIndex((m) => m.includes('CREATE TABLE usage_log'))}`)
     before.close()
 
     const after = new SqliteChatStore(path)

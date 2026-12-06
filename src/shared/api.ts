@@ -22,9 +22,12 @@ import type {
 export interface PockagentApi {
   chats: {
     list(): Promise<Chat[]>
-    create(model?: ModelRef): Promise<Chat>
+    /** `systemPrompt` is the chat's own (see Chat); left out, it uses your custom instructions. */
+    create(model?: ModelRef, systemPrompt?: string | null): Promise<Chat>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
+    /** Gives the chat its own system prompt, or null to go back to your custom instructions. */
+    setSystemPrompt(chatId: string, systemPrompt: string | null): Promise<void>
     delete(chatId: string): Promise<void>
     /** Undoes delete. */
     restore(chatId: string): Promise<void>
@@ -128,6 +131,7 @@ export const API_METHODS = {
     create: true,
     rename: true,
     setModel: true,
+    setSystemPrompt: true,
     delete: true,
     restore: true,
     archive: true,

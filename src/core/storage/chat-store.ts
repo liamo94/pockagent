@@ -42,6 +42,7 @@ export interface ChatPatch {
   title?: string
   titleSource?: TitleSource
   model?: ModelRef
+  systemPrompt?: string | null
 }
 
 /**
@@ -52,7 +53,7 @@ export interface ChatPatch {
 export interface ChatStore {
   listChats(): Promise<Chat[]>
   getChat(id: string): Promise<Chat | null>
-  createChat(model: ModelRef): Promise<Chat>
+  createChat(model: ModelRef, systemPrompt?: string | null): Promise<Chat>
   updateChat(id: string, patch: ChatPatch): Promise<Chat>
   /**
    * Archived chats stay in listChats (with `archivedAt` set) and in search, so they can still be

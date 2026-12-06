@@ -68,7 +68,12 @@ export function chatInfoGroups(input: {
 
   return [
     { heading: 'Chat', rows: about },
-    { heading: 'Next request', rows: info ? nextRequest(info, latestSummary(messages) >= 0, exact) : [] },
+    {
+      heading: 'Next request',
+      rows: info
+        ? nextRequest(info, { compacted: latestSummary(messages) >= 0, own: chat.systemPrompt !== null }, exact)
+        : [],
+    },
     { heading: 'Biggest messages', rows: info ? biggest(info, messages) : [] },
     { heading: 'Spent so far', rows: spent(messages) },
   ]
@@ -114,7 +119,11 @@ function preview(message: Message): string {
  * one costs. The parts are estimates; the total is the bar's size, which can start from the
  * provider's count (core/ai/context/chat-size.ts).
  */
-function nextRequest({ breakdown, size, noTools }: ChatInfo, compacted: boolean, exact: number | null): InfoRow[] {
+function nextRequest(
+  { breakdown, size, noTools }: ChatInfo,
+  { compacted, own }: { compacted: boolean; own: boolean },
+  exact: number | null,
+): InfoRow[] {
   const estimated = Object.values(breakdown).reduce((a, b) => a + b, 0)
   const part = (tokens: number): string => share(tokens, estimated)
   const rows: InfoRow[] = [
@@ -122,7 +131,11 @@ function nextRequest({ breakdown, size, noTools }: ChatInfo, compacted: boolean,
       id: 'instructions',
       label: 'System prompt',
       value: breakdown.instructions ? part(breakdown.instructions) : 'None',
-      hint: ['Your custom instructions', noTools && 'the note that the chat has no tools', compacted && 'the summary']
+      hint: [
+        own ? 'This chat’s own instructions' : 'Your custom instructions',
+        noTools && 'the note that the chat has no tools',
+        compacted && 'the summary',
+      ]
         .filter(Boolean)
         .join(', '),
     },

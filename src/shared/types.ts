@@ -148,6 +148,8 @@ export interface Chat extends Timestamps {
   archivedAt: number | null
   /** When its newest message was added (or it was made). Lists sort by this, not `updatedAt`. */
   lastActiveAt: number
+  /** Its own system prompt, sent in place of your custom instructions. Null uses them; '' sends none. */
+  systemPrompt: string | null
 }
 
 /**

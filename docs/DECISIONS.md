@@ -259,7 +259,15 @@ something, and paste the answer back where you were.
   because it's the part worth understanding and approvals need to pause it.
 - **Replies are stored as parts:** text, reasoning and tool calls, in order. Each message records the one
   before it (`parentId`) so branching can come later.
-- **System prompt:** one global prompt ("Custom instructions"). No per-chat prompts yet.
+- **System prompt:** your custom instructions (Settings), unless the chat has its own.
+  - ⌘K → System prompt… gives the chat on screen its own, sent in place of your custom instructions.
+    A new chat keeps it until its first message saves the chat. Chat info has it too.
+  - It's saved on the chat (`systemPrompt`). Null follows your custom instructions, so changing
+    them in Settings changes every chat that hasn't got its own; saving the dialog without
+    changing them keeps it that way. An empty one sends no instructions at all.
+  - "Use custom instructions" in the dialog goes back to following them.
+  - Picked so saved prompts (4.1) and `/system` (4.2) have somewhere to put a prompt. Personas
+    (6.2) build on it.
 - **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, Retry on errors, and Continue on a
   cut-off reply.
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
@@ -535,5 +543,4 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 - Windows and Linux.
 - Signing and notarization, and auto-update.
 - Accounts and sync.
-- Per-chat system prompts.
 - Alternate reply branches.
