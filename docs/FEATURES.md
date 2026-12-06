@@ -34,7 +34,8 @@ _Idea_ line says what it is.
   yourself in every chat.
   _Idea: models remember nothing between requests; memory is text the app saves and adds to the
   context for you._
-- **Per-chat system prompts and personas** (Phase 6).
+- **Personas** (Phase 6). A system prompt, model and reasoning level saved together. Chats can
+  already have their own system prompt (⌘K → System prompt…).
 - **Per-app context** (Phase 10): where you came from, and a default persona per app.
 - **Projects** (Phase 8). A group of chats that share instructions, files and a folder, like
   Claude's Projects. It builds on Link folder, and should be designed alongside folders and tags

@@ -11,16 +11,19 @@ const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pock
 
 export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
-  create: async (model) => {
+  create: async (model, systemPrompt) => {
     const chosen = model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
-    return store.createChat(chosen)
+    return store.createChat(chosen, systemPrompt)
   },
   rename: async (chatId, title) => {
     await store.updateChat(chatId, { title: title.trim() || 'Untitled', titleSource: 'user' })
   },
   setModel: async (chatId, model) => {
     await store.updateChat(chatId, { model })
+  },
+  setSystemPrompt: async (chatId, systemPrompt) => {
+    await store.updateChat(chatId, { systemPrompt })
   },
   delete: async (chatId) => {
     await chats.deleteChat(chatId)

@@ -314,6 +314,7 @@ export const COMMANDS = [
     when: chatHasMessages,
   },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
+  { id: 'edit-system-prompt', title: 'System prompt…', runsIn: 'window' },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },

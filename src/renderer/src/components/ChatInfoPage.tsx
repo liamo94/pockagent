@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { HashIcon, ScanSearchIcon, ShrinkIcon } from 'lucide-react'
+import { HashIcon, ScanSearchIcon, ScrollTextIcon, ShrinkIcon } from 'lucide-react'
 import { chatInfoGroups } from '@shared/chat-info'
 import { commandApplies, findCommand } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
@@ -13,6 +13,7 @@ import { useCurrentMessages, useStore } from '@/lib/store'
 const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
   { id: 'open-inspector', title: 'Open inspector', icon: <ScanSearchIcon /> },
   { id: 'compact-chat', title: 'Compact chat', icon: <ShrinkIcon /> },
+  { id: 'edit-system-prompt', title: 'Edit system prompt', icon: <ScrollTextIcon /> },
 ]
 
 /** ⌘K's "Chat info…" page: the chat's model and dates, where its tokens go, and what it has cost. */

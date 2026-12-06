@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { reportErrors } from '@/lib/api'
+import { useCurrentChat, useStore } from '@/lib/store'
+
+/**
+ * ⌘K's "System prompt…": the chat on screen's own system prompt, sent in place of your custom
+ * instructions. A new chat keeps it until its first message saves the chat.
+ */
+export function SystemPromptDialog() {
+  const open = useStore((s) => s.systemPromptOpen)
+  const setOpen = useStore((s) => s.setSystemPromptOpen)
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      {/* The theme's background lets the window's blur through, so the dialog uses the popover's. */}
+      <DialogContent className="gap-3 bg-popover p-4 sm:max-w-lg">
+        {open && <Editor close={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Editor({ close }: { close: () => void }) {
+  const chat = useCurrentChat()
+  const draft = useStore((s) => s.draftSystemPrompt)
+  const custom = useStore((s) => s.settings?.systemPrompt ?? '')
+  const setSystemPrompt = useStore((s) => s.setSystemPrompt)
+  const own = chat ? chat.systemPrompt : draft
+  // It starts from what the chat sends now, so you can change your custom instructions for it.
+  const [text, setText] = useState(own ?? custom)
+
+  const save = (value: string | null): void => {
+    reportErrors(setSystemPrompt(value))
+    close()
+  }
+  // Left as your custom instructions, it keeps following them when you change them in Settings.
+  const submit = (): void => save(own === null && text === custom ? null : text)
+
+  return (
+    <>
+      <DialogHeader className="text-left">
+        <DialogTitle className="text-base">System prompt</DialogTitle>
+        <DialogDescription>
+          {own === null
+            ? 'This chat uses your custom instructions. Change them here to give it its own.'
+            : 'This chat has its own, sent in place of your custom instructions.'}
+        </DialogDescription>
+      </DialogHeader>
+      <Textarea
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.metaKey) {
+            e.preventDefault()
+            submit()
+          }
+        }}
+        placeholder="None: the model gets no instructions."
+        className="max-h-[50vh] min-h-32 text-sm"
+      />
+      <DialogFooter className="flex-row justify-end">
+        {own !== null && (
+          <Button variant="ghost" className="mr-auto" onClick={() => save(null)}>
+            Use custom instructions
+          </Button>
+        )}
+        <Button variant="secondary" onClick={close}>
+          Cancel
+        </Button>
+        <Button onClick={submit}>Save</Button>
+      </DialogFooter>
+    </>
+  )
+}

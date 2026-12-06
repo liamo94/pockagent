@@ -48,6 +48,7 @@ describe('COMMANDS', () => {
       'Open inspector',
       'Usage',
       'Copy last request',
+      'System prompt…',
     ])
   })
 
@@ -87,6 +88,7 @@ describe('COMMANDS', () => {
       'Edit last message',
       'Find in chat…',
       'Chat info…',
+      'System prompt…',
       'Rename chat…',
       'Archive chat',
       'Delete chat',

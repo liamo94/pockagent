@@ -19,7 +19,7 @@ that change least go first.
 
 In pockagent, these change the start of a chat's request and so start the cache over:
 
-- Editing your custom instructions, which are the system prompt.
+- Editing your custom instructions, or the chat's own system prompt.
 - [Compaction](compaction.md), which puts a new summary in the system prompt.
 - Editing an earlier message. Everything before it still matches; everything after doesn't.
 - Switching model. Each model has its own cache.

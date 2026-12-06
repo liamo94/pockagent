@@ -4,9 +4,16 @@ A prompt is any text you send a model to steer it. pockagent sends three kinds.
 
 **The system prompt.** Instructions above the conversation. Models treat it as more important
 than what users say, so it's where you set tone, rules and role. Yours comes from Settings, under
-Custom instructions, and `buildContext` sends it as `instructions` on every request. While a
-chat has no tools, which is every chat for now, it starts with `no-tools.md` (below). Per-chat
-system prompts and personas are on the roadmap (Phase 6).
+Custom instructions, unless the chat has its own (⌘K → System prompt…), and `buildContext` sends
+it as `instructions` on every request. While a chat has no tools, which is every chat for now, it
+starts with `no-tools.md` (below). Personas, a system prompt saved with a model and reasoning
+level, are on the roadmap (Phase 6).
+
+Changing a chat's system prompt partway through is allowed, and it's sent with every request from
+then on. The model never sees that it changed: each request is read fresh, so earlier replies
+written under the old instructions just sit in the history. It also means the
+[prompt cache](prompt-caching.md) stops matching at the system prompt, so the next request writes
+the whole chat to the cache again.
 
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.

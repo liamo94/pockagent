@@ -340,8 +340,8 @@ export class ChatRunner {
   }
 
   /** What the model is sent for this run: the saved chat, plus a request to go on when continuing. */
-  private async contextFor(chatId: string, continuing?: Message): Promise<ModelContext> {
-    const context = await this.contextOf(await this.deps.store.listMessages(chatId))
+  private async contextFor(chat: Chat, continuing?: Message): Promise<ModelContext> {
+    const context = await this.contextOf(chat, await this.deps.store.listMessages(chat.id))
     // The model sees its cut-off reply, then a request to go on that you never see.
     if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
     return context
@@ -352,12 +352,15 @@ export class ChatRunner {
     return this.deps.tools.list().length === 0
   }
 
-  /** What `messages` would send to the model, with today's system prompt. */
-  contextOf(messages: Message[]): Promise<ModelContext> {
+  /**
+   * What `messages` would send to the model, with the chat's system prompt as it is now: its own,
+   * or your custom instructions.
+   */
+  contextOf(chat: Pick<Chat, 'systemPrompt'>, messages: Message[]): Promise<ModelContext> {
     const { store, settings } = this.deps
     return buildContext({
       messages,
-      systemPrompt: settings.settings.systemPrompt,
+      systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools,
     })
@@ -367,11 +370,11 @@ export class ChatRunner {
    * The size of `context`, the next request after `messages`, the way the bar above the composer
    * measures it (core/ai/context/chat-size.ts).
    */
-  sizeOf(messages: Message[], model: ModelRef, context: ModelContext): Promise<ChatSize> {
+  sizeOf(chat: Chat, messages: Message[], model: ModelRef, context: ModelContext): Promise<ChatSize> {
     return chatSize({
       messages,
       context,
-      contextOf: (some) => this.contextOf(some),
+      contextOf: (some) => this.contextOf(chat, some),
       model,
       countsChat: this.deps.providers.counting(model.providerId).chatSize,
     })
@@ -379,7 +382,7 @@ export class ChatRunner {
 
   /** The size of the next request in `chat`, which sends `context`. */
   private async tokensIn(chat: Chat, model: ModelRef, context: ModelContext): Promise<number> {
-    return (await this.sizeOf(await this.deps.store.listMessages(chat.id), model, context)).tokens
+    return (await this.sizeOf(chat, await this.deps.store.listMessages(chat.id), model, context)).tokens
   }
 
   /**
@@ -388,7 +391,7 @@ export class ChatRunner {
    * the run while it was summarising.
    */
   private async fitContext(chat: Chat, model: ModelRef, run: Run, continuing?: Message): Promise<ModelContext | null> {
-    let context = await this.contextFor(chat.id, continuing)
+    let context = await this.contextFor(chat, continuing)
     const info = (await this.deps.providers.models()).find((m) => sameModel(m, model))
     const limits = info?.limits
     if (!limits || !shouldCompact(await this.tokensIn(chat, model, context), limits)) return context
@@ -418,7 +421,7 @@ export class ChatRunner {
   /** Summarises the older messages: the context with the summary in, or null if there was nothing to summarise. */
   private async compacted(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext | null> {
     const summary = await this.summariseOlder(chat, run, { type: 'replying' })
-    return summary ? this.contextFor(chat.id, continuing) : null
+    return summary ? this.contextFor(chat, continuing) : null
   }
 
   /**

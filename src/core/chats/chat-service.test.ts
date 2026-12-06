@@ -550,7 +550,10 @@ describe('ChatService', () => {
 
     const other = { providerId: 'openai', modelId: 'gpt-test' } as const
     const label = { kind: 'reply', chatId: chat.id, messageId: firstReply.id } as const
-    await service.replay({ id: 'req-1', label, startedAt: Date.now() }, { model: other, reasoning: 'high', instructions: 'Be poetic.' })
+    await service.replay(
+      { id: 'req-1', label, startedAt: Date.now() },
+      { model: other, reasoning: 'high', instructions: 'Be poetic.' },
+    )
 
     expect(languageModel).toHaveBeenLastCalledWith(other, {
       kind: 'replay',
@@ -634,7 +637,10 @@ describe('ChatService', () => {
 
     replying = true
     const label = { kind: 'reply', chatId: chat.id, messageId: reply!.id } as const
-    const replay = service.replay({ id: 'r', label, startedAt: Date.now() }, { model, reasoning: 'provider-default', instructions: '' })
+    const replay = service.replay(
+      { id: 'r', label, startedAt: Date.now() },
+      { model, reasoning: 'provider-default', instructions: '' },
+    )
     await vi.waitFor(() => expect(chatModel.doStreamCalls).toHaveLength(2))
     const { run } = (languageModel.mock.lastCall as unknown[])[1] as { run: string }
     service.stopReplay(run)
@@ -676,6 +682,23 @@ describe('ChatService', () => {
     await store.addMessage({ chatId: other.id, role: 'user', parts: textParts('hi') })
     await new Promise((r) => setTimeout(r, 10))
     expect(sizes()).toHaveLength(before)
+  })
+
+  it('sends a chat’s own system prompt in place of your custom instructions', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Bonjour !']) })
+    const { store, service } = setup(chatModel)
+    const own = await store.createChat(model, 'Answer in French.')
+    const none = await store.createChat(model, '')
+    const system = (call: number) => chatModel.doStreamCalls[call]!.prompt.find((m) => m.role === 'system')?.content
+
+    await service.send(own.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(own.id)).toBe(false))
+    expect(system(0)).toBe(`${PROMPTS.noTools}\n\nAnswer in French.`)
+
+    // '' sends no instructions at all, only the no-tools note.
+    await service.send(none.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(none.id)).toBe(false))
+    expect(system(1)).toBe(PROMPTS.noTools)
   })
 
   it('summarises the chat with the small model, without your custom instructions', async () => {

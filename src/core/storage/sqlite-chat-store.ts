@@ -106,6 +106,8 @@ export const MIGRATIONS = [
     SELECT created_at, chat_id, CASE role WHEN 'summary' THEN 'summary' ELSE 'reply' END, provider_id, model_id, usage
     FROM messages WHERE usage IS NOT NULL AND provider_id IS NOT NULL AND model_id IS NOT NULL;
   `,
+  // A chat's own system prompt, in place of your custom instructions. NULL uses them.
+  `ALTER TABLE chats ADD COLUMN system_prompt TEXT;`,
 ]
 
 /**
@@ -128,6 +130,7 @@ interface ChatRow {
   updated_at: number
   deleted_at: number | null
   archived_at: number | null
+  system_prompt: string | null
   last_active_at: number
 }
 
@@ -168,6 +171,7 @@ const toChat = (row: ChatRow): Chat => ({
   deletedAt: row.deleted_at,
   archivedAt: row.archived_at,
   lastActiveAt: row.last_active_at,
+  systemPrompt: row.system_prompt,
 })
 
 const toAttachment = (row: AttachmentRow): AttachmentMeta => ({
@@ -254,15 +258,15 @@ export class SqliteChatStore implements ChatStore {
     return row ? toChat(row) : null
   }
 
-  async createChat(model: ModelRef): Promise<Chat> {
+  async createChat(model: ModelRef, systemPrompt: string | null = null): Promise<Chat> {
     const now = this.now()
     const id = randomUUID()
     this.db
       .prepare(
-        `INSERT INTO chats (id, title, title_source, provider_id, model_id, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?)`,
+        `INSERT INTO chats (id, title, title_source, provider_id, model_id, system_prompt, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?)`,
       )
-      .run(id, model.providerId, model.modelId, now, now)
+      .run(id, model.providerId, model.modelId, systemPrompt, now, now)
     this.changed(id)
     return (await this.getChat(id))!
   }
@@ -270,13 +274,18 @@ export class SqliteChatStore implements ChatStore {
   async updateChat(id: string, patch: ChatPatch): Promise<Chat> {
     const current = await this.getChat(id)
     if (!current) throw new Error(`No chat ${id}`)
-    const next = { ...current, ...patch, model: patch.model ?? current.model }
+    const next = {
+      title: patch.title ?? current.title,
+      titleSource: patch.titleSource ?? current.titleSource,
+      model: patch.model ?? current.model,
+      systemPrompt: patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
+    }
     this.db
       .prepare(
-        `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, updated_at = ?
+        `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, updated_at = ?
          WHERE id = ?`,
       )
-      .run(next.title, next.titleSource, next.model.providerId, next.model.modelId, this.now(), id)
+      .run(next.title, next.titleSource, next.model.providerId, next.model.modelId, next.systemPrompt, this.now(), id)
     this.changed(id)
     return (await this.getChat(id))!
   }

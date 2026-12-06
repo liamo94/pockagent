@@ -14,6 +14,7 @@ import { Mascot } from './components/Mascot'
 import { MessageList } from './components/MessageList'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar } from './components/Sidebar'
+import { SystemPromptDialog } from './components/SystemPromptDialog'
 import { Welcome } from './components/Welcome'
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -94,6 +95,7 @@ export function App() {
         </div>
       </div>
       <CommandPalette />
+      <SystemPromptDialog />
       <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
     </TooltipProvider>
   )

@@ -61,6 +61,10 @@ interface State {
   currentChatId: string | null
   /** The model picked for a new chat before its first message. */
   draftModel: ModelRef | null
+  /** A new chat's own system prompt, set before its first message. Null uses your custom instructions. */
+  draftSystemPrompt: string | null
+  /** The "System prompt…" dialog is open, for the chat on screen. */
+  systemPromptOpen: boolean
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -131,6 +135,10 @@ interface Actions {
   closePalette(): void
   togglePalette(): void
   setModel(model: ModelRef): Promise<void>
+  /** Gives the chat on screen its own system prompt, or null to use your custom instructions. */
+  setSystemPrompt(systemPrompt: string | null): Promise<void>
+  /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
+  setSystemPromptOpen(open: boolean): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   send(text: string, attachments: AttachmentInput[]): Promise<void>
@@ -339,6 +347,8 @@ export const useStore = create<StoreState>()((set, get) => {
     recentChatIds: [],
     chatCycle: null,
     draftModel: null,
+    draftSystemPrompt: null,
+    systemPromptOpen: false,
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
@@ -379,6 +389,8 @@ export const useStore = create<StoreState>()((set, get) => {
         view: 'chat',
         palette: null,
         draftModel: null,
+        draftSystemPrompt: null,
+        systemPromptOpen: false,
         selectedMessageId: null,
         findOpen: false,
         recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
@@ -469,6 +481,17 @@ export const useStore = create<StoreState>()((set, get) => {
       else set({ draftModel: model })
     },
 
+    async setSystemPrompt(systemPrompt) {
+      const { currentChatId } = get()
+      if (currentChatId) await api.chats.setSystemPrompt(currentChatId, systemPrompt)
+      else set({ draftSystemPrompt: systemPrompt })
+    },
+
+    setSystemPromptOpen(open) {
+      set(open ? { systemPromptOpen: true, palette: null } : { systemPromptOpen: false })
+      if (!open) get().focusComposer()
+    },
+
     async setProvider(providerId) {
       const { providers, chats, settings } = get()
       const models = providers.find((p) => p.id === providerId && p.connected)?.models ?? []
@@ -481,11 +504,12 @@ export const useStore = create<StoreState>()((set, get) => {
       let chatId = get().currentChatId
       if (!chatId) {
         // A new chat is only saved once you send something.
-        const chat = await api.chats.create(get().draftModel ?? undefined)
+        const chat = await api.chats.create(get().draftModel ?? undefined, get().draftSystemPrompt)
         chatId = chat.id
         set((s) => ({
           currentChatId: chat.id,
           draftModel: null,
+          draftSystemPrompt: null,
           messages: { ...s.messages, [chat.id]: [] },
           recentChatIds: touchRecent(s.recentChatIds, chat.id),
         }))
