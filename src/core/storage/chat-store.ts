@@ -16,7 +16,7 @@ import type {
   UsageEntry,
 } from '@shared/types'
 
-/** An attachment to save. A PDF comes with what main read from it: `pdf` and its `text`. */
+/** An attachment to save. A PDF or Office file comes with what main read from it, and its `text`. */
 export type NewAttachment = AttachmentInput & { text?: string }
 
 export interface NewMessage {

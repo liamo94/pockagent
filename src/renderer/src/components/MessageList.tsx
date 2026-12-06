@@ -12,6 +12,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import { latestSummary } from '@shared/compaction'
+import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import { markdownToPlainText } from '@shared/plain-text'
@@ -53,7 +54,11 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
             <FileTextIcon className="size-3.5 text-muted-foreground" />
             {a.name}
             <span className="text-muted-foreground">
-              {a.pdf ? `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}` : formatBytes(a.size)}
+              {a.pdf
+                ? `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}`
+                : a.document
+                  ? documentSummary(a.document)
+                  : formatBytes(a.size)}
               {a.pdf?.asText && ' · sent as text'}
             </span>
           </div>

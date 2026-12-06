@@ -1,3 +1,4 @@
+import { DOCUMENT_FORMATS, documentFormat, iWorkTip } from '@shared/documents'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 
@@ -53,11 +54,19 @@ export async function shrinkImage(image: AttachmentInput): Promise<AttachmentInp
 const isPdf = (data: Uint8Array): boolean => new TextDecoder().decode(data.subarray(0, 5)) === '%PDF-'
 
 /**
- * Turns a pasted or dropped file into an attachment, or throws a message to show you. A PDF is
- * read by main first, for the chip to show its pages (shared/pdf.ts).
+ * Turns a pasted or dropped file into an attachment, or throws a message to show you. A PDF or
+ * Office file is read by main first, for the chip to say what's in it (shared/pdf.ts,
+ * shared/documents.ts).
  */
 export async function fileToAttachment(file: File): Promise<AttachmentInput> {
+  const tip = iWorkTip(file.name)
+  if (tip) throw new Error(tip)
   const data = new Uint8Array(await file.arrayBuffer())
+  const format = documentFormat(file.name)
+  if (format) {
+    const document = await api.attachments.describeDocument(file.name, data)
+    return { kind: 'document', name: file.name, mediaType: DOCUMENT_FORMATS[format].mediaType, data, document }
+  }
   if (file.type.startsWith('image/')) {
     if (!IMAGE_TYPES.includes(file.type)) throw new Error(`${file.name}: use PNG, JPEG, GIF or WebP images.`)
     return shrinkImage({ kind: 'image', name: file.name || 'Image', mediaType: file.type, data })
@@ -67,7 +76,9 @@ export async function fileToAttachment(file: File): Promise<AttachmentInput> {
     const pdf = await api.attachments.describePdf(name, data)
     return { kind: 'pdf', name, mediaType: 'application/pdf', data, pdf }
   }
-  if (!looksLikeText(data)) throw new Error(`${file.name}: only images, PDFs and text files can be attached.`)
+  if (!looksLikeText(data)) {
+    throw new Error(`${file.name}: only images, PDFs, Office files and text files can be attached.`)
+  }
   return { kind: 'text', name: file.name || 'Text', mediaType: file.type || 'text/plain', data }
 }
 

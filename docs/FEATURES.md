@@ -147,8 +147,10 @@ language label and a copy button.
   sending only the passages that match each question would keep the context small.
   _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,
   and send only those._
-- **Office files** (Phase 4). Word, Excel, Pages and CSV, turned into text locally. These are most
-  of what people want to ask about at work.
+- **Pictures in Office files** (Phase 4). Word and PowerPoint files go as their text; their
+  pictures could go to models that read images.
+- **More document formats** (Phase 4). Older Office files, OpenDocument, RTF, and Pages, Numbers
+  and Keynote, which today get a tip to export first.
 - **A page from a link** (Phase 4). Paste a URL and attach the page as text. The fetch tool (Phase 9)
   lets the model do this itself, but attaching it yourself works with any model and costs no tool
   round.
@@ -312,9 +314,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   reply gets slower as it grows. Parse finished blocks once and only re-parse the last one, and
   batch deltas to one render per frame. Language detection already waits until the end.
 - **Faster first words** (Ongoing): warm up connections when the window opens.
-- **Read PDFs off the main thread** (Phase 5). Main reads a PDF's text in its own thread: about half a
-  second for 200 pages of text, but longer for big, image-heavy files, and the window waits
-  meanwhile. Move it to a worker if that shows.
+- **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
+  thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or
+  spreadsheets, and the window waits meanwhile. Move it to a worker if that shows.
 
 ## Polish
 

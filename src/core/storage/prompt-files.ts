@@ -1,4 +1,6 @@
 import type { AttachmentInput, SavedPrompt } from '@shared/types'
+import { documentFormat } from '@shared/documents'
+import { readDocument } from '../ai/context/office'
 import { readPdf } from '../ai/context/pdf'
 import type { ChatStore } from './chat-store'
 
@@ -9,7 +11,9 @@ export function promptFiles(store: ChatStore, prompt: SavedPrompt): Promise<Atta
       const found = await store.getAttachmentData(a.id)
       if (!found) throw new Error(`${a.name} is no longer saved.`)
       const file = { kind: a.kind, name: a.name, mediaType: found.mediaType, data: found.data }
-      return a.kind === 'pdf' ? { ...file, pdf: (await readPdf(a.name, found.data)).info } : file
+      if (a.kind === 'pdf') return { ...file, pdf: (await readPdf(a.name, found.data)).info }
+      const format = a.kind === 'document' ? documentFormat(a.name) : null
+      return format ? { ...file, document: readDocument(a.name, format, found.data).info } : file
     }),
   )
 }

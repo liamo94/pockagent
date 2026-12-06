@@ -297,7 +297,7 @@ something, and paste the answer back where you were.
 
 ## Chatting
 
-- **Plain chat only for now.** Attachments are images, PDFs and text files. More capabilities come later.
+- **Plain chat only for now.** Attachments are images, PDFs, Office files and text files. More capabilities come later.
 - **PDFs go as the file to models that read them, and as their text to the rest,** the way
   Claude.ai does it (`shared/pdf.ts`, `core/ai/context/pdf.ts`). See
   [concepts/context.md](concepts/context.md#pdfs).
@@ -320,6 +320,26 @@ something, and paste the answer back where you were.
     grows by a third on the way. A locked or broken PDF is refused with a toast.
   - Claude Code gets a PDF as Anthropic's `document` block.
   - Search inside big PDFs, as ChatGPT does past about 110K tokens, waits for Phase 9.
+- **Word, Excel and PowerPoint files go as their text,** read on your Mac when you attach them
+  (`core/ai/context/office.ts`). No model reads them directly. Each is a zip of XML files, read
+  with `fflate` and `saxes`, the way T3 Code does it.
+  - **Word** (`.docx`) becomes Markdown-ish text: headings as `#`, list items as `-`, tables as
+    Markdown tables. Pictures, text boxes, headers, footers and footnotes are left out.
+  - **Excel** (`.xlsx`) becomes CSV, a sheet at a time under `## Sheet: name`: the fewest tokens,
+    and models read CSV well. Formulas go as their calculated values, and dates as dates
+    (`2024-03-01`), not Excel's day numbers.
+  - **PowerPoint** (`.pptx`) becomes each slide's text under `## Slide 1` and so on, then its
+    speaker notes.
+  - **The original is kept,** with its text (`attachments.document`, `extracted_text`), so
+    Open an attachment (4.15) can open the real file. The chip says what's in it: "Word · 1,200
+    words", "Excel · 3 sheets", "PowerPoint · 12 slides".
+  - **Limits:** 20 MB to attach, 64 MB unpacked (a zip can claim to be small and unpack to
+    gigabytes), and a million characters of text, about 250K tokens; past that the text says the
+    rest is left out. A file with a password isn't a zip, so it's refused with a toast saying to
+    remove the password.
+  - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
+    PowerPoint or PDF. Their format has no reliable open reader.
+  - CSV and TSV already went as text files.
 - **Picking several files at once attaches them all.** The file input was cleared while its files
   were still being read, so only the first used to arrive.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record

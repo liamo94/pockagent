@@ -38,7 +38,8 @@ function EmptyChat() {
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       <p className="text-xs">
-        Paste or drop images, PDFs and text files.{paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
+        Paste or drop images, PDFs, Office and text files.
+        {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
       </p>
     </div>
   )
