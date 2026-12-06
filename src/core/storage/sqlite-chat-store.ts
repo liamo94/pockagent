@@ -509,6 +509,18 @@ export class SqliteChatStore implements ChatStore {
     return [...results.values()]
   }
 
+  async listSentTexts(limit: number): Promise<string[]> {
+    // `content` is the message's text; one sent with only attachments has none.
+    const rows = this.db
+      .prepare(
+        `SELECT m.content FROM messages m JOIN chats ON chats.id = m.chat_id
+         WHERE m.role = 'user' AND m.content != '' AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
+         GROUP BY m.content ORDER BY MAX(m.rowid) DESC LIMIT ?`,
+      )
+      .all(limit) as { content: string }[]
+    return rows.map((row) => row.content)
+  }
+
   async recoverInterrupted(): Promise<void> {
     this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
   }

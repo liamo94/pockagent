@@ -2,8 +2,12 @@ import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 import { checkAttachments } from '../attachments'
 
-export const messagesApi = ({ chats }: AppContext): ApiGroups['messages'] => ({
+/** How far back ↑ in the composer goes. */
+const HISTORY_SIZE = 100
+
+export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages'] => ({
   list: (chatId) => chats.listMessages(chatId),
+  history: () => store.listSentTexts(HISTORY_SIZE),
   send: async (chatId, text, attachments) => {
     checkAttachments(attachments)
     await chats.send(chatId, text, attachments)
