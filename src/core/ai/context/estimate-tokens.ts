@@ -1,3 +1,4 @@
+import type { LanguageModelV4Prompt } from '@ai-sdk/provider'
 import type { ModelMessage } from 'ai'
 import { CHARS_PER_TOKEN, estimateTextTokens, IMAGE_TOKENS, MESSAGE_TOKENS } from '@shared/token-estimate'
 import type { TokenBreakdown } from '@shared/types'
@@ -12,6 +13,20 @@ export { CHARS_PER_TOKEN, estimateTextTokens, IMAGE_TOKENS } from '@shared/token
 
 export function estimateTokens(context: ModelContext): number {
   return Object.values(estimateBreakdown(context)).reduce((a, b) => a + b, 0)
+}
+
+/**
+ * The same estimate of a request as the AI SDK hands it to the provider, which is what the request
+ * recorder sees: the prompt, and the tool definitions, which the provider counts too. The inspector
+ * shows it beside the provider's count, to see how far off the estimate runs.
+ */
+export function estimateRequest(prompt: LanguageModelV4Prompt, tools?: unknown[]): number {
+  const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : []))
+  // The provider's messages have the same parts as the AI SDK's (text, files, tool calls and
+  // results), which is all the estimate reads.
+  const messages = prompt.filter((m) => m.role !== 'system') as unknown as ModelMessage[]
+  const definitions = tools?.length ? estimateTextTokens(JSON.stringify(tools)) : 0
+  return estimateTokens({ instructions: system.join('\n\n') || undefined, messages }) + definitions
 }
 
 /**
@@ -55,7 +70,8 @@ function partTokens(part: Part): number {
     case 'image':
       return IMAGE_TOKENS
     case 'file':
-      return part.mediaType.startsWith('image/') ? IMAGE_TOKENS : fileTokens(part.data)
+      // A provider's prompt can say just "image" for the type.
+      return part.mediaType.startsWith('image') ? IMAGE_TOKENS : fileTokens(part.data)
     case 'tool-call':
       return estimateTextTokens(part.toolName + JSON.stringify(part.input ?? null))
     case 'tool-result':
@@ -70,5 +86,10 @@ function partTokens(part: Part): number {
 function fileTokens(data: unknown): number {
   if (typeof data === 'string') return estimateTextTokens(data)
   if (data instanceof Uint8Array) return Math.ceil(data.byteLength / CHARS_PER_TOKEN)
+  // A provider's prompt wraps the contents: `{ type: 'data', data }` or `{ type: 'text', text }`.
+  if (data && typeof data === 'object' && 'type' in data) {
+    if (data.type === 'data' && 'data' in data) return fileTokens(data.data)
+    if (data.type === 'text' && 'text' in data) return fileTokens(data.text)
+  }
   return 0 // a URL or a file the provider already has: we can't see inside
 }

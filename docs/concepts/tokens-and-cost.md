@@ -59,6 +59,13 @@ chat is about 80% full", which is all it's for. The four characters and the imag
 Send) adds an estimate of what you're typing to the chat's size as you type. Nothing is sent to
 count a draft.
 
+To see how close it is, the request recorder estimates every request too (`estimateRequest`, from
+the prompt and tool definitions as the provider gets them), and the inspector shows it as **Our
+estimate** beside the provider's **Tokens in**: "9,600 · 4% low". Prose comes out close. Code, JSON
+and other languages come out low, because a tokenizer is a vocabulary of pieces learned mostly
+from English text, and they split into more, shorter pieces. Claude Code's requests come out far
+higher than the guess, because what it counts includes its own prompt.
+
 `estimateBreakdown` makes the same estimate split by kind: the system prompt, your messages,
 replies, tool calls and their results, and attachments (images, and text files inlined as
 `<file name="…">` blocks). `estimateTokens` is its sum. ⌘K → Chat info… shows it for the open

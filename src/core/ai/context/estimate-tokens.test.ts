@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estimateBreakdown, estimateTokens, IMAGE_TOKENS } from './estimate-tokens'
+import { estimateBreakdown, estimateRequest, estimateTokens, IMAGE_TOKENS } from './estimate-tokens'
 
 describe('estimateTokens', () => {
   it('counts about four characters a token, plus a little per message', () => {
@@ -93,5 +93,27 @@ describe('estimateBreakdown', () => {
       attachments: IMAGE_TOKENS + 8,
     })
     expect(estimateTokens(context)).toBe(Object.values(breakdown).reduce((a, b) => a + b, 0))
+  })
+})
+
+describe('estimateRequest', () => {
+  it('estimates a request as the provider gets it, tool definitions included', () => {
+    const tools = [{ type: 'function', name: 'look', inputSchema: {} }]
+    const prompt = [
+      { role: 'system' as const, content: 'Be brief.' }, // 3, plus 4 of wrapping
+      {
+        role: 'user' as const,
+        content: [
+          { type: 'text' as const, text: 'What is this?' }, // 4
+          { type: 'file' as const, data: { type: 'data' as const, data: new Uint8Array(10) }, mediaType: 'image' },
+          // 80 characters of text, sent as a file: 20.
+          { type: 'file' as const, data: { type: 'text' as const, text: 'a'.repeat(80) }, mediaType: 'text/plain' },
+        ],
+      },
+    ]
+    expect(estimateRequest(prompt)).toBe(7 + 4 + 4 + IMAGE_TOKENS + 20)
+    expect(estimateRequest(prompt, tools)).toBe(
+      7 + 4 + 4 + IMAGE_TOKENS + 20 + Math.ceil(JSON.stringify(tools).length / 4),
+    )
   })
 })

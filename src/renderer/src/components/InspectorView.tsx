@@ -12,7 +12,7 @@ import {
   type SentPart,
 } from '@shared/requests'
 import type { RecordedRequest, RequestSummary } from '@shared/types'
-import { cacheHitLabel, cacheLabel, describeUsage, usageLabel } from '@shared/usage-display'
+import { cacheHitLabel, cacheLabel, describeUsage, estimateLabel, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
@@ -361,6 +361,12 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
       hint: 'Output tokens a second, once words were arriving',
     },
     usage && { label: 'Tokens in', value: count(usage.inputTokens), hint: 'Everything sent, cached or not' },
+    usage?.inputTokens &&
+      request.estimate !== undefined && {
+        label: 'Our estimate',
+        value: estimateLabel(request.estimate, usage.inputTokens),
+        hint: 'What pockagent guessed for the same request, at about four characters a token. It runs low on code and other languages. Claude Code counts its own prompt too, so its requests come out higher than the guess.',
+      },
     usage && {
       label: 'Prompt cache',
       value: cacheLabel(usage),

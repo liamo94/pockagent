@@ -4,6 +4,7 @@ import {
   cacheLabel,
   describeTotal,
   describeUsage,
+  estimateLabel,
   formatCost,
   totalLabel,
   totalUsage,
@@ -118,5 +119,11 @@ describe('usage display', () => {
     // A reply stopped before a word has nothing to price.
     expect(totalUsage([{ inputTokens: 0, outputTokens: 0 }]).unpriced).toBe(0)
     expect(totalLabel(totalUsage([]))).toBeNull()
+  })
+
+  it('says how far off the estimate was', () => {
+    expect(estimateLabel(9_600, 10_000)).toBe('9,600 · 4% low')
+    expect(estimateLabel(12_000, 10_000)).toBe('12,000 · 20% high')
+    expect(estimateLabel(10_020, 10_000)).toBe('10,020 · right')
   })
 })

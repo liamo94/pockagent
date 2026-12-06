@@ -8,6 +8,7 @@ import type {
 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, RequestSummary, TokenUsage } from '@shared/types'
+import { estimateRequest } from './context/estimate-tokens'
 import { NO_USAGE, sumUsage, withPrice } from './usage'
 
 /**
@@ -57,11 +58,12 @@ export class RequestRecorder {
    * small enough to send to the inspector every time something changes.
    */
   summaries(): RequestSummary[] {
-    return this.requests.map(({ id, label, model, startedAt, duration, usage, error }) => ({
+    return this.requests.map(({ id, label, model, startedAt, estimate, duration, usage, error }) => ({
       id,
       label,
       model,
       startedAt,
+      ...(estimate !== undefined ? { estimate } : {}),
       ...(duration !== undefined ? { duration } : {}),
       ...(usage ? { usage } : {}),
       ...(error ? { error } : {}),
@@ -131,6 +133,8 @@ export class RequestRecorder {
       model: info.ref,
       startedAt: Date.now(),
       call: withoutFiles(call),
+      // Before the files are left out, which the estimate counts.
+      estimate: estimateRequest(params.prompt, params.tools),
       events: [],
     }
     this.requests.push(request)
