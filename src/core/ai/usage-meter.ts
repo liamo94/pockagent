@@ -1,8 +1,8 @@
-import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import type { ModelPrice, ModelRef, RequestLabel, UsageEntry } from '@shared/types'
-import { estimateRequest, estimateTextTokens } from './context/estimate-tokens'
-import { fromProviderUsage, withPrice } from './usage'
+import { estimateRequest } from './context/estimate-tokens'
+import { estimateUsage, fromProviderUsage, withPrice } from './usage'
 
 /**
  * The usage meter: every model call's tokens and cost, logged for good, so spending can be added
@@ -36,6 +36,11 @@ export function meterUsage(
         const result = await doStream()
         let written = ''
         let logged = false
+        // Stopped or broken off before the provider counted it, but after words arrived, so it was
+        // charged: log a guess, as the reply's own usage does.
+        const guess = (): void => {
+          if (!logged && written) log(entry(estimateUsage(estimateRequest(params.prompt, params.tools), written)))
+        }
         const meter = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
           transform: (part, controller) => {
             if (part.type === 'text-delta' || part.type === 'reasoning-delta') written += part.delta
@@ -45,14 +50,8 @@ export function meterUsage(
             }
             controller.enqueue(part)
           },
-          // Stopped or broken off before the provider counted it, but after words arrived, so it
-          // was charged: log a guess, as the reply's own usage does (estimateUsage in usage.ts).
-          cancel: () => {
-            if (!logged && written) log(entry(guess(params, written)))
-          },
-          flush: () => {
-            if (!logged && written) log(entry(guess(params, written)))
-          },
+          cancel: guess,
+          flush: guess,
         })
         return { ...result, stream: result.stream.pipeThrough(meter) }
       },
@@ -63,12 +62,4 @@ export function meterUsage(
       },
     },
   })
-}
-
-function guess(params: LanguageModelV4CallOptions, written: string): UsageEntry['usage'] {
-  return {
-    inputTokens: estimateRequest(params.prompt, params.tools),
-    outputTokens: estimateTextTokens(written),
-    estimated: true,
-  }
 }

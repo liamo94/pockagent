@@ -18,7 +18,7 @@ import type {
   RequestLabel,
 } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
-import { chatSize, type ChatSize } from '../ai/context/chat-size'
+import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
 import { Summariser } from '../ai/context/summariser'
@@ -189,6 +189,7 @@ export class ChatService {
       breakdown: estimateBreakdown(next.context),
       size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
+      noTools: this.runner.noTools,
       biggest: await this.biggestMessages(next.messages),
     }
   }
@@ -203,7 +204,7 @@ export class ChatService {
     const sizes = await Promise.all(
       sent.map(async (m) => ({
         messageId: m.id,
-        tokens: estimateTokens({ instructions: undefined, messages: (await this.contextOf([m])).messages }),
+        tokens: estimateTokens({ instructions: undefined, messages: (await this.runner.contextOf([m])).messages }),
       })),
     )
     return sizes
@@ -228,7 +229,7 @@ export class ChatService {
     // Compact saves its summary above your latest message, so one written after the request can
     // sit before the reply. The request didn't have it.
     const before = messages.slice(0, at).filter((m) => m.role !== 'summary' || m.createdAt <= of.startedAt)
-    const context = await this.contextOf(before)
+    const context = await this.runner.contextOf(before)
     const run = randomUUID()
     const label: RequestLabel = { kind: 'replay', chatId, messageId, replays: of.id, run }
     const controller = new AbortController()
@@ -268,27 +269,11 @@ export class ChatService {
     if (!chat) return null
     const model = (await providers.models()).find((m) => sameModel(m, chat.model))
     const messages = await store.listMessages(chatId)
-    return { chat, messages, context: await this.contextOf(messages), limits: model?.limits }
+    return { chat, messages, context: await this.runner.contextOf(messages), limits: model?.limits }
   }
 
   private sizeOf({ chat, messages, context }: NextRequest): Promise<ChatSize> {
-    return chatSize({
-      messages,
-      context,
-      contextOf: (some) => this.contextOf(some),
-      model: chat.model,
-      countsChat: this.deps.providers.counting(chat.model.providerId).chatSize,
-    })
-  }
-
-  private contextOf(messages: Message[]): Promise<ModelContext> {
-    const { store, settings } = this.deps
-    return buildContext({
-      messages,
-      systemPrompt: settings.settings.systemPrompt,
-      loadAttachment: (id) => store.getAttachmentData(id),
-      noTools: this.tools.list().length === 0,
-    })
+    return this.runner.sizeOf(messages, chat.model, context)
   }
 
   /** A short summary of the chat so far, written by a small model. */

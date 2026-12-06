@@ -512,6 +512,8 @@ describe('ChatService', () => {
       breakdown: { instructions: NO_TOOLS + 3 + 4, user: 4 + 10, assistant: 4 + 1, tools: 0, attachments: 107 },
       size: { tokens: NO_TOOLS + 7 + 14 + 5 + 107, counted: false, limit: 800 + NO_TOOLS },
       canCount: false,
+      // No tools are registered, so the system prompt starts with the note that says so.
+      noTools: true,
       // Your message with its file, then the reply.
       biggest: [
         { messageId: mine!.id, tokens: 14 + 107 },

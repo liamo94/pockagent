@@ -71,6 +71,8 @@ export interface ChatInfo {
   size: { tokens: number; counted: boolean; limit: number | null }
   /** The provider can count the next request exactly (`chats.countTokens`). */
   canCount: boolean
+  /** The system prompt starts with the note that the chat has no tools (core/ai/prompts/no-tools.md). */
+  noTools: boolean
   /** The few messages that take the most of the next request, by estimate, biggest first. */
   biggest: { messageId: string; tokens: number }[]
 }

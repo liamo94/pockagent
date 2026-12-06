@@ -70,8 +70,7 @@ describe('usage', () => {
   })
 
   it('estimates what a reply that broke off read and wrote', () => {
-    const sent = { instructions: 'Be brief.', messages: [{ role: 'user' as const, content: 'hello there' }] }
-    // 9 and 11 characters, plus a few tokens of wrapping each; 8 characters written.
-    expect(estimateUsage(sent, 'Hi there')).toEqual({ inputTokens: 14, outputTokens: 2, estimated: true })
+    // 8 characters written.
+    expect(estimateUsage(14, 'Hi there')).toEqual({ inputTokens: 14, outputTokens: 2, estimated: true })
   })
 })
