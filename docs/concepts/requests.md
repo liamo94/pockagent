@@ -25,14 +25,14 @@ carries the usage the provider counted (see [tokens and cost](tokens-and-cost.md
 
 With Record requests on (Settings → Developer; on by default in dev builds), pockagent keeps the
 last 50 requests in memory: layers 2 and 3, every stream part with how many milliseconds after the
-start it arrived, the usage, and any error. Each says what it was for (a reply, a Continue, a title
-or a summary) and which chat and reply it belongs to. Images and files are left out, named by their
-size. Turning it off, or quitting, forgets them.
+start it arrived, the usage, and any error. Each says what it was for (a reply, a Continue, a title,
+a summary or a replay) and which chat and reply it belongs to. Images and files are left out, named
+by their size. Turning it off, or quitting, forgets them.
 
 ## Inspecting them
 
 ⌘K → Open inspector, or the Inspect button on a reply, shows them (`InspectorView.tsx`, laid out by
-`shared/requests.ts`). Four things are worth looking at:
+`shared/requests.ts`). It has five tabs:
 
 - **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
   reply.
@@ -51,6 +51,8 @@ size. Turning it off, or quitting, forgets them.
 - **Stream.** The reply as parts with their times. The wait before the first words is the model
   reading the request: **time to first token**, which grows with the request's size. After that,
   parts arrive at the model's writing speed, shown as tokens a second.
+- **Compare.** Only on a replay: its reply beside the original's (see
+  [replaying one](#replaying-one)).
 
 The inspector stays on the request you chose while others arrive, so the title written after a
 reply doesn't take its place. Its list only has each request's label, timings and usage
@@ -71,7 +73,8 @@ ends a replay that's still running. It's saved nowhere else: the chat doesn't ch
 
 The record can't simply be sent again. It leaves attachments out, named by their size, so it isn't
 the whole request any more. So `ChatService.replay` rebuilds it the way the reply's was built: the
-messages before the reply, through `buildContext`, attachments and all. The system prompt is the
+messages before the reply, through `buildContext`, attachments and all. A summary saved after the
+request is left out, though Compact may have put it above the reply. The system prompt is the
 one you leave in the form, which starts as the one the reply sent. A continued reply's request
 can't be rebuilt, because it was sent the reply's first part, which has since grown, so it has no
 Replay.
@@ -90,6 +93,10 @@ It's done with **middleware**: a wrapper around a model that sees each call on i
 each part of the reply on its way out. `RequestRecorder.wrap` (`core/ai/recorder.ts`) wraps the
 model `ProviderRegistry.languageModel` hands out, with the AI SDK's `wrapLanguageModel`. The code
 making the call doesn't know it's there. While recording is off, the model isn't wrapped at all.
+
+The usage meter is middleware too, inside the recorder: it logs every call's tokens and cost for
+the usage dashboard, always, whether recording is on or not (see
+[tokens and cost](tokens-and-cost.md#the-usage-log)).
 
 [Prompt caching](prompt-caching.md) is middleware too. It adds Anthropic's cache breakpoints, and
 wraps the recorded model rather than sitting inside it, so the recorder sees the breakpoints in

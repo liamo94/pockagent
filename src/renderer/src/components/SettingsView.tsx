@@ -4,7 +4,9 @@ import { toast } from 'sonner'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
-import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings } from '@shared/types'
+import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings, UsageEntry } from '@shared/types'
+import { formatCost } from '@shared/usage-display'
+import { rangeStart, usageReport } from '@shared/usage-report'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,7 +20,8 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
-import { formatShortcut, modelName, sameModel } from '@/lib/format'
+import { runCommand } from '@/lib/commands'
+import { formatShortcut, formatTokens, modelName, sameModel } from '@/lib/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
@@ -44,6 +47,31 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </div>
       <div className="shrink-0">{children}</div>
     </div>
+  )
+}
+
+/** This month's spend, from the usage log, with the way to the dashboard. */
+function MonthUsage() {
+  const [entries, setEntries] = useState<UsageEntry[] | null>(null)
+  useEffect(() => {
+    void api.usage.list(rangeStart('month')).then(setEntries)
+  }, [])
+  const report = entries && usageReport(entries, 'month')
+  const total = report?.total
+  const tokens = total ? formatTokens(total.inputTokens + total.outputTokens) : '…'
+  return (
+    <Row
+      label={`This month: ${total ? `${total.cost !== null ? formatCost(total.cost) : 'nothing spent'} · ${tokens} tokens` : '…'}`}
+      hint={
+        total?.apiCost
+          ? `Your plan covered about ${formatCost(total.apiCost)} more at API prices. Every model call counts, titles too.`
+          : 'Every model call counts, titles too.'
+      }
+    >
+      <Button size="sm" variant="outline" onClick={() => runCommand('open-usage')}>
+        Open usage
+      </Button>
+    </Row>
   )
 }
 
@@ -192,6 +220,10 @@ export function SettingsView() {
             value={settings.systemPrompt}
             onSave={(systemPrompt) => update({ systemPrompt })}
           />
+        </Section>
+
+        <Section title="Usage">
+          <MonthUsage />
         </Section>
 
         <Section title="Shortcuts anywhere">

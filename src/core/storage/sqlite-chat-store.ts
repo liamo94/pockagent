@@ -10,6 +10,7 @@ import type {
   ModelRef,
   SearchResult,
   TokenUsage,
+  UsageEntry,
 } from '@shared/types'
 import { KEEP_DELETED_FOR, type ChatPatch, type ChatStore, type MessagePatch, type NewMessage } from './chat-store'
 
@@ -87,6 +88,24 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN archived_at INTEGER;`,
   // What a failed reply's error box offers to do about it, as JSON, e.g. {"type":"open-settings"}.
   `ALTER TABLE messages ADD COLUMN error_action TEXT;`,
+  // Every model call's usage, for the usage dashboard (core/ai/usage-meter.ts). Kept when its chat
+  // is deleted, since what was spent stays spent. `usage` is TokenUsage as JSON, price included.
+  `
+  CREATE TABLE usage_log (
+    id INTEGER PRIMARY KEY,
+    at INTEGER NOT NULL,
+    chat_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    usage TEXT NOT NULL
+  );
+  CREATE INDEX usage_log_by_time ON usage_log(at);
+  -- What was spent before the log: the usage replies and summaries saved, deleted ones too.
+  INSERT INTO usage_log (at, chat_id, kind, provider_id, model_id, usage)
+    SELECT created_at, chat_id, CASE role WHEN 'summary' THEN 'summary' ELSE 'reply' END, provider_id, model_id, usage
+    FROM messages WHERE usage IS NOT NULL AND provider_id IS NOT NULL AND model_id IS NOT NULL;
+  `,
 ]
 
 /**
@@ -505,6 +524,41 @@ export class SqliteChatStore implements ChatStore {
       this.db.prepare(`DELETE FROM messages WHERE id IN (${gone})`).run({ before })
       this.db.prepare('DELETE FROM chats WHERE deleted_at < @before').run({ before })
     })()
+  }
+
+  async logUsage(entry: UsageEntry): Promise<void> {
+    this.db
+      .prepare(
+        'INSERT INTO usage_log (at, chat_id, kind, provider_id, model_id, usage) VALUES (@at, @chatId, @kind, @providerId, @modelId, @usage)',
+      )
+      .run({
+        at: entry.at,
+        chatId: entry.chatId,
+        kind: entry.kind,
+        providerId: entry.model.providerId,
+        modelId: entry.model.modelId,
+        usage: JSON.stringify(entry.usage),
+      })
+  }
+
+  async listUsage(since: number): Promise<UsageEntry[]> {
+    const rows = this.db
+      .prepare('SELECT at, chat_id, kind, provider_id, model_id, usage FROM usage_log WHERE at >= ? ORDER BY at')
+      .all(since) as {
+      at: number
+      chat_id: string
+      kind: string
+      provider_id: string
+      model_id: string
+      usage: string
+    }[]
+    return rows.map((row) => ({
+      at: row.at,
+      chatId: row.chat_id,
+      kind: row.kind as UsageEntry['kind'],
+      model: { providerId: row.provider_id as ModelRef['providerId'], modelId: row.model_id },
+      usage: JSON.parse(row.usage) as TokenUsage,
+    }))
   }
 
   close(): void {

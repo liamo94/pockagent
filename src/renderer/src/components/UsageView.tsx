@@ -1,0 +1,230 @@
+import { useEffect, useState } from 'react'
+import { formatTokens } from '@shared/format'
+import type { UsageEntry } from '@shared/types'
+import { formatCost, type UsageTotal } from '@shared/usage-display'
+import { rangeStart, USAGE_RANGES, usageReport, type UsageBucket, type UsageRange } from '@shared/usage-report'
+import { api } from '@/lib/api'
+import { modelName } from '@/lib/format'
+import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import { BackToChat } from './InspectorView'
+
+/**
+ * The usage dashboard: every model call's tokens and cost (the usage log, core/ai/usage-meter.ts),
+ * added up by day, model and what it was for. See docs/concepts/tokens-and-cost.md.
+ */
+
+const count = (n: number): string => n.toLocaleString('en-US')
+
+/** What each kind of call is, as a heading for its row. */
+const KINDS: Record<UsageEntry['kind'], string> = {
+  reply: 'Replies',
+  continue: 'Continued replies',
+  title: 'Titles',
+  summary: 'Summaries',
+  replay: 'Replays',
+}
+
+/** What a group cost: money when it was priced, else tokens, with a plan's API-price note. */
+function spent(total: UsageTotal): string {
+  if (total.cost !== null) return `${total.estimated ? '~' : ''}${formatCost(total.cost)}`
+  return `${formatTokens(total.inputTokens + total.outputTokens)} tokens`
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div title={hint}>
+      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="text-lg tabular-nums">{value}</div>
+    </div>
+  )
+}
+
+/**
+ * One bar per day (or month). Bars are a single series, so one color and no legend; each says
+ * what it is on hover.
+ */
+function Bars({ buckets, measure, monthly }: { buckets: UsageBucket[]; measure: 'cost' | 'tokens'; monthly: boolean }) {
+  const value = (b: UsageBucket): number => (measure === 'cost' ? b.cost : b.tokens)
+  const max = Math.max(...buckets.map(value), 0)
+  const date = (time: number): string =>
+    new Date(time).toLocaleDateString(undefined, monthly ? { month: 'short' } : { month: 'short', day: 'numeric' })
+  const amount = (n: number): string => (measure === 'cost' ? formatCost(n) : `${formatTokens(n)} tokens`)
+  return (
+    <figure className="flex flex-col gap-1">
+      <figcaption className="flex justify-between text-[11px] text-muted-foreground">
+        <span>
+          {measure === 'cost' ? 'Spent' : 'Tokens'} each {monthly ? 'month' : 'day'}
+        </span>
+        {max > 0 && <span className="tabular-nums">Most: {amount(max)}</span>}
+      </figcaption>
+      <div className="flex h-32 items-end gap-0.5 border-b border-border">
+        {buckets.map((b) => (
+          // The hover target is the whole column, so a short bar is still easy to point at.
+          <div
+            key={b.start}
+            className="group flex h-full min-w-0 flex-1 items-end"
+            title={`${date(b.start)}: ${amount(value(b))} · ${b.calls === 1 ? '1 call' : `${count(b.calls)} calls`}`}
+          >
+            <div
+              className="w-full rounded-t bg-teal group-hover:opacity-80"
+              style={{ height: max > 0 && value(b) > 0 ? `max(2px, ${(value(b) / max) * 100}%)` : 0 }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
+        <span>{buckets[0] && date(buckets[0].start)}</span>
+        <span>{buckets.at(-1) && date(buckets.at(-1)!.start)}</span>
+      </div>
+    </figure>
+  )
+}
+
+function Table({
+  heading,
+  rows,
+}: {
+  heading: string
+  rows: { key: string; name: string; calls: number; total: UsageTotal }[]
+}) {
+  if (rows.length === 0) return null
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-left text-[11px] text-muted-foreground">
+        <tr>
+          <th className="pb-1 font-normal">{heading}</th>
+          <th className="pb-1 text-right font-normal">Calls</th>
+          <th className="pb-1 text-right font-normal">Tokens in</th>
+          <th className="pb-1 text-right font-normal">Tokens out</th>
+          <th className="pb-1 text-right font-normal">Spent</th>
+        </tr>
+      </thead>
+      <tbody className="tabular-nums">
+        {rows.map((row) => (
+          <tr key={row.key} className="border-t border-border/60">
+            <td className="py-1 pr-3">{row.name}</td>
+            <td className="py-1 text-right">{count(row.calls)}</td>
+            <td className="py-1 text-right">{formatTokens(row.total.inputTokens)}</td>
+            <td className="py-1 text-right">{formatTokens(row.total.outputTokens)}</td>
+            <td
+              className="py-1 text-right"
+              title={
+                row.total.apiCost ? `On your plan. About ${formatCost(row.total.apiCost)} at API prices.` : undefined
+              }
+            >
+              {spent(row.total)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+export function UsageView() {
+  const [range, setRange] = useState<UsageRange>('month')
+  // Kept with the range they were loaded for, so a slow load for the last range can't stand in.
+  const [loaded, setLoaded] = useState<{ range: UsageRange; entries: UsageEntry[] } | null>(null)
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+
+  useEffect(() => {
+    let current = true
+    const load = (): void => {
+      void api.usage.list(rangeStart(range)).then((entries) => current && setLoaded({ range, entries }))
+    }
+    load()
+    // Every call while it's open adds to it, so it keeps up.
+    const stop = api.onEvent((event) => {
+      if (event.type === 'usage-changed') load()
+    })
+    return () => {
+      current = false
+      stop()
+    }
+  }, [range])
+
+  const report = loaded?.range === range ? usageReport(loaded.entries, range) : null
+  return (
+    <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-2">
+      <BackToChat />
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 pb-6">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex gap-1 rounded-lg border p-0.5 text-xs">
+            {(Object.keys(USAGE_RANGES) as UsageRange[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={cn(
+                  'rounded-md px-2 py-1',
+                  r === range ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground',
+                )}
+                onClick={() => setRange(r)}
+              >
+                {USAGE_RANGES[r]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {report &&
+          (report.calls === 0 ? (
+            <p className="text-muted-foreground">Nothing used in this time.</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-x-8 gap-y-2">
+                <Stat
+                  label="Spent"
+                  value={report.total.cost !== null ? spent(report.total) : 'Nothing'}
+                  hint={
+                    report.total.cost === null
+                      ? 'Every call was on your plan, or on a model with no known price.'
+                      : report.total.estimated
+                        ? 'Partly estimated: some calls stopped before the provider counted them.'
+                        : undefined
+                  }
+                />
+                {report.total.apiCost > 0 && (
+                  <Stat
+                    label="On your plan"
+                    value={`~${formatCost(report.total.apiCost)}`}
+                    hint="What your plan's calls would have cost at API prices. Your plan covers them."
+                  />
+                )}
+                <Stat label="Tokens in" value={formatTokens(report.total.inputTokens)} />
+                <Stat label="Tokens out" value={formatTokens(report.total.outputTokens)} />
+                <Stat
+                  label="Calls"
+                  value={count(report.calls)}
+                  hint="Every model call: replies, each step of the agent loop, titles, summaries and replays"
+                />
+              </div>
+              <Bars buckets={report.buckets} measure={report.measure} monthly={range === '12-months'} />
+              <Table
+                heading="Model"
+                rows={report.byModel.map((m) => ({
+                  key: `${m.model.providerId}/${m.model.modelId}`,
+                  name: modelName(models, m.model),
+                  calls: m.calls,
+                  total: m.total,
+                }))}
+              />
+              <Table
+                heading="For"
+                rows={report.byKind.map((k) => ({
+                  key: k.kind,
+                  name: KINDS[k.kind],
+                  calls: k.calls,
+                  total: k.total,
+                }))}
+              />
+              <p className="text-xs text-muted-foreground">
+                Every model call, including titles, summaries, replays and replies you regenerated or edited away, at
+                the price when it was made. Usage from before this log started is from the replies and summaries saved
+                in your chats. Tokens in add up fast: every reply sends the whole chat again.
+              </p>
+            </>
+          ))}
+      </div>
+    </div>
+  )
+}

@@ -23,6 +23,7 @@ const info: ChatInfo = {
   size: { tokens: 10_000, counted: false, limit: 200_000 },
   canCount: true,
   biggest: [],
+  noTools: false,
 }
 
 /** Each group's rows as `label: value (hint)`. */
@@ -75,11 +76,12 @@ describe('chatInfoGroups', () => {
       size: { tokens: 10_700, counted: false, limit: null },
       canCount: false,
       biggest: [],
+      noTools: true,
     }
     const groups = read(chatInfoGroups({ chat, messages, modelName: 'Claude Test', info: compacted, now }))
     expect(groups.Chat).toContain('Messages: 1 yours · 0 replies · 1 summary')
     expect(groups['Next request']).toEqual([
-      'System prompt: 500 · 5% (Your custom instructions and the summary)',
+      'System prompt: 500 · 5% (Your custom instructions, the note that the chat has no tools, the summary)',
       'Your messages: 3K · 28%',
       'Replies: 6K · 56% (Without their thinking, which isn’t sent again)',
       'Tool calls: 200 · 2% (And their results)',
@@ -105,18 +107,23 @@ describe('chatInfoGroups', () => {
       attachments: [{ id: 'a', kind: 'image', name: 'screenshot.png', mediaType: 'image/png', size: 1 }],
     } as Message
     const long = message('assistant', null, `${'A long answer. '.repeat(10)}\nSecond line`)
+    const heading = message('assistant', null, '## A longer reply\n\nWith more')
     const withBiggest = {
       ...info,
       biggest: [
         { messageId: screenshot.id, tokens: 1604 },
         { messageId: long.id, tokens: 300 },
+        { messageId: heading.id, tokens: 40 },
         { messageId: 'gone', tokens: 100 },
       ],
     }
-    const groups = chatInfoGroups({ chat, messages: [screenshot, long], modelName: 'C', info: withBiggest, now })
+    const messages = [screenshot, long, heading]
+    const groups = chatInfoGroups({ chat, messages, modelName: 'C', info: withBiggest, now })
     expect(read(groups)['Biggest messages']).toEqual([
       'screenshot.png: 2K · 16% (Yours · 1 attachment)',
       'A long answer. A long answer. A long answer. A long answer.…: 300 · 3% (A reply)',
+      // Without its Markdown marker, and a sliver as "<1%".
+      'A longer reply: 40 · <1% (A reply)',
     ])
     expect(groups.find((g) => g.heading === 'Biggest messages')!.rows[0]!.messageId).toBe(screenshot.id)
   })

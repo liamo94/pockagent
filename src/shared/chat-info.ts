@@ -26,11 +26,14 @@ export interface InfoGroup {
 
 const counted = (n: number, one: string, many: string): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
-/** "4K · 35%": tokens, and their share of a total. */
-function share(tokens: number, of: number): string {
-  const percent = of ? Math.round((tokens / of) * 100) : 0
-  return `${formatTokens(tokens)} · ${percent === 0 && tokens > 0 ? '<1' : percent}%`
+/** "35%", or "<1%" for a sliver. */
+function percent(part: number, of: number): string {
+  const rounded = of ? Math.round((part / of) * 100) : 0
+  return `${rounded === 0 && part > 0 ? '<1' : rounded}%`
 }
+
+/** "4K · 35%": tokens, and their share of a total. */
+const share = (tokens: number, of: number): string => `${formatTokens(tokens)} · ${percent(tokens, of)}`
 
 export function chatInfoGroups(input: {
   chat: Chat
@@ -95,9 +98,13 @@ function biggest({ breakdown, biggest }: ChatInfo, messages: Message[]): InfoRow
   })
 }
 
-/** A message's first line, or its attachments' names when it has no text. */
+/** A message's first line without its Markdown marker, or its attachments' names when it has no text. */
 function preview(message: Message): string {
-  const line = messageText(message).trim().split('\n')[0]!.trim()
+  const line = messageText(message)
+    .trim()
+    .split('\n')[0]!
+    .replace(/^(#+|>|[-*+]|\d+\.)\s+/, '')
+    .trim()
   const text = line || message.attachments.map((a) => a.name).join(', ') || 'No text'
   return text.length > 60 ? `${text.slice(0, 59)}…` : text
 }
@@ -107,7 +114,7 @@ function preview(message: Message): string {
  * one costs. The parts are estimates; the total is the bar's size, which can start from the
  * provider's count (core/ai/context/chat-size.ts).
  */
-function nextRequest({ breakdown, size }: ChatInfo, compacted: boolean, exact: number | null): InfoRow[] {
+function nextRequest({ breakdown, size, noTools }: ChatInfo, compacted: boolean, exact: number | null): InfoRow[] {
   const estimated = Object.values(breakdown).reduce((a, b) => a + b, 0)
   const part = (tokens: number): string => share(tokens, estimated)
   const rows: InfoRow[] = [
@@ -115,7 +122,9 @@ function nextRequest({ breakdown, size }: ChatInfo, compacted: boolean, exact: n
       id: 'instructions',
       label: 'System prompt',
       value: breakdown.instructions ? part(breakdown.instructions) : 'None',
-      hint: compacted ? 'Your custom instructions and the summary' : 'Your custom instructions',
+      hint: ['Your custom instructions', noTools && 'the note that the chat has no tools', compacted && 'the summary']
+        .filter(Boolean)
+        .join(', '),
     },
     { id: 'user', label: 'Your messages', value: part(breakdown.user) },
     {
@@ -138,7 +147,7 @@ function nextRequest({ breakdown, size }: ChatInfo, compacted: boolean, exact: n
     id: 'size',
     label: 'Total',
     value: size.limit
-      ? `${formatTokens(size.tokens)} of ${formatTokens(size.limit)} · ${Math.round((size.tokens / size.limit) * 100)}%`
+      ? `${formatTokens(size.tokens)} of ${formatTokens(size.limit)} · ${percent(size.tokens, size.limit)}`
       : formatTokens(size.tokens),
     hint: [
       'Sent again with every reply',

@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import type { UsageEntry } from './types'
+import { rangeStart, usageReport } from './usage-report'
+
+const sonnet = { providerId: 'anthropic', modelId: 'claude-sonnet' } as const
+const haiku = { providerId: 'anthropic', modelId: 'claude-haiku' } as const
+const opus = { providerId: 'claude-code', modelId: 'opus' } as const
+const price = { input: 3, output: 15 }
+const now = new Date(2026, 11, 6, 15, 0).getTime() // 6 December, 3pm local
+const day = (d: number, hour = 12) => new Date(2026, 11, d, hour).getTime()
+
+const entry = (at: number, patch: Partial<UsageEntry> = {}): UsageEntry => ({
+  at,
+  chatId: 'c',
+  kind: 'reply',
+  model: sonnet,
+  usage: { inputTokens: 1_000_000, outputTokens: 0, price }, // $3
+  ...patch,
+})
+
+describe('usageReport', () => {
+  it('starts each range in local time', () => {
+    expect(rangeStart('month', now)).toBe(new Date(2026, 11, 1).getTime())
+    expect(rangeStart('30-days', now)).toBe(new Date(2026, 10, 7).getTime())
+    expect(rangeStart('12-months', now)).toBe(new Date(2026, 0, 1).getTime())
+  })
+
+  it('adds up the month by day, model and kind, titles included', () => {
+    const entries = [
+      entry(new Date(2026, 10, 30).getTime()), // last month: left out
+      entry(day(1)),
+      entry(day(1, 18), { kind: 'title', model: haiku, usage: { inputTokens: 100_000, outputTokens: 0, price } }),
+      entry(day(5)),
+      entry(day(6, 9), { model: opus, usage: { inputTokens: 500, outputTokens: 100, apiCost: 0.5 } }), // on a plan
+    ]
+    const report = usageReport(entries, 'month', now)
+
+    expect(report.calls).toBe(4)
+    expect(report.total).toMatchObject({ cost: 6.3, apiCost: 0.5, unpriced: 1 })
+    expect(report.measure).toBe('cost')
+    // A bar for each day so far, empty ones too.
+    expect(report.buckets.map((b) => Math.round(b.cost * 10) / 10)).toEqual([3.3, 0, 0, 0, 3, 0])
+    expect(report.buckets[5]).toMatchObject({ tokens: 600, calls: 1 })
+    expect(report.byModel.map((m) => [m.model.modelId, m.calls])).toEqual([
+      ['claude-sonnet', 2],
+      ['claude-haiku', 1],
+      ['opus', 1],
+    ])
+    expect(report.byKind.map((k) => [k.kind, k.calls])).toEqual([
+      ['reply', 3],
+      ['title', 1],
+    ])
+  })
+
+  it('shows tokens when nothing was priced, and months over a year', () => {
+    const plan = { model: opus, usage: { inputTokens: 900, outputTokens: 100 } }
+    const report = usageReport([entry(day(6), plan), entry(new Date(2026, 3, 2).getTime(), plan)], '12-months', now)
+    expect(report.measure).toBe('tokens')
+    expect(report.buckets).toHaveLength(12)
+    expect(report.buckets.map((b) => b.tokens).filter(Boolean)).toEqual([1000, 1000])
+  })
+})

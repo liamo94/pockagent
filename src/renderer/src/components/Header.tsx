@@ -128,6 +128,8 @@ export function Header() {
           <span className="font-medium">Settings</span>
         ) : view === 'inspector' ? (
           <span className="font-medium">Inspector</span>
+        ) : view === 'usage' ? (
+          <span className="font-medium">Usage</span>
         ) : (
           <>
             <Title />

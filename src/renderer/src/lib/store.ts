@@ -24,7 +24,7 @@ import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@sh
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
 
-export type View = 'chat' | 'settings' | 'inspector'
+export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage = 'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info'
@@ -111,6 +111,8 @@ interface Actions {
   setAddingKey(adding: boolean): void
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
   openInspector(messageId?: string): void
+  /** Opens the usage dashboard. Closes ⌘K. */
+  openUsage(): void
   inspectRequest(requestId: string): void
   /** Lets go of the recorded requests once the inspector closes, so none stay in the UI. */
   forgetRequests(): void
@@ -263,11 +265,11 @@ export const useStore = create<StoreState>()((set, get) => {
         void get().openChat(event.chatId)
         break
       case 'window-mode':
-        // The inspector needs the room, so collapsing the window goes back to the chat.
+        // The inspector and usage need the room, so collapsing the window goes back to the chat.
         set((s) => ({
           expanded: event.expanded,
           pinned: event.pinned,
-          ...(!event.expanded && s.view === 'inspector' ? { view: 'chat' as const } : {}),
+          ...(!event.expanded && (s.view === 'inspector' || s.view === 'usage') ? { view: 'chat' as const } : {}),
         }))
         break
       case 'toast':
@@ -383,6 +385,7 @@ export const useStore = create<StoreState>()((set, get) => {
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
     setAddingKey: (addingKey) => set({ addingKey }),
+    openUsage: () => set({ view: 'usage', palette: null }),
     openInspector: (messageId) => {
       set({
         view: 'inspector',

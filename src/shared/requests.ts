@@ -32,7 +32,9 @@ const isObject = (value: unknown): value is Loose => !!value && typeof value ===
 
 function sentPart(part: unknown): SentPart {
   if (!isObject(part)) return { type: 'unknown', detail: { value: part } }
-  const { type, ...rest } = part
+  const { type, ...given } = part
+  // The AI SDK puts `providerOptions: undefined` on every reply's text, which says nothing.
+  const rest = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined))
   if ((type === 'text' || type === 'reasoning') && typeof rest.text === 'string' && Object.keys(rest).length === 1) {
     return { type, text: rest.text }
   }

@@ -123,6 +123,12 @@ async function start(): Promise<void> {
     new ModelCatalogue(join(dataDir, 'models.json'), catalogueIds),
     recorder,
     () => emit({ type: 'providers-changed' }),
+    // Every call's usage, kept for the usage dashboard. A failed write loses one entry, not the reply.
+    (entry) =>
+      void store.logUsage(entry).then(
+        () => emit({ type: 'usage-changed' }),
+        () => {},
+      ),
   )
 
   const tray = new TrayIcon({

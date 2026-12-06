@@ -48,7 +48,8 @@ export async function countTokens(
   }).catch((error: unknown) => {
     if (!caught.url) throw error
   })
-  const { url = '', init } = caught
+  const { url, init } = caught
+  if (!url) throw new Error('The model sent no request to count.')
 
   const body = JSON.parse(String(init?.body)) as Record<string, unknown>
   const counted = Object.fromEntries(counter.fields.filter((f) => f in body).map((f) => [f, body[f]]))

@@ -511,7 +511,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   )
 }
 
-function BackToChat() {
+export function BackToChat() {
   return (
     <button
       type="button"

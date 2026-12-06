@@ -21,6 +21,22 @@ describe('SqliteChatStore', () => {
     store = new SqliteChatStore(':memory:', () => ++clock)
   })
 
+  it('keeps every call’s usage, even after its chat is deleted for good', async () => {
+    const chat = await store.createChat(model)
+    const usage = { inputTokens: 900, outputTokens: 100, price: { input: 3, output: 15 } }
+    await store.logUsage({ at: 10, chatId: chat.id, kind: 'reply', model, usage })
+    await store.logUsage({ at: 20, chatId: chat.id, kind: 'title', model, usage: { inputTokens: 50, outputTokens: 5 } })
+    expect((await store.listUsage(15)).map((e) => e.kind)).toEqual(['title'])
+
+    await store.deleteChat(chat.id)
+    clock += KEEP_DELETED_FOR + 1
+    await store.purgeDeleted()
+    expect(await store.listUsage(0)).toEqual([
+      { at: 10, chatId: chat.id, kind: 'reply', model, usage },
+      { at: 20, chatId: chat.id, kind: 'title', model, usage: { inputTokens: 50, outputTokens: 5 } },
+    ])
+  })
+
   it('creates chats with a pending title and lists newest first', async () => {
     const a = await store.createChat(model)
     const b = await store.createChat(model)
@@ -272,6 +288,26 @@ describe('migrations', () => {
     expect(messages.map((m) => m.parentId)).toEqual([null, 'm1', 'm2'])
     expect(await store.search('hello')).toHaveLength(1)
     store.close()
+  })
+  it('fills the usage log from the usage replies and summaries saved before it', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
+    const before = new SqliteChatStore(path)
+    const db = rawDb(before)
+    // As the app was just before the usage log: every migration but the last.
+    db.exec('DROP TABLE usage_log')
+    db.pragma(`user_version = ${MIGRATIONS.length - 1}`)
+    const chat = await before.createChat(model)
+    const usage = { inputTokens: 900, outputTokens: 100 }
+    await before.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
+    const reply = await before.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('hello'), model })
+    await before.updateMessage(reply.id, { usage })
+    before.close()
+
+    const after = new SqliteChatStore(path)
+    expect(await after.listUsage(0)).toEqual([
+      expect.objectContaining({ chatId: chat.id, kind: 'reply', model, usage }),
+    ])
+    after.close()
   })
 })
 

@@ -1,0 +1,115 @@
+import { sameModel } from './model-ref'
+import { costOf } from './pricing'
+import type { ModelRef, RequestLabel, UsageEntry } from './types'
+import { totalUsage, type UsageTotal } from './usage-display'
+
+/**
+ * The usage dashboard's numbers: the usage log (every model call, core/ai/usage-meter.ts) added up
+ * for a stretch of time, by day or month, by model and by what each call was for. See
+ * docs/concepts/tokens-and-cost.md.
+ */
+
+export type UsageRange = 'month' | '30-days' | '12-months'
+
+export const USAGE_RANGES: Record<UsageRange, string> = {
+  month: 'This month',
+  '30-days': 'Last 30 days',
+  '12-months': 'Last 12 months',
+}
+
+/** One bar: a day, or a month for the 12 months. */
+export interface UsageBucket {
+  start: number
+  /** Cost of the priced calls in it, in USD. */
+  cost: number
+  tokens: number
+  calls: number
+}
+
+export interface UsageReport {
+  total: UsageTotal
+  calls: number
+  buckets: UsageBucket[]
+  /** What the bars show: money when anything was priced, else tokens (all on a plan). */
+  measure: 'cost' | 'tokens'
+  byModel: { model: ModelRef; calls: number; total: UsageTotal }[]
+  byKind: { kind: RequestLabel['kind']; calls: number; total: UsageTotal }[]
+}
+
+const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)
+const startOfMonth = (time: number): number => {
+  const date = new Date(time)
+  return new Date(date.getFullYear(), date.getMonth(), 1).getTime()
+}
+const addDays = (time: number, days: number): number => {
+  const date = new Date(time)
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime()
+}
+const addMonths = (time: number, months: number): number => {
+  const date = new Date(time)
+  return new Date(date.getFullYear(), date.getMonth() + months, 1).getTime()
+}
+
+/** Where the range starts, in local time. */
+export function rangeStart(range: UsageRange, now = Date.now()): number {
+  if (range === 'month') return startOfMonth(now)
+  if (range === '30-days') return addDays(startOfDay(now), -29)
+  return addMonths(startOfMonth(now), -11)
+}
+
+export function usageReport(entries: UsageEntry[], range: UsageRange, now = Date.now()): UsageReport {
+  const from = rangeStart(range, now)
+  const shown = entries.filter((e) => e.at >= from && e.at <= now)
+  const monthly = range === '12-months'
+  const bucketOf = monthly ? startOfMonth : startOfDay
+  const next = monthly ? (t: number) => addMonths(t, 1) : (t: number) => addDays(t, 1)
+
+  // Every day (or month) in the range gets a bar, empty ones too, so gaps show as gaps.
+  const buckets = new Map<number, UsageBucket>()
+  for (let t = from; t <= now; t = next(t)) buckets.set(t, { start: t, cost: 0, tokens: 0, calls: 0 })
+  for (const entry of shown) {
+    const bucket = buckets.get(bucketOf(entry.at))
+    if (!bucket) continue
+    bucket.cost += costOf(entry.usage) ?? 0
+    bucket.tokens += entry.usage.inputTokens + entry.usage.outputTokens
+    bucket.calls++
+  }
+
+  const total = totalUsage(shown.map((e) => e.usage))
+  return {
+    total,
+    calls: shown.length,
+    buckets: [...buckets.values()],
+    measure: total.cost !== null ? 'cost' : 'tokens',
+    byModel: groupBy(shown, (e) => e.model, sameModel).map(([model, group]) => ({
+      model,
+      calls: group.length,
+      total: totalUsage(group.map((e) => e.usage)),
+    })),
+    byKind: groupBy(
+      shown,
+      (e) => e.kind,
+      (a, b) => a === b,
+    ).map(([kind, group]) => ({ kind, calls: group.length, total: totalUsage(group.map((e) => e.usage)) })),
+  }
+}
+
+/** Groups by a key, biggest spend first (then most tokens, for calls on a plan). */
+function groupBy<K>(entries: UsageEntry[], key: (e: UsageEntry) => K, same: (a: K, b: K) => boolean) {
+  const groups: [K, UsageEntry[]][] = []
+  for (const entry of entries) {
+    const k = key(entry)
+    const group = groups.find(([g]) => same(g, k))
+    if (group) group[1].push(entry)
+    else groups.push([k, [entry]])
+  }
+  const weigh = (group: UsageEntry[]) => {
+    const total = totalUsage(group.map((e) => e.usage))
+    return [total.cost ?? 0, total.inputTokens + total.outputTokens] as const
+  }
+  return groups.sort(([, a], [, b]) => {
+    const [costA, tokensA] = weigh(a)
+    const [costB, tokensB] = weigh(b)
+    return costB - costA || tokensB - tokensA
+  })
+}

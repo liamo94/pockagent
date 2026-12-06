@@ -21,8 +21,12 @@ _Idea_ line says what it is.
   use the 1-hour cache, whichever costs less.
   _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
   (`max_tokens: 0`) costs only that read._
-- **A usage dashboard** (Phase 3). Each reply and chat shows its cost; spend by day and model
-  doesn't exist yet.
+- **A spending limit** (Phase 6). Set a daily or monthly amount, and get a warning as you near it
+  and when you pass it. The usage log already counts every call, so this only adds up what's
+  there.
+- **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
+  opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
+  for good still count, under "Deleted chats".
 - **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives
   compaction, and can be updated in place. Today an attachment is part of one old message.
 - **Memory across chats** (Phase 6). Facts you ask it to keep ("I use pnpm", "British spelling") are
@@ -151,7 +155,8 @@ pages, and Backspace goes back.
   The `@` menu should offer chats too.
 - **Link folder** (Phase 8). Point the chat at a folder, so `@` paths, Link code and `!` commands
   start there, and agents work there later.
-- **Usage** (Phase 3). Spend and tokens by day and model.
+- **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
+  call.
 - **Settings** (shipped).
 - **Delete chat and Rename chat** (shipped). The small window has no sidebar, so this is how it
   deletes a chat. Rename is a page that starts from the current name.
@@ -275,6 +280,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   read at full price._
 - **Automatic caching, to compare** (Phase 6). Let Anthropic place the cache breakpoint and move it
   as the chat grows, and compare it with the two pockagent places.
+- **A Mock that bills per token** (Ongoing). Mock acts like a plan, so costs, the prompt cache, the
+  chat's size starting from the provider's count, and Count exactly never show with it. A Mock
+  model with a price, cache reads and writes in its usage, and a counting endpoint would let every
+  Phase 3 screen be checked for free.
+- **Model names in the usage log** (Ongoing). The log saves a model's id, and the dashboard looks up
+  its name among connected providers, so a disconnected provider's models show as ids like
+  "sonnet". Save the name with each entry.
 - **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,
   settings (without keys) and recent errors, for bug reports. The button copies versions,
   providers and settings today; the log and recent errors are still to do.
