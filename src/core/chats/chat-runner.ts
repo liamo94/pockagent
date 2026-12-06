@@ -82,6 +82,17 @@ interface Ended {
 }
 
 /**
+ * A reply's usage and its Continue's, added up. The Continue's call was sent the reply's first
+ * part, which the chat's size would then count again (core/ai/context/chat-size.ts), so the total
+ * keeps no size, and the chat's size starts from an earlier reply.
+ */
+function continued(reply: TokenUsage, more: TokenUsage): TokenUsage {
+  const usage = sumUsage(reply, more)
+  delete usage.contextTokens
+  return usage
+}
+
+/**
  * Runs one reply for a chat: builds the context, runs the agent loop, and saves what comes back
  * as message parts, streaming each change to the UI. One run per chat at a time, and the chat's
  * status (shared/chat-status.ts) says what the run is doing.
@@ -273,7 +284,7 @@ export class ChatRunner {
     const none = { error: null, errorAction: null }
     if (continuing && (stopped || !attempt.ok)) {
       const before = continuing.usage
-      const usage = before && brokeOff ? sumUsage(before, brokeOff) : (before ?? brokeOff)
+      const usage = before && brokeOff ? continued(before, brokeOff) : (before ?? brokeOff)
       return { status: 'complete', finishReason: 'length', ...none, usage }
     }
     if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: brokeOff }
@@ -281,7 +292,7 @@ export class ChatRunner {
       const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId))
       return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: brokeOff }
     }
-    const usage = continuing?.usage ? sumUsage(continuing.usage, attempt.usage) : attempt.usage
+    const usage = continuing?.usage ? continued(continuing.usage, attempt.usage) : attempt.usage
     return { status: 'complete', finishReason: attempt.finishReason, ...none, usage }
   }
 

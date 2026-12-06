@@ -71,7 +71,8 @@ ends a replay that's still running. It's saved nowhere else: the chat doesn't ch
 
 The record can't simply be sent again. It leaves attachments out, named by their size, so it isn't
 the whole request any more. So `ChatService.replay` rebuilds it the way the reply's was built: the
-messages before the reply, through `buildContext`, attachments and all. The system prompt is the
+messages before the reply, through `buildContext`, attachments and all. A summary saved after the
+request is left out, though Compact may have put it above the reply. The system prompt is the
 one you leave in the form, which starts as the one the reply sent. A continued reply's request
 can't be rebuilt, because it was sent the reply's first part, which has since grown, so it has no
 Replay.

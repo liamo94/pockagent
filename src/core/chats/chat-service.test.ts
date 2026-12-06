@@ -323,6 +323,9 @@ describe('ChatService', () => {
       finishReason: 'stop',
       usage: { inputTokens: 2, outputTokens: 2 },
     })
+    // The Continue's call was sent the first part, so its count isn't the chat's size.
+    expect(cutOff.usage?.contextTokens).toBe(1)
+    expect(messages[1]!.usage?.contextTokens).toBeUndefined()
     expect(messageText(messages[1]!)).toBe('Once upon a time.')
     // The model saw its own cut-off reply, then a request to carry on that isn't saved.
     expect(chatModel.doStreamCalls[1]!.prompt.slice(-2)).toMatchObject([
@@ -545,7 +548,7 @@ describe('ChatService', () => {
 
     const other = { providerId: 'openai', modelId: 'gpt-test' } as const
     const label = { kind: 'reply', chatId: chat.id, messageId: firstReply.id } as const
-    await service.replay({ id: 'req-1', label }, { model: other, reasoning: 'high', instructions: 'Be poetic.' })
+    await service.replay({ id: 'req-1', label, startedAt: Date.now() }, { model: other, reasoning: 'high', instructions: 'Be poetic.' })
 
     expect(languageModel).toHaveBeenLastCalledWith(other, {
       kind: 'replay',
@@ -565,7 +568,7 @@ describe('ChatService', () => {
 
     await expect(
       service.replay(
-        { id: 'r', label: { ...label, kind: 'continue' } },
+        { id: 'r', label: { ...label, kind: 'continue' }, startedAt: Date.now() },
         {
           model,
           reasoning: 'provider-default',
@@ -575,7 +578,7 @@ describe('ChatService', () => {
     ).rejects.toThrow('Only a reply')
     await expect(
       service.replay(
-        { id: 'r', label: { ...label, messageId: 'gone' } },
+        { id: 'r', label: { ...label, messageId: 'gone' }, startedAt: Date.now() },
         {
           model,
           reasoning: 'provider-default',
@@ -583,6 +586,37 @@ describe('ChatService', () => {
         },
       ),
     ).rejects.toThrow('no longer in the chat')
+  })
+
+  it('replays the chat as the request sent it, without a summary written since', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'first', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'second', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const startedAt = Date.now()
+    await new Promise((r) => setTimeout(r, 5))
+    // Compact puts the summary above "second", so it now sits before the reply being replayed.
+    await service.compact(chat.id)
+    const reply = await lastMessage(store, chat.id)
+    expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual([
+      'user',
+      'assistant',
+      'summary',
+      'user',
+      'assistant',
+    ])
+
+    const label = { kind: 'reply', chatId: chat.id, messageId: reply.id } as const
+    await service.replay({ id: 'r', label, startedAt }, { model, reasoning: 'provider-default', instructions: 'Hi.' })
+    expect(chatModel.doStreamCalls.at(-1)!.prompt).toMatchObject([
+      { role: 'system', content: 'Hi.' },
+      { role: 'user', content: [{ type: 'text', text: 'first' }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'ok' }] },
+      { role: 'user', content: [{ type: 'text', text: 'second' }] },
+    ])
   })
 
   it('stops a replay that’s running', async () => {
@@ -598,7 +632,7 @@ describe('ChatService', () => {
 
     replying = true
     const label = { kind: 'reply', chatId: chat.id, messageId: reply!.id } as const
-    const replay = service.replay({ id: 'r', label }, { model, reasoning: 'provider-default', instructions: '' })
+    const replay = service.replay({ id: 'r', label, startedAt: Date.now() }, { model, reasoning: 'provider-default', instructions: '' })
     await vi.waitFor(() => expect(chatModel.doStreamCalls).toHaveLength(2))
     const { run } = (languageModel.mock.lastCall as unknown[])[1] as { run: string }
     service.stopReplay(run)

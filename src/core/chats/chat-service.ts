@@ -215,16 +215,20 @@ export class ChatService {
   /**
    * Sends a reply's request again with another model, reasoning level or system prompt, for the
    * inspector, where the request recorder shows it as a Replay. Nothing is saved to the chat. The
-   * record leaves attachments out, so the request is rebuilt from the messages before the reply.
-   * Resolves once the reply has finished; a failed call shows as the replay's error.
+   * record leaves attachments out, so the request is rebuilt from the messages before the reply,
+   * as they were when it was sent. Resolves once the reply has finished; a failed call shows as
+   * the replay's error.
    */
-  async replay(of: Pick<RecordedRequest, 'id' | 'label'>, options: ReplayOptions): Promise<void> {
+  async replay(of: Pick<RecordedRequest, 'id' | 'label' | 'startedAt'>, options: ReplayOptions): Promise<void> {
     const { chatId, messageId } = of.label
     if (!canReplay(of.label) || !messageId) throw new Error('Only a reply’s request can be sent again.')
     const messages = await this.deps.store.listMessages(chatId)
     const at = messages.findIndex((m) => m.id === messageId)
     if (at < 0) throw new Error('That reply is no longer in the chat, so its request can’t be rebuilt.')
-    const context = await this.contextOf(messages.slice(0, at))
+    // Compact saves its summary above your latest message, so one written after the request can
+    // sit before the reply. The request didn't have it.
+    const before = messages.slice(0, at).filter((m) => m.role !== 'summary' || m.createdAt <= of.startedAt)
+    const context = await this.contextOf(before)
     const run = randomUUID()
     const label: RequestLabel = { kind: 'replay', chatId, messageId, replays: of.id, run }
     const controller = new AbortController()
