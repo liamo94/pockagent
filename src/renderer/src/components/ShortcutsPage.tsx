@@ -13,6 +13,7 @@ const TYPING_KEYS: ShortcutRow[] = [
   { id: 'new-line', title: 'New line', keys: 'Shift+Enter' },
   { id: 'history-back', title: 'Earlier message you sent, from an empty composer', keys: 'Up' },
   { id: 'history-forward', title: 'Later message you sent', keys: 'Down' },
+  { id: 'slash', title: 'Commands and saved prompts, at the start of a message', keys: '/' },
   { id: 'escape', title: 'Hide window, or close what’s open', keys: 'Escape' },
   { id: 'back', title: 'Back from a command palette list, with the search empty', keys: 'Backspace' },
 ]

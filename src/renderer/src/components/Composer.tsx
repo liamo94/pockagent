@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import {
   ArrowUpIcon,
   ClipboardIcon,
@@ -12,19 +12,18 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
+import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName } from '@/lib/format'
-import { composerRef, useCurrentChat, useDraft, useQueued, useStore } from '@/lib/store'
+import { composerRef, draftAttachment, useCurrentChat, useDraft, useQueued, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
-
-let nextKey = 0
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
   const { text, attachments: pending } = useDraft(chatId)
@@ -39,17 +38,26 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const stopHint = useShortcutHint('stop-reply')
   /** Where ↑ and ↓ are in what you've sent (shared/message-history.ts). */
   const history = useRef<HistoryBrowse | null>(null)
+  const prompts = useStore((s) => s.prompts)
+  const runPrompt = useStore((s) => s.runPrompt)
+  // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
+  const [slashIndex, setSlashIndex] = useState(0)
+  const [slashClosed, setSlashClosed] = useState(false)
+  const query = slashQuery(text)
+  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query) : []
+  const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
 
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
   const setText = (value: string): void => updateDraft(chatId, (draft) => ({ ...draft, text: value }))
+  const typed = (value: string): void => {
+    setText(value)
+    setSlashIndex(0)
+    setSlashClosed(false)
+  }
 
   const add = (attachment: AttachmentInput, to = chatId): void => {
-    const url =
-      attachment.kind === 'image'
-        ? URL.createObjectURL(new Blob([attachment.data as BlobPart], { type: attachment.mediaType }))
-        : undefined
-    const item = { key: nextKey++, input: attachment, url }
+    const item = draftAttachment(attachment)
     updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
   }
 
@@ -123,6 +131,20 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     })
   }
 
+  /** Runs what you picked in the `/` menu, in place of the `/word` you typed. */
+  const pickSlash = (item: SlashItem): void => {
+    setText('')
+    if (item.kind === 'prompt') return reportErrors(runPrompt(item.prompt))
+    const store = useStore.getState()
+    if (item.id === 'model') store.openPalette('model')
+    else if (item.id === 'new') runCommand('new-chat')
+    else if (item.id === 'system') store.setSystemPromptOpen(true)
+    else {
+      pending.forEach((p) => p.url && URL.revokeObjectURL(p.url))
+      updateDraft(chatId, () => ({ text: '', attachments: [] }))
+    }
+  }
+
   const onPaste = (e: ClipboardEvent): void => {
     const files = [...e.clipboardData.files]
     if (files.length > 0) {
@@ -178,10 +200,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
       <div
         className={cn(
-          'mx-auto max-w-3xl rounded-2xl border bg-card shadow-sm transition-colors focus-within:border-teal/60',
+          'relative mx-auto max-w-3xl rounded-2xl border bg-card shadow-sm transition-colors focus-within:border-teal/60',
           dragging && 'border-teal bg-accent',
         )}
       >
+        {slashMenu.length > 0 && (
+          <SlashMenu items={slashMenu} picked={slashPicked} onPick={pickSlash} onHover={setSlashIndex} />
+        )}
         {pending.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-2.5 pt-2.5">
             {pending.map((p) => (
@@ -213,10 +238,33 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           rows={1}
           value={text}
           placeholder={dragging ? 'Drop to attach' : busy ? 'Queue a message…' : 'Ask anything…'}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => typed(e.target.value)}
           onPaste={onPaste}
+          role="combobox"
+          aria-expanded={slashMenu.length > 0}
+          aria-controls="slash-menu"
+          aria-activedescendant={slashPicked ? slashOptionId(slashPicked) : undefined}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
+            // The `/` menu has the arrows, ↩, Tab and Esc while it's open.
+            if (slashMenu.length > 0 && !e.metaKey && !e.altKey && !e.ctrlKey) {
+              const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+              if (move) {
+                e.preventDefault()
+                setSlashIndex((slashMenu.indexOf(slashPicked!) + move + slashMenu.length) % slashMenu.length)
+                return
+              }
+              if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                e.preventDefault()
+                pickSlash(slashPicked!)
+                return
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                setSlashClosed(true)
+                return
+              }
+            }
             if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
               e.preventDefault()
               submit()
@@ -284,6 +332,57 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+const slashOptionId = (item: SlashItem): string =>
+  item.kind === 'prompt' ? `slash-prompt-${item.prompt.id}` : `slash-${item.id}`
+
+/** The `/` menu above the composer. The text box keeps the keyboard; a click picks without taking it. */
+function SlashMenu({
+  items,
+  picked,
+  onPick,
+  onHover,
+}: {
+  items: SlashItem[]
+  picked: SlashItem | undefined
+  onPick: (item: SlashItem) => void
+  onHover: (index: number) => void
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (picked) list.current?.querySelector(`#${slashOptionId(picked)}`)?.scrollIntoView({ block: 'nearest' })
+  }, [picked])
+  return (
+    <div
+      ref={list}
+      id="slash-menu"
+      role="listbox"
+      aria-label="Commands and saved prompts"
+      className="absolute right-0 bottom-full left-0 mb-2 max-h-64 overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg"
+    >
+      {items.map((item, index) => (
+        <div
+          key={slashOptionId(item)}
+          id={slashOptionId(item)}
+          role="option"
+          aria-selected={item === picked}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            onPick(item)
+          }}
+          onMouseMove={() => onHover(index)}
+          className={cn(
+            'flex cursor-default items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-sm',
+            item === picked && 'bg-accent',
+          )}
+        >
+          <span className="shrink-0 font-medium">/{item.kind === 'prompt' ? item.name : item.id}</span>
+          <span className="truncate text-xs text-muted-foreground">{item.title}</span>
+        </div>
+      ))}
     </div>
   )
 }

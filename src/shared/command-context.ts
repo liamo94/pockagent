@@ -2,7 +2,7 @@ import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
 import { modelName } from './model-ref'
-import type { Chat, ChatStatus, Message, ModelRef, ProviderInfo, Settings } from './types'
+import type { Chat, ChatStatus, Message, ModelRef, ProviderInfo, SavedPrompt, Settings } from './types'
 
 /** The parts of the UI's state that commands read. The UI's store (renderer/src/lib/store.ts) has them all. */
 export interface CommandState {
@@ -24,6 +24,7 @@ export interface CommandState {
   pinned: boolean
   sidebarHidden: boolean
   deletedChat: Chat | null
+  prompts: SavedPrompt[]
 }
 
 const NO_MESSAGES: Message[] = []
@@ -75,6 +76,7 @@ export function commandContext(s: CommandState): CommandContext {
     // Only chats still in the list, so the count matches the "Running chats…" page.
     runningChats: s.chats.filter((c) => isBusy(s.statuses[c.id])).length,
     deletedChat: s.deletedChat,
+    savedPrompts: s.prompts.length,
     providers: s.providers,
     appearance: s.settings?.appearance ?? 'system',
     editor: s.settings?.editor ?? 'default',

@@ -32,6 +32,8 @@ export interface CommandContext {
   runningChats: number
   /** The chat you deleted last in this session, while it can still come back. */
   deletedChat: Chat | null
+  /** How many prompts you've saved (Settings → Saved prompts). */
+  savedPrompts: number
   providers: ProviderInfo[]
   appearance: Appearance
   editor: EditorId
@@ -315,6 +317,7 @@ export const COMMANDS = [
   },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'edit-system-prompt', title: 'System prompt…', runsIn: 'window' },
+  { id: 'run-prompt', title: 'Run saved prompt…', runsIn: 'window', when: (ctx) => ctx.savedPrompts > 0 },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },

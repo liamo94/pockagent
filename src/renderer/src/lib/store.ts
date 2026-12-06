@@ -22,6 +22,7 @@ import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
+import { sameModel } from '@shared/model-ref'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
@@ -29,7 +30,8 @@ import { api, reportErrors } from './api'
 export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
-export type PalettePage = 'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info'
+export type PalettePage =
+  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
@@ -44,6 +46,16 @@ export interface Draft {
 }
 
 const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
+
+let nextAttachmentKey = 0
+/** A file for the composer, with a thumbnail URL if it's an image. Revoke the URL once it's gone. */
+export function draftAttachment(input: AttachmentInput): DraftAttachment {
+  const url =
+    input.kind === 'image'
+      ? URL.createObjectURL(new Blob([input.data as BlobPart], { type: input.mediaType }))
+      : undefined
+  return { key: nextAttachmentKey++, input, url }
+}
 
 /** A message waiting for the chat's reply to finish (shared/message-queue.ts), and when it was queued. */
 export interface QueuedMessage extends Draft {
@@ -140,6 +152,11 @@ interface Actions {
   setModel(model: ModelRef): Promise<void>
   /** Gives the chat on screen its own system prompt, or null to use your custom instructions. */
   setSystemPrompt(systemPrompt: string | null): Promise<void>
+  /**
+   * Puts a saved prompt in the composer, ahead of what's there: its text and files. Switches the
+   * chat to its model and gives the chat its system prompt, when it has them. Nothing is sent.
+   */
+  runPrompt(prompt: SavedPrompt): Promise<void>
   /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
   setSystemPromptOpen(open: boolean): void
   /** Switches provider, picking the model you last used with it (or its best one). */
@@ -494,6 +511,40 @@ export const useStore = create<StoreState>()((set, get) => {
       const { currentChatId } = get()
       if (currentChatId) await api.chats.setSystemPrompt(currentChatId, systemPrompt)
       else set({ draftSystemPrompt: systemPrompt })
+    },
+
+    async runPrompt(prompt) {
+      const { currentChatId: chatId, providers } = get()
+      const files = await api.prompts.files(prompt.id).catch((error: Error) => {
+        toast.error(error.message)
+        return []
+      })
+      get().updateDraft(chatId, (draft) =>
+        joinDrafts({ text: prompt.text, attachments: files.map(draftAttachment) }, draft),
+      )
+      const changed: string[] = []
+      if (prompt.model) {
+        const model = providers
+          .filter((p) => p.connected)
+          .flatMap((p) => p.models)
+          .find((m) => sameModel(m, prompt.model))
+        if (model) {
+          await get().setModel(prompt.model)
+          changed.push(model.name)
+        } else {
+          toast.error(`${prompt.model.modelId} isn’t available, so the chat keeps its model.`)
+        }
+      }
+      if (prompt.systemPrompt !== null) {
+        await get().setSystemPrompt(prompt.systemPrompt)
+        changed.push('its system prompt')
+      }
+      // The system prompt doesn't show anywhere, so say what changed besides the composer.
+      if (changed.length > 0) toast(`“${prompt.name}”: ${changed.join(' and ')}.`)
+      get().focusComposer()
+      requestAnimationFrame(() =>
+        composerInput?.setSelectionRange(composerInput.value.length, composerInput.value.length),
+      )
     },
 
     setSystemPromptOpen(open) {

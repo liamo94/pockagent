@@ -61,6 +61,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'chat-info': () => useStore.getState().openPalette('info'),
   'edit-system-prompt': () => useStore.getState().setSystemPromptOpen(true),
+  'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.getState().openSettings(true),
   'connect-claude-code': () =>

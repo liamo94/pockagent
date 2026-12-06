@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import {
   ArchiveIcon,
+  BookTextIcon,
   ArchiveRestoreIcon,
   Building2Icon,
   ChartColumnIcon,
@@ -64,7 +65,7 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
 import { useChatStatus, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
@@ -110,6 +111,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'find-in-chat': <SearchIcon />,
   'chat-info': <InfoIcon />,
   'edit-system-prompt': <ScrollTextIcon />,
+  'run-prompt': <BookTextIcon />,
   'rename-chat': <PencilLineIcon />,
   'archive-chat': <ArchiveIcon />,
   'unarchive-chat': <ArchiveRestoreIcon />,
@@ -139,6 +141,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   appearance: 'Choose an appearance…',
   shortcuts: 'Search shortcuts…',
   info: 'Search chat info…',
+  prompt: 'Run a saved prompt…',
 }
 
 /** How many chats and models the top level shows; "Open chat…" lists every chat. */
@@ -187,6 +190,8 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
   const setModel = useStore((s) => s.setModel)
+  const prompts = useStore((s) => s.prompts)
+  const runPrompt = useStore((s) => s.runPrompt)
   const currentModel = useCurrentModel()
   const currentProvider = useCurrentProvider()
   const ctx = useCommandContext()
@@ -227,6 +232,10 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     closePalette()
     then()
   }
+  // Saved prompts: all of them on their page, and at the top level once you've typed enough.
+  const pagePrompts = fuzzySort(prompts, query, (p) => p.name)
+  const shownPrompts =
+    page === 'prompt' ? pagePrompts : !page && query.trim().length >= 2 ? pagePrompts.slice(0, 3) : []
   const pageProviders = fuzzySort(connected, query, (p) => p.name)
   const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
 
@@ -300,6 +309,19 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                 {connected.length > 1 && (
                   <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>
                 )}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {shownPrompts.length > 0 && (
+          <CommandGroup heading="Saved prompts">
+            {shownPrompts.map((p) => (
+              <CommandItem key={p.id} value={`prompt:${p.id}`} onSelect={() => close(() => reportErrors(runPrompt(p)))}>
+                <BookTextIcon />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate">{p.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">{p.text.replace(/\s+/g, ' ')}</div>
+                </div>
               </CommandItem>
             ))}
           </CommandGroup>

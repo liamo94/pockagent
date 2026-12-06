@@ -129,6 +129,8 @@ export interface PockagentApi {
     delete(id: string): Promise<void>
     addAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
     removeAttachment(id: string): Promise<void>
+    /** A prompt's files with their contents, to attach when it runs. */
+    files(promptId: string): Promise<AttachmentInput[]>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
@@ -175,7 +177,15 @@ export const API_METHODS = {
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },
   usage: { list: true },
-  prompts: { list: true, create: true, update: true, delete: true, addAttachment: true, removeAttachment: true },
+  prompts: {
+    list: true,
+    create: true,
+    update: true,
+    delete: true,
+    addAttachment: true,
+    removeAttachment: true,
+    files: true,
+  },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */
