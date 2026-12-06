@@ -87,6 +87,9 @@ const canEditLast = (ctx: CommandContext): boolean =>
     ctx.busy,
   ).canEdit
 
+/** The last reply has text and has finished, so pasting it won't paste half of it. */
+const canPasteLastReply = (ctx: CommandContext): boolean => !!ctx.lastReply && !ctx.busy
+
 /** The chats in the sidebar, newest first. */
 export const listedChats = (ctx: CommandContext): Chat[] => ctx.chats.filter((c) => !c.archivedAt)
 /** Somewhere ⌃Tab can go: a chat in the sidebar other than this one. */
@@ -254,8 +257,20 @@ export const COMMANDS = [
     title: 'Paste last reply into previous app',
     runsIn: 'window',
     shortcut: 'Command+Enter',
-    // Not while it's still coming, or you'd paste half of it.
-    when: (ctx) => !!ctx.lastReply && !ctx.busy,
+    when: canPasteLastReply,
+  },
+  {
+    id: 'paste-last-reply-plain',
+    title: 'Paste last reply as plain text',
+    runsIn: 'window',
+    shortcut: 'Alt+Command+Enter',
+    when: canPasteLastReply,
+  },
+  {
+    id: 'paste-last-code-block',
+    title: 'Paste last code block',
+    runsIn: 'window',
+    when: (ctx) => canPasteLastReply(ctx) && lastCodeBlock(ctx.lastReply!) !== null,
   },
   {
     id: 'copy-last-reply',

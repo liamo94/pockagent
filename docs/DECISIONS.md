@@ -392,12 +392,27 @@ something, and paste the answer back where you were.
     password isn't shown in the chip.
 - **Clipboard out:** ⌘⏎ pastes the last reply into the app you came from.
   - This needs Accessibility permission, which it asks for the first time you use it.
+  - **Any reply, not only the last.** Paste back is in every reply's actions, next to Copy, and P
+    pastes a reply selected with ⌥↑. Not one still streaming (it would paste half), or one that
+    failed (`canPaste` in `shared/message-actions.ts`). ⌘↩ and the ⌘K commands paste the last
+    reply.
+  - **As plain text:** Paste back's ▾ menu, or ⌥⌘↩ for the last reply, strips the Markdown first,
+    for Mail, Notes or a text field where `**` and `#` would show as they are
+    (`markdownToPlainText` in `shared/plain-text.ts`). Paragraphs keep their blank lines, list
+    items a • or their number, links their address in brackets after the text, code its text
+    without the fences, and table cells are split by tabs so a spreadsheet takes them as columns.
+    It parses the Markdown with mdast (what react-markdown uses underneath), not regexes. Plain
+    Markdown stays the default: it's what you'd want in a code editor, chat apps and anything that
+    renders it.
+  - **Only the code:** every code block has Paste next to Copy, once the reply has finished (a
+    block still streaming may not be finished). "Paste last code block" in ⌘K takes the last
+    reply's last block, like Copy last code block, and has no default shortcut.
 
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
-⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘R regenerates it, ⌘\\ shows or
-hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘/ lists them
+⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘↩ pastes it back and ⌥⌘↩
+as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘/ lists them
 all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
@@ -441,8 +456,8 @@ all.
     command yourself.
 - **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
   changed shortcut shows as changed.
-- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\ or ⌘⌫
-  is a system-wide shortcut, and the Edit menu uses none of them. In development, Reload moved
+- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\, ⌘⌫ or
+  ⌥⌘↩ is a system-wide shortcut, and the Edit menu uses none of them. In development, Reload moved
   to ⇧⌘R, since ⌘R regenerates.
 - **⌘\\ hides the expanded window's sidebar** until you press it again or quit. The small window
   has no sidebar, so there it does nothing.
@@ -519,9 +534,9 @@ all.
   - If their keys stop following on (changed in settings.json, or by an older version that listed
     them one by one), Settings lists all nine. Keys for chat 1 that end in 1 join them up again.
 - **⌥↑ and ⌥↓ select a message,** with a ring round it and its buttons showing. The selected
-  message has the keyboard, so plain letters act on it: C copies it, E edits it and R regenerates
-  it, each only where its button would work (E on your last message, R on the last reply, until
-  branches exist). Esc, or ⌥↓ past the last message, goes back to the composer; so does saving
+  message has the keyboard, so plain letters act on it: C copies it, E edits it, R regenerates it
+  and P pastes it back, each only where its button would work (E on your last message, R on the
+  last reply, until branches exist, and P on a finished reply). Esc, or ⌥↓ past the last message, goes back to the composer; so does saving
   or cancelling an edit. Clicking elsewhere lets go of the selection.
   - ⌥↑ from the composer starts at the last message. With a draft in the composer, ⌥↑ moves the
     cursor instead (see above).
@@ -548,7 +563,7 @@ all.
   keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in
   `shared/shortcuts.ts`).
   - Five groups: Anywhere (the global shortcuts), In pockagent, then the keys that aren't
-    commands: Selected message (C, E, R, ⎋), Find in chat (↩, ⇧↩, ⌘G, ⇧⌘G, ⎋) and Typing (↩ sends,
+    commands: Selected message (C, E, R, P, ⎋), Find in chat (↩, ⇧↩, ⌘G, ⇧⌘G, ⎋) and Typing (↩ sends,
     ⇧↩ new line, ⎋, ⌫ in ⌘K). Only commands with a shortcut are listed.
   - ⌘1 to ⌘9 show as one row while their keys follow on from each other; change one and all nine
     are listed.

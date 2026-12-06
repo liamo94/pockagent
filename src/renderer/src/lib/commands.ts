@@ -12,6 +12,7 @@ import {
   type WindowCommandId,
 } from '@shared/commands'
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
+import { markdownToPlainText } from '@shared/plain-text'
 import { api, reportErrors } from './api'
 import { formatShortcut, modelName } from './format'
 import { useStore } from './store'
@@ -22,6 +23,9 @@ export const copyText = (text: string, done: string): void =>
     () => toast(done),
     (error: Error) => toast.error(error.message),
   )
+
+/** Pastes text into the app you came from (⌘V there), hiding the window. */
+export const pasteBack = (text: string): void => reportErrors(api.window.pasteBack(text))
 
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
@@ -77,7 +81,9 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       success: 'Models refreshed.',
       error: (error: Error) => error.message,
     }),
-  'paste-last-reply': (ctx) => reportErrors(api.window.pasteBack(ctx.lastReply!)),
+  'paste-last-reply': (ctx) => pasteBack(ctx.lastReply!),
+  'paste-last-reply-plain': (ctx) => pasteBack(markdownToPlainText(ctx.lastReply!)),
+  'paste-last-code-block': (ctx) => pasteBack(lastCodeBlock(ctx.lastReply!)!),
   'copy-last-reply': (ctx) => copyText(ctx.lastReply!, 'Reply copied.'),
   'copy-last-code-block': (ctx) => copyText(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),
   'copy-chat-markdown': (ctx) => {

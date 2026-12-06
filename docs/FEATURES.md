@@ -95,8 +95,9 @@ language label and a copy button.
   enlarge, save or copy.
 - **Links** (Phase 5). Show the full address on hover, and warn when the link text looks like a
   different address from where it goes.
-- **Copy as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks in Mail or
-  Notes. Offer rich text as well.
+- **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
+  in Mail or Notes. Paste back can already strip it (Paste as plain text); offer rich text in both
+  as well, so headings and bold survive.
 - **Preview HTML and SVG** (Phase 5). Render HTML or SVG code blocks in a sandboxed frame, next to
   the code.
 
@@ -193,6 +194,8 @@ pages, and Backspace goes back.
   you pick, without changing the chat's model. The ⌘K side of "Rerun on another model" (Models).
 - **Copy last reply, last code block, or the whole chat as Markdown** (shipped). The last code
   block is often the thing you came to paste.
+- **Paste last reply as plain text, and Paste last code block** (shipped). Next to Paste last reply
+  into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
 - **Thinking: …** (Phase 6). A page that sets this chat's reasoning level.
@@ -320,6 +323,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   chat's size starting from the provider's count, and Count exactly never show with it. A Mock
   model with a price, cache reads and writes in its usage, and a counting endpoint would let every
   Phase 3 screen be checked for free.
+- **Paste back without pasting, for tests** (Ongoing). A dev-only switch that records what paste
+  back would paste instead of pressing ⌘V, so a Playwright run can't paste into another app by
+  mistake.
 - **Model names in the usage log** (Ongoing). The log saves a model's id, and the dashboard looks up
   its name among connected providers, so a disconnected provider's models show as ids like
   "sonnet". Save the name with each entry.

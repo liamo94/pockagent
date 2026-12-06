@@ -2,23 +2,33 @@ import { describe, expect, it } from 'vitest'
 import { messageActions, stepSelection } from './message-actions'
 import type { Message } from './types'
 
-const message = (role: Message['role']): Message => ({ role }) as Message
+const message = (role: Message['role'], extra: Partial<Message> = {}): Message =>
+  ({ role, status: 'complete', parts: [{ type: 'text', text: 'Hi' }], ...extra }) as Message
 
 describe('messageActions', () => {
   const messages = [message('user'), message('assistant'), message('user'), message('assistant')]
 
   it('edits your last message and reruns the last reply', () => {
     expect(messages.map((_, i) => messageActions(messages, i, false))).toEqual([
-      { canEdit: false, canRegenerate: false },
-      { canEdit: false, canRegenerate: false },
-      { canEdit: true, canRegenerate: false },
-      { canEdit: false, canRegenerate: true },
+      { canEdit: false, canRegenerate: false, canPaste: false },
+      { canEdit: false, canRegenerate: false, canPaste: true },
+      { canEdit: true, canRegenerate: false, canPaste: false },
+      { canEdit: false, canRegenerate: true, canPaste: true },
     ])
   })
 
-  it('does neither while the chat is busy', () => {
-    expect(messageActions(messages, 2, true)).toEqual({ canEdit: false, canRegenerate: false })
-    expect(messageActions(messages, 3, true)).toEqual({ canEdit: false, canRegenerate: false })
+  it('does neither while the chat is busy, but still pastes an earlier reply', () => {
+    expect(messageActions(messages, 2, true)).toEqual({ canEdit: false, canRegenerate: false, canPaste: false })
+    expect(messageActions(messages, 1, true)).toEqual({ canEdit: false, canRegenerate: false, canPaste: true })
+  })
+
+  it('pastes a stopped reply, but not one still coming, one that failed or one with no text', () => {
+    const canPaste = (extra: Partial<Message>): boolean =>
+      messageActions([message('user'), message('assistant', extra)], 1, false).canPaste
+    expect(canPaste({ status: 'stopped' })).toBe(true)
+    expect(canPaste({ status: 'streaming' })).toBe(false)
+    expect(canPaste({ status: 'error' })).toBe(false)
+    expect(canPaste({ parts: [{ type: 'reasoning', text: 'Hmm' }] })).toBe(false)
   })
 
   it('has no reply to rerun when your message is last', () => {

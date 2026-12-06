@@ -32,7 +32,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-5. **Paste options:** only the code block, plain text, or pick which reply.
 6. **Quick answer mode.** One-line questions get the answer in a small popup that fades. Acting on
    selected text should use the same view: today its reply opens as a full chat. Build that
    message in main then, and move its instructions from `shared/selection-actions.ts` to
@@ -70,7 +69,8 @@ in Phase 4 turns out to be cheap, pull it forward.
 7. **Images in replies:** enlarge, save, copy. Remote images load on click, so reading a reply doesn't
    tell a server you're there.
 8. **Links:** the full address on hover, and a warning when the text and the address disagree.
-9. **Copy as formatted text,** alongside Markdown.
+9. **Copy and paste as formatted text,** alongside Markdown and plain text (4.5 added Paste as
+   plain text to Paste back's menu; formatted goes in the same menu, and Copy gets one).
 10. **HTML and SVG preview** in a sandboxed frame.
 
 ## Phase 6: Model and context controls
@@ -294,6 +294,10 @@ screen.
     Count exactly can all be checked without a real request.
   - Save each model's name in the usage log, so the dashboard doesn't show ids like "sonnet" for a
     provider you've disconnected.
+  - A dev-only switch (`POCKAGENT_NO_PASTE`, say) that makes paste back record the text instead of
+    writing the clipboard and pressing ⌘V, so a Playwright run can check what would be pasted.
+    Today a script has to wrap the IPC handler in main, and if that goes wrong while the app has
+    Accessibility access, the real ⌘V lands in whatever app is in front.
 - **Provider logos:** in the provider picker, Settings, ⌘K, the add-key form and on replies that
   name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
