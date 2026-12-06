@@ -5,6 +5,7 @@ import { RequestRecorder } from '@core/ai/recorder'
 import { DEV_PROVIDERS, PROVIDERS } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
+import { QuickChats } from '@core/chats/quick-chats'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
@@ -202,6 +203,7 @@ async function start(): Promise<void> {
   const ctx: AppContext = {
     store,
     chats,
+    quick: new QuickChats({ store, chats, providers, settings, emit }),
     providers,
     settings,
     state,

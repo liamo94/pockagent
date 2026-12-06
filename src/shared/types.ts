@@ -377,6 +377,12 @@ export interface ClipboardOffer {
   preview: string
 }
 
+/** The model and system prompt you'd set in the window for a new chat; null for the defaults. */
+export interface NewChat {
+  model: ModelRef | null
+  systemPrompt: string | null
+}
+
 /** Events the main process pushes to the UI. */
 export type AppEvent =
   | { type: 'message-added'; message: Message }
@@ -397,7 +403,8 @@ export type AppEvent =
   | { type: 'open-chat'; chatId: string }
   /** Run a command in the UI (shared/commands.ts), e.g. one started by a global shortcut. */
   | { type: 'run-command'; id: WindowCommandId }
-  | { type: 'window-mode'; expanded: boolean; pinned: boolean }
+  /** `quick`: shrunk to the compact answer view, for a quick answer or acting on selected text. */
+  | { type: 'window-mode'; expanded: boolean; pinned: boolean; quick: boolean }
   | { type: 'toast'; message: string; kind: 'info' | 'error' }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */
   | { type: 'requests-changed' }
@@ -405,6 +412,8 @@ export type AppEvent =
   | { type: 'usage-changed' }
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
+  /** The Quick answer shortcut: the compact answer view opens empty, for a question. */
+  | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */
   | { type: 'selection'; text: string }
   /** A screenshot from the "Ask about a screenshot" shortcut, for a new chat's composer. */

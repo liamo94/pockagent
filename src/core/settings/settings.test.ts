@@ -24,6 +24,7 @@ describe('settings schema', () => {
       'act-on-selection': 'Control+Alt+A',
       'ask-about-screenshot': 'Control+Alt+S',
       'new-chat': 'Control+Alt+N',
+      'quick-answer': 'Control+Alt+Q',
     })
   })
 })

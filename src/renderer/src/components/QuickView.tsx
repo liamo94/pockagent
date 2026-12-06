@@ -1,0 +1,296 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { BookTextIcon, TriangleAlertIcon, WandSparklesIcon } from 'lucide-react'
+import { fuzzySort } from '@shared/fuzzy'
+import { messageText } from '@shared/message-parts'
+import { SELECTION_ACTIONS, selectionPreview } from '@shared/selection-actions'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { api, reportErrors } from '@/lib/api'
+import { replaceSelection, runCommand } from '@/lib/commands'
+import { modelName } from '@/lib/format'
+import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import { Mascot } from './Mascot'
+import { TypingDots } from './MessageList'
+import { MessageParts } from './MessageParts'
+
+/** How long a finished answer stays before it fades, unless you hover it or press a key. */
+const FADE_AFTER = 5000
+/** How long the fade takes before the window hides. */
+const FADE_TIME = 300
+
+/** Grows the window back to its usual size, showing the answer's chat. */
+const openAsChat = (): void => api.window.leaveQuick()
+
+/**
+ * The compact answer view: the window shrunk to a Spotlight-sized box for a quick answer (⌃⌥Q)
+ * or acting on selected text (⌃⌥A). It asks, or lists what to do with the selection, then shows
+ * the answer as it streams. A finished quick answer fades after a few seconds; ↩ opens it as a
+ * full chat instead. Each is an ordinary chat in your history.
+ */
+export function QuickView() {
+  const quickChat = useStore((s) => s.quickChat)
+  const selection = useStore((s) => s.selection)
+  if (quickChat) return <QuickAnswer key={quickChat.asked} />
+  if (selection && !selection.chatId) return <SelectionPicker text={selection.text} />
+  return <QuickAsk />
+}
+
+/**
+ * The view's frame. It tells main how tall it wants the window, from what it shows; past the
+ * window's limit, the middle (`body`) scrolls. `fading` fades it out.
+ */
+function QuickShell({
+  top,
+  body,
+  bottom,
+  fading = false,
+  onHover,
+}: {
+  top: ReactNode
+  body?: ReactNode
+  bottom?: ReactNode
+  fading?: boolean
+  onHover?: (hovered: boolean) => void
+}) {
+  const root = useRef<HTMLDivElement>(null)
+  const header = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      if (!root.current) return
+      // Its full height, as if the window were tall enough: what overflows the top part, plus
+      // the scroller as tall as what's in it rather than as tall as it's allowed to be.
+      const scrolled =
+        scroller.current && content.current ? content.current.offsetHeight - scroller.current.clientHeight : 0
+      api.window.setQuickHeight(root.current.scrollHeight + scrolled)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    for (const el of [root.current, header.current, content.current]) if (el) observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Keep the newest text in view as the answer grows.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  })
+
+  return (
+    <div
+      ref={root}
+      onMouseEnter={() => onHover?.(true)}
+      onMouseLeave={() => onHover?.(false)}
+      className={cn(
+        'flex max-h-screen flex-col overflow-hidden rounded-xl bg-background transition-opacity duration-300 motion-reduce:transition-none',
+        fading && 'opacity-0',
+      )}
+    >
+      <div ref={header} className="shrink-0">
+        {top}
+      </div>
+      {body && (
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto border-t">
+          <div ref={content} className="px-4 py-3">
+            {body}
+          </div>
+        </div>
+      )}
+      {bottom}
+    </div>
+  )
+}
+
+/** A one-line box for the question. ↩ asks it in a new chat. */
+function QuickAsk() {
+  const [question, setQuestion] = useState('')
+  const askQuick = useStore((s) => s.askQuick)
+  const model = useStore((s) => s.draftModel ?? s.defaultModel)
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  return (
+    <QuickShell
+      top={
+        <div className="flex h-14 shrink-0 items-center gap-3 px-4">
+          <Mascot className="w-6 shrink-0" />
+          <input
+            autoFocus
+            aria-label="Quick question"
+            placeholder="Ask a quick question…"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
+              e.preventDefault()
+              reportErrors(askQuick(question))
+            }}
+            className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
+          />
+          {model && <span className="shrink-0 text-xs text-muted-foreground">{modelName(models, model)}</span>}
+        </div>
+      }
+    />
+  )
+}
+
+/** What to do with the selected text: the built-in actions, then your saved prompts. */
+function SelectionPicker({ text }: { text: string }) {
+  const [query, setQuery] = useState('')
+  const actOnSelection = useStore((s) => s.actOnSelection)
+  const prompts = useStore((s) => s.prompts)
+  const translateTo = useStore((s) => s.settings?.translateTo ?? 'English')
+  const actions = fuzzySort(SELECTION_ACTIONS, query, (a) => a.title({ translateTo }))
+  const shownPrompts = fuzzySort(prompts, query, (p) => p.name)
+  return (
+    <QuickShell
+      top={
+        <Command shouldFilter={false} className="bg-transparent">
+          <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="What should I do with it?" />
+          <div className="truncate px-3 pt-2 pb-1 text-xs text-muted-foreground" title={text}>
+            “{selectionPreview(text)}”
+          </div>
+          <CommandList>
+            <CommandEmpty>Nothing found.</CommandEmpty>
+            {actions.length > 0 && (
+              <CommandGroup heading="Actions">
+                {actions.map((a) => (
+                  <CommandItem
+                    key={a.id}
+                    value={`act:${a.id}`}
+                    onSelect={() => reportErrors(actOnSelection({ kind: 'action', action: a.id }))}
+                  >
+                    <WandSparklesIcon />
+                    {a.title({ translateTo })}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {shownPrompts.length > 0 && (
+              <CommandGroup heading="Saved prompts">
+                {shownPrompts.map((p) => (
+                  <CommandItem
+                    key={p.id}
+                    value={`prompt:${p.id}`}
+                    onSelect={() => reportErrors(actOnSelection({ kind: 'prompt', promptId: p.id }))}
+                  >
+                    <BookTextIcon />
+                    <span className="truncate">{p.name}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+          </CommandList>
+        </Command>
+      }
+    />
+  )
+}
+
+/**
+ * What you asked, then the answer as it streams. ↩ opens it as a chat, or replaces the selection
+ * for an action that does; ⌘O always opens it, and ⌘C copies it when nothing's selected. A
+ * finished answer fades unless you hover it or press a key; one that can still replace the
+ * selection stays, so it can't vanish as you go to paste it.
+ */
+function QuickAnswer() {
+  const quickChat = useStore((s) => s.quickChat)!
+  const selection = useStore((s) => s.selection)
+  const reply = useStore((s) => (quickChat.chatId ? s.messages[quickChat.chatId] : undefined))?.findLast(
+    (m) => m.role === 'assistant',
+  )
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const [held, setHeld] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [fading, setFading] = useState(false)
+  const done = reply?.status === 'complete'
+  const streaming = !reply || reply.status === 'streaming'
+  const hasText = !!reply && messageText(reply) !== ''
+  // Replace only works once (DECISIONS.md), so after it, ↩ opens the chat.
+  const replaces = quickChat.replaces && selection?.chatId === quickChat.chatId
+
+  useEffect(() => {
+    if (!done || replaces || held || hovered) return
+    const timer = setTimeout(() => setFading(true), FADE_AFTER)
+    return () => clearTimeout(timer)
+  }, [done, replaces, held, hovered])
+  useEffect(() => {
+    if (!fading) return
+    const timer = setTimeout(() => runCommand('hide-window'), FADE_TIME)
+    return () => clearTimeout(timer)
+  }, [fading])
+
+  useEffect(() => {
+    // The ↩ that asked, or picked the action, is still on its way when this appears.
+    const since = performance.now()
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.timeStamp < since) return
+      setHeld(true)
+      setFading(false)
+      const plain = !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
+      if (e.key === 'Enter' && plain) {
+        // A failed or stopped action opens too, where Retry is.
+        if (replaces && done) replaceSelection()
+        else if (!replaces || !streaming) openAsChat()
+      } else if (e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
+        openAsChat()
+      } else if (e.code === 'KeyC' && e.metaKey && !e.shiftKey && !window.getSelection()?.toString()) {
+        runCommand('copy-last-reply')
+      } else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [replaces, done, streaming])
+
+  const copy: [string, string, () => void] = ['⌘C', 'Copy', () => runCommand('copy-last-reply')]
+  const hints: [string, string, () => void][] = streaming
+    ? [['⌘.', 'Stop', () => runCommand('stop-reply')]]
+    : replaces && done
+      ? [['↩', 'Replace', replaceSelection], ['⌘O', 'Open as chat', openAsChat], copy]
+      : hasText
+        ? [['↩', 'Open as chat', openAsChat], copy, ['⌘↩', 'Paste', () => runCommand('paste-last-reply')]]
+        : [['↩', 'Open as chat', openAsChat]]
+
+  return (
+    <QuickShell
+      fading={fading}
+      onHover={(over) => {
+        setHovered(over)
+        if (over) setFading(false)
+      }}
+      top={
+        <div className="flex h-11 shrink-0 items-center gap-2 px-4 text-sm text-muted-foreground">
+          <span className="min-w-0 truncate font-medium text-foreground">{quickChat.asked}</span>
+          {selection && selection.chatId === quickChat.chatId && (
+            <span className="min-w-0 truncate" title={selection.text}>
+              “{selectionPreview(selection.text, 60)}”
+            </span>
+          )}
+        </div>
+      }
+      body={
+        reply?.status === 'error' ? (
+          <div className="flex items-start gap-2 text-sm text-destructive">
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+            <span className="selectable">{reply.error}</span>
+          </div>
+        ) : reply && hasText ? (
+          <MessageParts parts={reply.parts} streaming={streaming} />
+        ) : (
+          <TypingDots />
+        )
+      }
+      bottom={
+        <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-[11px] text-muted-foreground">
+          {hints.map(([keys, label, run]) => (
+            <button key={label} type="button" className="hover:text-foreground" onClick={run}>
+              <kbd className="font-sans">{keys}</kbd> {label}
+            </button>
+          ))}
+          {reply?.model && <span className="ml-auto truncate">{modelName(models, reply.model)}</span>}
+        </div>
+      }
+    />
+  )
+}

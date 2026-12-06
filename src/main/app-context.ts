@@ -1,6 +1,7 @@
 import type { ProviderRegistry } from '@core/ai/models/registry'
 import type { RequestRecorder } from '@core/ai/recorder'
 import type { ChatService } from '@core/chats/chat-service'
+import type { QuickChats } from '@core/chats/quick-chats'
 import type { CommandRegistry } from '@core/commands/registry'
 import type { AppState } from '@core/settings/app-state'
 import type { SettingsStore } from '@core/settings/settings-store'
@@ -13,6 +14,7 @@ import type { ChatWindow } from './window'
 export interface AppContext {
   store: ChatStore
   chats: ChatService
+  quick: QuickChats
   providers: ProviderRegistry
   settings: SettingsStore
   /** Things the app remembers, like ⌘K's recent commands (state.json). */

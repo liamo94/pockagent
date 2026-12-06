@@ -69,6 +69,8 @@ _Idea_ line says what it is.
 - **Capability checks before sending** (Phase 6). Warn before sending an image to a model that can't
   read images, or a long chat to a model with a small window. models.dev already gives us
   `capabilities` and input types.
+- **A model for quick answers** (Phase 4). Quick questions (⌃⌥Q) rarely need the biggest model.
+  A setting for the one they use, shown in the answer box, would make them faster and cheaper.
 - **Rerun on another model** (Phase 6). One click to regenerate a reply with a different model,
   without changing the chat's model. The quickest way to see whether a bigger model would do better.
 
@@ -106,6 +108,9 @@ language label and a copy button.
 - **Format your own messages** (Phase 4). Your messages show as plain text. Render them as Markdown
   too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
   indent inside a code block).
+- **Ask about a screenshot in the answer view** (Phase 4). ⌃⌥S puts the shot in a new chat in the
+  full window. For a quick "what's this error?", the compact answer view that ⌃⌥Q uses would do,
+  with the shot and a one-line box.
 - **Placeholders in saved prompts** (Phase 4). `{{selection}}`, `{{clipboard}}` and `{{date}}`,
   filled in when the prompt runs. "Translate {{selection}} into French" says where the text goes
   instead of always putting it after the prompt.

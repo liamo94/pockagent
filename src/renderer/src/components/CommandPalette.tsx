@@ -52,13 +52,11 @@ import {
   SunMoonIcon,
   Trash2Icon,
   Undo2Icon,
-  WandSparklesIcon,
 } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCommandId } from '@shared/commands'
 import { oneLine } from '@shared/format'
 import { fuzzySort } from '@shared/fuzzy'
-import { SELECTION_ACTIONS, selectionPreview } from '@shared/selection-actions'
 import type { Appearance } from '@shared/types'
 import {
   CommandDialog,
@@ -149,7 +147,6 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   shortcuts: 'Search shortcuts…',
   info: 'Search chat info…',
   prompt: 'Run a saved prompt…',
-  act: 'What should I do with it?',
 }
 
 /** How many chats and models the top level shows; "Open chat…" lists every chat. */
@@ -200,9 +197,6 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const setModel = useStore((s) => s.setModel)
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
-  const selection = useStore((s) => s.selection)
-  const actOnSelection = useStore((s) => s.actOnSelection)
-  const translateTo = useStore((s) => s.settings?.translateTo ?? 'English')
   const currentModel = useCurrentModel()
   const currentProvider = useCurrentProvider()
   const ctx = useCommandContext()
@@ -247,7 +241,6 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const pagePrompts = fuzzySort(prompts, query, (p) => p.name)
   const shownPrompts =
     page === 'prompt' ? pagePrompts : !page && query.trim().length >= 2 ? pagePrompts.slice(0, 3) : []
-  const actions = page === 'act' ? fuzzySort(SELECTION_ACTIONS, query, (a) => a.title({ translateTo })) : []
   const pageProviders = fuzzySort(connected, query, (p) => p.name)
   const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
 
@@ -259,9 +252,8 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         onValueChange={setQuery}
         placeholder={page ? PAGE_PLACEHOLDER[page] : 'Type a command, model or chat…'}
         onKeyDown={(e) => {
-          // Backspace on an empty search goes back from a list to the commands. Not from the
-          // selection's actions: the commands have no way back to them.
-          if (page && page !== 'act' && e.key === 'Backspace' && !query) openPalette(null)
+          // Backspace on an empty search goes back from a list to the commands.
+          if (page && e.key === 'Backspace' && !query) openPalette(null)
         }}
       />
       <CommandList>
@@ -322,39 +314,6 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                 {connected.length > 1 && (
                   <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>
                 )}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
-        {page === 'act' && selection && (
-          <div className="truncate px-3 pt-2 pb-1 text-xs text-muted-foreground" title={selection.text}>
-            “{selectionPreview(selection.text)}”
-          </div>
-        )}
-        {page === 'act' && actions.length > 0 && (
-          <CommandGroup heading="Actions">
-            {actions.map((a) => (
-              <CommandItem
-                key={a.id}
-                value={`act:${a.id}`}
-                onSelect={() => close(() => reportErrors(actOnSelection({ kind: 'action', action: a })))}
-              >
-                <WandSparklesIcon />
-                {a.title({ translateTo })}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
-        {page === 'act' && pagePrompts.length > 0 && (
-          <CommandGroup heading="Saved prompts">
-            {pagePrompts.map((p) => (
-              <CommandItem
-                key={p.id}
-                value={`act-prompt:${p.id}`}
-                onSelect={() => close(() => reportErrors(actOnSelection({ kind: 'prompt', prompt: p })))}
-              >
-                <BookTextIcon />
-                <span className="truncate">{p.name}</span>
               </CommandItem>
             ))}
           </CommandGroup>

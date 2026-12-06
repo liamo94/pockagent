@@ -4,9 +4,14 @@
  */
 import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
+import explain from './explain.md?raw'
+import fixGrammar from './fix-grammar.md?raw'
 import noTools from './no-tools.md?raw'
+import quickAnswer from './quick-answer.md?raw'
+import rewrite from './rewrite.md?raw'
 import summary from './summary.md?raw'
 import title from './title.md?raw'
+import translate from './translate.md?raw'
 
 export const PROMPTS = {
   /** Sent to a small, cheap model after the first reply, to name the chat. */
@@ -22,4 +27,20 @@ export const PROMPTS = {
    * write tool calls as text. First, because it never changes, so the prompt cache keeps working.
    */
   noTools: noTools.trim(),
+  /**
+   * Ends the system prompt for a quick answer's reply (⌃⌥Q), so it fits the small view. Only that
+   * reply: opened as a chat, later replies are as long as they need to be.
+   */
+  quickAnswer: quickAnswer.trim(),
+  /**
+   * What acting on selected text asks for, before the text (prompts/selection.ts). Ones that
+   * replace the selection ask for the new text alone, so it can be pasted as it is. `{{language}}`
+   * in translate is the language from Settings.
+   */
+  selection: {
+    rewrite: rewrite.trim(),
+    'fix-grammar': fixGrammar.trim(),
+    translate: translate.trim(),
+    explain: explain.trim(),
+  },
 }

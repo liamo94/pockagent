@@ -118,7 +118,8 @@ export class ChatService {
       })
   }
 
-  async send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void> {
+  /** Saves your message and starts the reply. `quick` asks for a short one (a quick answer, ⌃⌥Q). */
+  async send(chatId: string, text: string, attachments: AttachmentInput[], { quick = false } = {}): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
     const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments })
@@ -132,7 +133,7 @@ export class ChatService {
     }
     // Carrying on in an archived chat brings it back to the list, where you can find it again.
     if (chat?.archivedAt) await store.setArchived(chatId, false)
-    this.runner.start(chatId)
+    this.runner.start(chatId, { quick })
   }
 
   async regenerate(chatId: string): Promise<void> {
@@ -150,7 +151,7 @@ export class ChatService {
     if (this.runner.isRunning(chatId)) return
     const last = (await this.deps.store.listMessages(chatId)).at(-1)
     if (last?.role !== 'assistant' || last.finishReason !== 'length') return
-    this.runner.start(chatId, last)
+    this.runner.start(chatId, { continuing: last })
   }
 
   /** Replaces the text of your last message and asks again. Its attachments stay. */

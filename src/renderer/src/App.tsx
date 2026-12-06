@@ -12,6 +12,7 @@ import { InspectorView } from './components/InspectorView'
 import { UsageView } from './components/UsageView'
 import { Mascot } from './components/Mascot'
 import { MessageList } from './components/MessageList'
+import { QuickView } from './components/QuickView'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar } from './components/Sidebar'
 import { SystemPromptDialog } from './components/SystemPromptDialog'
@@ -64,6 +65,7 @@ export function App() {
   const sidebarHidden = useStore((s) => s.sidebarHidden)
   const theme = useStore((s) => s.settings?.theme ?? 'mangle')
   const providers = useStore((s) => s.providers)
+  const quick = useStore((s) => s.quick)
   const dark = useDarkMode()
   useShortcuts()
 
@@ -74,6 +76,17 @@ export function App() {
 
   if (!ready) return null
   const hasKey = hasAnyProvider(providers)
+  const toaster = <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
+
+  // Shrunk for a quick answer or acting on selected text: only the answer view.
+  if (quick) {
+    return (
+      <TooltipProvider delayDuration={500}>
+        <QuickView />
+        {toaster}
+      </TooltipProvider>
+    )
+  }
 
   return (
     <TooltipProvider delayDuration={500}>
@@ -96,7 +109,7 @@ export function App() {
       </div>
       <CommandPalette />
       <SystemPromptDialog />
-      <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
+      {toaster}
     </TooltipProvider>
   )
 }

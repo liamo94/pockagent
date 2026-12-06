@@ -71,6 +71,14 @@ describe('commandForKeys', () => {
     expect(commandForKeys('Command+/', shortcuts, overlay)).toBe('show-shortcuts')
   })
 
+  it('only runs the answer’s commands in the compact answer view', () => {
+    const quick = { ...plain, quickView: true }
+    expect(commandForKeys('Command+Enter', shortcuts, quick)).toBe('paste-last-reply')
+    expect(commandForKeys('Shift+Command+C', shortcuts, quick)).toBe('copy-last-reply')
+    expect(commandForKeys('Command+K', shortcuts, quick)).toBeNull()
+    expect(commandForKeys('Command+N', shortcuts, quick)).toBeNull()
+  })
+
   it('only repeats a held key for commands that move through a list', () => {
     const held = { ...plain, repeat: true }
     expect(commandForKeys('Shift+Command+C', shortcuts, held)).toBeNull()

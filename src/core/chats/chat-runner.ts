@@ -45,6 +45,8 @@ export interface RunnerDeps {
 
 interface Run {
   controller: AbortController
+  /** A quick answer (⌃⌥Q), so the system prompt asks for a short reply. */
+  quick?: boolean
   /** The reply so far. Its parts are only saved when it finishes. */
   reply?: LiveReply
 }
@@ -136,10 +138,11 @@ export class ChatRunner {
 
   /**
    * Starts a reply in the background. With `continuing`, a reply that was cut off, the new text
-   * is added to that reply instead of a new one.
+   * is added to that reply instead of a new one. With `quick`, it's a quick answer.
    */
-  start(chatId: string, continuing?: Message): void {
+  start(chatId: string, { continuing, quick }: { continuing?: Message; quick?: boolean } = {}): void {
     const run = this.begin(chatId, { type: 'replying' })
+    run.quick = quick
     void this.reply(chatId, run, continuing)
       .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
@@ -353,11 +356,16 @@ export class ChatRunner {
     return (await this.deps.providers.models()).find((m) => sameModel(m, model))?.price
   }
 
-  /** What the model is sent for this run: the saved chat, plus a request to go on when continuing. */
-  private async contextFor(chat: Chat, continuing?: Message): Promise<ModelContext> {
+  /**
+   * What the model is sent for this run: the saved chat, plus a request to go on when continuing,
+   * and a request to keep it short for a quick answer.
+   */
+  private async contextFor(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext> {
     const context = await this.contextOf(chat, await this.deps.store.listMessages(chat.id))
     // The model sees its cut-off reply, then a request to go on that you never see.
     if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
+    // Last, so the rest of the system prompt is the same as the chat's later requests.
+    if (run.quick) context.instructions = [context.instructions, PROMPTS.quickAnswer].filter(Boolean).join('\n\n')
     return context
   }
 
@@ -405,7 +413,7 @@ export class ChatRunner {
    * the run while it was summarising.
    */
   private async fitContext(chat: Chat, model: ModelRef, run: Run, continuing?: Message): Promise<ModelContext | null> {
-    let context = await this.contextFor(chat, continuing)
+    let context = await this.contextFor(chat, run, continuing)
     const info = (await this.deps.providers.models()).find((m) => sameModel(m, model))
     const limits = info?.limits
     if (!limits || !shouldCompact(await this.tokensIn(chat, model, context), limits)) return context
@@ -435,7 +443,7 @@ export class ChatRunner {
   /** Summarises the older messages: the context with the summary in, or null if there was nothing to summarise. */
   private async compacted(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext | null> {
     const summary = await this.summariseOlder(chat, run, { type: 'replying' })
-    return summary ? this.contextFor(chat, continuing) : null
+    return summary ? this.contextFor(chat, run, continuing) : null
   }
 
   /**

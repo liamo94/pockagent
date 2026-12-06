@@ -121,6 +121,21 @@ const lastMessage = async (store: SqliteChatStore, chatId: string) => {
 }
 
 describe('ChatService', () => {
+  it('asks for a short reply to a quick answer, and only to that reply', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Paris.']) })
+    const { store, service, unseen } = setup(chatModel)
+    const chat = await store.createChat(model)
+
+    await service.send(chat.id, 'Capital of France?', [], { quick: true })
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+    await service.send(chat.id, 'And Spain?', [])
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+
+    const system = (call: number) => chatModel.doStreamCalls[call]!.prompt[0]
+    expect(system(0)).toEqual({ role: 'system', content: `${SYSTEM_PROMPT}\n\n${PROMPTS.quickAnswer}` })
+    expect(system(1)).toEqual({ role: 'system', content: SYSTEM_PROMPT })
+  })
+
   it('streams a reply, saves it, and names the chat', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Hel', 'lo!']) })
     const { store, service, events, unseen } = setup(chatModel)

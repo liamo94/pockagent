@@ -37,9 +37,8 @@ core/
                   compaction.ts decides what a summary replaces.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
-    prompts/      Every prompt we write, as .md files. One exception: the instructions for acting
-                  on selected text are in shared/selection-actions.ts, because the UI builds
-                  that message (DECISIONS.md).
+    prompts/      Every prompt we write, as .md files. selection.ts puts an action's
+                  instruction and the selected text together.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
     usage.ts      Token counts: converts the AI SDK's, adds them up across steps, saves the
@@ -54,11 +53,14 @@ core/
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.
+                  QuickChats starts the chats the compact answer view shows: a quick answer,
+                  or an action on selected text.
   commands/       Runs commands in main: main's handler for each 'main' command, and hands
                   'window' ones to the UI. The list itself is shared/commands.ts.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
                   reports every write, so ChatService can tell the UI the chat list changed.
+                  prompt-files.ts reads a saved prompt's files to attach.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
   lib/            Small helpers, like atomic JSON file writes, and oneAtATime for shortcuts
@@ -140,7 +142,8 @@ implement it in the matching `main/api/` file. Typecheck fails until both sides 
 a fallback, and implement it in `mac.ts`. Logic that doesn't need the OS, like
 `core/selection/copy-selection.ts`, goes in `core/` with the OS bits passed in, so it can be
 tested. `frontmostApp` is already there as a placeholder for a roadmap feature. The global
-shortcuts that use these, ⌃⌥A and ⌃⌥S, are in `main/quick-actions.ts`.
+shortcuts that use these, ⌃⌥A and ⌃⌥S, are in `main/quick-actions.ts`, with ⌃⌥Q. ⌃⌥Q and ⌃⌥A
+open the compact answer view: `ChatWindow.showQuick` in main, `components/QuickView.tsx` in the UI.
 
 **A theme.** Copy `renderer/src/themes/mangle.css`, rename the selector, import it in
 `styles.css`, and add it to the picker in Settings.
