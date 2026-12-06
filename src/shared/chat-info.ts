@@ -1,5 +1,6 @@
 import { latestSummary } from './compaction'
 import { formatTokens, timeAgo } from './format'
+import { messageText } from './message-parts'
 import type { Chat, ChatInfo, Message } from './types'
 import { formatCost, totalUsage } from './usage-display'
 
@@ -14,6 +15,8 @@ export interface InfoRow {
   label: string
   value: string
   hint?: string
+  /** A message in the chat: picking the row goes to it. */
+  messageId?: string
 }
 
 export interface InfoGroup {
@@ -63,8 +66,40 @@ export function chatInfoGroups(input: {
   return [
     { heading: 'Chat', rows: about },
     { heading: 'Next request', rows: info ? nextRequest(info, latestSummary(messages) >= 0, exact) : [] },
+    { heading: 'Biggest messages', rows: info ? biggest(info, messages) : [] },
     { heading: 'Spent so far', rows: spent(messages) },
   ]
+}
+
+/**
+ * The messages that take the most of the next request: often one pasted file or screenshot, sent
+ * again with every reply. Shares are of the estimate, like the parts above.
+ */
+function biggest({ breakdown, biggest }: ChatInfo, messages: Message[]): InfoRow[] {
+  const estimated = Object.values(breakdown).reduce((a, b) => a + b, 0)
+  return biggest.flatMap(({ messageId, tokens }) => {
+    const message = messages.find((m) => m.id === messageId)
+    if (!message) return []
+    const files = message.attachments.length
+    return [
+      {
+        id: `message:${messageId}`,
+        label: preview(message),
+        value: share(tokens, estimated),
+        hint: [message.role === 'user' ? 'Yours' : 'A reply', files > 0 && counted(files, 'attachment', 'attachments')]
+          .filter(Boolean)
+          .join(' · '),
+        messageId,
+      },
+    ]
+  })
+}
+
+/** A message's first line, or its attachments' names when it has no text. */
+function preview(message: Message): string {
+  const line = messageText(message).trim().split('\n')[0]!.trim()
+  const text = line || message.attachments.map((a) => a.name).join(', ') || 'No text'
+  return text.length > 60 ? `${text.slice(0, 59)}…` : text
 }
 
 /**

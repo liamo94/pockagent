@@ -64,7 +64,8 @@ replies, tool calls and their results, and attachments (images, and text files i
 `<file name="…">` blocks). `estimateTokens` is its sum. ⌘K → Chat info… shows it for the open
 chat, as `ChatService.info` works it out. It's a breakdown of the next request, not of what the
 chat has cost, but every request sends all of it again, so the biggest part of it is what makes
-each reply expensive. Often that's one pasted file or screenshot.
+each reply expensive. Often that's one pasted file or screenshot, so Chat info also lists the
+three biggest messages, each estimated on its own, and picking one takes you to it.
 
 ## How full a chat is
 

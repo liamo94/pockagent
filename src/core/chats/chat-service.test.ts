@@ -503,11 +503,17 @@ describe('ChatService', () => {
       { kind: 'text', name: 'a.md', mediaType: 'text/markdown', data: new TextEncoder().encode('y'.repeat(400)) },
     ])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [mine, reply] = await store.listMessages(chat.id)
     expect(await service.info(chat.id)).toEqual({
       // The message's wrapping counts as yours, and the inlined file (427 characters, with its tag) as an attachment.
       breakdown: { instructions: NO_TOOLS + 3 + 4, user: 4 + 10, assistant: 4 + 1, tools: 0, attachments: 107 },
       size: { tokens: NO_TOOLS + 7 + 14 + 5 + 107, counted: false, limit: 800 + NO_TOOLS },
       canCount: false,
+      // Your message with its file, then the reply.
+      biggest: [
+        { messageId: mine!.id, tokens: 14 + 107 },
+        { messageId: reply!.id, tokens: 5 },
+      ],
     })
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
@@ -654,6 +660,11 @@ describe('ChatService', () => {
       expect(events).toContainEqual({ type: 'statuses', statuses: { [chat.id]: { type: 'compacting' } } })
       expect(events).toContainEqual({ type: 'messages-changed', chatId: chat.id })
       expect(service.getStatuses()).toEqual({})
+      // Only what's after the summary is sent, so only that can be among the biggest messages.
+      const sent = new Set(messages.slice(3).map((m) => m.id))
+      const { biggest } = (await service.info(chat.id))!
+      expect(biggest.length).toBeGreaterThan(0)
+      expect(biggest.every((b) => sent.has(b.messageId))).toBe(true)
 
       // From now on the model gets the summary, not the first exchange.
       await exchange(service, chat.id, 'third')

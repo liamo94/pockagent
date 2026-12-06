@@ -19,7 +19,7 @@ import type {
 import { buildContext, type ModelContext } from '../ai/context/build-context'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
-import { estimateBreakdown } from '../ai/context/estimate-tokens'
+import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
 import { Summariser } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
@@ -186,7 +186,27 @@ export class ChatService {
       breakdown: estimateBreakdown(next.context),
       size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
+      biggest: await this.biggestMessages(next.messages),
     }
+  }
+
+  /**
+   * The messages that take the most of the next request, each estimated on its own as it's sent:
+   * a reply as its text and tool calls, your message with its attachments. Only those after the
+   * latest summary are sent.
+   */
+  private async biggestMessages(messages: Message[], count = 3): Promise<ChatInfo['biggest']> {
+    const sent = messages.slice(latestSummary(messages) + 1).filter((m) => m.role !== 'summary')
+    const sizes = await Promise.all(
+      sent.map(async (m) => ({
+        messageId: m.id,
+        tokens: estimateTokens({ instructions: undefined, messages: (await this.contextOf([m])).messages }),
+      })),
+    )
+    return sizes
+      .filter((s) => s.tokens > 0)
+      .sort((a, b) => b.tokens - a.tokens)
+      .slice(0, count)
   }
 
   /**

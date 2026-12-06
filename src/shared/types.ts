@@ -71,6 +71,8 @@ export interface ChatInfo {
   size: { tokens: number; counted: boolean; limit: number | null }
   /** The provider can count the next request exactly (`chats.countTokens`). */
   canCount: boolean
+  /** The few messages that take the most of the next request, by estimate, biggest first. */
+  biggest: { messageId: string; tokens: number }[]
 }
 
 /** How full a chat is for its model, by estimate. */
