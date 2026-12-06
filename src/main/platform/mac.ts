@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { app, clipboard, ClipboardItem, desktopCapturer, systemPreferences } from 'electron'
+import { copySelection, type SelectionClipboard } from '@core/selection/copy-selection'
+import { isPrivateClipboard } from '../clipboard'
 import type { Platform } from './index'
 import { notYet } from './not-yet'
 
@@ -34,36 +36,26 @@ function run() {
 const jxa = async (script: string): Promise<string> =>
   (await run('osascript', ['-l', 'JavaScript', '-e', script])).stdout.replace(/\n$/, '')
 
-/** What's on the clipboard, every type read out now, since a read item's data can't be fetched once it changes. */
-async function saveClipboard(): Promise<ClipboardItem[]> {
-  const items = await clipboard.read().catch(() => [])
-  return Promise.all(
-    items.map(
-      async (item) =>
-        new ClipboardItem(
-          Object.fromEntries(await Promise.all(item.types.map(async (type) => [type, await item.getType(type)]))),
-        ),
-    ),
-  )
-}
-
-/** Copies the selection with ⌘C, for apps the Accessibility API can't read, and puts back what was on the clipboard. */
-async function copySelection(): Promise<string | null> {
-  const saved = await saveClipboard()
-  clipboard.clear()
-  try {
-    await jxa(PRESS_COPY)
-    // The app copies in its own time; half a second is plenty, and nothing means nothing was selected.
-    for (let i = 0; i < 25; i++) {
-      const text = await clipboard.readText()
-      if (text) return text
-      await sleep(20)
-    }
-    return null
-  } finally {
+/** The real clipboard for copySelection. Every type is read out on save, since a read item's data can't be fetched once it changes. */
+const selectionClipboard: SelectionClipboard<ClipboardItem[]> = {
+  save: async () => {
+    const items = await clipboard.read().catch(() => [])
+    return Promise.all(
+      items.map(
+        async (item) =>
+          new ClipboardItem(
+            Object.fromEntries(await Promise.all(item.types.map(async (type) => [type, await item.getType(type)]))),
+          ),
+      ),
+    )
+  },
+  restore: async (saved) => {
     if (saved.length > 0) await clipboard.write(saved).catch(() => {})
     else clipboard.clear()
-  }
+  },
+  clear: () => clipboard.clear(),
+  readText: () => clipboard.readText(),
+  isPrivate: isPrivateClipboard,
 }
 
 export const mac: Platform = {
@@ -83,7 +75,8 @@ export const mac: Platform = {
   },
   selectedText: async () => {
     const text = await jxa(AX_SELECTION).catch(() => '')
-    return text.trim() ? text : copySelection()
+    if (text.trim()) return text
+    return copySelection({ clipboard: selectionClipboard, pressCopy: () => jxa(PRESS_COPY).then(() => {}), sleep })
   },
   canCaptureScreen: () => systemPreferences.getMediaAccessStatus('screen') === 'granted',
   requestScreenPermission: () => {

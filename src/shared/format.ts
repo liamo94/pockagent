@@ -1,3 +1,6 @@
+/** Text on one line, for a preview: each run of spaces and line breaks becomes one space. */
+export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
 /** "5m ago", "3h ago", "Mar 4". */
 export function timeAgo(time: number, now = Date.now()): string {
   const minutes = Math.floor((now - time) / 60_000)

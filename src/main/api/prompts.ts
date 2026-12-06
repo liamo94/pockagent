@@ -26,7 +26,7 @@ export const promptsApi = ({ store, emit }: AppContext): ApiGroups['prompts'] =>
     }),
     removeAttachment: changing((id: string) => store.removePromptAttachment(id)),
     files: async (promptId) => {
-      const prompt = (await store.listPrompts()).find((p) => p.id === promptId)
+      const prompt = await store.getPrompt(promptId)
       if (!prompt) throw new Error('That saved prompt no longer exists.')
       return Promise.all(
         prompt.attachments.map(async (a) => {

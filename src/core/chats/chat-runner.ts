@@ -141,12 +141,26 @@ export class ChatRunner {
   start(chatId: string, continuing?: Message): void {
     const run = this.begin(chatId, { type: 'replying' })
     void this.reply(chatId, run, continuing)
-      .catch((error) => {
+      .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
         this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
+        await this.abandon(run, describeError(error))
         return null
       })
       .then((ended) => this.finish(chatId, ended))
+  }
+
+  /**
+   * Marks a reply that broke off outside the model call as failed, rather than leaving it
+   * streaming until the next launch. A message queued behind it then goes back to the composer.
+   */
+  private async abandon(run: Run, error: string): Promise<void> {
+    if (!run.reply) return
+    const { messageId, parts } = run.reply
+    const message = await this.deps.store
+      .updateMessage(messageId, { parts: parts.parts, status: 'error', error })
+      .catch(() => null)
+    if (message) this.deps.emit({ type: 'message-updated', message })
   }
 
   /**

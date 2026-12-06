@@ -34,7 +34,9 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 5. **Paste options:** only the code block, plain text, or pick which reply.
 6. **Quick answer mode.** One-line questions get the answer in a small popup that fades. Acting on
-   selected text should use the same view: today its reply opens as a full chat.
+   selected text should use the same view: today its reply opens as a full chat. Build that
+   message in main then, and move its instructions from `shared/selection-actions.ts` to
+   `core/ai/prompts/` with the other prompts we write.
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
 10. **PDFs.** Sent as files to providers that read them, as extracted text to the rest. Concept page:
@@ -50,6 +52,9 @@ in Phase 4 turns out to be cheap, pull it forward.
     prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
     Without one, acting on selected text puts the selection after the prompt's text, in `<text>`
     tags.
+18. **Know when ⌘C copied nothing.** Compare `NSPasteboard.changeCount` before and after acting on
+    selected text presses ⌘C, so an editor that copies the whole line with nothing selected, or
+    an app that copies late, can't act on the wrong text or leave it on your clipboard.
 
 ## Phase 5: Better replies
 
@@ -253,9 +258,6 @@ and recovery better than we would.
 Check these with every phase, not at the end.
 
 - VoiceOver labels on everything, and a finished reply announced through a polite live region.
-- Buttons that only show on hover can't be reached with the keyboard or VoiceOver: the × that
-  removes an attachment in the composer and in Settings → Saved prompts is `hidden` until you
-  hover. Show them on focus too (`group-focus-within`), or keep them in the tab order.
 - Respect Reduce Motion and Increase Contrast.
 - Follow the system text size.
 

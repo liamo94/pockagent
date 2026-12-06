@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SELECTION_ACTIONS, selectionMessage, selectionPreview } from './selection-actions'
+import { isSelectionMessage, SELECTION_ACTIONS, selectionMessage, selectionPreview } from './selection-actions'
 
 describe('selection actions', () => {
   const options = { translateTo: 'French' }
@@ -21,6 +21,12 @@ describe('selection actions', () => {
 
   it('puts the text after the instruction, in tags', () => {
     expect(selectionMessage('  Fix it. ', 'teh cat\nsat')).toBe('Fix it.\n\n<text>\nteh cat\nsat\n</text>')
+  })
+
+  it('knows its own messages, so history can leave them out', () => {
+    expect(isSelectionMessage(selectionMessage('Fix it.', 'teh cat\nsat'))).toBe(true)
+    expect(isSelectionMessage(selectionMessage('', 'teh cat'))).toBe(true)
+    expect(isSelectionMessage('What does <text> mean in XML?')).toBe(false)
   })
 
   it('previews the selection on one line, cut short', () => {

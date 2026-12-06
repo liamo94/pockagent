@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { clipboard, nativeImage } from 'electron'
+import { oneLine } from '@shared/format'
 import type { AttachmentInput, ClipboardOffer } from '@shared/types'
 
 /**
@@ -41,7 +42,7 @@ const signature = (value: string | Buffer): string => createHash('sha1').update(
  */
 const PRIVATE_TYPES = ['org.nspasteboard.ConcealedType', 'org.nspasteboard.TransientType']
 
-async function isPrivate(): Promise<boolean> {
+export async function isPrivateClipboard(): Promise<boolean> {
   const found = await Promise.all(
     PRIVATE_TYPES.map((type) =>
       // If this check isn't supported, carry on as before rather than breaking the clipboard chip.
@@ -52,7 +53,7 @@ async function isPrivate(): Promise<boolean> {
 }
 
 async function read(): Promise<{ signature: string; offer: ClipboardOffer; attachment: AttachmentInput } | null> {
-  if (await isPrivate()) return null
+  if (await isPrivateClipboard()) return null
   const [item] = await clipboard.read()
   if (!item) return null
   if (item.types.includes('image/png')) {
@@ -67,7 +68,7 @@ async function read(): Promise<{ signature: string; offer: ClipboardOffer; attac
   if (!item.types.includes('text/plain')) return null
   const text = await (await item.getType('text/plain')).text()
   if (!text.trim()) return null
-  const preview = text.trim().replace(/\s+/g, ' ')
+  const preview = oneLine(text)
   return {
     signature: signature(text),
     offer: { kind: 'text', preview: preview.length > 60 ? `${preview.slice(0, 59)}…` : preview },

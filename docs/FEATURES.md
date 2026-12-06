@@ -108,6 +108,12 @@ language label and a copy button.
 - **Placeholders in saved prompts** (Phase 4). `{{selection}}`, `{{clipboard}}` and `{{date}}`,
   filled in when the prompt runs. "Translate {{selection}} into French" says where the text goes
   instead of always putting it after the prompt.
+- **Know when ⌘C copied nothing** (Phase 4). Acting on selected text presses ⌘C in apps the
+  Accessibility API can't read, then waits half a second for text. Two cases fool it: VS Code and
+  other editors copy the whole line when nothing is selected, so you act on that line; and an app
+  that copies after the wait puts the selection on your clipboard after we put yours back.
+  Comparing the clipboard's change count (`NSPasteboard.changeCount`) before and after would show
+  whether anything was copied, and when.
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.
@@ -129,7 +135,6 @@ language label and a copy button.
 - **PDFs, folders and audio** (Phase 4).
   _Idea: Anthropic and OpenAI read PDFs directly, as both text and page images, so charts and
   scanned pages survive._
-- **Screenshots** (shipped). ⌃⌥S, pick part of the screen, and ask about it in a new chat.
 - **Office files** (Phase 4). Word, Excel, Pages and CSV, turned into text locally. These are most
   of what people want to ask about at work.
 - **A page from a link** (Phase 4). Paste a URL and attach the page as text. The fetch tool (Phase 9)

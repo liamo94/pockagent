@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateGroup, formatTokens, groupByDate } from './format'
+import { dateGroup, formatTokens, groupByDate, oneLine } from './format'
 
 const now = new Date(2026, 11, 1, 9, 30).getTime() // 1 Dec 2026, 9:30
 const at = (month: number, day: number, year = 2026): number => new Date(year, month, day, 23, 0).getTime()
@@ -36,5 +36,11 @@ describe('formatTokens', () => {
     expect(formatTokens(950)).toBe('950')
     expect(formatTokens(272_000)).toBe('272K')
     expect(formatTokens(1_050_000)).toBe('1.05M')
+  })
+})
+
+describe('oneLine', () => {
+  it('joins lines and squeezes spaces', () => {
+    expect(oneLine('  Review\n\n this   code ')).toBe('Review this code')
   })
 })

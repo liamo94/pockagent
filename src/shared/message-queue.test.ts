@@ -26,6 +26,8 @@ describe('sendsQueued', () => {
   it('hands it back after a reply you stopped or that failed', () => {
     expect(sendsQueued([message('user'), message('assistant', 'stopped')], 10)).toBe(false)
     expect(sendsQueued([message('user'), message('assistant', 'error')], 10)).toBe(false)
+    // Free, yet still streaming: it broke off.
+    expect(sendsQueued([message('user'), message('assistant', 'streaming')], 10)).toBe(false)
   })
 
   it('sends after a Compact, even when the reply before it was stopped', () => {

@@ -1,3 +1,5 @@
+import { oneLine } from './format'
+
 /**
  * Act on selected text: select text in any app, press the shortcut, pick what to do with it.
  * The picked action and the text go to a new chat as one message, and the reply can replace the
@@ -53,8 +55,11 @@ export function selectionMessage(instruction: string, text: string): string {
   return `${instruction.trim()}\n\n<text>\n${text}\n</text>`
 }
 
+/** Whether `text` is a message selectionMessage wrote, which ↑ in the composer leaves out. */
+export const isSelectionMessage = (text: string): boolean => /(^|\n\n)<text>\n[\s\S]*\n<\/text>$/.test(text)
+
 /** A short look at the selection, for the picker. */
 export function selectionPreview(text: string, max = 80): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
+  const flat = oneLine(text)
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
 }

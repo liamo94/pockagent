@@ -54,6 +54,7 @@ import {
 } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCommandId } from '@shared/commands'
+import { oneLine } from '@shared/format'
 import { fuzzySort } from '@shared/fuzzy'
 import { SELECTION_ACTIONS, selectionPreview } from '@shared/selection-actions'
 import type { Appearance } from '@shared/types'
@@ -254,8 +255,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         onValueChange={setQuery}
         placeholder={page ? PAGE_PLACEHOLDER[page] : 'Type a command, model or chat…'}
         onKeyDown={(e) => {
-          // Backspace on an empty search goes back from a list to the commands.
-          if (page && e.key === 'Backspace' && !query) openPalette(null)
+          // Backspace on an empty search goes back from a list to the commands. Not from the
+          // selection's actions: the commands have no way back to them.
+          if (page && page !== 'act' && e.key === 'Backspace' && !query) openPalette(null)
         }}
       />
       <CommandList>
@@ -360,7 +362,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                 <BookTextIcon />
                 <div className="min-w-0 flex-1">
                   <div className="truncate">{p.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">{p.text.replace(/\s+/g, ' ')}</div>
+                  <div className="truncate text-xs text-muted-foreground">{oneLine(p.text)}</div>
                 </div>
               </CommandItem>
             ))}

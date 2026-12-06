@@ -22,7 +22,7 @@ import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
 import { notifyReply } from './notifications'
 import { TrayIcon } from './tray'
-import { platform } from './platform'
+import { quickActions } from './quick-actions'
 import { ChatWindow } from './window'
 
 /**
@@ -78,53 +78,7 @@ async function start(): Promise<void> {
       'toggle-expanded': () => chatWindow.toggleExpanded(),
       'toggle-pinned': () => chatWindow.togglePinned(),
       'hide-window': () => chatWindow.hide(true),
-      'act-on-selection': async () => {
-        // Reading another app's selection, and pressing ⌘C there, both need Accessibility access.
-        if (!platform.canPaste()) {
-          platform.requestPastePermission()
-          chatWindow.show()
-          emit({
-            type: 'toast',
-            kind: 'info',
-            message:
-              'To act on selected text, allow pockagent in System Settings › Privacy & Security › Accessibility, then try again.',
-          })
-          return
-        }
-        // Read before the window shows: the app you're in has to be in front.
-        const text = await platform.selectedText()
-        chatWindow.show()
-        if (text?.trim()) emit({ type: 'selection', text })
-        else
-          emit({
-            type: 'toast',
-            kind: 'info',
-            message: 'Select some text in another app first, then press the shortcut.',
-          })
-      },
-      'ask-about-screenshot': async () => {
-        if (!platform.canCaptureScreen()) {
-          platform.requestScreenPermission()
-          chatWindow.show()
-          emit({
-            type: 'toast',
-            kind: 'info',
-            message:
-              'To ask about a screenshot, allow pockagent in System Settings › Privacy & Security › Screen Recording, then try again.',
-          })
-          return
-        }
-        // Out of the way, so you can pick what's under it.
-        const wasVisible = chatWindow.isVisible()
-        chatWindow.hide(true)
-        const data = await platform.captureScreen()
-        if (!data) {
-          if (wasVisible) chatWindow.show()
-          return
-        }
-        chatWindow.show()
-        emit({ type: 'screenshot', image: { kind: 'image', name: 'Screenshot.png', mediaType: 'image/png', data } })
-      },
+      ...quickActions(chatWindow, emit),
       'open-data-folder': () => void shell.openPath(dataDir),
       'copy-diagnostics': async () => {
         const text = formatDiagnostics({

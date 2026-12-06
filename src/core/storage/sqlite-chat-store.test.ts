@@ -333,6 +333,10 @@ describe('SqliteChatStore', () => {
     await store.addPromptAttachment(gone.id, file('gone.md'))
     await store.deletePrompt(gone.id)
     expect((await store.listPrompts()).map((p) => p.name)).toEqual(['Kept'])
+    expect(await store.getPrompt(gone.id)).toBeNull()
+    expect((await store.getPrompt(kept.id))!.attachments.map((a) => a.name)).toEqual(['style.md'])
+    // A deleted prompt can't take new files, say from an editor left open.
+    await expect(store.addPromptAttachment(gone.id, file('late.md'))).rejects.toThrow(/no longer exists/)
 
     await store.purgeDeleted() // too soon: still there for a future sync
     expect([count('prompts'), count('prompt_attachments')]).toEqual([2, 3])

@@ -128,10 +128,16 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
 export function runCommand(id: string): boolean {
   const command = findCommand(id)
   const ctx = commandContext(useStore.getState())
-  if (!command || !commandApplies(command, ctx)) return false
+  // Global-only commands reach into the app you were in (⌃⌥A) or show the window, so not from inside it.
+  if (!command || command.inWindow === false || !commandApplies(command, ctx)) return false
   if (command.runsIn === 'window') HANDLERS[command.id as WindowCommandId](ctx)
   else reportErrors(api.commands.run(command.id))
   return true
+}
+
+/** Pastes the reply over the text selected in the other app, once: after that, the selection is gone. */
+export function replaceSelection(): void {
+  if (runCommand('paste-last-reply')) useStore.getState().forgetSelection()
 }
 
 /** Opens the inspector at the request behind `messageId`, growing the small window first to make room. */

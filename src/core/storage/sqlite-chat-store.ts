@@ -592,18 +592,31 @@ export class SqliteChatStore implements ChatStore {
     const rows = this.db
       .prepare('SELECT * FROM prompts WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE, created_at')
       .all() as PromptRow[]
+    return this.withAttachments(rows)
+  }
+
+  async getPrompt(id: string): Promise<SavedPrompt | null> {
+    const row = this.db.prepare('SELECT * FROM prompts WHERE id = ? AND deleted_at IS NULL').get(id) as
+      PromptRow | undefined
+    return row ? this.withAttachments([row])[0]! : null
+  }
+
+  /** The prompts with their attachments' details, not their data. */
+  private withAttachments(rows: PromptRow[]): SavedPrompt[] {
+    if (rows.length === 0) return []
     const attachments = this.db
       .prepare(
         `SELECT id, prompt_id, kind, name, media_type, size FROM prompt_attachments
-         WHERE deleted_at IS NULL ORDER BY created_at`,
+         WHERE deleted_at IS NULL AND prompt_id IN (${rows.map(() => '?').join(', ')}) ORDER BY created_at`,
       )
-      .all() as (Omit<AttachmentRow, 'message_id'> & { prompt_id: string })[]
+      .all(...rows.map((r) => r.id)) as (Omit<AttachmentRow, 'message_id'> & { prompt_id: string })[]
     return rows.map((row) => toPrompt(row, attachments.filter((a) => a.prompt_id === row.id).map(toAttachment)))
   }
 
-  private async getPrompt(id: string): Promise<SavedPrompt> {
-    const prompt = (await this.listPrompts()).find((p) => p.id === id)
-    if (!prompt) throw new Error(`No saved prompt ${id}`)
+  /** A saved prompt that hasn't been deleted, or an error. */
+  private async livePrompt(id: string): Promise<SavedPrompt> {
+    const prompt = await this.getPrompt(id)
+    if (!prompt) throw new Error('That saved prompt no longer exists.')
     return prompt
   }
 
@@ -613,11 +626,11 @@ export class SqliteChatStore implements ChatStore {
     this.db
       .prepare(`INSERT INTO prompts (id, name, text, created_at, updated_at) VALUES (?, ?, '', ?, ?)`)
       .run(id, name, now, now)
-    return this.getPrompt(id)
+    return this.livePrompt(id)
   }
 
   async updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt> {
-    const current = await this.getPrompt(id)
+    const current = await this.livePrompt(id)
     const model = patch.model === undefined ? current.model : patch.model
     this.db
       .prepare(
@@ -633,7 +646,7 @@ export class SqliteChatStore implements ChatStore {
         this.now(),
         id,
       )
-    return this.getPrompt(id)
+    return this.livePrompt(id)
   }
 
   async deletePrompt(id: string): Promise<void> {
@@ -649,6 +662,7 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async addPromptAttachment(promptId: string, a: AttachmentInput): Promise<void> {
+    await this.livePrompt(promptId)
     const now = this.now()
     this.db
       .prepare(

@@ -25,8 +25,16 @@ export function Row({ label, hint, children }: { label: string; hint?: string; c
   )
 }
 
-export /** For things that are hard to undo: the first click asks, the second does it. */
-function ConfirmButton({ label, confirm, onConfirm }: { label: string; confirm: string; onConfirm: () => void }) {
+/** For things that are hard to undo: the first click asks, the second does it. */
+export function ConfirmButton({
+  label,
+  confirm,
+  onConfirm,
+}: {
+  label: string
+  confirm: string
+  onConfirm: () => void
+}) {
   const [asking, setAsking] = useState(false)
   useEffect(() => {
     if (!asking) return
