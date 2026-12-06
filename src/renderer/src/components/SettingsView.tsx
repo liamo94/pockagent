@@ -17,6 +17,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
@@ -173,6 +174,15 @@ export function SettingsView() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+          </Row>
+          <Row label="Translate into" hint="For Translate, when you act on selected text">
+            <Input
+              key={settings.translateTo}
+              defaultValue={settings.translateTo}
+              aria-label="Translate into"
+              onBlur={(e) => e.target.value.trim() !== settings.translateTo && update({ translateTo: e.target.value })}
+              className="h-8 w-36"
+            />
           </Row>
           {/* Keyed so it resets if the saved prompt changes elsewhere. */}
           <SystemPrompt

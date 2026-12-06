@@ -225,6 +225,15 @@ export const COMMANDS = [
   { id: 'open-data-folder', title: 'Open data folder', runsIn: 'main' },
   { id: 'copy-diagnostics', title: 'Copy diagnostics', runsIn: 'main' },
   { id: 'open-inspector', title: 'Open inspector', runsIn: 'window' },
+  {
+    id: 'act-on-selection',
+    title: 'Act on selected text',
+    runsIn: 'main',
+    globalShortcut: 'Control+Alt+A',
+    // It reads the selection in the app you're in, so it only makes sense from outside pockagent.
+    inPalette: false,
+    inWindow: false,
+  },
   { id: 'open-usage', title: 'Usage', runsIn: 'window' },
   { id: 'copy-last-request', title: 'Copy last request', runsIn: 'main' },
   {

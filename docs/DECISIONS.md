@@ -209,7 +209,8 @@ something, and paste the answer back where you were.
 ## Opening and the window
 
 - **Opening it:**
-  - **Hotkeys:** ⌃⌥Space shows or hides it and ⌃⌥N starts a new chat. Both can be changed in Settings.
+  - **Hotkeys:** ⌃⌥Space shows or hides it, ⌃⌥N starts a new chat and ⌃⌥A acts on selected text. All
+    can be changed in Settings.
   - **Menu bar icon:** left-click opens the chat. Right-click shows a menu of active chats, Recent Chats ▸,
     New Chat, Settings and Quit.
   - **Launching it yourself** (Finder, Spotlight, the app icon) opens the window on top. Starting at login
@@ -220,6 +221,25 @@ something, and paste the answer back where you were.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
   - A pin button stops it hiding when you click elsewhere.
+- **Act on selected text (⌃⌥A):** select text in any app, press the shortcut, and pick what to do
+  with it: Rewrite, Fix spelling and grammar, Translate (into the language in Settings, English to
+  start), Explain, or a saved prompt.
+  - **Reading the selection** needs Accessibility access, the same as paste back; the first press
+    asks for it. Main asks the Accessibility API for the focused text's selection first, which
+    leaves the clipboard alone. Many native apps answer; browsers and Electron apps usually don't,
+    so then it presses ⌘C for you and puts back what was on the clipboard, every type it held.
+    It waits for the shortcut's keys to come up first, or ⌘C would arrive as ⌃⌥⌘C. A clipboard
+    manager will see that copy.
+  - **What's sent:** a new chat gets the action's instruction, then the text in `<text>` tags, as
+    one message (`shared/selection-actions.ts`). A saved prompt's text takes the instruction's place,
+    with its model, system prompt and files.
+  - **The result is a chat, and you choose.** The reply streams in the window, and nothing changes
+    in the other app until you say so. For actions that replace the text (all but Explain, and any
+    saved prompt), ↩ in an empty composer, or "Replace the selection", pastes the reply back over
+    the selection, with paste back. Or keep chatting to change it, and ↩ then pastes the latest
+    reply. Those instructions ask for the new text alone, so it can be pasted as it is.
+  - It's an ordinary chat in your history. The compact view for quick answers (4.6) should take it
+    over when it exists.
 - **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
 - **Settings** is a page inside the chat window, not a separate window.
 - **No Dock icon.** Launch at login is off by default.

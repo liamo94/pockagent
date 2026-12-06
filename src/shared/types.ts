@@ -405,3 +405,5 @@ export type AppEvent =
   | { type: 'usage-changed' }
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
+  /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */
+  | { type: 'selection'; text: string }

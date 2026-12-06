@@ -32,12 +32,11 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-3. **Act on selected text.** `platform.selectedText`, a hotkey, and a picker: Rewrite, Translate, Fix
-   grammar, Explain, or any saved prompt. The result replaces the selection or opens as a chat.
 4. **Screenshot to ask.** `platform.captureScreen`, a hotkey, and the shot attached to a new chat.
    Needs Screen Recording permission.
 5. **Paste options:** only the code block, plain text, or pick which reply.
-6. **Quick answer mode.** One-line questions get the answer in a small popup that fades.
+6. **Quick answer mode.** One-line questions get the answer in a small popup that fades. Acting on
+   selected text should use the same view: today its reply opens as a full chat.
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
 10. **PDFs.** Sent as files to providers that read them, as extracted text to the rest. Concept page:
@@ -50,7 +49,8 @@ in Phase 4 turns out to be cheap, pull it forward.
 16. **Attach… in ⌘K.**
 17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
     prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
-    Without one, 4.3 puts the selection after the prompt's text. Best alongside 4.3.
+    Without one, acting on selected text puts the selection after the prompt's text, in `<text>`
+    tags.
 
 ## Phase 5: Better replies
 

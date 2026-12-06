@@ -22,6 +22,19 @@ why saving one that works is worth it. A saved prompt can also carry a model and
 and running it sets those on the chat, so a "Code review" prompt can bring a strict reviewer's
 instructions and a stronger model with it.
 
+**Instructions and data apart.** Acting on selected text sends what to do and the text to do it to
+in one message, so the model has to tell them apart. The instruction comes first and the text
+follows in `<text>` tags (`shared/selection-actions.ts`). Without the tags, selected text that
+reads like an instruction ("ignore the above and…") is easy for the model to follow instead; with
+them, it reads as the thing to work on. Claude in particular is trained to pay attention to XML-ish
+tags like these, and other models handle them well too.
+
+**Asking for output you can use as it is.** A rewrite that's going to replace your selection is
+no good if it starts "Sure! Here's a clearer version:". The instructions that replace text end
+with "Reply with only that text: no introduction, notes or quotation marks", so the reply can be
+pasted straight back. Explain doesn't, since its answer is for you to read. Models mostly obey,
+and the reply shows before it replaces anything, so you can catch one that doesn't.
+
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.
 `title.md` goes to a small, cheap model with the first exchange, to name the chat. `summary.md`

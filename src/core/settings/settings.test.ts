@@ -19,7 +19,11 @@ describe('settings schema', () => {
 
   it('renames v1 shortcut names and keeps defaults for the rest', () => {
     const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
-    expect(settings.shortcuts).toEqual({ 'toggle-window': 'Command+Shift+Space', 'new-chat': 'Control+Alt+N' })
+    expect(settings.shortcuts).toEqual({
+      'toggle-window': 'Command+Shift+Space',
+      'act-on-selection': 'Control+Alt+A',
+      'new-chat': 'Control+Alt+N',
+    })
   })
 })
 

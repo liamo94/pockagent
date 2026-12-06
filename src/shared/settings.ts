@@ -83,6 +83,8 @@ export const settingsSchema = z
     /** "Custom instructions": sent as the system prompt in every chat. */
     systemPrompt: z.string().default('').catch(''),
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
+    /** The language "Translate" turns selected text into (shared/selection-actions.ts). */
+    translateTo: z.string().trim().min(1).default('English').catch('English'),
     theme: z.string().default('mangle').catch('mangle'),
     /** Global shortcuts per command ID. */
     shortcuts: OWN_SHORTCUTS.shortcuts,
