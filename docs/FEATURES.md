@@ -105,8 +105,9 @@ language label and a copy button.
 - **Format your own messages** (Phase 4). Your messages show as plain text. Render them as Markdown
   too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
   indent inside a code block).
-- **Slash commands** (Phase 4). Saved prompts plus built-ins like `/model`, `/new`, `/system` and
-  `/clear`, in an autocomplete menu. Faster than ⌘K for things you do mid-sentence.
+- **Placeholders in saved prompts** (Phase 4). `{{selection}}`, `{{clipboard}}` and `{{date}}`,
+  filled in when the prompt runs. "Translate {{selection}} into French" says where the text goes
+  instead of always putting it after the prompt.
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.
@@ -190,7 +191,7 @@ pages, and Backspace goes back.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
 - **Thinking: …** (Phase 6). A page that sets this chat's reasoning level.
-- **Persona: …** (Phase 6) and **Prompt: …** (Phase 4). Switch persona, or run a saved prompt.
+- **Persona: …** (Phase 6). Switch persona.
 - **New temporary chat** (Phase 7). See Privacy and security.
 - **Attach…** (Phase 4). The clipboard, a file, a screenshot, Link code, or a page from a link. One
   place for every way to add context.

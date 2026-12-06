@@ -21,6 +21,7 @@ const base: CommandContext = {
   nextUnreadChatId: null,
   runningChats: 0,
   deletedChat: null,
+  savedPrompts: 0,
   providers: [],
   appearance: 'system',
   editor: 'default',
@@ -50,6 +51,11 @@ describe('COMMANDS', () => {
       'Copy last request',
       'System prompt…',
     ])
+  })
+
+  it('offer saved prompts once there are some', () => {
+    expect(shown(base)).not.toContain('Run saved prompt…')
+    expect(shown({ ...base, savedPrompts: 2 })).toContain('Run saved prompt…')
   })
 
   it('offer chat commands once the chat has messages', () => {

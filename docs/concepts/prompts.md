@@ -15,6 +15,13 @@ written under the old instructions just sit in the history. It also means the
 [prompt cache](prompt-caching.md) stops matching at the system prompt, so the next request writes
 the whole chat to the cache again.
 
+**Saved prompts.** Text you'd otherwise type again and again, kept in Settings and run from the
+`/` menu or ⌘K. To the model there's nothing special about one: it arrives as an ordinary message
+from you, because that's all it is. What makes a prompt "good" lives entirely in its words, which is
+why saving one that works is worth it. A saved prompt can also carry a model and a system prompt,
+and running it sets those on the chat, so a "Code review" prompt can bring a strict reviewer's
+instructions and a stronger model with it.
+
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.
 `title.md` goes to a small, cheap model with the first exchange, to name the chat. `summary.md`

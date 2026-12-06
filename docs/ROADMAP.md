@@ -32,10 +32,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-2. **Slash commands.** A `/` menu in the composer with saved prompts and built-ins (`/model`,
-   `/new`, `/system`, `/clear`), and a "Prompt: …" page in ⌘K. Running a saved prompt fills the
-   composer with its text and files, switches the chat to its model, and sets the chat's own system
-   prompt (`setSystemPrompt`), or a new chat's draft one.
 3. **Act on selected text.** `platform.selectedText`, a hotkey, and a picker: Rewrite, Translate, Fix
    grammar, Explain, or any saved prompt. The result replaces the selection or opens as a chat.
 4. **Screenshot to ask.** `platform.captureScreen`, a hotkey, and the shot attached to a new chat.
@@ -52,6 +48,9 @@ in Phase 4 turns out to be cheap, pull it forward.
 14. **A page from a link,** attached as text.
 15. **Open an attachment** full size or in Quick Look.
 16. **Attach… in ⌘K.**
+17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
+    prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
+    Without one, 4.3 puts the selection after the prompt's text. Best alongside 4.3.
 
 ## Phase 5: Better replies
 

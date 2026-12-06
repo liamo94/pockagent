@@ -29,6 +29,7 @@ const base: CommandState = {
   pinned: false,
   sidebarHidden: false,
   deletedChat: null,
+  prompts: [],
 }
 
 describe('commandContext', () => {

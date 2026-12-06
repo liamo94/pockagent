@@ -270,13 +270,27 @@ something, and paste the answer back where you were.
     (6.2) build on it.
 - **Saved prompts** (Settings → Saved prompts): things you ask often, each with a name, the text
   it sends, and optionally its own model, system prompt and files.
-  - The model switches the chat to it, and the system prompt becomes the chat's own; left off,
-    each keeps the chat's. Running them comes with the `/` menu and ⌘K (4.2).
+  - Running one (the `/` menu, or ⌘K) puts its text and files in the composer, ahead of anything
+    you'd typed, and sends nothing: you can add to it first. Its model switches the chat to it,
+    and its system prompt becomes the chat's own; left off, each keeps the chat's. A toast says
+    when either changed, since the system prompt doesn't show anywhere. A model that's no longer
+    available is skipped, with a toast.
+  - Their files reach the UI through the API (`prompts.files`), not `fetch` on
+    `pockagent-attachment://`: the page's origin can't fetch from the scheme, only show images
+    from it.
   - They're stored in `chats.sqlite` with the chats (`prompts` and `prompt_attachments`), not in
     `settings.json`: they're your content, can hold files, and should sync with chats later. Deleted
     ones are kept 30 days, like chats.
   - Their files are served like a message's (`pockagent-attachment://`), and checked the same way.
   - Each field saves when you leave it, as the rest of Settings does.
+- **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
+  prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
+  closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a
+  message never opens it (`shared/slash-commands.ts`).
+  - Built-ins: `/model` opens ⌘K's models, `/new` starts a new chat, `/system` opens the System
+    prompt dialog, `/clear` empties the composer, attachments too.
+  - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
+    finds it from the top level.
 - **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, Retry on errors, and Continue on a
   cut-off reply.
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
