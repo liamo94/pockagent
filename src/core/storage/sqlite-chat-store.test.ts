@@ -211,6 +211,22 @@ describe('SqliteChatStore', () => {
     expect(await store.search('  ')).toEqual([])
   })
 
+  it('lists the text you sent, newest first and each once, for ↑ in the composer', async () => {
+    const first = await store.createChat(model)
+    const second = await store.createChat(model)
+    const gone = await store.createChat(model)
+    await store.addMessage({ chatId: first.id, role: 'user', parts: textParts('Fix grammar') })
+    await store.addMessage({ chatId: first.id, role: 'assistant', parts: textParts('Fixed.') })
+    await store.addMessage({ chatId: second.id, role: 'user', parts: textParts('Explain this') })
+    await store.addMessage({ chatId: second.id, role: 'user', parts: [] })
+    await store.addMessage({ chatId: gone.id, role: 'user', parts: textParts('Deleted chat') })
+    await store.addMessage({ chatId: first.id, role: 'user', parts: textParts('Fix grammar') })
+    await store.deleteChat(gone.id)
+
+    expect(await store.listSentTexts(10)).toEqual(['Fix grammar', 'Explain this'])
+    expect(await store.listSentTexts(1)).toEqual(['Fix grammar'])
+  })
+
   it('finds edited text and forgets the old text', async () => {
     const chat = await store.createChat(model)
     const message = await store.addMessage({

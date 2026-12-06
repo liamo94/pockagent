@@ -72,6 +72,8 @@ export interface ChatStore {
   getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null>
 
   search(query: string): Promise<SearchResult[]>
+  /** The text of your latest messages across all chats, newest first, each once. For ↑ in the composer. */
+  listSentTexts(limit: number): Promise<string[]>
   /**
    * Calls `listener` after each write with the chat it touched: the chat itself or its messages.
    * Returns a function that stops it. A store that syncs would report changes made elsewhere too.

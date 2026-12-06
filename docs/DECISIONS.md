@@ -291,6 +291,19 @@ something, and paste the answer back where you were.
   usage limit isn't retried, since it lasts hours.
 - **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
   to another one or hide the window. They live in memory, so quitting the app clears them.
+- **↑ recalls what you've sent,** like a shell. ↑ in an empty composer brings back your last
+  message, from any chat, and each ↑ goes further back; ↓ comes forward, and past the newest
+  leaves the composer empty. It goes back 100 messages, each once, and skips deleted chats
+  (`shared/message-history.ts`). It's browsing while the composer holds the message unchanged:
+  type into it and ↑ moves the caret again. A recalled message with several lines moves the caret
+  through its lines first.
+- **Queue a message while a reply streams.** ↩ during a reply (or a Compact) queues the message,
+  shown as a "Queued" chip above the composer, and it sends when the reply finishes. A second one
+  joins the first, a blank line apart, so the model gets one message. Click the chip to edit it
+  instead. If the reply is stopped or fails, the message goes back to the composer rather than
+  sending, since you may want to change it (`shared/message-queue.ts`). Deleting the chat puts it
+  back in the chat's draft, so Undo brings it back too. The queue lives in the UI's memory, like
+  drafts.
 - **No alternate reply branches** yet, though storage is ready for them.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in

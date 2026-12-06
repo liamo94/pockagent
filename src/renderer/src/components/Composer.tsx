@@ -1,6 +1,17 @@
 import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
-import { ArrowUpIcon, ClipboardIcon, FileTextIcon, PaperclipIcon, PlusIcon, SquareIcon, XIcon } from 'lucide-react'
+import {
+  ArrowUpIcon,
+  ClipboardIcon,
+  ClockIcon,
+  FileTextIcon,
+  PaperclipIcon,
+  PencilIcon,
+  PlusIcon,
+  SquareIcon,
+  XIcon,
+} from 'lucide-react'
 import { toast } from 'sonner'
+import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -8,7 +19,7 @@ import { api } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName } from '@/lib/format'
-import { composerRef, useCurrentChat, useDraft, useStore } from '@/lib/store'
+import { composerRef, useCurrentChat, useDraft, useQueued, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
@@ -24,7 +35,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
   const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
+  const queueMessage = useStore((s) => s.queueMessage)
   const stopHint = useShortcutHint('stop-reply')
+  /** Where ↑ and ↓ are in what you've sent (shared/message-history.ts). */
+  const history = useRef<HistoryBrowse | null>(null)
 
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
@@ -66,7 +80,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }
 
   const submit = (): void => {
-    if (busy || (!text.trim() && pending.length === 0)) return
+    if (!text.trim() && pending.length === 0) return
+    if (busy && chatId) {
+      // It goes when the reply finishes.
+      queueMessage(chatId, { text: text.trim(), attachments: pending })
+      updateDraft(chatId, () => ({ text: '', attachments: [] }))
+      return
+    }
     const attachments = pending.map((p) => p.input)
     pending.forEach((p) => p.url && URL.revokeObjectURL(p.url))
     updateDraft(chatId, () => ({ text: '', attachments: [] }))
@@ -78,6 +98,28 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       const to = chatId ?? useStore.getState().currentChatId
       updateDraft(to, (draft) => ({ ...draft, text: draft.text || text }))
       attachments.forEach((attachment) => add(attachment, to))
+    })
+  }
+
+  const moveInHistory = async (input: HTMLTextAreaElement, step: HistoryStep): Promise<void> => {
+    const to = chatId
+    let browse: HistoryBrowse | null
+    if (isBrowsing(history.current, text)) {
+      browse = stepHistory(history.current, step)
+    } else {
+      // A first ↑ from an empty composer. Don't fill it if you've typed or moved on meanwhile.
+      const entries = await api.messages.history()
+      const state = useStore.getState()
+      if (entries.length === 0 || state.currentChatId !== to || state.drafts[to ?? '']?.text) return
+      browse = { entries, index: 0 }
+    }
+    history.current = browse
+    const value = browse ? browse.entries[browse.index]! : ''
+    updateDraft(to, (draft) => ({ ...draft, text: value }))
+    // Going up leaves the caret at the start, ready for the next ↑; going down, at the end.
+    requestAnimationFrame(() => {
+      const at = step === 'older' ? 0 : value.length
+      input.setSelectionRange(at, at)
     })
   }
 
@@ -106,6 +148,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       onDrop={onDrop}
     >
       <ContextWarning />
+      {chatId && <QueuedChip chatId={chatId} />}
       {clipboardOffer && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
           <button
@@ -169,13 +212,23 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           autoFocus
           rows={1}
           value={text}
-          placeholder={dragging ? 'Drop to attach' : 'Ask anything…'}
+          placeholder={dragging ? 'Drop to attach' : busy ? 'Queue a message…' : 'Ask anything…'}
           onChange={(e) => setText(e.target.value)}
           onPaste={onPaste}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.nativeEvent.isComposing) {
+            if (e.nativeEvent.isComposing) return
+            if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
               e.preventDefault()
               submit()
+            }
+            const step = e.key === 'ArrowUp' ? 'older' : e.key === 'ArrowDown' ? 'newer' : null
+            if (step && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+              const input = e.currentTarget
+              const selection = { start: input.selectionStart, end: input.selectionEnd }
+              if (takesArrow(step, text, selection, history.current)) {
+                e.preventDefault()
+                void moveInHistory(input, step)
+              }
             }
           }}
           // Grows with the text (field-sizing), up to max-h.
@@ -231,6 +284,32 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** A message you sent while the reply streams, waiting for it to finish. Click to edit it instead. */
+function QueuedChip({ chatId }: { chatId: string }) {
+  const queued = useQueued(chatId)
+  const unqueueMessage = useStore((s) => s.unqueueMessage)
+  if (!queued) return null
+  const files = queued.attachments.length
+  const preview = queued.text.replace(/\s+/g, ' ') || `${files} attachment${files === 1 ? '' : 's'}`
+  return (
+    <div className="mx-auto mb-2 flex max-w-3xl">
+      <button
+        type="button"
+        title="Sends when the reply finishes. Click to edit it instead."
+        aria-label={`Queued: ${preview}. Edit`}
+        onClick={() => unqueueMessage(chatId)}
+        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+      >
+        <ClockIcon className="size-3.5 shrink-0 text-teal" />
+        <span className="shrink-0">Queued</span>
+        <span className="truncate text-muted-foreground">{preview}</span>
+        {files > 0 && queued.text && <PaperclipIcon className="size-3 shrink-0 text-muted-foreground" />}
+        <PencilIcon className="size-3 shrink-0" />
+      </button>
     </div>
   )
 }
