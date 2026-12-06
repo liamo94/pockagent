@@ -20,11 +20,13 @@ export interface ChatSize {
 }
 
 /**
- * The newest reply the provider counted, as an index into `messages`, or -1. Only one after the
- * latest summary, which changed what's sent, and from the chat's model: another model's tokenizer
- * counts differently.
+ * The newest reply the provider counted, as an index into `messages`, or -1. Only one written after
+ * the latest summary, which changed what's sent, and from the chat's model: another model's
+ * tokenizer counts differently.
  */
 export function countedReply(messages: Message[], model: ModelRef): number {
+  const from = latestSummary(messages)
+  const summary = messages[from]
   const index = messages.findLastIndex(
     (m) =>
       m.role === 'assistant' &&
@@ -33,7 +35,10 @@ export function countedReply(messages: Message[], model: ModelRef): number {
       !m.usage.estimated &&
       sameModel(m.model, model),
   )
-  return index > latestSummary(messages) ? index : -1
+  // Compact saves the summary above your latest message, so the reply below that can be older than
+  // the summary, and was sent everything the summary replaced.
+  const after = index > from && (!summary || messages[index]!.createdAt > summary.createdAt)
+  return after ? index : -1
 }
 
 export async function chatSize(input: {

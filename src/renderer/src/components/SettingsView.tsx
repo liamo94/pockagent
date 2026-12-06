@@ -61,7 +61,7 @@ function MonthUsage() {
   const tokens = total ? formatTokens(total.inputTokens + total.outputTokens) : '…'
   return (
     <Row
-      label={`This month: ${total ? `${total.cost !== null ? formatCost(total.cost) : '$0'} · ${tokens} tokens` : '…'}`}
+      label={`This month: ${total ? `${total.cost !== null ? formatCost(total.cost) : 'nothing spent'} · ${tokens} tokens` : '…'}`}
       hint={
         total?.apiCost
           ? `Your plan covered about ${formatCost(total.apiCost)} more at API prices. Every model call counts, titles too.`

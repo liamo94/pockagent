@@ -40,7 +40,8 @@ describe('requests', () => {
           role: 'assistant',
           content: [
             { type: 'reasoning', text: 'Hmm.' },
-            { type: 'text', text: 'A cat.' },
+            // As the AI SDK hands over every reply's text.
+            { type: 'text', text: 'A cat.', providerOptions: undefined },
           ],
         },
       ],

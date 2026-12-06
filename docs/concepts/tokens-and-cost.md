@@ -98,11 +98,13 @@ reply and its earlier steps. So `chatSize` (`core/ai/context/chat-size.ts`) star
 and estimates only what's been added since: the reply's own words and anything after it. The
 bar, the composer's counter and compaction all use it.
 
-It only uses a reply after the latest summary, since a summary changes what's sent. The reply has
-to come from the chat's model too, because each provider's tokenizer counts differently. Edit your
-custom instructions and the new size shows from the next reply's count. Claude Code is left
-out: its count includes its own prompt (about 570 tokens with Haiku) and the way it wraps the
-chat, so it isn't the chat's size. Its chats are estimated throughout.
+It only uses a reply written after the latest summary, since a summary changes what's sent.
+Written after, not just placed after: Compact saves its summary above your latest message, so the
+reply below that is older than the summary, and its count is of the whole chat before it. The
+reply has to come from the chat's model too, because each provider's tokenizer counts
+differently. Edit your custom instructions and the new size shows from the next reply's count.
+Claude Code is left out: its count includes its own prompt (about 570 tokens with Haiku) and the
+way it wraps the chat, so it isn't the chat's size. Its chats are estimated throughout.
 
 ## Counting exactly
 
@@ -154,7 +156,8 @@ your plan covers the cost.
 - **So `inputTokens` isn't the chat's size.** A reply's `inputTokens` adds up every model call it
   made: each step of the agent loop, and both goes of a reply you continued. The last call's
   count, which is how long the chat was, is saved separately as `contextTokens`. An estimate has
-  none.
+  none, and nor does a continued reply: the Continue's call was sent the reply's first part, so
+  starting the chat's size from it would count that part twice.
 - **A continued reply is priced once.** Its usage is one total, so a Continue saves today's price
   for all of it. A Continue that adds nothing keeps the price it had.
 - **A chat's total is what's on screen.** It adds up the replies and summaries in the chat, so a

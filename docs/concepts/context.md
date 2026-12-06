@@ -16,7 +16,9 @@ This has consequences:
 
 `core/ai/context/build-context.ts` turns saved messages into the request:
 
-- Your custom instructions become the **system prompt** (`instructions` in the AI SDK).
+- Your custom instructions become the **system prompt** (`instructions` in the AI SDK). While a
+  chat has no tools, which is every chat for now, the system prompt starts with a note saying so
+  (`no-tools.md`, see [prompts](prompts.md)).
 - Your messages become `user` messages. Text attachments are pasted in, wrapped in
   `<file name="...">` tags. Images go as image files, which vision models can read.
 - Replies become `assistant` messages. A reply that used tools becomes several messages, because

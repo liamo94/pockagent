@@ -19,7 +19,8 @@ const message = (role: Message['role'], text: string, extra: Partial<Message> = 
   finishReason: null,
   attachments: [],
   usage: null,
-  createdAt: 0,
+  // In the order they're made, which isn't always their order in the chat.
+  createdAt: nextId,
   updatedAt: 0,
   deletedAt: null,
   ...extra,
@@ -59,6 +60,13 @@ describe('chatSize', () => {
 
   it('estimates after a summary, which changed what’s sent', async () => {
     const compacted = [...chat, message('summary', 'They talked.'), message('user', 'Again')]
+    expect((await size(compacted)).counted).toBe(false)
+  })
+
+  it('estimates after a Compact, whose summary goes above a reply it’s newer than', async () => {
+    // Compact summarises everything before your latest message, and saves the summary above it.
+    const [question, reply] = [message('user', 'Again'), message('assistant', 'Sure.', { usage: counted })]
+    const compacted = [...chat.slice(0, 2), message('summary', 'They talked.'), question, reply]
     expect((await size(compacted)).counted).toBe(false)
   })
 

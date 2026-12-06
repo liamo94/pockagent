@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatTokens } from '@shared/format'
 import type { UsageEntry } from '@shared/types'
 import { formatCost, type UsageTotal } from '@shared/usage-display'
@@ -124,27 +124,32 @@ function Table({
 
 export function UsageView() {
   const [range, setRange] = useState<UsageRange>('month')
-  const [entries, setEntries] = useState<UsageEntry[] | null>(null)
+  // Kept with the range they were loaded for, so a slow load for the last range can't stand in.
+  const [loaded, setLoaded] = useState<{ range: UsageRange; entries: UsageEntry[] } | null>(null)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
 
-  const load = useCallback(() => {
-    void api.usage.list(rangeStart(range)).then(setEntries)
-  }, [range])
   useEffect(() => {
+    let current = true
+    const load = (): void => {
+      void api.usage.list(rangeStart(range)).then((entries) => current && setLoaded({ range, entries }))
+    }
     load()
     // Every call while it's open adds to it, so it keeps up.
-    return api.onEvent((event) => {
+    const stop = api.onEvent((event) => {
       if (event.type === 'usage-changed') load()
     })
-  }, [load])
+    return () => {
+      current = false
+      stop()
+    }
+  }, [range])
 
-  const report = entries && usageReport(entries, range)
+  const report = loaded?.range === range ? usageReport(loaded.entries, range) : null
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-2">
       <BackToChat />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-base font-medium">Usage</h1>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex gap-1 rounded-lg border p-0.5 text-xs">
             {(Object.keys(USAGE_RANGES) as UsageRange[]).map((r) => (
               <button
@@ -169,11 +174,13 @@ export function UsageView() {
               <div className="flex flex-wrap gap-x-8 gap-y-2">
                 <Stat
                   label="Spent"
-                  value={report.total.cost !== null ? spent(report.total) : '$0'}
+                  value={report.total.cost !== null ? spent(report.total) : 'Nothing'}
                   hint={
-                    report.total.estimated
-                      ? 'Partly estimated: some calls stopped before the provider counted them.'
-                      : undefined
+                    report.total.cost === null
+                      ? 'Every call was on your plan, or on a model with no known price.'
+                      : report.total.estimated
+                        ? 'Partly estimated: some calls stopped before the provider counted them.'
+                        : undefined
                   }
                 />
                 {report.total.apiCost > 0 && (

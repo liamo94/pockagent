@@ -1,3 +1,4 @@
+import { MockLanguageModelV4 } from 'ai/test'
 import { describe, expect, it } from 'vitest'
 import { anthropic } from './models/providers/anthropic'
 import { openai } from './models/providers/openai'
@@ -44,5 +45,22 @@ describe('countTokens', () => {
     const fetch: typeof globalThis.fetch = async () => new Response('{"error":"bad key"}', { status: 401 })
     const build = (capture: typeof globalThis.fetch) => anthropic.languageModel('bad', 'claude-test', capture)
     await expect(countTokens(build, anthropic.tokenCounter!, context, fetch)).rejects.toMatchObject({ statusCode: 401 })
+  })
+
+  it('says so when the model never sends a request, rather than counting nothing', async () => {
+    // A model that answers without fetching, like one that isn't on the network.
+    const offline = () =>
+      new MockLanguageModelV4({
+        doGenerate: async () => ({
+          content: [{ type: 'text', text: 'Hi' }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          warnings: [],
+        }),
+      })
+    await expect(countTokens(offline, anthropic.tokenCounter!, context)).rejects.toThrow('no request to count')
   })
 })

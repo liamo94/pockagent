@@ -97,8 +97,9 @@ Anthropic caches nothing shorter than a minimum, which depends on the model:
 
 A breakpoint before that many tokens is ignored, with no error: the usage just says nothing was
 read or written. So a short chat shows no caching at all. The system prompt's breakpoint only
-counts when your custom instructions (plus any summary) reach the minimum on their own; until then,
-the chat's breakpoint does the work.
+counts when the system prompt reaches the minimum on its own: the no-tools note is about 80
+tokens, so it takes your custom instructions or a summary. Until then, the chat's breakpoint does
+the work.
 
 ## Seeing it
 

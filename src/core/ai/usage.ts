@@ -1,8 +1,7 @@
 import type { LanguageModelV4Usage, SharedV4ProviderMetadata } from '@ai-sdk/provider'
 import type { LanguageModelUsage, ProviderMetadata } from 'ai'
 import type { ModelPrice, TokenUsage } from '@shared/types'
-import type { ModelContext } from './context/build-context'
-import { estimateTokens, estimateTextTokens } from './context/estimate-tokens'
+import { estimateTextTokens } from './context/estimate-tokens'
 
 /**
  * Token usage: how many tokens a reply read and wrote, as the provider counted them. A run can
@@ -72,13 +71,13 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
 }
 
 /**
- * A guess at what a model call that broke off used: everything it was sent, and the text and
- * thinking that arrived before it stopped. The provider charged for both but never said how much,
- * because it counts a call when it finishes. Thinking the provider hides isn't counted, so it runs
- * low.
+ * A guess at what a model call that broke off used: `sent`, the estimate of everything it was sent,
+ * and the text and thinking that arrived before it stopped. The provider charged for both but never
+ * said how much, because it counts a call when it finishes. Thinking the provider hides isn't
+ * counted, so it runs low. The reply's usage and the usage log both guess this way.
  */
-export function estimateUsage(sent: ModelContext, written: string): TokenUsage {
-  return { inputTokens: estimateTokens(sent), outputTokens: estimateTextTokens(written), estimated: true }
+export function estimateUsage(sent: number, written: string): TokenUsage {
+  return { inputTokens: sent, outputTokens: estimateTextTokens(written), estimated: true }
 }
 
 /** The usage with the model's price saved on it, so its cost doesn't change when the price does. */

@@ -18,8 +18,9 @@ to each other. "Concept page" means the change adds or updates a page in
 
 1. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Phase 1, done, made long
    chats keep working and errors say what to do. Phase 2, done, put every command in ⌘K and on the
-   keyboard. Phase 3, done, shows what goes to the model and what it costs. ⌘K and the inspector come early because every later phase adds commands, and every
-   AI feature is easier to build and learn from when you can see the exact request.
+   keyboard. Phase 3, done, shows what goes to the model and what it costs. ⌘K and the inspector
+   come early because every later phase adds commands, and every AI feature is easier to build and
+   learn from when you can see the exact request.
 2. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
    the model and its context.
 3. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
@@ -121,6 +122,8 @@ and Claude Code login, so they're best run together.
     chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
     breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
     one if it's as good. Concept page: prompt caching.
+18. **A spending limit.** A daily or monthly amount in Settings → Usage, from the usage log, with a
+    toast as you near it (80%) and when you pass it. It warns, it doesn't block.
 
 ## Phase 7: Privacy
 
@@ -154,7 +157,8 @@ pockagent goes from chat to agent.
 2. **Keep tool parts of failed replies** in the context. Lands with the first tool.
 3. **Tool log:** every tool run, its input and output, and who approved it.
 4. **Web search and fetch a URL,** the first tools. Pass the chat's tools to `countTokens` too
-   (`core/ai/count-tokens.ts`), or Count exactly in Chat info leaves their definitions out.
+   (`core/ai/count-tokens.ts`), or Count exactly in Chat info leaves their definitions out, and
+   count them in `ChatRunner`'s estimate of a reply that broke off, as the usage log's does.
 5. **Agent progress:** steps so far, and stop or redirect between steps. Concept page: agent loop.
 6. **MCP over stdio.** Servers in Settings, on or off per chat. Concept page: MCP.
 7. **MCP over HTTP,** with OAuth sign-in.
@@ -188,6 +192,8 @@ pockagent goes from chat to agent.
 2. **Folders or tags.**
 3. **Search filters:** by model, date, and chats with attachments.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
+5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,
+   from the usage log's `chat_id`.
 
 ## Ongoing: accessibility
 
@@ -220,6 +226,11 @@ screen.
   - Check every screen in light and dark, in the small and expanded window.
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
     title), so a change can be checked in one place. The Mock provider feeds it.
+  - A Mock model that bills per token: a price, cache reads and writes in its usage, and a
+    counting endpoint, so costs, the prompt cache, the chat's size from the provider's count and
+    Count exactly can all be checked without a real request.
+  - Save each model's name in the usage log, so the dashboard doesn't show ids like "sonnet" for a
+    provider you've disconnected.
 - **Provider logos:** in the provider picker, Settings, ⌘K, the add-key form and on replies that
   name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
   provider's definition so a new provider brings its own. Check each brand's logo rules first.

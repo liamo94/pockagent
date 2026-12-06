@@ -13,7 +13,7 @@ import type {
   TokenUsage,
 } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
-import { chatSize } from '../ai/context/chat-size'
+import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
 import { classifyError, describeError, errorAction, type ErrorKind } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
@@ -21,6 +21,7 @@ import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
 import type { ToolRegistry } from '../ai/tools/tool'
+import { estimateTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
@@ -79,6 +80,17 @@ interface Ended {
   status: Ending['status']
   /** Your first message in the chat, to name it from. */
   question: string
+}
+
+/**
+ * A reply's usage and its Continue's, added up. The Continue's call was sent the reply's first
+ * part, which the chat's size would then count again (core/ai/context/chat-size.ts), so the total
+ * keeps no size, and the chat's size starts from an earlier reply.
+ */
+function continued(reply: TokenUsage, more: TokenUsage): TokenUsage {
+  const usage = sumUsage(reply, more)
+  delete usage.contextTokens
+  return usage
 }
 
 /**
@@ -203,9 +215,10 @@ export class ChatRunner {
       emit({ type: 'toast', kind: 'error', message: `Couldn’t continue the reply. ${said}` })
     }
     // A run that stopped or failed keeps what its finished calls used, plus an estimate of the one
-    // that broke off after words arrived: the provider charged for it but never counted it.
+    // that broke off after words arrived: the provider charged for it but never counted it. Tool
+    // definitions aren't in `sent` (Phase 9 adds them), so with tools this runs below the log's.
     const { finished, written } = run.reply
-    const partial = written ? estimateUsage(sent, written) : null
+    const partial = written ? estimateUsage(estimateTokens(sent), written) : null
     const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
     const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing)
     // A Continue that added nothing keeps the price the reply was written at.
@@ -273,7 +286,7 @@ export class ChatRunner {
     const none = { error: null, errorAction: null }
     if (continuing && (stopped || !attempt.ok)) {
       const before = continuing.usage
-      const usage = before && brokeOff ? sumUsage(before, brokeOff) : (before ?? brokeOff)
+      const usage = before && brokeOff ? continued(before, brokeOff) : (before ?? brokeOff)
       return { status: 'complete', finishReason: 'length', ...none, usage }
     }
     if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: brokeOff }
@@ -281,7 +294,7 @@ export class ChatRunner {
       const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId))
       return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: brokeOff }
     }
-    const usage = continuing?.usage ? sumUsage(continuing.usage, attempt.usage) : attempt.usage
+    const usage = continuing?.usage ? continued(continuing.usage, attempt.usage) : attempt.usage
     return { status: 'complete', finishReason: attempt.finishReason, ...none, usage }
   }
 
@@ -334,26 +347,39 @@ export class ChatRunner {
     return context
   }
 
-  private contextOf(messages: Message[]): Promise<ModelContext> {
+  /** Whether replies go without tools, so the system prompt starts with the no-tools note. */
+  get noTools(): boolean {
+    return this.deps.tools.list().length === 0
+  }
+
+  /** What `messages` would send to the model, with today's system prompt. */
+  contextOf(messages: Message[]): Promise<ModelContext> {
     const { store, settings } = this.deps
     return buildContext({
       messages,
       systemPrompt: settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
-      noTools: this.deps.tools.list().length === 0,
+      noTools: this.noTools,
     })
   }
 
-  /** The context's size, the way the bar above the composer measures it (core/ai/context/chat-size.ts). */
-  private async sizeOf(chat: Chat, model: ModelRef, context: ModelContext): Promise<number> {
-    const size = await chatSize({
-      messages: await this.deps.store.listMessages(chat.id),
+  /**
+   * The size of `context`, the next request after `messages`, the way the bar above the composer
+   * measures it (core/ai/context/chat-size.ts).
+   */
+  sizeOf(messages: Message[], model: ModelRef, context: ModelContext): Promise<ChatSize> {
+    return chatSize({
+      messages,
       context,
       contextOf: (some) => this.contextOf(some),
       model,
       countsChat: this.deps.providers.counting(model.providerId).chatSize,
     })
-    return size.tokens
+  }
+
+  /** The size of the next request in `chat`, which sends `context`. */
+  private async tokensIn(chat: Chat, model: ModelRef, context: ModelContext): Promise<number> {
+    return (await this.sizeOf(await this.deps.store.listMessages(chat.id), model, context)).tokens
   }
 
   /**
@@ -365,7 +391,7 @@ export class ChatRunner {
     let context = await this.contextFor(chat.id, continuing)
     const info = (await this.deps.providers.models()).find((m) => sameModel(m, model))
     const limits = info?.limits
-    if (!limits || !shouldCompact(await this.sizeOf(chat, model, context), limits)) return context
+    if (!limits || !shouldCompact(await this.tokensIn(chat, model, context), limits)) return context
 
     let failure: unknown = null
     try {
@@ -374,7 +400,7 @@ export class ChatRunner {
       if (run.controller.signal.aborted) return null
       failure = error
     }
-    if (!shouldCompact(await this.sizeOf(chat, model, context), limits)) return context
+    if (!shouldCompact(await this.tokensIn(chat, model, context), limits)) return context
 
     const fitted = dropOldest(context, limits)
     if (fitted.dropped > 0) {
