@@ -22,6 +22,8 @@ export async function buildContext(input: {
   messages: Message[]
   systemPrompt: string
   loadAttachment: LoadAttachment
+  /** The chat has no tools, so the system prompt says the model can only reply with text. */
+  noTools?: boolean
 }): Promise<ModelContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -34,6 +36,7 @@ export async function buildContext(input: {
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
   const parts = [
+    input.noTools ? PROMPTS.noTools : '',
     input.systemPrompt.trim(),
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]

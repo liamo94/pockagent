@@ -4,6 +4,7 @@
  */
 import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
+import noTools from './no-tools.md?raw'
 import summary from './summary.md?raw'
 import title from './title.md?raw'
 
@@ -16,4 +17,9 @@ export const PROMPTS = {
   summary: summary.trim(),
   /** Goes above a summary that stands in for the start of a chat, in the system prompt. */
   compacted: compacted.trim(),
+  /**
+   * Starts the system prompt while a chat has no tools, so the model doesn't offer to run things or
+   * write tool calls as text. First, because it never changes, so the prompt cache keeps working.
+   */
+  noTools: noTools.trim(),
 }

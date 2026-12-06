@@ -27,6 +27,19 @@ const build = (messages: Message[], systemPrompt = '') =>
   buildContext({ messages, systemPrompt, loadAttachment: async () => null })
 
 describe('buildContext', () => {
+  it('starts the system prompt by saying the model can only reply with text, when the chat has no tools', async () => {
+    const messages = [message('user', [{ type: 'text', text: 'Is port 5173 free?' }])]
+    const toolless = await buildContext({
+      messages,
+      systemPrompt: 'Be brief.',
+      loadAttachment: async () => null,
+      noTools: true,
+    })
+    // First, where it never changes, so the prompt cache still matches after a summary arrives.
+    expect(toolless.instructions).toBe(`${PROMPTS.noTools}\n\nBe brief.`)
+    expect((await build(messages, 'Be brief.')).instructions).toBe('Be brief.')
+  })
+
   it('sends the latest summary in place of the messages before it', async () => {
     const context = await build(
       [

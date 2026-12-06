@@ -4,7 +4,8 @@ A prompt is any text you send a model to steer it. pockagent sends three kinds.
 
 **The system prompt.** Instructions above the conversation. Models treat it as more important
 than what users say, so it's where you set tone, rules and role. Yours comes from Settings, under
-Custom instructions, and `buildContext` sends it as `instructions` on every request. Per-chat
+Custom instructions, and `buildContext` sends it as `instructions` on every request. While a
+chat has no tools, which is every chat for now, it starts with `no-tools.md` (below). Per-chat
 system prompts and personas are on the roadmap (Phase 6).
 
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
@@ -15,6 +16,16 @@ and `compacted.md` introduces that summary when it stands in for the start of a 
 [compaction](compaction.md)).
 `continue.md` follows a cut-off reply when you press Continue (see
 [streaming](streaming.md#continuing-a-cut-off-reply)).
+
+`no-tools.md` starts the system prompt while a chat has no tools. It says the model can only
+reply with text: it can't run commands, touch files or browse, so it gives you the commands to
+run instead. Without it, models that are used to having tools behave as if they had them. Asked
+to check a port, Sonnet 5.5 through Claude Code said "I can run the check for you", then wrote
+`<invoke name="Bash">` markup into its reply as text, and nothing ran. Nothing in the request
+said otherwise: Claude Code runs with its tools off, and the system prompt was only your custom
+instructions. The prompt goes first because it never changes, so the
+[prompt cache](prompt-caching.md) still matches when your instructions or a summary change after
+it. It goes away once a chat has tools (Phase 9).
 
 **Tool descriptions.** When a model can call tools, it decides when to use each one by reading its
 description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or

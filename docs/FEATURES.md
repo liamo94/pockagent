@@ -16,7 +16,7 @@ _Idea_ line says what it is.
 
 ## Context and cost
 
-- **Keep the cache across a pause** (Phase 3). Anthropic's prompt cache lasts 5 minutes, so a reply
+- **Keep the cache across a pause** (Phase 6). Anthropic's prompt cache lasts 5 minutes, so a reply
   after a longer pause pays to write the whole chat again. Keep it warm with a cheap re-send, or
   use the 1-hour cache, whichever costs less.
   _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
@@ -278,12 +278,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   count in the inspector, to see where four characters a token is close and where it isn't.
   _Idea: a tokenizer splits text into pieces it learned from data, so code and other languages
   take more tokens per character than English._
-- **Why a request missed the cache** (Phase 3). Anthropic's cache diagnostics say where a request
+- **Why a request missed the cache** (Phase 6). Anthropic's cache diagnostics say where a request
   stopped matching the one before. In the inspector, it turns a "None" under Prompt cache into a
   reason: the system prompt changed, an earlier message was edited, a different model.
   _Idea: the cache is a prefix match, so one changed token early on means everything after it is
   read at full price._
-- **Automatic caching, to compare** (Phase 3). Let Anthropic place the cache breakpoint and move it
+- **Automatic caching, to compare** (Phase 6). Let Anthropic place the cache breakpoint and move it
   as the chat grows, and compare it with the two pockagent places.
 - **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,
   settings (without keys) and recent errors, for bug reports. The button copies versions,
