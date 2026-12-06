@@ -71,6 +71,14 @@ Other apps go further for big documents. ChatGPT sends a whole file only when it
 that match (retrieval, or RAG). Coding agents like Claude Code read a PDF a few pages at a time
 with a tool. Both need things pockagent doesn't have yet: an index, or tools (Phase 9).
 
+## Office files
+
+Word, Excel and PowerPoint files are zips of XML, and no model reads them directly. pockagent turns
+them into text on your Mac when you attach them (`core/ai/context/office.ts`), in a shape models
+read well: Word as Markdown (headings, lists, tables), each Excel sheet as CSV, each slide's text
+and notes. CSV costs fewer tokens than a Markdown table for the same cells, since there's no
+padding or `|` between them. Pictures in the files are left out for now.
+
 ## Summarising
 
 A chat can't grow forever: every model has a limit on how much context it reads. One way to make

@@ -86,6 +86,8 @@ async function userMessage(
     else if (a.kind === 'pdf' && pdfFiles.has(a.id)) content.push(pdfFile(a, stored.data))
     else if (a.kind === 'pdf')
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || noPdfText(a.name)) })
+    else if (a.kind === 'document')
+      content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no text]`) })
     else {
       const body = new TextDecoder().decode(stored.data)
       content.push({ type: 'text', text: inlineFile(a.name, body) })

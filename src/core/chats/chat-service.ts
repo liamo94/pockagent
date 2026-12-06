@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
+import { documentFormat } from '@shared/documents'
 import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { canReplay } from '@shared/requests'
@@ -21,6 +22,7 @@ import { buildContext, type ModelContext } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
+import { readDocument } from '../ai/context/office'
 import { readPdf } from '../ai/context/pdf'
 import { Summariser } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -123,12 +125,17 @@ export class ChatService {
   async send(chatId: string, text: string, attachments: AttachmentInput[], { quick = false } = {}): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
-    // A PDF's text is read once, here, and saved with it, for models that get the text.
+    // A PDF's or Office file's text is read once, here, and saved with it, for the model.
     const saved = await Promise.all(
       attachments.map(async (a) => {
-        if (a.kind !== 'pdf') return a
-        const { info, text } = await readPdf(a.name, a.data)
-        return { ...a, pdf: info, text }
+        if (a.kind === 'pdf') {
+          const { info, text } = await readPdf(a.name, a.data)
+          return { ...a, pdf: info, text }
+        }
+        const format = a.kind === 'document' ? documentFormat(a.name) : null
+        if (!format) return a
+        const { info, text } = readDocument(a.name, format, a.data)
+        return { ...a, document: info, text }
       }),
     )
     const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments: saved })

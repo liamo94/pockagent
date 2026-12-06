@@ -34,7 +34,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
-11. **Office files and CSV,** turned into text locally.
 12. **Folders,** as a file tree plus the files you pick.
 13. **Audio,** transcribed before sending.
 14. **A page from a link,** attached as text.
@@ -57,6 +56,13 @@ in Phase 4 turns out to be cheap, pull it forward.
 21. **Scans to models that only read text.** A scanned PDF has no text, so a model that can't
     read PDFs is only told so (4.10). Turn its pages into images for models that read images, or
     run macOS's text recognition (Vision) on them. Concept page: context.
+22. **Pictures in Office files.** Word and PowerPoint files are sent as their text, without the
+    pictures in them. Send those to models that read images, after the text where they sat, the
+    way a slide's chart matters as much as its title.
+23. **More document formats.** Older Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`),
+    OpenDocument (`.odt`, `.ods`, `.odp`) and RTF. macOS's `textutil` reads `.doc`, `.rtf` and
+    `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
+    export a copy), which needs the app and an Automation permission.
 
 ## Phase 5: Better replies
 
@@ -75,9 +81,10 @@ in Phase 4 turns out to be cheap, pull it forward.
 9. **Copy and paste as formatted text,** alongside Markdown and plain text (4.5 added Paste as
    plain text to Paste back's menu; formatted goes in the same menu, and Copy gets one).
 10. **HTML and SVG preview** in a sandboxed frame.
-11. **Read PDFs off the main thread.** `core/ai/context/pdf.ts` runs PDF.js in main, which waits
-    while it reads: about half a second for 200 pages of text. Time a big, image-heavy PDF, and
-    move the reading to a worker if it holds the window up.
+11. **Read PDFs and Office files off the main thread.** `core/ai/context/pdf.ts` runs PDF.js in
+    main, which waits while it reads: about half a second for 200 pages of text. `office.ts` unzips
+    and parses there too. Time a big, image-heavy PDF and a big spreadsheet, and move the reading
+    to a worker if it holds the window up.
 
 ## Phase 6: Model and context controls
 

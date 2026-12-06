@@ -1,6 +1,7 @@
 import { FileTextIcon, XIcon } from 'lucide-react'
+import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
 import { MAX_PDF_PAGES } from '@shared/pdf'
-import type { PdfInfo } from '@shared/types'
+import type { DocumentInfo, PdfInfo } from '@shared/types'
 import { cn } from '@/lib/utils'
 
 /** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
@@ -13,12 +14,13 @@ export interface PdfSending extends PdfInfo {
 /**
  * A file waiting to be sent: an image's thumbnail or a file's name, with × to remove it. The ×
  * shows on hover and when it has the keyboard, and stays in the tab order, so Tab reaches it. A
- * PDF also says how many pages it has and how it'll be sent.
+ * PDF also says how many pages it has and how it'll be sent, and an Office file what's in it.
  */
 export function AttachmentChip({
   name,
   imageUrl,
   pdf,
+  document,
   onRemove,
   size = 'md',
 }: {
@@ -26,6 +28,7 @@ export function AttachmentChip({
   /** Shown as a thumbnail when it's an image. */
   imageUrl?: string
   pdf?: PdfSending
+  document?: DocumentInfo
   onRemove: () => void
   size?: 'sm' | 'md'
 }) {
@@ -38,7 +41,7 @@ export function AttachmentChip({
         <div
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
-            pdf ? 'max-w-60' : 'max-w-40',
+            pdf || document ? 'max-w-60' : 'max-w-40',
             'flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-xs',
           )}
         >
@@ -46,6 +49,14 @@ export function AttachmentChip({
           <div className="min-w-0">
             <div className="truncate">{name}</div>
             {pdf && <PdfLine pdf={pdf} />}
+            {document && (
+              <div
+                className="truncate text-muted-foreground"
+                title="Sent as its text: pictures and formatting are left out."
+              >
+                {DOCUMENT_FORMATS[document.format].name} · {documentSummary(document)}
+              </div>
+            )}
           </div>
         </div>
       )}

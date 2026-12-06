@@ -5,6 +5,7 @@ import type {
   ChatInfo,
   Message,
   ModelRef,
+  DocumentInfo,
   NewChat,
   PdfInfo,
   ProviderId,
@@ -85,6 +86,8 @@ export interface PockagentApi {
   attachments: {
     /** Reads a PDF you're attaching: its pages and how much text they have. Throws for one that's locked or broken. */
     describePdf(name: string, data: Uint8Array): Promise<PdfInfo>
+    /** Reads a Word, Excel or PowerPoint file you're attaching: what's in it. Throws for one that's broken or locked. */
+    describeDocument(name: string, data: Uint8Array): Promise<DocumentInfo>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -190,7 +193,7 @@ export const API_METHODS = {
   },
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
-  attachments: { describePdf: true },
+  attachments: { describePdf: true, describeDocument: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
   quick: { ask: true, act: true },

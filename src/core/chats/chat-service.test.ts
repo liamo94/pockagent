@@ -16,6 +16,7 @@ import { refuseAll } from '../ai/tools/approval'
 import { defineTool, ToolRegistry } from '../ai/tools/tool'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
+import { makeDocx, wordParagraph } from '../testing/make-office'
 import { makePdf } from '../testing/make-pdf'
 import { z } from 'zod'
 
@@ -152,6 +153,26 @@ describe('ChatService', () => {
       { type: 'text', text: 'Summarise' },
     ])
     expect((await sent(true))[0]).toMatchObject({ type: 'file', mediaType: 'application/pdf', filename: 'report.pdf' })
+  })
+
+  it('sends an Office file as its text, read once and saved with it', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+    const { store, service, unseen } = setup(chatModel, { readsPdf: true })
+    const chat = await store.createChat(model)
+    const plan = {
+      kind: 'document' as const,
+      name: 'plan.docx',
+      mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      data: makeDocx(wordParagraph('Goals', { style: 'Heading1' }) + wordParagraph('Ship it.')),
+    }
+    await service.send(chat.id, 'Summarise', [plan])
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+    const [question] = await store.listMessages(chat.id)
+    expect(question!.attachments[0]!.document).toEqual({ format: 'word', chars: 17, words: 3, parts: 0 })
+    expect(chatModel.doStreamCalls[0]!.prompt[1]!.content).toEqual([
+      { type: 'text', text: '<file name="plan.docx">\n# Goals\n\nShip it.\n</file>' },
+      { type: 'text', text: 'Summarise' },
+    ])
   })
 
   it('asks for a short reply to a quick answer, and only to that reply', async () => {

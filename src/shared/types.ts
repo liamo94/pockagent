@@ -1,5 +1,6 @@
 // Types shared by the main process and the UI.
 import type { ChatStatus } from './chat-status'
+import type { DocumentFormat } from './documents'
 import type { WindowCommandId } from './commands'
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
@@ -164,7 +165,17 @@ export interface Chat extends Timestamps {
 export type MessageRole = 'user' | 'assistant' | 'summary'
 export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
 
-export type AttachmentKind = 'image' | 'text' | 'pdf'
+export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document'
+
+/** What main read from a Word, Excel or PowerPoint file (shared/documents.ts). */
+export interface DocumentInfo {
+  format: DocumentFormat
+  /** How long its text is, and in words. */
+  chars: number
+  words: number
+  /** Excel's sheets or PowerPoint's slides; 0 for Word. */
+  parts: number
+}
 
 /** What main read from a PDF: its pages, and how much text they have (none for a scan). */
 export interface PdfInfo {
@@ -180,6 +191,8 @@ export interface AttachmentMeta {
   size: number
   /** A PDF's pages and text, and whether you chose to send its text rather than the file. */
   pdf?: PdfInfo & { asText: boolean }
+  /** An Office file's format and what's in it. */
+  document?: DocumentInfo
 }
 
 /**
@@ -375,6 +388,8 @@ export interface AttachmentInput {
   pdf?: PdfInfo
   /** A PDF you chose to send as its text ("Send as text"), even to a model that reads PDFs. */
   asText?: boolean
+  /** An Office file's format and what's in it, read by main when you attach it. */
+  document?: DocumentInfo
 }
 
 export interface SearchResult {

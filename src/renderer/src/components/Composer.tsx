@@ -242,6 +242,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                 name={p.input.name}
                 imageUrl={p.url}
                 pdf={pdfs.sending(p, () => toggleText(p.key))}
+                document={p.input.document}
                 onRemove={() => remove(p.key)}
               />
             ))}
