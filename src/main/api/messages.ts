@@ -1,5 +1,5 @@
 import type { ApiGroups } from '@shared/api'
-import { isSelectionMessage } from '@shared/selection-actions'
+import { isSelectionMessage } from '@core/ai/prompts/selection'
 import type { AppContext } from '../app-context'
 import { checkAttachments } from '../attachments'
 

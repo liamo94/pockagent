@@ -80,17 +80,33 @@ export function editsText(keys: string): boolean {
 const OVERLAY_COMMANDS = ['open-palette', 'show-shortcuts']
 
 /**
+ * The commands whose keys work in the compact answer view: the ones for its answer. Everything
+ * else needs the chat on screen, so ⌘N or ⌘K there do nothing until you open it as a chat.
+ */
+const QUICK_VIEW_COMMANDS = [
+  'copy-last-reply',
+  'copy-last-code-block',
+  'paste-last-reply',
+  'paste-last-reply-plain',
+  'paste-last-code-block',
+  'stop-reply',
+  'hide-window',
+]
+
+/**
  * The command `keys` run inside the window, or null. While ⌘K, a dialog or a menu is open, the
  * keys belong to it, so ⌘⌫ in an empty ⌘K search doesn't delete the chat behind it. A key held
- * down (`repeat`) only runs commands that move through a list, so holding ⌘⇧C copies once.
+ * down (`repeat`) only runs commands that move through a list, so holding ⌘⇧C copies once. In
+ * the compact answer view (`quickView`), only the answer's own commands run.
  */
 export function commandForKeys(
   keys: string,
   shortcuts: Record<string, string>,
-  { overlayOpen, repeat }: { overlayOpen: boolean; repeat: boolean },
+  { overlayOpen, repeat, quickView = false }: { overlayOpen: boolean; repeat: boolean; quickView?: boolean },
 ): string | null {
   const id = Object.keys(shortcuts).find((commandId) => shortcuts[commandId] === keys)
   if (!id || (overlayOpen && !OVERLAY_COMMANDS.includes(id))) return null
+  if (quickView && !QUICK_VIEW_COMMANDS.includes(id)) return null
   if (repeat && !findCommand(id)?.repeats) return null
   return id
 }

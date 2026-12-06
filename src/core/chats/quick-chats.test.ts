@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from 'vitest'
+import { messageText } from '@shared/message-parts'
+import type { AppEvent } from '@shared/types'
+import type { ProviderRegistry } from '../ai/models/registry'
+import { selectionInstruction } from '../ai/prompts/selection'
+import { SettingsStore } from '../settings/settings-store'
+import { SqliteChatStore } from '../storage/sqlite-chat-store'
+import { QuickChats } from './quick-chats'
+
+const sonnet = { providerId: 'anthropic', modelId: 'sonnet' } as const
+const opus = { providerId: 'anthropic', modelId: 'opus' } as const
+const defaults = { model: null, systemPrompt: null }
+
+function setup() {
+  const store = new SqliteChatStore(':memory:')
+  const events: AppEvent[] = []
+  const settings = new SettingsStore(null)
+  settings.update({ translateTo: 'French' })
+  const send = vi.fn(async (chatId: string, text: string, attachments: unknown[]) => {
+    await store.addMessage({ chatId, role: 'user', parts: [{ type: 'text', text }], attachments: attachments as never })
+  })
+  const providers = {
+    models: async () => [{ ...sonnet, name: 'Sonnet' }],
+    defaultModel: async () => sonnet,
+  } as unknown as ProviderRegistry
+  const quick = new QuickChats({ store, chats: { send }, providers, settings, emit: (e) => events.push(e) })
+  return { store, send, quick, events }
+}
+
+describe('QuickChats', () => {
+  it('asks a quick question in a new chat, asking for a short reply', async () => {
+    const { store, send, quick } = setup()
+    const chatId = await quick.ask('  Capital of France? ', { model: opus, systemPrompt: 'Be terse.' })
+    expect(send).toHaveBeenCalledWith(chatId, 'Capital of France?', [], { quick: true })
+    expect(await store.getChat(chatId)).toMatchObject({ model: opus, systemPrompt: 'Be terse.' })
+  })
+
+  it('starts a new chat on the default model when you haven’t picked one', async () => {
+    const { store, quick } = setup()
+    const chatId = await quick.ask('Hi', defaults)
+    expect(await store.getChat(chatId)).toMatchObject({ model: sonnet, systemPrompt: null })
+  })
+
+  it('sends an action’s instruction, then the selection in tags', async () => {
+    const { store, send, quick } = setup()
+    const chatId = await quick.act('bonjour', { kind: 'action', action: 'translate' }, defaults)
+    const [message] = await store.listMessages(chatId)
+    expect(messageText(message!)).toBe(`${selectionInstruction('translate', 'French')}\n\n<text>\nbonjour\n</text>`)
+    // Not a quick answer: the action says how long the reply should be.
+    expect(send.mock.calls[0]).toHaveLength(3)
+  })
+
+  it('runs a saved prompt with its text, model, system prompt and files', async () => {
+    const { store, quick } = setup()
+    const prompt = await store.createPrompt('Review')
+    await store.updatePrompt(prompt.id, { text: 'Review this.', model: sonnet, systemPrompt: 'Be strict.' })
+    await store.addPromptAttachment(prompt.id, {
+      kind: 'text',
+      name: 'style.md',
+      mediaType: 'text/markdown',
+      data: new TextEncoder().encode('British spelling.'),
+    })
+    const chatId = await quick.act(
+      'const a = 1',
+      { kind: 'prompt', promptId: prompt.id },
+      { model: opus, systemPrompt: null },
+    )
+    expect(await store.getChat(chatId)).toMatchObject({ model: sonnet, systemPrompt: 'Be strict.' })
+    const [message] = await store.listMessages(chatId)
+    expect(messageText(message!)).toBe('Review this.\n\n<text>\nconst a = 1\n</text>')
+    expect(message!.attachments.map((a) => a.name)).toEqual(['style.md'])
+  })
+
+  it('keeps the chat’s model when the prompt’s isn’t available, and says so', async () => {
+    const { store, quick, events } = setup()
+    const prompt = await store.createPrompt('Review')
+    await store.updatePrompt(prompt.id, { text: 'Review this.', model: opus })
+    const chatId = await quick.act('x', { kind: 'prompt', promptId: prompt.id }, defaults)
+    expect((await store.getChat(chatId))?.model).toEqual(sonnet)
+    expect(events).toEqual([
+      { type: 'toast', kind: 'info', message: 'opus isn’t available, so the chat keeps its model.' },
+    ])
+  })
+})

@@ -21,4 +21,8 @@ export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroup
     // Give the previous app a moment to come forward before pressing ⌘V.
     setTimeout(() => void platform.paste().catch(() => {}), 150)
   },
+  setQuickHeight: (height) => {
+    if (Number.isFinite(height)) chatWindow.setQuickHeight(height)
+  },
+  leaveQuick: () => chatWindow.leaveQuick(),
 })

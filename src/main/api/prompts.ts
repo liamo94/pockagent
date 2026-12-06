@@ -1,3 +1,4 @@
+import { promptFiles } from '@core/storage/prompt-files'
 import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 import { checkAttachments } from '../attachments'
@@ -28,13 +29,7 @@ export const promptsApi = ({ store, emit }: AppContext): ApiGroups['prompts'] =>
     files: async (promptId) => {
       const prompt = await store.getPrompt(promptId)
       if (!prompt) throw new Error('That saved prompt no longer exists.')
-      return Promise.all(
-        prompt.attachments.map(async (a) => {
-          const found = await store.getAttachmentData(a.id)
-          if (!found) throw new Error(`${a.name} is no longer saved.`)
-          return { kind: a.kind, name: a.name, mediaType: found.mediaType, data: found.data }
-        }),
-      )
+      return promptFiles(store, prompt)
     },
   }
 }

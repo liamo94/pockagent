@@ -60,7 +60,7 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
   )
 }
 
-function TypingDots() {
+export function TypingDots() {
   return (
     <div className="flex gap-1 py-2">
       {[0, 1, 2].map((i) => (

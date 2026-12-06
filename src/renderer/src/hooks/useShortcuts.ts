@@ -35,6 +35,7 @@ export function useShortcuts(): void {
       const id = commandForKeys(keys, state.settings?.windowShortcuts ?? {}, {
         overlayOpen: overlayOpen(),
         repeat: e.repeat,
+        quickView: state.quick,
       })
       // A shortcut whose command doesn't apply right now (⌘. with nothing running) is left alone.
       if (id && runCommand(id)) e.preventDefault()

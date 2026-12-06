@@ -32,10 +32,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-6. **Quick answer mode.** One-line questions get the answer in a small popup that fades. Acting on
-   selected text should use the same view: today its reply opens as a full chat. Build that
-   message in main then, and move its instructions from `shared/selection-actions.ts` to
-   `core/ai/prompts/` with the other prompts we write.
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
 10. **PDFs.** Sent as files to providers that read them, as extracted text to the rest. Concept page:
@@ -50,10 +46,16 @@ in Phase 4 turns out to be cheap, pull it forward.
 17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
     prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
     Without one, acting on selected text puts the selection after the prompt's text, in `<text>`
-    tags.
+    tags. `translate.md` already fills in `{{language}}` this way (`core/ai/prompts/selection.ts`).
 18. **Know when ⌘C copied nothing.** Compare `NSPasteboard.changeCount` before and after acting on
     selected text presses ⌘C, so an editor that copies the whole line with nothing selected, or
     an app that copies late, can't act on the wrong text or leave it on your clipboard.
+19. **A model for quick answers.** A setting for the model ⌃⌥Q asks, so quick questions can go to a
+    fast, cheap model while new chats keep the default. Today it's the new chat's model. Show it in
+    the answer box, with a way to switch for one question.
+20. **Ask about a screenshot in the answer view.** ⌃⌥S could open the compact answer view with the
+    shot and a one-line box, like ⌃⌥Q, rather than the full window with the shot in a new chat's
+    composer. Keep the full window for a shot you want to write more about.
 
 ## Phase 5: Better replies
 

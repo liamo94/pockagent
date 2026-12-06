@@ -9,6 +9,7 @@ import type {
   ContextSize,
   Message,
   ModelRef,
+  NewChat,
   ProviderId,
   ProviderInfo,
   RecordedRequest,
@@ -23,7 +24,7 @@ import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
 import { availableModel } from '@shared/model-ref'
-import { selectionMessage, type SelectionAction } from '@shared/selection-actions'
+import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
@@ -33,7 +34,7 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
-  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt' | 'act'
+  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
@@ -117,6 +118,13 @@ interface State {
    * gone or somewhere else.
    */
   selection: { text: string; chatId: string | null; replaces: boolean } | null
+  /** The window is shrunk to the compact answer view (components/QuickView.tsx). */
+  quick: boolean
+  /**
+   * What the answer view shows once you've asked or picked an action: what you asked for, and its
+   * chat, once main has started it. `replaces` when ↩ pastes the reply over the selection.
+   */
+  quickChat: { chatId: string | null; asked: string; replaces: boolean } | null
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
   /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
@@ -170,13 +178,13 @@ interface Actions {
    * chat to its model and gives the chat its system prompt, when it has them. Nothing is sent.
    */
   runPrompt(prompt: SavedPrompt): Promise<void>
+  /** Asks a quick question in a new chat, for the answer view, and opens that chat. */
+  askQuick(question: string): Promise<void>
   /**
    * Sends the selection to a new chat with what you picked to do with it: a built-in action or a
-   * saved prompt (with its model, system prompt and files).
+   * saved prompt (with its model, system prompt and files). Main writes the message.
    */
-  actOnSelection(
-    choice: { kind: 'action'; action: SelectionAction } | { kind: 'prompt'; prompt: SavedPrompt },
-  ): Promise<void>
+  actOnSelection(choice: SelectionChoice): Promise<void>
   /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
   setSystemPromptOpen(open: boolean): void
   /** Switches provider, picking the model you last used with it (or its best one). */
@@ -311,6 +319,31 @@ export const useStore = create<StoreState>()((set, get) => {
       })
   }
 
+  /** A new chat starts with the model and system prompt you'd set for one in the window, if any. */
+  const newChat = (): NewChat => ({ model: get().draftModel, systemPrompt: get().draftSystemPrompt })
+
+  /**
+   * Starts the answer view's chat and opens it, so the chat commands (copy, paste, stop) act on
+   * it. Resolves to the chat, or null if you've asked something else meanwhile. On an error the
+   * view goes back to where it was.
+   */
+  const startQuick = async (
+    quickChat: NonNullable<State['quickChat']>,
+    start: () => Promise<string>,
+  ): Promise<string | null> => {
+    let chatId: string
+    try {
+      chatId = await start()
+    } catch (error) {
+      if (get().quickChat === quickChat) set({ quickChat: null })
+      throw error
+    }
+    if (get().quickChat !== quickChat) return null
+    set({ quickChat: { ...quickChat, chatId } })
+    await get().openChat(chatId)
+    return chatId
+  }
+
   /** A screenshot goes in a new chat's composer, after anything already typed there, for you to ask about. */
   const attachScreenshot = async (image: AttachmentInput): Promise<void> => {
     await get().openChat(null)
@@ -332,13 +365,9 @@ export const useStore = create<StoreState>()((set, get) => {
   /**
    * Sets a saved prompt's model and system prompt on `chatId` (null: the new chat), when it has
    * them, and fetches its files. A toast says what changed, since the system prompt doesn't show
-   * anywhere. With `undoable`, the toast can put the chat back as it was.
+   * anywhere, and Undo puts the chat back as it was.
    */
-  const applyPrompt = async (
-    chatId: string | null,
-    prompt: SavedPrompt,
-    undoable: boolean,
-  ): Promise<AttachmentInput[]> => {
+  const applyPrompt = async (chatId: string | null, prompt: SavedPrompt): Promise<AttachmentInput[]> => {
     const files = await api.prompts.files(prompt.id).catch((error: Error) => {
       toast.error(error.message)
       return []
@@ -372,7 +401,7 @@ export const useStore = create<StoreState>()((set, get) => {
       if (prompt.systemPrompt !== null) await api.chats.setSystemPrompt(chatId, before.systemPrompt)
     }
     toast(`“${prompt.name}”: ${changed.join(' and ')}.`, {
-      action: undoable ? { label: 'Undo', onClick: () => reportErrors(undo()) } : undefined,
+      action: { label: 'Undo', onClick: () => reportErrors(undo()) },
     })
     return files
   }
@@ -437,6 +466,7 @@ export const useStore = create<StoreState>()((set, get) => {
         set((s) => ({
           expanded: event.expanded,
           pinned: event.pinned,
+          quick: event.quick,
           ...(!event.expanded && (s.view === 'inspector' || s.view === 'usage') ? { view: 'chat' as const } : {}),
         }))
         break
@@ -444,8 +474,11 @@ export const useStore = create<StoreState>()((set, get) => {
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
         break
+      case 'quick-ask':
+        set({ selection: null, quickChat: null, palette: null })
+        break
       case 'selection':
-        set({ selection: { text: event.text, chatId: null, replaces: false }, view: 'chat', palette: { page: 'act' } })
+        set({ selection: { text: event.text, chatId: null, replaces: false }, quickChat: null, palette: null })
         break
       case 'screenshot':
         void attachScreenshot(event.image)
@@ -484,6 +517,8 @@ export const useStore = create<StoreState>()((set, get) => {
     recentCommands: [],
     prompts: [],
     selection: null,
+    quick: false,
+    quickChat: null,
     deletedChat: null,
     findOpen: false,
     selectedMessageId: null,
@@ -603,25 +638,31 @@ export const useStore = create<StoreState>()((set, get) => {
 
     setSystemPrompt: (systemPrompt) => setSystemPromptOf(get().currentChatId, systemPrompt),
 
+    async askQuick(question) {
+      const quickChat = { chatId: null, asked: question.trim(), replaces: false }
+      set({ quickChat })
+      await startQuick(quickChat, () => api.quick.ask(question, newChat()))
+    },
+
     async actOnSelection(choice) {
       const selection = get().selection
       if (!selection) return
-      await get().openChat(null)
       const translateTo = get().settings?.translateTo ?? 'English'
-      // Sent straight away, so there's nothing for Undo to take back.
-      const files = choice.kind === 'prompt' ? await applyPrompt(null, choice.prompt, false) : []
-      const instruction = choice.kind === 'prompt' ? choice.prompt.text : choice.action.instruction({ translateTo })
-      // To a new chat even if you've moved to another one meanwhile.
-      await get().send(selectionMessage(instruction, selection.text), files, null)
+      const action = choice.kind === 'action' ? SELECTION_ACTIONS.find((a) => a.id === choice.action) : undefined
+      const prompt = choice.kind === 'prompt' ? get().prompts.find((p) => p.id === choice.promptId) : undefined
+      const asked = action?.title({ translateTo }) ?? prompt?.name ?? ''
       // A saved prompt might be either kind, so it gets the choice to replace; you can ignore it.
-      const replaces = choice.kind === 'prompt' || choice.action.replaces
+      const replaces = action?.replaces ?? true
+      const quickChat = { chatId: null, asked, replaces }
+      set({ quickChat })
+      const chatId = await startQuick(quickChat, () => api.quick.act(selection.text, choice, newChat()))
       // Unless you've selected something else since.
-      if (get().selection === selection) set({ selection: { ...selection, chatId: get().currentChatId, replaces } })
+      if (chatId && get().selection === selection) set({ selection: { ...selection, chatId, replaces } })
     },
 
     async runPrompt(prompt) {
       const chatId = get().currentChatId
-      const files = await applyPrompt(chatId, prompt, true)
+      const files = await applyPrompt(chatId, prompt)
       get().updateDraft(chatId, (draft) =>
         joinDrafts({ text: prompt.text, attachments: files.map(draftAttachment) }, draft),
       )

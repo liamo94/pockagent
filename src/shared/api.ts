@@ -5,6 +5,7 @@ import type {
   ChatInfo,
   Message,
   ModelRef,
+  NewChat,
   ProviderId,
   ProviderInfo,
   RecordedRequest,
@@ -16,6 +17,7 @@ import type {
   SearchResult,
   Settings,
 } from './types'
+import type { SelectionChoice } from './selection-actions'
 
 /**
  * Everything the UI can ask of the main process. The preload script exposes this as
@@ -91,6 +93,17 @@ export interface PockagentApi {
     ready(): void
     /** Puts the text on the clipboard, hides the window and pastes into the previous app. */
     pasteBack(text: string): Promise<void>
+    /** The compact answer view's height, to fit what it shows. */
+    setQuickHeight(height: number): void
+    /** Grows the compact answer view back into the usual window, to carry on as a chat. */
+    leaveQuick(): void
+  }
+  /** The chats the compact answer view starts. Each resolves to the new chat once its reply has started. */
+  quick: {
+    /** A quick answer (⌃⌥Q): a new chat with your question, and a short reply. */
+    ask(question: string, start: NewChat): Promise<string>
+    /** Acting on selected text (⌃⌥A): main writes the message from what you picked. */
+    act(text: string, choice: SelectionChoice, start: NewChat): Promise<string>
   }
   commands: {
     /** Runs a command (shared/commands.ts) in main. */
@@ -173,7 +186,8 @@ export const API_METHODS = {
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
   clipboard: { take: true, write: true, dismiss: true },
-  window: { ready: true, pasteBack: true },
+  window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
+  quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },
   usage: { list: true },

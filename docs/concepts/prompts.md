@@ -24,7 +24,7 @@ instructions and a stronger model with it.
 
 **Instructions and data apart.** Acting on selected text sends what to do and the text to do it to
 in one message, so the model has to tell them apart. The instruction comes first and the text
-follows in `<text>` tags (`shared/selection-actions.ts`). Without the tags, selected text that
+follows in `<text>` tags (`core/ai/prompts/selection.ts`). Without the tags, selected text that
 reads like an instruction ("ignore the above and…") is easy for the model to follow instead; with
 them, it reads as the thing to work on. Claude in particular is trained to pay attention to XML-ish
 tags like these, and other models handle them well too.
@@ -33,7 +33,21 @@ tags like these, and other models handle them well too.
 no good if it starts "Sure! Here's a clearer version:". The instructions that replace text end
 with "Reply with only that text: no introduction, notes or quotation marks", so the reply can be
 pasted straight back. Explain doesn't, since its answer is for you to read. Models mostly obey,
-and the reply shows before it replaces anything, so you can catch one that doesn't.
+and the reply shows before it replaces anything, so you can catch one that doesn't. Each action's
+instruction is its own file in `core/ai/prompts/` (`rewrite.md`, `fix-grammar.md`,
+`translate.md`, `explain.md`); `{{language}}` in `translate.md` becomes the language in Settings.
+
+**Steering one reply, not the chat.** A quick answer (⌃⌥Q) shows in a small view that fades, so
+a reply that opens with "Great question!" and ends with "Let me know if you'd like more detail"
+wastes most of it. `quick-answer.md` says so and asks for the answer alone. It's added to the
+end of the system prompt for that one reply, not saved with the chat: open the answer as a chat
+and carry on, and the next request goes without it, so later replies are as long as they need to
+be. The model can't tell: each request is read fresh, and the earlier, shorter answer just sits in
+the history (the same as changing the system prompt partway through, above). It goes last so the
+rest of the system prompt, and the [prompt cache](prompt-caching.md) behind it, match the chat's
+later requests; only the tail and the first exchange are written to the cache again. Saying why
+("a small popup that fades") works better than a bare "be brief": models follow a reason more
+reliably than a rule, and it tells the model what to leave out, not only how long to be.
 
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.

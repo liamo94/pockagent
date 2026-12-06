@@ -7,6 +7,14 @@ import { platform } from './platform'
 
 type Mode = 'compact' | 'expanded'
 
+/** The usual smallest size. The compact answer view goes smaller, down to one line. */
+const MIN_SIZE = [360, 320] as const
+/** The compact answer view: as wide as Spotlight, and as tall as what it shows. */
+const QUICK_WIDTH = 600
+const QUICK_MIN_HEIGHT = 56
+/** How much of the screen's height a long answer can take before it scrolls. */
+const QUICK_MAX_SHARE = 0.6
+
 /** Where to open: next to the mouse (hotkey) or under the menu bar icon (click). */
 export type Anchor = { type: 'cursor' } | { type: 'tray'; bounds: Rectangle }
 
@@ -18,6 +26,8 @@ export class ChatWindow {
   readonly win: BrowserWindow
   private expanded = false
   private pinned = false
+  /** Shrunk to the compact answer view (quick answers, acting on selected text). */
+  private quick = false
   private quitting = false
   /** A save dialog is open, so the window stays when it loses focus to it. */
   private inDialog = false
@@ -31,8 +41,8 @@ export class ChatWindow {
     this.win = new BrowserWindow({
       width,
       height,
-      minWidth: 360,
-      minHeight: 320,
+      minWidth: MIN_SIZE[0],
+      minHeight: MIN_SIZE[1],
       show: false,
       // A floating panel (like Spotlight): it opens above every normal window and takes the
       // keyboard without needing pockagent to be the active app, which macOS won't always allow.
@@ -78,6 +88,8 @@ export class ChatWindow {
       }
     })
     this.win.on('resize', () => {
+      // The answer view's size follows what it shows, so it isn't one to remember.
+      if (this.quick) return
       clearTimeout(this.saveSizeTimer)
       this.saveSizeTimer = setTimeout(() => {
         const [w, h] = this.win.getSize()
@@ -124,7 +136,12 @@ export class ChatWindow {
   }
 
   show(anchor: Anchor = { type: 'cursor' }): void {
-    if (!this.win.isVisible()) this.place(anchor)
+    if (this.quick) this.leaveQuick()
+    else if (!this.win.isVisible()) this.place(anchor)
+    this.reveal()
+  }
+
+  private reveal(): void {
     platform.unhide()
     this.win.show()
     this.win.focus()
@@ -136,6 +153,59 @@ export class ChatWindow {
     if (!this.win.isVisible()) return
     this.win.hide()
     if (returnFocus) platform.returnFocus()
+    // It opens as the usual window next time, unless a quick action asks for the answer view.
+    if (this.quick) {
+      this.quick = false
+      this.win.setMinimumSize(...MIN_SIZE)
+      this.sendMode()
+    }
+  }
+
+  /** In the compact answer view right now. */
+  isQuick(): boolean {
+    return this.quick && this.win.isVisible()
+  }
+
+  /**
+   * Opens as the compact answer view: one line wide as Spotlight, a fifth of the way down the
+   * screen you're on, growing as the answer comes in (setQuickHeight).
+   */
+  showQuick(): void {
+    if (!this.isQuick()) {
+      this.quick = true
+      this.win.setMinimumSize(MIN_SIZE[0], QUICK_MIN_HEIGHT)
+      const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+      const x = area.x + (area.width - QUICK_WIDTH) / 2
+      const y = area.y + area.height / 5
+      this.win.setBounds(
+        clamp({ x: Math.round(x), y: Math.round(y), width: QUICK_WIDTH, height: QUICK_MIN_HEIGHT }, area),
+      )
+      this.sendMode()
+    }
+    this.reveal()
+  }
+
+  /** The answer view's height, from what it shows. Its top stays put; a long answer scrolls. */
+  setQuickHeight(height: number): void {
+    if (!this.quick) return
+    const bounds = this.win.getBounds()
+    const area = screen.getDisplayMatching(bounds).workArea
+    const max = Math.max(QUICK_MIN_HEIGHT, Math.round(area.height * QUICK_MAX_SHARE))
+    const fitted = Math.min(max, Math.max(QUICK_MIN_HEIGHT, Math.round(height)))
+    if (fitted !== bounds.height) this.win.setBounds(clamp({ ...bounds, height: fitted }, area))
+  }
+
+  /** Back to the usual window from the answer view, from where it is, to carry on as a chat. */
+  leaveQuick(): void {
+    if (!this.quick) return
+    this.quick = false
+    this.win.setMinimumSize(...MIN_SIZE)
+    const [width, height] = this.state.windowSize(this.mode)
+    const current = this.win.getBounds()
+    const area = screen.getDisplayMatching(current).workArea
+    const x = Math.round(current.x + current.width / 2 - width / 2)
+    this.win.setBounds(clamp({ x, y: current.y, width, height }, area))
+    this.sendMode()
   }
 
   toggle(anchor?: Anchor): void {
@@ -166,7 +236,7 @@ export class ChatWindow {
   }
 
   private sendMode(): void {
-    this.send({ type: 'window-mode', expanded: this.expanded, pinned: this.pinned })
+    this.send({ type: 'window-mode', expanded: this.expanded, pinned: this.pinned, quick: this.quick })
   }
 
   private place(anchor: Anchor): void {

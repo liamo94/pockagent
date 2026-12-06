@@ -209,8 +209,8 @@ something, and paste the answer back where you were.
 ## Opening and the window
 
 - **Opening it:**
-  - **Hotkeys:** ⌃⌥Space shows or hides it, ⌃⌥N starts a new chat, ⌃⌥A acts on selected text and
-    ⌃⌥S asks about a screenshot. All can be changed in Settings.
+  - **Hotkeys:** ⌃⌥Space shows or hides it, ⌃⌥N starts a new chat, ⌃⌥Q asks a quick question, ⌃⌥A
+    acts on selected text and ⌃⌥S asks about a screenshot. All can be changed in Settings.
   - **Menu bar icon:** left-click opens the chat. Right-click shows a menu of active chats, Recent Chats ▸,
     New Chat, Settings and Quit.
   - **Launching it yourself** (Finder, Spotlight, the app icon) opens the window on top. Starting at login
@@ -221,9 +221,36 @@ something, and paste the answer back where you were.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
   - A pin button stops it hiding when you click elsewhere.
+- **The compact answer view:** quick answers (⌃⌥Q) and acting on selected text (⌃⌥A) don't open
+  the usual window. The same window shrinks to a box as wide as Spotlight, a fifth of the way down
+  the screen you're on, and grows to fit the answer as it streams, up to 60% of the screen's height,
+  past which it scrolls. There's no second window (`components/QuickView.tsx`,
+  `ChatWindow.showQuick`).
+  - **Each answer is an ordinary chat,** in your history and the sidebar, so ⌘K finds it later. The
+    view opens it as it starts, so Copy, Paste and Stop act on it, and the usual window shows it
+    next time.
+  - **↩ opens it as a full chat:** the window grows back to its usual size where it is, on that
+    chat, to carry on. ⌘O does the same. For an action that replaces the selection, ↩ replaces it
+    instead, as before, and ⌘O is how you open it.
+  - **Keys:** ⌘C copies the answer when no text in it is selected, ⌘↩ pastes it back and ⌘. stops
+    it. Only the answer's commands work there (`QUICK_VIEW_COMMANDS` in `shared/shortcuts.ts`), so
+    ⌘N or ⌘K wait until you open it as a chat. Esc hides it. The footer shows the keys that apply.
+  - **A finished answer fades,** 5 seconds after it ends, and the window hides and hands focus
+    back to your app. Hovering it, or pressing a key in it, stops the fade. Reduce Motion skips the
+    fade itself. One that can still replace the selection doesn't fade, so it can't disappear as
+    you go to paste it. Nor does one that failed: ↩ opens it as a chat, where Retry is.
+  - Opening the window any other way while it's shrunk (⌃⌥Space, the menu bar icon) grows it
+    back. Hiding it puts it back to the usual size for next time.
+- **Quick answer (⌃⌥Q):** a one-line box opens; type a question and press ↩. It's sent to a new
+  chat with the model and system prompt you'd set for a new chat, and the reply streams in below.
+  ⌃⌥Q again while it has the keyboard hides it.
+  - **It asks for a short answer.** `core/ai/prompts/quick-answer.md` goes at the end of the
+    system prompt for that reply only, saying it's for a small view that fades: answer directly,
+    with no preamble. Opened as a chat, later replies don't get it. Last, so everything before it
+    matches the chat's later requests.
 - **Act on selected text (⌃⌥A):** select text in any app, press the shortcut, and pick what to do
-  with it: Rewrite, Fix spelling and grammar, Translate (into the language in Settings, English to
-  start), Explain, or a saved prompt.
+  with it in the compact answer view: Rewrite, Fix spelling and grammar, Translate (into the
+  language in Settings, English to start), Explain, or a saved prompt.
   - **Reading the selection** needs Accessibility access, the same as paste back; the first press
     asks for it. Main asks the Accessibility API for the focused text's selection first, which
     leaves the clipboard alone. Many native apps answer; browsers and Electron apps usually don't,
@@ -237,23 +264,22 @@ something, and paste the answer back where you were.
     two copies can't trip over the clipboard. Anything that stops it (no access, nothing selected,
     an error) brings the window forward with a toast, since a toast behind another app goes unseen.
   - **What's sent:** a new chat gets the action's instruction, then the text in `<text>` tags, as
-    one message (`shared/selection-actions.ts`). A saved prompt's text takes the instruction's place,
-    with its model, system prompt and files.
-  - **The result is a chat, and you choose.** The reply streams in the window, and nothing changes
-    in the other app until you say so. For actions that replace the text (all but Explain, and any
-    saved prompt), ↩ in an empty composer, or "Replace the selection", pastes the reply back over
-    the selection, with paste back. Or keep chatting to change it, and ↩ then pastes the latest
-    reply. Those instructions ask for the new text alone, so it can be pasted as it is.
+    one message. Main writes it (`core/chats/quick-chats.ts`), from the instructions in
+    `core/ai/prompts/` (`rewrite.md`, `translate.md` and so on, built by `prompts/selection.ts`).
+    The UI sends only the text and what you picked. A saved prompt's text takes the instruction's
+    place, with its model, system prompt and files; if its model isn't available, a toast says the
+    chat keeps its own.
+  - **The result shows in the answer view, and you choose.** Nothing changes in the other app until
+    you say so. For actions that replace the text (all but Explain, and any saved prompt), ↩ pastes
+    the reply back over the selection, with paste back. ⌘O opens it as a chat instead, where ↩ in
+    an empty composer, or "Replace the selection", still replaces it, and you can keep chatting to
+    change it first; ↩ then pastes the latest reply. Those instructions ask for the new text alone,
+    so it can be pasted as it is.
   - **Replace works once.** After it pastes, or once the window opens again, the selection is
     gone or you may be in another app, so ↩ goes back to doing nothing in an empty composer. The
     reply is still in the chat to copy or paste back from ⌘K.
-  - **The instructions live in `shared/selection-actions.ts`,** not `core/ai/prompts/` with the
-    other prompts we write: the UI builds the message, and it can't read `core/`. Quick answer
-    mode (4.6) is the time to move building it to main, and the instructions with it.
   - The new chat starts with the model and system prompt you'd set for a new chat, if any; a
     saved prompt's own replace them.
-  - It's an ordinary chat in your history. The compact view for quick answers (4.6) should take it
-    over when it exists.
 - **Ask about a screenshot (⌃⌥S):** the window gets out of the way, you pick part of the screen,
   and the shot lands in a new chat's composer, after anything already typed there. Nothing is sent
   until you type a question and press ↩.
@@ -456,8 +482,9 @@ all.
     command yourself.
 - **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
   changed shortcut shows as changed.
-- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\, ⌘⌫ or
-  ⌥⌘↩ is a system-wide shortcut, and the Edit menu uses none of them. In development, Reload moved
+- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\, ⌘⌫,
+  ⌥⌘↩ or the global ⌃⌥Q is a system-wide shortcut (Lock Screen is ⌃⌘Q), and the Edit menu uses
+  none of them. In development, Reload moved
   to ⇧⌘R, since ⌘R regenerates.
 - **⌘\\ hides the expanded window's sidebar** until you press it again or quit. The small window
   has no sidebar, so there it does nothing.

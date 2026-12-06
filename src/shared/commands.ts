@@ -233,6 +233,15 @@ export const COMMANDS = [
   { id: 'copy-diagnostics', title: 'Copy diagnostics', runsIn: 'main' },
   { id: 'open-inspector', title: 'Open inspector', runsIn: 'window' },
   {
+    id: 'quick-answer',
+    title: 'Quick answer',
+    runsIn: 'main',
+    globalShortcut: 'Control+Alt+Q',
+    // It opens the window as the compact answer view, so from inside the window it has no point.
+    inPalette: false,
+    inWindow: false,
+  },
+  {
     id: 'act-on-selection',
     title: 'Act on selected text',
     runsIn: 'main',
