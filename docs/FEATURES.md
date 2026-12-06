@@ -38,12 +38,26 @@ _Idea_ line says what it is.
 - **Per-app context** (Phase 10): where you came from, and a default persona per app.
 - **Projects** (Phase 8). A group of chats that share instructions, files and a folder, like
   Claude's Projects. It builds on Link folder, and should be designed alongside folders and tags
-  (Phase 11).
+  (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
+  path, or a group that may have one.
+- **Find where tokens go to waste** (Phase 6). Check every kind of call against the usage log and
+  the inspector: what it sends, what it reads from the cache, and whether anything is sent when
+  you only open or switch chats. Cheaper replies come from fixing what this finds.
+- **Coming back to a long chat** (Phase 6). Reopening a chat is free, but the first message after a
+  pause writes the whole chat to the cache again. For a big chat with a cold cache, say what the
+  next message will cost, recap where you left off, and offer Compact or Move to a new chat.
+  _Idea: the cache only lasts minutes, so a chat you left yesterday costs more to continue than one
+  you left a minute ago, even though nothing in it changed._
 
 ## Models
 
 - **Reasoning controls** (Phase 6).
 - **More providers and local models** (Phase 6): Gemini, OpenRouter, Ollama, LM Studio.
+- **Apple Intelligence** (Phase 6). Apple's on-device model, free and offline, as an option and as
+  the model when you haven't added one. Its context window is small, so it suits quick questions
+  better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
+  _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
+  is billed, at the price of being much weaker than the big hosted ones._
 - **Side by side** (Phase 6): one prompt, two models.
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
@@ -129,6 +143,10 @@ language label and a copy button.
 
 - **Quick switching** (shipped). ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump
   to the newest chats. Once pins exist (Phase 11), ⌘1 to ⌘9 jump to pinned chats instead.
+- **Next and previous chat** (Phase 11). Hold a key and press ↑ or ↓ to move down and up the
+  sidebar, for when you want the chat below rather than the one you used last.
+- **Chats by folder** (Phase 8). Filter the sidebar and "Open chat…" to one folder or project, and
+  search folders by path.
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
@@ -154,7 +172,11 @@ pages, and Backspace goes back.
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too.
 - **Link folder** (Phase 8). Point the chat at a folder, so `@` paths, Link code and `!` commands
-  start there, and agents work there later.
+  start there, and agents work there later. Recent folders, including the ones Claude Code has
+  worked in, with fuzzy search on the path.
+- **Continue on…** (Phase 8). Hand the chat, as a summary or in full, to Claude Code, Codex,
+  Cursor, T3 Code, Claude.ai or ChatGPT, with its folder where the app takes one. For when a chat
+  turns into a coding task, or you want a different app's tools.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).
@@ -203,6 +225,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R), show or hide the
   sidebar (⌘\\) and delete the chat (⌘⌫). Copy last code block and Edit last message have none
   by default; Settings can give them one.
+- **No default shortcut for Delete chat** (Ongoing). ⌘⌫ is too easy to hit by accident in an empty
+  composer. Delete stays in ⌘K and the sidebar menu, and Settings can still give it keys.
 - **Move between messages** (shipped). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
   regenerates.
 - **Keyboard access for everything** (shipped). Message actions, hidden until you hover, also show
@@ -211,6 +235,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Agents, tools and extensions
 
 - **First tools: web search and fetch** (Phase 9).
+- **Show what changed** (Phase 9). When a harness edits files: which files each turn changed, a
+  diff for each edit, and Undo for a turn, from a snapshot taken before it ran.
+- **Notice when a chat needs a harness** (Phase 9). Ask a chat model to change code and it can only
+  describe the change. Say so, and offer to continue in Claude Code or another app.
+  _Idea: the model is the same either way. The harness gives it the tools to read and edit files,
+  so the choice of harness, not model, decides whether it can change your code._
 - **MCP servers** (Phase 9).
 - **Approvals** (Phase 9).
 - **Background tasks and scheduled prompts** (Phase 9).
