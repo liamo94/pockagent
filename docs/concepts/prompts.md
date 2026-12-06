@@ -44,8 +44,11 @@ end of the system prompt for that one reply, not saved with the chat: open the a
 and carry on, and the next request goes without it, so later replies are as long as they need to
 be. The model can't tell: each request is read fresh, and the earlier, shorter answer just sits in
 the history (the same as changing the system prompt partway through, above). It goes last so the
-rest of the system prompt, and the [prompt cache](prompt-caching.md) behind it, match the chat's
-later requests; only the tail and the first exchange are written to the cache again. Saying why
+rest of the system prompt matches the chat's later requests. That only helps the
+[prompt cache](prompt-caching.md) where the provider caches any start it has seen, as OpenAI does
+(and only past its 1,024-token minimum). Anthropic caches up to a breakpoint, and ours is at the
+end of the system prompt, which includes this text the first time, so the second request reads
+nothing from the cache. For a chat that's one exchange long, that costs little. Saying why
 ("a small popup that fades") works better than a bare "be brief": models follow a reason more
 reliably than a rule, and it tells the model what to leave out, not only how long to be.
 

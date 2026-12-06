@@ -80,8 +80,10 @@ export function editsText(keys: string): boolean {
 const OVERLAY_COMMANDS = ['open-palette', 'show-shortcuts']
 
 /**
- * The commands whose keys work in the compact answer view: the ones for its answer. Everything
- * else needs the chat on screen, so ⌘N or ⌘K there do nothing until you open it as a chat.
+ * The commands whose keys work in the compact answer view once it shows an answer: the ones for
+ * that answer. Everything else needs the chat on screen, so ⌘N or ⌘K there do nothing until you
+ * open it as a chat. Before there's an answer, only hiding it works: the last reply is still the
+ * chat behind the view's, and ⌘↩ would paste that one into your app.
  */
 const QUICK_VIEW_COMMANDS = [
   'copy-last-reply',
@@ -97,16 +99,18 @@ const QUICK_VIEW_COMMANDS = [
  * The command `keys` run inside the window, or null. While ⌘K, a dialog or a menu is open, the
  * keys belong to it, so ⌘⌫ in an empty ⌘K search doesn't delete the chat behind it. A key held
  * down (`repeat`) only runs commands that move through a list, so holding ⌘⇧C copies once. In
- * the compact answer view (`quickView`), only the answer's own commands run.
+ * the compact answer view (`quickView`), only the answer's own commands run, and only once it
+ * shows one (`'answer'` rather than `'asking'`).
  */
 export function commandForKeys(
   keys: string,
   shortcuts: Record<string, string>,
-  { overlayOpen, repeat, quickView = false }: { overlayOpen: boolean; repeat: boolean; quickView?: boolean },
+  { overlayOpen, repeat, quickView }: { overlayOpen: boolean; repeat: boolean; quickView?: 'asking' | 'answer' },
 ): string | null {
   const id = Object.keys(shortcuts).find((commandId) => shortcuts[commandId] === keys)
   if (!id || (overlayOpen && !OVERLAY_COMMANDS.includes(id))) return null
-  if (quickView && !QUICK_VIEW_COMMANDS.includes(id)) return null
+  if (quickView === 'answer' && !QUICK_VIEW_COMMANDS.includes(id)) return null
+  if (quickView === 'asking' && id !== 'hide-window') return null
   if (repeat && !findCommand(id)?.repeats) return null
   return id
 }

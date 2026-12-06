@@ -14,7 +14,7 @@ import {
 import { toast } from 'sonner'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { oneLine } from '@shared/format'
-import { MAX_PDF_PAGES, pdfsAsFiles } from '@shared/pdf'
+import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput, PdfInfo } from '@shared/types'
@@ -506,28 +506,40 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
 
 /**
  * How each PDF in the composer will go, the way buildContext will send it (shared/pdf.ts): as the
- * file to a model that reads PDFs, up to the page limit, unless you chose its text.
+ * file to a model that reads PDFs, up to its page limit, unless you chose its text. You can switch
+ * one only where that changes how it goes.
  */
 function usePdfSending(attachments: DraftAttachment[]): {
   sending: (attachment: DraftAttachment, onToggle?: () => void) => PdfSending | undefined
 } {
   const model = useCurrentModel()
-  const readsPdf = useStore(
-    (s) => !!s.providers.flatMap((p) => p.models).find((m) => sameModel(m, model))?.capabilities?.pdf,
-  )
+  const limit = useStore((s) => pdfPageLimit(s.providers.flatMap((p) => p.models).find((m) => sameModel(m, model))))
   const pdfs = attachments.filter((a) => a.input.kind === 'pdf')
   const info = (a: DraftAttachment): PdfInfo => a.input.pdf ?? { pages: 1, chars: 0 }
-  const asFiles = pdfsAsFiles(
-    pdfs.map((a) => ({ ...info(a), asText: a.input.asText })),
-    readsPdf,
-  )
+  const asFiles = (sendAsFile?: DraftAttachment): boolean[] =>
+    pdfsAsFiles(
+      pdfs.map((a) => ({ ...info(a), asText: a !== sendAsFile && a.input.asText })),
+      limit,
+    )
+  const sent = asFiles()
   return {
     sending: (attachment, onToggle) => {
       const i = pdfs.indexOf(attachment)
       if (i === -1) return undefined
       const pdf = info(attachment)
-      const canToggle = readsPdf && pdf.pages <= MAX_PDF_PAGES
-      return { ...pdf, asFile: asFiles[i]!, onToggle: canToggle ? onToggle : undefined }
+      const asFile = sent[i]!
+      const why: PdfSending['why'] = asFile
+        ? 'file'
+        : limit === 0
+          ? 'model'
+          : attachment.input.asText
+            ? 'chosen'
+            : pdf.pages > limit
+              ? 'too-long'
+              : 'with-others'
+      // Back to the file only if it would fit with the others.
+      const canToggle = asFile || (why === 'chosen' && asFiles(attachment)[i]!)
+      return { ...pdf, asFile, why, limit, onToggle: canToggle ? onToggle : undefined }
     },
   }
 }

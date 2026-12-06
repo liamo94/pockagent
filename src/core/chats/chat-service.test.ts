@@ -76,7 +76,7 @@ function setup(
     price?: () => ModelPrice
     /** The provider's counts are the chat's size, and it can count exactly (returning this). */
     counts?: number
-    /** The chat model reads PDFs themselves. */
+    /** The chat model reads PDFs themselves. It gets a 200K window then, so a PDF fits as a file. */
     readsPdf?: boolean
   } = {},
 ) {
@@ -99,7 +99,7 @@ function setup(
         ...model,
         name: 'Test',
         price: options.price?.() ?? price,
-        limits: { context: 1000 + NO_TOOLS, output: 200 },
+        limits: options.readsPdf ? { context: 200_000, output: 64_000 } : { context: 1000 + NO_TOOLS, output: 200 },
         capabilities: { pdf: !!options.readsPdf },
       },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
@@ -153,6 +153,23 @@ describe('ChatService', () => {
       { type: 'text', text: 'Summarise' },
     ])
     expect((await sent(true))[0]).toMatchObject({ type: 'file', mediaType: 'application/pdf', filename: 'report.pdf' })
+  })
+
+  it('sends a PDF too long for the model’s room as text, rather than compacting the chat', async () => {
+    // A 200K model gets 27 pages as files (shared/pdf.ts), so 40 go as text.
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+    const { store, service, unseen } = setup(chatModel, { readsPdf: true })
+    const chat = await store.createChat(model)
+    const pages = Array.from({ length: 40 }, (_, i) => `Page ${i + 1}.`)
+    const book = { kind: 'pdf' as const, name: 'book.pdf', mediaType: 'application/pdf', data: makePdf(pages) }
+    await service.send(chat.id, 'Summarise', [book])
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+    expect(chatModel.doStreamCalls).toHaveLength(1)
+    expect(chatModel.doStreamCalls[0]!.prompt[1]!.content).toMatchObject([
+      { type: 'text', text: expect.stringContaining('[Page 40]\nPage 40.') },
+      { type: 'text', text: 'Summarise' },
+    ])
+    expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual(['user', 'assistant'])
   })
 
   it('sends an Office file as its text, read once and saved with it', async () => {

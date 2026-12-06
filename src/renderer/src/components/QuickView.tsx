@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { BookTextIcon, TriangleAlertIcon, WandSparklesIcon } from 'lucide-react'
+import { BookTextIcon, InfoIcon, TriangleAlertIcon, WandSparklesIcon, XIcon } from 'lucide-react'
+import { toast, useSonner, type ToastT } from 'sonner'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
 import { SELECTION_ACTIONS, selectionPreview } from '@shared/selection-actions'
@@ -7,7 +8,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { api, reportErrors } from '@/lib/api'
 import { replaceSelection, runCommand } from '@/lib/commands'
 import { modelName } from '@/lib/format'
-import { useStore } from '@/lib/store'
+import { showsQuickAnswer, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Mascot } from './Mascot'
 import { TypingDots } from './MessageList'
@@ -17,6 +18,8 @@ import { MessageParts } from './MessageParts'
 const FADE_AFTER = 5000
 /** How long the fade takes before the window hides. */
 const FADE_TIME = 300
+/** How long a notice stays in the view, unless the toast asked for longer. */
+const NOTICE_TIME = 6000
 
 /** Grows the window back to its usual size, showing the answer's chat. */
 const openAsChat = (): void => api.window.leaveQuick()
@@ -37,7 +40,8 @@ export function QuickView() {
 
 /**
  * The view's frame. It tells main how tall it wants the window, from what it shows; past the
- * window's limit, the middle (`body`) scrolls. `fading` fades it out.
+ * window's limit, the middle (`body`) scrolls. `fading` fades it out. Toasts show as lines under
+ * the top part (QuickNotices).
  */
 function QuickShell({
   top,
@@ -90,6 +94,7 @@ function QuickShell({
     >
       <div ref={header} className="shrink-0">
         {top}
+        <QuickNotices />
       </div>
       {body && (
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto border-t">
@@ -99,6 +104,50 @@ function QuickShell({
         </div>
       )}
       {bottom}
+    </div>
+  )
+}
+
+/**
+ * Toasts, as lines in the view rather than over it: a toast would cover the one-line box, and the
+ * window only grows for what's inside the view. App leaves the usual toaster out meanwhile.
+ */
+function QuickNotices() {
+  const { toasts } = useSonner()
+  if (toasts.length === 0) return null
+  return (
+    <div className="border-t">
+      {toasts.map((t) => (
+        <QuickNotice key={t.id} notice={t} />
+      ))}
+    </div>
+  )
+}
+
+/** One notice. It goes after a few seconds, as a toast would, or with ×. */
+function QuickNotice({ notice }: { notice: ToastT }) {
+  useEffect(() => {
+    const timer = setTimeout(() => toast.dismiss(notice.id), notice.duration ?? NOTICE_TIME)
+    return () => clearTimeout(timer)
+  }, [notice.id, notice.duration])
+  const error = notice.type === 'error'
+  const Icon = error ? TriangleAlertIcon : InfoIcon
+  return (
+    <div
+      className={cn('flex items-start gap-2 px-4 py-2 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}
+    >
+      <Icon className="mt-px size-3.5 shrink-0" />
+      <span className="selectable min-w-0 flex-1">
+        {typeof notice.title === 'function' ? notice.title() : notice.title}
+      </span>
+      <button
+        type="button"
+        aria-label="Dismiss"
+        className="shrink-0 hover:text-foreground"
+        onClick={() => toast.dismiss(notice.id)}
+      >
+        <XIcon className="size-3.5" />
+      </button>
     </div>
   )
 }
@@ -191,7 +240,8 @@ function SelectionPicker({ text }: { text: string }) {
  * What you asked, then the answer as it streams. ↩ opens it as a chat, or replaces the selection
  * for an action that does; ⌘O always opens it, and ⌘C copies it when nothing's selected. A
  * finished answer fades unless you hover it or press a key; one that can still replace the
- * selection stays, so it can't vanish as you go to paste it.
+ * selection stays, so it can't vanish as you go to paste it. Copy, Paste and Stop wait until the
+ * answer's chat is open (`ready`), or they'd act on the chat behind the view.
  */
 function QuickAnswer() {
   const quickChat = useStore((s) => s.quickChat)!
@@ -200,6 +250,7 @@ function QuickAnswer() {
     (m) => m.role === 'assistant',
   )
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const ready = useStore(showsQuickAnswer)
   const [held, setHeld] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [fading, setFading] = useState(false)
@@ -221,10 +272,11 @@ function QuickAnswer() {
   }, [fading])
 
   useEffect(() => {
-    // The ↩ that asked, or picked the action, is still on its way when this appears.
+    // The ↩ that asked, or picked the action, can still be on its way when this appears, or held
+    // down, repeating.
     const since = performance.now()
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.timeStamp < since) return
+      if (e.repeat || e.timeStamp < since) return
       setHeld(true)
       setFading(false)
       const plain = !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
@@ -234,23 +286,25 @@ function QuickAnswer() {
         else if (!replaces || !streaming) openAsChat()
       } else if (e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
         openAsChat()
-      } else if (e.code === 'KeyC' && e.metaKey && !e.shiftKey && !window.getSelection()?.toString()) {
+      } else if (ready && e.code === 'KeyC' && e.metaKey && !e.shiftKey && !window.getSelection()?.toString()) {
         runCommand('copy-last-reply')
       } else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [replaces, done, streaming])
+  }, [replaces, done, streaming, ready])
 
   const copy: [string, string, () => void] = ['⌘C', 'Copy', () => runCommand('copy-last-reply')]
-  const hints: [string, string, () => void][] = streaming
-    ? [['⌘.', 'Stop', () => runCommand('stop-reply')]]
-    : replaces && done
-      ? [['↩', 'Replace', replaceSelection], ['⌘O', 'Open as chat', openAsChat], copy]
-      : hasText
-        ? [['↩', 'Open as chat', openAsChat], copy, ['⌘↩', 'Paste', () => runCommand('paste-last-reply')]]
-        : [['↩', 'Open as chat', openAsChat]]
+  const hints: [string, string, () => void][] = !ready
+    ? []
+    : streaming
+      ? [['⌘.', 'Stop', () => runCommand('stop-reply')]]
+      : replaces && done
+        ? [['↩', 'Replace', replaceSelection], ['⌘O', 'Open as chat', openAsChat], copy]
+        : hasText
+          ? [['↩', 'Open as chat', openAsChat], copy, ['⌘↩', 'Paste', () => runCommand('paste-last-reply')]]
+          : [['↩', 'Open as chat', openAsChat]]
 
   return (
     <QuickShell

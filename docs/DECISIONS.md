@@ -235,6 +235,12 @@ something, and paste the answer back where you were.
   - **Keys:** ⌘C copies the answer when no text in it is selected, ⌘↩ pastes it back and ⌘. stops
     it. Only the answer's commands work there (`QUICK_VIEW_COMMANDS` in `shared/shortcuts.ts`), so
     ⌘N or ⌘K wait until you open it as a chat. Esc hides it. The footer shows the keys that apply.
+    - **They wait for the answer.** In the question box or the list of actions, and until the
+      answer's chat is open, only Esc and ⌘W work. The last reply is still the chat behind the
+      view's until then, and ⌘↩ would paste it into your app.
+    - **A held ↩ counts once.** Its repeats don't open the answer as a chat while it streams.
+  - **Toasts show inside the view,** as a line under the question, with × to close; the window
+    grows for them. A toast would cover the one-line box (`QuickNotices`).
   - **A finished answer fades,** 5 seconds after it ends, and the window hides and hands focus
     back to your app. Hovering it, or pressing a key in it, stops the fade. Reduce Motion skips the
     fade itself. One that can still replace the selection doesn't fade, so it can't disappear as
@@ -305,12 +311,17 @@ something, and paste the answer back where you were.
     (Anthropic, OpenAI, Claude Code: `readsPdf` on the definition) and the model reads images.
     models.dev leaves PDF input off GPT-5 and others that take it. `ProviderRegistry` puts the
     answer in each model's `capabilities.pdf`. In dev, Mock reads PDFs and Mock Mini doesn't.
-  - **Up to 100 pages a request,** the providers' limit, newest PDFs first. Older ones, and any
-    PDF over 100 pages, go as text.
+  - **Up to 100 pages a request,** the providers' limit, newest PDFs first, **and no more than
+    fit in half the model's room** at 2,500 tokens a page (`pdfPageLimit`): 27 pages for a 200K
+    Claude model, 100 for a 1M one. Older ones, and any PDF past the limit, go as text. Without
+    the second rule a 50-page PDF filled 90% of a 200K model's room, so every message compacted
+    the chat, summarising the PDF away once it was older than your latest message. The chip says
+    which rule sent it as text.
   - **"Send as text"** on a PDF's chip in the composer sends its text even to a model that reads
     PDFs: a few hundred tokens a page rather than about 2,500, but without charts or scans. Every
     request in the chat sends it again, so it adds up. The choice is saved with the message, and
     the message says "sent as text". The chip shows the pages and how it'll go, and why on hover.
+    It offers the switch only where it changes how the PDF goes.
   - **A scan has no text.** Sent as text, the model is told
     `[report.pdf has no text to read; it may be a scan]`, and the chip warns before you send.
     Turning pages into images for those models is a follow-up.
@@ -324,19 +335,25 @@ something, and paste the answer back where you were.
   (`core/ai/context/office.ts`). No model reads them directly. Each is a zip of XML files, read
   with `fflate` and `saxes`, the way T3 Code does it.
   - **Word** (`.docx`) becomes Markdown-ish text: headings as `#`, list items as `-`, tables as
-    Markdown tables. Pictures, text boxes, headers, footers and footnotes are left out.
+    Markdown tables. A text box's text goes after the paragraph it's anchored in. Pictures,
+    headers, footers and footnotes are left out.
+  - **Fallbacks are skipped.** Newer content (a text box, an equation) is saved twice, once in
+    `mc:Fallback` for older apps, so reading both said it twice.
   - **Excel** (`.xlsx`) becomes CSV, a sheet at a time under `## Sheet: name`: the fewest tokens,
-    and models read CSV well. Formulas go as their calculated values, and dates as dates
-    (`2024-03-01`), not Excel's day numbers.
+    and models read CSV well. Formulas go as their calculated values, and dates and times as
+    dates and times (`2024-03-01`, `14:30:15`), not Excel's day numbers. A length of time
+    (`[h]:mm`) stays a number of days.
   - **PowerPoint** (`.pptx`) becomes each slide's text under `## Slide 1` and so on, then its
     speaker notes.
   - **The original is kept,** with its text (`attachments.document`, `extracted_text`), so
     Open an attachment (4.15) can open the real file. The chip says what's in it: "Word · 1,200
     words", "Excel · 3 sheets", "PowerPoint · 12 slides".
-  - **Limits:** 20 MB to attach, 64 MB unpacked (a zip can claim to be small and unpack to
-    gigabytes), and a million characters of text, about 250K tokens; past that the text says the
-    rest is left out. A file with a password isn't a zip, so it's refused with a toast saying to
-    remove the password.
+  - **Limits:** 20 MB to attach, 64 MB of XML unpacked, and a million characters of text, about
+    250K tokens; past that the text says the rest is left out. The 64 MB counts the bytes that
+    actually come out, unpacked a slice at a time, not the sizes the zip claims: a zip bomb can
+    claim to be small and unpack to gigabytes. Pictures aren't unpacked, so they don't count. A
+    file past it is refused as too big to read. A file with a password isn't a zip, so it's
+    refused with a toast saying to remove the password.
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
     PowerPoint or PDF. Their format has no reliable open reader.
   - CSV and TSV already went as text files.

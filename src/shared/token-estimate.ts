@@ -1,5 +1,5 @@
 import { formatTokens } from './format'
-import type { AttachmentInput, ContextSize } from './types'
+import type { AttachmentInput, ContextSize, ModelLimits } from './types'
 
 /**
  * The rough token count both sides use: main to measure a chat (core/ai/context/estimate-tokens.ts)
@@ -24,6 +24,15 @@ export const IMAGE_TOKENS = 1600
  * 1,500 to 3,000 tokens a page, so count near the top, as for images.
  */
 export const PDF_PAGE_TOKENS = 2500
+
+/** The most one request can send, leaving room for the reply. */
+export function roomToSend({ context, input, output }: ModelLimits): number {
+  if (input) return input
+  // The reply has to fit in the window too, and the AI SDK asks Anthropic for the model's longest
+  // reply (max_tokens) by default, so that much is kept free.
+  const room = context - (output ?? 0)
+  return room > 0 ? room : context
+}
 
 /** Each message carries a few tokens of wrapping (its role and where it starts and ends). */
 export const MESSAGE_TOKENS = 4

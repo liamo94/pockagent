@@ -776,6 +776,13 @@ export const useChatStatus = (chatId: string | null | undefined): ChatStatus | n
 export const useBusy = (chatId: string | null | undefined): boolean =>
   useStore((s) => isBusy(chatId ? s.statuses[chatId] : null))
 
+/**
+ * The compact answer view shows its answer, and that answer's chat is the open one, so the chat
+ * commands (copy, paste, stop) act on it. Until then they'd act on the chat behind the view.
+ */
+export const showsQuickAnswer = (s: StoreState): boolean =>
+  !!s.quickChat?.chatId && s.quickChat.chatId === s.currentChatId
+
 // The selectors themselves are in shared/command-context.ts, so the command context uses the same ones.
 export const useCurrentChat = (): Chat | null => useStore(currentChat)
 export const useCurrentModel = (): ModelRef | null => useStore(currentModel)

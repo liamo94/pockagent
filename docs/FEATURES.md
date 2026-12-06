@@ -108,6 +108,9 @@ language label and a copy button.
 - **Format your own messages** (Phase 4). Your messages show as plain text. Render them as Markdown
   too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
   indent inside a code block).
+- **The answer view's fade keeps your focus** (Phase 4). A faded answer hands focus back to the
+  app before pockagent even when you'd moved on to another one (pinned window). Only hand it back
+  when the window had it.
 - **Ask about a screenshot in the answer view** (Phase 4). ⌃⌥S puts the shot in a new chat in the
   full window. For a quick "what's this error?", the compact answer view that ⌃⌥Q uses would do,
   with the shot and a one-line box.
@@ -143,14 +146,17 @@ language label and a copy button.
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Switch a sent PDF to text** (Phase 6). "Send as text" is only in the composer. Switching a PDF
   already in a long chat would make every message after it cheaper.
-- **Search long documents** (Phase 9). A PDF over 100 pages goes as all its text. Searching it and
+- **Chat info's biggest messages, as sent** (Phase 6). It sizes each message alone, so an older PDF
+  that goes as text counts as the file there.
+- **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
   sending only the passages that match each question would keep the context small.
   _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,
   and send only those._
 - **Pictures in Office files** (Phase 4). Word and PowerPoint files go as their text; their
   pictures could go to models that read images.
 - **More document formats** (Phase 4). Older Office files, OpenDocument, RTF, and Pages, Numbers
-  and Keynote, which today get a tip to export first.
+  and Keynote, which today get a tip to export first. Older Office files get no tip yet, only
+  "can't be attached".
 - **A page from a link** (Phase 4). Paste a URL and attach the page as text. The fetch tool (Phase 9)
   lets the model do this itself, but attaching it yourself works with any model and costs no tool
   round.

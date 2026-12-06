@@ -77,14 +77,13 @@ export function App() {
 
   if (!ready) return null
   const hasKey = hasAnyProvider(providers)
-  const toaster = <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
 
-  // Shrunk for a quick answer or acting on selected text: only the answer view.
+  // Shrunk for a quick answer or acting on selected text: only the answer view, which shows toasts
+  // itself, since one would cover it.
   if (quick) {
     return (
       <TooltipProvider delayDuration={500}>
         <QuickView />
-        {toaster}
       </TooltipProvider>
     )
   }
@@ -110,7 +109,7 @@ export function App() {
       </div>
       <CommandPalette />
       <SystemPromptDialog />
-      {toaster}
+      <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
     </TooltipProvider>
   )
 }

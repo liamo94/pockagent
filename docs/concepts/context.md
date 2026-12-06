@@ -56,10 +56,16 @@ pockagent sends the file when it can, the way Claude.ai does (`shared/pdf.ts`):
 - To a model that reads PDFs: models.dev lists PDF input for it, or its provider takes PDFs and
   the model reads images (models.dev leaves PDF input off some GPT models that take it).
   `ProviderRegistry` works that out into one `capabilities.pdf` flag.
-- Up to 100 pages a request, newest PDFs first. Older ones, and any PDF over 100 pages, go as
-  text.
+- Up to 100 pages a request, newest PDFs first, and no more than fit in half the model's room
+  (`pdfPageLimit`). Older ones, and any PDF past the limit, go as text. A 200K Claude model has
+  about 136K of room once its longest reply is set aside, so it gets 27 pages as files.
 - Not one you switched to "Send as text" on its chip in the composer. Every request in a chat
   sends its PDFs again, so for a long chat about a long PDF, the text can save a lot.
+
+Why half the room: at 2,500 tokens a page, 100 pages is 250K tokens, more than a 200K model can
+take. Even 50 pages fill 90% of its room, where [compaction](compaction.md) starts, so every
+message would summarise the chat, and the PDF with it once it's older than your latest message.
+Sent as text, the same PDF is a tenth of the size and stays. The other half is for the chat.
 
 The text is read once, when you send the message, and saved with the PDF, so switching the chat to
 a model that can't read PDFs doesn't read it again. The estimate counts a PDF sent as a file at
@@ -78,6 +84,12 @@ them into text on your Mac when you attach them (`core/ai/context/office.ts`), i
 read well: Word as Markdown (headings, lists, tables), each Excel sheet as CSV, each slide's text
 and notes. CSV costs fewer tokens than a Markdown table for the same cells, since there's no
 padding or `|` between them. Pictures in the files are left out for now.
+
+Two things in the XML catch out a simple reader. Newer content, like a text box, is saved twice:
+as it is, and again under `mc:Fallback` for older apps, so the fallback is skipped. And a zip
+says how big each file is when unpacked, but nothing makes it tell the truth: a "zip bomb" claims
+a few bytes and unpacks to gigabytes. So the reader unpacks a slice at a time and counts what
+actually comes out, stopping at 64 MB.
 
 ## Summarising
 

@@ -34,8 +34,11 @@ export async function buildContext(input: {
   loadAttachment: LoadAttachment
   /** The chat has no tools, so the system prompt says the model can only reply with text. */
   noTools?: boolean
-  /** The model reads PDFs themselves, so they go as files (up to a limit), not as their text. */
-  readsPdf?: boolean
+  /**
+   * How many pages of PDFs can go as files, for a model that reads them (pdfPageLimit in
+   * shared/pdf.ts). The rest go as their text, as all of them do by default.
+   */
+  pdfPages?: number
 }): Promise<ModelContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -44,7 +47,7 @@ export async function buildContext(input: {
   const pdfs = sent.flatMap((m) => (m.role === 'user' ? m.attachments.filter((a) => a.pdf) : []))
   const asFiles = pdfsAsFiles(
     pdfs.map((a) => a.pdf!),
-    !!input.readsPdf,
+    input.pdfPages ?? 0,
   )
   const pdfFiles = new Set(pdfs.filter((_, i) => asFiles[i]).map((a) => a.id))
   const messages: ModelMessage[] = []
