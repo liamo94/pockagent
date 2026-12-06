@@ -25,14 +25,14 @@ carries the usage the provider counted (see [tokens and cost](tokens-and-cost.md
 
 With Record requests on (Settings → Developer; on by default in dev builds), pockagent keeps the
 last 50 requests in memory: layers 2 and 3, every stream part with how many milliseconds after the
-start it arrived, the usage, and any error. Each says what it was for (a reply, a Continue, a title
-or a summary) and which chat and reply it belongs to. Images and files are left out, named by their
-size. Turning it off, or quitting, forgets them.
+start it arrived, the usage, and any error. Each says what it was for (a reply, a Continue, a title,
+a summary or a replay) and which chat and reply it belongs to. Images and files are left out, named
+by their size. Turning it off, or quitting, forgets them.
 
 ## Inspecting them
 
 ⌘K → Open inspector, or the Inspect button on a reply, shows them (`InspectorView.tsx`, laid out by
-`shared/requests.ts`). Four things are worth looking at:
+`shared/requests.ts`). It has five tabs:
 
 - **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
   reply.
@@ -51,6 +51,8 @@ size. Turning it off, or quitting, forgets them.
 - **Stream.** The reply as parts with their times. The wait before the first words is the model
   reading the request: **time to first token**, which grows with the request's size. After that,
   parts arrive at the model's writing speed, shown as tokens a second.
+- **Compare.** Only on a replay: its reply beside the original's (see
+  [replaying one](#replaying-one)).
 
 The inspector stays on the request you chose while others arrive, so the title written after a
 reply doesn't take its place. Its list only has each request's label, timings and usage

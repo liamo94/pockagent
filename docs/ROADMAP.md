@@ -18,8 +18,9 @@ to each other. "Concept page" means the change adds or updates a page in
 
 1. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Phase 1, done, made long
    chats keep working and errors say what to do. Phase 2, done, put every command in ⌘K and on the
-   keyboard. Phase 3, done, shows what goes to the model and what it costs. ⌘K and the inspector come early because every later phase adds commands, and every
-   AI feature is easier to build and learn from when you can see the exact request.
+   keyboard. Phase 3, done, shows what goes to the model and what it costs. ⌘K and the inspector
+   come early because every later phase adds commands, and every AI feature is easier to build and
+   learn from when you can see the exact request.
 2. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
    the model and its context.
 3. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
@@ -156,7 +157,8 @@ pockagent goes from chat to agent.
 2. **Keep tool parts of failed replies** in the context. Lands with the first tool.
 3. **Tool log:** every tool run, its input and output, and who approved it.
 4. **Web search and fetch a URL,** the first tools. Pass the chat's tools to `countTokens` too
-   (`core/ai/count-tokens.ts`), or Count exactly in Chat info leaves their definitions out.
+   (`core/ai/count-tokens.ts`), or Count exactly in Chat info leaves their definitions out, and
+   count them in `ChatRunner`'s estimate of a reply that broke off, as the usage log's does.
 5. **Agent progress:** steps so far, and stop or redirect between steps. Concept page: agent loop.
 6. **MCP over stdio.** Servers in Settings, on or off per chat. Concept page: MCP.
 7. **MCP over HTTP,** with OAuth sign-in.

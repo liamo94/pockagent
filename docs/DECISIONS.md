@@ -228,26 +228,27 @@ something, and paste the answer back where you were.
 
 - **Plain chat only for now.** Attachments are images and text files. More capabilities come later.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record
-  requests). On by default in dev builds and off in the installed app until you choose; main
-  decides which and sends the UI the answer (`resolveSettings`). The last 50
-  model calls stay in memory: what the AI SDK handed the provider, the body it sent over the wire,
-  every stream part with its time, the usage and cost, and any error. Titles and summaries are
-  recorded too, each labelled with what it was for and its chat. Attachments are left out, named by
-  their size, so memory stays small. Turning it off or quitting forgets them, the UI lets go of
-  its copy when the inspector closes, and they're never in Copy diagnostics. ⌘K → Copy last request copies the latest reply's request as JSON.
+  requests). On by default in dev builds and off in the installed app until you choose; main decides
+  which and sends the UI the answer (`resolveSettings`). The last 50 model calls stay in memory:
+  what the AI SDK handed the provider, the body it sent over the wire, every stream part with its
+  time, the usage and cost, and any error. Titles and summaries are recorded too, as are replays,
+  each labelled with what it was for and its chat. Attachments are left out, named by their size, so
+  memory stays small. Turning it off or quitting forgets them, the UI lets go of its copy when the
+  inspector closes, and they're never in Copy diagnostics. ⌘K → Copy last request copies the latest
+  reply's request as JSON.
 - **The inspector shows them,** as a page inside the window like Settings (⌘K → Open inspector, or
   the Inspect button on a reply while recording is on). It grows the small window first, and
-  collapsing the window goes back to the chat, since the inspector needs the room. Back to chat
-  and Esc go back too. On the left, every recorded request, newest first: what it was for, the
-  model, the chat, how long it took and what it cost. On the right, one request: time to the first
-  words, total time and tokens a second, then three tabs. Sent is what the AI SDK handed the
-  provider (settings, every message as parts, tools). Wire is the body sent over the network, when
-  the provider reports it; for Claude Code it's what we hand the CLI, the history wrapped into one
-  message. Stream is every part as it arrived, with its time in milliseconds. It updates while a
-  reply streams, at most four times a second, and stays on the request you chose: opened from ⌘K
-  it starts at the newest, and the title that follows a reply doesn't take over. Inspect on a
-  reply that wasn't recorded says so rather than showing another request. With recording off, it
-  says so and offers the switch.
+  collapsing the window goes back to the chat, since the inspector needs the room. Back to chat and
+  Esc go back too. On the left, every recorded request, newest first: what it was for, the model,
+  the chat, how long it took and what it cost. On the right, one request: time to the first words,
+  total time and tokens a second, then the tabs. Sent is what the AI SDK handed the provider
+  (settings, every message as parts, tools). Wire is the body sent over the network, when the
+  provider reports it; for Claude Code it's what we hand the CLI, the history wrapped into one
+  message. Stream is every part as it arrived, with its time in milliseconds. Diff and Compare are
+  below. It updates while a reply streams, at most four times a second, and stays on the request you
+  chose: opened from ⌘K it starts at the newest, and the title that follows a reply doesn't take
+  over. Inspect on a reply that wasn't recorded says so rather than showing another request. With
+  recording off, it says so and offers the switch.
 - **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
   the model can only reply with text, and gives you the commands to run instead. It's first,
   before your custom instructions, because it never changes, so the prompt cache isn't broken.
