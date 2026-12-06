@@ -11,4 +11,5 @@ export const inspectorApi = ({ recorder, chats }: AppContext): ApiGroups['inspec
     if (!request) throw new Error('That request is no longer kept, so it can’t be sent again.')
     await chats.replay(request, options)
   },
+  stopReplay: async (run) => chats.stopReplay(run),
 })

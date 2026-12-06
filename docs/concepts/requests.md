@@ -64,8 +64,10 @@ second.
 
 **Replay…** on a reply's request sends it again, changed: another model, another reasoning level,
 or another system prompt. It's the quickest way to see what each one does to the same chat. The
-replay is recorded like any request, labelled Replay, and opens once it starts. It's saved nowhere
-else: the chat doesn't change.
+replay is recorded like any request, labelled Replay, and opens once it starts on its **Compare**
+tab: its reply beside the original's, with each one's thinking, time to first words, tokens and
+cost (`replyOf` in `shared/requests.ts` puts a reply back together from its stream parts). Stop
+ends a replay that's still running. It's saved nowhere else: the chat doesn't change.
 
 The record can't simply be sent again. It leaves attachments out, named by their size, so it isn't
 the whole request any more. So `ChatService.replay` rebuilds it the way the reply's was built: the

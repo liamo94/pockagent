@@ -5,6 +5,7 @@ import {
   openingRequest,
   previousRequest,
   recordedInstructions,
+  replyOf,
   requestTimings,
   sendsWholeChat,
   streamRows,
@@ -180,5 +181,22 @@ describe('requests', () => {
     }
     expect(recordedInstructions(call)).toBe('Be brief.')
     expect(recordedInstructions({ prompt: [{ role: 'user', content: 'Hi' }] })).toBe('')
+  })
+
+  it('puts a reply and its thinking back together from the stream, or a result', () => {
+    const streamed = request({
+      events: [
+        { at: 1, part: { type: 'reasoning-delta', id: 'r', delta: 'Think' } },
+        { at: 2, part: { type: 'reasoning-delta', id: 'r', delta: 'ing.' } },
+        { at: 3, part: { type: 'text-delta', id: 't', delta: 'Hel' } },
+        { at: 4, part: { type: 'text-delta', id: 't', delta: 'lo' } },
+        { at: 5, part: { type: 'finish' } },
+      ],
+    })
+    expect(replyOf(streamed)).toEqual({ text: 'Hello', reasoning: 'Thinking.' })
+    const result = request({
+      events: [{ at: 9, part: { type: 'result', content: [{ type: 'text', text: 'A title' }] } }],
+    })
+    expect(replyOf(result)).toEqual({ text: 'A title', reasoning: '' })
   })
 })

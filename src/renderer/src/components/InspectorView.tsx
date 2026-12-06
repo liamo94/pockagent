@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
   canReplay,
   describeCall,
   previousRequest,
+  replyOf,
   REQUEST_KINDS,
   requestTimings,
   sendsWholeChat,
@@ -15,7 +16,7 @@ import type { RecordedRequest, RequestSummary } from '@shared/types'
 import { cacheHitLabel, cacheLabel, describeUsage, estimateLabel, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { modelName } from '@/lib/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -27,7 +28,7 @@ import { ReplayForm } from './ReplayForm'
  * them exactly what was sent and what came back. See docs/concepts/requests.md.
  */
 
-type Tab = 'sent' | 'diff' | 'wire' | 'stream'
+type Tab = 'sent' | 'diff' | 'compare' | 'wire' | 'stream'
 
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: 'sent', label: 'Sent', hint: 'What the AI SDK handed the provider: the prompt, tools and settings' },
@@ -36,6 +37,7 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
     label: 'Diff',
     hint: 'What changed since the last request in this chat (or the one a replay replays), and how far its start matches',
   },
+  { id: 'compare', label: 'Compare', hint: 'This replay’s reply beside the original’s' },
   { id: 'wire', label: 'Wire', hint: 'The body the provider sent over the network, in its own format' },
   { id: 'stream', label: 'Stream', hint: 'Every part of the reply as it arrived, with its time' },
 ]
@@ -196,20 +198,24 @@ function Marker({ row, reachInMatch }: { row: DiffRow; reachInMatch: boolean }) 
 
 type Loaded = RecordedRequest | null | undefined
 
-function DiffTab({ request }: { request: RecordedRequest }) {
-  const requests = useStore((s) => s.requests)
-  const previousId = previousRequest(requests, request.id)?.id ?? null
-  // Undefined while it loads, null once it's no longer kept.
+/** Another recorded request in full: undefined while it loads, null once it's no longer kept. */
+function useRecorded(id: string | null): Loaded {
   const [fetched, setFetched] = useState<{ id: string; request: Loaded }>({ id: '', request: undefined })
   useEffect(() => {
-    if (!previousId) return
+    if (!id) return
     let current = true
-    void api.inspector.get(previousId).then((loaded) => current && setFetched({ id: previousId, request: loaded }))
+    void api.inspector.get(id).then((loaded) => current && setFetched({ id, request: loaded }))
     return () => {
       current = false
     }
-  }, [previousId])
-  const previous = fetched.id === previousId ? fetched.request : undefined
+  }, [id])
+  return fetched.id === id ? fetched.request : undefined
+}
+
+function DiffTab({ request }: { request: RecordedRequest }) {
+  const requests = useStore((s) => s.requests)
+  const previousId = previousRequest(requests, request.id)?.id ?? null
+  const previous = useRecorded(previousId)
   const diff = useMemo(() => (previous ? diffPrompts(previous, request) : null), [previous, request])
 
   if (!sendsWholeChat(request.label)) {
@@ -298,6 +304,59 @@ function DiffTab({ request }: { request: RecordedRequest }) {
   )
 }
 
+/** One side of Compare: a request's model, timings, usage, reply and thinking. */
+function ReplyColumn({ heading, request }: { heading: string; request: RecordedRequest }) {
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const { firstWords, total } = requestTimings(request)
+  const { text, reasoning } = replyOf(request)
+  const { usage } = request
+  const facts = [
+    ['First words', firstWords !== null ? ms(firstWords) : '…'],
+    ['Total', total !== null ? ms(total) : '…'],
+    ['Tokens in', usage ? count(usage.inputTokens) : '…'],
+    ['Tokens out', usage ? count(usage.outputTokens) : '…'],
+    ['Thinking', usage?.reasoningTokens ? count(usage.reasoningTokens) : usage ? 'None' : '…'],
+    ['Used', (usage && usageLabel(usage)) ?? '…'],
+  ]
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div>
+        <div className="font-medium">{heading}</div>
+        <div className="text-xs text-muted-foreground">{modelName(models, request.model)}</div>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
+        {facts.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="tabular-nums">{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {request.error && <p className="text-xs text-destructive">{request.error}</p>}
+      {reasoning && (
+        <details className="text-xs">
+          <summary className="cursor-pointer text-muted-foreground">Thinking</summary>
+          <p className="selectable mt-1 whitespace-pre-wrap text-muted-foreground">{reasoning}</p>
+        </details>
+      )}
+      <div className="selectable rounded-lg border px-3 py-2 whitespace-pre-wrap">{text || '…'}</div>
+    </div>
+  )
+}
+
+/** A replay's reply beside the reply of the request it replays. */
+function CompareTab({ request }: { request: RecordedRequest }) {
+  const original = useRecorded(request.label.replays ?? null)
+  if (original === null) return <p className="text-muted-foreground">The request this replays is no longer kept.</p>
+  if (!original) return null
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      <ReplyColumn heading={`Original, ${clock(original.startedAt)}`} request={original} />
+      <ReplyColumn heading="Replay" request={request} />
+    </div>
+  )
+}
+
 function WireTab({ request }: { request: RecordedRequest }) {
   const body = useMemo(() => (request.body === undefined ? null : json(request.body)), [request.body])
   if (body === null) return <p className="text-muted-foreground">This provider didn’t report the body it sent.</p>
@@ -346,7 +405,11 @@ function StreamTab({ request }: { request: RecordedRequest }) {
 }
 
 function RequestDetail({ request }: { request: RecordedRequest }) {
-  const [tab, setTab] = useState<Tab>('sent')
+  const isReplay = request.label.kind === 'replay'
+  // A replay opens on how its reply compares; only a replay has that tab.
+  const [tab, setTab] = useState<Tab>(isReplay ? 'compare' : 'sent')
+  const tabs = TABS.filter((t) => t.id !== 'compare' || isReplay)
+  const { run } = request.label
   const [replaying, setReplaying] = useState(false)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
@@ -388,6 +451,11 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {isReplay && run && request.duration === undefined && (
+            <Button size="xs" variant="outline" onClick={() => reportErrors(api.inspector.stopReplay(run))}>
+              Stop
+            </Button>
+          )}
           {canReplay(request.label) && !replaying && (
             <Button
               size="xs"
@@ -418,7 +486,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
         </div>
       )}
       <div className="flex gap-1 border-b">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             title={t.hint}
@@ -436,6 +504,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
       </div>
       {tab === 'sent' && <SentTab request={request} />}
       {tab === 'diff' && <DiffTab request={request} />}
+      {tab === 'compare' && <CompareTab request={request} />}
       {tab === 'wire' && <WireTab request={request} />}
       {tab === 'stream' && <StreamTab request={request} />}
     </div>

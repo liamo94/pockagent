@@ -235,6 +235,8 @@ export interface RequestLabel {
   messageId?: string
   /** For 'replay': the recorded request it replays. */
   replays?: string
+  /** For 'replay': which replay this is, so the inspector can stop it. */
+  run?: string
 }
 
 /** How hard the model should think first. 'provider-default' leaves it to the provider. */

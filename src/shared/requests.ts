@@ -65,6 +65,26 @@ export function describeCall(call: unknown): SentCall {
   }
 }
 
+/**
+ * What a request got back, as text: the reply and its thinking, put together from the stream's
+ * deltas (or a call that didn't stream's result). For comparing a replay with the original.
+ */
+export function replyOf(request: RecordedRequest): { text: string; reasoning: string } {
+  const reply = { text: '', reasoning: '' }
+  for (const { part } of request.events) {
+    if (!isObject(part)) continue
+    if (part.type === 'text-delta' && typeof part.delta === 'string') reply.text += part.delta
+    else if (part.type === 'reasoning-delta' && typeof part.delta === 'string') reply.reasoning += part.delta
+    else if (part.type === 'result' && Array.isArray(part.content)) {
+      for (const block of part.content.filter(isObject)) {
+        if (block.type === 'text' && typeof block.text === 'string') reply.text += block.text
+        if (block.type === 'reasoning' && typeof block.text === 'string') reply.reasoning += block.text
+      }
+    }
+  }
+  return reply
+}
+
 /** One stream part, for the raw stream view. A delta shows its text; anything else its data. */
 export interface StreamRow {
   at: number
