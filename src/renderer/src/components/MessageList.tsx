@@ -14,15 +14,23 @@ import {
 import { latestSummary } from '@shared/compaction'
 import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
+import { markdownToPlainText } from '@shared/plain-text'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
 import { formatBytes } from '@/lib/attachments'
-import { copyText, inspect, runCommand, useShortcutHint } from '@/lib/commands'
-import { modelName, sameModel } from '@/lib/format'
+import { copyText, inspect, pasteBack, runCommand, useShortcutHint } from '@/lib/commands'
+import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useBusy, useChatStatus, useCurrentChat, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { CopyButton, Markdown } from './Markdown'
@@ -180,7 +188,51 @@ function runAction(action: ErrorAction): void {
   else state.openPalette('model')
 }
 
-function AssistantMessage({ message, isLast, canRerun }: { message: Message; isLast: boolean; canRerun: boolean }) {
+/**
+ * Paste back, with a menu for plain text. On the last reply the tooltip and menu show the
+ * shortcuts, which only paste that one.
+ */
+function PasteButton({ text, isLast }: { text: string; isLast: boolean }) {
+  const pasteHint = useShortcutHint('paste-last-reply')
+  const plainKeys = useStore((s) => s.settings?.windowShortcuts['paste-last-reply-plain'])
+  return (
+    <>
+      <Button
+        title={`Paste into the app you came from${isLast ? pasteHint : ''}`}
+        variant="quiet"
+        size="action"
+        onClick={() => pasteBack(text)}
+      >
+        <ClipboardPasteIcon className="size-3.5" /> Paste back
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button title="More ways to paste" aria-label="More ways to paste" variant="quiet" size="icon-action">
+            <ChevronDownIcon className="size-3" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={() => pasteBack(markdownToPlainText(text))}>
+            Paste as plain text
+            {isLast && plainKeys && <DropdownMenuShortcut>{formatShortcut(plainKeys)}</DropdownMenuShortcut>}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
+function AssistantMessage({
+  message,
+  isLast,
+  canRerun,
+  canPaste,
+}: {
+  message: Message
+  isLast: boolean
+  canRerun: boolean
+  canPaste: boolean
+}) {
   const providers = useStore((s) => s.providers)
   const chatModel = useCurrentChat()?.model
   const action = message.errorAction
@@ -189,7 +241,6 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
   const retry = streaming && status?.type === 'replying' ? status.retry : undefined
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
-  const pasteHint = useShortcutHint('paste-last-reply')
   const recording = useRecording()
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
   const usage = usageLabel(message.usage)
@@ -234,11 +285,11 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
         <div
           className={cn(
             'flex h-6 items-center gap-0.5 transition-opacity',
-            // Older replies show their actions in the gap below on hover, on focus or when selected,
-            // taking no space.
+            // Older replies show their actions in the gap below on hover, on focus, when selected or
+            // while the paste menu is open, taking no space.
             isLast
               ? 'mt-1'
-              : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100',
+              : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100 has-data-[state=open]:opacity-100',
           )}
         >
           {text && <CopyButton text={text} />}
@@ -260,18 +311,9 @@ function AssistantMessage({ message, isLast, canRerun }: { message: Message; isL
                     <RotateCcwIcon className="size-3.5" /> Regenerate
                   </Button>
                 )}
-                {text && (
-                  <Button
-                    title={`Paste into the app you came from${pasteHint}`}
-                    variant="quiet"
-                    size="action"
-                    onClick={() => reportErrors(api.window.pasteBack(text))}
-                  >
-                    <ClipboardPasteIcon className="size-3.5" /> Paste back
-                  </Button>
-                )}
               </>
             )}
+          {canPaste && <PasteButton text={text} isLast={isLast} />}
           {recording && (
             <Button
               title="Inspect: see the request behind this reply"
@@ -388,7 +430,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     if (selectedId && !messages.some((m) => m.id === selectedId)) clearSelected(true)
   }, [messages, selectedId, clearSelected])
 
-  // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E and R reach it, and bring it into view.
+  // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E, R and P reach it, and bring it into view.
   useEffect(() => {
     const el = selectedId && scroller.current?.querySelector<HTMLElement>(`[data-message-id="${selectedId}"]`)
     if (!el) return
@@ -396,11 +438,14 @@ export function MessageList({ messages }: { messages: Message[] }) {
     el.scrollIntoView({ block: 'nearest' })
   }, [selectedId])
 
-  /** C copies the selected message, E edits it and R reruns it, when its buttons would. Esc lets go. */
+  /**
+   * C copies the selected message, E edits it, R reruns it and P pastes it back, when its buttons
+   * would. Esc lets go.
+   */
   const onMessageKey = (e: KeyboardEvent, message: Message, index: number): void => {
     if (message.id !== selectedId || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const text = messageText(message)
-    const { canEdit, canRegenerate } = messageActions(messages, index, busy)
+    const { canEdit, canRegenerate, canPaste } = messageActions(messages, index, busy)
     if (e.key === 'Escape') {
       // Or Esc would also hide the window.
       e.stopPropagation()
@@ -413,6 +458,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
       // The new reply replaces this one, so hand the keyboard back first.
       clearSelected(true)
       runCommand('regenerate-reply')
+    } else if (e.code === 'KeyP' && canPaste) {
+      pasteBack(text)
     } else return
     e.preventDefault()
   }
@@ -458,6 +505,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
                       message={m}
                       isLast={i === messages.length - 1}
                       canRerun={messageActions(messages, i, busy).canRegenerate}
+                      canPaste={messageActions(messages, i, busy).canPaste}
                     />
                   )}
                 </div>

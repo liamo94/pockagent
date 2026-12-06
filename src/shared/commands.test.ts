@@ -86,6 +86,7 @@ describe('COMMANDS', () => {
       'Usage',
       'Copy last request',
       'Paste last reply into previous app',
+      'Paste last reply as plain text',
       'Copy last reply',
       'Copy chat as Markdown',
       'Export chat…',
@@ -120,6 +121,7 @@ describe('COMMANDS', () => {
     expect(titles).not.toContain('Edit last message')
     // Or half of it would be pasted.
     expect(shown({ ...ctx, lastReply: 'Half a' })).not.toContain('Paste last reply into previous app')
+    expect(shown({ ...ctx, lastReply: 'Half a' })).not.toContain('Paste last reply as plain text')
     expect(shown({ ...ctx, lastReply: 'Half a' })).toContain('Copy last reply')
   })
 
@@ -128,8 +130,9 @@ describe('COMMANDS', () => {
     const failed = { ...message('assistant'), status: 'error' } as Message
     const withCode = { ...base, chat, lastReply: 'Here:\n\n```sh\nls\n```' }
     expect(shown({ ...withCode, messages: [message('user'), cutOff] })).toEqual(
-      expect.arrayContaining(['Continue reply', 'Regenerate reply', 'Copy last code block']),
+      expect.arrayContaining(['Continue reply', 'Regenerate reply', 'Copy last code block', 'Paste last code block']),
     )
+    expect(shown({ ...withCode, busy: true })).not.toContain('Paste last code block')
     expect(shown({ ...base, chat, messages: [message('user'), failed] })).toContain('Retry reply')
   })
 

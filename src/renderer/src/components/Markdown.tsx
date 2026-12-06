@@ -1,11 +1,15 @@
-import { memo, useState, type ComponentProps, type ReactNode } from 'react'
+import { createContext, memo, useContext, useState, type ComponentProps, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
-import { CheckIcon, CopyIcon } from 'lucide-react'
+import { CheckIcon, ClipboardPasteIcon, CopyIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { pasteBack } from '@/lib/commands'
 
-/** Pulls plain text back out of highlighted code, for the copy button. */
+/** The text is still streaming in, so its last code block may not be finished. */
+const Streaming = createContext(false)
+
+/** Pulls plain text back out of highlighted code, for the copy and paste buttons. */
 function textOf(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(textOf).join('')
@@ -46,13 +50,27 @@ export function CopyButton({
 }
 
 function CodeBlock({ children }: ComponentProps<'pre'>) {
+  const streaming = useContext(Streaming)
   const code = children as { props?: { className?: string; children?: ReactNode } } | undefined
   const language = /language-([\w-]+)/.exec(code?.props?.className ?? '')?.[1]
+  const text = textOf(code?.props?.children).replace(/\n$/, '')
   return (
     <div className="overflow-hidden rounded-lg border bg-code-bg">
       <div className="flex items-center justify-between border-b px-3 py-1">
         <span className="text-xs text-muted-foreground">{language ?? 'code'}</span>
-        <CopyButton text={textOf(code?.props?.children).replace(/\n$/, '')} />
+        <span className="flex items-center gap-0.5">
+          <CopyButton text={text} />
+          {!streaming && (
+            <Button
+              title="Paste this code into the app you came from"
+              variant="quiet"
+              size="action"
+              onClick={() => pasteBack(text)}
+            >
+              <ClipboardPasteIcon className="size-3.5" /> Paste
+            </Button>
+          )}
+        </span>
       </div>
       <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">{children}</pre>
     </div>
@@ -63,24 +81,27 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
  * Reply text: GitHub-flavoured Markdown with highlighted code. Links open in your browser.
  * Guessing a code block's language means trying every grammar, too slow to redo on each streamed
  * token, so it waits until `streaming` ends. Blocks that name their language highlight as they stream.
+ * Code blocks can be copied, and pasted back once the text has finished.
  */
 export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
   return (
     <div className="markdown selectable">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeHighlight, { detect: !streaming, ignoreMissing: true }]]}
-        components={{
-          pre: CodeBlock,
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noreferrer">
-              {children}
-            </a>
-          ),
-        }}
-      >
-        {text}
-      </ReactMarkdown>
+      <Streaming value={streaming}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          rehypePlugins={[[rehypeHighlight, { detect: !streaming, ignoreMissing: true }]]}
+          components={{
+            pre: CodeBlock,
+            a: ({ href, children }) => (
+              <a href={href} target="_blank" rel="noreferrer">
+                {children}
+              </a>
+            ),
+          }}
+        >
+          {text}
+        </ReactMarkdown>
+      </Streaming>
     </div>
   )
 })
