@@ -7,7 +7,7 @@ import type { ChatInfo } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand, useCommandContext } from '@/lib/commands'
-import { useCurrentMessages } from '@/lib/store'
+import { useCurrentMessages, useStore } from '@/lib/store'
 
 /** Things to do about what Chat info shows. */
 const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
@@ -80,7 +80,14 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
           shown.length > 0 && (
             <CommandGroup key={heading} heading={heading}>
               {shown.map((row) => (
-                <CommandItem key={row.id} value={`${heading}:${row.id}`}>
+                <CommandItem
+                  key={row.id}
+                  value={`${heading}:${row.id}`}
+                  // A message's row goes to it.
+                  onSelect={
+                    row.messageId ? () => close(() => useStore.getState().showMessage(row.messageId!)) : undefined
+                  }
+                >
                   <div className="min-w-0 flex-1">
                     <div>{row.label}</div>
                     {row.hint && <div className="text-xs text-muted-foreground">{row.hint}</div>}

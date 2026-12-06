@@ -128,7 +128,7 @@ something, and paste the answer back where you were.
     what the reply wrote.
   - It needs Record requests on, since the inspector is the only place it shows.
 - **⌘K → Chat info… is one chat's summary,** a ⌘K page like Keyboard shortcuts, ending with Count
-  exactly (Anthropic and OpenAI), Open inspector and Compact chat (when it applies). It has three
+  exactly (Anthropic and OpenAI), Open inspector and Compact chat (when it applies). It has four
   groups:
   - **Chat:** model, when it started and was last active, and how many of your messages, replies
     and summaries it has.
@@ -140,6 +140,10 @@ something, and paste the answer back where you were.
     start from the provider's count, so the two agree. Count exactly adds the provider's count
     and how far off the total was. Main works it out (`chats.info`), since it needs the
     attachments' contents.
+  - **Biggest messages:** the three messages that take the most of the next request, each
+    estimated on its own as it's sent (with its attachments), and their share. Picking one closes
+    ⌘K and selects it in the chat, as ⌥↑ would. Only messages after the latest summary are sent,
+    so only those are listed.
   - **Spent so far:** the chat's total, as the header adds it up, with cache reads and writes and
     thinking as their share of tokens in and out. Thinking only shows here, since it isn't sent
     again.

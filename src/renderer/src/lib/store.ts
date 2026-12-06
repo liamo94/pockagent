@@ -138,6 +138,8 @@ interface Actions {
    * Going past the last message goes back to the composer.
    */
   selectMessage(step: 1 | -1): void
+  /** Selects a message in the open chat, bringing it into view, as ⌥↑ does. */
+  showMessage(messageId: string): void
   /** Opens the find bar, or gives it the keyboard again if it's open. */
   openFind(): void
   /** Closes the find bar and gives the keyboard back to the composer. */
@@ -348,6 +350,10 @@ export const useStore = create<StoreState>()((set, get) => {
     endChatCycle() {
       const { chatCycle, currentChatId } = get()
       if (chatCycle) set({ chatCycle: null, recentChatIds: finishChatCycle(chatCycle, currentChatId) })
+    },
+
+    showMessage(messageId) {
+      set({ view: 'chat', selectedMessageId: messageId })
     },
 
     selectMessage(step) {

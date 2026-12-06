@@ -36,10 +36,6 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
     save no usage yet: record every model call, titles included, somewhere the dashboard can add
     up by model and day.
-16. **The biggest messages in Chat info.** A fourth group on the Chat info page: the three or so
-    messages that take the most of the next request, by estimate, with their share. Picking one
-    closes ⌘K and scrolls to it. Needs a per-message estimate from main (`estimateBreakdown` per
-    model message, mapped back to the saved message). Concept page: tokens and cost.
 17. **How far off the estimate runs.** The inspector shows the provider's count of each request
     (tokens in). Show our estimate of the same request beside it (`estimateTokens` of what was
     sent), so you can see the four-characters-a-token guess run low on code and right on prose.

@@ -7,13 +7,22 @@ const now = 100 * HOUR
 const chat = { createdAt: now - 3 * HOUR, lastActiveAt: now - 5 * 60_000 } as Chat
 const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
 
+let nextId = 0
 const message = (role: Message['role'], usage: TokenUsage | null = null, text = 'x'): Message =>
-  ({ role, usage, status: 'complete', parts: [{ type: 'text', text }] }) as Message
+  ({
+    id: `m${nextId++}`,
+    role,
+    usage,
+    status: 'complete',
+    parts: [{ type: 'text', text }],
+    attachments: [] as Message['attachments'],
+  }) as Message
 
 const info: ChatInfo = {
   breakdown: { instructions: 0, user: 3000, assistant: 6000, tools: 0, attachments: 1000 },
   size: { tokens: 10_000, counted: false, limit: 200_000 },
   canCount: true,
+  biggest: [],
 }
 
 /** Each group's rows as `label: value (hint)`. */
@@ -46,6 +55,7 @@ describe('chatInfoGroups', () => {
         'Attachments: 1K · 10% (Images and text files)',
         'Total: 10K of 200K · 5% (Sent again with every reply. An estimate)',
       ],
+      'Biggest messages': [],
       'Spent so far': [
         'Tokens in: 23K',
         'Read from the cache: 11K · 48% (Of the tokens in, at a tenth of the price or less)',
@@ -64,6 +74,7 @@ describe('chatInfoGroups', () => {
       breakdown: { ...info.breakdown, instructions: 500, tools: 200 },
       size: { tokens: 10_700, counted: false, limit: null },
       canCount: false,
+      biggest: [],
     }
     const groups = read(chatInfoGroups({ chat, messages, modelName: 'Claude Test', info: compacted, now }))
     expect(groups.Chat).toContain('Messages: 1 yours · 0 replies · 1 summary')
@@ -86,6 +97,28 @@ describe('chatInfoGroups', () => {
     ])
     // The parts are shares of the estimate, which is all they're known by.
     expect(rows['Next request']![1]).toBe('Your messages: 3K · 30%')
+  })
+
+  it('lists the messages that take the most of the next request, to go to', () => {
+    const screenshot = {
+      ...message('user', null, ''),
+      attachments: [{ id: 'a', kind: 'image', name: 'screenshot.png', mediaType: 'image/png', size: 1 }],
+    } as Message
+    const long = message('assistant', null, `${'A long answer. '.repeat(10)}\nSecond line`)
+    const withBiggest = {
+      ...info,
+      biggest: [
+        { messageId: screenshot.id, tokens: 1604 },
+        { messageId: long.id, tokens: 300 },
+        { messageId: 'gone', tokens: 100 },
+      ],
+    }
+    const groups = chatInfoGroups({ chat, messages: [screenshot, long], modelName: 'C', info: withBiggest, now })
+    expect(read(groups)['Biggest messages']).toEqual([
+      'screenshot.png: 2K · 16% (Yours · 1 attachment)',
+      'A long answer. A long answer. A long answer. A long answer.…: 300 · 3% (A reply)',
+    ])
+    expect(groups.find((g) => g.heading === 'Biggest messages')!.rows[0]!.messageId).toBe(screenshot.id)
   })
 
   it('waits for the estimate, and says when nothing has been spent', () => {

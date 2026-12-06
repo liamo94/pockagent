@@ -21,9 +21,6 @@ _Idea_ line says what it is.
   use the 1-hour cache, whichever costs less.
   _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
   (`max_tokens: 0`) costs only that read._
-- **The biggest messages in Chat info** (Phase 3). Chat info says attachments are 60% of the next
-  request, but not which one. List the few messages that take the most of it, and jump to one, so
-  you can see the screenshot or pasted file that makes every reply expensive.
 - **A usage dashboard** (Phase 3). Each reply and chat shows its cost; spend by day and model
   doesn't exist yet.
 - **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives
