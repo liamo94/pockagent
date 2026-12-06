@@ -1,13 +1,19 @@
 import { FileTextIcon, XIcon } from 'lucide-react'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
-import { MAX_PDF_PAGES } from '@shared/pdf'
 import type { DocumentInfo, PdfInfo } from '@shared/types'
 import { cn } from '@/lib/utils'
 
 /** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
 export interface PdfSending extends PdfInfo {
   asFile: boolean
-  /** Switches between the file and its text, when the model reads PDFs and it's short enough. */
+  /**
+   * Why it goes as it does: as the file, or as text because the model can't read PDFs, you chose
+   * text, it's longer than the model's page limit, or it is with the newer PDFs.
+   */
+  why: 'file' | 'model' | 'chosen' | 'too-long' | 'with-others'
+  /** How many pages of PDFs the model gets as files (pdfPageLimit in shared/pdf.ts). */
+  limit: number
+  /** Switches between the file and its text, where that changes how it goes. */
   onToggle?: () => void
 }
 
@@ -75,13 +81,13 @@ export function AttachmentChip({
 /** "12 pages · PDF · Send as text", or a warning when a scan would go as text it doesn't have. */
 function PdfLine({ pdf }: { pdf: PdfSending }) {
   const pages = `${pdf.pages} ${pdf.pages === 1 ? 'page' : 'pages'}`
-  const why = pdf.asFile
-    ? 'The model reads the PDF itself: each page’s text and an image of it, so charts and scans count. About 2,500 tokens a page, sent again with every message.'
-    : pdf.onToggle
-      ? 'Its text only: far fewer tokens, but charts and scans are lost.'
-      : pdf.pages > MAX_PDF_PAGES
-        ? `Over ${MAX_PDF_PAGES} pages, a PDF goes as its text.`
-        : 'This model can’t read PDFs, so it gets the text.'
+  const why = {
+    file: 'The model reads the PDF itself: each page’s text and an image of it, so charts and scans count. About 2,500 tokens a page, sent again with every message.',
+    chosen: 'Its text only: far fewer tokens, but charts and scans are lost.',
+    model: 'This model can’t read PDFs, so it gets the text.',
+    'too-long': `This model gets up to ${pdf.limit} pages of PDFs as files, so this one goes as its text.`,
+    'with-others': `With the PDFs after it, this one is past the ${pdf.limit} pages this model gets as files, so it goes as its text.`,
+  }[pdf.why]
   if (!pdf.asFile && pdf.chars === 0) {
     return (
       <div

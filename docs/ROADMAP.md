@@ -62,7 +62,13 @@ in Phase 4 turns out to be cheap, pull it forward.
 23. **More document formats.** Older Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`),
     OpenDocument (`.odt`, `.ods`, `.odp`) and RTF. macOS's `textutil` reads `.doc`, `.rtf` and
     `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
-    export a copy), which needs the app and an Automation permission.
+    export a copy), which needs the app and an Automation permission. Until then, give the old
+    Office formats a tip like iWork's (save as `.docx` and so on): today they get "only images,
+    PDFs, Office files and text files can be attached", which reads wrong for a Word file.
+24. **The answer view's fade hands focus back only if it has it.** A finished answer fades and
+    hides with `returnFocus`, as Esc does. With the window pinned and you working in another app,
+    that brings forward whichever app came before pockagent instead. Hand focus back only when the
+    window had it (`ChatWindow.hide`), for every way it hides.
 
 ## Phase 5: Better replies
 
@@ -165,6 +171,10 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
     long PDF sends the whole file with every message, so let a PDF already in the chat switch to its
     text (it's saved already) from the message or Chat info, which lists what's biggest. Concept
     page: context.
+23. **Chat info's biggest messages, as they're sent.** It estimates each message alone, so each of
+    its PDFs gets the whole page limit, and an older PDF that actually goes as text (`pdfsAsFiles`,
+    newest first) is counted as the file. Work out which PDFs go as files across the chat once,
+    then size each message from that.
 
 ## Phase 7: Privacy
 
@@ -245,7 +255,7 @@ and recovery better than we would.
     note: this model can't change files, with Continue in Claude Code (tools on) or Continue on…
     (8.8). Start from the model's own signal rather than guessing from your wording. If that's too
     unreliable, have `no-tools.md` ask for a marker we can spot. Concept page: harnesses.
-18. **Search long documents.** A PDF over 100 pages goes as its whole text, which can fill the
+18. **Search long documents.** A PDF past the model's page limit goes as its whole text, which can fill the
     context. Like ChatGPT past about 110K tokens: index a big document and send only the passages
     that match each question (retrieval), or give the model a tool to read pages, as Claude Code
     does. Concept page: retrieval (new).

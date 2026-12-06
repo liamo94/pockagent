@@ -63,7 +63,9 @@ yours, so a tool result is never sent without the call that asked for it.
   long, so some turns from the middle are left out. The first one stays, since it usually says
   what the chat is for.
 - **Attachments don't survive as themselves.** A file sent before the summary is only what the
-  summary says about it. Pinned context (Phase 6) is meant to fix this.
+  summary says about it. Pinned context (Phase 6) is meant to fix this. That's why a PDF sent as
+  a file can take at most half the model's room (see [context](context.md#pdfs)): one bigger than
+  that would set off compaction by itself, and the next message would summarise it away.
 - **Compacting costs a request,** to the small model, and its tokens are saved on the summary
   message.
 - **It changes the start of the request,** so the [prompt cache](prompt-caching.md) starts over

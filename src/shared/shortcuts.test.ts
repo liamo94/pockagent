@@ -72,11 +72,19 @@ describe('commandForKeys', () => {
   })
 
   it('only runs the answer’s commands in the compact answer view', () => {
-    const quick = { ...plain, quickView: true }
+    const quick = { ...plain, quickView: 'answer' as const }
     expect(commandForKeys('Command+Enter', shortcuts, quick)).toBe('paste-last-reply')
     expect(commandForKeys('Shift+Command+C', shortcuts, quick)).toBe('copy-last-reply')
     expect(commandForKeys('Command+K', shortcuts, quick)).toBeNull()
     expect(commandForKeys('Command+N', shortcuts, quick)).toBeNull()
+  })
+
+  it('only hides the compact answer view before it shows an answer', () => {
+    // The last reply is the chat behind's until then, so ⌘↩ would paste that into your app.
+    const asking = { ...plain, quickView: 'asking' as const }
+    expect(commandForKeys('Command+Enter', shortcuts, asking)).toBeNull()
+    expect(commandForKeys('Shift+Command+C', shortcuts, asking)).toBeNull()
+    expect(commandForKeys('Command+W', shortcuts, asking)).toBe('hide-window')
   })
 
   it('only repeats a held key for commands that move through a list', () => {

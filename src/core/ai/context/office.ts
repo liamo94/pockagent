@@ -1,4 +1,5 @@
-import { unzipSync } from 'fflate'
+import { createHash } from 'node:crypto'
+import { Unzip, UnzipInflate } from 'fflate'
 import { SaxesParser } from 'saxes'
 import { DOCUMENT_FORMATS, type DocumentFormat } from '@shared/documents'
 import type { DocumentInfo } from '@shared/types'
@@ -15,68 +16,150 @@ export interface ReadDocument {
   text: string
 }
 
-/** A zip can say it's small and unpack to gigabytes, so stop well before that. */
-const MAX_UNPACKED = 64 * 1024 * 1024
+/**
+ * The most XML an Office file can unpack to, all its parts together. A big spreadsheet can be ten
+ * times its zipped size, and a zip bomb far more, so it's the bytes actually unpacked that count,
+ * not the sizes the zip claims.
+ */
+export const MAX_UNPACKED = 64 * 1024 * 1024
 /** About 250K tokens: more than any model reads. Past it, the rest is left out, and the text says so. */
 const MAX_TEXT = 1_000_000
 
-/** Reads an Office file's text. Throws a sentence to show you for one that's broken or locked. */
+/** The last few read, by their bytes: a saved prompt's files are read for the chip, then again to send. */
+const recent = new Map<string, ReadDocument>()
+const KEEP = 8
+
+/** "a Word file", "an Excel file". */
+const fileOf = (format: DocumentFormat): string =>
+  `${format === 'excel' ? 'an' : 'a'} ${DOCUMENT_FORMATS[format].name} file`
+
+/** Reads an Office file's text. Throws a sentence to show you for one that's broken, locked or too big. */
 export function readDocument(name: string, format: DocumentFormat, data: Uint8Array): ReadDocument {
+  const key = `${format}:${createHash('sha1').update(data).digest('hex')}`
+  const cached = recent.get(key)
+  if (cached) return cached
   let files: Record<string, Uint8Array>
   try {
-    let unpacked = 0
-    files = unzipSync(data, {
-      filter: (file) => {
-        unpacked += file.originalSize
-        if (unpacked > MAX_UNPACKED) throw new Error('Too big unpacked')
-        return file.name.endsWith('.xml') || file.name.endsWith('.rels')
-      },
-    })
+    files = unzipXml(data)
   } catch (error) {
+    if (error instanceof TooBig) {
+      throw new Error(`${name} is too big to read: its text unpacks to more than 64 MB.`, { cause: error })
+    }
     // A password-protected Office file isn't a zip at all.
-    throw new Error(
-      `${name} couldn’t be read as a ${DOCUMENT_FORMATS[format].name} file. If it has a password, remove it first.`,
-      {
-        cause: error,
-      },
-    )
+    throw new Error(`${name} couldn’t be read as ${fileOf(format)}. If it has a password, remove it first.`, {
+      cause: error,
+    })
   }
   const xml = (path: string): string | null => (files[path] ? new TextDecoder().decode(files[path]) : null)
   const read = format === 'word' ? readWord(xml) : format === 'excel' ? readExcel(xml) : readPowerPoint(xml)
-  if (!read) throw new Error(`${name} couldn’t be read as a ${DOCUMENT_FORMATS[format].name} file.`)
+  if (!read) throw new Error(`${name} couldn’t be read as ${fileOf(format)}.`)
   const full = read.text.trim()
   const text =
     full.length > MAX_TEXT ? `${full.slice(0, MAX_TEXT)}\n\n[The rest of ${name} is left out: it's too long.]` : full
-  return {
+  const done: ReadDocument = {
     info: { format, chars: full.length, words: full.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, parts: read.parts },
     text,
   }
+  recent.set(key, done)
+  if (recent.size > KEEP) recent.delete(recent.keys().next().value!)
+  return done
+}
+
+class TooBig extends Error {}
+
+/** How much of the zip goes in at a time, so a file that unpacks hugely is stopped soon after the limit. */
+const SLICE = 16 * 1024
+
+/**
+ * The zip's XML files (and `.rels`, which are XML too), unpacked. Pictures are skipped without
+ * unpacking. Throws TooBig once more than MAX_UNPACKED has come out, counting what really did:
+ * the sizes in a zip's headers can lie.
+ */
+function unzipXml(data: Uint8Array): Record<string, Uint8Array> {
+  const files: Record<string, Uint8Array> = {}
+  let unpacked = 0
+  let found = false
+  const unzip = new Unzip((file) => {
+    found = true
+    if (!file.name.endsWith('.xml') && !file.name.endsWith('.rels')) return
+    const chunks: Uint8Array[] = []
+    file.ondata = (error, chunk, final) => {
+      if (error) throw error
+      unpacked += chunk.length
+      if (unpacked > MAX_UNPACKED) throw new TooBig()
+      chunks.push(chunk)
+      if (final) files[file.name] = join(chunks)
+    }
+    file.start()
+  })
+  unzip.register(UnzipInflate)
+  for (let at = 0; at < data.length; at += SLICE) {
+    unzip.push(data.subarray(at, at + SLICE), at + SLICE >= data.length)
+  }
+  if (!found) throw new Error('Not a zip')
+  return files
+}
+
+function join(chunks: Uint8Array[]): Uint8Array {
+  if (chunks.length === 1) return chunks[0]!
+  const out = new Uint8Array(chunks.reduce((total, c) => total + c.length, 0))
+  let at = 0
+  for (const c of chunks) {
+    out.set(c, at)
+    at += c.length
+  }
+  return out
 }
 
 type Xml = (path: string) => string | null
 
 interface Tag {
   name: string
+  /** By local name: `w:val` is `val`. */
   attributes: Record<string, string>
+  /**
+   * A prefixed `id` (`r:id`): which relationship the tag points at. Kept apart, since a slide's
+   * `<p:sldId id="256" r:id="rId2">` has both.
+   */
+  relationship?: string
 }
 
-/** Walks an XML file, calling back with each tag's local name (`w:p` is `p`) and the text. */
+/**
+ * Walks an XML file, calling back with each tag's local name (`w:p` is `p`) and the text. What's
+ * in `mc:Fallback` is skipped: newer content (a text box, an equation) is saved twice, once as it
+ * is and once as a fallback for older apps, so reading both would say it twice.
+ */
 function walk(
   source: string,
   on: { open?: (tag: Tag) => void; close?: (name: string) => void; text?: (text: string) => void },
 ): void {
   const parser = new SaxesParser()
   const local = (name: string): string => name.slice(name.indexOf(':') + 1)
+  let fallback = 0
+  const open = (tag: Tag): void => {
+    if (tag.name === 'Fallback') fallback++
+    else if (!fallback) on.open?.(tag)
+  }
+  const close = (name: string): void => {
+    if (name === 'Fallback') fallback--
+    else if (!fallback) on.close?.(name)
+  }
   parser.on('opentag', (tag) => {
     const attributes: Record<string, string> = {}
-    for (const [key, value] of Object.entries(tag.attributes)) attributes[local(key)] = String(value)
-    on.open?.({ name: local(tag.name), attributes })
-    if (tag.isSelfClosing) on.close?.(local(tag.name))
+    let relationship: string | undefined
+    for (const [key, value] of Object.entries(tag.attributes)) {
+      if (local(key) === 'id' && key.includes(':')) relationship = String(value)
+      else attributes[local(key)] = String(value)
+    }
+    open({ name: local(tag.name), attributes, relationship })
+    if (tag.isSelfClosing) close(local(tag.name))
   })
   parser.on('closetag', (tag) => {
-    if (!tag.isSelfClosing) on.close?.(local(tag.name))
+    if (!tag.isSelfClosing) close(local(tag.name))
   })
-  parser.on('text', (text) => on.text?.(text))
+  parser.on('text', (text) => {
+    if (!fallback) on.text?.(text)
+  })
   parser.write(source).close()
 }
 
@@ -108,41 +191,69 @@ function resolve(dir: string, target: string): string {
 
 // Word -------------------------------------------------------------------------------------------
 
+/** A paragraph being read: its text, style, whether it's in a list, and the text boxes in it. */
+interface WordParagraph {
+  text: string
+  style: string
+  list: boolean
+  boxes: string[]
+}
+
 /**
  * Paragraphs in order, headings as `#`, list items as `-`, and tables as Markdown tables, which
- * models read well. Text boxes, headers, footers and footnotes are left out.
+ * models read well. A text box's text goes after the paragraph it sits in, since it's anchored
+ * there in the middle of the paragraph's own text. Headers, footers and footnotes are left out.
  */
 function readWord(xml: Xml): { text: string; parts: number } | null {
   const source = xml('word/document.xml')
   if (!source) return null
-  const blocks: string[] = []
-  /** The paragraph being read: its text, style and whether it's in a list. */
-  let paragraph: { text: string; style: string; list: boolean } | null = null
+  let blocks: string[] = []
+  let paragraph: WordParagraph | null = null
   let inText = false
   /** In a run of text (`w:r`), where `w:tab` is a tab rather than a tab stop's setting. */
   let inRun = false
   /** Tables being read, innermost last: rows of cells. */
-  const tables: string[][][] = []
+  let tables: string[][][] = []
+  /** What a text box interrupted, to go back to at its end, innermost last. */
+  const outside: {
+    blocks: string[]
+    paragraph: WordParagraph | null
+    inText: boolean
+    inRun: boolean
+    tables: string[][][]
+  }[] = []
+
+  /** Text that goes in the table cell being read, if any: a line each. Else false. */
+  const addToCell = (text: string): boolean => {
+    const row = tables.at(-1)?.at(-1)
+    if (!row || row.length === 0) return false
+    if (text) row[row.length - 1] = row.at(-1) ? `${row.at(-1)}\n${text}` : text
+    return true
+  }
 
   const finishParagraph = (): void => {
     if (!paragraph) return
     const text = paragraph.text.trim()
     const level = /^heading\s?(\d)$/i.exec(paragraph.style)?.[1] ?? (/^title$/i.test(paragraph.style) ? '1' : null)
-    const row = tables.at(-1)?.at(-1)
-    if (row && row.length > 0) {
-      // A cell's paragraphs share it, a line each.
-      if (text) row[row.length - 1] = row.at(-1) ? `${row.at(-1)}\n${text}` : text
-    } else if (text) {
+    // A cell's paragraphs share it, a line each.
+    if (!addToCell(text) && text) {
       blocks.push(level ? `${'#'.repeat(Number(level))} ${text}` : paragraph.list ? `- ${text}` : text)
     }
+    for (const box of paragraph.boxes) if (!addToCell(box)) blocks.push(box)
     paragraph = null
   }
 
   walk(source, {
     open: ({ name, attributes }) => {
-      if (name === 'p') {
+      if (name === 'txbxContent') {
+        outside.push({ blocks, paragraph, inText, inRun, tables })
+        blocks = []
+        paragraph = null
+        inText = inRun = false
+        tables = []
+      } else if (name === 'p') {
         finishParagraph()
-        paragraph = { text: '', style: '', list: false }
+        paragraph = { text: '', style: '', list: false, boxes: [] }
       } else if (name === 'pStyle' && paragraph) paragraph.style = attributes.val ?? ''
       else if (name === 'numPr' && paragraph) paragraph.list = true
       else if (name === 'r') inRun = true
@@ -159,7 +270,13 @@ function readWord(xml: Xml): { text: string; parts: number } | null {
       if (name === 't') inText = false
       else if (name === 'r') inRun = false
       else if (name === 'p') finishParagraph()
-      else if (name === 'tbl') {
+      else if (name === 'txbxContent') {
+        finishParagraph()
+        const box = blocks.join('\n\n')
+        ;({ blocks, paragraph, inText, inRun, tables } = outside.pop()!)
+        if (box && paragraph) paragraph.boxes.push(box)
+        else if (box && !addToCell(box)) blocks.push(box)
+      } else if (name === 'tbl') {
         const table = tables.pop()!
         const text = markdownTable(table)
         const row = tables.at(-1)?.at(-1)
@@ -192,8 +309,8 @@ function readExcel(xml: Xml): { text: string; parts: number } | null {
   const sheets: { name: string; id: string }[] = []
   let date1904 = false
   walk(workbook, {
-    open: ({ name, attributes }) => {
-      if (name === 'sheet' && attributes.id) sheets.push({ name: attributes.name ?? 'Sheet', id: attributes.id })
+    open: ({ name, attributes, relationship }) => {
+      if (name === 'sheet' && relationship) sheets.push({ name: attributes.name ?? 'Sheet', id: relationship })
       if (name === 'workbookPr') date1904 = attributes.date1904 === '1' || attributes.date1904 === 'true'
     },
   })
@@ -234,8 +351,11 @@ function sharedStrings(source: string | null): string[] {
   return strings
 }
 
-/** Excel's built-in number formats that show a date or time. */
-const BUILT_IN_DATES = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47])
+/**
+ * Excel's built-in number formats that show a date or time. Not 46, `[h]:mm:ss`: that's a length
+ * of time, which reads better as its number of days than as a date.
+ */
+const BUILT_IN_DATES = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 47])
 
 /** Which cell styles (`s` on a cell) show their number as a date. */
 function dateStyleIndexes(source: string | null): Set<number> {
@@ -250,9 +370,7 @@ function dateStyleIndexes(source: string | null): Set<number> {
       else if (name === 'cellXfs') inCellStyles = true
       else if (name === 'xf' && inCellStyles) {
         const id = Number(attributes.numFmtId ?? 0)
-        // A custom format is a date if it has day, month or year codes outside quotes and brackets.
-        const code = (custom.get(id) ?? '').replace(/"[^"]*"|\[[^\]]*\]/g, '')
-        if (BUILT_IN_DATES.has(id) || /[dy]|m(?!.*s)/i.test(code)) dates.add(index)
+        if (BUILT_IN_DATES.has(id) || isDateFormat(custom.get(id) ?? '')) dates.add(index)
         index++
       }
     },
@@ -261,6 +379,16 @@ function dateStyleIndexes(source: string | null): Set<number> {
     },
   })
   return dates
+}
+
+/**
+ * Whether a custom number format shows a date or a time: a day, month, year, hour, minute or
+ * second code outside quotes (`"Due"`), brackets (`[Red]`, `[$€-2]`) and escaped characters
+ * (`\m`, or `_)` and `* `, which pad). A length of time (`[h]:mm`) isn't one.
+ */
+export function isDateFormat(code: string): boolean {
+  if (/\[(h+|m+|s+)\]/i.test(code)) return false
+  return /[dmyhs]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]|[\\_*]./g, ''))
 }
 
 function sheetRows(source: string, strings: string[], dateStyles: Set<number>, date1904: boolean): string[][] {
@@ -320,13 +448,16 @@ function cellText(type: string, value: string, strings: string[], isDate: boolea
   return excelDate(Number(value), date1904)
 }
 
-/** An Excel date serial as `2024-03-01`, or `2024-03-01 14:30` when it has a time. */
+/**
+ * An Excel date serial as `2024-03-01`, or `2024-03-01 14:30` when it has a time, with seconds
+ * when there are any (`14:30:15`). A time alone (below 1) is just the time.
+ */
 function excelDate(serial: number, date1904: boolean): string {
   // Day 0 is 30 December 1899 (Excel counts 1900 as a leap year, which this skips past), or 1 January 1904.
   const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)
   const date = new Date(epoch + Math.round(serial * 86_400_000))
   const day = date.toISOString().slice(0, 10)
-  const time = date.toISOString().slice(11, 16)
+  const time = date.toISOString().slice(11, date.getUTCSeconds() ? 19 : 16)
   return serial % 1 === 0 ? day : serial < 1 ? time : `${day} ${time}`
 }
 
@@ -342,8 +473,8 @@ function readPowerPoint(xml: Xml): { text: string; parts: number } | null {
   if (!presentation) return null
   const ids: string[] = []
   walk(presentation, {
-    open: ({ name, attributes }) => {
-      if (name === 'sldId' && attributes.id && attributes.id.startsWith('rId')) ids.push(attributes.id)
+    open: ({ name, relationship }) => {
+      if (name === 'sldId' && relationship) ids.push(relationship)
     },
   })
   const targets = relationships(xml, 'ppt/presentation.xml')

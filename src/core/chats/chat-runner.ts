@@ -1,6 +1,7 @@
 import type { ChatStatus } from '@shared/chat-status'
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
+import { pdfPageLimit } from '@shared/pdf'
 import type {
   AppEvent,
   Chat,
@@ -376,7 +377,7 @@ export class ChatRunner {
 
   /**
    * What `messages` would send to the model, with the chat's system prompt as it is now (its own,
-   * or your custom instructions), and its PDFs as files if its model reads them.
+   * or your custom instructions), and its PDFs as files if its model reads them and they fit.
    */
   async contextOf(chat: Pick<Chat, 'systemPrompt' | 'model'>, messages: Message[]): Promise<ModelContext> {
     const { store, settings, providers } = this.deps
@@ -386,7 +387,7 @@ export class ChatRunner {
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools,
-      readsPdf: !!model?.capabilities?.pdf,
+      pdfPages: pdfPageLimit(model),
     })
   }
 

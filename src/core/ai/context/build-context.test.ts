@@ -43,7 +43,9 @@ describe('buildContext', () => {
       message('user', [{ type: 'text', text: 'Summarise' }], { attachments })
     /** Every part sent, across messages; a reply's text comes as a string, so it's left out. */
     const parts = async (messages: Message[], readsPdf: boolean) =>
-      (await buildContext({ messages, systemPrompt: '', loadAttachment: load, readsPdf })).messages.flatMap((m) =>
+      (
+        await buildContext({ messages, systemPrompt: '', loadAttachment: load, pdfPages: readsPdf ? 100 : 0 })
+      ).messages.flatMap((m) =>
         typeof m.content === 'string' ? [] : (m.content as { type: string; filename?: string }[]),
       )
 

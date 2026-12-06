@@ -1,4 +1,4 @@
-import { NEAR_LIMIT } from '@shared/token-estimate'
+import { NEAR_LIMIT, roomToSend } from '@shared/token-estimate'
 import type { ContextSize, ModelLimits } from '@shared/types'
 
 /**
@@ -6,16 +6,8 @@ import type { ContextSize, ModelLimits } from '@shared/types'
  * docs/concepts/tokens-and-cost.md.
  */
 
-export { NEAR_LIMIT } from '@shared/token-estimate'
-
-/** The most one request can send. */
-export function roomToSend({ context, input, output }: ModelLimits): number {
-  if (input) return input
-  // The reply has to fit in the window too, and the AI SDK asks Anthropic for the model's longest
-  // reply (max_tokens) by default, so that much is kept free.
-  const room = context - (output ?? 0)
-  return room > 0 ? room : context
-}
+// In shared/ because the composer works out how many PDF pages fit (shared/pdf.ts).
+export { NEAR_LIMIT, roomToSend } from '@shared/token-estimate'
 
 export function measureContext(tokens: number, limits: ModelLimits): ContextSize {
   const limit = roomToSend(limits)

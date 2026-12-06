@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { commandForKeys, editsText, toAccelerator } from '@shared/shortcuts'
 import { runCommand } from '@/lib/commands'
-import { useStore } from '@/lib/store'
+import { showsQuickAnswer, useStore } from '@/lib/store'
 
 const hasText = (target: EventTarget | null): boolean =>
   (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && target.value !== ''
@@ -35,7 +35,7 @@ export function useShortcuts(): void {
       const id = commandForKeys(keys, state.settings?.windowShortcuts ?? {}, {
         overlayOpen: overlayOpen(),
         repeat: e.repeat,
-        quickView: state.quick,
+        quickView: state.quick ? (showsQuickAnswer(state) ? 'answer' : 'asking') : undefined,
       })
       // A shortcut whose command doesn't apply right now (⌘. with nothing running) is left alone.
       if (id && runCommand(id)) e.preventDefault()
