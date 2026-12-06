@@ -27,6 +27,7 @@ import { selectionMessage, type SelectionAction } from '@shared/selection-action
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
+import { shrinkImage } from './attachments'
 
 export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
@@ -299,6 +300,13 @@ export const useStore = create<StoreState>()((set, get) => {
       })
   }
 
+  /** A screenshot goes in a new chat's composer, after anything already typed there, for you to ask about. */
+  const attachScreenshot = async (image: AttachmentInput): Promise<void> => {
+    await get().openChat(null)
+    const shrunk = await shrinkImage(image).catch(() => image)
+    get().updateDraft(null, (draft) => ({ ...draft, attachments: [...draft.attachments, draftAttachment(shrunk)] }))
+  }
+
   /**
    * Sets a saved prompt's model and system prompt on the chat on screen, when it has them, and
    * fetches its files. A toast says what changed, since the system prompt doesn't show anywhere.
@@ -396,6 +404,9 @@ export const useStore = create<StoreState>()((set, get) => {
         break
       case 'selection':
         set({ selection: { text: event.text, chatId: null, replaces: false }, view: 'chat', palette: { page: 'act' } })
+        break
+      case 'screenshot':
+        void attachScreenshot(event.image)
         break
       case 'prompts-changed':
         void loadPrompts()

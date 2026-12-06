@@ -407,3 +407,5 @@ export type AppEvent =
   | { type: 'prompts-changed' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */
   | { type: 'selection'; text: string }
+  /** A screenshot from the "Ask about a screenshot" shortcut, for a new chat's composer. */
+  | { type: 'screenshot'; image: AttachmentInput }

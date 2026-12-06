@@ -209,8 +209,8 @@ something, and paste the answer back where you were.
 ## Opening and the window
 
 - **Opening it:**
-  - **Hotkeys:** ⌃⌥Space shows or hides it, ⌃⌥N starts a new chat and ⌃⌥A acts on selected text. All
-    can be changed in Settings.
+  - **Hotkeys:** ⌃⌥Space shows or hides it, ⌃⌥N starts a new chat, ⌃⌥A acts on selected text and
+    ⌃⌥S asks about a screenshot. All can be changed in Settings.
   - **Menu bar icon:** left-click opens the chat. Right-click shows a menu of active chats, Recent Chats ▸,
     New Chat, Settings and Quit.
   - **Launching it yourself** (Finder, Spotlight, the app icon) opens the window on top. Starting at login
@@ -240,6 +240,15 @@ something, and paste the answer back where you were.
     reply. Those instructions ask for the new text alone, so it can be pasted as it is.
   - It's an ordinary chat in your history. The compact view for quick answers (4.6) should take it
     over when it exists.
+- **Ask about a screenshot (⌃⌥S):** the window gets out of the way, you pick part of the screen,
+  and the shot lands in a new chat's composer, after anything already typed there. Nothing is sent
+  until you type a question and press ↩.
+  - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
+    It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
+    leave out the shadow. Esc cancels, and the window comes back if it was open.
+  - **Screen Recording access** is needed, or macOS hands back only the wallpaper. The first
+    press asks for it and says where to allow it. macOS may want pockagent reopened after that.
+  - The shot is shrunk like any pasted image, so it costs the same tokens as pasting it.
 - **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
 - **Settings** is a page inside the chat window, not a separate window.
 - **No Dock icon.** Launch at login is off by default.
