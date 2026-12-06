@@ -5,6 +5,7 @@ import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
 import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
+import { promptsApi } from './prompts'
 import { providersApi } from './providers'
 import { settingsApi } from './settings'
 import { usageApi } from './usage'
@@ -24,4 +25,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   commands: commandsApi(ctx),
   inspector: inspectorApi(ctx),
   usage: usageApi(ctx),
+  prompts: promptsApi(ctx),
 })

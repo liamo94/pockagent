@@ -286,6 +286,61 @@ describe('SqliteChatStore', () => {
     expect((await store.listMessages(kept.id)).map((m) => messageText(m))).toEqual(['keep'])
   })
 
+  it('saves prompts, lists them by name and changes only what a patch names', async () => {
+    const review = await store.createPrompt('review')
+    await store.createPrompt('Explain')
+    expect(review).toMatchObject({ name: 'review', text: '', model: null, systemPrompt: null, attachments: [] })
+
+    await store.updatePrompt(review.id, {
+      text: 'Review this code.',
+      model,
+      systemPrompt: 'You are a strict reviewer.',
+    })
+    await store.updatePrompt(review.id, { name: 'Code review' })
+    expect((await store.listPrompts()).map((p) => p.name)).toEqual(['Code review', 'Explain'])
+    expect((await store.listPrompts())[0]).toMatchObject({
+      text: 'Review this code.',
+      model,
+      systemPrompt: 'You are a strict reviewer.',
+    })
+
+    // Null goes back to the chat's own model and system prompt.
+    const back = await store.updatePrompt(review.id, { model: null, systemPrompt: null })
+    expect(back).toMatchObject({ model: null, systemPrompt: null, text: 'Review this code.' })
+  })
+
+  it('keeps a saved prompt’s attachments, served like a message’s, and purges deleted ones later', async () => {
+    const count = (table: string): number =>
+      (rawDb(store).prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+    const file = (name: string) => ({
+      kind: 'text' as const,
+      name,
+      mediaType: 'text/plain',
+      data: new TextEncoder().encode(name),
+    })
+    const kept = await store.createPrompt('Kept')
+    await store.addPromptAttachment(kept.id, file('style.md'))
+    await store.addPromptAttachment(kept.id, file('old.md'))
+    const [style, old] = (await store.listPrompts())[0]!.attachments
+    expect(style).toMatchObject({ name: 'style.md', kind: 'text', size: 8 })
+    expect(new TextDecoder().decode((await store.getAttachmentData(style!.id))!.data)).toBe('style.md')
+
+    await store.removePromptAttachment(old!.id)
+    expect((await store.listPrompts())[0]!.attachments.map((a) => a.name)).toEqual(['style.md'])
+    expect(await store.getAttachmentData(old!.id)).toBeNull()
+
+    const gone = await store.createPrompt('Gone')
+    await store.addPromptAttachment(gone.id, file('gone.md'))
+    await store.deletePrompt(gone.id)
+    expect((await store.listPrompts()).map((p) => p.name)).toEqual(['Kept'])
+
+    await store.purgeDeleted() // too soon: still there for a future sync
+    expect([count('prompts'), count('prompt_attachments')]).toEqual([2, 3])
+    clock += KEEP_DELETED_FOR + 1
+    await store.purgeDeleted()
+    expect([count('prompts'), count('prompt_attachments')]).toEqual([1, 1])
+  })
+
   it('marks interrupted replies as stopped', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('half'), status: 'streaming' })
@@ -321,22 +376,23 @@ describe('migrations', () => {
   })
   it('fills the usage log from the usage replies and summaries saved before it', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
-    const before = new SqliteChatStore(path)
-    const chat = await before.createChat(model)
+    // As the app was just before the usage log: every migration up to it.
+    const db = new Database(path)
+    const upTo = MIGRATIONS.findIndex((m) => m.includes('CREATE TABLE usage_log'))
+    MIGRATIONS.slice(0, upTo).forEach((m) => db.exec(m))
+    db.pragma(`user_version = ${upTo}`)
     const usage = { inputTokens: 900, outputTokens: 100 }
-    await before.addMessage({ chatId: chat.id, role: 'user', parts: textParts('hi') })
-    const reply = await before.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('hello'), model })
-    await before.updateMessage(reply.id, { usage })
-    // As the app was just before the usage log: undo it and every migration after it.
-    const db = rawDb(before)
-    db.exec('DROP TABLE usage_log; ALTER TABLE chats DROP COLUMN system_prompt')
-    db.pragma(`user_version = ${MIGRATIONS.findIndex((m) => m.includes('CREATE TABLE usage_log'))}`)
-    before.close()
+    db.exec(`
+      INSERT INTO chats (id, title, title_source, provider_id, model_id, created_at, updated_at)
+        VALUES ('c1', 'Hi', 'auto', 'anthropic', 'claude-test', 1, 1);
+      INSERT INTO messages (id, chat_id, position, role, content, provider_id, model_id, status, usage, created_at, updated_at)
+        VALUES ('m1', 'c1', 0, 'user', 'hi', NULL, NULL, 'complete', NULL, 1, 1),
+               ('m2', 'c1', 1, 'assistant', 'hello', 'anthropic', 'claude-test', 'complete', '${JSON.stringify(usage)}', 2, 2);
+    `)
+    db.close()
 
     const after = new SqliteChatStore(path)
-    expect(await after.listUsage(0)).toEqual([
-      expect.objectContaining({ chatId: chat.id, kind: 'reply', model, usage }),
-    ])
+    expect(await after.listUsage(0)).toEqual([expect.objectContaining({ chatId: 'c1', kind: 'reply', model, usage })])
     after.close()
   })
 })

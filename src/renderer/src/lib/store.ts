@@ -13,6 +13,7 @@ import type {
   ProviderInfo,
   RecordedRequest,
   RequestSummary,
+  SavedPrompt,
   Settings,
 } from '@shared/types'
 import { isBusy } from '@shared/chat-status'
@@ -89,6 +90,8 @@ interface State {
   clipboardOffer: ClipboardOffer | null
   /** Command IDs you last picked in ⌘K, newest first. */
   recentCommands: string[]
+  /** Your saved prompts, by name. */
+  prompts: SavedPrompt[]
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
   /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
@@ -194,6 +197,7 @@ export type StoreState = State & Actions
 
 export const useStore = create<StoreState>()((set, get) => {
   const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
+  const loadPrompts = async (): Promise<void> => set({ prompts: await api.prompts.list() })
   const loadProviders = async (): Promise<void> => {
     const [providers, defaultModel] = await Promise.all([api.providers.list(), api.providers.defaultModel()])
     set({ providers, defaultModel })
@@ -330,6 +334,9 @@ export const useStore = create<StoreState>()((set, get) => {
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
         break
+      case 'prompts-changed':
+        void loadPrompts()
+        break
       case 'requests-changed':
         if (get().view === 'inspector') void reloadRequests()
         break
@@ -359,6 +366,7 @@ export const useStore = create<StoreState>()((set, get) => {
     sidebarHidden: false,
     clipboardOffer: null,
     recentCommands: [],
+    prompts: [],
     deletedChat: null,
     findOpen: false,
     selectedMessageId: null,
@@ -379,6 +387,7 @@ export const useStore = create<StoreState>()((set, get) => {
         api.commands.recent(),
         loadChats(),
         loadProviders(),
+        loadPrompts(),
       ])
       set({ settings, recentCommands, ready: true })
     },

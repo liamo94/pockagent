@@ -280,6 +280,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Reduce Motion and Increase Contrast** (Ongoing). Respect the macOS settings for the typing dots,
   fades and borders.
 - **Font size** (Ongoing). Also follow the system text size.
+- **Keyboard reach** (Ongoing). Everything you can do with the mouse works from the keyboard,
+  including buttons that only appear on hover, like removing an attachment.
 
 ## Performance
 

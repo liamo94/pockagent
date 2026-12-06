@@ -7,7 +7,10 @@ import type {
   ErrorAction,
   Message,
   MessagePart,
+  AttachmentInput,
   ModelRef,
+  SavedPrompt,
+  SavedPromptPatch,
   SearchResult,
   TokenUsage,
   UsageEntry,
@@ -108,6 +111,34 @@ export const MIGRATIONS = [
   `,
   // A chat's own system prompt, in place of your custom instructions. NULL uses them.
   `ALTER TABLE chats ADD COLUMN system_prompt TEXT;`,
+  // Saved prompts, and their attachments kept apart from messages'. NULL model or system prompt
+  // leaves the chat's as it is.
+  `
+  CREATE TABLE prompts (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    text TEXT NOT NULL,
+    provider_id TEXT,
+    model_id TEXT,
+    system_prompt TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE TABLE prompt_attachments (
+    id TEXT PRIMARY KEY,
+    prompt_id TEXT NOT NULL REFERENCES prompts(id),
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    media_type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX prompt_attachments_by_prompt ON prompt_attachments(prompt_id);
+  `,
 ]
 
 /**
@@ -174,7 +205,31 @@ const toChat = (row: ChatRow): Chat => ({
   systemPrompt: row.system_prompt,
 })
 
-const toAttachment = (row: AttachmentRow): AttachmentMeta => ({
+interface PromptRow {
+  id: string
+  name: string
+  text: string
+  provider_id: ModelRef['providerId'] | null
+  model_id: string | null
+  system_prompt: string | null
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+const toPrompt = (row: PromptRow, attachments: AttachmentMeta[]): SavedPrompt => ({
+  id: row.id,
+  name: row.name,
+  text: row.text,
+  model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
+  systemPrompt: row.system_prompt,
+  attachments,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
+
+const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta => ({
   id: row.id,
   kind: row.kind,
   name: row.name,
@@ -475,8 +530,11 @@ export class SqliteChatStore implements ChatStore {
 
   async getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null> {
     const row = this.db
-      .prepare('SELECT media_type, data FROM attachments WHERE id = ? AND deleted_at IS NULL')
-      .get(id) as { media_type: string; data: Buffer } | undefined
+      .prepare(
+        `SELECT media_type, data FROM attachments WHERE id = @id AND deleted_at IS NULL
+         UNION ALL SELECT media_type, data FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
+      )
+      .get({ id }) as { media_type: string; data: Buffer } | undefined
     return row ? { mediaType: row.media_type, data: new Uint8Array(row.data) } : null
   }
 
@@ -530,6 +588,81 @@ export class SqliteChatStore implements ChatStore {
     return rows.map((row) => row.content)
   }
 
+  async listPrompts(): Promise<SavedPrompt[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM prompts WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE, created_at')
+      .all() as PromptRow[]
+    const attachments = this.db
+      .prepare(
+        `SELECT id, prompt_id, kind, name, media_type, size FROM prompt_attachments
+         WHERE deleted_at IS NULL ORDER BY created_at`,
+      )
+      .all() as (Omit<AttachmentRow, 'message_id'> & { prompt_id: string })[]
+    return rows.map((row) => toPrompt(row, attachments.filter((a) => a.prompt_id === row.id).map(toAttachment)))
+  }
+
+  private async getPrompt(id: string): Promise<SavedPrompt> {
+    const prompt = (await this.listPrompts()).find((p) => p.id === id)
+    if (!prompt) throw new Error(`No saved prompt ${id}`)
+    return prompt
+  }
+
+  async createPrompt(name: string): Promise<SavedPrompt> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare(`INSERT INTO prompts (id, name, text, created_at, updated_at) VALUES (?, ?, '', ?, ?)`)
+      .run(id, name, now, now)
+    return this.getPrompt(id)
+  }
+
+  async updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt> {
+    const current = await this.getPrompt(id)
+    const model = patch.model === undefined ? current.model : patch.model
+    this.db
+      .prepare(
+        `UPDATE prompts SET name = ?, text = ?, provider_id = ?, model_id = ?, system_prompt = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        patch.name ?? current.name,
+        patch.text ?? current.text,
+        model?.providerId ?? null,
+        model?.modelId ?? null,
+        patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
+        this.now(),
+        id,
+      )
+    return this.getPrompt(id)
+  }
+
+  async deletePrompt(id: string): Promise<void> {
+    const now = this.now()
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          'UPDATE prompt_attachments SET deleted_at = ?, updated_at = ? WHERE prompt_id = ? AND deleted_at IS NULL',
+        )
+        .run(now, now, id)
+      this.db.prepare('UPDATE prompts SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+    })()
+  }
+
+  async addPromptAttachment(promptId: string, a: AttachmentInput): Promise<void> {
+    const now = this.now()
+    this.db
+      .prepare(
+        `INSERT INTO prompt_attachments (id, prompt_id, kind, name, media_type, size, data, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(randomUUID(), promptId, a.kind, a.name, a.mediaType, a.data.byteLength, Buffer.from(a.data), now, now)
+  }
+
+  async removePromptAttachment(id: string): Promise<void> {
+    const now = this.now()
+    this.db.prepare('UPDATE prompt_attachments SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+  }
+
   async recoverInterrupted(): Promise<void> {
     this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
   }
@@ -544,6 +677,11 @@ export class SqliteChatStore implements ChatStore {
       this.db.prepare(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`).run({ before })
       this.db.prepare(`DELETE FROM messages WHERE id IN (${gone})`).run({ before })
       this.db.prepare('DELETE FROM chats WHERE deleted_at < @before').run({ before })
+      const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @before'
+      this.db
+        .prepare(`DELETE FROM prompt_attachments WHERE deleted_at < @before OR prompt_id IN (${gonePrompts})`)
+        .run({ before })
+      this.db.prepare('DELETE FROM prompts WHERE deleted_at < @before').run({ before })
     })()
   }
 
