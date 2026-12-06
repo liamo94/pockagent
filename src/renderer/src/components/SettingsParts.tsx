@@ -1,0 +1,47 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
+/** The pieces Settings is built from, shared by its sections in other files. */
+
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
+      <div className="flex flex-col divide-y rounded-xl border bg-card">{children}</div>
+    </section>
+  )
+}
+
+export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+      <div className="min-w-0">
+        <div>{label}</div>
+        {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  )
+}
+
+export /** For things that are hard to undo: the first click asks, the second does it. */
+function ConfirmButton({ label, confirm, onConfirm }: { label: string; confirm: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    if (!asking) return
+    const timer = setTimeout(() => setAsking(false), 3000)
+    return () => clearTimeout(timer)
+  }, [asking])
+  return (
+    <Button
+      size="sm"
+      variant={asking ? 'destructive' : 'ghost'}
+      className={cn(!asking && 'text-destructive')}
+      onBlur={() => setAsking(false)}
+      onClick={() => (asking ? onConfirm() : setAsking(true))}
+    >
+      {asking ? confirm : label}
+    </Button>
+  )
+}

@@ -336,6 +336,22 @@ export interface Message extends Timestamps {
   seq?: number
 }
 
+/** A prompt you saved to run again (Settings → Saved prompts). */
+export interface SavedPrompt extends Timestamps {
+  id: string
+  name: string
+  /** What it sends, as your message. */
+  text: string
+  /** The model it runs with. Null keeps the chat's. */
+  model: ModelRef | null
+  /** Becomes the chat's own system prompt when it runs (see Chat). Null leaves the chat's alone. */
+  systemPrompt: string | null
+  /** Sent with it, as your message's attachments are. */
+  attachments: AttachmentMeta[]
+}
+
+export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt'>>
+
 /** An attachment on its way in from the UI, before it's saved. */
 export interface AttachmentInput {
   kind: AttachmentKind
@@ -387,3 +403,5 @@ export type AppEvent =
   | { type: 'requests-changed' }
   /** A model call's usage was logged (core/ai/usage-meter.ts); the usage dashboard reloads. */
   | { type: 'usage-changed' }
+  /** A saved prompt was added, changed or deleted; reload them. */
+  | { type: 'prompts-changed' }

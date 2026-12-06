@@ -10,6 +10,8 @@ import type {
   RecordedRequest,
   ReplayOptions,
   RequestSummary,
+  SavedPrompt,
+  SavedPromptPatch,
   UsageEntry,
   SearchResult,
   Settings,
@@ -116,6 +118,16 @@ export interface PockagentApi {
     /** Every model call's usage logged from `since` on, oldest first (core/ai/usage-meter.ts). */
     list(since: number): Promise<UsageEntry[]>
   }
+  /** Saved prompts (Settings → Saved prompts). Each change sends `prompts-changed`. */
+  prompts: {
+    /** Your saved prompts, by name. */
+    list(): Promise<SavedPrompt[]>
+    create(name: string): Promise<SavedPrompt>
+    update(id: string, patch: SavedPromptPatch): Promise<void>
+    delete(id: string): Promise<void>
+    addAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
+    removeAttachment(id: string): Promise<void>
+  }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
 
@@ -160,6 +172,7 @@ export const API_METHODS = {
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },
   usage: { list: true },
+  prompts: { list: true, create: true, update: true, delete: true, addAttachment: true, removeAttachment: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

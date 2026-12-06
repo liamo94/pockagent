@@ -268,6 +268,15 @@ something, and paste the answer back where you were.
   - "Use custom instructions" in the dialog goes back to following them.
   - Picked so saved prompts (4.1) and `/system` (4.2) have somewhere to put a prompt. Personas
     (6.2) build on it.
+- **Saved prompts** (Settings → Saved prompts): things you ask often, each with a name, the text
+  it sends, and optionally its own model, system prompt and files.
+  - The model switches the chat to it, and the system prompt becomes the chat's own; left off,
+    each keeps the chat's. Running them comes with the `/` menu and ⌘K (4.2).
+  - They're stored in `chats.sqlite` with the chats (`prompts` and `prompt_attachments`), not in
+    `settings.json`: they're your content, can hold files, and should sync with chats later. Deleted
+    ones are kept 30 days, like chats.
+  - Their files are served like a message's (`pockagent-attachment://`), and checked the same way.
+  - Each field saves when you leave it, as the rest of Settings does.
 - **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, Retry on errors, and Continue on a
   cut-off reply.
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:

@@ -32,10 +32,10 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-1. **Saved prompts.** Storage and a Settings editor. Each can set its own model, system prompt and
-   attachments. Its system prompt becomes the chat's own when it runs (`Chat.systemPrompt`).
 2. **Slash commands.** A `/` menu in the composer with saved prompts and built-ins (`/model`,
-   `/new`, `/system`, `/clear`), and a "Prompt: …" page in ⌘K.
+   `/new`, `/system`, `/clear`), and a "Prompt: …" page in ⌘K. Running a saved prompt fills the
+   composer with its text and files, switches the chat to its model, and sets the chat's own system
+   prompt (`setSystemPrompt`), or a new chat's draft one.
 3. **Act on selected text.** `platform.selectedText`, a hotkey, and a picker: Rewrite, Translate, Fix
    grammar, Explain, or any saved prompt. The result replaces the selection or opens as a chat.
 4. **Screenshot to ask.** `platform.captureScreen`, a hotkey, and the shot attached to a new chat.
@@ -257,6 +257,9 @@ and recovery better than we would.
 Check these with every phase, not at the end.
 
 - VoiceOver labels on everything, and a finished reply announced through a polite live region.
+- Buttons that only show on hover can't be reached with the keyboard or VoiceOver: the × that
+  removes an attachment in the composer and in Settings → Saved prompts is `hidden` until you
+  hover. Show them on focus too (`group-focus-within`), or keep them in the tab order.
 - Respect Reduce Motion and Increase Contrast.
 - Follow the system text size.
 

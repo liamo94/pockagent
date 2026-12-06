@@ -8,6 +8,8 @@ import type {
   MessageRole,
   MessageStatus,
   ModelRef,
+  SavedPrompt,
+  SavedPromptPatch,
   SearchResult,
   TitleSource,
   TokenUsage,
@@ -35,7 +37,7 @@ export interface MessagePatch {
   finishReason?: FinishReason | null
 }
 
-/** Deleted chats and messages are kept this long (for a future sync to pass on), then removed for good. */
+/** Deleted chats, messages and saved prompts are kept this long (for a future sync to pass on), then removed for good. */
 export const KEEP_DELETED_FOR = 30 * 24 * 60 * 60 * 1000
 
 export interface ChatPatch {
@@ -77,6 +79,15 @@ export interface ChatStore {
    * Returns a function that stops it. A store that syncs would report changes made elsewhere too.
    */
   onChange(listener: (chatId: string) => void): () => void
+  /** Your saved prompts, by name. They're yours like chats are, so they live and sync with them. */
+  listPrompts(): Promise<SavedPrompt[]>
+  createPrompt(name: string): Promise<SavedPrompt>
+  updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt>
+  deletePrompt(id: string): Promise<void>
+  /** Attachment data, served like a message's (getAttachmentData). */
+  addPromptAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
+  removePromptAttachment(id: string): Promise<void>
+
   /** Marks messages left 'streaming' by a crash or quit as stopped. */
   recoverInterrupted(): Promise<void>
   /** Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included. */
