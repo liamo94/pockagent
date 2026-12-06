@@ -20,7 +20,8 @@ This has consequences:
   (`instructions` in the AI SDK). While a chat has no tools, which is every chat for now, the
   system prompt starts with a note saying so (`no-tools.md`, see [prompts](prompts.md)).
 - Your messages become `user` messages. Text attachments are pasted in, wrapped in
-  `<file name="...">` tags. Images go as image files, which vision models can read.
+  `<file name="...">` tags. Images go as image files, which vision models can read. PDFs go as
+  files or as their text (below).
 - Replies become `assistant` messages. A reply that used tools becomes several messages, because
   models expect tool use as a back-and-forth (see [Tools](tools.md)).
 - Thinking from earlier turns is left out. Providers don't need it once the turn is over, and it
@@ -33,6 +34,42 @@ This has consequences:
 
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
 result is; see [tokens and cost](tokens-and-cost.md#estimating).
+
+## PDFs
+
+A PDF can reach a model in two ways, and they cost very different amounts.
+
+**As the file.** Claude and most GPT models read a PDF themselves. The provider turns each page
+into its text _and_ an image of the page, so the model sees charts, tables laid out as tables,
+handwriting and scans. Anthropic puts that at 1,500 to 3,000 tokens a page. There's a limit of
+100 pages in one request (600 on Anthropic's 1M-context models, which we don't count on).
+
+**As its text.** Main reads the text out of the PDF itself (`core/ai/context/pdf.ts`, with
+`unpdf`, a build of Mozilla's PDF.js) and sends it inlined like a text file, each page marked
+`[Page 3]` so the model can say where something is. That's a few hundred tokens a page, but
+pictures are gone, and a scan has no text at all: it's only pictures of pages. Then the model is
+told so (`[report.pdf has no text to read; it may be a scan]`), rather than getting an empty file
+it might guess about.
+
+pockagent sends the file when it can, the way Claude.ai does (`shared/pdf.ts`):
+
+- To a model that reads PDFs: models.dev lists PDF input for it, or its provider takes PDFs and
+  the model reads images (models.dev leaves PDF input off some GPT models that take it).
+  `ProviderRegistry` works that out into one `capabilities.pdf` flag.
+- Up to 100 pages a request, newest PDFs first. Older ones, and any PDF over 100 pages, go as
+  text.
+- Not one you switched to "Send as text" on its chip in the composer. Every request in a chat
+  sends its PDFs again, so for a long chat about a long PDF, the text can save a lot.
+
+The text is read once, when you send the message, and saved with the PDF, so switching the chat to
+a model that can't read PDFs doesn't read it again. The estimate counts a PDF sent as a file at
+2,500 tokens a page: `buildContext` notes its pages on the file part (under a `pockagent` key in
+`providerOptions`, which providers ignore), since the file itself doesn't say.
+
+Other apps go further for big documents. ChatGPT sends a whole file only when it fits in about
+110K tokens; bigger ones go into a search index, and each question gets back just the passages
+that match (retrieval, or RAG). Coding agents like Claude Code read a PDF a few pages at a time
+with a tool. Both need things pockagent doesn't have yet: an index, or tools (Phase 9).
 
 ## Summarising
 

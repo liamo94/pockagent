@@ -297,7 +297,31 @@ something, and paste the answer back where you were.
 
 ## Chatting
 
-- **Plain chat only for now.** Attachments are images and text files. More capabilities come later.
+- **Plain chat only for now.** Attachments are images, PDFs and text files. More capabilities come later.
+- **PDFs go as the file to models that read them, and as their text to the rest,** the way
+  Claude.ai does it (`shared/pdf.ts`, `core/ai/context/pdf.ts`). See
+  [concepts/context.md](concepts/context.md#pdfs).
+  - **A model reads PDFs** when models.dev lists PDF input for it, or its provider takes PDFs
+    (Anthropic, OpenAI, Claude Code: `readsPdf` on the definition) and the model reads images.
+    models.dev leaves PDF input off GPT-5 and others that take it. `ProviderRegistry` puts the
+    answer in each model's `capabilities.pdf`. In dev, Mock reads PDFs and Mock Mini doesn't.
+  - **Up to 100 pages a request,** the providers' limit, newest PDFs first. Older ones, and any
+    PDF over 100 pages, go as text.
+  - **"Send as text"** on a PDF's chip in the composer sends its text even to a model that reads
+    PDFs: a few hundred tokens a page rather than about 2,500, but without charts or scans. Every
+    request in the chat sends it again, so it adds up. The choice is saved with the message, and
+    the message says "sent as text". The chip shows the pages and how it'll go, and why on hover.
+  - **A scan has no text.** Sent as text, the model is told
+    `[report.pdf has no text to read; it may be a scan]`, and the chip warns before you send.
+    Turning pages into images for those models is a follow-up.
+  - **Main reads the PDF** when you attach it, for the chip, and again when you send it, to save
+    its text with the message (`attachments.extracted_text`), so a model that needs the text
+    later doesn't read the PDF again. Attaching up to 20 MB; requests top out at 32 MB, and a PDF
+    grows by a third on the way. A locked or broken PDF is refused with a toast.
+  - Claude Code gets a PDF as Anthropic's `document` block.
+  - Search inside big PDFs, as ChatGPT does past about 110K tokens, waits for Phase 9.
+- **Picking several files at once attaches them all.** The file input was cleared while its files
+  were still being read, so only the first used to arrive.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record
   requests). On by default in dev builds and off in the installed app until you choose; main decides
   which and sends the UI the answer (`resolveSettings`). The last 50 model calls stay in memory:

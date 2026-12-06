@@ -14,17 +14,28 @@ import {
 import { toast } from 'sonner'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { oneLine } from '@shared/format'
+import { MAX_PDF_PAGES, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { AttachmentInput } from '@shared/types'
+import type { AttachmentInput, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
-import { modelName } from '@/lib/format'
-import { composerRef, draftAttachment, revokeUrls, useCurrentChat, useDraft, useQueued, useStore } from '@/lib/store'
+import { modelName, sameModel } from '@/lib/format'
+import {
+  composerRef,
+  draftAttachment,
+  revokeUrls,
+  useCurrentChat,
+  useCurrentModel,
+  useDraft,
+  useQueued,
+  useStore,
+  type DraftAttachment,
+} from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { AttachmentChip } from './AttachmentChip'
+import { AttachmentChip, type PdfSending } from './AttachmentChip'
 import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
 
@@ -64,6 +75,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const item = draftAttachment(attachment)
     updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
   }
+
+  /** A PDF goes as its text instead of the file, or back. */
+  const toggleText = (key: number): void =>
+    updateDraft(chatId, (draft) => ({
+      ...draft,
+      attachments: draft.attachments.map((p) =>
+        p.key === key ? { ...p, input: { ...p.input, asText: !p.input.asText } } : p,
+      ),
+    }))
+  const pdfs = usePdfSending(pending)
 
   const remove = (key: number): void =>
     updateDraft(chatId, (draft) => {
@@ -216,7 +237,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         {pending.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-2.5 pt-2.5">
             {pending.map((p) => (
-              <AttachmentChip key={p.key} name={p.input.name} imageUrl={p.url} onRemove={() => remove(p.key)} />
+              <AttachmentChip
+                key={p.key}
+                name={p.input.name}
+                imageUrl={p.url}
+                pdf={pdfs.sending(p, () => toggleText(p.key))}
+                onRemove={() => remove(p.key)}
+              />
             ))}
           </div>
         )}
@@ -288,7 +315,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             multiple
             hidden
             onChange={(e) => {
-              void addFiles(e.target.files ?? [])
+              // A copy: clearing the input below empties its list while the files are still being read.
+              void addFiles([...(e.target.files ?? [])])
               e.target.value = ''
             }}
           />
@@ -450,11 +478,13 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
   const chat = useCurrentChat()
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chatId ? s.contextSize.size : null))
+  const pdfs = usePdfSending(attachments)
   const count = composerCount({
     chat: size,
     draft: estimateDraft(
       text,
       attachments.map((a) => a.input),
+      (i) => !!pdfs.sending(attachments[i]!)?.asFile,
     ),
     modelName: modelName(models, chat?.model),
   })
@@ -471,4 +501,32 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
       {count.label}
     </span>
   )
+}
+
+/**
+ * How each PDF in the composer will go, the way buildContext will send it (shared/pdf.ts): as the
+ * file to a model that reads PDFs, up to the page limit, unless you chose its text.
+ */
+function usePdfSending(attachments: DraftAttachment[]): {
+  sending: (attachment: DraftAttachment, onToggle?: () => void) => PdfSending | undefined
+} {
+  const model = useCurrentModel()
+  const readsPdf = useStore(
+    (s) => !!s.providers.flatMap((p) => p.models).find((m) => sameModel(m, model))?.capabilities?.pdf,
+  )
+  const pdfs = attachments.filter((a) => a.input.kind === 'pdf')
+  const info = (a: DraftAttachment): PdfInfo => a.input.pdf ?? { pages: 1, chars: 0 }
+  const asFiles = pdfsAsFiles(
+    pdfs.map((a) => ({ ...info(a), asText: a.input.asText })),
+    readsPdf,
+  )
+  return {
+    sending: (attachment, onToggle) => {
+      const i = pdfs.indexOf(attachment)
+      if (i === -1) return undefined
+      const pdf = info(attachment)
+      const canToggle = readsPdf && pdf.pages <= MAX_PDF_PAGES
+      return { ...pdf, asFile: asFiles[i]!, onToggle: canToggle ? onToggle : undefined }
+    },
+  }
 }

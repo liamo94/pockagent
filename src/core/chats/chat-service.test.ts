@@ -16,6 +16,7 @@ import { refuseAll } from '../ai/tools/approval'
 import { defineTool, ToolRegistry } from '../ai/tools/tool'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
+import { makePdf } from '../testing/make-pdf'
 import { z } from 'zod'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
@@ -74,6 +75,8 @@ function setup(
     price?: () => ModelPrice
     /** The provider's counts are the chat's size, and it can count exactly (returning this). */
     counts?: number
+    /** The chat model reads PDFs themselves. */
+    readsPdf?: boolean
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -91,7 +94,13 @@ function setup(
   const providers = {
     languageModel,
     models: () => [
-      { ...model, name: 'Test', price: options.price?.() ?? price, limits: { context: 1000 + NO_TOOLS, output: 200 } },
+      {
+        ...model,
+        name: 'Test',
+        price: options.price?.() ?? price,
+        limits: { context: 1000 + NO_TOOLS, output: 200 },
+        capabilities: { pdf: !!options.readsPdf },
+      },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
     billingUrl: () => 'https://example.com/billing',
@@ -121,6 +130,30 @@ const lastMessage = async (store: SqliteChatStore, chatId: string) => {
 }
 
 describe('ChatService', () => {
+  it('reads a PDF once, saves its text, and sends the file or the text as the model reads them', async () => {
+    const report = {
+      kind: 'pdf' as const,
+      name: 'report.pdf',
+      mediaType: 'application/pdf',
+      data: makePdf(['Up 12%.']),
+    }
+    const sent = async (readsPdf: boolean) => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+      const { store, service, unseen } = setup(chatModel, { readsPdf })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Summarise', [report])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+      const [question] = await store.listMessages(chat.id)
+      expect(question!.attachments[0]!.pdf).toEqual({ pages: 1, chars: 7, asText: false })
+      return chatModel.doStreamCalls[0]!.prompt[1]!.content
+    }
+    expect(await sent(false)).toEqual([
+      { type: 'text', text: '<file name="report.pdf">\n[Page 1]\nUp 12%.\n</file>' },
+      { type: 'text', text: 'Summarise' },
+    ])
+    expect((await sent(true))[0]).toMatchObject({ type: 'file', mediaType: 'application/pdf', filename: 'report.pdf' })
+  })
+
   it('asks for a short reply to a quick answer, and only to that reply', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Paris.']) })
     const { store, service, unseen } = setup(chatModel)

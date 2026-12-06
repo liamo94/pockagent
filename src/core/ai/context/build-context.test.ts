@@ -27,6 +27,59 @@ const build = (messages: Message[], systemPrompt = '') =>
   buildContext({ messages, systemPrompt, loadAttachment: async () => null })
 
 describe('buildContext', () => {
+  describe('PDFs', () => {
+    const data = new Uint8Array([37, 80, 68, 70])
+    const pdf = (id: string, pages: number, chars = 100, asText = false) => ({
+      id,
+      kind: 'pdf' as const,
+      name: `${id}.pdf`,
+      mediaType: 'application/pdf',
+      size: 4,
+      pdf: { pages, chars, asText },
+    })
+    const texts: Record<string, string> = { a: '[Page 1]\nAlpha', b: '[Page 1]\nBeta', scan: '' }
+    const load = async (id: string) => ({ mediaType: 'application/pdf', data, text: texts[id] ?? '' })
+    const ask = (...attachments: ReturnType<typeof pdf>[]) =>
+      message('user', [{ type: 'text', text: 'Summarise' }], { attachments })
+    /** Every part sent, across messages; a reply's text comes as a string, so it's left out. */
+    const parts = async (messages: Message[], readsPdf: boolean) =>
+      (await buildContext({ messages, systemPrompt: '', loadAttachment: load, readsPdf })).messages.flatMap((m) =>
+        typeof m.content === 'string' ? [] : (m.content as { type: string; filename?: string }[]),
+      )
+
+    it('sends a PDF as a file to a model that reads them, noting its pages', async () => {
+      expect((await parts([ask(pdf('a', 3))], true))[0]).toEqual({
+        type: 'file',
+        data,
+        mediaType: 'application/pdf',
+        filename: 'a.pdf',
+        providerOptions: { pockagent: { pages: 3 } },
+      })
+    })
+
+    it('sends its text to a model that doesn’t, or when you chose text', async () => {
+      const file = '<file name="a.pdf">\n[Page 1]\nAlpha\n</file>'
+      expect((await parts([ask(pdf('a', 3))], false))[0]).toEqual({ type: 'text', text: file })
+      expect((await parts([ask(pdf('a', 3, 100, true))], true))[0]).toEqual({ type: 'text', text: file })
+    })
+
+    it('says a scan has no text, rather than sending nothing', async () => {
+      expect((await parts([ask(pdf('scan', 2, 0))], false))[0]).toEqual({
+        type: 'text',
+        text: '<file name="scan.pdf">\n[scan.pdf has no text to read; it may be a scan]\n</file>',
+      })
+    })
+
+    it('sends the newest as files up to 100 pages, and older ones as text', async () => {
+      const sent = await parts(
+        [ask(pdf('a', 80)), message('assistant', [{ type: 'text', text: 'Done.' }]), ask(pdf('b', 40))],
+        true,
+      )
+      expect(sent.filter((p) => p.type === 'file').map((p) => p.filename)).toEqual(['b.pdf'])
+      expect(sent).toContainEqual({ type: 'text', text: '<file name="a.pdf">\n[Page 1]\nAlpha\n</file>' })
+    })
+  })
+
   it('starts the system prompt by saying the model can only reply with text, when the chat has no tools', async () => {
     const messages = [message('user', [{ type: 'text', text: 'Is port 5173 free?' }])]
     const toolless = await buildContext({

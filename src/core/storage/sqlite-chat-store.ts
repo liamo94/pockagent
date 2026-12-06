@@ -139,6 +139,12 @@ export const MIGRATIONS = [
   );
   CREATE INDEX prompt_attachments_by_prompt ON prompt_attachments(prompt_id);
   `,
+  // A PDF's pages and text length, as JSON with whether you chose to send it as text, and the text
+  // read from it. A saved prompt's PDFs are read when the prompt runs, so they need neither.
+  `
+  ALTER TABLE attachments ADD COLUMN pdf TEXT;
+  ALTER TABLE attachments ADD COLUMN extracted_text TEXT;
+  `,
 ]
 
 /**
@@ -190,6 +196,7 @@ interface AttachmentRow {
   name: string
   media_type: string
   size: number
+  pdf?: string | null
 }
 
 const toChat = (row: ChatRow): Chat => ({
@@ -235,6 +242,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   name: row.name,
   mediaType: row.media_type,
   size: row.size,
+  ...(row.pdf ? { pdf: JSON.parse(row.pdf) as AttachmentMeta['pdf'] } : {}),
 })
 
 const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
@@ -395,7 +403,7 @@ export class SqliteChatStore implements ChatStore {
       .all(chatId) as MessageRow[]
     const attachments = this.db
       .prepare(
-        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size FROM attachments a
+        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at`,
       )
@@ -408,7 +416,7 @@ export class SqliteChatStore implements ChatStore {
     if (!row) throw new Error(`No message ${id}`)
     const attachments = this.db
       .prepare(
-        'SELECT id, message_id, kind, name, media_type, size FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at',
+        'SELECT id, message_id, kind, name, media_type, size, pdf FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at',
       )
       .all(id) as AttachmentRow[]
     return toMessage(row, attachments.map(toAttachment))
@@ -464,8 +472,9 @@ export class SqliteChatStore implements ChatStore {
           now,
         )
       const insertAttachment = this.db.prepare(
-        `INSERT INTO attachments (id, message_id, kind, name, media_type, size, data, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO attachments
+           (id, message_id, kind, name, media_type, size, data, pdf, extracted_text, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       for (const a of input.attachments ?? []) {
         insertAttachment.run(
@@ -476,6 +485,8 @@ export class SqliteChatStore implements ChatStore {
           a.mediaType,
           a.data.byteLength,
           Buffer.from(a.data),
+          a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
+          a.text ?? null,
           now,
           now,
         )
@@ -528,14 +539,14 @@ export class SqliteChatStore implements ChatStore {
     this.changed(chatId)
   }
 
-  async getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null> {
+  async getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array; text: string | null } | null> {
     const row = this.db
       .prepare(
-        `SELECT media_type, data FROM attachments WHERE id = @id AND deleted_at IS NULL
-         UNION ALL SELECT media_type, data FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
+        `SELECT media_type, data, extracted_text FROM attachments WHERE id = @id AND deleted_at IS NULL
+         UNION ALL SELECT media_type, data, NULL FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
       )
-      .get({ id }) as { media_type: string; data: Buffer } | undefined
-    return row ? { mediaType: row.media_type, data: new Uint8Array(row.data) } : null
+      .get({ id }) as { media_type: string; data: Buffer; extracted_text: string | null } | undefined
+    return row ? { mediaType: row.media_type, data: new Uint8Array(row.data), text: row.extracted_text } : null
   }
 
   async search(query: string): Promise<SearchResult[]> {

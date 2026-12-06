@@ -53,7 +53,9 @@ one (below), and asks the provider first when you choose Count exactly in Chat i
 `buildContext` makes, so it counts exactly what would be sent: the system prompt, each message plus
 a few tokens of wrapping, tool calls and results as the JSON the model sees, and text files as
 their contents. Every image counts as a full-size one (`IMAGE_TOKENS`, about 1,600), because a
-warning that comes a little early is better than one that comes too late. Close enough to say "this
+warning that comes a little early is better than one that comes too late. A PDF sent as a file
+counts 2,500 tokens a page (`PDF_PAGE_TOKENS`), near the top of Anthropic's range, and one sent as
+text counts as its text (see [context](context.md#pdfs)). Close enough to say "this
 chat is about 80% full", which is all it's for. The four characters and the image's 1,600 live in
 `shared/token-estimate.ts`, so the composer can use them too: its counter ("13K / 136K", left of
 Send) adds an estimate of what you're typing to the chat's size as you type. Nothing is sent to

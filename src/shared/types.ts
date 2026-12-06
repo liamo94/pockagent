@@ -28,6 +28,11 @@ export interface ModelCapabilities {
   reasoning?: boolean
   /** Can read images. */
   vision?: boolean
+  /**
+   * Can read a PDF itself, each page as its text and an image, so charts and scans count.
+   * models.dev says so, or the provider takes PDFs and the model reads images (ProviderRegistry).
+   */
+  pdf?: boolean
   /** Can call tools. */
   tools?: boolean
 }
@@ -159,7 +164,13 @@ export interface Chat extends Timestamps {
 export type MessageRole = 'user' | 'assistant' | 'summary'
 export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
 
-export type AttachmentKind = 'image' | 'text'
+export type AttachmentKind = 'image' | 'text' | 'pdf'
+
+/** What main read from a PDF: its pages, and how much text they have (none for a scan). */
+export interface PdfInfo {
+  pages: number
+  chars: number
+}
 
 export interface AttachmentMeta {
   id: string
@@ -167,6 +178,8 @@ export interface AttachmentMeta {
   name: string
   mediaType: string
   size: number
+  /** A PDF's pages and text, and whether you chose to send its text rather than the file. */
+  pdf?: PdfInfo & { asText: boolean }
 }
 
 /**
@@ -358,6 +371,10 @@ export interface AttachmentInput {
   name: string
   mediaType: string
   data: Uint8Array
+  /** A PDF's pages and text, read by main when you attach it, for the composer to show. */
+  pdf?: PdfInfo
+  /** A PDF you chose to send as its text ("Send as text"), even to a model that reads PDFs. */
+  asText?: boolean
 }
 
 export interface SearchResult {

@@ -57,10 +57,15 @@ function toBlocks(parts: Extract<LanguageModelV4Prompt[number], { role: 'user' |
     if (part.type !== 'file') return [] // reasoning and tool parts: plain chat has none worth resending
     const name = part.filename ?? 'attachment'
     if (part.data.type === 'text') return [text(`<file name="${name}">\n${part.data.text}\n</file>`)]
-    if (part.mediaType.startsWith('image/') && part.data.type === 'data') {
-      const data = typeof part.data.data === 'string' ? part.data.data : Buffer.from(part.data.data).toString('base64')
+    if (part.data.type !== 'data') return [text(`[${name} couldn’t be sent to Claude Code]`)]
+    const data = typeof part.data.data === 'string' ? part.data.data : Buffer.from(part.data.data).toString('base64')
+    if (part.mediaType.startsWith('image/')) {
       const mediaType = part.mediaType as 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
       return [{ type: 'image', source: { type: 'base64', media_type: mediaType, data } }]
+    }
+    // A PDF goes as Anthropic's document block, which Claude reads page by page, text and images.
+    if (part.mediaType === 'application/pdf') {
+      return [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data }, title: name }]
     }
     return [text(`[${name} couldn’t be sent to Claude Code]`)]
   })

@@ -1,5 +1,6 @@
 import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
+import { attachmentsApi } from './attachments'
 import { chatsApi } from './chats'
 import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
@@ -21,6 +22,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   messages: messagesApi(ctx),
   providers: providersApi(ctx),
   settings: settingsApi(ctx),
+  attachments: attachmentsApi(),
   clipboard: clipboardApi(ctx),
   window: windowApi(ctx),
   quick: quickApi(ctx),

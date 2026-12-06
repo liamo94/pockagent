@@ -174,7 +174,8 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
           multiple
           hidden
           onChange={(e) => {
-            void addFiles(e.target.files ?? [])
+            // A copy: clearing the input below empties its list while the files are still being read.
+            void addFiles([...(e.target.files ?? [])])
             e.target.value = ''
           }}
         />

@@ -33,7 +33,7 @@ describe('extractEntries', () => {
         'gpt-x': {
           price: { input: 1, output: 5, cacheRead: 0.1 },
           about: 'Good at things',
-          capabilities: { reasoning: true, tools: true, vision: true },
+          capabilities: { reasoning: true, tools: true, vision: true, pdf: false },
         },
         'gpt-free': { about: 'No price listed' },
       },

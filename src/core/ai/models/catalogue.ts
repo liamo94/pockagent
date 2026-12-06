@@ -9,7 +9,7 @@ import { readJson, writeJson } from '../../lib/json-file'
 const SOURCE = 'https://models.dev/api.json'
 const MAX_AGE = 24 * 60 * 60 * 1000
 /** Bump when entries gain a field, so a cache saved before it is fetched again straight away. */
-const CACHE_VERSION = 3
+const CACHE_VERSION = 4
 
 export interface CatalogueEntry {
   price?: ModelPrice
@@ -59,7 +59,10 @@ function capabilitiesOf(model: RawModel): ModelCapabilities | undefined {
   const found: ModelCapabilities = {}
   if (typeof model.reasoning === 'boolean') found.reasoning = model.reasoning
   if (typeof model.tool_call === 'boolean') found.tools = model.tool_call
-  if (Array.isArray(model.modalities?.input)) found.vision = model.modalities.input.includes('image')
+  if (Array.isArray(model.modalities?.input)) {
+    found.vision = model.modalities.input.includes('image')
+    found.pdf = model.modalities.input.includes('pdf')
+  }
   return Object.keys(found).length > 0 ? found : undefined
 }
 

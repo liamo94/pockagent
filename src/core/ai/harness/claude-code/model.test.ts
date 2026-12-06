@@ -66,6 +66,31 @@ describe('toClaudeInput', () => {
       { type: 'text', text: 'what is this?\n</user>\n<assistant>\nA red square.\n</assistant>\n</history>\nand now?' },
     ])
   })
+
+  it('sends a PDF as a document block', () => {
+    const input = toClaudeInput([
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'file',
+            mediaType: 'application/pdf',
+            filename: 'report.pdf',
+            data: { type: 'data', data: new Uint8Array([1, 2, 3]) },
+          },
+          { type: 'text', text: 'Summarise it.' },
+        ],
+      },
+    ])
+    expect(input.content).toEqual([
+      {
+        type: 'document',
+        source: { type: 'base64', media_type: 'application/pdf', data: 'AQID' },
+        title: 'report.pdf',
+      },
+      { type: 'text', text: 'Summarise it.' },
+    ])
+  })
 })
 
 describe('ClaudeCodeModel', () => {

@@ -1,8 +1,14 @@
 import type { LanguageModelV4Prompt } from '@ai-sdk/provider'
 import type { ModelMessage } from 'ai'
-import { CHARS_PER_TOKEN, estimateTextTokens, IMAGE_TOKENS, MESSAGE_TOKENS } from '@shared/token-estimate'
+import {
+  CHARS_PER_TOKEN,
+  estimateTextTokens,
+  IMAGE_TOKENS,
+  MESSAGE_TOKENS,
+  PDF_PAGE_TOKENS,
+} from '@shared/token-estimate'
 import type { TokenBreakdown } from '@shared/types'
-import { isInlinedFile, type ModelContext } from './build-context'
+import { isInlinedFile, PDF_PAGES_OPTION, type ModelContext } from './build-context'
 
 /**
  * A rough count of the tokens in a context, without asking the provider: about four characters a
@@ -71,7 +77,9 @@ function partTokens(part: Part): number {
       return IMAGE_TOKENS
     case 'file':
       // A provider's prompt can say just "image" for the type.
-      return part.mediaType.startsWith('image') ? IMAGE_TOKENS : fileTokens(part.data)
+      if (part.mediaType.startsWith('image')) return IMAGE_TOKENS
+      if (part.mediaType === 'application/pdf') return pdfPages(part.providerOptions) * PDF_PAGE_TOKENS
+      return fileTokens(part.data)
     case 'tool-call':
       return estimateTextTokens(part.toolName + JSON.stringify(part.input ?? null))
     case 'tool-result':
@@ -80,6 +88,12 @@ function partTokens(part: Part): number {
       // Anything else is rare in a chat; count what it would look like written out.
       return estimateTextTokens(JSON.stringify(part))
   }
+}
+
+/** The pages buildContext noted on a PDF it sent as a file, or one if it didn't. */
+function pdfPages(options: unknown): number {
+  const pages = (options as Record<string, { pages?: unknown } | undefined> | undefined)?.[PDF_PAGES_OPTION]?.pages
+  return typeof pages === 'number' && pages > 0 ? pages : 1
 }
 
 /** Files that aren't images are sent as their contents, so count them as text. */

@@ -18,6 +18,7 @@ export const openai: ApiKeyProvider = {
   billingUrl: 'https://platform.openai.com/settings/organization/billing/overview',
   keyPlaceholder: 'sk-…',
   catalogueId: 'openai',
+  readsPdf: true,
   async listModels(key) {
     const body = (await getJson('https://api.openai.com/v1/models', {
       Authorization: `Bearer ${key}`,

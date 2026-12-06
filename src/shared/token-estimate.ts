@@ -19,6 +19,12 @@ export const CHARS_PER_TOKEN = 4
  */
 export const IMAGE_TOKENS = 1600
 
+/**
+ * A PDF sent as a file goes as each page's text and an image of the page. Anthropic puts that at
+ * 1,500 to 3,000 tokens a page, so count near the top, as for images.
+ */
+export const PDF_PAGE_TOKENS = 2500
+
 /** Each message carries a few tokens of wrapping (its role and where it starts and ends). */
 export const MESSAGE_TOKENS = 4
 
@@ -29,15 +35,25 @@ export const NEAR_LIMIT = 0.8
 export const estimateTextTokens = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
 
 /**
- * A message you haven't sent yet, as buildContext will send it: images as images, and text files
- * inlined as `<file name="…">` blocks (about 20 characters around the file's).
+ * A message you haven't sent yet, as buildContext will send it: images as images, text files
+ * inlined as `<file name="…">` blocks (about 20 characters around the file's), and PDFs as files
+ * where `pdfAsFile` says so, otherwise as their text (shared/pdf.ts).
  */
-export function estimateDraft(text: string, attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data'>[]): number {
+export function estimateDraft(
+  text: string,
+  attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data' | 'pdf'>[],
+  pdfAsFile: (index: number) => boolean = () => false,
+): number {
   if (!text.trim() && attachments.length === 0) return 0
+  const wrapped = (chars: number, name: string): number => Math.ceil((chars + name.length + 20) / CHARS_PER_TOKEN)
   return attachments.reduce(
-    (total, a) =>
-      total +
-      (a.kind === 'image' ? IMAGE_TOKENS : Math.ceil((a.data.byteLength + a.name.length + 20) / CHARS_PER_TOKEN)),
+    (total, a, i) => {
+      if (a.kind === 'image') return total + IMAGE_TOKENS
+      if (a.kind !== 'pdf') return total + wrapped(a.data.byteLength, a.name)
+      // Until main has read it, guess one page.
+      const pdf = a.pdf ?? { pages: 1, chars: 0 }
+      return total + (pdfAsFile(i) ? pdf.pages * PDF_PAGE_TOKENS : wrapped(pdf.chars + pdf.pages * 12, a.name))
+    },
     MESSAGE_TOKENS + estimateTextTokens(text.trim()),
   )
 }

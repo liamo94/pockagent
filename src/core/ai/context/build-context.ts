@@ -1,7 +1,8 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
-import type { Message, ToolPart } from '@shared/types'
+import { noPdfText, pdfsAsFiles } from '@shared/pdf'
+import type { AttachmentMeta, Message, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -16,7 +17,16 @@ export interface ModelContext {
   messages: ModelMessage[]
 }
 
-export type LoadAttachment = (id: string) => Promise<{ mediaType: string; data: Uint8Array } | null>
+/** An attachment's contents, and a PDF's text (shared/pdf.ts). */
+export type LoadAttachment = (
+  id: string,
+) => Promise<{ mediaType: string; data: Uint8Array; text?: string | null } | null>
+
+/**
+ * Where a PDF sent as a file says how many pages it has, for the token estimate. Providers only
+ * read their own namespace in `providerOptions`, so they ignore it.
+ */
+export const PDF_PAGES_OPTION = 'pockagent'
 
 export async function buildContext(input: {
   messages: Message[]
@@ -24,13 +34,22 @@ export async function buildContext(input: {
   loadAttachment: LoadAttachment
   /** The chat has no tools, so the system prompt says the model can only reply with text. */
   noTools?: boolean
+  /** The model reads PDFs themselves, so they go as files (up to a limit), not as their text. */
+  readsPdf?: boolean
 }): Promise<ModelContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
   const summary = input.messages[from]
+  const sent = input.messages.slice(from + 1)
+  const pdfs = sent.flatMap((m) => (m.role === 'user' ? m.attachments.filter((a) => a.pdf) : []))
+  const asFiles = pdfsAsFiles(
+    pdfs.map((a) => a.pdf!),
+    !!input.readsPdf,
+  )
+  const pdfFiles = new Set(pdfs.filter((_, i) => asFiles[i]).map((a) => a.id))
   const messages: ModelMessage[] = []
-  for (const message of input.messages.slice(from + 1)) {
-    if (message.role === 'user') messages.push(await userMessage(message, input.loadAttachment))
+  for (const message of sent) {
+    if (message.role === 'user') messages.push(await userMessage(message, input.loadAttachment, pdfFiles))
     else if (message.role === 'assistant' && message.status !== 'error') messages.push(...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
@@ -48,8 +67,15 @@ const inlineFile = (name: string, body: string): string => `<file name="${name}"
 /** Whether a text part is an attached text file, inlined by buildContext. */
 export const isInlinedFile = (text: string): boolean => text.startsWith('<file name="') && text.endsWith('</file>')
 
-/** Text files are inlined as text; images go as files, which vision models can read. */
-async function userMessage(message: Message, loadAttachment: LoadAttachment): Promise<ModelMessage> {
+/**
+ * Text files are inlined as text; images go as files, which vision models can read. PDFs in
+ * `pdfFiles` go as files too, and the rest as the text read from them.
+ */
+async function userMessage(
+  message: Message,
+  loadAttachment: LoadAttachment,
+  pdfFiles: Set<string>,
+): Promise<ModelMessage> {
   const text = messageText(message)
   if (message.attachments.length === 0) return { role: 'user', content: text }
   const content: Exclude<UserContent, string> = []
@@ -57,6 +83,9 @@ async function userMessage(message: Message, loadAttachment: LoadAttachment): Pr
     const stored = await loadAttachment(a.id)
     if (!stored) continue
     if (a.kind === 'image') content.push({ type: 'file', data: stored.data, mediaType: stored.mediaType })
+    else if (a.kind === 'pdf' && pdfFiles.has(a.id)) content.push(pdfFile(a, stored.data))
+    else if (a.kind === 'pdf')
+      content.push({ type: 'text', text: inlineFile(a.name, stored.text || noPdfText(a.name)) })
     else {
       const body = new TextDecoder().decode(stored.data)
       content.push({ type: 'text', text: inlineFile(a.name, body) })
@@ -65,6 +94,14 @@ async function userMessage(message: Message, loadAttachment: LoadAttachment): Pr
   if (text) content.push({ type: 'text', text })
   return { role: 'user', content }
 }
+
+const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, string>[number] => ({
+  type: 'file',
+  data,
+  mediaType: 'application/pdf',
+  filename: a.name,
+  providerOptions: { [PDF_PAGES_OPTION]: { pages: a.pdf?.pages ?? 1 } },
+})
 
 /**
  * One saved reply can become several model messages. Models expect tool use as a back-and-forth:

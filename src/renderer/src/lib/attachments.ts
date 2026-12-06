@@ -1,4 +1,5 @@
 import type { AttachmentInput } from '@shared/types'
+import { api } from './api'
 
 /** Image types both Anthropic and OpenAI accept. */
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
@@ -48,14 +49,25 @@ export async function shrinkImage(image: AttachmentInput): Promise<AttachmentInp
   return { ...image, name, mediaType: blob.type, data: new Uint8Array(await blob.arrayBuffer()) }
 }
 
-/** Turns a pasted or dropped file into an attachment, or throws a message to show you. */
+/** Every PDF starts with these bytes, whatever its name or type says. */
+const isPdf = (data: Uint8Array): boolean => new TextDecoder().decode(data.subarray(0, 5)) === '%PDF-'
+
+/**
+ * Turns a pasted or dropped file into an attachment, or throws a message to show you. A PDF is
+ * read by main first, for the chip to show its pages (shared/pdf.ts).
+ */
 export async function fileToAttachment(file: File): Promise<AttachmentInput> {
   const data = new Uint8Array(await file.arrayBuffer())
   if (file.type.startsWith('image/')) {
     if (!IMAGE_TYPES.includes(file.type)) throw new Error(`${file.name}: use PNG, JPEG, GIF or WebP images.`)
     return shrinkImage({ kind: 'image', name: file.name || 'Image', mediaType: file.type, data })
   }
-  if (!looksLikeText(data)) throw new Error(`${file.name}: only images and text files can be attached.`)
+  if (isPdf(data)) {
+    const name = file.name || 'Document.pdf'
+    const pdf = await api.attachments.describePdf(name, data)
+    return { kind: 'pdf', name, mediaType: 'application/pdf', data, pdf }
+  }
+  if (!looksLikeText(data)) throw new Error(`${file.name}: only images, PDFs and text files can be attached.`)
   return { kind: 'text', name: file.name || 'Text', mediaType: file.type || 'text/plain', data }
 }
 

@@ -18,6 +18,8 @@ export const claudeCode: CliProvider<ClaudeCodeConnection> = {
   billing: 'plan',
   // Claude Code runs Anthropic's models, so their context limits are on models.dev's Anthropic list.
   catalogueId: 'anthropic',
+  // The CLI takes Anthropic's message blocks, PDFs among them (harness/claude-code/model.ts).
+  readsPdf: true,
   about: 'Chat with your Claude subscription through the Claude Code app on this Mac. Tools stay off: it only chats.',
   async connect() {
     const path = await findClaude()

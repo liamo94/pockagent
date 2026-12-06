@@ -12,6 +12,8 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   billing: 'plan',
   // Its `no-credit` error copies Anthropic's, so it sends you to the same place.
   billingUrl: 'https://console.anthropic.com/settings/billing',
+  // So Mock, which reads images, gets PDFs as files, and Mock Mini gets their text.
+  readsPdf: true,
   about: 'Scripted replies and errors on demand, for trying the app without a key. Dev builds only.',
   connect: async () => ({ connectedAt: Date.now() }),
   check: async (connection) => connection,

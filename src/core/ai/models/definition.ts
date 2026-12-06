@@ -26,6 +26,11 @@ interface Base {
    * like Claude Code manages its own cache.
    */
   cacheBreakpoints?: boolean
+  /**
+   * The provider takes PDFs as files. Its models that read images get them whole, even where
+   * models.dev doesn't list PDF input; the rest get a PDF's text (shared/pdf.ts).
+   */
+  readsPdf?: boolean
 }
 
 /** You paste an API key. The key is stored in the Keychain and passed in on each call. */
