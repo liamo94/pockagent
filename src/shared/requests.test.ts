@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { describeCall, openingRequest, previousRequest, requestTimings, sendsWholeChat, streamRows } from './requests'
+import {
+  canReplay,
+  describeCall,
+  openingRequest,
+  previousRequest,
+  recordedInstructions,
+  requestTimings,
+  sendsWholeChat,
+  streamRows,
+} from './requests'
 import type { RecordedRequest } from './types'
 
 const request = (patch: Partial<RecordedRequest>): RecordedRequest => ({
@@ -140,5 +149,36 @@ describe('requests', () => {
   it('knows which requests sent the whole chat', () => {
     expect(sendsWholeChat({ kind: 'continue', chatId: 'c', messageId: 'm' })).toBe(true)
     expect(sendsWholeChat({ kind: 'title', chatId: 'c' })).toBe(false)
+  })
+
+  it('compares a replay with the request it replays, and leaves replays out of the chat’s requests', () => {
+    const replay = { kind: 'replay', chatId: 'c', messageId: 'm1', replays: 'first' } as const
+    const requests = [
+      request({ id: 'first', label: { kind: 'reply', chatId: 'c', messageId: 'm1' } }),
+      request({ id: 'again', label: replay }),
+      request({ id: 'second', label: { kind: 'reply', chatId: 'c', messageId: 'm2' } }),
+    ]
+    expect(previousRequest(requests, 'again')?.id).toBe('first')
+    expect(previousRequest(requests, 'second')?.id).toBe('first')
+    // Inspect on the reply opens its own request, not the replay of it.
+    expect(openingRequest(requests, 'm1')).toBe('first')
+  })
+
+  it('replays a reply’s request, but not a continued one', () => {
+    expect(canReplay({ kind: 'reply', chatId: 'c', messageId: 'm' })).toBe(true)
+    expect(canReplay({ kind: 'replay', chatId: 'c', messageId: 'm', replays: 'r' })).toBe(true)
+    expect(canReplay({ kind: 'continue', chatId: 'c', messageId: 'm' })).toBe(false)
+    expect(canReplay({ kind: 'title', chatId: 'c' })).toBe(false)
+  })
+
+  it('reads the system prompt a request sent', () => {
+    const call = {
+      prompt: [
+        { role: 'system', content: 'Be brief.' },
+        { role: 'user', content: 'Hi' },
+      ],
+    }
+    expect(recordedInstructions(call)).toBe('Be brief.')
+    expect(recordedInstructions({ prompt: [{ role: 'user', content: 'Hi' }] })).toBe('')
   })
 })

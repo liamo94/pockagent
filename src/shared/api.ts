@@ -8,6 +8,7 @@ import type {
   ProviderId,
   ProviderInfo,
   RecordedRequest,
+  ReplayOptions,
   RequestSummary,
   SearchResult,
   Settings,
@@ -99,6 +100,11 @@ export interface PockagentApi {
     list(): Promise<RequestSummary[]>
     /** One recorded request in full, or null once it's no longer kept. */
     get(id: string): Promise<RecordedRequest | null>
+    /**
+     * Sends a reply's request again with these changes. It's recorded as a Replay and saved nowhere
+     * else. Resolves once the replay has finished.
+     */
+    replay(id: string, options: ReplayOptions): Promise<void>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
@@ -141,7 +147,7 @@ export const API_METHODS = {
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true },
   commands: { run: true, recent: true, addRecent: true },
-  inspector: { list: true, get: true },
+  inspector: { list: true, get: true, replay: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

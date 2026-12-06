@@ -93,6 +93,13 @@ describe('withCacheBreakpoints', () => {
     expect(inner.doStreamCalls[0]!.prompt.every((m) => m.providerOptions === undefined)).toBe(true)
   })
 
+  it('marks a replay, which sends a reply’s chat again and can read what it wrote', async () => {
+    const inner = model()
+    const label = { kind: 'replay', chatId: 'chat', messageId: 'reply', replays: 'request' } as const
+    await streamText({ model: withCacheBreakpoints(inner, label), instructions: 'Be brief.', messages: chat }).text
+    expect(inner.doStreamCalls[0]!.prompt.at(-1)!.providerOptions).toEqual(cached)
+  })
+
   it('goes outside the recorder, so the record shows the breakpoints', async () => {
     const recorder = new RequestRecorder(true)
     const ref = { providerId: 'anthropic', modelId: 'claude-test' }

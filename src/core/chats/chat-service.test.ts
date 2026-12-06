@@ -79,8 +79,9 @@ function setup(
       warnings: [],
     }),
   })
+  const languageModel = vi.fn((ref: { modelId: string }) => (ref.modelId === 'claude-haiku' ? titler : chat))
   const providers = {
-    languageModel: (ref: { modelId: string }) => (ref.modelId === 'claude-haiku' ? titler : chat),
+    languageModel,
     models: () => [
       { ...model, name: 'Test', price: options.price?.() ?? price, limits: { context: 1000, output: 200 } },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
@@ -101,7 +102,7 @@ function setup(
     onStatusesChanged: () => {},
     tools: options.tools,
   })
-  return { store, service, events, unseen, titler }
+  return { store, service, events, unseen, titler, languageModel }
 }
 
 /** The newest reply, once one exists (before that, your own message is the last one). */
@@ -507,6 +508,58 @@ describe('ChatService', () => {
     expect(await service.contextSize(chat.id)).toEqual({ tokens: 1 + 5, limit: 800, level: 'ok' })
     expect(await service.info(chat.id)).toMatchObject({ size: { tokens: 6, counted: true }, canCount: true })
     expect(await service.countTokens(chat.id)).toBe(650)
+  })
+
+  it('sends a reply’s request again with changes, saving nothing to the chat', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service, languageModel } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'first', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'second', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const saved = await store.listMessages(chat.id)
+    const firstReply = saved[1]!
+
+    const other = { providerId: 'openai', modelId: 'gpt-test' } as const
+    const label = { kind: 'reply', chatId: chat.id, messageId: firstReply.id } as const
+    await service.replay({ id: 'req-1', label }, { model: other, reasoning: 'high', instructions: 'Be poetic.' })
+
+    expect(languageModel).toHaveBeenLastCalledWith(other, {
+      kind: 'replay',
+      chatId: chat.id,
+      messageId: firstReply.id,
+      replays: 'req-1',
+    })
+    // The chat as it was before the first reply, with the new system prompt and reasoning level.
+    const call = chatModel.doStreamCalls.at(-1)!
+    expect(call.prompt).toMatchObject([
+      { role: 'system', content: 'Be poetic.' },
+      { role: 'user', content: [{ type: 'text', text: 'first' }] },
+    ])
+    expect(call.reasoning).toBe('high')
+    expect(await store.listMessages(chat.id)).toEqual(saved)
+
+    await expect(
+      service.replay(
+        { id: 'r', label: { ...label, kind: 'continue' } },
+        {
+          model,
+          reasoning: 'provider-default',
+          instructions: '',
+        },
+      ),
+    ).rejects.toThrow('Only a reply')
+    await expect(
+      service.replay(
+        { id: 'r', label: { ...label, messageId: 'gone' } },
+        {
+          model,
+          reasoning: 'provider-default',
+          instructions: '',
+        },
+      ),
+    ).rejects.toThrow('no longer in the chat')
   })
 
   it('tells the UI once when a send writes several times', async () => {

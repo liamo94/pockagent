@@ -227,10 +227,23 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary'
+  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay'
   chatId: string
-  /** The reply it wrote, for 'reply' and 'continue'. */
+  /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string
+  /** For 'replay': the recorded request it replays. */
+  replays?: string
+}
+
+/** How hard the model should think first. 'provider-default' leaves it to the provider. */
+export type ReasoningLevel = 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+/** What to change when a reply's request is sent again from the inspector. */
+export interface ReplayOptions {
+  model: ModelRef
+  reasoning: ReasoningLevel
+  /** The system prompt to send instead. Empty for none. */
+  instructions: string
 }
 
 /**

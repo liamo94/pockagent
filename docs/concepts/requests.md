@@ -36,7 +36,8 @@ size. Turning it off, or quitting, forgets them.
 
 - **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
   reply.
-- **Diff.** What changed since the last request in the same chat (`shared/prompt-diff.ts`). Most
+- **Diff.** What changed since the last request in the same chat, or for a replay, since the
+  request it replays (`shared/prompt-diff.ts`). Most
   of it is the same: usually one new reply and one new message at the end. A divider marks how far
   the start matches, which is as far as a [prompt cache](prompt-caching.md) can read. An edited
   message stops the match there; compaction swaps the system prompt and the old turns for a
@@ -58,6 +59,30 @@ while it's still streaming. Everything else would be the whole chat, fifty times
 second.
 
 ⌘K → Copy last request copies the latest reply's request as JSON.
+
+## Replaying one
+
+**Replay…** on a reply's request sends it again, changed: another model, another reasoning level,
+or another system prompt. It's the quickest way to see what each one does to the same chat. The
+replay is recorded like any request, labelled Replay, and opens once it starts. It's saved nowhere
+else: the chat doesn't change.
+
+The record can't simply be sent again. It leaves attachments out, named by their size, so it isn't
+the whole request any more. So `ChatService.replay` rebuilds it the way the reply's was built: the
+messages before the reply, through `buildContext`, attachments and all. The system prompt is the
+one you leave in the form, which starts as the one the reply sent. A continued reply's request
+can't be rebuilt, because it was sent the reply's first part, which has since grown, so it has no
+Replay.
+
+**Reasoning** is the AI SDK's `reasoning` call option: one level, from off to max, that each
+provider turns into its own setting. For Anthropic's newer models that's adaptive thinking with an
+effort level. Older ones get a thinking budget in tokens, and OpenAI's get `reasoning.effort`.
+The Wire tab shows what it became. Some models can't stop thinking: there, Off becomes their
+lowest setting, and the SDK says so in a warning in the Stream tab's first part. A replay's Diff tab compares
+it with the request it replays: a different model, the reasoning level under settings, and a
+changed system prompt, which also means nothing could be read from the
+[prompt cache](prompt-caching.md). On the same model with the same system prompt, a replay reads
+back what the reply wrote, so Prompt cache shows a read.
 
 It's done with **middleware**: a wrapper around a model that sees each call on its way in and
 each part of the reply on its way out. `RequestRecorder.wrap` (`core/ai/recorder.ts`) wraps the

@@ -20,10 +20,11 @@ import type { RequestLabel } from '@shared/types'
 export const CACHE_CONTROL = { type: 'ephemeral', ttl: '5m' } as const
 
 /**
- * Only calls whose beginning the next call will send again. A title or summary is a one-off, and
- * writing it to the cache would only add a quarter to its price.
+ * Only calls whose beginning another call sends again. A title or summary is a one-off, and
+ * writing it to the cache would only add a quarter to its price. A replay sends a reply's chat
+ * again, so on the same model it can read what that reply wrote.
  */
-const REPEATS: RequestLabel['kind'][] = ['reply', 'continue']
+const REPEATS: RequestLabel['kind'][] = ['reply', 'continue', 'replay']
 
 /** The model, with cache breakpoints on each call made for `label`. Unchanged for one-off calls. */
 export function withCacheBreakpoints(model: LanguageModelV4, label: RequestLabel): LanguageModelV4 {

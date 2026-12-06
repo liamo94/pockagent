@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
+  canReplay,
   describeCall,
   previousRequest,
   REQUEST_KINDS,
@@ -12,12 +13,14 @@ import {
 } from '@shared/requests'
 import type { RecordedRequest, RequestSummary } from '@shared/types'
 import { cacheHitLabel, cacheLabel, describeUsage, usageLabel } from '@shared/usage-display'
+import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { CopyButton } from './Markdown'
+import { ReplayForm } from './ReplayForm'
 
 /**
  * The inspector: every model request recorded this session (core/ai/recorder.ts), and for one of
@@ -31,7 +34,7 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
   {
     id: 'diff',
     label: 'Diff',
-    hint: 'What changed since the last request in this chat, and how far its start matches',
+    hint: 'What changed since the last request in this chat (or the one a replay replays), and how far its start matches',
   },
   { id: 'wire', label: 'Wire', hint: 'The body the provider sent over the network, in its own format' },
   { id: 'stream', label: 'Stream', hint: 'Every part of the reply as it arrived, with its time' },
@@ -217,6 +220,8 @@ function DiffTab({ request }: { request: RecordedRequest }) {
       </p>
     )
   }
+  const replay = request.label.kind === 'replay'
+  if (replay && !previousId) return <p className="text-muted-foreground">The request this replays is no longer kept.</p>
   if (!previousId) {
     return (
       <p className="text-muted-foreground">
@@ -225,8 +230,13 @@ function DiffTab({ request }: { request: RecordedRequest }) {
       </p>
     )
   }
-  if (previous === null)
-    return <p className="text-muted-foreground">The last request in this chat is no longer kept.</p>
+  if (previous === null) {
+    return (
+      <p className="text-muted-foreground">
+        {replay ? 'The request this replays' : 'The last request in this chat'} is no longer kept.
+      </p>
+    )
+  }
   if (!previous || !diff) return null
 
   const messages = (n: number): string => (n === 1 ? '1 message' : `${n} messages`)
@@ -235,7 +245,8 @@ function DiffTab({ request }: { request: RecordedRequest }) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <p>
-          Compared with the {REQUEST_KINDS[previous.label.kind].toLowerCase()} at {clock(previous.startedAt)}.{' '}
+          Compared with the {REQUEST_KINDS[previous.label.kind].toLowerCase()} at {clock(previous.startedAt)}
+          {replay ? ', which this replays' : ''}.{' '}
           {diff.matching > 0 ? `The first ${messages(diff.matching)} are the same.` : 'Nothing matches from the start.'}{' '}
           {messages(diff.added)} added, {diff.removed} removed.
         </p>
@@ -336,6 +347,7 @@ function StreamTab({ request }: { request: RecordedRequest }) {
 
 function RequestDetail({ request }: { request: RecordedRequest }) {
   const [tab, setTab] = useState<Tab>('sent')
+  const [replaying, setReplaying] = useState(false)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
   const { usage } = request
@@ -369,8 +381,21 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
             {request.model.providerId} / {request.model.modelId} · {clock(request.startedAt)}
           </div>
         </div>
-        <CopyButton text={() => json(request)} label="Copy as JSON" />
+        <div className="flex shrink-0 items-center gap-1">
+          {canReplay(request.label) && !replaying && (
+            <Button
+              size="xs"
+              variant="outline"
+              title="Send this request again with another model, reasoning level or system prompt"
+              onClick={() => setReplaying(true)}
+            >
+              Replay…
+            </Button>
+          )}
+          <CopyButton text={() => json(request)} label="Copy as JSON" />
+        </div>
       </div>
+      {replaying && <ReplayForm request={request} onClose={() => setReplaying(false)} />}
       {facts.length > 0 && (
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           {facts.map((fact) => (
