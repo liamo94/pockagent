@@ -22,6 +22,7 @@ describe('settings schema', () => {
     expect(settings.shortcuts).toEqual({
       'toggle-window': 'Command+Shift+Space',
       'act-on-selection': 'Control+Alt+A',
+      'ask-about-screenshot': 'Control+Alt+S',
       'new-chat': 'Control+Alt+N',
     })
   })

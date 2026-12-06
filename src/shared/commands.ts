@@ -234,6 +234,15 @@ export const COMMANDS = [
     inPalette: false,
     inWindow: false,
   },
+  {
+    id: 'ask-about-screenshot',
+    title: 'Ask about a screenshot',
+    runsIn: 'main',
+    globalShortcut: 'Control+Alt+S',
+    // The window gets out of the way while you pick, so ⌘K would only be a slower shortcut.
+    inPalette: false,
+    inWindow: false,
+  },
   { id: 'open-usage', title: 'Usage', runsIn: 'window' },
   { id: 'copy-last-request', title: 'Copy last request', runsIn: 'main' },
   {

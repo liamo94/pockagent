@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { app, clipboard, ClipboardItem, systemPreferences } from 'electron'
+import { app, clipboard, ClipboardItem, desktopCapturer, systemPreferences } from 'electron'
 import type { Platform } from './index'
 import { notYet } from './not-yet'
 
@@ -83,6 +85,23 @@ export const mac: Platform = {
     const text = await jxa(AX_SELECTION).catch(() => '')
     return text.trim() ? text : copySelection()
   },
-  captureScreen: notYet,
+  canCaptureScreen: () => systemPreferences.getMediaAccessStatus('screen') === 'granted',
+  requestScreenPermission: () => {
+    // Asking for the screen is what puts pockagent in the Screen Recording list (and prompts, the first time).
+    void desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).catch(() => {})
+  },
+  captureScreen: async () => {
+    const file = join(app.getPath('temp'), `pockagent-screenshot-${process.pid}-${Date.now()}.png`)
+    try {
+      // macOS's own picker: drag a region, or Space then click a window. -o leaves out the
+      // window's shadow and -x the shutter sound.
+      await run('screencapture', ['-i', '-o', '-x', file])
+      return new Uint8Array(await readFile(file))
+    } catch {
+      return null // Esc leaves no file
+    } finally {
+      await rm(file, { force: true })
+    }
+  },
   frontmostApp: notYet,
 }

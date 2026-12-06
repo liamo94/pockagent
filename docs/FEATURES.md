@@ -129,7 +129,7 @@ language label and a copy button.
 - **PDFs, folders and audio** (Phase 4).
   _Idea: Anthropic and OpenAI read PDFs directly, as both text and page images, so charts and
   scanned pages survive._
-- **Screenshots** (Phase 4).
+- **Screenshots** (shipped). ⌃⌥S, pick part of the screen, and ask about it in a new chat.
 - **Office files** (Phase 4). Word, Excel, Pages and CSV, turned into text locally. These are most
   of what people want to ask about at work.
 - **A page from a link** (Phase 4). Paste a URL and attach the page as text. The fetch tool (Phase 9)

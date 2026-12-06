@@ -32,8 +32,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-4. **Screenshot to ask.** `platform.captureScreen`, a hotkey, and the shot attached to a new chat.
-   Needs Screen Recording permission.
 5. **Paste options:** only the code block, plain text, or pick which reply.
 6. **Quick answer mode.** One-line questions get the answer in a small popup that fades. Acting on
    selected text should use the same view: today its reply opens as a full chat.
@@ -46,7 +44,8 @@ in Phase 4 turns out to be cheap, pull it forward.
 13. **Audio,** transcribed before sending.
 14. **A page from a link,** attached as text.
 15. **Open an attachment** full size or in Quick Look.
-16. **Attach… in ⌘K.**
+16. **Attach… in ⌘K.** A screenshot from there should go in the chat on screen, not a new one as
+    ⌃⌥S does.
 17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
     prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
     Without one, acting on selected text puts the selection after the prompt's text, in `<text>`

@@ -17,10 +17,14 @@ export interface Platform {
   openWith(path: string, appId: string): Promise<void>
   /** The text selected in the frontmost app, or null. Needs the same access as paste. */
   selectedText(): Promise<string | null>
+  /** Whether pockagent may capture the screen (macOS: Screen Recording access). */
+  canCaptureScreen(): boolean
+  /** Asks for that access: the OS prompt the first time, and it lists pockagent in System Settings. */
+  requestScreenPermission(): void
+  /** A screenshot of a region or window you pick, as PNG bytes, or null if you cancel. */
+  captureScreen(): Promise<Uint8Array | null>
 
   // Not built yet: placeholders for roadmap features, so callers can be written against them.
-  /** A screenshot of a region you pick, as PNG bytes (Phase 4: screenshot to ask). */
-  captureScreen(): Promise<Uint8Array | null>
   /** The app you came from, and its page if it's a browser (Phase 10: context from your Mac). */
   frontmostApp(): Promise<FrontmostApp | null>
 }
@@ -42,6 +46,8 @@ const fallback: Platform = {
     throw new Error('Opening a file in a chosen app only works on macOS so far.')
   },
   selectedText: notYet,
+  canCaptureScreen: () => false,
+  requestScreenPermission: () => {},
   captureScreen: notYet,
   frontmostApp: notYet,
 }

@@ -102,6 +102,29 @@ async function start(): Promise<void> {
             message: 'Select some text in another app first, then press the shortcut.',
           })
       },
+      'ask-about-screenshot': async () => {
+        if (!platform.canCaptureScreen()) {
+          platform.requestScreenPermission()
+          chatWindow.show()
+          emit({
+            type: 'toast',
+            kind: 'info',
+            message:
+              'To ask about a screenshot, allow pockagent in System Settings › Privacy & Security › Screen Recording, then try again.',
+          })
+          return
+        }
+        // Out of the way, so you can pick what's under it.
+        const wasVisible = chatWindow.isVisible()
+        chatWindow.hide(true)
+        const data = await platform.captureScreen()
+        if (!data) {
+          if (wasVisible) chatWindow.show()
+          return
+        }
+        chatWindow.show()
+        emit({ type: 'screenshot', image: { kind: 'image', name: 'Screenshot.png', mediaType: 'image/png', data } })
+      },
       'open-data-folder': () => void shell.openPath(dataDir),
       'copy-diagnostics': async () => {
         const text = formatDiagnostics({
