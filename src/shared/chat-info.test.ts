@@ -12,7 +12,8 @@ const message = (role: Message['role'], usage: TokenUsage | null = null, text = 
 
 const info: ChatInfo = {
   breakdown: { instructions: 0, user: 3000, assistant: 6000, tools: 0, attachments: 1000 },
-  size: { tokens: 10_000, limit: 200_000 },
+  size: { tokens: 10_000, counted: false, limit: 200_000 },
+  canCount: true,
 }
 
 /** Each group's rows as `label: value (hint)`. */
@@ -38,12 +39,12 @@ describe('chatInfoGroups', () => {
     ]
     expect(read(chatInfoGroups({ chat, messages, modelName: 'Claude Test', info, now }))).toEqual({
       Chat: ['Model: Claude Test', 'Started: 3h ago', 'Last active: 5m ago', 'Messages: 2 yours · 2 replies'],
-      'Next request, by estimate': [
+      'Next request': [
         'System prompt: None (Your custom instructions)',
         'Your messages: 3K · 30%',
         'Replies: 6K · 60% (Without their thinking, which isn’t sent again)',
         'Attachments: 1K · 10% (Images and text files)',
-        'Total: 10K of 200K · 5% (Sent again with every reply)',
+        'Total: 10K of 200K · 5% (Sent again with every reply. An estimate)',
       ],
       'Spent so far': [
         'Tokens in: 23K',
@@ -61,25 +62,37 @@ describe('chatInfoGroups', () => {
     const messages = [message('summary'), message('user')]
     const compacted = {
       breakdown: { ...info.breakdown, instructions: 500, tools: 200 },
-      size: { tokens: 10_700, limit: null },
+      size: { tokens: 10_700, counted: false, limit: null },
+      canCount: false,
     }
     const groups = read(chatInfoGroups({ chat, messages, modelName: 'Claude Test', info: compacted, now }))
     expect(groups.Chat).toContain('Messages: 1 yours · 0 replies · 1 summary')
-    expect(groups['Next request, by estimate']).toEqual([
+    expect(groups['Next request']).toEqual([
       'System prompt: 500 · 5% (Your custom instructions and the summary)',
       'Your messages: 3K · 28%',
       'Replies: 6K · 56% (Without their thinking, which isn’t sent again)',
       'Tool calls: 200 · 2% (And their results)',
       'Attachments: 1K · 9% (Images and text files)',
-      'Total: 11K (Sent again with every reply. Messages before the summary aren’t. The model’s limit isn’t known)',
+      'Total: 11K (Sent again with every reply. An estimate. Messages before the summary aren’t sent. The model’s limit isn’t known)',
     ])
+  })
+
+  it('says where the total starts from the provider’s count, and how far off it was', () => {
+    const counted = { ...info, size: { tokens: 12_000, counted: true, limit: 200_000 } }
+    const rows = read(chatInfoGroups({ chat, messages: [], modelName: 'Claude', info: counted, exact: 12_500, now }))
+    expect(rows['Next request']!.slice(-2)).toEqual([
+      'Total: 12K of 200K · 6% (Sent again with every reply. From the provider’s count of the last reply, plus an estimate since)',
+      'Counted exactly: 12,500 (The total is 4% low)',
+    ])
+    // The parts are shares of the estimate, which is all they're known by.
+    expect(rows['Next request']![1]).toBe('Your messages: 3K · 30%')
   })
 
   it('waits for the estimate, and says when nothing has been spent', () => {
     const groups = read(
       chatInfoGroups({ chat, messages: [message('user')], modelName: 'Claude Test', info: null, now }),
     )
-    expect(groups['Next request, by estimate']).toEqual([])
+    expect(groups['Next request']).toEqual([])
     expect(groups['Spent so far']).toEqual(['Nothing yet: '])
   })
 

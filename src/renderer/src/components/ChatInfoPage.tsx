@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ScanSearchIcon, ShrinkIcon } from 'lucide-react'
+import { HashIcon, ScanSearchIcon, ShrinkIcon } from 'lucide-react'
 import { chatInfoGroups } from '@shared/chat-info'
 import { commandApplies, findCommand } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
 import type { ChatInfo } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { useCurrentMessages } from '@/lib/store'
 
@@ -26,6 +26,10 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
   const version = `${messages.length}:${last?.id}:${last?.status}`
 
   const chatId = chat?.id
+  // The provider's count of the next request, for the chat as it was when you asked.
+  const key = `${chatId}:${version}`
+  const [exact, setExact] = useState<{ key: string; tokens: number | null } | null>(null)
+  const counting = exact?.key === key && exact.tokens === null
   useEffect(() => {
     if (!chatId) return
     let current = true
@@ -46,7 +50,22 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
     messages,
     modelName: ctx.modelName ?? chat.model.modelId,
     info: info?.chatId === chat.id ? info.info : null,
+    exact: exact?.key === key ? exact.tokens : null,
   })
+  const canCount = info?.chatId === chat.id && info.info?.canCount && exact?.key !== key
+  const count = (): void => {
+    setExact({ key, tokens: null })
+    reportErrors(
+      api.chats.countTokens(chat.id).then(
+        // Null only if the provider stopped being able to count since; then the button comes back.
+        (tokens) => setExact((now) => (now?.key !== key ? now : tokens === null ? null : { key, tokens })),
+        (error: Error) => {
+          setExact(null)
+          throw error
+        },
+      ),
+    )
+  }
   const actions = fuzzySort(
     ACTIONS.filter((a) => commandApplies(findCommand(a.id)!, ctx)),
     query,
@@ -73,8 +92,15 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
           )
         )
       })}
-      {actions.length > 0 && (
+      {(actions.length > 0 || canCount || counting) && (
         <CommandGroup>
+          {(canCount || counting) && fuzzySort(['Count exactly'], query, (t) => t).length > 0 && (
+            // Free: the provider counts the request without running it.
+            <CommandItem value="action:count" disabled={counting} onSelect={count}>
+              <HashIcon />
+              {counting ? 'Counting…' : 'Count exactly'}
+            </CommandItem>
+          )}
           {actions.map((a) => (
             <CommandItem key={a.id} value={`action:${a.id}`} onSelect={() => close(() => runCommand(a.id))}>
               {a.icon}

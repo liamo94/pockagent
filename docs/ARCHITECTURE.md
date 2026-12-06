@@ -32,7 +32,8 @@ core/
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside agents as models. claude-code/ wraps the Claude Code CLI.
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
-                  says roughly how many tokens that is. Summariser sums up a run of messages;
+                  says roughly how many tokens that is, and chatSize starts it from the
+                  provider's count of the last reply. Summariser sums up a run of messages;
                   compaction.ts decides what a summary replaces.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
@@ -45,6 +46,7 @@ core/
                   ProviderRegistry wraps every model it hands out with it.
     prompt-caching.ts  Marks Anthropic's cache breakpoints on a reply's request. Wraps the
                   recorded model, so the inspector shows them.
+    count-tokens.ts  Counts a request exactly with the provider's free counting endpoint.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.

@@ -61,14 +61,21 @@ export interface TokenBreakdown {
 
 /** What Chat info shows that only main can work out: what the next request would send. */
 export interface ChatInfo {
+  /** By estimate throughout. */
   breakdown: TokenBreakdown
-  /** The breakdown added up, and the most the model can be sent, when it's known. */
-  size: { tokens: number; limit: number | null }
+  /**
+   * The chat's size, as the bar above the composer measures it: `counted` when it starts from the
+   * provider's count of the last reply (core/ai/context/chat-size.ts). And the most the model can
+   * be sent, when it's known.
+   */
+  size: { tokens: number; counted: boolean; limit: number | null }
+  /** The provider can count the next request exactly (`chats.countTokens`). */
+  canCount: boolean
 }
 
 /** How full a chat is for its model, by estimate. */
 export interface ContextSize {
-  /** The chat's estimated size, in tokens. */
+  /** The chat's size, in tokens: from the provider's count of the last reply where there is one, else estimated. */
   tokens: number
   /** The most the model can be sent. */
   limit: number

@@ -4,6 +4,22 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-06: counting tokens
+
+- **Both API providers can count a request for free.** Anthropic's `POST /v1/messages/count_tokens`
+  takes `model`, `messages`, `system`, `tools`, `tool_choice`, `thinking` and `output_config`,
+  and refuses `max_tokens` and `stream`. OpenAI's `POST /v1/responses/input_tokens` takes the
+  Responses API's `model`, `input`, `instructions`, `tools` and a few more. Both answer
+  `{ input_tokens }`. Anthropic says its count can differ from the real request by a few tokens.
+- **The AI SDK has no counting call.** `@ai-sdk/anthropic` 4.0.95 and `@ai-sdk/openai` 4.0.107
+  don't expose one, but both take a `fetch` option. `core/ai/count-tokens.ts` gives the provider a
+  fetch that catches the reply's request, then sends its body to the counting endpoint. Each
+  provider definition's `tokenCounter` says where that is and which fields it takes. `openai(id)`
+  sends replies to the Responses API, so that's the endpoint to count with.
+- **Claude Code's counts aren't the chat's size.** Each reply's `contextTokens` includes the
+  harness's own prompt and wrapping, so the chat's size starts from the provider's count only
+  for API providers (`ProviderRegistry.counting`).
+
 ## 2026-12-05: prompt caching
 
 - **Anthropic cache breakpoints.** Replies to Anthropic models mark the end of the system prompt

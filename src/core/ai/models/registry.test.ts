@@ -181,4 +181,16 @@ describe('ProviderRegistry', () => {
       { anthropic: { cacheControl } },
     ])
   })
+
+  it('counts a chat with an API provider’s counting endpoint, and never a harness’s', async () => {
+    const counter = { url: (url: string) => `${url}/count`, fields: ['model'], read: () => 0 }
+    const { registry, keys } = setup(Date.now, [{ ...keyed, tokenCounter: counter }, cli])
+    keys.set('keyed', 'good')
+    expect(registry.counting('keyed')).toEqual({ chatSize: true, exact: true })
+    // Claude Code's counts include its own prompt, so they aren't the chat's size.
+    expect(registry.counting('cli')).toEqual({ chatSize: false, exact: false })
+    expect(
+      await registry.countTokens({ providerId: 'cli', modelId: 'c-1' }, { instructions: undefined, messages: [] }),
+    ).toBeNull()
+  })
 })

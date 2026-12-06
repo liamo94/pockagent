@@ -271,9 +271,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Developer and learning
 
-- **Token counter** (Phase 3). Count the chat and the draft as you type, against the model's limit,
-  using the provider's token-counting endpoint where there is one. Makes the context window
-  something you can see.
+- **How far off the estimate runs** (Phase 3). Our estimate of each request next to the provider's
+  count in the inspector, to see where four characters a token is close and where it isn't.
+  _Idea: a tokenizer splits text into pieces it learned from data, so code and other languages
+  take more tokens per character than English._
 - **Why a request missed the cache** (Phase 3). Anthropic's cache diagnostics say where a request
   stopped matching the one before. In the inspector, it turns a "None" under Prompt cache into a
   reason: the system prompt changed, an earlier message was edited, a different model.

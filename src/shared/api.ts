@@ -38,6 +38,8 @@ export interface PockagentApi {
     viewing(chatId: string | null): void
     /** Where the tokens of the chat's next request would go, for Chat info. Null for a chat that's gone. */
     info(chatId: string): Promise<ChatInfo | null>
+    /** The chat's next request, counted exactly by its provider (free). Null when the provider can't count. */
+    countTokens(chatId: string): Promise<number | null>
   }
   messages: {
     list(chatId: string): Promise<Message[]>
@@ -122,6 +124,7 @@ export const API_METHODS = {
     openInEditor: true,
     viewing: true,
     info: true,
+    countTokens: true,
   },
   messages: {
     list: true,

@@ -35,9 +35,11 @@ export function chatInfoGroups(input: {
   modelName: string
   /** Null until main has worked it out. */
   info: ChatInfo | null
+  /** The provider's exact count of the next request, once you've asked for it. */
+  exact?: number | null
   now?: number
 }): InfoGroup[] {
-  const { chat, messages, info, now = Date.now() } = input
+  const { chat, messages, info, exact = null, now = Date.now() } = input
   const kinds = (role: Message['role']): number => messages.filter((m) => m.role === role).length
   const summaries = kinds('summary')
 
@@ -60,40 +62,41 @@ export function chatInfoGroups(input: {
 
   return [
     { heading: 'Chat', rows: about },
-    { heading: 'Next request, by estimate', rows: info ? nextRequest(info, latestSummary(messages) >= 0) : [] },
+    { heading: 'Next request', rows: info ? nextRequest(info, latestSummary(messages) >= 0, exact) : [] },
     { heading: 'Spent so far', rows: spent(messages) },
   ]
 }
 
-/** What the next reply would send: every request sends the whole chat again, so this is what each one costs. */
-function nextRequest({ breakdown, size }: ChatInfo, compacted: boolean): InfoRow[] {
+/**
+ * What the next reply would send: every request sends the whole chat again, so this is what each
+ * one costs. The parts are estimates; the total is the bar's size, which can start from the
+ * provider's count (core/ai/context/chat-size.ts).
+ */
+function nextRequest({ breakdown, size }: ChatInfo, compacted: boolean, exact: number | null): InfoRow[] {
+  const estimated = Object.values(breakdown).reduce((a, b) => a + b, 0)
+  const part = (tokens: number): string => share(tokens, estimated)
   const rows: InfoRow[] = [
     {
       id: 'instructions',
       label: 'System prompt',
-      value: breakdown.instructions ? share(breakdown.instructions, size.tokens) : 'None',
+      value: breakdown.instructions ? part(breakdown.instructions) : 'None',
       hint: compacted ? 'Your custom instructions and the summary' : 'Your custom instructions',
     },
-    { id: 'user', label: 'Your messages', value: share(breakdown.user, size.tokens) },
+    { id: 'user', label: 'Your messages', value: part(breakdown.user) },
     {
       id: 'assistant',
       label: 'Replies',
-      value: share(breakdown.assistant, size.tokens),
+      value: part(breakdown.assistant),
       hint: 'Without their thinking, which isn’t sent again',
     },
   ]
   if (breakdown.tools)
-    rows.push({
-      id: 'tools',
-      label: 'Tool calls',
-      value: share(breakdown.tools, size.tokens),
-      hint: 'And their results',
-    })
+    rows.push({ id: 'tools', label: 'Tool calls', value: part(breakdown.tools), hint: 'And their results' })
   if (breakdown.attachments)
     rows.push({
       id: 'attachments',
       label: 'Attachments',
-      value: share(breakdown.attachments, size.tokens),
+      value: part(breakdown.attachments),
       hint: 'Images and text files',
     })
   rows.push({
@@ -104,12 +107,22 @@ function nextRequest({ breakdown, size }: ChatInfo, compacted: boolean): InfoRow
       : formatTokens(size.tokens),
     hint: [
       'Sent again with every reply',
-      compacted && 'Messages before the summary aren’t',
+      size.counted ? 'From the provider’s count of the last reply, plus an estimate since' : 'An estimate',
+      compacted && 'Messages before the summary aren’t sent',
       !size.limit && 'The model’s limit isn’t known',
     ]
       .filter(Boolean)
       .join('. '),
   })
+  if (exact !== null) {
+    const off = Math.round(((size.tokens - exact) / exact) * 100)
+    rows.push({
+      id: 'exact',
+      label: 'Counted exactly',
+      value: exact.toLocaleString('en-US'),
+      hint: off === 0 ? 'The total is right' : `The total is ${Math.abs(off)}% ${off > 0 ? 'high' : 'low'}`,
+    })
+  }
   return rows
 }
 

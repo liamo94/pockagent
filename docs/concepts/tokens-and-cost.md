@@ -40,19 +40,24 @@ ways to count:
 
 - **Ask the provider afterwards.** Every reply's `usage` says exactly how many input tokens the
   request took. It's exact, but only for a request that's already been sent.
-- **Ask the provider first.** Anthropic has a free token-counting endpoint, and OpenAI publishes
-  its tokenizer. Exact, but it's a network call, or a large table of tokens to ship in the app,
-  for each provider.
+- **Ask the provider first.** Anthropic and OpenAI each have a free endpoint that counts a request
+  without running it. Close to exact, but it's a network call each time, and Claude Code has none.
 - **Estimate.** About four characters a token for English, plus a fixed amount per image. Free,
   instant and the same for every provider, but rough: code and other languages use more tokens
   per character.
+
+pockagent uses all three. It estimates as you go, starts from the provider's count where it has
+one (below), and asks the provider first when you choose Count exactly in Chat info.
 
 `estimateTokens` (`core/ai/context/estimate-tokens.ts`) estimates. It takes the context
 `buildContext` makes, so it counts exactly what would be sent: the system prompt, each message plus
 a few tokens of wrapping, tool calls and results as the JSON the model sees, and text files as
 their contents. Every image counts as a full-size one (`IMAGE_TOKENS`, about 1,600), because a
 warning that comes a little early is better than one that comes too late. Close enough to say "this
-chat is about 80% full", which is all it's for.
+chat is about 80% full", which is all it's for. The four characters and the image's 1,600 live in
+`shared/token-estimate.ts`, so the composer can use them too: its counter ("13K / 136K", left of
+Send) adds an estimate of what you're typing to the chat's size as you type. Nothing is sent to
+count a draft.
 
 `estimateBreakdown` makes the same estimate split by kind: the system prompt, your messages,
 replies, tool calls and their results, and attachments (images, and text files inlined as
@@ -63,7 +68,7 @@ each reply expensive. Often that's one pasted file or screenshot.
 
 ## How full a chat is
 
-The estimate is compared with the room the model has for what you send (`roomToSend` in
+The chat's size is compared with the room the model has for what you send (`roomToSend` in
 `core/ai/context/context-window.ts`). That's not the whole window, because the reply has to fit in
 it too. When models.dev gives an `input` limit we use that. Otherwise we keep the longest reply's
 worth free: the AI SDK asks Anthropic for that much (`max_tokens`) by default, and Anthropic refuses
@@ -74,6 +79,40 @@ From 80% of that room, a bar above the composer says how full the chat is and of
 new chat. From 90%, the next request compacts the chat first. `ChatService.contextSize` does the
 measuring. Main measures the open chat when you open it and whenever it's saved, and sends the
 UI a `context-size` event.
+
+### Starting from the provider's count
+
+The estimate is furthest off on long chats: every turn adds its error, and code runs well over
+four characters a token. But every reply already has an exact number. The provider counted
+what its last model call was sent, and we save that as `TokenUsage.contextTokens`. (Not
+`inputTokens`, which adds up every call a reply made.) That call was sent everything up to the
+reply and its earlier steps. So `chatSize` (`core/ai/context/chat-size.ts`) starts from that count
+and estimates only what's been added since: the reply's own words and anything after it. The
+bar, the composer's counter and compaction all use it.
+
+It only uses a reply after the latest summary, since a summary changes what's sent. The reply has
+to come from the chat's model too, because each provider's tokenizer counts differently. Edit your
+custom instructions and the new size shows from the next reply's count. Claude Code is left
+out: its count includes its own prompt (about 570 tokens with Haiku) and the way it wraps the
+chat, so it isn't the chat's size. Its chats are estimated throughout.
+
+## Counting exactly
+
+Anthropic's `POST /v1/messages/count_tokens` and OpenAI's `POST /v1/responses/input_tokens` take
+a request and say how many input tokens it would be, without running it. Both are free.
+Anthropic's has a rate limit of its own (thousands of requests a minute), apart from replies.
+Anthropic calls its count an estimate too: the real request can differ by a few tokens.
+
+The AI SDK has no call for counting, and the request it sends is fiddly to rebuild by hand: the
+system prompt, every message, images as base64. So `countTokens` (`core/ai/count-tokens.ts`) lets
+the SDK build a reply's request and stops it before it leaves. It gives the provider a `fetch` that
+keeps the request and throws. Then it sends the request's body to the counting endpoint, keeping
+only the fields that endpoint takes. `max_tokens` and `stream` don't count toward the input, and
+the endpoints refuse them. Each provider definition says where its endpoint is and which fields
+it takes (`tokenCounter`).
+
+⌘K → Chat info… has Count exactly for Anthropic and OpenAI chats. It counts the chat's next request
+and says how far off the total was. `count-tokens.test.ts` shows the body each endpoint gets.
 
 ## Caching
 

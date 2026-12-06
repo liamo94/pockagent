@@ -21,5 +21,11 @@ export const anthropic: ApiKeyProvider = {
     const raw = body.data.map((m) => ({ id: m.id, name: m.display_name, created: Date.parse(m.created_at) }))
     return chatModels('anthropic', raw, (id) => id.startsWith('claude-'))
   },
-  languageModel: (key, modelId) => createAnthropic({ apiKey: key })(modelId),
+  languageModel: (key, modelId, fetch) => createAnthropic({ apiKey: key, fetch })(modelId),
+  // https://platform.claude.com/docs/en/build-with-claude/token-counting
+  tokenCounter: {
+    url: (replyUrl) => `${replyUrl}/count_tokens`,
+    fields: ['model', 'messages', 'system', 'tools', 'tool_choice', 'thinking', 'output_config'],
+    read: (response) => (response as { input_tokens: number }).input_tokens,
+  },
 }
