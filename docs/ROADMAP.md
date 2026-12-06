@@ -121,6 +121,8 @@ and Claude Code login, so they're best run together.
     chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
     breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
     one if it's as good. Concept page: prompt caching.
+18. **A spending limit.** A daily or monthly amount in Settings → Usage, from the usage log, with a
+    toast as you near it (80%) and when you pass it. It warns, it doesn't block.
 
 ## Phase 7: Privacy
 
@@ -188,6 +190,8 @@ pockagent goes from chat to agent.
 2. **Folders or tags.**
 3. **Search filters:** by model, date, and chats with attachments.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
+5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,
+   from the usage log's `chat_id`.
 
 ## Ongoing: accessibility
 
@@ -220,6 +224,11 @@ screen.
   - Check every screen in light and dark, in the small and expanded window.
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
     title), so a change can be checked in one place. The Mock provider feeds it.
+  - A Mock model that bills per token: a price, cache reads and writes in its usage, and a
+    counting endpoint, so costs, the prompt cache, the chat's size from the provider's count and
+    Count exactly can all be checked without a real request.
+  - Save each model's name in the usage log, so the dashboard doesn't show ids like "sonnet" for a
+    provider you've disconnected.
 - **Provider logos:** in the provider picker, Settings, ⌘K, the add-key form and on replies that
   name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
