@@ -75,7 +75,7 @@ in Phase 4 turns out to be cheap, pull it forward.
 ## Phase 6: Model and context controls
 
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
-and Claude Code login, so they're best run together.
+and Claude Code login, so they're best run together. Task 19 is the same kind.
 
 1. **Reasoning controls.** A "Thinking: …" picker, saved per chat, shown only for models that can
    reason. `AgentRun.reasoning` already takes the level. Concept page: reasoning.
@@ -124,6 +124,29 @@ and Claude Code login, so they're best run together.
     one if it's as good. Concept page: prompt caching.
 18. **A spending limit.** A daily or monthly amount in Settings → Usage, from the usage log, with a
     toast as you near it (80%) and when you pass it. It warns, it doesn't block.
+19. **Find where tokens go to waste.** An audit with the usage log and the inspector, not a
+    feature. For each kind of call, check what it sends and what it reads from the cache: the
+    second message in a chat, Claude Code's `<history>` block from one run to the next (it grows at
+    the end, so it should cache, but the CLI decides), titles and summaries, and whether opening
+    the app, switching chats or reopening an old one sends anything at all. Fix what turns up, and
+    put the numbers in the concept page. Concept page: prompt caching.
+20. **Coming back to a long chat.** Opening a chat sends nothing, so it costs nothing. The first
+    message after a pause is the expensive one: the cache has expired, so the whole chat is written
+    to it again at 1.25× the input price. When a big chat (over 20K tokens, say) has a cold cache,
+    show a note above the composer with what the next message will cost, where you left off, and
+    Compact or Move to a new chat (6.7). "Where you left off" is the latest compaction summary
+    when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
+    Chat info says whether the cache is warm. Comes after 16, which decides how long the cache
+    lasts. Concept page: prompt caching.
+21. **Apple Intelligence.** Apple's on-device model, through the Foundation Models framework (macOS
+    26 or later, Apple Silicon, Apple Intelligence turned on). It's free, private and works offline,
+    so it can be the model when you haven't added one, and it suits local-only mode (7.6). The
+    framework is Swift only, so main needs a small native helper that streams text back. Check the
+    context window first: it was 4,096 tokens at launch, small enough that compaction would run
+    every few turns, so it fits quick questions, titles and rewrites better than long chats. Try a
+    cheaper route before the helper: Shortcuts' "Use Model" action reaches the on-device model and
+    Private Cloud Compute, and `shortcuts run` can call it with no Swift, though slowly and without
+    streaming. Concept page: models and providers.
 
 ## Phase 7: Privacy
 
@@ -140,17 +163,36 @@ and Claude Code login, so they're best run together.
 ## Phase 8: Files and folders
 
 1. **Link folder.** One folder per chat, saved on the chat, set from ⌘K and shown in the header.
+   Pick from recent folders with fuzzy search on the path, seeded with the folders Claude Code has
+   worked in (each session file under `~/.claude/projects` records its `cwd`), so linking the repo
+   you're in takes a few keys.
 2. **`@` mentions.** File and folder autocomplete from the chat's folder, or your home folder.
 3. **Link code.** `@path:30` and `@path:30-40` in the composer and in pasted text, plus a "Link code"
    dialog with a preview. The lines are copied with their numbers when you send.
 4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text.
 5. **`!` shell commands.** Run in the chat's folder with a timeout, confirm the first time per folder,
    and attach the output. Redaction (7.1) checks the output.
-6. **Projects.** Chats that share instructions, files and a folder.
+6. **Projects.** Chats that share instructions, files and a folder. Decide first whether a project
+   is a folder, as in Claude Code, where every chat linked to that folder is in it, or a group that
+   may have a folder, as in Claude's Projects. A folder suits coding chats and a group suits the
+   rest. Design it alongside folders and tags (11.2).
+7. **Chats by folder.** Filter the sidebar and "Open chat…" to one folder or project, search
+   folders by path, and show the folder's name on each chat row.
+8. **Continue on…** Hand the chat to another app: Claude Code, Codex, Cursor, T3 Code, Claude.ai
+   or ChatGPT. It sends a summary (6.7) or the whole chat, plus the chat's folder where the app
+   takes one. Each app gets a small adapter: start its CLI in the folder in your terminal (`claude`
+   and `codex` take a first prompt), open its URL scheme where it has one, or copy the handoff and
+   open the app. Check what each app accepts before writing its adapter. Open chat in an editor
+   already writes the chat to a file, so start from that.
 
 ## Phase 9: Tools, MCP and agents
 
 pockagent goes from chat to agent.
+
+Code edits go through harnesses (9.12, 9.13). Rather than give chat models edit tools of our own,
+pockagent shows what a harness changed and can undo it (9.16), and points you to a harness when a
+chat model is asked to change code (9.17). Claude Code and Codex already handle edits, approvals
+and recovery better than we would.
 
 1. **Approvals in the popup:** allow once, always for this chat, or deny. Replaces the approver that
    refuses everything, and Settings lists what's always allowed. Concept page: tools.
@@ -175,6 +217,16 @@ pockagent goes from chat to agent.
     notifications we have.
 15. **Scheduled prompts:** "every weekday at 9, summarise my calendar". Results show up as unread
     chats.
+16. **Show what changed.** When a harness edits files: the files each turn changed, a diff for each
+    edit as it runs, a button to open a file in your editor, and Undo for a turn's changes. Take a
+    snapshot before each run (a git stash, or a copy for a folder outside git) rather than trusting
+    the harness to reverse its own edits. Needs 9.12. Concept page: harnesses.
+17. **Notice when a chat needs a harness.** A chat model asked to change files can only describe
+    the change. When the chat has a folder and the model says it can't act (`no-tools.md` tells it
+    to give steps instead), or replies with whole files or diffs for files in that folder, show a
+    note: this model can't change files, with Continue in Claude Code (tools on) or Continue on…
+    (8.8). Start from the model's own signal rather than guessing from your wording. If that's too
+    unreliable, have `no-tools.md` ask for a marker we can spot. Concept page: harnesses.
 
 ## Phase 10: Context from your Mac
 
@@ -194,6 +246,11 @@ pockagent goes from chat to agent.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
 5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,
    from the usage log's `chat_id`.
+6. **Next and previous chat.** ⌃Tab goes in the order you used chats; add a pair of shortcuts that
+   go down and up the sidebar instead, and keep going while held (`repeats`), like ⌥↑ and ⌥↓ do
+   for messages. ⌥⌘↑ and ⌥⌘↓ look free (⌃↑ and ⌃↓ are Mission Control's), but `editsText` gives
+   arrows with ⌘ or ⌥ to a text box that has text, so either let these through or pick other keys.
+   Check them against macOS and our menu, as the other defaults were. Cheap, so it can go any time.
 
 ## Ongoing: accessibility
 
@@ -210,6 +267,11 @@ native Mac app. Pick tasks from here between phases, or alongside a phase that c
 screen.
 
 - **Fix first:**
+  - **No default shortcut for Delete chat.** ⌘⌫ deletes the chat from an empty composer, and it's
+    easy to hit by accident there: you clear a line, press it once more out of habit, and the chat
+    goes. Undo helps, but only for a few seconds. Remove the default, so Delete stays in ⌘K and the
+    sidebar menu, and Settings can still give it keys. Update the shortcut entries in DECISIONS.md
+    and `shared/shortcuts.test.ts`, which uses ⌘⌫ in its cases.
   - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
     lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
     pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and
@@ -282,5 +344,7 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 ## Later
 
 - Accounts and sync across Macs, through the `ChatStore` interface.
-- Windows and Linux, through `src/main/platform/`.
+- Windows and Linux, through `src/main/platform/`. For an on-device model like Apple Intelligence
+  (6.21), Windows has the Windows AI APIs on Copilot+ PCs. Linux has nothing built in, so local
+  models (6.13) fill that gap.
 - An iPhone companion that shares chats.
