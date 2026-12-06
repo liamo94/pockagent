@@ -4,6 +4,15 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-06: replaying a request
+
+- **First use of the AI SDK's `reasoning` option.** Replay can set it: `'provider-default'`,
+  `'none'`, `'minimal'` up to `'max'`. `@ai-sdk/anthropic` 4.0.95 turns it into adaptive thinking
+  with an `effort` on newer models and a token budget on older ones. On a model that can't turn
+  thinking off, `'none'` becomes `between_tools` thinking or effort `'low'`, with a warning in
+  the stream's first part. `@ai-sdk/openai` turns it into `reasoning.effort`. Replies still leave
+  it to the provider. See [concepts/requests.md](concepts/requests.md#replaying-one).
+
 ## 2026-12-06: counting tokens
 
 - **Both API providers can count a request for free.** Anthropic's `POST /v1/messages/count_tokens`

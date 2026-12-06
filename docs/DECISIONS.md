@@ -114,6 +114,19 @@ something, and paste the answer back where you were.
   changed tools, since each starts the cache over. A breakpoint is ignored when comparing
   messages: it moves every turn, and the cache matches what's said. Sent marks each message that
   ends with one.
+- **Replay sends a reply's request again from the inspector,** with another model, reasoning level
+  or system prompt. The form starts from the request's own model and system prompt, and the
+  model's default reasoning. Main rebuilds the request from the messages before the reply, since
+  the record leaves attachments out. The replay is recorded with its own label, opens as soon as
+  it starts, and is never saved to the chat. "Keep as reply" waits for branches (Phase 6).
+  - Only a reply's or a replay's request can be replayed. A Continue's was sent the reply's first
+    part, which can't be rebuilt.
+  - Replays are left out of the chat's own requests. Inspect on a reply still opens the reply's
+    request, and the next reply's Diff still compares with the reply before it. A replay's Diff
+    compares with the request it replays.
+  - A replay gets cache breakpoints like a reply. On the same model and system prompt it reads
+    what the reply wrote.
+  - It needs Record requests on, since the inspector is the only place it shows.
 - **⌘K → Chat info… is one chat's summary,** a ⌘K page like Keyboard shortcuts, ending with Count
   exactly (Anthropic and OpenAI), Open inspector and Compact chat (when it applies). It has three
   groups:

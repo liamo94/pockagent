@@ -9,7 +9,7 @@ import {
   type ProviderMetadata,
   type ToolResultPart,
 } from 'ai'
-import type { FinishReason, TokenUsage, ToolState } from '@shared/types'
+import type { FinishReason, ReasoningLevel, TokenUsage, ToolState } from '@shared/types'
 import type { Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
@@ -40,9 +40,6 @@ export type AgentEvent =
    * later keeps these, and only has to estimate the call that broke off.
    */
   | { type: 'step-usage'; usage: TokenUsage }
-
-/** How hard the model should think first. 'provider-default' leaves it to the provider. */
-export type ReasoningLevel = 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 export interface AgentRun {
   chatId: string

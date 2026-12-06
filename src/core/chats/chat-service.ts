@@ -1,6 +1,8 @@
+import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
+import { canReplay } from '@shared/requests'
 import type {
   AppEvent,
   AttachmentInput,
@@ -10,6 +12,9 @@ import type {
   ContextSize,
   Message,
   ModelLimits,
+  RecordedRequest,
+  ReplayOptions,
+  RequestLabel,
 } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
@@ -180,6 +185,31 @@ export class ChatService {
       size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
     }
+  }
+
+  /**
+   * Sends a reply's request again with another model, reasoning level or system prompt, for the
+   * inspector, where the request recorder shows it as a Replay. Nothing is saved to the chat. The
+   * record leaves attachments out, so the request is rebuilt from the messages before the reply.
+   * Resolves once the reply has finished; a failed call shows as the replay's error.
+   */
+  async replay(of: Pick<RecordedRequest, 'id' | 'label'>, options: ReplayOptions): Promise<void> {
+    const { chatId, messageId } = of.label
+    if (!canReplay(of.label) || !messageId) throw new Error('Only a reply’s request can be sent again.')
+    const messages = await this.deps.store.listMessages(chatId)
+    const at = messages.findIndex((m) => m.id === messageId)
+    if (at < 0) throw new Error('That reply is no longer in the chat, so its request can’t be rebuilt.')
+    const context = await this.contextOf(messages.slice(0, at))
+    const label: RequestLabel = { kind: 'replay', chatId, messageId, replays: of.id }
+    const result = streamText({
+      model: await this.deps.providers.languageModel(options.model, label),
+      instructions: options.instructions.trim() || undefined,
+      messages: context.messages,
+      reasoning: options.reasoning,
+      maxRetries: 0,
+      onError: () => {}, // the recorder keeps the error with the replay
+    })
+    await result.consumeStream({ onError: () => {} })
   }
 
   /** The chat's next request, counted exactly by its provider. Null when the provider can't count. */

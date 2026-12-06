@@ -33,10 +33,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 See exactly what goes to the model and what it costs. Most of this phase is for learning.
 
-5. **Replay a request** with a different model, reasoning level or system prompt. The record
-   leaves attachments out (named by their size), so a replay rebuilds the request from the chat
-   rather than resending the record. Let the Diff tab compare a replay with the request it
-   replays, not only with the last one in the chat.
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
     save no usage yet: record every model call, titles included, somewhere the dashboard can add
     up by model and day.
@@ -76,6 +72,9 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
     (tokens in). Show our estimate of the same request beside it (`estimateTokens` of what was
     sent), so you can see the four-characters-a-token guess run low on code and right on prose.
     Concept page: tokens and cost.
+18. **Compare a replay's reply with the original.** The Diff tab compares what was sent; put the two
+    replies side by side too, with their thinking, tokens, time and cost. Also a Stop button for a
+    replay that's running, which has none yet: it runs until it finishes. Concept page: requests.
 
 ## Phase 4: Faster quick loop
 

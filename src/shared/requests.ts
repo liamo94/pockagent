@@ -10,6 +10,7 @@ export const REQUEST_KINDS: Record<RequestLabel['kind'], string> = {
   continue: 'Continue',
   title: 'Title',
   summary: 'Summary',
+  replay: 'Replay',
 }
 
 /** A part of a message that was sent: text as text, anything else (an image, a tool call) as data. */
@@ -109,22 +110,46 @@ export function requestTimings(request: RecordedRequest): Timings {
  * newest. Null when that reply wasn't recorded, or nothing has been yet.
  */
 export function openingRequest(requests: RequestSummary[], messageId?: string): string | null {
-  const found = messageId ? requests.findLast((r) => r.label.messageId === messageId) : requests.at(-1)
+  // A replay names the reply too, but the reply's own request is the one it asked for.
+  const found = messageId
+    ? requests.findLast((r) => r.label.messageId === messageId && r.label.kind !== 'replay')
+    : requests.at(-1)
   return found?.id ?? null
 }
 
 /**
- * The request a prompt diff compares `id` with: the one before it that sent the same chat. Null
- * when there's none, or it's no longer kept.
+ * The request a prompt diff compares `id` with: for a replay, the request it replays; otherwise the
+ * one before it that sent the same chat. Replays are left out of that, since they aren't part of
+ * the chat. Null when there's none, or it's no longer kept.
  */
 export function previousRequest(requests: RequestSummary[], id: string): RequestSummary | null {
   const at = requests.findIndex((r) => r.id === id)
   const current = requests[at]
   if (!current || !sendsWholeChat(current.label)) return null
+  if (current.label.kind === 'replay') return requests.find((r) => r.id === current.label.replays) ?? null
   return (
-    requests.slice(0, at).findLast((r) => r.label.chatId === current.label.chatId && sendsWholeChat(r.label)) ?? null
+    requests
+      .slice(0, at)
+      .findLast(
+        (r) => r.label.chatId === current.label.chatId && sendsWholeChat(r.label) && r.label.kind !== 'replay',
+      ) ?? null
   )
 }
 
-/** Whether a request sent the whole chat: replies do, while a title or summary sends a prompt of its own. */
-export const sendsWholeChat = (label: RequestLabel): boolean => label.kind === 'reply' || label.kind === 'continue'
+/** Whether a request sent the whole chat: replies and replays do, while a title or summary sends a prompt of its own. */
+export const sendsWholeChat = (label: RequestLabel): boolean =>
+  label.kind === 'reply' || label.kind === 'continue' || label.kind === 'replay'
+
+/**
+ * Whether the inspector can send a request again. A reply's can be rebuilt from the messages before
+ * it. A continued reply's can't: it was sent the reply's first part, which has since grown.
+ */
+export const canReplay = (label: RequestLabel): boolean => label.kind === 'reply' || label.kind === 'replay'
+
+/** The system prompt a recorded request sent, as text: what Replay starts from. */
+export function recordedInstructions(call: unknown): string {
+  return describeCall(call)
+    .messages.filter((m) => m.role === 'system')
+    .flatMap((m) => m.parts.map((p) => ('text' in p ? p.text : '')))
+    .join('\n\n')
+}

@@ -271,6 +271,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Developer and learning
 
+- **Compare a replay's reply** (Phase 3). The original reply and its replay side by side, with
+  their thinking, tokens, time and cost, so a different model or reasoning level is easy to judge.
+  And Stop for a replay that's running.
 - **How far off the estimate runs** (Phase 3). Our estimate of each request next to the provider's
   count in the inspector, to see where four characters a token is close and where it isn't.
   _Idea: a tokenizer splits text into pieces it learned from data, so code and other languages
@@ -282,8 +285,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   read at full price._
 - **Automatic caching, to compare** (Phase 3). Let Anthropic place the cache breakpoint and move it
   as the chat grows, and compare it with the two pockagent places.
-- **Replay a request** (Phase 3). From the inspector, send the same request again with a different
-  model, reasoning level or system prompt, and compare. The Diff tab can show what the replay changed.
 - **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,
   settings (without keys) and recent errors, for bug reports. The button copies versions,
   providers and settings today; the log and recent errors are still to do.
