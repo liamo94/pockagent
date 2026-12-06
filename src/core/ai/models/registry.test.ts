@@ -1,6 +1,6 @@
 import { generateText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import type { ModelRef } from '@shared/types'
+import type { ModelRef, UsageEntry } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
 import { AppState } from '../../settings/app-state'
 import { SettingsStore } from '../../settings/settings-store'
@@ -46,6 +46,7 @@ const cli: CliProvider<{ account: string }> = {
 }
 
 function setup(now: () => number = Date.now, definitions: ProviderDefinition[] = [keyed, cli]) {
+  const logged: UsageEntry[] = []
   const keys = new Map<string, string>()
   const secrets: SecretStore = {
     get: async (id) => keys.get(id) ?? null,
@@ -70,9 +71,10 @@ function setup(now: () => number = Date.now, definitions: ProviderDefinition[] =
     catalogue,
     new RequestRecorder(false),
     () => {},
+    (entry) => logged.push(entry),
     now,
   )
-  return { registry, keys }
+  return { registry, keys, logged }
 }
 
 describe('ProviderRegistry', () => {
@@ -192,5 +194,35 @@ describe('ProviderRegistry', () => {
     expect(
       await registry.countTokens({ providerId: 'cli', modelId: 'c-1' }, { instructions: undefined, messages: [] }),
     ).toBeNull()
+  })
+
+  it('logs the usage of every call it hands out a model for, titles included', async () => {
+    const titler = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'text', text: 'A title' }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: {
+          inputTokens: { total: 20, noCache: 20, cacheRead: 0, cacheWrite: 0 },
+          outputTokens: { total: 3, text: 3, reasoning: 0 },
+        },
+        warnings: [],
+      }),
+    })
+    const { registry, keys, logged } = setup(Date.now, [{ ...keyed, languageModel: () => titler }])
+    keys.set('keyed', 'good')
+    const ref = { providerId: 'keyed', modelId: 'k-1' }
+    await generateText({
+      model: await registry.languageModel(ref, { kind: 'title', chatId: 'chat' }),
+      prompt: 'Name it',
+    })
+    expect(logged).toEqual([
+      expect.objectContaining({
+        chatId: 'chat',
+        kind: 'title',
+        model: ref,
+        // With the catalogue's price, so the dashboard can say what it cost.
+        usage: expect.objectContaining({ inputTokens: 20, outputTokens: 3, price: { input: 1, output: 5 } }),
+      }),
+    ])
   })
 })

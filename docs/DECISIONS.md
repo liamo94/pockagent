@@ -165,9 +165,20 @@ something, and paste the answer back where you were.
   planned: a sent request already has the provider's count there, as tokens in. It counts by
   having the AI SDK build a reply's request and sending its body to the counting endpoint
   (`core/ai/count-tokens.ts`), so it covers exactly what a reply sends.
-- **Titles save no usage yet,** so the chat's total leaves them out. There's nowhere to keep a
-  call that isn't a message; the usage dashboard (roadmap 3.10) will log every call, titles
-  included.
+- **Every model call's usage is logged for good,** titles, summaries, replays and each step of a
+  reply included, in a `usage_log` table in the chat database (`core/ai/usage-meter.ts`, middleware
+  on every model). Only numbers: the chat, what the call was for, the model, its tokens and the
+  price at the time. Entries outlive their chat, since what was spent stays spent. A call stopped
+  after words arrived logs an estimate, as a reply does. The first run fills the log from the
+  usage replies and summaries already saved, so history shows straight away.
+  - **⌘K → Usage** opens the dashboard, which takes the expanded window like the inspector. It
+    shows this month, the last 30 days or the last 12 months: what was spent (and what plan calls
+    would have cost at API prices), tokens in and out, calls, a bar for each day (each month over
+    12 months) and tables by model and by what each call was for. Bars show money when anything
+    was priced, and tokens when everything was on a plan.
+  - Settings shows this month's spend under Usage, with a button to the dashboard.
+  - The chat's total in the header still adds up only the replies and summaries in the chat, so
+    it can be less than the dashboard: titles and replies you regenerated away aren't in it.
 - **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
   shows the chat's total next to its title. A reply on your plan shows its tokens instead
   ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and

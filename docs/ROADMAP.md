@@ -18,7 +18,7 @@ to each other. "Concept page" means the change adds or updates a page in
 
 1. **Phases 1 to 3 fix what breaks and make the app easier to see into.** Phase 1, done, made long
    chats keep working and errors say what to do. Phase 2, done, put every command in ⌘K and on the
-   keyboard. ⌘K and the inspector come early because every later phase adds commands, and every
+   keyboard. Phase 3, done, shows what goes to the model and what it costs. ⌘K and the inspector come early because every later phase adds commands, and every
    AI feature is easier to build and learn from when you can see the exact request.
 2. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
    the model and its context.
@@ -28,14 +28,6 @@ to each other. "Concept page" means the change adds or updates a page in
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in Phase 4 turns out to be cheap, pull it forward.
-
-## Phase 3: Tokens, cost and the inspector
-
-See exactly what goes to the model and what it costs. Most of this phase is for learning.
-
-10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
-    save no usage yet: record every model call, titles included, somewhere the dashboard can add
-    up by model and day.
 
 ## Phase 4: Faster quick loop
 

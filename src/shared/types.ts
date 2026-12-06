@@ -282,6 +282,20 @@ export interface RecordedRequest {
   error?: string
 }
 
+/**
+ * One model call's usage, kept for good in the usage log (core/ai/usage-meter.ts), whatever it was
+ * for: replies, titles, summaries, replays. What the usage dashboard adds up.
+ */
+export interface UsageEntry {
+  at: number
+  /** The chat it was for. The chat may be gone since: spending stays spent. */
+  chatId: string
+  kind: RequestLabel['kind']
+  model: ModelRef
+  /** With the price at the time, so its cost doesn't change. */
+  usage: TokenUsage
+}
+
 /** A recorded request without what was sent and what came back: enough for the inspector's list. */
 export type RequestSummary = Omit<RecordedRequest, 'call' | 'body' | 'events'>
 
@@ -367,3 +381,5 @@ export type AppEvent =
   | { type: 'toast'; message: string; kind: 'info' | 'error' }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */
   | { type: 'requests-changed' }
+  /** A model call's usage was logged (core/ai/usage-meter.ts); the usage dashboard reloads. */
+  | { type: 'usage-changed' }

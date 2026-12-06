@@ -10,6 +10,7 @@ import type {
   RecordedRequest,
   ReplayOptions,
   RequestSummary,
+  UsageEntry,
   SearchResult,
   Settings,
 } from './types'
@@ -108,6 +109,10 @@ export interface PockagentApi {
     /** Stops a running replay, named by its label's `run`. */
     stopReplay(run: string): Promise<void>
   }
+  usage: {
+    /** Every model call's usage logged from `since` on, oldest first (core/ai/usage-meter.ts). */
+    list(since: number): Promise<UsageEntry[]>
+  }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
 
@@ -150,6 +155,7 @@ export const API_METHODS = {
   window: { ready: true, pasteBack: true },
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },
+  usage: { list: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

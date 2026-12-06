@@ -9,6 +9,7 @@ import { Composer } from './components/Composer'
 import { FindBar } from './components/FindBar'
 import { Header } from './components/Header'
 import { InspectorView } from './components/InspectorView'
+import { UsageView } from './components/UsageView'
 import { Mascot } from './components/Mascot'
 import { MessageList } from './components/MessageList'
 import { SettingsView } from './components/SettingsView'
@@ -83,6 +84,8 @@ export function App() {
             <SettingsView />
           ) : view === 'inspector' ? (
             <InspectorView />
+          ) : view === 'usage' ? (
+            <UsageView />
           ) : hasKey ? (
             <ChatView />
           ) : (

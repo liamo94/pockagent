@@ -7,6 +7,7 @@ import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
 import { providersApi } from './providers'
 import { settingsApi } from './settings'
+import { usageApi } from './usage'
 import { windowApi } from './window'
 
 /**
@@ -22,4 +23,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   window: windowApi(ctx),
   commands: commandsApi(ctx),
   inspector: inspectorApi(ctx),
+  usage: usageApi(ctx),
 })

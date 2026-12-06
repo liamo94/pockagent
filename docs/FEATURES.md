@@ -21,8 +21,6 @@ _Idea_ line says what it is.
   use the 1-hour cache, whichever costs less.
   _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
   (`max_tokens: 0`) costs only that read._
-- **A usage dashboard** (Phase 3). Each reply and chat shows its cost; spend by day and model
-  doesn't exist yet.
 - **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives
   compaction, and can be updated in place. Today an attachment is part of one old message.
 - **Memory across chats** (Phase 6). Facts you ask it to keep ("I use pnpm", "British spelling") are
@@ -151,7 +149,8 @@ pages, and Backspace goes back.
   The `@` menu should offer chats too.
 - **Link folder** (Phase 8). Point the chat at a folder, so `@` paths, Link code and `!` commands
   start there, and agents work there later.
-- **Usage** (Phase 3). Spend and tokens by day and model.
+- **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
+  call.
 - **Settings** (shipped).
 - **Delete chat and Rename chat** (shipped). The small window has no sidebar, so this is how it
   deletes a chat. Rename is a page that starts from the current name.

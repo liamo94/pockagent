@@ -4,12 +4,11 @@ import type {
   LanguageModelV4CallOptions,
   LanguageModelV4Middleware,
   LanguageModelV4StreamPart,
-  LanguageModelV4Usage,
 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
-import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, RequestSummary, TokenUsage } from '@shared/types'
+import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, RequestSummary } from '@shared/types'
 import { estimateRequest } from './context/estimate-tokens'
-import { NO_USAGE, sumUsage, withPrice } from './usage'
+import { fromProviderUsage, withPrice } from './usage'
 
 /**
  * Recording requests: every model call keeps exactly what was sent and what came back, so you can
@@ -159,18 +158,6 @@ export class RequestRecorder {
     if (error) request.error ??= error
     this.onChange()
   }
-}
-
-/** A provider's usage, in our shape. The AI SDK converts it the same way for streamText. */
-function fromProviderUsage(usage: LanguageModelV4Usage): TokenUsage {
-  return sumUsage(NO_USAGE, {
-    inputTokens: usage.inputTokens.total ?? 0,
-    outputTokens: usage.outputTokens.total ?? 0,
-    reasoningTokens: usage.outputTokens.reasoning,
-    cachedInputTokens: usage.inputTokens.cacheRead,
-    cacheWriteTokens: usage.inputTokens.cacheWrite,
-    contextTokens: usage.inputTokens.total,
-  })
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))

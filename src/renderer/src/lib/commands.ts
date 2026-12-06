@@ -53,6 +53,11 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'toggle-sidebar': () => useStore.getState().toggleSidebar(),
   'open-settings': () => useStore.getState().openSettings(),
   'open-inspector': () => inspect(),
+  'open-usage': () => {
+    // The dashboard needs the room, like the inspector.
+    if (!useStore.getState().expanded) runCommand('toggle-expanded')
+    useStore.getState().openUsage()
+  },
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'chat-info': () => useStore.getState().openPalette('info'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),

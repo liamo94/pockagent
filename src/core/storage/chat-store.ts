@@ -11,6 +11,7 @@ import type {
   SearchResult,
   TitleSource,
   TokenUsage,
+  UsageEntry,
 } from '@shared/types'
 
 export interface NewMessage {
@@ -79,5 +80,9 @@ export interface ChatStore {
   recoverInterrupted(): Promise<void>
   /** Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included. */
   purgeDeleted(): Promise<void>
+  /** Keeps one model call's usage for good (core/ai/usage-meter.ts). */
+  logUsage(entry: UsageEntry): Promise<void>
+  /** Logged usage from `since` on, oldest first. */
+  listUsage(since: number): Promise<UsageEntry[]>
   close(): void
 }

@@ -1,3 +1,4 @@
+import type { LanguageModelV4Usage, SharedV4ProviderMetadata } from '@ai-sdk/provider'
 import type { LanguageModelUsage, ProviderMetadata } from 'ai'
 import type { ModelPrice, TokenUsage } from '@shared/types'
 import type { ModelContext } from './context/build-context'
@@ -27,6 +28,20 @@ export function fromSdkUsage(usage: LanguageModelUsage, metadata?: ProviderMetad
     cachedInputTokens: usage.inputTokenDetails?.cacheReadTokens,
     cacheWriteTokens: usage.inputTokenDetails?.cacheWriteTokens,
     contextTokens: usage.inputTokens,
+    ...(typeof apiCost === 'number' ? { apiCost } : {}),
+  })
+}
+
+/** A provider's usage, in our shape: what middleware sees. The AI SDK converts it the same way. */
+export function fromProviderUsage(usage: LanguageModelV4Usage, metadata?: SharedV4ProviderMetadata): TokenUsage {
+  const apiCost = metadata?.[PLAN_METADATA]?.apiCost
+  return sumUsage(NO_USAGE, {
+    inputTokens: usage.inputTokens.total ?? 0,
+    outputTokens: usage.outputTokens.total ?? 0,
+    reasoningTokens: usage.outputTokens.reasoning,
+    cachedInputTokens: usage.inputTokens.cacheRead,
+    cacheWriteTokens: usage.inputTokens.cacheWrite,
+    contextTokens: usage.inputTokens.total,
     ...(typeof apiCost === 'number' ? { apiCost } : {}),
   })
 }

@@ -91,6 +91,10 @@ each part of the reply on its way out. `RequestRecorder.wrap` (`core/ai/recorder
 model `ProviderRegistry.languageModel` hands out, with the AI SDK's `wrapLanguageModel`. The code
 making the call doesn't know it's there. While recording is off, the model isn't wrapped at all.
 
+The usage meter is middleware too, inside the recorder: it logs every call's tokens and cost for
+the usage dashboard, always, whether recording is on or not (see
+[tokens and cost](tokens-and-cost.md#the-usage-log)).
+
 [Prompt caching](prompt-caching.md) is middleware too. It adds Anthropic's cache breakpoints, and
 wraps the recorded model rather than sitting inside it, so the recorder sees the breakpoints in
 Sent and Wire. Middleware between the recorder and the provider would hide what it changed.

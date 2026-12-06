@@ -158,8 +158,8 @@ your plan covers the cost.
 - **A continued reply is priced once.** Its usage is one total, so a Continue saves today's price
   for all of it. A Continue that adds nothing keeps the price it had.
 - **A chat's total is what's on screen.** It adds up the replies and summaries in the chat, so a
-  reply you regenerated or edited away leaves it, though you paid for it. The usage dashboard
-  (roadmap 3.10) will keep every call.
+  reply you regenerated or edited away leaves it, though you paid for it. The usage log keeps
+  every call (below).
 - **A reply that breaks off is estimated.** Providers count a reply's tokens when it finishes, in
   its last stream event. A reply you stopped, or whose connection dropped, never gets there, but
   the provider still charged for what it read and wrote. So `estimateUsage` guesses from what was
@@ -167,3 +167,18 @@ your plan covers the cost.
   thought in a way the provider hides. Only the model call that broke off is estimated: earlier
   steps of the same run keep the provider's counts. A reply that fails before any words gets no
   usage: a refused request isn't charged.
+
+## The usage log
+
+A chat's messages only remember the usage of the replies and summaries still in it, and the
+small model that names each chat leaves nothing at all. To add up what you've spent, every model
+call has to be counted where it happens. The **usage meter** (`core/ai/usage-meter.ts`) is
+middleware, like the request recorder, on every model `ProviderRegistry` hands out. When a call
+finishes, it logs the provider's count, with the model's price at the time and what the call was
+for, to a `usage_log` table in the chat database. Unlike the recorder it's always on, and keeps
+only numbers, never what was said. A call stopped after words arrived logs an estimate, the way a
+reply's usage does.
+
+⌘K → Usage adds the log up (`shared/usage-report.ts`): by day, by model and by what each call was
+for. It's where the "every reply resends the chat" idea shows as money: replies dwarf titles,
+and a long chat's later replies cost more than its first ones.

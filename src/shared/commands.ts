@@ -223,6 +223,7 @@ export const COMMANDS = [
   { id: 'open-data-folder', title: 'Open data folder', runsIn: 'main' },
   { id: 'copy-diagnostics', title: 'Copy diagnostics', runsIn: 'main' },
   { id: 'open-inspector', title: 'Open inspector', runsIn: 'window' },
+  { id: 'open-usage', title: 'Usage', runsIn: 'window' },
   { id: 'copy-last-request', title: 'Copy last request', runsIn: 'main' },
   {
     id: 'paste-last-reply',
