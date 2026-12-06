@@ -552,6 +552,7 @@ describe('ChatService', () => {
       chatId: chat.id,
       messageId: firstReply.id,
       replays: 'req-1',
+      run: expect.any(String),
     })
     // The chat as it was before the first reply, with the new system prompt and reasoning level.
     const call = chatModel.doStreamCalls.at(-1)!
@@ -582,6 +583,26 @@ describe('ChatService', () => {
         },
       ),
     ).rejects.toThrow('no longer in the chat')
+  })
+
+  it('stops a replay that’s running', async () => {
+    let replying = false
+    const chatModel = new MockLanguageModelV4({
+      doStream: (options) => (replying ? streamOf(['…'], { hang: true }) : streamOf(['ok']))(options),
+    })
+    const { store, service, languageModel } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [, reply] = await store.listMessages(chat.id)
+
+    replying = true
+    const label = { kind: 'reply', chatId: chat.id, messageId: reply!.id } as const
+    const replay = service.replay({ id: 'r', label }, { model, reasoning: 'provider-default', instructions: '' })
+    await vi.waitFor(() => expect(chatModel.doStreamCalls).toHaveLength(2))
+    const { run } = (languageModel.mock.lastCall as unknown[])[1] as { run: string }
+    service.stopReplay(run)
+    await expect(replay).resolves.toBeUndefined()
   })
 
   it('tells the UI once when a send writes several times', async () => {

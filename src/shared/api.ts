@@ -105,6 +105,8 @@ export interface PockagentApi {
      * else. Resolves once the replay has finished.
      */
     replay(id: string, options: ReplayOptions): Promise<void>
+    /** Stops a running replay, named by its label's `run`. */
+    stopReplay(run: string): Promise<void>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
 }
@@ -147,7 +149,7 @@ export const API_METHODS = {
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true },
   commands: { run: true, recent: true, addRecent: true },
-  inspector: { list: true, get: true, replay: true },
+  inspector: { list: true, get: true, replay: true, stopReplay: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

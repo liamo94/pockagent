@@ -121,6 +121,9 @@ something, and paste the answer back where you were.
   model's default reasoning. Main rebuilds the request from the messages before the reply, since
   the record leaves attachments out. The replay is recorded with its own label, opens as soon as
   it starts, and is never saved to the chat. "Keep as reply" waits for branches (Phase 6).
+  - A replay opens on Compare: its reply beside the original's, with thinking, timings, tokens
+    and cost. Only replays have that tab. Stop ends one that's still running, like Stop on a
+    reply.
   - Only a reply's or a replay's request can be replayed. A Continue's was sent the reply's first
     part, which can't be rebuilt.
   - Replays are left out of the chat's own requests. Inspect on a reply still opens the reply's

@@ -268,9 +268,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Developer and learning
 
-- **Compare a replay's reply** (Phase 3). The original reply and its replay side by side, with
-  their thinking, tokens, time and cost, so a different model or reasoning level is easy to judge.
-  And Stop for a replay that's running.
 - **Why a request missed the cache** (Phase 6). Anthropic's cache diagnostics say where a request
   stopped matching the one before. In the inspector, it turns a "None" under Prompt cache into a
   reason: the system prompt changed, an earlier message was edited, a different model.

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { messageText, textParts } from '@shared/message-parts'
@@ -66,6 +67,8 @@ export class ChatService {
   private viewing: string | null = null
   /** Chats written to since the UI was last told. */
   private changed = new Set<string>()
+  /** Replays still running, by their label's `run`, so they can be stopped. */
+  private replays = new Map<string, AbortController>()
   /** Counts measurements, so one that finishes late can't replace a newer one. */
   private measurements = 0
 
@@ -222,16 +225,29 @@ export class ChatService {
     const at = messages.findIndex((m) => m.id === messageId)
     if (at < 0) throw new Error('That reply is no longer in the chat, so its request can’t be rebuilt.')
     const context = await this.contextOf(messages.slice(0, at))
-    const label: RequestLabel = { kind: 'replay', chatId, messageId, replays: of.id }
-    const result = streamText({
-      model: await this.deps.providers.languageModel(options.model, label),
-      instructions: options.instructions.trim() || undefined,
-      messages: context.messages,
-      reasoning: options.reasoning,
-      maxRetries: 0,
-      onError: () => {}, // the recorder keeps the error with the replay
-    })
-    await result.consumeStream({ onError: () => {} })
+    const run = randomUUID()
+    const label: RequestLabel = { kind: 'replay', chatId, messageId, replays: of.id, run }
+    const controller = new AbortController()
+    this.replays.set(run, controller)
+    try {
+      const result = streamText({
+        model: await this.deps.providers.languageModel(options.model, label),
+        instructions: options.instructions.trim() || undefined,
+        messages: context.messages,
+        reasoning: options.reasoning,
+        abortSignal: controller.signal,
+        maxRetries: 0,
+        onError: () => {}, // the recorder keeps the error with the replay
+      })
+      await result.consumeStream({ onError: () => {} })
+    } finally {
+      this.replays.delete(run)
+    }
+  }
+
+  /** Stops a replay that's still running. The recorder marks it as stopped. */
+  stopReplay(run: string): void {
+    this.replays.get(run)?.abort()
   }
 
   /** The chat's next request, counted exactly by its provider. Null when the provider can't count. */
