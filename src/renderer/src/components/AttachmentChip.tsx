@@ -1,19 +1,31 @@
 import { FileTextIcon, XIcon } from 'lucide-react'
+import { MAX_PDF_PAGES } from '@shared/pdf'
+import type { PdfInfo } from '@shared/types'
 import { cn } from '@/lib/utils'
+
+/** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
+export interface PdfSending extends PdfInfo {
+  asFile: boolean
+  /** Switches between the file and its text, when the model reads PDFs and it's short enough. */
+  onToggle?: () => void
+}
 
 /**
  * A file waiting to be sent: an image's thumbnail or a file's name, with × to remove it. The ×
- * shows on hover and when it has the keyboard, and stays in the tab order, so Tab reaches it.
+ * shows on hover and when it has the keyboard, and stays in the tab order, so Tab reaches it. A
+ * PDF also says how many pages it has and how it'll be sent.
  */
 export function AttachmentChip({
   name,
   imageUrl,
+  pdf,
   onRemove,
   size = 'md',
 }: {
   name: string
   /** Shown as a thumbnail when it's an image. */
   imageUrl?: string
+  pdf?: PdfSending
   onRemove: () => void
   size?: 'sm' | 'md'
 }) {
@@ -26,11 +38,15 @@ export function AttachmentChip({
         <div
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
-            'flex max-w-40 items-center gap-1.5 rounded-lg border bg-muted px-2 text-xs',
+            pdf ? 'max-w-60' : 'max-w-40',
+            'flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-xs',
           )}
         >
           <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">{name}</span>
+          <div className="min-w-0">
+            <div className="truncate">{name}</div>
+            {pdf && <PdfLine pdf={pdf} />}
+          </div>
         </div>
       )}
       <button
@@ -42,5 +58,45 @@ export function AttachmentChip({
         <XIcon className="size-3" />
       </button>
     </div>
+  )
+}
+
+/** "12 pages · PDF · Send as text", or a warning when a scan would go as text it doesn't have. */
+function PdfLine({ pdf }: { pdf: PdfSending }) {
+  const pages = `${pdf.pages} ${pdf.pages === 1 ? 'page' : 'pages'}`
+  const why = pdf.asFile
+    ? 'The model reads the PDF itself: each page’s text and an image of it, so charts and scans count. About 2,500 tokens a page, sent again with every message.'
+    : pdf.onToggle
+      ? 'Its text only: far fewer tokens, but charts and scans are lost.'
+      : pdf.pages > MAX_PDF_PAGES
+        ? `Over ${MAX_PDF_PAGES} pages, a PDF goes as its text.`
+        : 'This model can’t read PDFs, so it gets the text.'
+  if (!pdf.asFile && pdf.chars === 0) {
+    return (
+      <div
+        className="truncate text-amber-600 dark:text-amber-400"
+        title={`${why} This one has no text: it may be a scan.`}
+      >
+        {pages} · no text, maybe a scan
+        {pdf.onToggle && <Toggle onClick={pdf.onToggle}>Send as PDF</Toggle>}
+      </div>
+    )
+  }
+  return (
+    <div className="truncate text-muted-foreground" title={why}>
+      {pages} · {pdf.asFile ? 'PDF' : 'text'}
+      {pdf.onToggle && <Toggle onClick={pdf.onToggle}>{pdf.asFile ? 'Send as text' : 'Send as PDF'}</Toggle>}
+    </div>
+  )
+}
+
+function Toggle({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <>
+      {' · '}
+      <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={onClick}>
+        {children}
+      </button>
+    </>
   )
 }

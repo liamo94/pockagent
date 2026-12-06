@@ -375,16 +375,18 @@ export class ChatRunner {
   }
 
   /**
-   * What `messages` would send to the model, with the chat's system prompt as it is now: its own,
-   * or your custom instructions.
+   * What `messages` would send to the model, with the chat's system prompt as it is now (its own,
+   * or your custom instructions), and its PDFs as files if its model reads them.
    */
-  contextOf(chat: Pick<Chat, 'systemPrompt'>, messages: Message[]): Promise<ModelContext> {
-    const { store, settings } = this.deps
+  async contextOf(chat: Pick<Chat, 'systemPrompt' | 'model'>, messages: Message[]): Promise<ModelContext> {
+    const { store, settings, providers } = this.deps
+    const model = (await providers.models()).find((m) => sameModel(m, chat.model))
     return buildContext({
       messages,
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools,
+      readsPdf: !!model?.capabilities?.pdf,
     })
   }
 

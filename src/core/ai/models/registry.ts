@@ -51,7 +51,7 @@ export class ProviderRegistry {
             keyPlaceholder: d.keyPlaceholder,
             connected: !!hint,
             status: hint && `Key ending ${hint}`,
-            models: hint ? this.state.models(d.id).map((m) => ({ ...m, ...this.catalogue.get(m) })) : [],
+            models: hint ? this.state.models(d.id).map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) })) : [],
           }
         }
         const connection = this.state.connection(d.id)
@@ -61,7 +61,7 @@ export class ProviderRegistry {
           about: d.about,
           connected: !!connection,
           status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
-          models: connection ? this.state.models(d.id).map((m) => this.withLimits(m)) : [],
+          models: connection ? this.state.models(d.id).map((m) => withPdf(d, this.fromCatalogue(m))) : [],
         }
       }),
     )
@@ -193,12 +193,13 @@ export class ProviderRegistry {
   }
 
   /**
-   * A CLI model with its context limits from the catalogue, looked up by the model an alias stands
-   * for. Only the limits: its description comes from the CLI, and a plan has no per-token price.
+   * A CLI model with its context limits and capabilities from the catalogue, looked up by the
+   * model an alias stands for. Not the rest: its description comes from the CLI, and a plan has
+   * no per-token price.
    */
-  private withLimits(model: ModelInfo): ModelInfo {
-    const { limits } = this.catalogue.get({ ...model, modelId: model.resolvesTo ?? model.modelId })
-    return limits ? { ...model, limits } : model
+  private fromCatalogue(model: ModelInfo): ModelInfo {
+    const { limits, capabilities } = this.catalogue.get({ ...model, modelId: model.resolvesTo ?? model.modelId })
+    return { ...model, ...(limits ? { limits } : {}), ...(capabilities ? { capabilities } : {}) }
   }
 
   private find(providerId: ProviderId): ProviderDefinition {
@@ -234,4 +235,13 @@ export class ProviderRegistry {
       this.problems.set(provider.id, describeError(error))
     }
   }
+}
+
+/**
+ * Whether the model gets PDFs whole: models.dev says it reads them, or its provider takes PDFs and
+ * it reads images. models.dev leaves PDF input off some models that take it, like GPT-5.
+ */
+function withPdf(provider: ProviderDefinition, model: ModelInfo): ModelInfo {
+  const pdf = !!model.capabilities?.pdf || (!!provider.readsPdf && !!model.capabilities?.vision)
+  return { ...model, capabilities: { ...model.capabilities, pdf } }
 }

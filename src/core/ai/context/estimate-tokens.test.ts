@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PDF_PAGE_TOKENS } from '@shared/token-estimate'
 import { estimateBreakdown, estimateRequest, estimateTokens, IMAGE_TOKENS } from './estimate-tokens'
 
 describe('estimateTokens', () => {
@@ -21,6 +22,22 @@ describe('estimateTokens', () => {
     const image = { type: 'file' as const, data: new Uint8Array(500_000), mediaType: 'image/png' }
     const context = { instructions: undefined, messages: [{ role: 'user' as const, content: [image, image] }] }
     expect(estimateTokens(context)).toBe(4 + 2 * IMAGE_TOKENS)
+  })
+
+  it('counts a PDF sent as a file by its pages, the way buildContext notes them', () => {
+    const pdf = {
+      type: 'file' as const,
+      data: new Uint8Array(2_000_000),
+      mediaType: 'application/pdf',
+      providerOptions: { pockagent: { pages: 3 } },
+    }
+    expect(estimateTokens({ instructions: undefined, messages: [{ role: 'user', content: [pdf] }] })).toBe(
+      4 + 3 * PDF_PAGE_TOKENS,
+    )
+    const unmarked = { ...pdf, providerOptions: undefined }
+    expect(estimateTokens({ instructions: undefined, messages: [{ role: 'user', content: [unmarked] }] })).toBe(
+      4 + PDF_PAGE_TOKENS,
+    )
   })
 
   it('counts other files by their contents', () => {

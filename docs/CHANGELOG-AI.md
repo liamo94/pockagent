@@ -4,6 +4,21 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-06: PDFs
+
+- **Providers read PDFs as text plus page images.** Anthropic turns each page into its text and
+  an image, about 1,500 to 3,000 tokens a page, and takes at most 100 pages a request (600 on its
+  1M-context models). OpenAI takes PDFs as files on models that read images. Both get them from
+  the AI SDK as a `file` part with `mediaType: 'application/pdf'`. Claude Code takes Anthropic's
+  `document` block. See [concepts/context.md](concepts/context.md#pdfs).
+- **models.dev lists `pdf` in a model's input modalities,** but not for every model that takes
+  PDFs: GPT-5, GPT-5.1 and others list only images. `ProviderRegistry` counts a model as reading
+  PDFs when models.dev says so, or when its provider takes them and the model reads images. The
+  catalogue cache went to version 4 to pick up the new field.
+- **New dependency: `unpdf`,** a build of PDF.js for Node, to read the text of PDFs sent to
+  models that can't read them. It takes over the buffer it's handed (leaves it empty), so
+  `readPdf` passes a copy.
+
 ## 2026-12-06: telling the model it has no tools
 
 - **A model used to tools acts as if it has them.** Sonnet 5.5 through Claude Code offered to run

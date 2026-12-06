@@ -21,6 +21,7 @@ import { buildContext, type ModelContext } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
+import { readPdf } from '../ai/context/pdf'
 import { Summariser } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
@@ -122,7 +123,15 @@ export class ChatService {
   async send(chatId: string, text: string, attachments: AttachmentInput[], { quick = false } = {}): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
-    const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments })
+    // A PDF's text is read once, here, and saved with it, for models that get the text.
+    const saved = await Promise.all(
+      attachments.map(async (a) => {
+        if (a.kind !== 'pdf') return a
+        const { info, text } = await readPdf(a.name, a.data)
+        return { ...a, pdf: info, text }
+      }),
+    )
+    const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments: saved })
     emit({ type: 'message-added', message })
 
     // Until a model writes a title, the chat is named after its first message.

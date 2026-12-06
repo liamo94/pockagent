@@ -45,7 +45,11 @@ const cli: CliProvider<{ account: string }> = {
   languageModel: () => model,
 }
 
-function setup(now: () => number = Date.now, definitions: ProviderDefinition[] = [keyed, cli]) {
+function setup(
+  now: () => number = Date.now,
+  definitions: ProviderDefinition[] = [keyed, cli],
+  capabilities?: CatalogueEntry['capabilities'],
+) {
   const logged: UsageEntry[] = []
   const keys = new Map<string, string>()
   const secrets: SecretStore = {
@@ -58,6 +62,7 @@ function setup(now: () => number = Date.now, definitions: ProviderDefinition[] =
     about: 'From the catalogue',
     price: { input: 1, output: 5 },
     limits: { context: 200000, output: 64000 },
+    ...(capabilities ? { capabilities } : {}),
   }
   const catalogue = {
     get: (ref: ModelRef) => (ref.modelId === 'alias' ? {} : entry),
@@ -92,17 +97,38 @@ describe('ProviderRegistry', () => {
         about: 'From the catalogue',
         price: { input: 1, output: 5 },
         limits: { context: 200000, output: 64000 },
+        capabilities: { pdf: false },
       },
     ])
   })
 
-  it('gives CLI models only their limits from the catalogue, finding an alias by what it stands for', async () => {
+  it('gives a model PDFs whole when models.dev says it reads them, or its provider takes them and it reads images', async () => {
+    const pdfOf = async (provider: ApiKeyProvider, capabilities: CatalogueEntry['capabilities']) => {
+      const { registry } = setup(Date.now, [provider], capabilities)
+      await registry.addKey('keyed', 'good')
+      return (await registry.models())[0]?.capabilities?.pdf
+    }
+    expect(await pdfOf(keyed, { pdf: true })).toBe(true)
+    expect(await pdfOf(keyed, { vision: true, pdf: false })).toBe(false)
+    expect(await pdfOf({ ...keyed, readsPdf: true }, { vision: true, pdf: false })).toBe(true)
+    expect(await pdfOf({ ...keyed, readsPdf: true }, { vision: false })).toBe(false)
+  })
+
+  it('gives CLI models only their limits and capabilities from the catalogue, finding an alias by what it stands for', async () => {
     const { registry } = setup()
     await registry.connect('cli')
     const limits = { context: 200000, output: 64000 }
     expect(await registry.models()).toEqual([
-      { providerId: 'cli', modelId: 'c-1', name: 'C1', billing: 'plan', limits },
-      { providerId: 'cli', modelId: 'alias', name: 'Alias', billing: 'plan', resolvesTo: 'c-2', limits },
+      { providerId: 'cli', modelId: 'c-1', name: 'C1', billing: 'plan', limits, capabilities: { pdf: false } },
+      {
+        providerId: 'cli',
+        modelId: 'alias',
+        name: 'Alias',
+        billing: 'plan',
+        resolvesTo: 'c-2',
+        limits,
+        capabilities: { pdf: false },
+      },
     ])
   })
 

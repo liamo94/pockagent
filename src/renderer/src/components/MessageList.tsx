@@ -52,7 +52,10 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
           <div key={a.id} className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs">
             <FileTextIcon className="size-3.5 text-muted-foreground" />
             {a.name}
-            <span className="text-muted-foreground">{formatBytes(a.size)}</span>
+            <span className="text-muted-foreground">
+              {a.pdf ? `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}` : formatBytes(a.size)}
+              {a.pdf?.asText && ' · sent as text'}
+            </span>
           </div>
         ),
       )}

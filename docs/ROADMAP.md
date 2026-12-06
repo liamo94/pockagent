@@ -34,8 +34,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
-10. **PDFs.** Sent as files to providers that read them, as extracted text to the rest. Concept page:
-    context.
 11. **Office files and CSV,** turned into text locally.
 12. **Folders,** as a file tree plus the files you pick.
 13. **Audio,** transcribed before sending.
@@ -56,6 +54,9 @@ in Phase 4 turns out to be cheap, pull it forward.
 20. **Ask about a screenshot in the answer view.** ⌃⌥S could open the compact answer view with the
     shot and a one-line box, like ⌃⌥Q, rather than the full window with the shot in a new chat's
     composer. Keep the full window for a shot you want to write more about.
+21. **Scans to models that only read text.** A scanned PDF has no text, so a model that can't
+    read PDFs is only told so (4.10). Turn its pages into images for models that read images, or
+    run macOS's text recognition (Vision) on them. Concept page: context.
 
 ## Phase 5: Better replies
 
@@ -74,6 +75,9 @@ in Phase 4 turns out to be cheap, pull it forward.
 9. **Copy and paste as formatted text,** alongside Markdown and plain text (4.5 added Paste as
    plain text to Paste back's menu; formatted goes in the same menu, and Copy gets one).
 10. **HTML and SVG preview** in a sandboxed frame.
+11. **Read PDFs off the main thread.** `core/ai/context/pdf.ts` runs PDF.js in main, which waits
+    while it reads: about half a second for 200 pages of text. Time a big, image-heavy PDF, and
+    move the reading to a worker if it holds the window up.
 
 ## Phase 6: Model and context controls
 
@@ -150,6 +154,10 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
     cheaper route before the helper: Shortcuts' "Use Model" action reaches the on-device model and
     Private Cloud Compute, and `shortcuts run` can call it with no Swift, though slowly and without
     streaming. Concept page: models and providers.
+22. **Switch a sent PDF to text.** "Send as text" only works in the composer. A long chat about a
+    long PDF sends the whole file with every message, so let a PDF already in the chat switch to its
+    text (it's saved already) from the message or Chat info, which lists what's biggest. Concept
+    page: context.
 
 ## Phase 7: Privacy
 
@@ -230,6 +238,10 @@ and recovery better than we would.
     note: this model can't change files, with Continue in Claude Code (tools on) or Continue on…
     (8.8). Start from the model's own signal rather than guessing from your wording. If that's too
     unreliable, have `no-tools.md` ask for a marker we can spot. Concept page: harnesses.
+18. **Search long documents.** A PDF over 100 pages goes as its whole text, which can fill the
+    context. Like ChatGPT past about 110K tokens: index a big document and send only the passages
+    that match each question (retrieval), or give the model a tool to read pages, as Claude Code
+    does. Concept page: retrieval (new).
 
 ## Phase 10: Context from your Mac
 

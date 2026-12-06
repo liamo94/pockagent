@@ -16,13 +16,16 @@ import type {
   UsageEntry,
 } from '@shared/types'
 
+/** An attachment to save. A PDF comes with what main read from it: `pdf` and its `text`. */
+export type NewAttachment = AttachmentInput & { text?: string }
+
 export interface NewMessage {
   chatId: string
   role: MessageRole
   parts: MessagePart[]
   model?: ModelRef | null
   status?: MessageStatus
-  attachments?: AttachmentInput[]
+  attachments?: NewAttachment[]
   usage?: TokenUsage | null
   /** Put it just before this message instead of at the end. */
   before?: string
@@ -71,7 +74,8 @@ export interface ChatStore {
   updateMessage(id: string, patch: MessagePatch): Promise<Message>
   /** New messages follow the chat's last message (their parentId). Removes `messageId` and every message after it. */
   deleteMessagesFrom(chatId: string, messageId: string): Promise<void>
-  getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array } | null>
+  /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
+  getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array; text: string | null } | null>
 
   search(query: string): Promise<SearchResult[]>
   /** The text of your latest messages across all chats, newest first, each once. For ↑ in the composer. */

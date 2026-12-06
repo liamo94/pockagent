@@ -7,6 +7,12 @@ const SCHEME = 'pockagent-attachment'
 /** The UI shrinks images well below this; it's what Anthropic accepts, so nothing bigger gets saved. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_TEXT_BYTES = 2 * 1024 * 1024
+/**
+ * Anthropic and OpenAI take requests up to 32 MB, and a PDF grows by a third as base64, so this
+ * leaves room for the rest of the chat.
+ */
+export const MAX_PDF_BYTES = 20 * 1024 * 1024
+const LIMITS = { image: MAX_IMAGE_BYTES, text: MAX_TEXT_BYTES, pdf: MAX_PDF_BYTES }
 
 /** Must run before the app is ready. */
 export function registerAttachmentScheme(): void {
@@ -26,8 +32,8 @@ export function serveAttachments(store: ChatStore): void {
 /** Attachments come from the UI, so check them before saving. */
 export function checkAttachments(attachments: AttachmentInput[]): void {
   for (const a of attachments) {
-    if (a.kind !== 'image' && a.kind !== 'text') throw new Error('Only images and text files can be attached.')
-    const limit = a.kind === 'image' ? MAX_IMAGE_BYTES : MAX_TEXT_BYTES
-    if (a.data.byteLength > limit) throw new Error(`${a.name} is too large to attach.`)
+    if (!(a.kind in LIMITS)) throw new Error('Only images, PDFs and text files can be attached.')
+    if (a.data.byteLength > LIMITS[a.kind]) throw new Error(`${a.name} is too large to attach.`)
+    if (a.kind === 'pdf' && a.mediaType !== 'application/pdf') throw new Error(`${a.name} isn’t a PDF.`)
   }
 }

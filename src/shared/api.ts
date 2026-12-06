@@ -6,6 +6,7 @@ import type {
   Message,
   ModelRef,
   NewChat,
+  PdfInfo,
   ProviderId,
   ProviderInfo,
   RecordedRequest,
@@ -80,6 +81,10 @@ export interface PockagentApi {
   settings: {
     get(): Promise<Settings>
     update(patch: Partial<Settings>): Promise<Settings>
+  }
+  attachments: {
+    /** Reads a PDF you're attaching: its pages and how much text they have. Throws for one that's locked or broken. */
+    describePdf(name: string, data: Uint8Array): Promise<PdfInfo>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -185,6 +190,7 @@ export const API_METHODS = {
   },
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
+  attachments: { describePdf: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
   quick: { ask: true, act: true },

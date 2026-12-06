@@ -138,9 +138,15 @@ language label and a copy button.
 
 ## Attachments
 
-- **PDFs, folders and audio** (Phase 4).
-  _Idea: Anthropic and OpenAI read PDFs directly, as both text and page images, so charts and
-  scanned pages survive._
+- **Folders and audio** (Phase 4).
+- **Scans to models that only read text** (Phase 4). A scanned PDF has no text to send a model
+  that can't read PDFs. Turn its pages into images, or recognise the text on them.
+- **Switch a sent PDF to text** (Phase 6). "Send as text" is only in the composer. Switching a PDF
+  already in a long chat would make every message after it cheaper.
+- **Search long documents** (Phase 9). A PDF over 100 pages goes as all its text. Searching it and
+  sending only the passages that match each question would keep the context small.
+  _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,
+  and send only those._
 - **Office files** (Phase 4). Word, Excel, Pages and CSV, turned into text locally. These are most
   of what people want to ask about at work.
 - **A page from a link** (Phase 4). Paste a URL and attach the page as text. The fetch tool (Phase 9)
@@ -306,6 +312,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   reply gets slower as it grows. Parse finished blocks once and only re-parse the last one, and
   batch deltas to one render per frame. Language detection already waits until the end.
 - **Faster first words** (Ongoing): warm up connections when the window opens.
+- **Read PDFs off the main thread** (Phase 5). Main reads a PDF's text in its own thread: about half a
+  second for 200 pages of text, but longer for big, image-heavy files, and the window waits
+  meanwhile. Move it to a worker if that shows.
 
 ## Polish
 
