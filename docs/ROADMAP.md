@@ -42,8 +42,6 @@ in Phase 4 turns out to be cheap, pull it forward.
    Needs Screen Recording permission.
 5. **Paste options:** only the code block, plain text, or pick which reply.
 6. **Quick answer mode.** One-line questions get the answer in a small popup that fades.
-7. **Message history.** ↑ in an empty composer recalls earlier messages.
-8. **Queue a message** while a reply streams.
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
 10. **PDFs.** Sent as files to providers that read them, as extracted text to the rest. Concept page:

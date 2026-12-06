@@ -50,6 +50,8 @@ export interface PockagentApi {
   }
   messages: {
     list(chatId: string): Promise<Message[]>
+    /** What you've sent lately, across chats, newest first, for ↑ in the composer. */
+    history(): Promise<string[]>
     send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
     stop(chatId: string): Promise<void>
     regenerate(chatId: string): Promise<void>
@@ -157,6 +159,7 @@ export const API_METHODS = {
   },
   messages: {
     list: true,
+    history: true,
     send: true,
     stop: true,
     regenerate: true,

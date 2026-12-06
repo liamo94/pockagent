@@ -9,8 +9,10 @@ import { useStore } from '@/lib/store'
 
 /** Keys that aren't commands, so they're not in the command list or Settings. */
 const TYPING_KEYS: ShortcutRow[] = [
-  { id: 'send', title: 'Send message', keys: 'Enter' },
+  { id: 'send', title: 'Send message, or queue it while a reply streams', keys: 'Enter' },
   { id: 'new-line', title: 'New line', keys: 'Shift+Enter' },
+  { id: 'history-back', title: 'Earlier message you sent, from an empty composer', keys: 'Up' },
+  { id: 'history-forward', title: 'Later message you sent', keys: 'Down' },
   { id: 'escape', title: 'Hide window, or close what’s open', keys: 'Escape' },
   { id: 'back', title: 'Back from a command palette list, with the search empty', keys: 'Backspace' },
 ]

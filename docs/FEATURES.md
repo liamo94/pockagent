@@ -121,9 +121,6 @@ language label and a copy button.
   lines are copied when you send, with the file name and line numbers, so the chat still makes sense
   after the file changes. Sending 10 lines rather than a 2,000-line file keeps the context small
   and tells the model exactly where to look.
-- **Message history** (Phase 4). ↑ in an empty composer recalls your earlier messages, like a shell.
-- **Queue a message** (Phase 4). Typing while a reply streams is allowed, but you can't send. Let it
-  queue and send when the reply finishes.
 - **Voice input** (Phase 10).
 
 ## Attachments
