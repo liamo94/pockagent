@@ -54,6 +54,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-settings': () => useStore.getState().openSettings(),
   'open-inspector': () => inspect(),
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
+  'chat-info': () => useStore.getState().openPalette('info'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.getState().openSettings(true),
   'connect-claude-code': () =>

@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
-import type { ModelContext } from './build-context'
+import type { TokenBreakdown } from '@shared/types'
+import { isInlinedFile, type ModelContext } from './build-context'
 
 /**
  * A rough count of the tokens in a context, without asking the provider. Models read text as
@@ -25,38 +26,59 @@ const MESSAGE_TOKENS = 4
 export const estimateTextTokens = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
 
 export function estimateTokens(context: ModelContext): number {
-  const instructions = context.instructions ? estimateTextTokens(context.instructions) + MESSAGE_TOKENS : 0
-  return context.messages.reduce((total, message) => total + messageTokens(message), instructions)
+  return Object.values(estimateBreakdown(context)).reduce((a, b) => a + b, 0)
 }
 
-function messageTokens(message: ModelMessage): number {
-  const content = message.content
-  if (typeof content === 'string') return MESSAGE_TOKENS + estimateTextTokens(content)
-  let total = MESSAGE_TOKENS
-  for (const part of content) {
-    switch (part.type) {
-      case 'text':
-      case 'reasoning':
-        total += estimateTextTokens(part.text)
-        break
-      case 'image':
-        total += IMAGE_TOKENS
-        break
-      case 'file':
-        total += part.mediaType.startsWith('image/') ? IMAGE_TOKENS : fileTokens(part.data)
-        break
-      case 'tool-call':
-        total += estimateTextTokens(part.toolName + JSON.stringify(part.input ?? null))
-        break
-      case 'tool-result':
-        total += estimateTextTokens(JSON.stringify(part.output))
-        break
-      default:
-        // Anything else is rare in a chat; count what it would look like written out.
-        total += estimateTextTokens(JSON.stringify(part))
+/**
+ * Where a context's tokens go, by estimate: the system prompt, your messages, replies, tool calls
+ * and their results, and attachments. Every request sends all of it again, so it shows what makes
+ * a chat expensive.
+ */
+export function estimateBreakdown(context: ModelContext): TokenBreakdown {
+  const breakdown: TokenBreakdown = { instructions: 0, user: 0, assistant: 0, tools: 0, attachments: 0 }
+  if (context.instructions) breakdown.instructions += estimateTextTokens(context.instructions) + MESSAGE_TOKENS
+  for (const message of context.messages) {
+    const kind = KINDS[message.role]
+    breakdown[kind] += MESSAGE_TOKENS
+    if (typeof message.content === 'string') {
+      breakdown[kind] += estimateTextTokens(message.content)
+      continue
+    }
+    for (const part of message.content) {
+      const attachment =
+        part.type === 'image' || part.type === 'file' || (part.type === 'text' && isInlinedFile(part.text))
+      breakdown[attachment ? 'attachments' : part.type === 'tool-call' ? 'tools' : kind] += partTokens(part)
     }
   }
-  return total
+  return breakdown
+}
+
+const KINDS: Record<ModelMessage['role'], keyof TokenBreakdown> = {
+  system: 'instructions',
+  user: 'user',
+  assistant: 'assistant',
+  tool: 'tools',
+}
+
+type Part = Exclude<ModelMessage['content'], string>[number]
+
+function partTokens(part: Part): number {
+  switch (part.type) {
+    case 'text':
+    case 'reasoning':
+      return estimateTextTokens(part.text)
+    case 'image':
+      return IMAGE_TOKENS
+    case 'file':
+      return part.mediaType.startsWith('image/') ? IMAGE_TOKENS : fileTokens(part.data)
+    case 'tool-call':
+      return estimateTextTokens(part.toolName + JSON.stringify(part.input ?? null))
+    case 'tool-result':
+      return estimateTextTokens(JSON.stringify(part.output))
+    default:
+      // Anything else is rare in a chat; count what it would look like written out.
+      return estimateTextTokens(JSON.stringify(part))
+  }
 }
 
 /** Files that aren't images are sent as their contents, so count them as text. */

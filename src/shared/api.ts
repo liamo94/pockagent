@@ -2,6 +2,7 @@ import type {
   AppEvent,
   AttachmentInput,
   Chat,
+  ChatInfo,
   Message,
   ModelRef,
   ProviderId,
@@ -35,6 +36,8 @@ export interface PockagentApi {
     openInEditor(chatId: string): Promise<string | null>
     /** Tells main which chat is on screen, so it can clear unread and error dots. */
     viewing(chatId: string | null): void
+    /** Where the tokens of the chat's next request would go, for Chat info. Null for a chat that's gone. */
+    info(chatId: string): Promise<ChatInfo | null>
   }
   messages: {
     list(chatId: string): Promise<Message[]>
@@ -118,6 +121,7 @@ export const API_METHODS = {
     export: true,
     openInEditor: true,
     viewing: true,
+    info: true,
   },
   messages: {
     list: true,

@@ -460,6 +460,24 @@ describe('ChatService', () => {
     expect(await service.contextSize(unknown.id)).toBeNull()
   })
 
+  it('says where the tokens of the chat’s next request go, for Chat info', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'x'.repeat(40), [
+      { kind: 'text', name: 'a.md', mediaType: 'text/markdown', data: new TextEncoder().encode('y'.repeat(400)) },
+    ])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(await service.info(chat.id)).toEqual({
+      // The message's wrapping counts as yours, and the inlined file (427 characters, with its tag) as an attachment.
+      breakdown: { instructions: 3 + 4, user: 4 + 10, assistant: 4 + 1, tools: 0, attachments: 107 },
+      size: { tokens: 7 + 14 + 5 + 107, limit: 800 },
+    })
+
+    const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
+    expect(await service.info(unknown.id)).toMatchObject({ size: { tokens: 7, limit: null } })
+    expect(await service.info('missing')).toBeNull()
+  })
+
   it('tells the UI once when a send writes several times', async () => {
     const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
     const chat = await store.createChat(model)

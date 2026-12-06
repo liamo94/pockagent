@@ -84,6 +84,7 @@ describe('COMMANDS', () => {
       'Regenerate reply',
       'Edit last message',
       'Find in chat…',
+      'Chat info…',
       'Rename chat…',
       'Archive chat',
       'Delete chat',

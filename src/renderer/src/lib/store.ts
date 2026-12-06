@@ -27,7 +27,7 @@ import { api, reportErrors } from './api'
 export type View = 'chat' | 'settings' | 'inspector'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
-export type PalettePage = 'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts'
+export type PalettePage = 'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {

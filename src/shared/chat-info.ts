@@ -1,0 +1,162 @@
+import { latestSummary } from './compaction'
+import { formatTokens, timeAgo } from './format'
+import type { Chat, ChatInfo, Message } from './types'
+import { formatCost, totalUsage } from './usage-display'
+
+/**
+ * Chat info (⌘K → Chat info): what a chat is, what its next request would send, and what it has
+ * cost so far. Main works out the next request (ChatService.info); this words it. See
+ * docs/concepts/tokens-and-cost.md.
+ */
+
+export interface InfoRow {
+  id: string
+  label: string
+  value: string
+  hint?: string
+}
+
+export interface InfoGroup {
+  heading: string
+  rows: InfoRow[]
+}
+
+const counted = (n: number, one: string, many: string): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
+/** "4K · 35%": tokens, and their share of a total. */
+function share(tokens: number, of: number): string {
+  const percent = of ? Math.round((tokens / of) * 100) : 0
+  return `${formatTokens(tokens)} · ${percent === 0 && tokens > 0 ? '<1' : percent}%`
+}
+
+export function chatInfoGroups(input: {
+  chat: Chat
+  messages: Message[]
+  modelName: string
+  /** Null until main has worked it out. */
+  info: ChatInfo | null
+  now?: number
+}): InfoGroup[] {
+  const { chat, messages, info, now = Date.now() } = input
+  const kinds = (role: Message['role']): number => messages.filter((m) => m.role === role).length
+  const summaries = kinds('summary')
+
+  const about: InfoRow[] = [
+    { id: 'model', label: 'Model', value: input.modelName },
+    { id: 'started', label: 'Started', value: timeAgo(chat.createdAt, now) },
+    { id: 'active', label: 'Last active', value: timeAgo(chat.lastActiveAt, now) },
+    {
+      id: 'messages',
+      label: 'Messages',
+      value: [
+        counted(kinds('user'), 'yours', 'yours'),
+        counted(kinds('assistant'), 'reply', 'replies'),
+        summaries > 0 && counted(summaries, 'summary', 'summaries'),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    },
+  ]
+
+  return [
+    { heading: 'Chat', rows: about },
+    { heading: 'Next request, by estimate', rows: info ? nextRequest(info, latestSummary(messages) >= 0) : [] },
+    { heading: 'Spent so far', rows: spent(messages) },
+  ]
+}
+
+/** What the next reply would send: every request sends the whole chat again, so this is what each one costs. */
+function nextRequest({ breakdown, size }: ChatInfo, compacted: boolean): InfoRow[] {
+  const rows: InfoRow[] = [
+    {
+      id: 'instructions',
+      label: 'System prompt',
+      value: breakdown.instructions ? share(breakdown.instructions, size.tokens) : 'None',
+      hint: compacted ? 'Your custom instructions and the summary' : 'Your custom instructions',
+    },
+    { id: 'user', label: 'Your messages', value: share(breakdown.user, size.tokens) },
+    {
+      id: 'assistant',
+      label: 'Replies',
+      value: share(breakdown.assistant, size.tokens),
+      hint: 'Without their thinking, which isn’t sent again',
+    },
+  ]
+  if (breakdown.tools)
+    rows.push({
+      id: 'tools',
+      label: 'Tool calls',
+      value: share(breakdown.tools, size.tokens),
+      hint: 'And their results',
+    })
+  if (breakdown.attachments)
+    rows.push({
+      id: 'attachments',
+      label: 'Attachments',
+      value: share(breakdown.attachments, size.tokens),
+      hint: 'Images and text files',
+    })
+  rows.push({
+    id: 'size',
+    label: 'Total',
+    value: size.limit
+      ? `${formatTokens(size.tokens)} of ${formatTokens(size.limit)} · ${Math.round((size.tokens / size.limit) * 100)}%`
+      : formatTokens(size.tokens),
+    hint: [
+      'Sent again with every reply',
+      compacted && 'Messages before the summary aren’t',
+      !size.limit && 'The model’s limit isn’t known',
+    ]
+      .filter(Boolean)
+      .join('. '),
+  })
+  return rows
+}
+
+/** Every reply and summary added up, as the provider counted them. */
+function spent(messages: Message[]): InfoRow[] {
+  const total = totalUsage(messages.map((m) => m.usage))
+  if (total.inputTokens + total.outputTokens === 0) return [{ id: 'nothing', label: 'Nothing yet', value: '' }]
+  const rows: InfoRow[] = [{ id: 'in', label: 'Tokens in', value: formatTokens(total.inputTokens) }]
+  if (total.cachedInputTokens)
+    rows.push({
+      id: 'cache-read',
+      label: 'Read from the cache',
+      value: share(total.cachedInputTokens, total.inputTokens),
+      hint: 'Of the tokens in, at a tenth of the price or less',
+    })
+  if (total.cacheWriteTokens)
+    rows.push({
+      id: 'cache-write',
+      label: 'Written to the cache',
+      value: share(total.cacheWriteTokens, total.inputTokens),
+      hint: 'Of the tokens in, at a quarter more',
+    })
+  rows.push({ id: 'out', label: 'Tokens out', value: formatTokens(total.outputTokens) })
+  if (total.reasoningTokens)
+    rows.push({
+      id: 'thinking',
+      label: 'Thinking',
+      value: share(total.reasoningTokens, total.outputTokens),
+      hint: 'Of the tokens out',
+    })
+
+  const unpriced = total.unpriced === 1 ? '1 reply isn’t in it' : `${total.unpriced} replies aren’t in it`
+  const apiCost = total.apiCost ? `About ${formatCost(total.apiCost)} at API prices` : ''
+  rows.push(
+    total.cost === null
+      ? apiCost
+        ? { id: 'cost', label: 'Cost', value: 'Your plan covers it', hint: apiCost }
+        : { id: 'cost', label: 'Cost', value: 'Unknown', hint: 'On your plan, or at a price nobody knows' }
+      : {
+          id: 'cost',
+          label: 'Cost',
+          value: `${total.estimated ? '~' : ''}${formatCost(total.cost)}`,
+          hint:
+            [total.estimated && 'Partly estimated', total.unpriced > 0 && unpriced, apiCost]
+              .filter(Boolean)
+              .join('. ') || undefined,
+        },
+  )
+  return rows
+}

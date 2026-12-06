@@ -71,7 +71,11 @@ export interface UsageTotal {
   inputTokens: number
   /** Of `inputTokens`, read from the prompt cache. */
   cachedInputTokens: number
+  /** Of `inputTokens`, written to the prompt cache. */
+  cacheWriteTokens: number
   outputTokens: number
+  /** Of `outputTokens`, thinking. */
+  reasoningTokens: number
   /** What the priced replies cost, each at its own price. Null when none had a price (a plan). */
   cost: number | null
   /** What the plan's replies would have cost at API prices. */
@@ -86,7 +90,9 @@ export function totalUsage(usages: (TokenUsage | null)[]): UsageTotal {
   const total: UsageTotal = {
     inputTokens: 0,
     cachedInputTokens: 0,
+    cacheWriteTokens: 0,
     outputTokens: 0,
+    reasoningTokens: 0,
     cost: null,
     apiCost: 0,
     unpriced: 0,
@@ -96,7 +102,9 @@ export function totalUsage(usages: (TokenUsage | null)[]): UsageTotal {
     if (!usage) continue
     total.inputTokens += usage.inputTokens
     total.cachedInputTokens += usage.cachedInputTokens ?? 0
+    total.cacheWriteTokens += usage.cacheWriteTokens ?? 0
     total.outputTokens += usage.outputTokens
+    total.reasoningTokens += usage.reasoningTokens ?? 0
     const cost = costOf(usage)
     if (cost !== null) total.cost = (total.cost ?? 0) + cost
     else if (usage.inputTokens + usage.outputTokens > 0) total.unpriced++

@@ -1,10 +1,19 @@
 import { latestSummary } from '@shared/compaction'
 import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
-import type { AppEvent, AttachmentInput, Chat, ChatStatus, ContextSize, Message } from '@shared/types'
-import { buildContext } from '../ai/context/build-context'
-import { measureContext } from '../ai/context/context-window'
-import { estimateTokens } from '../ai/context/estimate-tokens'
+import type {
+  AppEvent,
+  AttachmentInput,
+  Chat,
+  ChatInfo,
+  ChatStatus,
+  ContextSize,
+  Message,
+  ModelLimits,
+} from '@shared/types'
+import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { measureContext, roomToSend } from '../ai/context/context-window'
+import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
 import { Summariser } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
@@ -148,17 +157,32 @@ export class ChatService {
 
   /** How full the chat is for its model, or null when the model's limit isn't known. */
   async contextSize(chatId: string): Promise<ContextSize | null> {
+    const found = await this.nextContext(chatId)
+    if (!found?.limits) return null
+    return measureContext(estimateTokens(found.context), found.limits)
+  }
+
+  /** What Chat info needs from main: where the tokens of the chat's next request would go. */
+  async info(chatId: string): Promise<ChatInfo | null> {
+    const found = await this.nextContext(chatId)
+    if (!found) return null
+    const breakdown = estimateBreakdown(found.context)
+    const tokens = Object.values(breakdown).reduce((a, b) => a + b, 0)
+    return { breakdown, size: { tokens, limit: found.limits ? roomToSend(found.limits) : null } }
+  }
+
+  /** What the chat's next request would send, and its model's limits when they're known. */
+  private async nextContext(chatId: string): Promise<{ context: ModelContext; limits?: ModelLimits } | null> {
     const { store, providers, settings } = this.deps
     const chat = await store.getChat(chatId)
     if (!chat) return null
     const model = (await providers.models()).find((m) => sameModel(m, chat.model))
-    if (!model?.limits) return null
     const context = await buildContext({
       messages: await store.listMessages(chatId),
       systemPrompt: settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
     })
-    return measureContext(estimateTokens(context), model.limits)
+    return { context, limits: model?.limits }
   }
 
   /** A short summary of the chat so far, written by a small model. */

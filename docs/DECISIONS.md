@@ -114,6 +114,19 @@ something, and paste the answer back where you were.
   changed tools, since each starts the cache over. A breakpoint is ignored when comparing
   messages: it moves every turn, and the cache matches what's said. Sent marks each message that
   ends with one.
+- **⌘K → Chat info… is one chat's summary,** a ⌘K page like Keyboard shortcuts, ending with Open
+  inspector and Compact chat (when it applies). It has three groups:
+  - **Chat:** model, when it started and was last active, and how many of your messages, replies
+    and summaries it has.
+  - **Next request, by estimate:** where the tokens of the next request would go (system prompt,
+    your messages, replies, tool calls, attachments), each with its share, and the total against
+    the model's room. It splits the next request rather than what you've spent because every
+    request sends the whole chat again, so what's big here is what each reply costs. It's the
+    composer bar's estimate, split up (`estimateBreakdown`), so the two agree. Main works it out
+    (`chats.info`), since it needs the attachments' contents.
+  - **Spent so far:** the chat's total, as the header adds it up, with cache reads and writes and
+    thinking as their share of tokens in and out. Thinking only shows here, since it isn't sent
+    again.
 - **Titles save no usage yet,** so the chat's total leaves them out. There's nowhere to keep a
   call that isn't a message; the usage dashboard (roadmap 3.10) will log every call, titles
   included.

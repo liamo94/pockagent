@@ -91,7 +91,9 @@ describe('usage display', () => {
     expect(total).toEqual({
       inputTokens: 2_000_500,
       cachedInputTokens: 0,
+      cacheWriteTokens: 0,
       outputTokens: 100,
+      reasoningTokens: 0,
       cost: 4,
       apiCost: 0.5,
       unpriced: 1,
