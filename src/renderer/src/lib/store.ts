@@ -23,6 +23,7 @@ import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
+import { selectionMessage, type SelectionAction } from '@shared/selection-actions'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
@@ -31,7 +32,7 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
-  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt'
+  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt' | 'act'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
@@ -104,6 +105,11 @@ interface State {
   recentCommands: string[]
   /** Your saved prompts, by name. */
   prompts: SavedPrompt[]
+  /**
+   * Text selected in another app (the "Act on selected text" shortcut), and the chat its action
+   * went to, once you've picked one. `replaces` when ↩ should paste the reply over the selection.
+   */
+  selection: { text: string; chatId: string | null; replaces: boolean } | null
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
   /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
@@ -157,6 +163,13 @@ interface Actions {
    * chat to its model and gives the chat its system prompt, when it has them. Nothing is sent.
    */
   runPrompt(prompt: SavedPrompt): Promise<void>
+  /**
+   * Sends the selection to a new chat with what you picked to do with it: a built-in action or a
+   * saved prompt (with its model, system prompt and files).
+   */
+  actOnSelection(
+    choice: { kind: 'action'; action: SelectionAction } | { kind: 'prompt'; prompt: SavedPrompt },
+  ): Promise<void>
   /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
   setSystemPromptOpen(open: boolean): void
   /** Switches provider, picking the model you last used with it (or its best one). */
@@ -286,6 +299,36 @@ export const useStore = create<StoreState>()((set, get) => {
       })
   }
 
+  /**
+   * Sets a saved prompt's model and system prompt on the chat on screen, when it has them, and
+   * fetches its files. A toast says what changed, since the system prompt doesn't show anywhere.
+   */
+  const applyPrompt = async (prompt: SavedPrompt): Promise<AttachmentInput[]> => {
+    const files = await api.prompts.files(prompt.id).catch((error: Error) => {
+      toast.error(error.message)
+      return []
+    })
+    const changed: string[] = []
+    if (prompt.model) {
+      const model = get()
+        .providers.filter((p) => p.connected)
+        .flatMap((p) => p.models)
+        .find((m) => sameModel(m, prompt.model))
+      if (model) {
+        await get().setModel(prompt.model)
+        changed.push(model.name)
+      } else {
+        toast.error(`${prompt.model.modelId} isn’t available, so the chat keeps its model.`)
+      }
+    }
+    if (prompt.systemPrompt !== null) {
+      await get().setSystemPrompt(prompt.systemPrompt)
+      changed.push('its system prompt')
+    }
+    if (changed.length > 0) toast(`“${prompt.name}”: ${changed.join(' and ')}.`)
+    return files
+  }
+
   const handleEvent = (event: AppEvent): void => {
     switch (event.type) {
       case 'message-added':
@@ -351,6 +394,9 @@ export const useStore = create<StoreState>()((set, get) => {
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
         break
+      case 'selection':
+        set({ selection: { text: event.text, chatId: null, replaces: false }, view: 'chat', palette: { page: 'act' } })
+        break
       case 'prompts-changed':
         void loadPrompts()
         break
@@ -384,6 +430,7 @@ export const useStore = create<StoreState>()((set, get) => {
     clipboardOffer: null,
     recentCommands: [],
     prompts: [],
+    selection: null,
     deletedChat: null,
     findOpen: false,
     selectedMessageId: null,
@@ -513,34 +560,25 @@ export const useStore = create<StoreState>()((set, get) => {
       else set({ draftSystemPrompt: systemPrompt })
     },
 
+    async actOnSelection(choice) {
+      const selection = get().selection
+      if (!selection) return
+      await get().openChat(null)
+      const translateTo = get().settings?.translateTo ?? 'English'
+      const files = choice.kind === 'prompt' ? await applyPrompt(choice.prompt) : []
+      const instruction = choice.kind === 'prompt' ? choice.prompt.text : choice.action.instruction({ translateTo })
+      await get().send(selectionMessage(instruction, selection.text), files)
+      // A saved prompt might be either kind, so it gets the choice to replace; you can ignore it.
+      const replaces = choice.kind === 'prompt' || choice.action.replaces
+      set({ selection: { ...selection, chatId: get().currentChatId, replaces } })
+    },
+
     async runPrompt(prompt) {
-      const { currentChatId: chatId, providers } = get()
-      const files = await api.prompts.files(prompt.id).catch((error: Error) => {
-        toast.error(error.message)
-        return []
-      })
+      const chatId = get().currentChatId
+      const files = await applyPrompt(prompt)
       get().updateDraft(chatId, (draft) =>
         joinDrafts({ text: prompt.text, attachments: files.map(draftAttachment) }, draft),
       )
-      const changed: string[] = []
-      if (prompt.model) {
-        const model = providers
-          .filter((p) => p.connected)
-          .flatMap((p) => p.models)
-          .find((m) => sameModel(m, prompt.model))
-        if (model) {
-          await get().setModel(prompt.model)
-          changed.push(model.name)
-        } else {
-          toast.error(`${prompt.model.modelId} isn’t available, so the chat keeps its model.`)
-        }
-      }
-      if (prompt.systemPrompt !== null) {
-        await get().setSystemPrompt(prompt.systemPrompt)
-        changed.push('its system prompt')
-      }
-      // The system prompt doesn't show anywhere, so say what changed besides the composer.
-      if (changed.length > 0) toast(`“${prompt.name}”: ${changed.join(' and ')}.`)
       get().focusComposer()
       requestAnimationFrame(() =>
         composerInput?.setSelectionRange(composerInput.value.length, composerInput.value.length),

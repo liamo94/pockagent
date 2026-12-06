@@ -15,10 +15,10 @@ export interface Platform {
   paste(): Promise<void>
   /** Opens a file in the app with this ID (macOS: bundle ID), wherever it's installed. Rejects if it can't. */
   openWith(path: string, appId: string): Promise<void>
+  /** The text selected in the frontmost app, or null. Needs the same access as paste. */
+  selectedText(): Promise<string | null>
 
   // Not built yet: placeholders for roadmap features, so callers can be written against them.
-  /** The text selected in the app you came from (ROADMAP.md, Phase 4: act on selected text). */
-  selectedText(): Promise<string | null>
   /** A screenshot of a region you pick, as PNG bytes (Phase 4: screenshot to ask). */
   captureScreen(): Promise<Uint8Array | null>
   /** The app you came from, and its page if it's a browser (Phase 10: context from your Mac). */

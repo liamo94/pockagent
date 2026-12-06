@@ -3,10 +3,12 @@ import {
   ArrowUpIcon,
   ClipboardIcon,
   ClockIcon,
+  CopyIcon,
   FileTextIcon,
   PaperclipIcon,
   PencilIcon,
   PlusIcon,
+  ReplaceIcon,
   SquareIcon,
   XIcon,
 } from 'lucide-react'
@@ -35,6 +37,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
   const queueMessage = useStore((s) => s.queueMessage)
+  const replacing = useReplacing(chatId) && !busy
   const stopHint = useShortcutHint('stop-reply')
   /** Where ↑ and ↓ are in what you've sent (shared/message-history.ts). */
   const history = useRef<HistoryBrowse | null>(null)
@@ -88,6 +91,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }
 
   const submit = (): void => {
+    // After acting on selected text, ↩ in an empty composer puts the reply in its place.
+    if (!text.trim() && pending.length === 0 && replacing) return void runCommand('paste-last-reply')
     if (!text.trim() && pending.length === 0) return
     if (busy && chatId) {
       // It goes when the reply finishes.
@@ -171,6 +176,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     >
       <ContextWarning />
       {chatId && <QueuedChip chatId={chatId} />}
+      {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
       {clipboardOffer && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
           <button
@@ -383,6 +389,45 @@ function SlashMenu({
           <span className="truncate text-xs text-muted-foreground">{item.title}</span>
         </div>
       ))}
+    </div>
+  )
+}
+
+/**
+ * Whether this chat came from acting on selected text with an action that replaces it, and its
+ * last reply has finished, so ↩ can paste it over the selection.
+ */
+function useReplacing(chatId: string | null): boolean {
+  return useStore((s) => {
+    const last = chatId ? s.messages[chatId]?.at(-1) : undefined
+    return (
+      !!chatId &&
+      s.selection?.chatId === chatId &&
+      s.selection.replaces &&
+      last?.role === 'assistant' &&
+      last.status === 'complete'
+    )
+  })
+}
+
+/** Offers to put the reply where the selected text was, or copy it. Keep chatting to refine it first. */
+function ReplaceBar() {
+  const copyHint = useShortcutHint('copy-last-reply')
+  return (
+    <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5 text-xs">
+      <Button size="sm" className="h-7 rounded-full" onClick={() => runCommand('paste-last-reply')}>
+        <ReplaceIcon /> Replace the selection ↩
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-7 rounded-full"
+        aria-label={`Copy reply${copyHint}`}
+        onClick={() => runCommand('copy-last-reply')}
+      >
+        <CopyIcon /> Copy
+      </Button>
+      <span className="truncate text-muted-foreground">or keep chatting to change it</span>
     </div>
   )
 }

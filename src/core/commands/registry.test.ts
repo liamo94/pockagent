@@ -25,7 +25,7 @@ describe('CommandRegistry', () => {
   it('offers global commands for system-wide shortcuts', () => {
     const forward = vi.fn()
     const handlers = new CommandRegistry(mainHandlers(), forward, vi.fn()).globalHandlers()
-    expect(Object.keys(handlers)).toEqual(['toggle-window', 'new-chat'])
+    expect(Object.keys(handlers)).toEqual(['toggle-window', 'new-chat', 'act-on-selection'])
     handlers['new-chat']!()
     expect(forward).toHaveBeenCalledWith('new-chat')
   })
