@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estimateTokens, IMAGE_TOKENS } from './estimate-tokens'
+import { estimateBreakdown, estimateTokens, IMAGE_TOKENS } from './estimate-tokens'
 
 describe('estimateTokens', () => {
   it('counts about four characters a token, plus a little per message', () => {
@@ -48,5 +48,50 @@ describe('estimateTokens', () => {
       ],
     })
     expect(tokens).toBe(4 + 6 + (4 + 8))
+  })
+})
+
+describe('estimateBreakdown', () => {
+  it('splits the tokens by kind, and they add up to the estimate', () => {
+    const context = {
+      instructions: 'Be brief.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: [
+            { type: 'file' as const, data: new Uint8Array(10), mediaType: 'image/png' },
+            { type: 'text' as const, text: '<file name="a.md">\nhi\n</file>' }, // 29 characters: 8 tokens
+            { type: 'text' as const, text: 'What are these?' }, // 15: 4
+          ],
+        },
+        {
+          role: 'assistant' as const,
+          content: [
+            { type: 'text' as const, text: 'Let me look.' }, // 12: 3
+            { type: 'tool-call' as const, toolCallId: '1', toolName: 'look', input: {} }, // look{}: 2
+          ],
+        },
+        {
+          role: 'tool' as const,
+          content: [
+            {
+              type: 'tool-result' as const,
+              toolCallId: '1',
+              toolName: 'look',
+              output: { type: 'text' as const, value: 'ok' }, // {"type":"text","value":"ok"}: 7
+            },
+          ],
+        },
+      ],
+    }
+    const breakdown = estimateBreakdown(context)
+    expect(breakdown).toEqual({
+      instructions: 4 + 3,
+      user: 4 + 4,
+      assistant: 4 + 3,
+      tools: 2 + (4 + 7),
+      attachments: IMAGE_TOKENS + 8,
+    })
+    expect(estimateTokens(context)).toBe(Object.values(breakdown).reduce((a, b) => a + b, 0))
   })
 })

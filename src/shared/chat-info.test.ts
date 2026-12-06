@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { chatInfoGroups, type InfoGroup } from './chat-info'
+import type { Chat, ChatInfo, Message, TokenUsage } from './types'
+
+const HOUR = 3_600_000
+const now = 100 * HOUR
+const chat = { createdAt: now - 3 * HOUR, lastActiveAt: now - 5 * 60_000 } as Chat
+const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
+
+const message = (role: Message['role'], usage: TokenUsage | null = null, text = 'x'): Message =>
+  ({ role, usage, status: 'complete', parts: [{ type: 'text', text }] }) as Message
+
+const info: ChatInfo = {
+  breakdown: { instructions: 0, user: 3000, assistant: 6000, tools: 0, attachments: 1000 },
+  size: { tokens: 10_000, limit: 200_000 },
+}
+
+/** Each group's rows as `label: value (hint)`. */
+const read = (groups: InfoGroup[]): Record<string, string[]> =>
+  Object.fromEntries(
+    groups.map((g) => [g.heading, g.rows.map((r) => `${r.label}: ${r.value}${r.hint ? ` (${r.hint})` : ''}`)]),
+  )
+
+describe('chatInfoGroups', () => {
+  it('says what the chat is, what its next request sends and what it has cost', () => {
+    const messages = [
+      message('user'),
+      message('assistant', { inputTokens: 11_000, cacheWriteTokens: 11_000, outputTokens: 400, price }),
+      message('user'),
+      message('assistant', {
+        inputTokens: 12_000,
+        cachedInputTokens: 11_000,
+        cacheWriteTokens: 1000,
+        outputTokens: 600,
+        reasoningTokens: 300,
+        price,
+      }),
+    ]
+    expect(read(chatInfoGroups({ chat, messages, modelName: 'Claude Test', info, now }))).toEqual({
+      Chat: ['Model: Claude Test', 'Started: 3h ago', 'Last active: 5m ago', 'Messages: 2 yours · 2 replies'],
+      'Next request, by estimate': [
+        'System prompt: None (Your custom instructions)',
+        'Your messages: 3K · 30%',
+        'Replies: 6K · 60% (Without their thinking, which isn’t sent again)',
+        'Attachments: 1K · 10% (Images and text files)',
+        'Total: 10K of 200K · 5% (Sent again with every reply)',
+      ],
+      'Spent so far': [
+        'Tokens in: 23K',
+        'Read from the cache: 11K · 48% (Of the tokens in, at a tenth of the price or less)',
+        'Written to the cache: 12K · 52% (Of the tokens in, at a quarter more)',
+        'Tokens out: 1K',
+        'Thinking: 300 · 30% (Of the tokens out)',
+        // 12K written at $3.75 a million, 11K read at $0.30, and 1K out at $15.
+        'Cost: $0.063',
+      ],
+    })
+  })
+
+  it('mentions the summary in a compacted chat, and tools when it used them', () => {
+    const messages = [message('summary'), message('user')]
+    const compacted = {
+      breakdown: { ...info.breakdown, instructions: 500, tools: 200 },
+      size: { tokens: 10_700, limit: null },
+    }
+    const groups = read(chatInfoGroups({ chat, messages, modelName: 'Claude Test', info: compacted, now }))
+    expect(groups.Chat).toContain('Messages: 1 yours · 0 replies · 1 summary')
+    expect(groups['Next request, by estimate']).toEqual([
+      'System prompt: 500 · 5% (Your custom instructions and the summary)',
+      'Your messages: 3K · 28%',
+      'Replies: 6K · 56% (Without their thinking, which isn’t sent again)',
+      'Tool calls: 200 · 2% (And their results)',
+      'Attachments: 1K · 9% (Images and text files)',
+      'Total: 11K (Sent again with every reply. Messages before the summary aren’t. The model’s limit isn’t known)',
+    ])
+  })
+
+  it('waits for the estimate, and says when nothing has been spent', () => {
+    const groups = read(
+      chatInfoGroups({ chat, messages: [message('user')], modelName: 'Claude Test', info: null, now }),
+    )
+    expect(groups['Next request, by estimate']).toEqual([])
+    expect(groups['Spent so far']).toEqual(['Nothing yet: '])
+  })
+
+  it('says a plan covers it, or that the price isn’t known', () => {
+    const plan = [message('assistant', { inputTokens: 900, outputTokens: 100, apiCost: 0.02 })]
+    expect(read(chatInfoGroups({ chat, messages: plan, modelName: 'Claude', info, now }))['Spent so far']).toContain(
+      'Cost: Your plan covers it (About $0.02 at API prices)',
+    )
+    const unknown = [message('assistant', { inputTokens: 900, outputTokens: 100 })]
+    expect(read(chatInfoGroups({ chat, messages: unknown, modelName: 'X', info, now }))['Spent so far']).toContain(
+      'Cost: Unknown (On your plan, or at a price nobody knows)',
+    )
+  })
+})

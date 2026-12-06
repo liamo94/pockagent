@@ -52,4 +52,5 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
     return openInEditor(path, settings.settings.editor)
   },
   viewing: (chatId) => chats.setViewing(chatId),
+  info: (chatId) => chats.info(chatId),
 })

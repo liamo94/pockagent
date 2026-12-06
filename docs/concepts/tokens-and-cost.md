@@ -54,6 +54,13 @@ their contents. Every image counts as a full-size one (`IMAGE_TOKENS`, about 1,6
 warning that comes a little early is better than one that comes too late. Close enough to say "this
 chat is about 80% full", which is all it's for.
 
+`estimateBreakdown` makes the same estimate split by kind: the system prompt, your messages,
+replies, tool calls and their results, and attachments (images, and text files inlined as
+`<file name="…">` blocks). `estimateTokens` is its sum. ⌘K → Chat info… shows it for the open
+chat, as `ChatService.info` works it out. It's a breakdown of the next request, not of what the
+chat has cost, but every request sends all of it again, so the biggest part of it is what makes
+each reply expensive. Often that's one pasted file or screenshot.
+
 ## How full a chat is
 
 The estimate is compared with the room the model has for what you send (`roomToSend` in

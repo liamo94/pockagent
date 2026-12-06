@@ -1,0 +1,88 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ScanSearchIcon, ShrinkIcon } from 'lucide-react'
+import { chatInfoGroups } from '@shared/chat-info'
+import { commandApplies, findCommand } from '@shared/commands'
+import { fuzzySort } from '@shared/fuzzy'
+import type { ChatInfo } from '@shared/types'
+import { CommandGroup, CommandItem } from '@/components/ui/command'
+import { api } from '@/lib/api'
+import { runCommand, useCommandContext } from '@/lib/commands'
+import { useCurrentMessages } from '@/lib/store'
+
+/** Things to do about what Chat info shows. */
+const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
+  { id: 'open-inspector', title: 'Open inspector', icon: <ScanSearchIcon /> },
+  { id: 'compact-chat', title: 'Compact chat', icon: <ShrinkIcon /> },
+]
+
+/** ⌘K's "Chat info…" page: the chat's model and dates, where its tokens go, and what it has cost. */
+export function ChatInfoPage({ query, close }: { query: string; close: (then: () => void) => void }) {
+  const ctx = useCommandContext()
+  const messages = useCurrentMessages()
+  const chat = ctx.chat
+  const [info, setInfo] = useState<{ chatId: string; info: ChatInfo | null } | null>(null)
+  // Asked again when a message is added, or a reply finishes, not on every word of one.
+  const last = messages.at(-1)
+  const version = `${messages.length}:${last?.id}:${last?.status}`
+
+  const chatId = chat?.id
+  useEffect(() => {
+    if (!chatId) return
+    let current = true
+    api.chats.info(chatId).then(
+      (result) => current && setInfo({ chatId, info: result }),
+      () => {
+        // The estimate rows stay empty; the rest doesn't need main.
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [chatId, version])
+
+  if (!chat) return null
+  const groups = chatInfoGroups({
+    chat,
+    messages,
+    modelName: ctx.modelName ?? chat.model.modelId,
+    info: info?.chatId === chat.id ? info.info : null,
+  })
+  const actions = fuzzySort(
+    ACTIONS.filter((a) => commandApplies(findCommand(a.id)!, ctx)),
+    query,
+    (a) => a.title,
+  )
+
+  return (
+    <>
+      {groups.map(({ heading, rows }) => {
+        const shown = fuzzySort(rows, query, (r) => r.label)
+        return (
+          shown.length > 0 && (
+            <CommandGroup key={heading} heading={heading}>
+              {shown.map((row) => (
+                <CommandItem key={row.id} value={`${heading}:${row.id}`}>
+                  <div className="min-w-0 flex-1">
+                    <div>{row.label}</div>
+                    {row.hint && <div className="text-xs text-muted-foreground">{row.hint}</div>}
+                  </div>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{row.value}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )
+        )
+      })}
+      {actions.length > 0 && (
+        <CommandGroup>
+          {actions.map((a) => (
+            <CommandItem key={a.id} value={`action:${a.id}`} onSelect={() => close(() => runCommand(a.id))}>
+              {a.icon}
+              {a.title}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      )}
+    </>
+  )
+}

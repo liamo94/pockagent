@@ -45,6 +45,27 @@ export interface ModelLimits {
   output?: number
 }
 
+/** Where the tokens of what a chat sends go, by estimate (core/ai/context/estimate-tokens.ts). */
+export interface TokenBreakdown {
+  /** The system prompt: your custom instructions, and the summary in a compacted chat. */
+  instructions: number
+  /** Your messages, without their attachments. */
+  user: number
+  /** Replies, without their tool calls. */
+  assistant: number
+  /** Tool calls and their results. */
+  tools: number
+  /** Images and text files you attached. */
+  attachments: number
+}
+
+/** What Chat info shows that only main can work out: what the next request would send. */
+export interface ChatInfo {
+  breakdown: TokenBreakdown
+  /** The breakdown added up, and the most the model can be sent, when it's known. */
+  size: { tokens: number; limit: number | null }
+}
+
 /** How full a chat is for its model, by estimate. */
 export interface ContextSize {
   /** The chat's estimated size, in tokens. */

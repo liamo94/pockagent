@@ -41,6 +41,7 @@ import {
   SquarePenIcon,
   StethoscopeIcon,
   FileJsonIcon,
+  InfoIcon,
   ScanSearchIcon,
   SunIcon,
   SunMoonIcon,
@@ -67,6 +68,7 @@ import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
 import { useChatStatus, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
 import { Highlight } from './Highlight'
 import { ModelRow } from './ModelPicker'
+import { ChatInfoPage } from './ChatInfoPage'
 import { ShortcutsPage } from './ShortcutsPage'
 import { StatusDot } from './StatusDot'
 
@@ -103,6 +105,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'continue-reply': <ChevronsRightIcon />,
   'edit-last-message': <PencilIcon />,
   'find-in-chat': <SearchIcon />,
+  'chat-info': <InfoIcon />,
   'rename-chat': <PencilLineIcon />,
   'archive-chat': <ArchiveIcon />,
   'unarchive-chat': <ArchiveRestoreIcon />,
@@ -131,6 +134,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   rename: 'New name…',
   appearance: 'Choose an appearance…',
   shortcuts: 'Search shortcuts…',
+  info: 'Search chat info…',
 }
 
 /** How many chats and models the top level shows; "Open chat…" lists every chat. */
@@ -319,6 +323,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
           </CommandGroup>
         )}
         {page === 'shortcuts' && <ShortcutsPage query={query} close={close} />}
+        {page === 'info' && <ChatInfoPage query={query} close={close} />}
         {renaming && newName && newName !== renaming.title && (
           <CommandGroup heading="Rename chat">
             <CommandItem value="rename" onSelect={() => close(() => void api.chats.rename(renaming.id, newName))}>

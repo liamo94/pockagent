@@ -40,6 +40,11 @@ export async function buildContext(input: {
   return { instructions: parts.filter(Boolean).join('\n\n') || undefined, messages }
 }
 
+const inlineFile = (name: string, body: string): string => `<file name="${name}">\n${body}\n</file>`
+
+/** Whether a text part is an attached text file, inlined by buildContext. */
+export const isInlinedFile = (text: string): boolean => text.startsWith('<file name="') && text.endsWith('</file>')
+
 /** Text files are inlined as text; images go as files, which vision models can read. */
 async function userMessage(message: Message, loadAttachment: LoadAttachment): Promise<ModelMessage> {
   const text = messageText(message)
@@ -51,7 +56,7 @@ async function userMessage(message: Message, loadAttachment: LoadAttachment): Pr
     if (a.kind === 'image') content.push({ type: 'file', data: stored.data, mediaType: stored.mediaType })
     else {
       const body = new TextDecoder().decode(stored.data)
-      content.push({ type: 'text', text: `<file name="${a.name}">\n${body}\n</file>` })
+      content.push({ type: 'text', text: inlineFile(a.name, body) })
     }
   }
   if (text) content.push({ type: 'text', text })

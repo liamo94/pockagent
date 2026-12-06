@@ -37,8 +37,6 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
    leaves attachments out (named by their size), so a replay rebuilds the request from the chat
    rather than resending the record. Let the Diff tab compare a replay with the request it
    replays, not only with the last one in the chat.
-7. **Chat info in ⌘K:** model, dates, message count, tokens by kind (system prompt, your messages,
-   replies, attachments, thinking), cache hits and cost.
 8. **Token counter in the composer.** The estimate (`estimateTokens`) as you type, checked with
    the provider's counting endpoint where there is one, against the model's limit. Also start the
    chat's size from the last reply's real count, the provider's own count of what it was sent
@@ -77,6 +75,10 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
     browse, so it gives you the commands to run instead. Put it first in the system prompt, where it
     never changes, so it doesn't break the prompt cache. It goes away when tools arrive (9.4, 9.12).
     A bug fix, so it can go any time. Concept page: prompts.
+16. **The biggest messages in Chat info.** A fourth group on the Chat info page: the three or so
+    messages that take the most of the next request, by estimate, with their share. Picking one
+    closes ⌘K and scrolls to it. Needs a per-message estimate from main (`estimateBreakdown` per
+    model message, mapped back to the saved message). Concept page: tokens and cost.
 
 ## Phase 4: Faster quick loop
 
