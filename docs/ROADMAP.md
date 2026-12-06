@@ -36,34 +36,6 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 10. **Usage.** Monthly spend in Settings, a dashboard by model and day, and Usage in ⌘K. Titles
     save no usage yet: record every model call, titles included, somewhere the dashboard can add
     up by model and day.
-11. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
-    work before a refusal. The refusal itself, our backstop, is still untested against the real
-    CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
-12. **Why a request missed the cache.** Anthropic's cache diagnostics (beta
-    `cache-diagnosis-2026-04-07`): send the previous reply's message id, and the response says
-    where this request stopped matching it. Show that in the inspector next to Prompt cache, so
-    "None" comes with a reason. `@ai-sdk/anthropic` 4.0.95 has no option for it, so check a newer
-    version first. Concept page: prompt caching.
-13. **Keep the cache across a pause.** The cache lasts 5 minutes, so a reply after a longer pause
-    writes the whole chat again. Try both ways and compare the cost in the inspector: re-send the
-    last request with `max_tokens: 0` shortly before the 5 minutes run out, which Anthropic bills
-    as a cache read (not streamed: it refuses `max_tokens: 0` with `stream: true`), or the 1-hour
-    cache. A 1-hour write costs 2× input, and models.dev's `cache_write` is the 5-minute price, so
-    `ModelPrice` needs a second write price, and usage needs Anthropic's split of writes by TTL
-    (`cache_creation.ephemeral_1h_input_tokens`), which `@ai-sdk/anthropic` doesn't pass on yet.
-    Only for the chat you're in, and a few times at most. Concept page: prompt caching.
-14. **Automatic caching, to compare.** Anthropic can place the breakpoint itself and move it as the
-    chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
-    breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
-    one if it's as good. Concept page: prompt caching.
-15. **Tell the model it has no tools.** Asked to check a port, Sonnet 5.5 through Claude Code said
-    "I can run the check for you", then wrote `<invoke name="Bash">` markup into its reply as text.
-    Claude Code runs with `tools: []`, and no tools ship for API keys either, but the system prompt
-    is only your custom instructions, so nothing tells the model it can't act. Add a built-in prompt
-    in `core/ai/prompts/`, sent while a chat has no tools: it can't run commands, read files or
-    browse, so it gives you the commands to run instead. Put it first in the system prompt, where it
-    never changes, so it doesn't break the prompt cache. It goes away when tools arrive (9.4, 9.12).
-    A bug fix, so it can go any time. Concept page: prompts.
 16. **The biggest messages in Chat info.** A fourth group on the Chat info page: the three or so
     messages that take the most of the next request, by estimate, with their share. Picking one
     closes ⌘K and scrolls to it. Needs a per-message estimate from main (`estimateBreakdown` per
@@ -120,6 +92,9 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 
 ## Phase 6: Model and context controls
 
+Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
+and Claude Code login, so they're best run together.
+
 1. **Reasoning controls.** A "Thinking: …" picker, saved per chat, shown only for models that can
    reason. `AgentRun.reasoning` already takes the level. Concept page: reasoning.
 2. **Per-chat system prompts, then personas:** a prompt, model and reasoning level saved together,
@@ -145,6 +120,26 @@ See exactly what goes to the model and what it costs. Most of this phase is for 
 12. **Gemini and OpenRouter,** one provider file each.
 13. **Local models.** A third sign-in type (a local server) in `definition.ts` and `registry.ts`,
     then Ollama and LM Studio. Concept page: models and providers.
+14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
+    work before a refusal. The refusal itself, our backstop, is still untested against the real
+    CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
+15. **Why a request missed the cache.** Anthropic's cache diagnostics (beta
+    `cache-diagnosis-2026-04-07`): send the previous reply's message id, and the response says
+    where this request stopped matching it. Show that in the inspector next to Prompt cache, so
+    "None" comes with a reason. `@ai-sdk/anthropic` 4.0.95 has no option for it, so check a newer
+    version first. Concept page: prompt caching.
+16. **Keep the cache across a pause.** The cache lasts 5 minutes, so a reply after a longer pause
+    writes the whole chat again. Try both ways and compare the cost in the inspector: re-send the
+    last request with `max_tokens: 0` shortly before the 5 minutes run out, which Anthropic bills
+    as a cache read (not streamed: it refuses `max_tokens: 0` with `stream: true`), or the 1-hour
+    cache. A 1-hour write costs 2× input, and models.dev's `cache_write` is the 5-minute price, so
+    `ModelPrice` needs a second write price, and usage needs Anthropic's split of writes by TTL
+    (`cache_creation.ephemeral_1h_input_tokens`), which `@ai-sdk/anthropic` doesn't pass on yet.
+    Only for the chat you're in, and a few times at most. Concept page: prompt caching.
+17. **Automatic caching, to compare.** Anthropic can place the breakpoint itself and move it as the
+    chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
+    breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
+    one if it's as good. Concept page: prompt caching.
 
 ## Phase 7: Privacy
 

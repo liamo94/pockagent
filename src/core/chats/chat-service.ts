@@ -58,6 +58,7 @@ interface NextRequest {
  * when chats change, and how full the open chat is.
  */
 export class ChatService {
+  private tools: ToolRegistry
   private statuses: StatusTracker
   private runner: ChatRunner
   private summariser: Summariser
@@ -69,6 +70,7 @@ export class ChatService {
   private measurements = 0
 
   constructor(private deps: Deps) {
+    this.tools = deps.tools ?? new ToolRegistry()
     this.summariser = new Summariser(deps.providers)
     this.statuses = new StatusTracker(deps.isWindowVisible, (statuses) => {
       deps.emit({ type: 'statuses', statuses })
@@ -76,7 +78,7 @@ export class ChatService {
     })
     this.runner = new ChatRunner({
       ...deps,
-      tools: deps.tools ?? new ToolRegistry(),
+      tools: this.tools,
       approve: deps.approve ?? refuseAll,
       statuses: this.statuses,
       titler: new Titler(deps),
@@ -245,6 +247,7 @@ export class ChatService {
       messages,
       systemPrompt: settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
+      noTools: this.tools.list().length === 0,
     })
   }
 

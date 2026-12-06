@@ -340,6 +340,7 @@ export class ChatRunner {
       messages,
       systemPrompt: settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
+      noTools: this.deps.tools.list().length === 0,
     })
   }
 

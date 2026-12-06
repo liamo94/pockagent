@@ -5,6 +5,7 @@ import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { messageText, textParts } from '@shared/message-parts'
 import type { AppEvent, ChatStatus, ModelPrice } from '@shared/types'
 import { ChatRunner } from './chat-runner'
+import { estimateTextTokens } from '../ai/context/estimate-tokens'
 import { PROMPTS } from '../ai/prompts'
 import { ChatService } from './chat-service'
 import { StatusTracker } from './status-tracker'
@@ -18,6 +19,13 @@ import { SqliteChatStore } from '../storage/sqlite-chat-store'
 import { z } from 'zod'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
+/** The system prompt replies send here: the no-tools prompt (no tools are registered), then the custom instructions. */
+const SYSTEM_PROMPT = `${PROMPTS.noTools}\n\nBe brief.`
+/**
+ * What the no-tools prompt adds to the estimate. The test model has this much more room, so the
+ * sizes below are about "Be brief." and the chat: 800 tokens of room after the reply's.
+ */
+const NO_TOOLS = estimateTextTokens(SYSTEM_PROMPT) - estimateTextTokens('Be brief.')
 const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -83,7 +91,7 @@ function setup(
   const providers = {
     languageModel,
     models: () => [
-      { ...model, name: 'Test', price: options.price?.() ?? price, limits: { context: 1000, output: 200 } },
+      { ...model, name: 'Test', price: options.price?.() ?? price, limits: { context: 1000 + NO_TOOLS, output: 200 } },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
     billingUrl: () => 'https://example.com/billing',
@@ -134,7 +142,7 @@ describe('ChatService', () => {
       { seq: 1, update: { index: 0, part: { type: 'text', text: 'Hel' } } },
       { seq: 2, update: { index: 0, append: 'lo!' } },
     ])
-    expect(chatModel.doStreamCalls[0]!.prompt[0]).toMatchObject({ role: 'system', content: 'Be brief.' })
+    expect(chatModel.doStreamCalls[0]!.prompt[0]).toMatchObject({ role: 'system', content: SYSTEM_PROMPT })
 
     // Window hidden: the reply is unread and you get told about it.
     expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'unread' } })
@@ -442,6 +450,14 @@ describe('ChatService', () => {
       return setup(new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }), { tools })
     }
 
+    it('leaves out the no-tools prompt once the chat has tools', async () => {
+      const { store, service } = withTools(streamOf(['done']))
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(await service.info(chat.id)).toMatchObject({ breakdown: { instructions: 3 + 4 } })
+    })
+
     // Both: the first call's 1 token out as counted, plus 3 estimated for "Twelve chars", the
     // call that broke off. Not an estimate of everything written, which counts the first call twice.
     it('keeps what its finished calls used when stopped, and estimates only the call that broke off', async () => {
@@ -474,7 +490,7 @@ describe('ChatService', () => {
     await service.send(chat.id, 'x'.repeat(2600), [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     // "Be brief." (3 + 4), the message (650 + 4) and the reply (1 + 4), of 800 left after the reply's room.
-    expect(await service.contextSize(chat.id)).toEqual({ tokens: 666, limit: 800, level: 'near' })
+    expect(await service.contextSize(chat.id)).toEqual({ tokens: 666 + NO_TOOLS, limit: 800 + NO_TOOLS, level: 'near' })
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
     expect(await service.contextSize(unknown.id)).toBeNull()
@@ -489,13 +505,13 @@ describe('ChatService', () => {
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     expect(await service.info(chat.id)).toEqual({
       // The message's wrapping counts as yours, and the inlined file (427 characters, with its tag) as an attachment.
-      breakdown: { instructions: 3 + 4, user: 4 + 10, assistant: 4 + 1, tools: 0, attachments: 107 },
-      size: { tokens: 7 + 14 + 5 + 107, counted: false, limit: 800 },
+      breakdown: { instructions: NO_TOOLS + 3 + 4, user: 4 + 10, assistant: 4 + 1, tools: 0, attachments: 107 },
+      size: { tokens: NO_TOOLS + 7 + 14 + 5 + 107, counted: false, limit: 800 + NO_TOOLS },
       canCount: false,
     })
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
-    expect(await service.info(unknown.id)).toMatchObject({ size: { tokens: 7, limit: null } })
+    expect(await service.info(unknown.id)).toMatchObject({ size: { tokens: NO_TOOLS + 7, limit: null } })
     expect(await service.info('missing')).toBeNull()
   })
 
@@ -505,7 +521,7 @@ describe('ChatService', () => {
     await service.send(chat.id, 'x'.repeat(2600), [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     // The mock provider counted the reply's request as 1 token; only the reply (1 + 4) is estimated.
-    expect(await service.contextSize(chat.id)).toEqual({ tokens: 1 + 5, limit: 800, level: 'ok' })
+    expect(await service.contextSize(chat.id)).toEqual({ tokens: 1 + 5, limit: 800 + NO_TOOLS, level: 'ok' })
     expect(await service.info(chat.id)).toMatchObject({ size: { tokens: 6, counted: true }, canCount: true })
     expect(await service.countTokens(chat.id)).toBe(650)
   })
@@ -588,7 +604,9 @@ describe('ChatService', () => {
 
     await service.send(chat.id, 'x'.repeat(2600), [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
-    await vi.waitFor(() => expect(sizes().at(-1)?.size).toEqual({ tokens: 666, limit: 800, level: 'near' }))
+    await vi.waitFor(() =>
+      expect(sizes().at(-1)?.size).toEqual({ tokens: 666 + NO_TOOLS, limit: 800 + NO_TOOLS, level: 'near' }),
+    )
 
     // Chats you aren't looking at aren't measured.
     const before = sizes().length
@@ -647,7 +665,7 @@ describe('ChatService', () => {
 
     it('compacts when the provider counted the chat as nearly full, though the estimate is small', async () => {
       // Code, say: the provider counted the first request as 750 tokens, where the estimate says 10.
-      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok'], { inputTokens: 750 }) })
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok'], { inputTokens: 750 + NO_TOOLS }) })
       const { store, service } = setup(chatModel, { counts: 750 })
       const chat = await store.createChat(model)
       await exchange(service, chat.id, 'first')

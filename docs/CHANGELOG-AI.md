@@ -4,6 +4,14 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-06: telling the model it has no tools
+
+- **A model used to tools acts as if it has them.** Sonnet 5.5 through Claude Code offered to run
+  a check, then wrote `<invoke name="Bash">` tool-call markup into its reply as plain text. Claude
+  Code runs with `tools: []`, so nothing ran, and nothing in the request said it couldn't. A chat
+  with no tools now gets `core/ai/prompts/no-tools.md` at the start of its system prompt. See
+  [concepts/prompts.md](concepts/prompts.md).
+
 ## 2026-12-06: replaying a request
 
 - **First use of the AI SDK's `reasoning` option.** Replay can set it: `'provider-default'`,

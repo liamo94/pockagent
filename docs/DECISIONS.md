@@ -225,6 +225,11 @@ something, and paste the answer back where you were.
   it starts at the newest, and the title that follows a reply doesn't take over. Inspect on a
   reply that wasn't recorded says so rather than showing another request. With recording off, it
   says so and offers the switch.
+- **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
+  the model can only reply with text, and gives you the commands to run instead. It's first,
+  before your custom instructions, because it never changes, so the prompt cache isn't broken.
+  It's sent for Claude Code too, which runs with its tools off, and left out once a chat has
+  tools.
 - **Replies run through our own agent loop** (`core/ai/loop/`), with no tools yet, so tools and approvals
   can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
