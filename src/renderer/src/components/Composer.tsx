@@ -4,7 +4,6 @@ import {
   ClipboardIcon,
   ClockIcon,
   CopyIcon,
-  FileTextIcon,
   PaperclipIcon,
   PencilIcon,
   PlusIcon,
@@ -14,16 +13,18 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
+import { oneLine } from '@shared/format'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
-import { runCommand, useShortcutHint } from '@/lib/commands'
+import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName } from '@/lib/format'
-import { composerRef, draftAttachment, useCurrentChat, useDraft, useQueued, useStore } from '@/lib/store'
+import { composerRef, draftAttachment, revokeUrls, useCurrentChat, useDraft, useQueued, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { AttachmentChip } from './AttachmentChip'
 import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
 
@@ -66,8 +67,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   const remove = (key: number): void =>
     updateDraft(chatId, (draft) => {
-      const item = draft.attachments.find((p) => p.key === key)
-      if (item?.url) URL.revokeObjectURL(item.url)
+      revokeUrls(draft.attachments.filter((p) => p.key === key))
       return { ...draft, attachments: draft.attachments.filter((p) => p.key !== key) }
     })
 
@@ -92,7 +92,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   const submit = (): void => {
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
-    if (!text.trim() && pending.length === 0 && replacing) return void runCommand('paste-last-reply')
+    if (!text.trim() && pending.length === 0 && replacing) return replaceSelection()
     if (!text.trim() && pending.length === 0) return
     if (busy && chatId) {
       // It goes when the reply finishes.
@@ -101,7 +101,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return
     }
     const attachments = pending.map((p) => p.input)
-    pending.forEach((p) => p.url && URL.revokeObjectURL(p.url))
+    revokeUrls(pending)
     updateDraft(chatId, () => ({ text: '', attachments: [] }))
     dismissClipboardOffer()
     send(text.trim(), attachments).catch((error: Error) => {
@@ -145,7 +145,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     else if (item.id === 'new') runCommand('new-chat')
     else if (item.id === 'system') store.setSystemPromptOpen(true)
     else {
-      pending.forEach((p) => p.url && URL.revokeObjectURL(p.url))
+      revokeUrls(pending)
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
     }
   }
@@ -216,24 +216,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         {pending.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-2.5 pt-2.5">
             {pending.map((p) => (
-              <div key={p.key} className="group relative">
-                {p.url ? (
-                  <img src={p.url} alt={p.input.name} className="size-14 rounded-lg border object-cover" />
-                ) : (
-                  <div className="flex h-14 max-w-40 items-center gap-1.5 rounded-lg border bg-muted px-2 text-xs">
-                    <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{p.input.name}</span>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  aria-label={`Remove ${p.input.name}`}
-                  onClick={() => remove(p.key)}
-                  className="absolute -top-1.5 -right-1.5 hidden rounded-full border bg-popover p-0.5 group-hover:block"
-                >
-                  <XIcon className="size-3" />
-                </button>
-              </div>
+              <AttachmentChip key={p.key} name={p.input.name} imageUrl={p.url} onRemove={() => remove(p.key)} />
             ))}
           </div>
         )}
@@ -415,7 +398,7 @@ function ReplaceBar() {
   const copyHint = useShortcutHint('copy-last-reply')
   return (
     <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5 text-xs">
-      <Button size="sm" className="h-7 rounded-full" onClick={() => runCommand('paste-last-reply')}>
+      <Button size="sm" className="h-7 rounded-full" onClick={replaceSelection}>
         <ReplaceIcon /> Replace the selection ↩
       </Button>
       <Button
@@ -438,7 +421,7 @@ function QueuedChip({ chatId }: { chatId: string }) {
   const unqueueMessage = useStore((s) => s.unqueueMessage)
   if (!queued) return null
   const files = queued.attachments.length
-  const preview = queued.text.replace(/\s+/g, ' ') || `${files} attachment${files === 1 ? '' : 's'}`
+  const preview = oneLine(queued.text) || `${files} attachment${files === 1 ? '' : 's'}`
   return (
     <div className="mx-auto mb-2 flex max-w-3xl">
       <button

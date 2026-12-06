@@ -230,6 +230,12 @@ something, and paste the answer back where you were.
     so then it presses ⌘C for you and puts back what was on the clipboard, every type it held.
     It waits for the shortcut's keys to come up first, or ⌘C would arrive as ⌃⌥⌘C. A clipboard
     manager will see that copy.
+  - **Not over a password.** When the clipboard holds something a password manager marked
+    concealed, it doesn't press ⌘C, and a toast says why: putting the password back would count as
+    a new copy, so the password manager would never clear it.
+  - **One at a time.** A second press of ⌃⌥A or ⌃⌥S while either is still working is ignored, so
+    two copies can't trip over the clipboard. Anything that stops it (no access, nothing selected,
+    an error) brings the window forward with a toast, since a toast behind another app goes unseen.
   - **What's sent:** a new chat gets the action's instruction, then the text in `<text>` tags, as
     one message (`shared/selection-actions.ts`). A saved prompt's text takes the instruction's place,
     with its model, system prompt and files.
@@ -238,6 +244,14 @@ something, and paste the answer back where you were.
     saved prompt), ↩ in an empty composer, or "Replace the selection", pastes the reply back over
     the selection, with paste back. Or keep chatting to change it, and ↩ then pastes the latest
     reply. Those instructions ask for the new text alone, so it can be pasted as it is.
+  - **Replace works once.** After it pastes, or once the window opens again, the selection is
+    gone or you may be in another app, so ↩ goes back to doing nothing in an empty composer. The
+    reply is still in the chat to copy or paste back from ⌘K.
+  - **The instructions live in `shared/selection-actions.ts`,** not `core/ai/prompts/` with the
+    other prompts we write: the UI builds the message, and it can't read `core/`. Quick answer
+    mode (4.6) is the time to move building it to main, and the instructions with it.
+  - The new chat starts with the model and system prompt you'd set for a new chat, if any; a
+    saved prompt's own replace them.
   - It's an ordinary chat in your history. The compact view for quick answers (4.6) should take it
     over when it exists.
 - **Ask about a screenshot (⌃⌥S):** the window gets out of the way, you pick part of the screen,
@@ -247,7 +261,9 @@ something, and paste the answer back where you were.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
     leave out the shadow. Esc cancels, and the window comes back if it was open.
   - **Screen Recording access** is needed, or macOS hands back only the wallpaper. The first
-    press asks for it and says where to allow it. macOS may want pockagent reopened after that.
+    press asks for it and says where to allow it, and to reopen pockagent if it still doesn't
+    work: macOS often won't say it's allowed until then.
+  - The new chat keeps the model and system prompt you'd set for it.
   - The shot is shrunk like any pasted image, so it costs the same tokens as pasting it.
 - **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
 - **Settings** is a page inside the chat window, not a separate window.
@@ -290,7 +306,8 @@ something, and paste the answer back where you were.
   before it (`parentId`) so branching can come later.
 - **System prompt:** your custom instructions (Settings), unless the chat has its own.
   - ⌘K → System prompt… gives the chat on screen its own, sent in place of your custom instructions.
-    A new chat keeps it until its first message saves the chat. Chat info has it too.
+    A new chat keeps it, as it keeps a model you picked for it, until its first message saves the
+    chat, even if you look at other chats meanwhile. Chat info has it too.
   - It's saved on the chat (`systemPrompt`). Null follows your custom instructions, so changing
     them in Settings changes every chat that hasn't got its own; saving the dialog without
     changing them keeps it that way. An empty one sends no instructions at all.
@@ -302,8 +319,9 @@ something, and paste the answer back where you were.
   - Running one (the `/` menu, or ⌘K) puts its text and files in the composer, ahead of anything
     you'd typed, and sends nothing: you can add to it first. Its model switches the chat to it,
     and its system prompt becomes the chat's own; left off, each keeps the chat's. A toast says
-    when either changed, since the system prompt doesn't show anywhere. A model that's no longer
-    available is skipped, with a toast.
+    when either changed, since the system prompt doesn't show anywhere, with Undo to put them
+    back. A model that's no longer available is skipped, with a toast. They go on the chat you ran
+    it in, even if you switch chats while its files load.
   - Their files reach the UI through the API (`prompts.files`), not `fetch` on
     `pockagent-attachment://`: the page's origin can't fetch from the scheme, only show images
     from it.
@@ -345,15 +363,16 @@ something, and paste the answer back where you were.
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **↑ recalls what you've sent,** like a shell. ↑ in an empty composer brings back your last
   message, from any chat, and each ↑ goes further back; ↓ comes forward, and past the newest
-  leaves the composer empty. It goes back 100 messages, each once, and skips deleted chats
-  (`shared/message-history.ts`). It's browsing while the composer holds the message unchanged:
+  leaves the composer empty. It goes back 100 messages, each once, and skips deleted chats and
+  the messages acting on selected text wrote for you (`shared/message-history.ts`). It's browsing while the composer holds the message unchanged:
   type into it and ↑ moves the caret again. A recalled message with several lines moves the caret
   through its lines first.
 - **Queue a message while a reply streams.** ↩ during a reply (or a Compact) queues the message,
   shown as a "Queued" chip above the composer, and it sends when the reply finishes. A second one
   joins the first, a blank line apart, so the model gets one message. Click the chip to edit it
   instead. If the reply is stopped or fails, the message goes back to the composer rather than
-  sending, since you may want to change it (`shared/message-queue.ts`). Deleting the chat puts it
+  sending, since you may want to change it, and a toast says so, naming the chat if it's not the
+  one on screen (`shared/message-queue.ts`). Deleting the chat puts it
   back in the chat's draft, so Undo brings it back too. The queue lives in the UI's memory, like
   drafts.
 - **No alternate reply branches** yet, though storage is ready for them.
@@ -524,7 +543,8 @@ all.
 - **Buttons hidden until you hover also show when you tab to them:** a message's actions (and when
   it's selected with ⌥↑), and a sidebar row's ⋯ button.
 - **The shortcut cheat sheet is a page in ⌘K,** "Keyboard shortcuts…", on ⌘/. Being a ⌘K page means
-  you can search it, and Enter runs the command (if it applies right now). It reads each command's
+  you can search it, and Enter runs the command (if it applies right now, and makes sense from
+  inside the window: not Show or hide pockagent, ⌃⌥A or ⌃⌥S, which work on other apps). It reads each command's
   keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in
   `shared/shortcuts.ts`).
   - Five groups: Anywhere (the global shortcuts), In pockagent, then the keys that aren't

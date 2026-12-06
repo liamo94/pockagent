@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { ChevronRightIcon, FileTextIcon, PaperclipIcon, PlusIcon, XIcon } from 'lucide-react'
+import { ChevronRightIcon, PaperclipIcon, PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { oneLine } from '@shared/format'
 import type { ModelRef, SavedPrompt, SavedPromptPatch } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,6 +19,7 @@ import { api, reportErrors } from '@/lib/api'
 import { fileToAttachment } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
+import { AttachmentChip } from './AttachmentChip'
 import { ModelRow } from './ModelPicker'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
@@ -65,7 +67,7 @@ function PromptRow({ prompt, onOpen }: { prompt: SavedPrompt; onOpen: () => void
       <div className="min-w-0 flex-1">
         <div className="truncate">{prompt.name}</div>
         <div className="truncate text-xs text-muted-foreground">
-          {[prompt.text.replace(/\s+/g, ' ') || 'No text yet', ...about].join(' · ')}
+          {[oneLine(prompt.text) || 'No text yet', ...about].join(' · ')}
         </div>
       </div>
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -155,28 +157,13 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
 
       <div className="flex flex-wrap items-center gap-1.5">
         {prompt.attachments.map((a) => (
-          <div key={a.id} className="group relative">
-            {a.kind === 'image' ? (
-              <img
-                src={`pockagent-attachment://${a.id}`}
-                alt={a.name}
-                className="size-12 rounded-lg border object-cover"
-              />
-            ) : (
-              <div className="flex h-12 max-w-40 items-center gap-1.5 rounded-lg border bg-muted px-2 text-xs">
-                <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{a.name}</span>
-              </div>
-            )}
-            <button
-              type="button"
-              aria-label={`Remove ${a.name}`}
-              onClick={() => reportErrors(api.prompts.removeAttachment(a.id))}
-              className="absolute -top-1.5 -right-1.5 hidden rounded-full border bg-popover p-0.5 group-hover:block"
-            >
-              <XIcon className="size-3" />
-            </button>
-          </div>
+          <AttachmentChip
+            key={a.id}
+            size="sm"
+            name={a.name}
+            imageUrl={a.kind === 'image' ? `pockagent-attachment://${a.id}` : undefined}
+            onRemove={() => reportErrors(api.prompts.removeAttachment(a.id))}
+          />
         ))}
         <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => fileInput.current?.click()}>
           <PaperclipIcon /> Attach files

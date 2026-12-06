@@ -1,3 +1,4 @@
+import { oneLine } from './format'
 import { fuzzySort } from './fuzzy'
 import type { SavedPrompt } from './types'
 
@@ -33,7 +34,7 @@ export function slashItems(prompts: SavedPrompt[], query: string): SlashItem[] {
       kind: 'prompt' as const,
       prompt,
       name: prompt.name,
-      title: prompt.text.replace(/\s+/g, ' ') || 'No text',
+      title: oneLine(prompt.text) || 'No text',
     })),
   ]
   // Typed words can run together after a slash (`/codereview`), so match the name without spaces too.

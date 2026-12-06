@@ -228,6 +228,36 @@ describe('ChatService', () => {
     await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('ok'))
   })
 
+  it('marks a reply that broke off outside the model call as failed', async () => {
+    const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    // The reply starts, then saving it fails.
+    vi.spyOn(store, 'updateMessage').mockRejectedValueOnce(new Error('disk full'))
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'error', error: 'disk full' })
+    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full' })
+  })
+
+  // The UI sends a message queued behind a reply when the chat is free, unless the reply was
+  // stopped or failed (shared/message-queue.ts). It reads that from the reply, so the reply's
+  // final state has to arrive before the status that frees the chat.
+  it('tells the UI how a stopped reply ended before it frees the chat', async () => {
+    const { store, service, events } = setup(
+      new MockLanguageModelV4({ doStream: streamOf(['partial'], { hang: true }) }),
+    )
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'message-delta')).toBe(true))
+    service.stop(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+    const stopped = events.findIndex((e) => e.type === 'message-updated' && e.message.status === 'stopped')
+    const freed = events.findLastIndex((e) => e.type === 'statuses' && !e.statuses[chat.id])
+    expect(stopped).toBeGreaterThan(-1)
+    expect(stopped).toBeLessThan(freed)
+  })
+
   it('keeps partial text when stopped', async () => {
     const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['partial'], { hang: true }) }))
     const chat = await store.createChat(model)

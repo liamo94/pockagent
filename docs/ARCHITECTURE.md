@@ -37,7 +37,9 @@ core/
                   compaction.ts decides what a summary replaces.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
-    prompts/      Every prompt we write, as .md files.
+    prompts/      Every prompt we write, as .md files. One exception: the instructions for acting
+                  on selected text are in shared/selection-actions.ts, because the UI builds
+                  that message (DECISIONS.md).
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
     usage.ts      Token counts: converts the AI SDK's, adds them up across steps, saves the
@@ -57,7 +59,10 @@ core/
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
                   reports every write, so ChatService can tell the UI the chat list changed.
-  lib/            Small helpers, like atomic JSON file writes.
+  selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
+                  act on selected text. main/platform/mac.ts hands it the real clipboard.
+  lib/            Small helpers, like atomic JSON file writes, and oneAtATime for shortcuts
+                  that mustn't overlap.
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 
@@ -132,8 +137,10 @@ checks the defaults.
 implement it in the matching `main/api/` file. Typecheck fails until both sides agree.
 
 **Something OS-specific.** Add it to the `Platform` interface in `main/platform/index.ts`, with
-a fallback, and implement it in `mac.ts`. `selectedText`, `captureScreen` and `frontmostApp`
-are already there as placeholders for roadmap features.
+a fallback, and implement it in `mac.ts`. Logic that doesn't need the OS, like
+`core/selection/copy-selection.ts`, goes in `core/` with the OS bits passed in, so it can be
+tested. `frontmostApp` is already there as a placeholder for a roadmap feature. The global
+shortcuts that use these, ⌃⌥A and ⌃⌥S, are in `main/quick-actions.ts`.
 
 **A theme.** Copy `renderer/src/themes/mangle.css`, rename the selector, import it in
 `styles.css`, and add it to the picker in Settings.

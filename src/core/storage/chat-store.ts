@@ -83,13 +83,14 @@ export interface ChatStore {
   onChange(listener: (chatId: string) => void): () => void
   /** Your saved prompts, by name. They're yours like chats are, so they live and sync with them. */
   listPrompts(): Promise<SavedPrompt[]>
+  /** One saved prompt, or null if it's gone. */
+  getPrompt(id: string): Promise<SavedPrompt | null>
   createPrompt(name: string): Promise<SavedPrompt>
   updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt>
   deletePrompt(id: string): Promise<void>
-  /** Attachment data, served like a message's (getAttachmentData). */
+  /** Attachment data, served like a message's (getAttachmentData). Throws if the prompt is gone. */
   addPromptAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
   removePromptAttachment(id: string): Promise<void>
-
   /** Marks messages left 'streaming' by a crash or quit as stopped. */
   recoverInterrupted(): Promise<void>
   /** Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included. */

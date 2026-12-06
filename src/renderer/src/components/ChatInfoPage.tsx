@@ -13,7 +13,7 @@ import { useCurrentMessages, useStore } from '@/lib/store'
 const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
   { id: 'open-inspector', title: 'Open inspector', icon: <ScanSearchIcon /> },
   { id: 'compact-chat', title: 'Compact chat', icon: <ShrinkIcon /> },
-  { id: 'edit-system-prompt', title: 'Edit system prompt', icon: <ScrollTextIcon /> },
+  { id: 'edit-system-prompt', title: 'System prompt…', icon: <ScrollTextIcon /> },
 ]
 
 /** ⌘K's "Chat info…" page: the chat's model and dates, where its tokens go, and what it has cost. */

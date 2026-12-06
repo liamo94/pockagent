@@ -22,7 +22,7 @@ import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
-import { sameModel } from '@shared/model-ref'
+import { availableModel } from '@shared/model-ref'
 import { selectionMessage, type SelectionAction } from '@shared/selection-actions'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
@@ -59,6 +59,10 @@ export function draftAttachment(input: AttachmentInput): DraftAttachment {
   return { key: nextAttachmentKey++, input, url }
 }
 
+/** Frees the thumbnails of attachments that are sent or removed. */
+export const revokeUrls = (attachments: DraftAttachment[]): void =>
+  attachments.forEach((a) => a.url && URL.revokeObjectURL(a.url))
+
 /** A message waiting for the chat's reply to finish (shared/message-queue.ts), and when it was queued. */
 export interface QueuedMessage extends Draft {
   at: number
@@ -74,9 +78,9 @@ interface State {
   statuses: Record<string, ChatStatus>
   /** null means a new chat that hasn't been sent yet. */
   currentChatId: string | null
-  /** The model picked for a new chat before its first message. */
+  /** The model picked for a new chat before its first message. Kept until that message saves the chat. */
   draftModel: ModelRef | null
-  /** A new chat's own system prompt, set before its first message. Null uses your custom instructions. */
+  /** A new chat's own system prompt, set before its first message, and kept like draftModel. Null uses your custom instructions. */
   draftSystemPrompt: string | null
   /** The "System prompt…" dialog is open, for the chat on screen. */
   systemPromptOpen: boolean
@@ -109,6 +113,8 @@ interface State {
   /**
    * Text selected in another app (the "Act on selected text" shortcut), and the chat its action
    * went to, once you've picked one. `replaces` when ↩ should paste the reply over the selection.
+   * Cleared once the reply replaces it, or the window opens again, since the selection is then
+   * gone or somewhere else.
    */
   selection: { text: string; chatId: string | null; replaces: boolean } | null
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
@@ -175,7 +181,10 @@ interface Actions {
   setSystemPromptOpen(open: boolean): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
-  send(text: string, attachments: AttachmentInput[]): Promise<void>
+  /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */
+  send(text: string, attachments: AttachmentInput[], to?: string | null): Promise<void>
+  /** Forgets the text selected in another app, once its reply has replaced it. */
+  forgetSelection(): void
   updateDraft(chatId: string | null, change: (draft: Draft) => Draft): void
   /** Queues a message to send when the chat's reply finishes, joined to any already queued. */
   queueMessage(chatId: string, draft: Draft): void
@@ -284,7 +293,9 @@ export const useStore = create<StoreState>()((set, get) => {
     if (!queued) return
     if (!sendsQueued(get().messages[chatId] ?? [], queued.at)) {
       handBack(chatId, queued)
-      toast('The reply didn’t finish, so your queued message is back in the composer.')
+      const title = get().chats.find((c) => c.id === chatId)?.title
+      const where = chatId === get().currentChatId || !title ? 'the composer' : `the composer of “${title}”`
+      toast(`The reply didn’t finish, so your queued message is back in ${where}.`)
       return
     }
     api.messages
@@ -293,7 +304,7 @@ export const useStore = create<StoreState>()((set, get) => {
         queued.text,
         queued.attachments.map((a) => a.input),
       )
-      .then(() => queued.attachments.forEach((a) => a.url && URL.revokeObjectURL(a.url)))
+      .then(() => revokeUrls(queued.attachments))
       .catch((error: Error) => {
         toast.error(error.message)
         handBack(chatId, queued)
@@ -307,33 +318,62 @@ export const useStore = create<StoreState>()((set, get) => {
     get().updateDraft(null, (draft) => ({ ...draft, attachments: [...draft.attachments, draftAttachment(shrunk)] }))
   }
 
+  /** Sets a chat's model, or a new chat's (null) before its first message. */
+  const setModelOf = async (chatId: string | null, model: ModelRef): Promise<void> => {
+    if (chatId) await api.chats.setModel(chatId, model)
+    else set({ draftModel: model })
+  }
+  /** Gives a chat its own system prompt, or null to use your custom instructions. */
+  const setSystemPromptOf = async (chatId: string | null, systemPrompt: string | null): Promise<void> => {
+    if (chatId) await api.chats.setSystemPrompt(chatId, systemPrompt)
+    else set({ draftSystemPrompt: systemPrompt })
+  }
+
   /**
-   * Sets a saved prompt's model and system prompt on the chat on screen, when it has them, and
-   * fetches its files. A toast says what changed, since the system prompt doesn't show anywhere.
+   * Sets a saved prompt's model and system prompt on `chatId` (null: the new chat), when it has
+   * them, and fetches its files. A toast says what changed, since the system prompt doesn't show
+   * anywhere. With `undoable`, the toast can put the chat back as it was.
    */
-  const applyPrompt = async (prompt: SavedPrompt): Promise<AttachmentInput[]> => {
+  const applyPrompt = async (
+    chatId: string | null,
+    prompt: SavedPrompt,
+    undoable: boolean,
+  ): Promise<AttachmentInput[]> => {
     const files = await api.prompts.files(prompt.id).catch((error: Error) => {
       toast.error(error.message)
       return []
     })
+    const chat = chatId ? get().chats.find((c) => c.id === chatId) : null
+    const before = chat
+      ? { model: chat.model, systemPrompt: chat.systemPrompt }
+      : { model: get().draftModel, systemPrompt: get().draftSystemPrompt }
     const changed: string[] = []
+    let modelChanged = false
     if (prompt.model) {
-      const model = get()
-        .providers.filter((p) => p.connected)
-        .flatMap((p) => p.models)
-        .find((m) => sameModel(m, prompt.model))
+      const model = availableModel(get().providers, prompt.model)
       if (model) {
-        await get().setModel(prompt.model)
+        await setModelOf(chatId, prompt.model)
         changed.push(model.name)
+        modelChanged = true
       } else {
         toast.error(`${prompt.model.modelId} isn’t available, so the chat keeps its model.`)
       }
     }
     if (prompt.systemPrompt !== null) {
-      await get().setSystemPrompt(prompt.systemPrompt)
+      await setSystemPromptOf(chatId, prompt.systemPrompt)
       changed.push('its system prompt')
     }
-    if (changed.length > 0) toast(`“${prompt.name}”: ${changed.join(' and ')}.`)
+    if (changed.length === 0) return files
+    const undo = async (): Promise<void> => {
+      // A new chat that has since been saved took the draft with it; there's nothing to put back.
+      if (!chatId && get().currentChatId) return
+      if (!chatId) return set({ draftModel: before.model, draftSystemPrompt: before.systemPrompt })
+      if (modelChanged && before.model) await api.chats.setModel(chatId, before.model)
+      if (prompt.systemPrompt !== null) await api.chats.setSystemPrompt(chatId, before.systemPrompt)
+    }
+    toast(`“${prompt.name}”: ${changed.join(' and ')}.`, {
+      action: undoable ? { label: 'Undo', onClick: () => reportErrors(undo()) } : undefined,
+    })
     return files
   }
 
@@ -384,7 +424,9 @@ export const useStore = create<StoreState>()((set, get) => {
         void loadProviders()
         break
       case 'window-shown':
-        set({ clipboardOffer: event.clipboard })
+        // Opened again, you may have come from another app, so ↩ no longer replaces the selection
+        // its action was for. A selection still waiting for an action (chatId null) stays.
+        set((s) => ({ clipboardOffer: event.clipboard, selection: s.selection?.chatId ? null : s.selection }))
         get().focusComposer()
         break
       case 'open-chat':
@@ -472,8 +514,6 @@ export const useStore = create<StoreState>()((set, get) => {
         currentChatId: chatId,
         view: 'chat',
         palette: null,
-        draftModel: null,
-        draftSystemPrompt: null,
         systemPromptOpen: false,
         selectedMessageId: null,
         findOpen: false,
@@ -559,34 +599,29 @@ export const useStore = create<StoreState>()((set, get) => {
     setEditLastRequested: (requested) => set({ editLastRequested: requested }),
     addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
 
-    async setModel(model) {
-      const { currentChatId } = get()
-      if (currentChatId) await api.chats.setModel(currentChatId, model)
-      else set({ draftModel: model })
-    },
+    setModel: (model) => setModelOf(get().currentChatId, model),
 
-    async setSystemPrompt(systemPrompt) {
-      const { currentChatId } = get()
-      if (currentChatId) await api.chats.setSystemPrompt(currentChatId, systemPrompt)
-      else set({ draftSystemPrompt: systemPrompt })
-    },
+    setSystemPrompt: (systemPrompt) => setSystemPromptOf(get().currentChatId, systemPrompt),
 
     async actOnSelection(choice) {
       const selection = get().selection
       if (!selection) return
       await get().openChat(null)
       const translateTo = get().settings?.translateTo ?? 'English'
-      const files = choice.kind === 'prompt' ? await applyPrompt(choice.prompt) : []
+      // Sent straight away, so there's nothing for Undo to take back.
+      const files = choice.kind === 'prompt' ? await applyPrompt(null, choice.prompt, false) : []
       const instruction = choice.kind === 'prompt' ? choice.prompt.text : choice.action.instruction({ translateTo })
-      await get().send(selectionMessage(instruction, selection.text), files)
+      // To a new chat even if you've moved to another one meanwhile.
+      await get().send(selectionMessage(instruction, selection.text), files, null)
       // A saved prompt might be either kind, so it gets the choice to replace; you can ignore it.
       const replaces = choice.kind === 'prompt' || choice.action.replaces
-      set({ selection: { ...selection, chatId: get().currentChatId, replaces } })
+      // Unless you've selected something else since.
+      if (get().selection === selection) set({ selection: { ...selection, chatId: get().currentChatId, replaces } })
     },
 
     async runPrompt(prompt) {
       const chatId = get().currentChatId
-      const files = await applyPrompt(prompt)
+      const files = await applyPrompt(chatId, prompt, true)
       get().updateDraft(chatId, (draft) =>
         joinDrafts({ text: prompt.text, attachments: files.map(draftAttachment) }, draft),
       )
@@ -609,8 +644,8 @@ export const useStore = create<StoreState>()((set, get) => {
       if (model) await get().setModel(model)
     },
 
-    async send(text, attachments) {
-      let chatId = get().currentChatId
+    async send(text, attachments, to = get().currentChatId) {
+      let chatId = to
       if (!chatId) {
         // A new chat is only saved once you send something.
         const chat = await api.chats.create(get().draftModel ?? undefined, get().draftSystemPrompt)
@@ -631,6 +666,8 @@ export const useStore = create<StoreState>()((set, get) => {
       const key = chatId ?? ''
       set((s) => ({ drafts: { ...s.drafts, [key]: change(s.drafts[key] ?? EMPTY_DRAFT) } }))
     },
+
+    forgetSelection: () => set({ selection: null }),
 
     queueMessage(chatId, draft) {
       set((s) => {

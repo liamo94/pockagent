@@ -21,4 +21,7 @@ mac:
   extendInfo:
     # Menu bar only: no Dock icon, no app menu.
     LSUIElement: true
+    # Paste back and act on selected text press keys through System Events. macOS shows this when
+    # it asks whether pockagent may control it.
+    NSAppleEventsUsageDescription: pockagent presses ⌘C and ⌘V in the app you were using, to read selected text and paste replies back.
 # Signing, notarization and auto-update come with the public release.

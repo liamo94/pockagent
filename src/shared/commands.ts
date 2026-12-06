@@ -60,7 +60,11 @@ export interface CommandDefinition {
   inPalette?: false
   /** Holding its shortcut runs it again and again, for commands that move through a list (⌃Tab, ⌥↑). */
   repeats?: true
-  /** False for commands Settings doesn't offer a shortcut inside the window for. */
+  /**
+   * False for commands that only make sense from outside the window, like showing it or reading
+   * another app's selection: Settings offers no shortcut for them inside it, and the window
+   * won't run them (picking one on ⌘K's shortcuts page does nothing).
+   */
   inWindow?: false
 }
 
