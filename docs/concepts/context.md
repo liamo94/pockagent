@@ -162,6 +162,20 @@ read a page and the app fetches it in the middle of the reply (Phase 9). That ne
 uses tools and costs an extra round trip; attaching works with any model, and you choose what
 goes in. Both use the same reader.
 
+Reader view keeps what a person reads, which isn't quite what a model needs. Reading real pages
+showed where the tokens went: GitHub's headings carry empty anchor links (`[](#install)`), every
+Wikipedia link has a tooltip title, and an image's URL can be a hundred tokens while telling a
+model, which gets no picture from it, nothing. So links with no text go, link titles go, and an
+image becomes its description (`[Image: Build status]`), or nothing without one. Old sites lay
+pages out with tables inside tables (Hacker News), which make no sense as Markdown tables, so a
+table with another inside it goes as its contents. Each fix is small; together they're the
+difference between paying for the page and paying for its markup. A big article is still big: a
+long Wikipedia page read as 175,000 characters, about 44K tokens, just under the 200,000 cap.
+
+Text arrives as bytes, and the page has to say how to decode them. Most say so in the
+`Content-Type` header; older and non-English sites often only say it in a `<meta charset>` tag,
+so the reader looks there too, or "café" comes out as "cafÃ©".
+
 What a plain fetch can't get: pages behind a sign-in (it sends no cookies), and pages that build
 themselves with JavaScript, which come back nearly empty. The chip warns when a page has hardly
 any text.

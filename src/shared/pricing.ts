@@ -23,10 +23,12 @@ export function formatPrice(price: ModelPrice): string {
 /**
  * What a reply cost in USD, at the price saved with it, or null without one (a plan, or a price
  * models.dev doesn't know). Tokens read from or written to the prompt cache have their own prices.
+ * A transcription priced by the minute is null too when nobody could tell how long the audio was.
  */
 export function costOf(usage: TokenUsage): number | null {
   const { price } = usage
   if (!price) return null
+  if (price.audioMinute && usage.audioSeconds === undefined) return null
   const read = usage.cachedInputTokens ?? 0
   const written = usage.cacheWriteTokens ?? 0
   const uncached = Math.max(0, usage.inputTokens - read - written)

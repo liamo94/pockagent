@@ -406,7 +406,8 @@ export interface SavedPrompt extends Timestamps {
 export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt'>>
 
 /** An attachment to open or save: a saved one by its ID, or one still in the composer by its bytes. */
-export type AttachmentFile = { id: string; name: string } | { name: string; mediaType: string; data: Uint8Array }
+export type AttachmentFile =
+  { id: string; name: string } | { kind: AttachmentKind; name: string; mediaType: string; data: Uint8Array }
 
 /** An attachment on its way in from the UI, before it's saved. */
 export interface AttachmentInput {

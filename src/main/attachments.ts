@@ -1,7 +1,8 @@
 import { protocol } from 'electron'
 import type { ChatStore } from '@core/storage/chat-store'
-import { MAX_TRANSCRIBE_BYTES } from '@shared/audio'
+import { audioType, MAX_TRANSCRIBE_BYTES } from '@shared/audio'
 import { documentFormat } from '@shared/documents'
+import { isWebUrl } from '@shared/pages'
 import type { AttachmentInput } from '@shared/types'
 
 /** Attachment images are served to the UI as pockagent-attachment://<id>. */
@@ -42,12 +43,15 @@ export function serveAttachments(store: ChatStore): void {
 /** Attachments come from the UI, so check them before saving. */
 export function checkAttachments(attachments: AttachmentInput[]): void {
   for (const a of attachments) {
-    if (!(a.kind in LIMITS))
+    if (!Object.hasOwn(LIMITS, a.kind))
       throw new Error('Only images, PDFs, Office files, audio, text files, folders and pages can be attached.')
     if (a.data.byteLength > LIMITS[a.kind]) throw new Error(`${a.name} is too large to attach.`)
     if (a.kind === 'pdf' && a.mediaType !== 'application/pdf') throw new Error(`${a.name} isn’t a PDF.`)
     if (a.kind === 'audio' && !a.audio) throw new Error(`${a.name} hasn’t been transcribed.`)
-    if (a.kind === 'page' && !a.page) throw new Error(`${a.name} has no link.`)
+    if (a.kind === 'audio' && !audioType(a.name)) throw new Error(`${a.name} isn’t an audio file.`)
+    if (a.kind === 'page' && !(a.page && isWebUrl(a.page.url) && a.mediaType === 'text/markdown'))
+      throw new Error(`${a.name} has no link.`)
+    if (a.kind === 'folder' && a.mediaType !== 'text/plain') throw new Error(`${a.name} isn’t a folder’s tree.`)
     if (a.kind === 'document' && !documentFormat(a.name))
       throw new Error(`${a.name} isn’t a Word, Excel or PowerPoint file.`)
   }

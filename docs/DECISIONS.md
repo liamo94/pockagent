@@ -367,11 +367,20 @@ something, and paste the answer back where you were.
   - **Fetched plainly from main:** no cookies, so you get what a signed-out visitor gets (no
     paywalled or signed-in pages); redirects followed; 15 seconds; at most 5 MB of HTML; http and
     https only. The User-Agent looks like a browser's, since many sites refuse anything else, and
-    ends in `pockagent`. The site sees a request from your Mac and nothing else goes out.
+    ends in `pockagent`. The site sees a request from your Mac and nothing else goes out. The
+    character set comes from the Content-Type, or else a byte order mark or `<meta charset>` in
+    the first 4 KB, as plenty of older and non-English sites only say it there.
   - **Read with Readability** (Firefox's reader view) on `linkedom`, which drops menus, ads and
     footers, and written as Markdown with Turndown: headings, lists, links (made absolute), code,
     and tables as Markdown tables. Up to 200,000 characters, about 50K tokens; past that the text
     says the rest is left out.
+  - **What costs tokens and says nothing is left out,** from reading real pages: links with no
+    text (GitHub's heading anchors), link titles (every Wikipedia link has one), and image URLs,
+    which can be a hundred tokens each; an image goes as `[Image: its alt text]`, or not at all
+    without one. A table with another table inside is laying out the page (Hacker News), so it goes
+    as its contents, and empty rows and columns, often spacers, are dropped. List items have one
+    space after the marker. A page with no article, like a news site's home page, goes as its whole
+    body.
   - **Pages that need JavaScript** come back nearly empty, since scripts aren't run. Under 50 words,
     the chip warns "may need JavaScript". Loading those in a hidden window is 4.30.
   - **A link to a file** attaches as that file: a PDF, a PNG, JPEG, GIF or WebP image, plain text,
@@ -391,7 +400,7 @@ something, and paste the answer back where you were.
     models and `whisper-1` down on 26 February 2027.
   - **Transcribed when you attach,** once, since it costs money: the chip says "Transcribing…",
     then "3:12 · 450 words". Clicking it plays it in Quick Look, and its ⋯ menu shows the
-    transcript. Sending waits until it's done. The transcript is saved with the message
+    transcript. ↩ before it's done says to wait for it or remove it, as for a page being fetched. The transcript is saved with the message
     (`extracted_text`), and the audio with it. You can't edit a transcript yet.
   - **Formats:** MP3, M4A (Voice Memos), WAV, AAC, FLAC, Ogg (including WhatsApp's `.opus`) and
     WebM. Video waits (4.26).
@@ -404,9 +413,10 @@ something, and paste the answer back where you were.
   - **Cost:** $0.0045 a minute, logged in Usage as a Transcription under the chat it was for. The
     price is in `shared/audio.ts`, since models.dev doesn't list transcription models.
     `gpt-transcribe` doesn't say how long the audio was, so the UI reads the length from the file
-    (the window's CSP allows `media-src blob:` for it).
+    (the window's CSP allows `media-src blob:` for it; a browser-made WebM needs a seek to the end
+    first). When nothing can tell, Usage counts the call as unpriced rather than free.
   - **Not in saved prompts** or in a folder's ticked files: either would transcribe it again each
-    time. Attach audio on its own.
+    time. Attach audio on its own. Typed as `@path`, it gets the same "Transcribing…" chip.
 - **A folder goes as its file tree plus the files you tick,** the way Repomix packs a repo and
   Claude.ai's GitHub import picks files (`core/ai/context/folder.ts`, `shared/folders.ts`). See
   [concepts/context.md](concepts/context.md#folders).
@@ -418,7 +428,13 @@ something, and paste the answer back where you were.
     attaches the file. Once it attaches, the text says `@app` (or `@notes.txt`) instead, the name
     the attachment has, so the model can match it to `<folder name="app">` and doesn't get a full
     path with your username in it. It changes in the composer rather than only in the request, so
-    what you see is what's sent. A path with nothing there stays as you typed it, quietly, since
+    what you see is what's sent. Sending first waits for the `@path`s being looked up, so a space
+    and ↩ straight after still attaches. An `@path` that came in pasted text is attached by ↩ too,
+    but sending stops there once ("Attached notes.pdf from what you pasted. Press ↩ again to send")
+    so you see the chips first: you didn't write that text and may not have read all of it. One you
+    typed goes in one ↩, since you know what you named. A path to a file that may hold secrets
+    (`.env`, `id_rsa`) isn't attached by sending at all: ↩ says so, a second ↩ sends it as text,
+    and a typed space after it still attaches it. A path with nothing there stays as you typed it, quietly, since
     `@types/node` or `@/lib/api` in a coding question isn't meant as one. Autocomplete waits for
     8.2.
   - **The picker** opens straight away from ⌘K or a drop, but not for `@path`, so it doesn't
@@ -444,7 +460,9 @@ something, and paste the answer back where you were.
     with the message, so the chat still makes sense after they change. A sent message shows one
     chip, "app · tree + 3 files".
   - **Main only reads files inside a folder you picked, dropped or typed,** by a handle it gave
-    out, and refuses `..` and symlinks that lead outside it.
+    out, and refuses `..` and symlinks that lead outside it. It keeps the last 100 handles; a chip
+    older than that says to attach the folder again. Saved prompts can't hold a folder or a page
+    yet: they have nowhere to keep a page's link or a folder's ticked files.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
   prompt (`renderer/src/lib/attachment-actions.ts`).
   - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):
@@ -460,6 +478,13 @@ something, and paste the answer back where you were.
   - **Copies on disk:** Quick Look and other apps need a file, so opening one writes a copy to
     `pockagent-attachments` in the temp folder, one folder each. It's emptied at quit and again at
     launch, so nothing you attached lingers there.
+  - **A copy's name can't make it run** (`core/lib/file-name.ts`). A name comes from a page's
+    title, a link or a file you dropped, and Open in its app hands it to macOS, which runs a
+    `.command` in Terminal and opens what a `.webloc` points at. So a page is always written as
+    `.md`, and a name ending in an extension macOS runs, installs or follows (`.command`, `.tool`,
+    `.terminal`, `.webloc`, `.app`, `.pkg`, `.dmg`, `.jar` and the like) gets `.txt` after it, for
+    every copy and Save as…. A linked file is named that way from the start. Characters that flip
+    text direction are dropped, so a name can't pass for something it isn't.
 - **Picking several files at once attaches them all.** The file input was cleared while its files
   were still being read, so only the first used to arrive.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record

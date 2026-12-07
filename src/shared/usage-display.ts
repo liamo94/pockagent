@@ -116,7 +116,8 @@ export function totalUsage(usages: (TokenUsage | null)[]): UsageTotal {
     total.reasoningTokens += usage.reasoningTokens ?? 0
     const cost = costOf(usage)
     if (cost !== null) total.cost = (total.cost ?? 0) + cost
-    else if (usage.inputTokens + usage.outputTokens > 0) total.unpriced++
+    // A transcription has no tokens, but one of unknown length still wasn't priced.
+    else if (usage.inputTokens + usage.outputTokens > 0 || usage.price?.audioMinute) total.unpriced++
     total.apiCost += usage.apiCost ?? 0
     total.estimated ||= !!usage.estimated
   }

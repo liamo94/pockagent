@@ -36,7 +36,9 @@ export function attachmentActions(
   from: { id: string } | { data: Uint8Array; text?: string },
 ): AttachmentActions {
   const file: AttachmentFile =
-    'id' in from ? { id: from.id, name: a.name } : { name: a.name, mediaType: a.mediaType, data: from.data }
+    'id' in from
+      ? { id: from.id, name: a.name }
+      : { kind: a.kind, name: a.name, mediaType: a.mediaType, data: from.data }
   const textKind = TEXT_KINDS[a.kind]
   const draftText = 'id' in from ? undefined : from.text
   const read: AttachmentMenuItem | null =

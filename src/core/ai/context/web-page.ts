@@ -2,6 +2,7 @@ import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import TurndownService from 'turndown'
 import { countWords } from '@shared/audio'
+import { runs } from '../../lib/file-name'
 import { isWebUrl, MAX_PAGE_CHARS, siteOf, THIN_PAGE_WORDS } from '@shared/pages'
 import type { PageInfo } from '@shared/types'
 
@@ -60,7 +61,7 @@ export async function fetchLink(url: string, fetch: typeof globalThis.fetch = gl
 
   if (mediaType === 'text/html' || mediaType === 'application/xhtml+xml') {
     const bytes = await readBody(response, MAX_HTML_BYTES, false)
-    const html = new TextDecoder(charsetOf(contentType)).decode(bytes)
+    const html = new TextDecoder(charsetOf(contentType, bytes)).decode(bytes)
     return { kind: 'page', ...readPage(html, finalUrl) }
   }
   if (FILE_TYPES.test(mediaType)) {
@@ -73,7 +74,9 @@ export async function fetchLink(url: string, fetch: typeof globalThis.fetch = gl
 /** A page's article as Markdown, with its title and how many words it has. */
 export function readPage(html: string, url: string): { info: PageInfo; text: string } {
   // A <base> makes the article's relative links and images point at the site.
-  const { document } = parseHTML(html.replace(/<head([^>]*)>/i, `<head$1><base href="${url.replace(/"/g, '&quot;')}">`))
+  const { document } = parseHTML(
+    html.replace(/<head(\s[^>]*)?>/i, `<head$1><base href="${url.replace(/"/g, '&quot;')}">`),
+  )
   const pageTitle = document.title?.trim()
   const article = new Readability(document as unknown as Document).parse()
   const body = article?.content ?? document.body?.innerHTML ?? ''
@@ -88,29 +91,95 @@ export function readPage(html: string, url: string): { info: PageInfo; text: str
 }
 
 const turndown = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-' })
-turndown.remove(['script', 'style', 'noscript', 'iframe', 'form', 'button'])
-// Tables as Markdown tables, the first row as the header. Turndown alone runs their cells together.
-turndown.addRule('table', {
-  filter: 'table',
-  replacement: (_content, node) => {
-    const rows = within(node as unknown as DomNode, 'TR').map((row) =>
-      Array.from(row.childNodes)
-        .filter((cell) => cell.nodeName === 'TH' || cell.nodeName === 'TD')
-        .map((cell) => (cell.textContent ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim()),
-    )
-    if (rows.length === 0) return ''
-    const width = Math.max(...rows.map((r) => r.length))
-    const line = (cells: string[]): string => `| ${[...cells, ...Array(width - cells.length).fill('')].join(' | ')} |`
-    return `\n\n${[line(rows[0]!), line(Array(width).fill('---')), ...rows.slice(1).map(line)].join('\n')}\n\n`
+// A form often wraps a whole page (ASP.NET does), so it stays; its controls go.
+turndown.remove(['script', 'style', 'noscript', 'iframe', 'button', 'select', 'textarea'])
+
+// Links: one with no text is an icon or a heading's anchor (GitHub's `[](#install)`), so it goes; a
+// title is a tooltip (every Wikipedia link has one), so it's left off; a script link keeps its text.
+turndown.addRule('link', {
+  filter: (node) => node.nodeName === 'A' && !!node.getAttribute('href'),
+  replacement: (content, node) => {
+    const href = (node as unknown as DomNode).getAttribute('href') ?? ''
+    if (!content.trim()) return ''
+    if (/^(javascript:|#)/i.test(href)) return content
+    return `[${content}](${href.replace(/([<>()])/g, '\\$1').replace(/\s/g, encodeURIComponent)})`
   },
 })
 
-/** The little of a DOM node the table rule reads. Main has no DOM types, and Turndown brings its own DOM. */
+// Images: the model gets no picture from a link to one, so only its description goes, and an
+// image without one goes altogether. An image URL can be a hundred tokens.
+turndown.addRule('image', {
+  filter: 'img',
+  replacement: (_content, node) => {
+    const alt = ((node as unknown as DomNode).getAttribute('alt') ?? '').replace(/\s+/g, ' ').trim()
+    return alt ? `[Image: ${turndown.escape(alt)}]` : ''
+  },
+})
+
+// List items with one space after the marker, not Turndown's three: "- One", "1. One".
+turndown.addRule('listItem', {
+  filter: 'li',
+  replacement: (content, node) => {
+    const item = node as unknown as DomNode
+    const list = item.parentNode
+    let prefix = '- '
+    if (list?.nodeName === 'OL') {
+      const start = Number(list.getAttribute('start') ?? 1) || 1
+      prefix = `${
+        start +
+        Array.from(list.childNodes)
+          .filter((n) => n.nodeName === 'LI')
+          .indexOf(item)
+      }. `
+    }
+    const paragraph = /\n$/.test(content)
+    const body = content.replace(/^\n+/, '').replace(/\n+$/, '') + (paragraph ? '\n' : '')
+    return prefix + body.replace(/\n/g, `\n${' '.repeat(prefix.length)}`) + (item.nextSibling ? '\n' : '')
+  },
+})
+
+// Tables as Markdown tables, the first row as the header. Turndown alone runs their cells together.
+// A table with another inside it is laying out the page (Hacker News is built of them), so it goes
+// as its contents; empty rows and columns, often spacers, are left out.
+turndown.addRule('table', {
+  filter: 'table',
+  replacement: (content, node) => {
+    const table = node as unknown as DomNode
+    if (within(table, 'TABLE').length > 0) return `\n\n${content}\n\n`
+    const cells = within(table, 'TR')
+      .map((row) =>
+        Array.from(row.childNodes)
+          .filter((cell) => cell.nodeName === 'TH' || cell.nodeName === 'TD')
+          .flatMap((cell) => {
+            const text = (cell.textContent ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim()
+            // A cell across several columns keeps the ones after it under their headings.
+            const span = Math.min(Math.max(Number(cell.getAttribute('colspan')) || 1, 1), 20)
+            return [text, ...Array<string>(span - 1).fill('')]
+          }),
+      )
+      .filter((row) => row.some(Boolean))
+    const width = Math.max(0, ...cells.map((r) => r.length))
+    const used = Array.from({ length: width }, (_, i) => cells.some((row) => row[i])).flatMap((on, i) =>
+      on ? [i] : [],
+    )
+    const rows = cells.map((row) => used.map((i) => row[i] ?? ''))
+    if (rows.length === 0 || used.length === 0) return ''
+    // One column is a list in disguise.
+    if (used.length === 1) return `\n\n${rows.map((row) => row[0]).join('\n\n')}\n\n`
+    const line = (row: string[]): string => `| ${row.join(' | ')} |`
+    return `\n\n${[line(rows[0]!), line(used.map(() => '---')), ...rows.slice(1).map(line)].join('\n')}\n\n`
+  },
+})
+
+/** The little of a DOM node the rules read. Main has no DOM types, and Turndown brings its own DOM. */
 interface DomNode {
   nodeType: number
   nodeName: string
   textContent: string | null
   childNodes: ArrayLike<DomNode>
+  parentNode: DomNode | null
+  nextSibling: DomNode | null
+  getAttribute(name: string): string | null
 }
 
 /** Elements named `tag` inside `node`. Turndown's DOM in Node has no querySelectorAll, and its lists can't be spread. */
@@ -154,9 +223,19 @@ async function readBody(response: Response, max: number, refuseBigger: boolean):
   return bytes
 }
 
-/** The page's character set from its Content-Type, if TextDecoder knows it. */
-function charsetOf(contentType: string): string {
-  const charset = /charset=["']?([\w-]+)/i.exec(contentType)?.[1]
+/**
+ * The page's character set, if TextDecoder knows it: from its Content-Type, or else from a byte
+ * order mark or a `<meta charset>` near the top, where plenty of older and non-English sites only
+ * say it. UTF-8 when nothing says.
+ */
+function charsetOf(contentType: string, bytes: Uint8Array): string {
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return 'utf-8'
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return 'utf-16be'
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le'
+  // The spec has browsers look in the first 1,024 bytes; some pages put a lot before it.
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 4096))
+  const charset =
+    /charset=["']?([\w.:-]+)/i.exec(contentType)?.[1] ?? /<meta[^>]+charset\s*=\s*["']?\s*([\w.:-]+)/i.exec(head)?.[1]
   try {
     return charset ? new TextDecoder(charset).encoding : 'utf-8'
   } catch {
@@ -164,12 +243,23 @@ function charsetOf(contentType: string): string {
   }
 }
 
-/** A name for a linked file: its last path segment, or the site with the right extension. */
+/**
+ * A name for a linked file: its last path segment, or the site, with the extension its type has
+ * when the name doesn't end in one. A name macOS would run gets `.txt` (core/lib/file-name.ts):
+ * a server can send a `run.command` as plain text.
+ */
 function fileName(url: string, mediaType: string): string {
-  const last = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '')
-  if (/\.\w+$/.test(last)) return last
-  const extension = { 'application/pdf': 'pdf', 'application/json': 'json', 'text/markdown': 'md', 'text/csv': 'csv' }[
-    mediaType
-  ]
-  return `${last || siteOf(url)}.${extension ?? mediaType.split('/')[1]?.replace('plain', 'txt') ?? 'txt'}`
+  let last = new URL(url).pathname.split('/').pop() ?? ''
+  try {
+    last = decodeURIComponent(last)
+  } catch {
+    // A stray % that isn't an escape: keep it as it is.
+  }
+  last = last.replace(/[/\\]/g, '-')
+  const extension =
+    { 'application/pdf': 'pdf', 'application/json': 'json', 'text/markdown': 'md', 'text/csv': 'csv' }[mediaType] ??
+    mediaType.split('/')[1]?.replace('plain', 'txt').replace('jpeg', 'jpg') ??
+    'txt'
+  const name = /\.\w+$/.test(last) ? last : `${last || siteOf(url)}.${extension}`
+  return runs(name) ? `${name}.txt` : name
 }

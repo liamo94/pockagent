@@ -13,12 +13,14 @@ import { writeCopy } from '../attachment-copies'
 import { checkAttachments } from '../attachments'
 
 export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): ApiGroups['attachments'] => {
-  /** An attachment's bytes: from the database for a saved one, as they are for one in the composer. */
-  const bytesOf = async (file: AttachmentFile): Promise<{ mediaType: string; data: Uint8Array }> => {
-    if ('data' in file) return file
-    const found = await store.getAttachmentData(file.id)
+  /**
+   * An attachment's bytes, and the name to write them under (attachmentFileName): from the database
+   * for a saved one, as they are for one in the composer.
+   */
+  const bytesOf = async (file: AttachmentFile): Promise<{ fileName: string; data: Uint8Array }> => {
+    const found = 'data' in file ? file : await store.getAttachmentData(file.id)
     if (!found) throw new Error(`${file.name} isn’t there any more.`)
-    return found
+    return { fileName: attachmentFileName(file.name, found.mediaType, found.kind), data: found.data }
   }
 
   return {
@@ -50,17 +52,15 @@ export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): 
       return found.text ?? (found.mediaType.startsWith('text/') ? new TextDecoder().decode(found.data) : null)
     },
     open: async (file, how) => {
-      const { mediaType, data } = await bytesOf(file)
-      const path = await writeCopy(file.name, mediaType, data)
+      const { fileName, data } = await bytesOf(file)
+      const path = await writeCopy(fileName, data)
       if (how === 'look') return chatWindow.previewFile(path, file.name)
       const error = await shell.openPath(path)
       if (error) throw new Error(`${file.name} couldn’t be opened: ${error}`)
     },
     saveAs: async (file) => {
-      const { mediaType, data } = await bytesOf(file)
-      const path = await chatWindow.saveDialog({
-        defaultPath: join(app.getPath('downloads'), attachmentFileName(file.name, mediaType)),
-      })
+      const { fileName, data } = await bytesOf(file)
+      const path = await chatWindow.saveDialog({ defaultPath: join(app.getPath('downloads'), fileName) })
       if (!path) return null
       await writeFile(path, data)
       return basename(path)

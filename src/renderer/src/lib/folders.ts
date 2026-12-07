@@ -3,7 +3,7 @@ import { audioType } from '@shared/audio'
 import type { FolderListing } from '@shared/folders'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
-import { audioToAttachment, fileToAttachment, IMAGE_TYPES } from './attachments'
+import { fileToAttachment, IMAGE_TYPES } from './attachments'
 import { draftAttachment, revokeUrls, useStore, type DraftAttachment } from './store'
 
 /**
@@ -47,19 +47,25 @@ export async function chooseFolder(): Promise<void> {
 
 /**
  * Attaches what's at a path you dropped or typed after `@`: a folder, opening the picker if `pick`,
- * or a file. Resolves to the name it attached as, or null when there's nothing there.
+ * or a file. Resolves to the name it attached as, or null when there's nothing there. Audio isn't
+ * attached here: it comes back as a file, for the composer to transcribe with a chip saying so.
  */
-export async function attachPath(path: string, chatId: string | null, { pick = false } = {}): Promise<string | null> {
+export async function attachPath(
+  path: string,
+  chatId: string | null,
+  { pick = false } = {},
+): Promise<{ name: string } | { audio: File } | null> {
   const found = await api.folders.open(path)
   if (!found) return null
   if ('folder' in found) {
     addFolder(found.folder, chatId, { pick })
-    return found.folder.name
+    return { name: found.folder.name }
   }
   const file = toFile(found.file.name, found.file.data)
-  const input = audioType(file.name) ? await audioToAttachment(file, chatId) : await fileToAttachment(file)
+  if (audioType(file.name)) return { audio: file }
+  const input = await fileToAttachment(file)
   addToDraft(chatId, draftAttachment(input))
-  return input.name
+  return { name: input.name }
 }
 
 /**

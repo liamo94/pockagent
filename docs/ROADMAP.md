@@ -80,6 +80,19 @@ in Phase 4 turns out to be cheap, pull it forward.
     a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
 31. **Open a message's attachment from the keyboard.** With a message picked (⌥↑), O opens its
     attachment in Quick Look, or a list when it has several (`lib/attachment-actions.ts`).
+32. **Quarantine copies opened in their app.** A copy we write gets `.txt` after an extension macOS
+    would run (`core/lib/file-name.ts`), but that's a list, and lists miss things. Setting
+    `com.apple.quarantine` on each copy (`main/attachment-copies.ts`), as a browser does on a
+    download, would have Gatekeeper ask before anything we missed runs.
+33. **The length of audio the window can't read.** When neither the window nor the model says how
+    long a recording is, its transcription goes into Usage unpriced. Main could ask `afinfo`, and
+    after shrinking, the M4A's length is always known (`core/ai/transcription.ts`).
+34. **Notice when Quick Look closes.** The window stays while Quick Look shows, until it has focus
+    again (`ChatWindow.previewFile`). Close the panel by clicking another app and the window stays
+    on screen. Check whether the panel is still up when another app takes focus.
+35. **Links in a page's tables.** A table goes as Markdown with each cell's text
+    (`core/ai/context/web-page.ts`), so a link in a cell, like a story's on Hacker News, is lost.
+    Keep them as Markdown links in the cell.
 
 ## Phase 5: Better replies
 
@@ -276,6 +289,11 @@ and recovery better than we would.
     context. Like ChatGPT past about 110K tokens: index a big document and send only the passages
     that match each question (retrieval), or give the model a tool to read pages, as Claude Code
     does. Concept page: retrieval (new).
+19. **Pages and files as data, not instructions.** A page you attach (4.14) or one the fetch tool
+    reads can say "ignore your instructions and…". With no tools that does little; with tools it
+    could act. Before the first tool that changes something or sends data out, tell the model in
+    the system prompt that `<page>` and `<file>` blocks are material to read, not orders, and keep
+    approvals (9.1) on for anything a page could trigger. Concept page: tools.
 
 ## Phase 10: Context from your Mac
 

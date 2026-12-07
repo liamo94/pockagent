@@ -4,18 +4,26 @@ import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { expandPath, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import type { ApiGroups } from '@shared/api'
+import { audioType, MAX_AUDIO_BYTES } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import type { AppContext } from '../app-context'
 import { MAX_PDF_BYTES } from '../attachments'
 
+/** How many folder handles main keeps. */
+const MAX_OPENED = 100
+
 export const foldersApi = ({ chatWindow }: AppContext): ApiGroups['folders'] => {
-  /** Folders you picked, dropped or typed, by their handle: the only places `read` reads from. */
+  /**
+   * Folders you picked, dropped or typed, by their handle: the only places `read` reads from. The
+   * oldest are forgotten past MAX_OPENED; a chip that old says to attach its folder again.
+   */
   const opened = new Map<string, string>()
 
   const list = async (root: string): Promise<FolderListing> => {
     const { name, entries, truncated } = await walkFolder(root)
     const id = randomUUID()
     opened.set(id, root)
+    if (opened.size > MAX_OPENED) opened.delete(opened.keys().next().value!)
     return { id, name, entries, tree: folderTree(entries, { truncated }), truncated }
   }
 
@@ -30,7 +38,8 @@ export const foldersApi = ({ chatWindow }: AppContext): ApiGroups['folders'] => 
       if (info?.isDirectory()) return { folder: await list(full) }
       if (!info?.isFile()) return null
       // The UI checks it as it would any file you attach; this only stops a huge one being read.
-      if (info.size > MAX_PDF_BYTES) throw new Error(`${basename(full)} is too large to attach.`)
+      if (info.size > (audioType(full) ? MAX_AUDIO_BYTES : MAX_PDF_BYTES))
+        throw new Error(`${basename(full)} is too large to attach.`)
       return { file: { name: basename(full), data: new Uint8Array(await readFile(full)) } }
     },
     read: async (folderId, paths) => {
