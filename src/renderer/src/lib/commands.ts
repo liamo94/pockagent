@@ -14,6 +14,7 @@ import {
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { markdownToPlainText } from '@shared/plain-text'
 import { api, reportErrors } from './api'
+import { chooseFolder } from './folders'
 import { formatShortcut, modelName } from './format'
 import { useStore } from './store'
 
@@ -65,6 +66,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'chat-info': () => useStore.getState().openPalette('info'),
   'edit-system-prompt': () => useStore.getState().setSystemPromptOpen(true),
+  'attach-folder': () => reportErrors(chooseFolder()),
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.getState().openSettings(true),

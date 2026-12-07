@@ -1,0 +1,108 @@
+import { toast } from 'sonner'
+import type { FolderListing } from '@shared/folders'
+import type { AttachmentInput } from '@shared/types'
+import { api } from './api'
+import { fileToAttachment, IMAGE_TYPES } from './attachments'
+import { draftAttachment, revokeUrls, useStore, type DraftAttachment } from './store'
+
+/**
+ * Folders in the composer (shared/folders.ts). A folder is an attachment of its own, its file tree,
+ * and each file ticked in it is another, named by its path in the folder. ⌘K → Attach folder…,
+ * dropping one, or typing `@path` adds one; ⌘K and a drop open the picker (FolderPicker.tsx).
+ */
+
+/** An image's type from its name, so fileToAttachment treats it as one. */
+const mediaTypeOf = (name: string): string => {
+  const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase()
+  const type = `image/${extension === 'jpg' ? 'jpeg' : extension}`
+  return IMAGE_TYPES.includes(type) ? type : ''
+}
+
+const toFile = (name: string, data: Uint8Array): File =>
+  new File([data as BlobPart], name.slice(name.lastIndexOf('/') + 1), { type: mediaTypeOf(name) })
+
+const addToDraft = (chatId: string | null, item: DraftAttachment): void =>
+  useStore.getState().updateDraft(chatId, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
+
+/** Adds a folder main listed to a chat's draft, with nothing ticked, and opens the picker on it if `pick`. */
+export function addFolder(
+  listing: FolderListing,
+  chatId: string | null,
+  { pick = false, mention }: { pick?: boolean; mention?: string } = {},
+): void {
+  const input: AttachmentInput = {
+    kind: 'folder',
+    name: listing.name,
+    mediaType: 'text/plain',
+    data: new TextEncoder().encode(listing.tree),
+  }
+  const item: DraftAttachment = { ...draftAttachment(input), folder: { listing, ticked: [] }, mention }
+  addToDraft(chatId, item)
+  if (pick) useStore.getState().setFolderPicker({ draft: chatId ?? '', key: item.key })
+}
+
+/** ⌘K → Attach folder…: asks for a folder, adds it to the chat on screen and opens the picker. */
+export async function chooseFolder(): Promise<void> {
+  const chatId = useStore.getState().currentChatId
+  const listing = await api.folders.choose()
+  if (listing) addFolder(listing, chatId, { pick: true })
+}
+
+/**
+ * Attaches what's at a path you dropped or typed after `@`: a folder, opening the picker if `pick`,
+ * or a file. Resolves to false when there's nothing there.
+ */
+export async function attachPath(
+  path: string,
+  chatId: string | null,
+  { pick = false, mention }: { pick?: boolean; mention?: string } = {},
+): Promise<boolean> {
+  const found = await api.folders.open(path)
+  if (!found) return false
+  if ('folder' in found) addFolder(found.folder, chatId, { pick, mention })
+  else
+    addToDraft(chatId, {
+      ...draftAttachment(await fileToAttachment(toFile(found.file.name, found.file.data))),
+      mention,
+    })
+  return true
+}
+
+/**
+ * Reads the files you ticked in a folder, as attachments named `folder/path`. One that can't be
+ * read or attached is left out, with a toast saying why.
+ */
+export async function readTicked(
+  listing: FolderListing,
+  paths: string[],
+): Promise<{ path: string; input: AttachmentInput }[]> {
+  if (paths.length === 0) return []
+  const read: { path: string; input: AttachmentInput }[] = []
+  for (const result of await api.folders.read(listing.id, paths)) {
+    if ('error' in result) {
+      toast.error(result.error)
+      continue
+    }
+    const name = `${listing.name}/${result.path}`
+    try {
+      read.push({ path: result.path, input: await fileToAttachment(toFile(name, result.data), name) })
+    } catch (error) {
+      toast.error((error as Error).message)
+    }
+  }
+  return read
+}
+
+/** Puts a folder's ticked files in its chat's draft, right after it, in place of the ones ticked before. */
+export function setTicked(draft: string, key: number, read: { path: string; input: AttachmentInput }[]): void {
+  useStore.getState().updateDraft(draft || null, (d) => {
+    const rest = d.attachments.filter((a) => a.inFolder !== key)
+    const at = rest.findIndex((a) => a.key === key)
+    const folder = rest[at]
+    if (!folder?.folder) return d
+    revokeUrls(d.attachments.filter((a) => a.inFolder === key))
+    const files = read.map((r) => ({ ...draftAttachment(r.input), inFolder: key }))
+    const ticked = { ...folder, folder: { ...folder.folder, ticked: read.map((r) => r.path) } }
+    return { ...d, attachments: [...rest.slice(0, at), ticked, ...files, ...rest.slice(at + 1)] }
+  })
+}

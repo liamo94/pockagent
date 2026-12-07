@@ -29,6 +29,9 @@ importers:
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      ignore:
+        specifier: ^7.0.14
+        version: 7.0.14
       saxes:
         specifier: ^6.0.0
         version: 6.0.0

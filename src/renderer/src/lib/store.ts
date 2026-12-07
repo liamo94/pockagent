@@ -17,6 +17,7 @@ import type {
   SavedPrompt,
   Settings,
 } from '@shared/types'
+import type { FolderListing } from '@shared/folders'
 import { isBusy } from '@shared/chat-status'
 import { currentChat, currentMessages, currentModel, currentProvider } from '@shared/command-context'
 import { pickModelForProvider } from '@shared/default-model'
@@ -41,6 +42,12 @@ export interface DraftAttachment {
   key: number
   input: AttachmentInput
   url?: string
+  /** A folder: what main listed, and the paths you ticked in it (lib/folders.ts). */
+  folder?: { listing: FolderListing; ticked: string[] }
+  /** A file ticked in a folder: the folder's key. Its chip shows it, and removing it removes this. */
+  inFolder?: number
+  /** The `@path` you typed that attached it. */
+  mention?: string
 }
 
 export interface Draft {
@@ -61,6 +68,18 @@ export function draftAttachment(input: AttachmentInput): DraftAttachment {
 }
 
 /** Frees the thumbnails of attachments that are sent or removed. */
+/** Copies of composer files with new keys and thumbnails, keeping which folder each was ticked in. */
+export function copyDraftAttachments(items: DraftAttachment[]): DraftAttachment[] {
+  const keys = new Map<number, number>()
+  return items
+    .map((item) => {
+      const copy = { ...item, ...draftAttachment(item.input) }
+      keys.set(item.key, copy.key)
+      return copy
+    })
+    .map((copy) => (copy.inFolder === undefined ? copy : { ...copy, inFolder: keys.get(copy.inFolder) }))
+}
+
 export const revokeUrls = (attachments: DraftAttachment[]): void =>
   attachments.forEach((a) => a.url && URL.revokeObjectURL(a.url))
 
@@ -85,6 +104,8 @@ interface State {
   draftSystemPrompt: string | null
   /** The "System prompt…" dialog is open, for the chat on screen. */
   systemPromptOpen: boolean
+  /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
+  folderPicker: { draft: string; key: number } | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -187,6 +208,8 @@ interface Actions {
   actOnSelection(choice: SelectionChoice): Promise<void>
   /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
   setSystemPromptOpen(open: boolean): void
+  /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
+  setFolderPicker(picker: { draft: string; key: number } | null): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */
@@ -505,6 +528,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftModel: null,
     draftSystemPrompt: null,
     systemPromptOpen: false,
+    folderPicker: null,
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
@@ -670,6 +694,11 @@ export const useStore = create<StoreState>()((set, get) => {
       requestAnimationFrame(() =>
         composerInput?.setSelectionRange(composerInput.value.length, composerInput.value.length),
       )
+    },
+
+    setFolderPicker(picker) {
+      set(picker ? { folderPicker: picker, palette: null } : { folderPicker: null })
+      if (!picker) get().focusComposer()
     },
 
     setSystemPromptOpen(open) {

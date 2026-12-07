@@ -5,6 +5,7 @@ import {
   ClipboardPasteIcon,
   ChevronDownIcon,
   FileTextIcon,
+  FolderIcon,
   LoaderCircleIcon,
   PencilIcon,
   RotateCcwIcon,
@@ -37,11 +38,22 @@ import { cn } from '@/lib/utils'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 
+/**
+ * A message's attachments. A folder shows as one chip with the files ticked in it, which follow it
+ * named `folder/…`.
+ */
 function Attachments({ items }: { items: AttachmentMeta[] }) {
   if (items.length === 0) return null
+  const shown: { item: AttachmentMeta; files: AttachmentMeta[] }[] = []
+  for (const item of items) {
+    const last = shown.at(-1)
+    if (last?.item.kind === 'folder' && item.kind !== 'folder' && item.name.startsWith(`${last.item.name}/`))
+      last.files.push(item)
+    else shown.push({ item, files: [] })
+  }
   return (
     <div className="mb-1.5 flex flex-wrap justify-end gap-1.5">
-      {items.map((a) =>
+      {shown.map(({ item: a, files }) =>
         a.kind === 'image' ? (
           <img
             key={a.id}
@@ -49,6 +61,18 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
             alt={a.name}
             className="max-h-40 max-w-[220px] rounded-lg border object-cover"
           />
+        ) : a.kind === 'folder' ? (
+          <div
+            key={a.id}
+            title={files.map((f) => f.name).join('\n') || 'Only its tree was sent.'}
+            className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs"
+          >
+            <FolderIcon className="size-3.5 text-teal" />
+            {a.name}
+            <span className="text-muted-foreground">
+              {files.length ? `tree + ${files.length} ${files.length === 1 ? 'file' : 'files'}` : 'tree only'}
+            </span>
+          </div>
         ) : (
           <div key={a.id} className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs">
             <FileTextIcon className="size-3.5 text-muted-foreground" />

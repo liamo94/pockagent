@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
+import { findMentions, mentionBefore } from '@shared/folders'
 import { oneLine } from '@shared/format'
 import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
@@ -21,10 +22,12 @@ import type { AttachmentInput, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
 import { fileToAttachment, shrinkImage } from '@/lib/attachments'
+import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
 import {
   composerRef,
+  copyDraftAttachments,
   draftAttachment,
   revokeUrls,
   useCurrentChat,
@@ -35,7 +38,7 @@ import {
   type DraftAttachment,
 } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { AttachmentChip, type PdfSending } from './AttachmentChip'
+import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { ContextWarning } from './ContextWarning'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
 
@@ -55,6 +58,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const history = useRef<HistoryBrowse | null>(null)
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
+  const setFolderPicker = useStore((s) => s.setFolderPicker)
+  /** The `@path`s tried in each chat's draft, so each is looked up once ('' is the new chat). */
+  const triedMentions = useRef(new Map<string, Set<string>>())
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
@@ -65,10 +71,29 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
   const setText = (value: string): void => updateDraft(chatId, (draft) => ({ ...draft, text: value }))
-  const typed = (value: string): void => {
+  const typed = (value: string, caret: number | null): void => {
     setText(value)
     setSlashIndex(0)
     setSlashClosed(false)
+    // A space or new line typed after `@path` attaches what's there.
+    if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!)) {
+      const mention = mentionBefore(value, caret - 1)
+      if (mention) void attachMention(mention.path)
+    }
+  }
+
+  /** Attaches the folder or file at an `@path` you typed, once per draft. A path with nothing there stays text. */
+  const attachMention = async (path: string, to = chatId): Promise<void> => {
+    const key = to ?? ''
+    const tried = triedMentions.current.get(key) ?? new Set<string>()
+    triedMentions.current.set(key, tried)
+    if (tried.has(path)) return
+    tried.add(path)
+    try {
+      await attachPath(path, to, { mention: path })
+    } catch (error) {
+      toast.error((error as Error).message)
+    }
   }
 
   const add = (attachment: AttachmentInput, to = chatId): void => {
@@ -86,10 +111,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }))
   const pdfs = usePdfSending(pending)
 
+  /** Removes a file, or a folder with the files ticked in it. */
   const remove = (key: number): void =>
     updateDraft(chatId, (draft) => {
-      revokeUrls(draft.attachments.filter((p) => p.key === key))
-      return { ...draft, attachments: draft.attachments.filter((p) => p.key !== key) }
+      const gone = (p: DraftAttachment): boolean => p.key === key || p.inFolder === key
+      revokeUrls(draft.attachments.filter(gone))
+      return { ...draft, attachments: draft.attachments.filter((p) => !gone(p)) }
     })
 
   const addFiles = async (files: Iterable<File>): Promise<void> => {
@@ -111,27 +138,37 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     focusComposer()
   }
 
-  const submit = (): void => {
+  const submit = async (): Promise<void> => {
+    // An `@path` you haven't finished with a space is attached now. Then the draft is read again.
+    await Promise.all(findMentions(text).map((m) => attachMention(m.path)))
+    const draft = useStore.getState().drafts[chatId ?? ''] ?? { text: '', attachments: [] }
+    const message = draft.text.trim()
+    const pending = draft.attachments
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
-    if (!text.trim() && pending.length === 0 && replacing) return replaceSelection()
-    if (!text.trim() && pending.length === 0) return
+    if (!message && pending.length === 0 && replacing) return replaceSelection()
+    if (!message && pending.length === 0) return
+    triedMentions.current.delete(chatId ?? '')
     if (busy && chatId) {
       // It goes when the reply finishes.
-      queueMessage(chatId, { text: text.trim(), attachments: pending })
+      queueMessage(chatId, { text: message, attachments: pending })
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
       return
     }
-    const attachments = pending.map((p) => p.input)
     revokeUrls(pending)
     updateDraft(chatId, () => ({ text: '', attachments: [] }))
     dismissClipboardOffer()
-    send(text.trim(), attachments).catch((error: Error) => {
+    send(
+      message,
+      pending.map((p) => p.input),
+    ).catch((error: Error) => {
       toast.error(error.message)
       // Put back what you wrote so nothing is lost (unless you've started typing again). A new
       // chat may have been created before the send failed; then that's where it goes back.
       const to = chatId ?? useStore.getState().currentChatId
-      updateDraft(to, (draft) => ({ ...draft, text: draft.text || text }))
-      attachments.forEach((attachment) => add(attachment, to))
+      updateDraft(to, (now) => ({
+        text: now.text || draft.text,
+        attachments: [...now.attachments, ...copyDraftAttachments(pending)],
+      }))
     })
   }
 
@@ -182,7 +219,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const onDrop = (e: DragEvent): void => {
     e.preventDefault()
     setDragging(false)
-    void addFiles(e.dataTransfer.files)
+    // The drop's items only last for this event, so sort folders from files now.
+    const to = chatId
+    const files: File[] = []
+    const folders: string[] = []
+    for (const item of e.dataTransfer.items) {
+      const file = item.kind === 'file' ? item.getAsFile() : null
+      if (!file) continue
+      if (item.webkitGetAsEntry()?.isDirectory) folders.push(api.pathForFile(file))
+      else files.push(file)
+    }
+    void addFiles(files)
+    // One folder opens the picker; with several, their chips do.
+    for (const path of folders) reportErrors(attachPath(path, to, { pick: folders.length === 1 }))
   }
 
   return (
@@ -236,16 +285,27 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         )}
         {pending.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-2.5 pt-2.5">
-            {pending.map((p) => (
-              <AttachmentChip
-                key={p.key}
-                name={p.input.name}
-                imageUrl={p.url}
-                pdf={pdfs.sending(p, () => toggleText(p.key))}
-                document={p.input.document}
-                onRemove={() => remove(p.key)}
-              />
-            ))}
+            {pending.map((p) =>
+              // A file ticked in a folder shows in the folder's chip.
+              p.inFolder !== undefined ? null : p.input.kind === 'folder' ? (
+                <FolderChip
+                  key={p.key}
+                  name={p.input.name}
+                  files={pending.filter((f) => f.inFolder === p.key).length}
+                  onOpen={p.folder ? () => setFolderPicker({ draft: chatId ?? '', key: p.key }) : undefined}
+                  onRemove={() => remove(p.key)}
+                />
+              ) : (
+                <AttachmentChip
+                  key={p.key}
+                  name={p.input.name}
+                  imageUrl={p.url}
+                  pdf={pdfs.sending(p, () => toggleText(p.key))}
+                  document={p.input.document}
+                  onRemove={() => remove(p.key)}
+                />
+              ),
+            )}
           </div>
         )}
 
@@ -255,7 +315,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           rows={1}
           value={text}
           placeholder={dragging ? 'Drop to attach' : busy ? 'Queue a message…' : 'Ask anything…'}
-          onChange={(e) => typed(e.target.value)}
+          onChange={(e) => typed(e.target.value, e.target.selectionStart)}
           onPaste={onPaste}
           role="combobox"
           aria-expanded={slashMenu.length > 0}
@@ -284,7 +344,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             }
             if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
               e.preventDefault()
-              submit()
+              void submit()
             }
             const step = e.key === 'ArrowUp' ? 'older' : e.key === 'ArrowDown' ? 'newer' : null
             if (step && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
@@ -343,7 +403,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               className="size-7 rounded-full"
               aria-label="Send"
               disabled={!text.trim() && pending.length === 0}
-              onClick={submit}
+              onClick={() => void submit()}
             >
               <ArrowUpIcon className="size-4" />
             </Button>

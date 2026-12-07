@@ -50,6 +50,7 @@ describe('COMMANDS', () => {
       'Usage',
       'Copy last request',
       'System prompt…',
+      'Attach folder…',
     ])
   })
 
@@ -96,6 +97,7 @@ describe('COMMANDS', () => {
       'Find in chat…',
       'Chat info…',
       'System prompt…',
+      'Attach folder…',
       'Rename chat…',
       'Archive chat',
       'Delete chat',

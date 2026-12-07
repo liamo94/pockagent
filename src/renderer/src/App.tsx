@@ -7,6 +7,7 @@ import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/sto
 import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { FindBar } from './components/FindBar'
+import { FolderPicker } from './components/FolderPicker'
 import { Header } from './components/Header'
 import { InspectorView } from './components/InspectorView'
 import { UsageView } from './components/UsageView'
@@ -38,7 +39,7 @@ function EmptyChat() {
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       <p className="text-xs">
-        Paste or drop images, PDFs, Office and text files.
+        Paste or drop images, PDFs, Office and text files, or a folder.
         {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
       </p>
     </div>
@@ -109,6 +110,7 @@ export function App() {
       </div>
       <CommandPalette />
       <SystemPromptDialog />
+      <FolderPicker />
       <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
     </TooltipProvider>
   )

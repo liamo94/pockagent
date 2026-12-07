@@ -1,0 +1,50 @@
+import { randomUUID } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename } from 'node:path'
+import { expandPath, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
+import type { ApiGroups } from '@shared/api'
+import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
+import type { AppContext } from '../app-context'
+import { MAX_PDF_BYTES } from '../attachments'
+
+export const foldersApi = ({ chatWindow }: AppContext): ApiGroups['folders'] => {
+  /** Folders you picked, dropped or typed, by their handle: the only places `read` reads from. */
+  const opened = new Map<string, string>()
+
+  const list = async (root: string): Promise<FolderListing> => {
+    const { name, entries, truncated } = await walkFolder(root)
+    const id = randomUUID()
+    opened.set(id, root)
+    return { id, name, entries, tree: folderTree(entries, { truncated }), truncated }
+  }
+
+  return {
+    choose: async () => {
+      const [path] = await chatWindow.openDialog({ properties: ['openDirectory'], buttonLabel: 'Attach' })
+      return path ? list(path) : null
+    },
+    open: async (path) => {
+      const full = expandPath(path, homedir())
+      const info = await stat(full).catch(() => null)
+      if (info?.isDirectory()) return { folder: await list(full) }
+      if (!info?.isFile()) return null
+      // The UI checks it as it would any file you attach; this only stops a huge one being read.
+      if (info.size > MAX_PDF_BYTES) throw new Error(`${basename(full)} is too large to attach.`)
+      return { file: { name: basename(full), data: new Uint8Array(await readFile(full)) } }
+    },
+    read: async (folderId, paths) => {
+      const root = opened.get(folderId)
+      if (!root) throw new Error('That folder isn’t open any more. Attach it again.')
+      if (paths.length > MAX_FOLDER_FILES) throw new Error(`Tick up to ${MAX_FOLDER_FILES} files.`)
+      return Promise.all(
+        paths.map((path) =>
+          readFolderFile(root, path, MAX_PDF_BYTES).then(
+            (data) => ({ path, data }),
+            (error: Error) => ({ path, error: error.message }),
+          ),
+        ),
+      )
+    },
+  }
+}
