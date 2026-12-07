@@ -23,6 +23,7 @@ const KINDS: Record<UsageEntry['kind'], string> = {
   title: 'Titles',
   summary: 'Summaries',
   replay: 'Replays',
+  transcription: 'Transcriptions',
 }
 
 /** What a group cost: money when it was priced, else tokens, with a plan's API-price note. */

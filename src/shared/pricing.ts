@@ -13,9 +13,10 @@ export function costTier(price: ModelPrice): CostTier {
   return 'Very expensive'
 }
 
-/** "$1 in · $5 out per million tokens" */
+/** "$1 in · $5 out per million tokens", or "$0.0045 a minute of audio" for a transcription model. */
 export function formatPrice(price: ModelPrice): string {
-  const usd = (n: number): string => `$${n.toLocaleString('en-US', { maximumFractionDigits: 3 })}`
+  const usd = (n: number): string => `$${n.toLocaleString('en-US', { maximumFractionDigits: 4 })}`
+  if (price.audioMinute) return `${usd(price.audioMinute)} a minute of audio`
   return `${usd(price.input)} in · ${usd(price.output)} out per million tokens`
 }
 
@@ -34,5 +35,5 @@ export function costOf(usage: TokenUsage): number | null {
     read * (price.cacheRead ?? price.input) +
     written * (price.cacheWrite ?? price.input) +
     usage.outputTokens * price.output
-  return total / 1_000_000
+  return total / 1_000_000 + ((usage.audioSeconds ?? 0) / 60) * (price.audioMinute ?? 0)
 }

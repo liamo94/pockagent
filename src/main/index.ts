@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
+import { Transcriber } from '@core/ai/transcription'
 import { DEV_PROVIDERS, PROVIDERS } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
@@ -12,7 +13,7 @@ import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { resolveSettings } from '@shared/settings'
-import type { Settings } from '@shared/types'
+import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
 import type { AppContext } from './app-context'
 import { registerAttachmentScheme, serveAttachments } from './attachments'
@@ -22,6 +23,7 @@ import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
 import { notifyReply } from './notifications'
+import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
 import { ChatWindow } from './window'
@@ -116,6 +118,12 @@ async function start(): Promise<void> {
     (error) => emit({ type: 'toast', kind: 'error', message: error.message }),
   )
 
+  // Every call's usage, kept for the usage dashboard. A failed write loses one entry, not the reply.
+  const logUsage = (entry: UsageEntry): void =>
+    void store.logUsage(entry).then(
+      () => emit({ type: 'usage-changed' }),
+      () => {},
+    )
   const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
   const catalogueIds = Object.fromEntries(definitions.flatMap((p) => (p.catalogueId ? [[p.id, p.catalogueId]] : [])))
   const providers = new ProviderRegistry(
@@ -126,12 +134,7 @@ async function start(): Promise<void> {
     new ModelCatalogue(join(dataDir, 'models.json'), catalogueIds),
     recorder,
     () => emit({ type: 'providers-changed' }),
-    // Every call's usage, kept for the usage dashboard. A failed write loses one entry, not the reply.
-    (entry) =>
-      void store.logUsage(entry).then(
-        () => emit({ type: 'usage-changed' }),
-        () => {},
-      ),
+    logUsage,
   )
 
   const tray = new TrayIcon({
@@ -205,6 +208,11 @@ async function start(): Promise<void> {
     chats,
     quick: new QuickChats({ store, chats, providers, settings, emit }),
     providers,
+    transcriber: new Transcriber({
+      model: () => providers.transcriptionModel(),
+      shrink: (data, name) => platform.shrinkAudio(data, name),
+      log: logUsage,
+    }),
     settings,
     state,
     commands,

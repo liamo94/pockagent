@@ -46,6 +46,8 @@ export interface DraftAttachment {
   folder?: { listing: FolderListing; ticked: string[] }
   /** A file ticked in a folder: the folder's key. Its chip shows it, and removing it removes this. */
   inFolder?: number
+  /** Audio waiting for its transcript. It can't be sent until it has one. */
+  transcribing?: true
 }
 
 export interface Draft {
@@ -104,6 +106,8 @@ interface State {
   systemPromptOpen: boolean
   /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
   folderPicker: { draft: string; key: number } | null
+  /** An audio file's transcript, open to read. */
+  transcript: { name: string; text: string } | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -208,6 +212,8 @@ interface Actions {
   setSystemPromptOpen(open: boolean): void
   /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
   setFolderPicker(picker: { draft: string; key: number } | null): void
+  /** Shows an audio file's transcript, or closes it (null). */
+  showTranscript(transcript: { name: string; text: string } | null): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */
@@ -528,6 +534,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftSystemPrompt: null,
     systemPromptOpen: false,
     folderPicker: null,
+    transcript: null,
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
@@ -693,6 +700,11 @@ export const useStore = create<StoreState>()((set, get) => {
       requestAnimationFrame(() =>
         composerInput?.setSelectionRange(composerInput.value.length, composerInput.value.length),
       )
+    },
+
+    showTranscript(transcript) {
+      set({ transcript })
+      if (!transcript) get().focusComposer()
     },
 
     setFolderPicker(picker) {

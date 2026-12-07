@@ -1,3 +1,4 @@
+import { audioType } from './audio'
 import { CHARS_PER_TOKEN, IMAGE_TOKENS, roomToSend } from './token-estimate'
 import type { ModelInfo } from './types'
 
@@ -63,7 +64,7 @@ const BINARY = new Set(
   ).split(' '),
 )
 
-export type FolderFileKind = 'image' | 'pdf' | 'document' | 'text' | 'binary'
+export type FolderFileKind = 'image' | 'pdf' | 'document' | 'audio' | 'text' | 'binary'
 
 /** What a file in a folder would attach as, going by its name. */
 export function folderFileKind(path: string): FolderFileKind {
@@ -71,6 +72,7 @@ export function folderFileKind(path: string): FolderFileKind {
   if (IMAGES.has(extension)) return 'image'
   if (extension === 'pdf') return 'pdf'
   if (DOCUMENTS.has(extension)) return 'document'
+  if (audioType(path)) return 'audio'
   return BINARY.has(extension) ? 'binary' : 'text'
 }
 
@@ -94,9 +96,12 @@ const LOCKFILES = new Set(
 /** Long generated files: listed and tickable, but ticking their folder skips them. */
 export const isLockfile = (path: string): boolean => LOCKFILES.has(nameOf(path).toLowerCase())
 
-/** Whether you can tick it: a file, not ignored or a link, of a kind that can be attached. */
+/**
+ * Whether you can tick it: a file, not ignored or a link, of a kind that can be attached. Audio
+ * costs money to transcribe, so it's attached on its own.
+ */
 export const canTick = (entry: FolderEntry): boolean =>
-  !entry.dir && !entry.ignored && !entry.link && folderFileKind(entry.path) !== 'binary'
+  !entry.dir && !entry.ignored && !entry.link && !['binary', 'audio'].includes(folderFileKind(entry.path))
 
 /** Whether ticking a folder ticks this file too. */
 export const ticksWithFolder = (entry: FolderEntry): boolean =>

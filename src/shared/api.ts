@@ -89,6 +89,14 @@ export interface PockagentApi {
     describePdf(name: string, data: Uint8Array): Promise<PdfInfo>
     /** Reads a Word, Excel or PowerPoint file you're attaching: what's in it. Throws for one that's broken or locked. */
     describeDocument(name: string, data: Uint8Array): Promise<DocumentInfo>
+    /**
+     * Transcribes an audio file you're attaching to `chatId` ('' for a new chat), whose usage it's
+     * logged under. `seconds` is its length, if the UI could read it. Resolves to the attachment,
+     * which may be a smaller copy of the file. Throws a sentence to show you.
+     */
+    transcribe(name: string, data: Uint8Array, seconds: number | null, chatId: string): Promise<AttachmentInput>
+    /** A sent audio file's transcript, or null. */
+    transcript(attachmentId: string): Promise<string | null>
   }
   /** Folders, attached as a file tree plus the files you tick (shared/folders.ts). */
   folders: {
@@ -211,7 +219,7 @@ export const API_METHODS = {
   },
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
-  attachments: { describePdf: true, describeDocument: true },
+  attachments: { describePdf: true, describeDocument: true, transcribe: true, transcript: true },
   folders: { choose: true, open: true, read: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },

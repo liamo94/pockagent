@@ -12,6 +12,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { audioType } from '@shared/audio'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
@@ -21,7 +22,7 @@ import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
-import { fileToAttachment, shrinkImage } from '@/lib/attachments'
+import { audioToAttachment, fileToAttachment, shrinkImage } from '@/lib/attachments'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
@@ -60,6 +61,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
   const setFolderPicker = useStore((s) => s.setFolderPicker)
+  const showTranscript = useStore((s) => s.showTranscript)
   /** The `@path`s tried in each chat's draft, so each is looked up once ('' is the new chat). */
   const triedMentions = useRef(new Map<string, Set<string>>())
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
@@ -137,9 +139,35 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return { ...draft, attachments: draft.attachments.filter((p) => !gone(p)) }
     })
 
+  /** Audio shows as "Transcribing…" until its transcript arrives, then becomes the transcribed attachment. */
+  const addAudio = async (file: File, to = chatId): Promise<void> => {
+    const placeholder: DraftAttachment = {
+      ...draftAttachment({ kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() }),
+      transcribing: true,
+    }
+    updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, placeholder] }))
+    const swap = (by: DraftAttachment[]): void =>
+      updateDraft(to, (draft) => ({
+        ...draft,
+        attachments: draft.attachments.flatMap((p) => (p.key === placeholder.key ? by : [p])),
+      }))
+    try {
+      const input = await audioToAttachment(file, to)
+      swap([{ ...draftAttachment(input), key: placeholder.key }])
+    } catch (error) {
+      swap([])
+      toast.error((error as Error).message)
+    }
+  }
+
   const addFiles = async (files: Iterable<File>): Promise<void> => {
     const to = chatId
     for (const file of files) {
+      // Transcribing takes a while, so audio doesn't hold up the files after it.
+      if (audioType(file.name)) {
+        void addAudio(file, to)
+        continue
+      }
       try {
         add(await fileToAttachment(file), to)
       } catch (error) {
@@ -165,6 +193,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
     if (!message && pending.length === 0 && replacing) return replaceSelection()
     if (!message && pending.length === 0) return
+    if (pending.some((p) => p.transcribing)) {
+      toast('Wait for the transcript, or remove the audio.')
+      return
+    }
     triedMentions.current.delete(chatId ?? '')
     if (busy && chatId) {
       // It goes when the reply finishes.
@@ -320,6 +352,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   imageUrl={p.url}
                   pdf={pdfs.sending(p, () => toggleText(p.key))}
                   document={p.input.document}
+                  audio={
+                    p.input.kind === 'audio'
+                      ? {
+                          info: p.input.audio ?? null,
+                          onOpen: p.input.audio
+                            ? () => showTranscript({ name: p.input.name, text: p.input.audio?.transcript ?? '' })
+                            : undefined,
+                        }
+                      : undefined
+                  }
                   onRemove={() => remove(p.key)}
                 />
               ),

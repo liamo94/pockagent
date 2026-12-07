@@ -1,5 +1,5 @@
-import type { LanguageModelV4 } from '@ai-sdk/provider'
-import type { ModelInfo, ProviderId } from '@shared/types'
+import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
+import type { ModelInfo, ModelPrice, ProviderId } from '@shared/types'
 import type { TokenCounter } from '../count-tokens'
 
 /**
@@ -44,6 +44,15 @@ export interface ApiKeyProvider extends Base {
   languageModel(key: string, modelId: string, fetch?: typeof globalThis.fetch): LanguageModelV4
   /** The provider's free endpoint that counts a request's tokens without running it (core/ai/count-tokens.ts). */
   tokenCounter?: TokenCounter
+  /** A model that turns audio into text (core/ai/transcription.ts), signed in with your key. */
+  transcription?: Transcription<string>
+}
+
+/** A provider's transcription model: which one, its price, and how to make it from a sign-in. */
+export interface Transcription<SignIn> {
+  modelId: string
+  price?: ModelPrice
+  model(signIn: SignIn): TranscriptionModelV4
 }
 
 /**
@@ -62,6 +71,7 @@ export interface CliProvider<Connection = unknown> extends Base {
   describe(connection: Connection): string
   listModels(connection: Connection): Promise<ModelInfo[]>
   languageModel(connection: Connection, modelId: string): LanguageModelV4
+  transcription?: Transcription<Connection>
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each CLI provider has its own Connection type

@@ -46,11 +46,11 @@ export const estimateTextTokens = (text: string): number => Math.ceil(text.lengt
 /**
  * A message you haven't sent yet, as buildContext will send it: images as images, text files
  * inlined as `<file name="…">` blocks (about 20 characters around the file's), Office files as
- * their text, and PDFs as files where `pdfAsFile` says so, otherwise as their text (shared/pdf.ts).
+ * their text, audio as its transcript, and PDFs as files where `pdfAsFile` says so, otherwise as their text (shared/pdf.ts).
  */
 export function estimateDraft(
   text: string,
-  attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data' | 'pdf' | 'document'>[],
+  attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data' | 'pdf' | 'document' | 'audio'>[],
   pdfAsFile: (index: number) => boolean = () => false,
 ): number {
   if (!text.trim() && attachments.length === 0) return 0
@@ -60,6 +60,8 @@ export function estimateDraft(
       if (a.kind === 'image') return total + IMAGE_TOKENS
       // An Office file goes as its text; until main has read it, its zipped size is a guess.
       if (a.kind === 'document') return total + wrapped(a.document?.chars ?? a.data.byteLength, a.name)
+      // Audio goes as its transcript; until it has one, it adds nothing.
+      if (a.kind === 'audio') return total + (a.audio ? wrapped(a.audio.transcript.length, a.name) : 0)
       if (a.kind !== 'pdf') return total + wrapped(a.data.byteLength, a.name)
       // Until main has read it, guess one page.
       const pdf = a.pdf ?? { pages: 1, chars: 0 }

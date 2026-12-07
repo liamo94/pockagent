@@ -147,6 +147,8 @@ export const MIGRATIONS = [
   `,
   // An Office file's format and what's in it, as JSON. Its text goes in extracted_text, as a PDF's.
   `ALTER TABLE attachments ADD COLUMN document TEXT;`,
+  // An audio file's length and words, as JSON. Its transcript goes in extracted_text.
+  `ALTER TABLE attachments ADD COLUMN audio TEXT;`,
 ]
 
 /**
@@ -200,6 +202,7 @@ interface AttachmentRow {
   size: number
   pdf?: string | null
   document?: string | null
+  audio?: string | null
 }
 
 const toChat = (row: ChatRow): Chat => ({
@@ -247,6 +250,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   size: row.size,
   ...(row.pdf ? { pdf: JSON.parse(row.pdf) as AttachmentMeta['pdf'] } : {}),
   ...(row.document ? { document: JSON.parse(row.document) as AttachmentMeta['document'] } : {}),
+  ...(row.audio ? { audio: JSON.parse(row.audio) as AttachmentMeta['audio'] } : {}),
 })
 
 const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
@@ -407,7 +411,7 @@ export class SqliteChatStore implements ChatStore {
       .all(chatId) as MessageRow[]
     const attachments = this.db
       .prepare(
-        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document FROM attachments a
+        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
@@ -420,7 +424,7 @@ export class SqliteChatStore implements ChatStore {
     if (!row) throw new Error(`No message ${id}`)
     const attachments = this.db
       .prepare(
-        'SELECT id, message_id, kind, name, media_type, size, pdf, document FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid',
+        'SELECT id, message_id, kind, name, media_type, size, pdf, document, audio FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid',
       )
       .all(id) as AttachmentRow[]
     return toMessage(row, attachments.map(toAttachment))
@@ -477,8 +481,8 @@ export class SqliteChatStore implements ChatStore {
         )
       const insertAttachment = this.db.prepare(
         `INSERT INTO attachments
-           (id, message_id, kind, name, media_type, size, data, pdf, document, extracted_text, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, extracted_text, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       for (const a of input.attachments ?? []) {
         insertAttachment.run(
@@ -491,6 +495,7 @@ export class SqliteChatStore implements ChatStore {
           Buffer.from(a.data),
           a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
           a.document ? JSON.stringify(a.document) : null,
+          a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
           a.text ?? null,
           now,
           now,

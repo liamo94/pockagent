@@ -125,9 +125,11 @@ export class ChatService {
   async send(chatId: string, text: string, attachments: AttachmentInput[], { quick = false } = {}): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
-    // A PDF's or Office file's text is read once, here, and saved with it, for the model.
+    // A PDF's or Office file's text is read once, here, and saved with it, for the model. Audio
+    // was transcribed when you attached it.
     const saved = await Promise.all(
       attachments.map(async (a) => {
+        if (a.kind === 'audio') return { ...a, text: a.audio?.transcript ?? '' }
         if (a.kind === 'pdf') {
           const { info, text } = await readPdf(a.name, a.data)
           return { ...a, pdf: info, text }

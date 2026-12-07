@@ -1,4 +1,4 @@
-import type { LanguageModelV4 } from '@ai-sdk/provider'
+import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
 import { pickDefaultModel } from '@shared/default-model'
 import { sameModel } from '@shared/model-ref'
 import type { ModelInfo, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
@@ -6,6 +6,7 @@ import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
+import type { TranscriptionChoice } from '../transcription'
 import { describeError } from '../errors'
 import { withCacheBreakpoints } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
@@ -159,6 +160,27 @@ export class ProviderRegistry {
     const metered = meterUsage(await this.signedIn(provider, ref), { ref, label, price }, this.logUsage)
     const recorded = this.recorder.wrap(metered, { ref, label, price })
     return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label) : recorded
+  }
+
+  /**
+   * The first connected provider's transcription model (core/ai/transcription.ts), or null when no
+   * connected provider has one. Today that's OpenAI, and Mock in development.
+   */
+  async transcriptionModel(): Promise<TranscriptionChoice | null> {
+    for (const provider of this.definitions) {
+      let model: TranscriptionModelV4 | null = null
+      if (provider.auth === 'api-key' && provider.transcription) {
+        const key = await this.secrets.get(provider.id)
+        if (key) model = provider.transcription.model(key)
+      } else if (provider.auth === 'cli' && provider.transcription) {
+        const connection = this.state.connection(provider.id)
+        if (connection) model = provider.transcription.model(connection)
+      }
+      if (!model || !provider.transcription) continue
+      const { modelId, price } = provider.transcription
+      return { model, ref: { providerId: provider.id, modelId }, ...(price ? { price } : {}) }
+    }
+    return null
   }
 
   /**

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -94,6 +94,22 @@ export const mac: Platform = {
       return null // Esc leaves no file
     } finally {
       await rm(file, { force: true })
+    }
+  },
+  shrinkAudio: async (data, name) => {
+    const dir = await mkdtemp(join(app.getPath('temp'), 'pockagent-audio-'))
+    try {
+      const from = join(dir, `in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`)
+      const to = join(dir, 'out.m4a')
+      await writeFile(from, data)
+      // AAC at 24 kbps, one channel, 16 kHz: what speech needs, and what transcription models
+      // listen at anyway.
+      await run('afconvert', ['-f', 'm4af', '-d', 'aac@16000', '-c', '1', '-b', '24000', from, to])
+      return new Uint8Array(await readFile(to))
+    } catch (error) {
+      throw new Error(`${name} couldn’t be made small enough to transcribe.`, { cause: error })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
     }
   },
   frontmostApp: notYet,

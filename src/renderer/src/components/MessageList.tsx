@@ -4,6 +4,7 @@ import {
   ChevronsRightIcon,
   ClipboardPasteIcon,
   ChevronDownIcon,
+  AudioLinesIcon,
   FileTextIcon,
   FolderIcon,
   LoaderCircleIcon,
@@ -12,6 +13,7 @@ import {
   ScanSearchIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
@@ -44,6 +46,12 @@ import { MessageParts } from './MessageParts'
  */
 function Attachments({ items }: { items: AttachmentMeta[] }) {
   if (items.length === 0) return null
+  const showTranscript = (a: AttachmentMeta): void =>
+    reportErrors(
+      api.attachments
+        .transcript(a.id)
+        .then((text) => useStore.getState().showTranscript({ name: a.name, text: text ?? '' })),
+    )
   const shown: { item: AttachmentMeta; files: AttachmentMeta[] }[] = []
   for (const item of items) {
     const last = shown.at(-1)
@@ -73,6 +81,18 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
               {files.length ? `tree + ${files.length} ${files.length === 1 ? 'file' : 'files'}` : 'tree only'}
             </span>
           </div>
+        ) : a.kind === 'audio' ? (
+          <button
+            key={a.id}
+            type="button"
+            title="Read the transcript"
+            onClick={() => showTranscript(a)}
+            className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-teal"
+          >
+            <AudioLinesIcon className="size-3.5 text-muted-foreground" />
+            {a.name}
+            {a.audio && <span className="text-muted-foreground">{audioSummary(a.audio)}</span>}
+          </button>
         ) : (
           <div key={a.id} className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs">
             <FileTextIcon className="size-3.5 text-muted-foreground" />

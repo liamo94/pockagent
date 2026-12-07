@@ -1,8 +1,9 @@
 import { toast } from 'sonner'
+import { audioType } from '@shared/audio'
 import type { FolderListing } from '@shared/folders'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
-import { fileToAttachment, IMAGE_TYPES } from './attachments'
+import { audioToAttachment, fileToAttachment, IMAGE_TYPES } from './attachments'
 import { draftAttachment, revokeUrls, useStore, type DraftAttachment } from './store'
 
 /**
@@ -55,7 +56,8 @@ export async function attachPath(path: string, chatId: string | null, { pick = f
     addFolder(found.folder, chatId, { pick })
     return found.folder.name
   }
-  const input = await fileToAttachment(toFile(found.file.name, found.file.data))
+  const file = toFile(found.file.name, found.file.data)
+  const input = audioType(file.name) ? await audioToAttachment(file, chatId) : await fileToAttachment(file)
   addToDraft(chatId, draftAttachment(input))
   return input.name
 }

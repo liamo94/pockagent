@@ -141,7 +141,12 @@ language label and a copy button.
 
 ## Attachments
 
-- **Audio** (Phase 4).
+- **Transcribe on your Mac** (Phase 7). Audio is transcribed by OpenAI today, so it needs an
+  OpenAI key and sends the audio out. Apple's SpeechAnalyzer does it on the device, for free.
+- **Video files** (Phase 4). Transcribe a video's soundtrack.
+- **Who said what** (Phase 4). Speaker labels in a transcript, for meetings and interviews.
+- **Transcriptions in the inspector** (Phase 4). The inspector only records chat model calls.
+- **Audio in saved prompts** (Phase 4). Refused today, since it would be transcribed on every run.
 - **Ticked files as they are when you send** (Phase 4). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
 - **Scans to models that only read text** (Phase 4). A scanned PDF has no text to send a model

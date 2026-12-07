@@ -1,6 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { APICallError } from 'ai'
 import type {
+  TranscriptionModelV4,
+  TranscriptionModelV4Result,
   LanguageModelV4,
   LanguageModelV4CallOptions,
   LanguageModelV4Content,
@@ -341,5 +343,25 @@ export class MockModel implements LanguageModelV4 {
     }
     const content: LanguageModelV4Content[] = [{ type: 'text', text: reply }]
     return { content, finishReason, usage, warnings: [] }
+  }
+}
+
+/** Transcribes nothing: it says how much audio it got, so attaching audio can be tried without an OpenAI key. */
+export class MockTranscriptionModel implements TranscriptionModelV4 {
+  readonly specificationVersion = 'v4'
+  readonly provider = 'mock'
+  readonly modelId = 'mock-transcribe'
+
+  async doGenerate({ audio }: { audio: Uint8Array | string }): Promise<TranscriptionModelV4Result> {
+    await sleep(800)
+    const size = typeof audio === 'string' ? Math.round((audio.length * 3) / 4) : audio.byteLength
+    return {
+      text: `This is Mock's transcript of ${Math.round(size / 1024)} KB of audio. Add an OpenAI key for a real one.`,
+      segments: [],
+      language: 'en',
+      durationInSeconds: undefined,
+      warnings: [],
+      response: { timestamp: new Date(), modelId: this.modelId },
+    }
   }
 }

@@ -23,7 +23,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   messages: messagesApi(ctx),
   providers: providersApi(ctx),
   settings: settingsApi(ctx),
-  attachments: attachmentsApi(),
+  attachments: attachmentsApi(ctx),
   folders: foldersApi(ctx),
   clipboard: clipboardApi(ctx),
   window: windowApi(ctx),

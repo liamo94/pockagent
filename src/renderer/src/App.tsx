@@ -17,6 +17,7 @@ import { QuickView } from './components/QuickView'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar } from './components/Sidebar'
 import { SystemPromptDialog } from './components/SystemPromptDialog'
+import { TranscriptDialog } from './components/TranscriptDialog'
 import { Welcome } from './components/Welcome'
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -39,7 +40,7 @@ function EmptyChat() {
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       <p className="text-xs">
-        Paste or drop images, PDFs, Office and text files, or a folder.
+        Paste or drop images, PDFs, Office files, audio and text files, or a folder.
         {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
       </p>
     </div>
@@ -111,6 +112,7 @@ export function App() {
       <CommandPalette />
       <SystemPromptDialog />
       <FolderPicker />
+      <TranscriptDialog />
       <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
     </TooltipProvider>
   )

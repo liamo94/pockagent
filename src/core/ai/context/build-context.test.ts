@@ -108,6 +108,19 @@ describe('buildContext', () => {
     ])
   })
 
+  it('sends audio as its transcript', async () => {
+    const audio = { id: 'a', kind: 'audio' as const, name: 'memo.m4a', mediaType: 'audio/mp4', size: 3 }
+    const { messages } = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Sum up' }], { attachments: [audio] })],
+      systemPrompt: '',
+      loadAttachment: async () => ({ mediaType: 'audio/mp4', data: new Uint8Array(3), text: 'Buy milk.' }),
+    })
+    expect(messages[0]!.content).toEqual([
+      { type: 'text', text: '<file name="memo.m4a">\nBuy milk.\n</file>' },
+      { type: 'text', text: 'Sum up' },
+    ])
+  })
+
   it('starts the system prompt by saying the model can only reply with text, when the chat has no tools', async () => {
     const messages = [message('user', [{ type: 'text', text: 'Is port 5173 free?' }])]
     const toolless = await buildContext({
