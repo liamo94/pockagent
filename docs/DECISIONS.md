@@ -292,8 +292,8 @@ something, and paste the answer back where you were.
   - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
     leave out the shadow. Esc cancels, and the window comes back if it was open, where it was.
-    One screenshot at a time: ⌃⌥S while ⌘K → Attach screenshot is picking does nothing
-    (`main/screenshot.ts`).
+    ⌘K → Attach screenshot keeps the one-at-a-time rule below, so ⌃⌥A or ⌃⌥S while it's picking
+    does nothing (`main/exclusive.ts`). From the answer view, it comes back as the usual window.
   - **Screen Recording access** is needed, or macOS hands back only the wallpaper. The first
     press asks for it and says where to allow it, and to reopen pockagent if it still doesn't
     work: macOS often won't say it's allowed until then.

@@ -28,8 +28,9 @@ export function isWebUrl(text: string): boolean {
 export function typedUrl(text: string): string | null {
   const typed = text.trim()
   if (isWebUrl(typed)) return typed
-  // A host with a dot in it, then maybe a port and a path. No scheme of its own, so not "mailto:".
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#]\S*)?$/i.test(typed)) return null
+  // A host with a dot in it (in any script: "bücher.de"), then maybe a port and a path. No scheme
+  // of its own, so not "mailto:".
+  if (!/^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/u.test(typed)) return null
   return isWebUrl(`https://${typed}`) ? `https://${typed}` : null
 }
 

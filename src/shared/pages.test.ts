@@ -20,6 +20,7 @@ describe('typedUrl', () => {
     expect(typedUrl('example.com')).toBe('https://example.com')
     expect(typedUrl('www.example.co.uk/a/b#c')).toBe('https://www.example.co.uk/a/b#c')
     expect(typedUrl('example.com:8080/path')).toBe('https://example.com:8080/path')
+    expect(typedUrl('bücher.de/angebote')).toBe('https://bücher.de/angebote')
   })
 
   it('refuses what isn’t a link', () => {

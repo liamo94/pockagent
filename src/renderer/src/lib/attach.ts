@@ -82,11 +82,15 @@ export async function attachClipboard(to: string | null): Promise<void> {
   const attachment = await api.clipboard.take()
   useStore.getState().dismissClipboardOffer()
   if (!attachment) {
-    toast('There’s nothing on the clipboard to attach.')
+    toast('The clipboard has no text or image to attach.')
     return
   }
-  addToDraft(to, draftAttachment(await shrinkImage(attachment).catch(() => attachment)))
+  await addShrunk(attachment, to)
 }
+
+/** Adds an attachment, an image scaled down to what models use first (shrinkImage). */
+const addShrunk = async (attachment: AttachmentInput, to: string | null): Promise<void> =>
+  addToDraft(to, draftAttachment(await shrinkImage(attachment).catch(() => attachment)))
 
 /** ⌘K → Attach file…: asks for files with macOS's open dialog, and attaches them to the chat on screen. */
 export async function chooseFiles(): Promise<void> {
@@ -94,7 +98,8 @@ export async function chooseFiles(): Promise<void> {
   for (const path of await api.attachments.choose()) {
     try {
       const found = await attachPath(path, to)
-      if (found && 'audio' in found) void addAudio(found.audio, to)
+      if (!found) toast.error(`${path.slice(path.lastIndexOf('/') + 1)} isn’t there any more.`)
+      else if ('audio' in found) void addAudio(found.audio, to)
     } catch (error) {
       toast.error((error as Error).message)
     }
@@ -108,5 +113,5 @@ export async function chooseFiles(): Promise<void> {
 export async function attachScreenshot(): Promise<void> {
   const to = useStore.getState().currentChatId
   const image = await api.attachments.screenshot()
-  if (image) addToDraft(to, draftAttachment(await shrinkImage(image).catch(() => image)))
+  if (image) await addShrunk(image, to)
 }

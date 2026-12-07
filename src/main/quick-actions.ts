@@ -1,5 +1,5 @@
-import { oneAtATime } from '@core/lib/one-at-a-time'
 import type { AppEvent } from '@shared/types'
+import { exclusive } from './exclusive'
 import { platform } from './platform'
 import { pickScreenshot } from './screenshot'
 import type { ChatWindow } from './window'
@@ -9,14 +9,13 @@ type Handler = () => Promise<void>
 /**
  * The global shortcuts for quick questions: a quick answer (⌃⌥Q), and the two that reach into
  * other apps, act on selected text (⌃⌥A) and ask about a screenshot (⌃⌥S). Those two share the
- * clipboard and the screen, so a press while one is still running is skipped. The window comes
+ * clipboard and the screen, so a press while one is still running is skipped (exclusive.ts). The window comes
  * forward with a toast when either can't go on, since the toast would go unseen behind another app.
  */
 export function quickActions(
   chatWindow: ChatWindow,
   emit: (event: AppEvent) => void,
 ): { 'quick-answer': Handler; 'act-on-selection': Handler; 'ask-about-screenshot': Handler } {
-  const exclusive = oneAtATime()
   const say = (message: string): void => {
     chatWindow.show()
     emit({ type: 'toast', kind: 'info', message })

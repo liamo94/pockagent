@@ -26,8 +26,8 @@ export class ClipboardOffers {
 
   /** The clipboard's text when it's one web link, for ⌘K → Attach page… to start from. */
   async link(): Promise<string | null> {
-    const current = await read()
-    const text = current?.attachment.kind === 'text' ? new TextDecoder().decode(current.attachment.data).trim() : ''
+    if (await isPrivateClipboard()) return null
+    const text = (await clipboard.readText()).trim()
     return isWebUrl(text) ? text : null
   }
 

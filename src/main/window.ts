@@ -175,7 +175,7 @@ export class ChatWindow {
 
   show(anchor: Anchor = { type: 'cursor' }): void {
     if (this.quick) this.leaveQuick()
-    else if (!this.win.isVisible() && anchor.type !== 'same') this.place(anchor)
+    else if (!this.win.isVisible()) this.place(anchor)
     this.reveal()
   }
 
@@ -277,7 +277,13 @@ export class ChatWindow {
     this.send({ type: 'window-mode', expanded: this.expanded, pinned: this.pinned, quick: this.quick })
   }
 
-  private place(anchor: Exclude<Anchor, { type: 'same' }>): void {
+  private place(anchor: Anchor): void {
+    if (anchor.type === 'same') {
+      // Still on a screen, in case one was unplugged meanwhile.
+      const current = this.win.getBounds()
+      this.win.setBounds(clamp(current, screen.getDisplayMatching(current).workArea))
+      return
+    }
     const [width, height] = this.state.windowSize(this.mode)
     if (anchor.type === 'tray') {
       const { bounds } = anchor
