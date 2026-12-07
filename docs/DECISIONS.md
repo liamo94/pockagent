@@ -288,7 +288,8 @@ something, and paste the answer back where you were.
     `core/ai/prompts/` (`rewrite.md`, `translate.md` and so on, built by `prompts/selection.ts`).
     The UI sends only the text and what you picked. A saved prompt's text takes the instruction's
     place, with its model, system prompt and files; if its model isn't available, a toast says the
-    chat keeps its own.
+    chat keeps its own. A saved prompt with `{{selection}}` gets the text there instead of after
+    it, still in the tags (`savedPromptMessage`), so "Translate {{selection}} into French" works.
   - **The result shows in the answer view, and you choose.** Nothing changes in the other app until
     you say so. For actions that replace the text (all but Explain, and any saved prompt), ↩ pastes
     the reply back over the selection, with paste back. ⌘O opens it as a chat instead, where ↩ in
@@ -598,7 +599,19 @@ something, and paste the answer back where you were.
     ones are kept 30 days, like chats.
   - Their files are served like a message's (`pockagent-attachment://`), and checked the same way.
   - Each field saves when you leave it, as the rest of Settings does.
-- **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
+  - **Placeholders** (`shared/placeholders.ts`): `{{selection}}`, `{{clipboard}}` and `{{date}}`
+    are filled in when it runs, in one pass, so text filled in is never read for placeholders.
+    Spaces inside the braces are fine; anything else in braces (`{{language}}`) stays as typed.
+    - `{{selection}}` is where ⌃⌥A puts the selected text, inside `<text>` tags as before, since
+      the tags are what keep text that reads like instructions from being followed. In the
+      window there's no selection, so it's taken out and the caret goes there, to type or paste
+      the text where the prompt wants it.
+    - `{{clipboard}}` is the clipboard's text, read only for a prompt that has it. A password
+      manager's private copy isn't put in a message: it's left empty with a toast saying so.
+    - `{{date}}` is today written out in your Mac's format ("Monday, 7 December 2026"), so a model
+      that doesn't know the date can work from it.
+    - In the window, `{{clipboard}}` and `{{date}}` are filled in as the text lands in the
+      composer, so you see what will be sent and can change it. Typing `/` at the start of a message opens a menu of built-ins and saved
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a
   message never opens it (`shared/slash-commands.ts`).

@@ -25,6 +25,7 @@ import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
 import { availableModel } from '@shared/model-ref'
+import { fillPlaceholders, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
@@ -204,8 +205,9 @@ interface Actions {
   /** Gives the chat on screen its own system prompt, or null to use your custom instructions. */
   setSystemPrompt(systemPrompt: string | null): Promise<void>
   /**
-   * Puts a saved prompt in the composer, ahead of what's there: its text and files. Switches the
-   * chat to its model and gives the chat its system prompt, when it has them. Nothing is sent.
+   * Puts a saved prompt in the composer, ahead of what's there: its text, with its placeholders
+   * filled in (the caret goes where `{{selection}}` was), and files. Switches the chat to its model
+   * and gives the chat its system prompt, when it has them. Nothing is sent.
    */
   runPrompt(prompt: SavedPrompt): Promise<void>
   /** Asks a quick question in a new chat, for the answer view, and opens that chat. */
@@ -705,13 +707,22 @@ export const useStore = create<StoreState>()((set, get) => {
     async runPrompt(prompt) {
       const chatId = get().currentChatId
       const files = await applyPrompt(chatId, prompt)
+      let clipboard = ''
+      if (placeholdersIn(prompt.text).has('clipboard')) {
+        const text = await api.clipboard.text()
+        if (text === null) toast('Your clipboard holds a password, so {{clipboard}} was left empty.')
+        clipboard = text ?? ''
+      }
+      // There's no selection in the window, so the caret goes where {{selection}} was, to type or paste it.
+      const filled = fillPlaceholders(prompt.text, { clipboard, date: today() })
       get().updateDraft(chatId, (draft) =>
-        joinDrafts({ text: prompt.text, attachments: files.map(draftAttachment) }, draft),
+        joinDrafts({ text: filled.text, attachments: files.map(draftAttachment) }, draft),
       )
       get().focusComposer()
-      requestAnimationFrame(() =>
-        composerInput?.setSelectionRange(composerInput.value.length, composerInput.value.length),
-      )
+      requestAnimationFrame(() => {
+        const caret = filled.selectionAt ?? composerInput?.value.length ?? 0
+        composerInput?.setSelectionRange(caret, caret)
+      })
     },
 
     showAttachmentText(attachmentText) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SELECTION_ACTIONS } from '@shared/selection-actions'
-import { isSelectionMessage, selectionInstruction, selectionMessage } from './selection'
+import { isSelectionMessage, savedPromptMessage, selectionInstruction, selectionMessage } from './selection'
 
 describe('selection prompts', () => {
   it('asks for the new text alone when the reply replaces the selection', () => {
@@ -20,9 +20,20 @@ describe('selection prompts', () => {
     expect(selectionMessage('  Fix it. ', 'teh cat\nsat')).toBe('Fix it.\n\n<text>\nteh cat\nsat\n</text>')
   })
 
+  it('puts the text where a saved prompt’s {{selection}} is, in tags', () => {
+    const values = { clipboard: '', date: 'today' }
+    expect(savedPromptMessage('Translate {{selection}} into French ({{date}}).', 'hi', values)).toBe(
+      'Translate <text>\nhi\n</text> into French (today).',
+    )
+    expect(savedPromptMessage('Fix it ({{date}}).', 'hi', values)).toBe('Fix it (today).\n\n<text>\nhi\n</text>')
+    // What you selected isn't read for placeholders.
+    expect(savedPromptMessage('Fix {{selection}}', '{{date}}', values)).toBe('Fix <text>\n{{date}}\n</text>')
+  })
+
   it('knows its own messages, so history can leave them out', () => {
     expect(isSelectionMessage(selectionMessage('Fix it.', 'teh cat\nsat'))).toBe(true)
     expect(isSelectionMessage(selectionMessage('', 'teh cat'))).toBe(true)
+    expect(isSelectionMessage(savedPromptMessage('Fix {{selection}} now', 'x', { clipboard: '', date: '' }))).toBe(true)
     expect(isSelectionMessage('What does <text> mean in XML?')).toBe(false)
   })
 })

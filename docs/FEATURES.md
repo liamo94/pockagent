@@ -111,9 +111,6 @@ language label and a copy button.
 - **Ask about a screenshot in the answer view** (Phase 4). ⌃⌥S puts the shot in a new chat in the
   full window. For a quick "what's this error?", the compact answer view that ⌃⌥Q uses would do,
   with the shot and a one-line box.
-- **Placeholders in saved prompts** (Phase 4). `{{selection}}`, `{{clipboard}}` and `{{date}}`,
-  filled in when the prompt runs. "Translate {{selection}} into French" says where the text goes
-  instead of always putting it after the prompt.
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.

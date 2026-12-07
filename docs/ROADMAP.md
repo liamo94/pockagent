@@ -32,10 +32,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
-    prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
-    Without one, acting on selected text puts the selection after the prompt's text, in `<text>`
-    tags. `translate.md` already fills in `{{language}}` this way (`core/ai/prompts/selection.ts`).
 20. **Ask about a screenshot in the answer view.** ⌃⌥S could open the compact answer view with the
     shot and a one-line box, like ⌃⌥Q, rather than the full window with the shot in a new chat's
     composer. Keep the full window for a shot you want to write more about.

@@ -1,8 +1,9 @@
 import { sameModel } from '@shared/model-ref'
+import { placeholdersIn } from '@shared/placeholders'
 import type { SelectionChoice } from '@shared/selection-actions'
 import type { AppEvent, AttachmentInput, NewChat } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
-import { selectionInstruction, selectionMessage } from '../ai/prompts/selection'
+import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { promptFiles } from '../storage/prompt-files'
@@ -14,6 +15,10 @@ interface Deps {
   providers: Pick<ProviderRegistry, 'models' | 'defaultModel'>
   settings: SettingsStore
   emit: (event: AppEvent) => void
+  /** The clipboard's text for `{{clipboard}}`, or null when a password manager marked it private. */
+  clipboardText: () => Promise<string | null>
+  /** Today for `{{date}}` (`today` in shared/placeholders.ts). */
+  date: () => string
 }
 
 /**
@@ -33,7 +38,8 @@ export class QuickChats {
 
   /**
    * Sends the selection to a new chat with what you picked to do with it, as one message
-   * (prompts/selection.ts). A saved prompt brings its own text, model, system prompt and files.
+   * (prompts/selection.ts). A saved prompt brings its own text, model, system prompt and files,
+   * and its placeholders are filled in.
    */
   async act(text: string, choice: SelectionChoice, start: NewChat): Promise<string> {
     if (choice.kind === 'action') {
@@ -52,7 +58,20 @@ export class QuickChats {
     }
     const systemPrompt = prompt.systemPrompt ?? start.systemPrompt
     const files = await promptFiles(this.deps.store, prompt)
-    return this.send({ model, systemPrompt }, selectionMessage(prompt.text, text), files)
+    const clipboard = await this.placeholderClipboard(prompt.text)
+    const message = savedPromptMessage(prompt.text, text, { clipboard, date: this.deps.date() })
+    return this.send({ model, systemPrompt }, message, files)
+  }
+
+  /** What `{{clipboard}}` becomes: read only for a prompt that has it, and never a password. */
+  private async placeholderClipboard(prompt: string): Promise<string> {
+    if (!placeholdersIn(prompt).has('clipboard')) return ''
+    const text = await this.deps.clipboardText()
+    if (text === null) {
+      const message = 'Your clipboard holds a password, so {{clipboard}} was left empty.'
+      this.deps.emit({ type: 'toast', kind: 'info', message })
+    }
+    return text ?? ''
   }
 
   private async send(start: NewChat, text: string, files: AttachmentInput[]): Promise<string> {

@@ -31,6 +31,12 @@ export class ClipboardOffers {
     return isWebUrl(text) ? text : null
   }
 
+  /** The clipboard's text for a prompt's `{{clipboard}}`, or null when it's private. */
+  async text(): Promise<string | null> {
+    if (await isPrivateClipboard()) return null
+    return clipboard.readText()
+  }
+
   async dismiss(): Promise<void> {
     this.handled = (await read())?.signature ?? null
   }

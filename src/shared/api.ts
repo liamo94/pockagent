@@ -143,6 +143,8 @@ export interface PockagentApi {
     take(): Promise<AttachmentInput | null>
     /** The link on the clipboard, when that's all it holds, or null. */
     link(): Promise<string | null>
+    /** The clipboard's text, for a saved prompt's `{{clipboard}}`, or null when it's private. */
+    text(): Promise<string | null>
     /** Puts text on the clipboard, without offering it back as an attachment next time. */
     write(text: string): Promise<void>
     dismiss(): void
@@ -258,7 +260,7 @@ export const API_METHODS = {
     screenshot: true,
   },
   folders: { choose: true, open: true, read: true },
-  clipboard: { take: true, link: true, write: true, dismiss: true },
+  clipboard: { take: true, link: true, text: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
   quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
