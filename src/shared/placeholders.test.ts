@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillPlaceholders, placeholdersIn, today } from './placeholders'
+import { fillInComposer, fillPlaceholders, placeholdersIn, today } from './placeholders'
 
 const values = { clipboard: 'COPIED', date: 'Monday 7 December 2026' }
 
@@ -12,9 +12,10 @@ describe('placeholders', () => {
   })
 
   it('fills the selection when there is one', () => {
-    expect(fillPlaceholders('Translate {{selection}} into French', { ...values, selection: 'hi' }).text).toBe(
-      'Translate hi into French',
-    )
+    expect(fillPlaceholders('Translate {{selection}} into French', { ...values, selection: 'hi' })).toEqual({
+      text: 'Translate hi into French',
+      selectionAt: 'Translate '.length,
+    })
   })
 
   it('takes the selection out without one, and says where it was', () => {
@@ -27,6 +28,26 @@ describe('placeholders', () => {
     expect(fillPlaceholders('{{clipboard}} {{language}}', { ...values, clipboard: '{{date}} $&' }).text).toBe(
       '{{date}} $& {{language}}',
     )
+  })
+
+  it('puts what’s in the composer where {{selection}} is, with the caret after it', () => {
+    const prompt = 'Translate {{selection}} into French ({{clipboard}})'
+    expect(fillInComposer(prompt, 'bonjour', values)).toEqual({
+      text: 'Translate bonjour into French (COPIED)',
+      caret: 'Translate bonjour'.length,
+    })
+    // An empty composer leaves the gap, with the caret in it.
+    expect(fillInComposer(prompt, '', values)).toEqual({
+      text: 'Translate  into French (COPIED)',
+      caret: 'Translate '.length,
+    })
+    // Without {{selection}}, the prompt goes first and the caret at the end.
+    expect(fillInComposer('Review on {{date}}.', 'my code', values)).toEqual({
+      text: 'Review on Monday 7 December 2026.\n\nmy code',
+      caret: null,
+    })
+    // What you typed isn't read for placeholders.
+    expect(fillInComposer('Fix {{selection}}', '{{date}}', values).text).toBe('Fix {{date}}')
   })
 
   it('lists the placeholders a prompt has', () => {

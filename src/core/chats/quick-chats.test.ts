@@ -44,6 +44,13 @@ describe('QuickChats', () => {
     expect(await store.getChat(chatId)).toMatchObject({ model: opus, systemPrompt: 'Be terse.' })
   })
 
+  it('sends what the quick question is about with it, like ⌃⌥S’s screenshot', async () => {
+    const { send, quick } = setup()
+    const shot = { kind: 'image', name: 'Screenshot.png', mediaType: 'image/png', data: new Uint8Array([1]) } as const
+    const chatId = await quick.ask('What is this error?', defaults, [shot])
+    expect(send).toHaveBeenCalledWith(chatId, 'What is this error?', [shot], { quick: true })
+  })
+
   it('starts a new chat on the default model when you haven’t picked one', async () => {
     const { store, quick } = setup()
     const chatId = await quick.ask('Hi', defaults)

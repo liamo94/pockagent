@@ -25,4 +25,6 @@ export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroup
     if (Number.isFinite(height)) chatWindow.setQuickHeight(height)
   },
   leaveQuick: () => chatWindow.leaveQuick(),
+  startDrag: () => chatWindow.startDrag(),
+  drag: () => chatWindow.drag(),
 })

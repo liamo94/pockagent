@@ -15,8 +15,8 @@ export function placeholdersIn(text: string): Set<PlaceholderName> {
 
 /**
  * Fills the placeholders in one pass, so a clipboard that holds `{{date}}` stays as it is. Without
- * a `selection` (a prompt run in the window), `{{selection}}` is taken out and `selectionAt` says
- * where the first one was, for the caret: that's where you type or paste the text.
+ * a `selection`, `{{selection}}` is taken out. `selectionAt` says where the first one's text starts,
+ * for the caret in the window.
  */
 export function fillPlaceholders(
   text: string,
@@ -27,11 +27,29 @@ export function fillPlaceholders(
   let shift = 0
   const filled = text.replace(PLACEHOLDER, (match: string, name: PlaceholderName, offset: number) => {
     const value = name === 'selection' ? (values.selection ?? '') : values[name]
-    if (name === 'selection' && values.selection === undefined) selectionAt ??= offset + shift
+    if (name === 'selection') selectionAt ??= offset + shift
     shift += value.length - match.length
     return value
   })
   return { text: filled, selectionAt }
+}
+
+/**
+ * A saved prompt run in the window, with what's already in the composer. With `{{selection}}`,
+ * the composer's text goes there, as typed, and the caret after it: in the gap, when there's
+ * none, to type or paste the text. Without one, the prompt goes ahead of the text, a blank line
+ * apart, and the caret at the end (null).
+ */
+export function fillInComposer(
+  prompt: string,
+  composer: string,
+  values: { clipboard: string; date: string },
+): { text: string; caret: number | null } {
+  if (!placeholdersIn(prompt).has('selection')) {
+    return { text: [fillPlaceholders(prompt, values).text, composer].filter(Boolean).join('\n\n'), caret: null }
+  }
+  const filled = fillPlaceholders(prompt, { ...values, selection: composer })
+  return { text: filled.text, caret: filled.selectionAt! + composer.length }
 }
 
 /**

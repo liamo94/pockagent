@@ -40,7 +40,8 @@ _Idea_ line says what it is.
 - **Projects** (Phase 8). A group of chats that share instructions, files and a folder, like
   Claude's Projects. It builds on Link folder, and should be designed alongside folders and tags
   (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
-  path, or a group that may have one.
+  path, or a group that may have one. Liam leans to the first: folders you link are remembered as
+  projects, to pick again in a few keys.
 - **Find where tokens go to waste** (Phase 6). Check every kind of call against the usage log and
   the inspector: what it sends, what it reads from the cache, and whether anything is sent when
   you only open or switch chats. Cheaper replies come from fixing what this finds.
@@ -108,9 +109,6 @@ language label and a copy button.
 - **Format your own messages** (Phase 5). Your messages show as plain text. Render them as Markdown
   too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
   indent inside a code block).
-- **Ask about a screenshot in the answer view** (Phase 4). ⌃⌥S puts the shot in a new chat in the
-  full window. For a quick "what's this error?", the compact answer view that ⌃⌥Q uses would do,
-  with the shot and a one-line box.
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.
@@ -172,6 +170,17 @@ language label and a copy button.
 - **Search filters** (Phase 11): by model, date and attachments.
 - **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
   for backups, and import ChatGPT and Claude exports so your history can live in one place.
+- **Backups and restore** (Phase 11). Copies of your chats, prompts and settings, made on their own
+  to a folder you pick (iCloud Drive, say), and a Restore in Settings. After deleting the app, or
+  on a new Mac, you get everything back. Deleting the app alone already leaves its data in
+  `~/Library/Application Support`; this covers clearing that out, and a new Mac. API keys are
+  locked to this Mac's Keychain, so a restore asks for them again, unless the backup has a
+  password of its own.
+- **Select several chats** (Phase 11). Pick chats in the sidebar (⌘-click, ⇧-click, or ⌘A in a
+  search) and archive, delete or export them together, with Undo. Also Delete all chats, in
+  Settings, behind a confirmation.
+- **Back and forward** (Phase 11). ⌘[ and ⌘] through the chats you've opened, like a browser, for
+  hopping to a linked chat and back.
 
 ## Command palette (⌘K)
 
@@ -190,10 +199,19 @@ pages, and Backspace goes back.
   the last few turns. Handy when a chat drifts onto a new topic or gets long. Forking from a chosen
   message is the same idea, and lands with it.
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
-  The `@` menu should offer chats too.
-- **Link folder** (Phase 8). Point the chat at a folder, so `@` paths, Link code and `!` commands
-  start there, and agents work there later. Recent folders, including the ones Claude Code has
-  worked in, with fuzzy search on the path.
+  The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
+  lists what links to it, and starting a new chat linked to this one takes one command, so jumping
+  between related chats is quick.
+  _Idea: another chat as context costs tokens like any text, so a summary of a long chat is often
+  better than all of it._
+- **Link folder** (Phase 8). Point the chat at a folder, its working directory, so `@` paths, Link
+  code and `!` commands start there, and agents work there later. Recent folders, including the
+  ones Claude Code has worked in, with fuzzy search on the path. Paths relative to it work
+  (`apps/item`, `../mangle`), and you can change it as the chat goes, the way `cd` does. Claude
+  Code runs in an empty folder today; with a linked folder it could run there instead.
+  _Idea: an agent's working directory is where its file tools and relative paths start, and
+  harnesses like Claude Code scope what they read and change to it (and pick up the folder's
+  CLAUDE.md), so the folder decides what the agent can see._
 - **Continue on…** (Phase 8). Hand the chat, as a summary or in full, to Claude Code, Codex,
   Cursor, T3 Code, Claude.ai or ChatGPT, with its folder where the app takes one. For when a chat
   turns into a coding task, or you want a different app's tools.
@@ -328,11 +346,17 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
   thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or
   spreadsheets, and the window waits meanwhile. Move it to a worker if that shows.
+- **Shrink images without waiting** (Phase 5). A pasted, attached or ⌃⌥S image is scaled down
+  with `OffscreenCanvas.convertToBlob`, which waits until the window is idle. In a test, right after
+  a quick answer, that took up to 14 seconds. ⌃⌥S's view shows the shot meanwhile, but ↩ waits.
 
 ## Polish
 
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
+- **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
+  where you left it, or centred. Further: remember a place per screen, or open beside the text
+  you're working in.
 - **Empty states** (Ongoing), and suggestions of what to ask based on the clipboard or the app you
   came from (Phase 10).
 - **Release work** (Before a public release): signing, auto-update, crash reports.
@@ -363,6 +387,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Loose ends
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
+
+- **The shot in a screenshot's quick answer** (Phase 5, from the end-of-Phase-4 review). The answer
+  to a ⌃⌥S question shows only the question. A small thumbnail beside it would say what it's
+  about, as ⌃⌥A's answer shows the selected text.
 
 - **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
   are left out entirely. Once tools exist, a failed reply may already have run a tool, and the

@@ -25,7 +25,7 @@ import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
 import { availableModel } from '@shared/model-ref'
-import { fillPlaceholders, placeholdersIn, today } from '@shared/placeholders'
+import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
@@ -156,6 +156,14 @@ interface State {
    * chat, once main has started it. `replaces` when ↩ pastes the reply over the selection.
    */
   quickChat: { chatId: string | null; asked: string; replaces: boolean } | null
+  /**
+   * ⌃⌥S's screenshot, for the answer view to ask about, until you ask, open it in the window or
+   * leave the view. It shows at once (`shot`, from the original); `shrunk` is it scaled down to
+   * what models use (shrinkImage), which ↩ and ⌘O wait for. Shrinking can take seconds.
+   */
+  quickShot: { shot: DraftAttachment; shrunk: Promise<AttachmentInput> } | null
+  /** What's typed in the answer view's box, kept here so a failed ask puts it back. */
+  quickQuestion: string
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
   /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
@@ -205,13 +213,22 @@ interface Actions {
   /** Gives the chat on screen its own system prompt, or null to use your custom instructions. */
   setSystemPrompt(systemPrompt: string | null): Promise<void>
   /**
-   * Puts a saved prompt in the composer, ahead of what's there: its text, with its placeholders
-   * filled in (the caret goes where `{{selection}}` was), and files. Switches the chat to its model
+   * Puts a saved prompt in the composer with what's there: its text, with its placeholders filled
+   * in (what you'd typed goes where `{{selection}}` is, or after the prompt), and files. Switches the chat to its model
    * and gives the chat its system prompt, when it has them. Nothing is sent.
    */
   runPrompt(prompt: SavedPrompt): Promise<void>
-  /** Asks a quick question in a new chat, for the answer view, and opens that chat. */
+  /**
+   * Asks a quick question in a new chat, for the answer view, and opens that chat. With ⌃⌥S's
+   * screenshot waiting, the question is about it, and the shot goes with it.
+   */
   askQuick(question: string): Promise<void>
+  setQuickQuestion(question: string): void
+  /**
+   * ⌘O on ⌃⌥S's screenshot: the shot and what you'd typed go to a new chat's composer in the usual
+   * window, to write more before sending.
+   */
+  openQuickShot(question: string): Promise<void>
   /**
    * Sends the selection to a new chat with what you picked to do with it: a built-in action or a
    * saved prompt (with its model, system prompt and files). Main writes the message.
@@ -381,11 +398,11 @@ export const useStore = create<StoreState>()((set, get) => {
     return chatId
   }
 
-  /** A screenshot goes in a new chat's composer, after anything already typed there, for you to ask about. */
-  const attachScreenshot = async (image: AttachmentInput): Promise<void> => {
-    await get().openChat(null)
-    const shrunk = await shrinkImage(image).catch(() => image)
-    addToDraft(null, draftAttachment(shrunk))
+  /** Replaces the answer view's screenshot, letting go of the old one's thumbnail. */
+  const setQuickShot = (quickShot: State['quickShot']): void => {
+    const old = get().quickShot
+    if (old && old !== quickShot) revokeUrls([old.shot])
+    set({ quickShot })
   }
 
   /** Sets a chat's model, or a new chat's (null) before its first message. */
@@ -504,6 +521,8 @@ export const useStore = create<StoreState>()((set, get) => {
         void get().openChat(event.chatId)
         break
       case 'window-mode':
+        // Leaving the answer view without asking (Esc, clicking away) lets go of ⌃⌥S's screenshot.
+        if (!event.quick) setQuickShot(null)
         // The inspector and usage need the room, so collapsing the window goes back to the chat.
         set((s) => ({
           expanded: event.expanded,
@@ -517,13 +536,16 @@ export const useStore = create<StoreState>()((set, get) => {
         else toast(event.message)
         break
       case 'quick-ask':
-        set({ selection: null, quickChat: null, palette: null })
+        setQuickShot(null)
+        set({ selection: null, quickChat: null, quickQuestion: '', palette: null })
         break
       case 'selection':
+        setQuickShot(null)
         set({ selection: { text: event.text, chatId: null, replaces: false }, quickChat: null, palette: null })
         break
       case 'screenshot':
-        void attachScreenshot(event.image)
+        setQuickShot({ shot: draftAttachment(event.image), shrunk: shrinkImage(event.image).catch(() => event.image) })
+        set({ selection: null, quickChat: null, quickQuestion: '', palette: null })
         break
       case 'prompts-changed':
         void loadPrompts()
@@ -563,6 +585,8 @@ export const useStore = create<StoreState>()((set, get) => {
     selection: null,
     quick: false,
     quickChat: null,
+    quickShot: null,
+    quickQuestion: '',
     deletedChat: null,
     findOpen: false,
     selectedMessageId: null,
@@ -682,10 +706,35 @@ export const useStore = create<StoreState>()((set, get) => {
 
     setSystemPrompt: (systemPrompt) => setSystemPromptOf(get().currentChatId, systemPrompt),
 
+    setQuickQuestion: (quickQuestion) => set({ quickQuestion }),
+
     async askQuick(question) {
+      const quickShot = get().quickShot
       const quickChat = { chatId: null, asked: question.trim(), replaces: false }
       set({ quickChat })
-      await startQuick(quickChat, () => api.quick.ask(question, newChat()))
+      const ask = async (): Promise<string> =>
+        api.quick.ask(question, newChat(), quickShot ? [await quickShot.shrunk] : [])
+      // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
+      if (await startQuick(quickChat, ask)) {
+        if (get().quickShot === quickShot) setQuickShot(null)
+        set({ quickQuestion: '' })
+      }
+    },
+
+    async openQuickShot(question) {
+      const quickShot = get().quickShot
+      if (!quickShot) return
+      const input = await quickShot.shrunk
+      // Unless you've left the view, or taken another, meanwhile.
+      if (get().quickShot !== quickShot) return
+      // Not setQuickShot: the draft takes over its thumbnail.
+      set({ quickShot: null, quickQuestion: '' })
+      await get().openChat(null)
+      // After anything already in the new chat's composer.
+      const shot = { ...quickShot.shot, input }
+      get().updateDraft(null, (draft) => joinDrafts(draft, { text: question.trim(), attachments: [shot] }))
+      api.window.leaveQuick()
+      get().focusComposer()
     },
 
     async actOnSelection(choice) {
@@ -713,15 +762,19 @@ export const useStore = create<StoreState>()((set, get) => {
         if (text === null) toast('Your clipboard holds a password, so {{clipboard}} was left empty.')
         clipboard = text ?? ''
       }
-      // There's no selection in the window, so the caret goes where {{selection}} was, to type or paste it.
-      const filled = fillPlaceholders(prompt.text, { clipboard, date: today() })
-      get().updateDraft(chatId, (draft) =>
-        joinDrafts({ text: filled.text, attachments: files.map(draftAttachment) }, draft),
-      )
+      // What's in the composer goes where {{selection}} is, as ⌃⌥A's selection would.
+      let caret: number | null = null
+      get().updateDraft(chatId, (draft) => {
+        const filled = fillInComposer(prompt.text, draft.text, { clipboard, date: today() })
+        caret = filled.caret
+        return { text: filled.text, attachments: [...files.map(draftAttachment), ...draft.attachments] }
+      })
+      // Unless you've gone to another chat while its files loaded: its draft has the prompt, not this one.
+      if (get().currentChatId !== chatId) return
       get().focusComposer()
       requestAnimationFrame(() => {
-        const caret = filled.selectionAt ?? composerInput?.value.length ?? 0
-        composerInput?.setSelectionRange(caret, caret)
+        const at = caret ?? composerInput?.value.length ?? 0
+        composerInput?.setSelectionRange(at, at)
       })
     },
 
