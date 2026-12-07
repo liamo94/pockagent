@@ -70,7 +70,6 @@ export function draftAttachment(input: AttachmentInput): DraftAttachment {
   return { key: nextAttachmentKey++, input, url }
 }
 
-/** Frees the thumbnails of attachments that are sent or removed. */
 /** Copies of composer files with new keys and thumbnails, keeping which folder each was ticked in. */
 export function copyDraftAttachments(items: DraftAttachment[]): DraftAttachment[] {
   const keys = new Map<number, number>()
@@ -83,6 +82,7 @@ export function copyDraftAttachments(items: DraftAttachment[]): DraftAttachment[
     .map((copy) => (copy.inFolder === undefined ? copy : { ...copy, inFolder: keys.get(copy.inFolder) }))
 }
 
+/** Frees the thumbnails of attachments that are sent or removed. */
 export const revokeUrls = (attachments: DraftAttachment[]): void =>
   attachments.forEach((a) => a.url && URL.revokeObjectURL(a.url))
 

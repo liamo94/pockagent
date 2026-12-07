@@ -65,10 +65,11 @@ export async function buildContext(input: {
   return { instructions: parts.filter(Boolean).join('\n\n') || undefined, messages }
 }
 
-const inlineFile = (name: string, body: string): string => `<file name="${name}">\n${body}\n</file>`
-/** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */
-const inlineFolder = (name: string, tree: string): string => `<folder name="${name}">\n${tree}\n</folder>`
+/** A name or link inside `"…"`, so one with a quote in it can't end it early. */
 const attribute = (value: string): string => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+const inlineFile = (name: string, body: string): string => `<file name="${attribute(name)}">\n${body}\n</file>`
+/** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */
+const inlineFolder = (name: string, tree: string): string => `<folder name="${attribute(name)}">\n${tree}\n</folder>`
 /** A page from a link, with where it came from, so the model can say so (core/ai/context/web-page.ts). */
 const inlinePage = (page: PageInfo, text: string): string =>
   `<page url="${attribute(page.url)}" title="${attribute(page.title)}">\n${text}\n</page>`

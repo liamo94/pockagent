@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { messageText } from '@shared/message-parts'
 import type {
+  AttachmentKind,
   AttachmentMeta,
   Chat,
   ErrorAction,
@@ -554,14 +555,19 @@ export class SqliteChatStore implements ChatStore {
     this.changed(chatId)
   }
 
-  async getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array; text: string | null } | null> {
+  async getAttachmentData(
+    id: string,
+  ): Promise<{ kind: AttachmentKind; mediaType: string; data: Uint8Array; text: string | null } | null> {
     const row = this.db
       .prepare(
-        `SELECT media_type, data, extracted_text FROM attachments WHERE id = @id AND deleted_at IS NULL
-         UNION ALL SELECT media_type, data, NULL FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
+        `SELECT kind, media_type, data, extracted_text FROM attachments WHERE id = @id AND deleted_at IS NULL
+         UNION ALL SELECT kind, media_type, data, NULL FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
       )
-      .get({ id }) as { media_type: string; data: Buffer; extracted_text: string | null } | undefined
-    return row ? { mediaType: row.media_type, data: new Uint8Array(row.data), text: row.extracted_text } : null
+      .get({ id }) as
+      { kind: AttachmentKind; media_type: string; data: Buffer; extracted_text: string | null } | undefined
+    return row
+      ? { kind: row.kind, mediaType: row.media_type, data: new Uint8Array(row.data), text: row.extracted_text }
+      : null
   }
 
   async search(query: string): Promise<SearchResult[]> {

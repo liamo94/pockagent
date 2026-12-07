@@ -1,5 +1,6 @@
 import type {
   AttachmentInput,
+  AttachmentKind,
   Chat,
   ErrorAction,
   FinishReason,
@@ -75,7 +76,9 @@ export interface ChatStore {
   /** New messages follow the chat's last message (their parentId). Removes `messageId` and every message after it. */
   deleteMessagesFrom(chatId: string, messageId: string): Promise<void>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
-  getAttachmentData(id: string): Promise<{ mediaType: string; data: Uint8Array; text: string | null } | null>
+  getAttachmentData(
+    id: string,
+  ): Promise<{ kind: AttachmentKind; mediaType: string; data: Uint8Array; text: string | null } | null>
 
   search(query: string): Promise<SearchResult[]>
   /** The text of your latest messages across all chats, newest first, each once. For ↑ in the composer. */

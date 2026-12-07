@@ -110,6 +110,12 @@ describe('costTier', () => {
     expect(costOf(usage)).toBeNull() // a plan, or a price nobody knows
   })
 
+  it('prices a transcription by the minute, and not at all when its length isn’t known', () => {
+    const price = { input: 0, output: 0, audioMinute: 0.006 }
+    expect(costOf({ inputTokens: 0, outputTokens: 0, audioSeconds: 90, price })).toBeCloseTo(0.009)
+    expect(costOf({ inputTokens: 0, outputTokens: 0, price })).toBeNull()
+  })
+
   it('formats the exact numbers for the tooltip', () => {
     expect(formatPrice({ input: 0.075, output: 4.5 })).toBe('$0.075 in · $4.5 out per million tokens')
   })

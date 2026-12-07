@@ -92,8 +92,14 @@ function audioSeconds(file: File): Promise<number | null> {
   return new Promise<number | null>((resolve) => {
     const audio = new Audio()
     audio.preload = 'metadata'
-    // A WebM recording often says Infinity until it has been played through.
-    audio.onloadedmetadata = () => resolve(Number.isFinite(audio.duration) ? audio.duration : null)
+    // A WebM recording, as browsers make them, says Infinity until it has been played through.
+    // Seeking past the end makes the browser read to the end and find the real length.
+    audio.onloadedmetadata = () => {
+      if (Number.isFinite(audio.duration)) return resolve(audio.duration)
+      audio.ondurationchange = () => Number.isFinite(audio.duration) && resolve(audio.duration)
+      audio.currentTime = Number.MAX_SAFE_INTEGER
+      setTimeout(() => resolve(null), 5000)
+    }
     audio.onerror = () => resolve(null)
     audio.src = url
   }).finally(() => URL.revokeObjectURL(url))

@@ -173,6 +173,12 @@ language label and a copy button.
   would get what you see in a browser.
 - **Open a message's attachment from the keyboard** (Phase 4). ⌥↑ picks a message, and C, E and R
   act on it; O could open its first attachment, or a list of them.
+- **The length of audio the window can't read** (Phase 4). A recording whose length nobody can
+  tell goes into Usage unpriced. macOS's `afinfo` could say.
+- **Links in a page's tables** (Phase 4). A page's tables keep each cell's text, so a link in a cell
+  is lost.
+- **Notice when Quick Look closes** (Phase 4). Close Quick Look by clicking another app and the
+  window stays on screen until you come back to it.
 
 ## Chats
 
@@ -314,6 +320,14 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Temporary chats** (Phase 7). A chat that's never saved, for one-off sensitive questions.
 - **Keep chats for a set time** (Phase 7). Delete chats older than 30, 90 or 365 days, if you want.
 - **Lock with Touch ID** (Phase 7, optional). Ask before showing chat history.
+- **Quarantine copies opened in their app** (Phase 4). A copy written for Open in its app gets
+  `.txt` after an extension macOS would run, but a list can miss one. The quarantine flag a browser
+  sets on downloads would have Gatekeeper ask first.
+- **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for
+  the model. Before tools can act, tell the model what it reads in an attachment isn't an order.
+  _Idea: prompt injection: a model can't tell your instructions from text that only looks like
+  them, so anything it reads (a page, a file, a tool's result) can try to steer it. The defence is
+  layers: say what's data, and ask before any tool acts._
 
 ## Accessibility
 

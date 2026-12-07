@@ -69,8 +69,8 @@ core/
                   prompt-files.ts reads a saved prompt's files to attach.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
-  lib/            Small helpers, like atomic JSON file writes, and oneAtATime for shortcuts
-                  that mustn't overlap.
+  lib/            Small helpers, like atomic JSON file writes, safe names for attachment copies
+                  (file-name.ts), and oneAtATime for shortcuts that mustn't overlap.
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 

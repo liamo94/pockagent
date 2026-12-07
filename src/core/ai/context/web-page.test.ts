@@ -29,7 +29,7 @@ describe('readPage', () => {
     const { info, text } = readPage(html, 'https://www.example.com/post')
     expect(info).toEqual({ url: 'https://www.example.com/post', title: 'A post | Blog', words: expect.any(Number) })
     expect(text).toContain('## Part two')
-    expect(text).toContain('-   One')
+    expect(text).toContain('- One\n- Two')
     expect(text).toContain('[more](https://www.example.com/more)')
     expect(text).toContain('```\nconst a = 1\n```')
     expect(text).not.toContain('Subscribe')
@@ -41,6 +41,38 @@ describe('readPage', () => {
       `<p>${words(80)}</p><table><tr><th>Plan</th><th>Price</th></tr><tr><td>Pro</td><td>$20</td></tr></table>`,
     )
     expect(readPage(html, 'https://example.com/').text).toContain('| Plan | Price |\n| --- | --- |\n| Pro | $20 |')
+  })
+
+  it('leaves out what costs tokens and tells the model nothing', () => {
+    const html = article(
+      `<p>${words(80)}</p>` +
+        `<h2><a href="#install"></a>Install</h2>` +
+        `<p>Read <a href="/wiki/Foo_(bar)" title="Foo (bar)">Foo</a> or <a href="javascript:void(0)">this</a>.</p>` +
+        `<p><img src="https://cdn.example.com/${'x'.repeat(200)}.png" alt="A diagram of the loop"></p>` +
+        `<p><img src="https://cdn.example.com/spacer.gif"></p>` +
+        `<ol start="3"><li>Three</li><li>Four</li></ol>`,
+    )
+    const { text } = readPage(html, 'https://example.com/post')
+    expect(text).toContain('## Install')
+    expect(text).not.toContain('#install')
+    expect(text).toContain('[Foo](https://example.com/wiki/Foo_\\(bar\\))')
+    expect(text).not.toContain('"Foo (bar)"')
+    expect(text).toContain('or this.')
+    expect(text).toContain('[Image: A diagram of the loop]')
+    expect(text).not.toContain('cdn.example.com')
+    expect(text).toContain('3. Three\n4. Four')
+  })
+
+  it('reads a layout table as its contents, without empty rows and columns', () => {
+    const html = `<html><head><title>News</title></head><body><table><tr><td>
+      <table><tr><td></td><td>1.</td><td></td><td>First story</td></tr><tr><td></td><td></td><td></td></tr>
+      <tr><td colspan="3"></td><td>40 points</td></tr><tr><td></td><td>2.</td><td></td><td>Second story</td></tr></table>
+      <table><tr><td>Only</td></tr><tr><td>One column</td></tr></table>
+      </td></tr></table></body></html>`
+    const { text } = readPage(html, 'https://news.example.com/')
+    expect(text).toContain('| 1. | First story |\n| --- | --- |\n|  | 40 points |\n| 2. | Second story |')
+    expect(text).toContain('Only\n\nOne column')
+    expect(text.match(/\|/g)?.length).toBe(12)
   })
 
   it('marks a page with hardly any text, which probably needs JavaScript', () => {
@@ -61,6 +93,21 @@ describe('fetchLink', () => {
     expect(fetched).toMatchObject({ kind: 'page', info: { url: 'https://example.com/post', title: 'A post | Blog' } })
   })
 
+  it('reads the character set from the page when the header doesn’t say', async () => {
+    const latin1 = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0))
+    const html = article(`<p>Caf\u00e9 cr\u00e8me. ${words(80)}</p>`).replace(
+      '<head>',
+      '<head><meta charset="iso-8859-1">',
+    )
+    const fetch = async (): Promise<Response> => {
+      const response = new Response(latin1(html), { headers: { 'content-type': 'text/html' } })
+      Object.defineProperty(response, 'url', { value: 'https://example.fr/' })
+      return response
+    }
+    const fetched = await fetchLink('https://example.fr/', fetch)
+    expect(fetched.kind === 'page' && fetched.text).toContain('Café crème.')
+  })
+
   it('attaches a link to a file as that file', async () => {
     const pdf = await fetchLink(
       'https://example.com/r',
@@ -72,6 +119,19 @@ describe('fetchLink', () => {
       answer('{}', 'application/json', { url: 'https://api.example.com/v1' }),
     )
     expect(json).toMatchObject({ kind: 'file', name: 'v1.json' })
+  })
+
+  it('never names a linked file so that opening it runs it', async () => {
+    const script = await fetchLink(
+      'https://example.com/run.command',
+      answer('open -a Calculator', 'text/plain', { url: 'https://example.com/run.command' }),
+    )
+    expect(script).toMatchObject({ kind: 'file', name: 'run.command.txt' })
+    const odd = await fetchLink(
+      'https://example.com/a%ZZ',
+      answer('hello', 'text/plain', { url: 'https://example.com/50%25%2Fx%ZZ' }),
+    )
+    expect(odd).toMatchObject({ kind: 'file', name: '50%25%2Fx%ZZ.txt' })
   })
 
   it('says why it couldn’t', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
   ClipboardIcon,
@@ -15,7 +16,7 @@ import {
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
-import { findMentions, mentionBefore, renameMentions } from '@shared/folders'
+import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
 import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
@@ -66,8 +67,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const setFolderPicker = useStore((s) => s.setFolderPicker)
   /** A link you pasted on its own, offered as a page to attach. */
   const [linkOffer, setLinkOffer] = useState<string | null>(null)
-  /** The `@path`s tried in each chat's draft, so each is looked up once ('' is the new chat). */
-  const triedMentions = useRef(new Map<string, Set<string>>())
+  /**
+   * The `@path`s tried in each chat's draft ('' is the new chat), so each is looked up once, with
+   * when each lookup is done: sending waits for the ones under way.
+   */
+  const triedMentions = useRef(new Map<string, Map<string, Promise<void>>>())
+  /** `@path`s that may hold secrets, per draft, which sending said it would leave as text. */
+  const leftAsText = useRef(new Map<string, Set<string>>())
+  /** Sending is under way, so a second ↩ meanwhile doesn't send it twice. */
+  const submitting = useRef(false)
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
@@ -89,36 +97,59 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }
 
-  /**
-   * Attaches the folder or file at an `@path` you typed, once per draft, and writes it as `@name`
-   * (shared/folders.ts). A path with nothing there stays as you typed it.
-   */
-  const attachMention = async (path: string, to = chatId): Promise<void> => {
+  /** The `@path`s looked up in a chat's draft. */
+  const triedIn = (to: string | null): Map<string, Promise<void>> => {
     const key = to ?? ''
-    const tried = triedMentions.current.get(key) ?? new Set<string>()
+    const tried = triedMentions.current.get(key) ?? new Map<string, Promise<void>>()
     triedMentions.current.set(key, tried)
-    if (tried.has(path)) return
-    tried.add(path)
-    let name: string | null
-    try {
-      // A page is renamed to its site; a file or folder to its name.
-      name = isWebUrl(path) ? ((await addLink(path, to)) ? siteOf(path) : null) : await attachPath(path, to)
-    } catch (error) {
-      toast.error((error as Error).message)
+    return tried
+  }
+
+  /**
+   * Attaches the folder, file or page at an `@path` you typed, once per draft, and writes it as
+   * `@name` (shared/folders.ts) once it's attached. A path with nothing there stays as you typed it.
+   * Resolves once the attachment is in the draft, or its chip is there saying it's on its way:
+   * audio being transcribed and pages being fetched take a while, and sending says to wait for them.
+   */
+  const attachMention = (path: string, to = chatId): Promise<void> => {
+    const tried = triedIn(to)
+    const lookup = tried.get(path) ?? lookUpMention(path, to)
+    tried.set(path, lookup)
+    return lookup
+  }
+
+  const lookUpMention = async (path: string, to: string | null): Promise<void> => {
+    // A page is renamed to its site; a file or folder to its name.
+    if (isWebUrl(path)) {
+      void addLink(path, to).then((page) => page && renameMention(path, siteOf(path), to))
       return
     }
-    if (!name) return
+    try {
+      const found = await attachPath(path, to)
+      if (found && 'audio' in found) void addAudio(found.audio, to).then((a) => a && renameMention(path, a.name, to))
+      else if (found) renameMention(path, found.name, to)
+    } catch (error) {
+      toast.error((error as Error).message)
+    }
+  }
+
+  /** Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. */
+  const renameMention = (path: string, name: string, to: string | null): void => {
     // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
-    tried.add(name)
+    triedIn(to).set(name, Promise.resolve())
     // The text box shows this draft only if you're still in the chat it's for.
     const input = useStore.getState().currentChatId === to ? composerElement() : null
     let caret: number | null = null
-    updateDraft(to, (draft) => {
-      const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null)
-      caret = renamed.caret
-      return { ...draft, text: renamed.text }
-    })
-    if (input && caret !== null) requestAnimationFrame(() => input.setSelectionRange(caret, caret))
+    // This can land while you're typing, so the new text goes on screen and the caret back in its
+    // place at once: put back a frame later, the caret would land behind what you typed meanwhile.
+    flushSync(() =>
+      updateDraft(to, (draft) => {
+        const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null)
+        caret = renamed.caret
+        return { ...draft, text: renamed.text }
+      }),
+    )
+    if (input && caret !== null) input.setSelectionRange(caret, caret)
   }
 
   const add = (attachment: AttachmentInput, to = chatId): void => {
@@ -146,15 +177,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   /**
    * Adds an attachment that takes a while to make, like audio being transcribed or a page being
-   * fetched: a chip saying `waiting` until it's ready, then the attachment. Resolves to whether it
-   * worked; a failure says why in a toast.
+   * fetched: a chip saying `waiting` until it's ready, then the attachment. The chip is there as
+   * soon as this is called. Resolves to the attachment, or null when it failed, with a toast
+   * saying why.
    */
   const addWhile = async (
     placeholder: AttachmentInput,
     waiting: string,
     make: () => Promise<AttachmentInput>,
     to = chatId,
-  ): Promise<boolean> => {
+  ): Promise<AttachmentInput | null> => {
     const item: DraftAttachment = { ...draftAttachment(placeholder), waiting }
     updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
     // Removing the chip meanwhile leaves nothing to swap.
@@ -164,16 +196,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         attachments: draft.attachments.flatMap((p) => (p.key === item.key ? by : [p])),
       }))
     try {
-      swap([{ ...draftAttachment(await make()), key: item.key }])
-      return true
+      const made = await make()
+      swap([{ ...draftAttachment(made), key: item.key }])
+      return made
     } catch (error) {
       swap([])
       toast.error((error as Error).message)
-      return false
+      return null
     }
   }
 
-  const addAudio = (file: File, to = chatId): Promise<boolean> =>
+  const addAudio = (file: File, to = chatId): Promise<AttachmentInput | null> =>
     addWhile(
       { kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() },
       'Transcribing…',
@@ -181,7 +214,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       to,
     )
 
-  const addLink = (url: string, to = chatId): Promise<boolean> =>
+  const addLink = (url: string, to = chatId): Promise<AttachmentInput | null> =>
     addWhile(
       { kind: 'page', name: siteOf(url), mediaType: 'text/markdown', data: new Uint8Array() },
       'Fetching…',
@@ -221,8 +254,35 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }
 
   const submit = async (): Promise<void> => {
-    // An `@path` you haven't finished with a space is attached now. Then the draft is read again.
-    await Promise.all(findMentions(text).map((m) => attachMention(m.path)))
+    if (submitting.current) return
+    submitting.current = true
+    try {
+      await sendDraft()
+    } finally {
+      submitting.current = false
+    }
+  }
+
+  const sendDraft = async (): Promise<void> => {
+    // An `@path` you haven't finished with a space is attached now, unless it may hold secrets:
+    // pasted text could name one. Then the draft is read again.
+    const tried = triedIn(chatId)
+    const warned = leftAsText.current.get(chatId ?? '') ?? new Set<string>()
+    leftAsText.current.set(chatId ?? '', warned)
+    const mentions = findMentions(text)
+    const secrets = new Set(
+      mentions.filter((m) => !tried.has(m.path) && !isWebUrl(m.path) && mayHoldSecrets(m.path)).map((m) => m.path),
+    )
+    const unwarned = [...secrets].find((path) => !warned.has(path))
+    if (unwarned) {
+      secrets.forEach((path) => warned.add(path))
+      const name = unwarned.slice(unwarned.lastIndexOf('/') + 1)
+      toast(`${name} may hold secrets, so sending doesn’t attach it. Press ↩ again to send it as text.`, {
+        description: 'Type a space after it to attach it.',
+      })
+      return
+    }
+    await Promise.all(mentions.filter((m) => !secrets.has(m.path)).map((m) => attachMention(m.path)))
     const draft = useStore.getState().drafts[chatId ?? ''] ?? { text: '', attachments: [] }
     const message = draft.text.trim()
     const pending = draft.attachments
@@ -236,6 +296,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
     setLinkOffer(null)
     triedMentions.current.delete(chatId ?? '')
+    leftAsText.current.delete(chatId ?? '')
     if (busy && chatId) {
       // It goes when the reply finishes.
       queueMessage(chatId, { text: message, attachments: pending })

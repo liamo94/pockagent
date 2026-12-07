@@ -3,7 +3,6 @@ import { rmSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
-import { attachmentFileName } from '@core/lib/file-name'
 
 /**
  * Copies of attachments on disk, for Quick Look and other apps to open: they can't read from the
@@ -12,10 +11,11 @@ import { attachmentFileName } from '@core/lib/file-name'
  */
 const dir = (): string => join(app.getPath('temp'), 'pockagent-attachments')
 
-export async function writeCopy(name: string, mediaType: string, data: Uint8Array): Promise<string> {
+/** Writes a copy named `fileName`, which attachmentFileName (core/lib/file-name.ts) made safe. */
+export async function writeCopy(fileName: string, data: Uint8Array): Promise<string> {
   const folder = join(dir(), randomUUID())
   await mkdir(folder, { recursive: true })
-  const path = join(folder, attachmentFileName(name, mediaType))
+  const path = join(folder, fileName)
   await writeFile(path, data)
   return path
 }

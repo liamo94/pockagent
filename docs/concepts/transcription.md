@@ -46,4 +46,6 @@ Chat models are priced by the token. Transcription models are priced by the minu
 transcription models, so the price is in `shared/audio.ts`, and a transcription's usage records
 its seconds (`audioSeconds`) rather than tokens. It's logged like any other model call, so Usage
 shows it as Transcriptions. The model doesn't say how long the audio was, so the UI reads that
-from the file before sending it.
+from the file before sending it. A recording made in a browser (WebM) doesn't say either until
+it's been read to the end, so the UI seeks past its end first. When nothing can tell, the call is
+counted as unpriced, not as free.
