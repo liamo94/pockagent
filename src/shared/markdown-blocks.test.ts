@@ -78,6 +78,12 @@ describe('MarkdownBlocks', () => {
     expect(last).toBe('End\n')
   })
 
+  it('keeps display maths with a blank line in it as one block', () => {
+    const { done, last } = new MarkdownBlocks().split('$$\na\n\nb\n$$\n\nAfter\n')
+    expect(done).toEqual(['$$\na\n\nb\n$$\n\n'])
+    expect(last).toBe('After\n')
+  })
+
   it('keeps a code block with blank lines in it as one block', () => {
     const { done, last } = new MarkdownBlocks().split('```\na\n\nb\n```\n\nAfter\n')
     expect(done).toEqual(['```\na\n\nb\n```\n\n'])

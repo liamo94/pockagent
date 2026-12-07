@@ -162,6 +162,25 @@
   }
 }
 
+/* Maths (KaTeX, Markdown.tsx). Display maths scrolls sideways when it's too wide. */
+.markdown {
+  & .katex {
+    font-size: 1.1em;
+  }
+  & .math-block {
+    margin-inline: 0;
+  }
+  & .katex-display {
+    margin: 0;
+    padding: 0.25em 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  & .katex-error {
+    @apply font-mono text-[0.85em] whitespace-pre-wrap;
+  }
+}
+
 /* Find in chat (FindBar.tsx) marks matches with the CSS Custom Highlight API. */
 ::highlight(find) {
   background-color: color-mix(in oklab, var(--teal) 35%, transparent);

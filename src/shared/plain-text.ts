@@ -1,17 +1,15 @@
 import type { List, ListItem, Nodes, Parent, Table } from 'mdast'
-import { fromMarkdown } from 'mdast-util-from-markdown'
-import { gfmFromMarkdown } from 'mdast-util-gfm'
-import { gfm } from 'micromark-extension-gfm'
+import { isDisplay, parseMarkdown } from './maths'
 
 /**
  * A reply's Markdown as plain text, for pasting into apps that don't read Markdown (Mail, Notes,
  * a text field), where `**` and `#` would show as they are. Paragraphs keep their blank lines,
  * list items keep a bullet or number, links keep their address after the text, code keeps its
- * text without the fences, and table cells are separated by tabs so a spreadsheet splits them.
+ * text without the fences, maths its LaTeX, and table cells are separated by tabs so a spreadsheet
+ * splits them.
  */
 export function markdownToPlainText(markdown: string): string {
-  const tree = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
-  return blocks(tree.children).trimEnd()
+  return blocks(parseMarkdown(markdown).children).trimEnd()
 }
 
 const blocks = (nodes: Nodes[]): string =>
@@ -32,6 +30,9 @@ function block(node: Nodes): string {
     case 'code':
     case 'html':
       return node.value
+    // Maths has no text form but its LaTeX.
+    case 'math':
+      return `$$\n${node.value}\n$$`
     case 'table':
       return table(node)
     // A rule, a link definition or a footnote's text says nothing once the Markdown is gone.
@@ -84,6 +85,8 @@ function span(node: Nodes): string {
       return node.value
     case 'break':
       return '\n'
+    case 'inlineMath':
+      return isDisplay(node) ? `$$${node.value}$$` : `$${node.value}$`
     case 'image':
     case 'imageReference':
       return node.alt ?? ''

@@ -1,6 +1,5 @@
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { gfmFromMarkdown } from 'mdast-util-gfm'
-import { gfm } from 'micromark-extension-gfm'
+import { MARKDOWN_EXTENSIONS } from './maths'
 
 /**
  * A reply's Markdown cut into its top-level blocks (paragraphs, headings, lists, code, tables…),
@@ -46,7 +45,7 @@ export class MarkdownBlocks {
 
 /** Where each top-level block in `markdown` starts. */
 function blockStarts(markdown: string): number[] {
-  const tree = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
+  const tree = fromMarkdown(markdown, MARKDOWN_EXTENSIONS)
   return tree.children.map((node) => node.position?.start.offset ?? 0)
 }
 

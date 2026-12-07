@@ -1,8 +1,6 @@
 import type { Element, ElementContent, Root, RootContent } from 'hast'
 import type { Nodes, Table } from 'mdast'
-import { fromMarkdown } from 'mdast-util-from-markdown'
-import { gfmFromMarkdown } from 'mdast-util-gfm'
-import { gfm } from 'micromark-extension-gfm'
+import { parseMarkdown } from './maths'
 import { tableAsTsv, tableCells } from './plain-text'
 
 /** A table in a reply, in each of the forms its Copy and Paste menus offer. */
@@ -19,7 +17,7 @@ export type TableCopies = {
  * Inside a list or a quote, the indent or `>` before each of its lines is left out.
  */
 export function tableAt(markdown: string, offset: number): TableCopies | null {
-  const tree = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
+  const tree = parseMarkdown(markdown)
   const table = findTable(tree, offset)
   const { start, end } = table?.position ?? {}
   if (!table || start?.offset == null || end?.offset == null) return null

@@ -33,10 +33,9 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed at the start of the phase: 5.5, a review, then 5.6, 5.10, 5.7, 5.9, 5.12,
+The order agreed at the start of the phase: a review now, then 5.6, 5.10, 5.7, 5.9, 5.12,
 5.13 with 5.14, 5.11, and a review at the end.
 
-5. **Maths** with KaTeX.
 6. **Mermaid diagrams,** drawn once the reply finishes, with a source toggle.
 7. **Images in replies:** enlarge, save, copy. Remote images load on click, so reading a reply doesn't
    tell a server you're there.

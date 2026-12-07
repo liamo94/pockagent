@@ -196,7 +196,7 @@ something, and paste the answer back where you were.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `huge`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -759,6 +759,21 @@ something, and paste the answer back where you were.
     plain text, the same as Paste as plain text gives.
   - Cells are copied as written, so a cell that starts with `=` becomes a formula once it's in a
     spreadsheet.
+- **Maths renders with KaTeX,** however the model writes it: `$…$` and `\(…\)` inline, `$$…$$`,
+  `\[…\]` and ` ```math ` blocks as display maths (`shared/maths.ts`, remark-math and
+  rehype-katex). `$$…$$` within a line is display maths too, as in LaTeX.
+  - **A single `$` is only maths when it can't be money,** by Pandoc's rule: no space just inside
+    the `$` signs and no digit straight after the closing one. "It costs $5 and $10" stays text;
+    `$x^2$` renders.
+  - **Half-written maths doesn't flash red.** While its block is still streaming in, maths that
+    doesn't parse yet shows as its source in muted monospace. Once the block is finished, maths
+    that still doesn't parse shows its source in the error colour, with KaTeX's message on hover.
+  - **Copying gives LaTeX:** select text with maths in it and ⌘C gives `$…$` (KaTeX's copy-tex),
+    and display maths has a Copy LaTeX button while the pointer is over it. Paste as plain text
+    keeps maths as written. ⌘F leaves maths out: KaTeX's output doesn't read as text.
+  - Wide display maths scrolls sideways.
+  - KaTeX loads with the app: about 0.56 MB more JavaScript, read once when the window first
+    loads.
 - **Links say where they go before you click.** Hovering one shows a tooltip after 300 ms: where it
   goes in bold (the host, the mail address, the file), then the whole address. A link that could
   mislead is marked ⚠, says why in its tooltip, and asks before it opens, with Cancel the button
