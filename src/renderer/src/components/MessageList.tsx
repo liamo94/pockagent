@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   ArrowDownIcon,
+  AudioLinesIcon,
+  CheckIcon,
+  ChevronDownIcon,
   ChevronsRightIcon,
   ClipboardPasteIcon,
-  ChevronDownIcon,
-  AudioLinesIcon,
+  CopyIcon,
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
@@ -39,7 +41,7 @@ import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions } from '@/lib/attachment-actions'
 import { formatBytes } from '@/lib/attachments'
-import { copyText, inspect, pasteBack, runCommand, useShortcutHint } from '@/lib/commands'
+import { copyReply, copyText, inspect, pasteBack, pasteReply, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -326,8 +328,49 @@ function runAction(action: ErrorAction): void {
 }
 
 /**
- * Paste back, with a menu for plain text. On the last reply the tooltip and menu show the
- * shortcuts, which only paste that one.
+ * Copy for a reply: its Markdown and formatted text together, for the app it's pasted into to
+ * pick (shared/formatted.ts), with a menu for either on its own.
+ */
+function ReplyCopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <>
+      <Button
+        title="Copy, formatted for apps like Mail and as Markdown for editors"
+        variant="quiet"
+        size="action"
+        onClick={() => {
+          copyReply(text)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1200)
+        }}
+      >
+        {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        {copied ? 'Copied' : 'Copy'}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button title="More ways to copy" aria-label="More ways to copy" variant="quiet" size="icon-action">
+            <ChevronDownIcon className="size-3" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={() => copyText(text, 'Reply copied as Markdown.')}>
+            Copy as Markdown
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => copyText(markdownToPlainText(text), 'Reply copied as plain text.')}>
+            Copy as plain text
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
+/**
+ * Paste back, as Markdown and formatted text for the app to pick, with a menu for Markdown or
+ * plain text on its own. On the last reply the tooltip and menu show the shortcuts, which only
+ * paste that one.
  */
 function PasteButton({ text, isLast }: { text: string; isLast: boolean }) {
   const pasteHint = useShortcutHint('paste-last-reply')
@@ -338,7 +381,7 @@ function PasteButton({ text, isLast }: { text: string; isLast: boolean }) {
         title={`Paste into the app you came from${isLast ? pasteHint : ''}`}
         variant="quiet"
         size="action"
-        onClick={() => pasteBack(text)}
+        onClick={() => pasteReply(text)}
       >
         <ClipboardPasteIcon className="size-3.5" /> Paste back
       </Button>
@@ -349,6 +392,7 @@ function PasteButton({ text, isLast }: { text: string; isLast: boolean }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={() => pasteBack(text)}>Paste as Markdown</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => pasteBack(markdownToPlainText(text))}>
             Paste as plain text
             {isLast && plainKeys && <DropdownMenuShortcut>{formatShortcut(plainKeys)}</DropdownMenuShortcut>}
@@ -430,7 +474,7 @@ function AssistantMessage({
               : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100 has-data-[state=open]:opacity-100',
           )}
         >
-          {text && <CopyButton text={text} />}
+          {text && <ReplyCopyButton text={text} />}
           {isLast &&
             message.status !== 'error' && ( // a failed reply has Retry instead
               <>
@@ -663,7 +707,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
       e.stopPropagation()
       clearSelected(true)
     } else if (e.code === 'KeyC' && text) {
-      copyText(text, 'Message copied.')
+      if (message.role === 'assistant') copyReply(text)
+      else copyText(text, 'Message copied.')
     } else if (e.code === 'KeyE' && canEdit) {
       useStore.getState().setEditLastRequested(true)
     } else if (e.code === 'KeyR' && canRegenerate) {
@@ -671,7 +716,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
       clearSelected(true)
       runCommand('regenerate-reply')
     } else if (e.code === 'KeyP' && canPaste) {
-      pasteBack(text)
+      pasteReply(text)
     } else if (e.code === 'KeyO' && message.attachments.length > 0) {
       const [first, ...rest] = attachmentGroups(message.attachments)
       if (rest.length > 0) setListing(message.id)

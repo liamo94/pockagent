@@ -916,9 +916,18 @@ something, and paste the answer back where you were.
     (`markdownToPlainText` in `shared/plain-text.ts`). Paragraphs keep their blank lines, list
     items a • or their number, links their address in brackets after the text, code its text
     without the fences, and table cells are split by tabs so a spreadsheet takes them as columns.
-    It parses the Markdown with mdast (what react-markdown uses underneath), not regexes. Plain
-    Markdown stays the default: it's what you'd want in a code editor, chat apps and anything that
-    renders it.
+    It parses the Markdown with mdast (what react-markdown uses underneath), not regexes.
+  - **Formatted and Markdown at once:** a reply's Copy (the button, ⌘⇧C, C on a selected reply)
+    and Paste back (⌘↩, P) put both on the clipboard, the way ChatGPT and Claude.ai copy: the
+    Markdown as plain text and the reply as formatted text (HTML, `markdownToHtml` in
+    `shared/formatted.ts`). The app it lands in picks: Mail, Notes, Pages, Docs and Slack paste the
+    formatting, editors, terminals and plain text fields the Markdown. Each one's ▾ menu, and ⌘K,
+    has the Markdown alone or plain text alone.
+    - The formatted text has inline styles, as it leaves the app's. Code is monospace on a light
+      grey box, without syntax colours, which clash with other apps' themes. Maths stays as its
+      LaTeX, which most apps can't draw. Only web and mail links stay links. An image written into
+      the reply goes with it; one from the web goes as a link with its description, or the app you
+      paste into would fetch it. Raw HTML in a reply goes as text.
   - **Only the code:** every code block has Paste next to Copy, once the block has finished (one
     still streaming may not be complete). "Paste last code block" in ⌘K takes the last
     reply's last block, like Copy last code block, and has no default shortcut.

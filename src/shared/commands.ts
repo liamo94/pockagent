@@ -269,6 +269,12 @@ export const COMMANDS = [
     when: canPasteLastReply,
   },
   {
+    id: 'paste-last-reply-markdown',
+    title: 'Paste last reply as Markdown',
+    runsIn: 'window',
+    when: canPasteLastReply,
+  },
+  {
     id: 'paste-last-reply-plain',
     title: 'Paste last reply as plain text',
     runsIn: 'window',
@@ -286,6 +292,18 @@ export const COMMANDS = [
     title: 'Copy last reply',
     runsIn: 'window',
     shortcut: 'Shift+Command+C',
+    when: (ctx) => !!ctx.lastReply,
+  },
+  {
+    id: 'copy-last-reply-markdown',
+    title: 'Copy last reply as Markdown',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.lastReply,
+  },
+  {
+    id: 'copy-last-reply-plain',
+    title: 'Copy last reply as plain text',
+    runsIn: 'window',
     when: (ctx) => !!ctx.lastReply,
   },
   {

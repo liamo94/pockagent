@@ -83,14 +83,13 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown, maths, Mermaid diagrams and images (from the web only once
-you click). Links show where they go and warn when that could mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a
-toggle to wrap long lines; HTML and SVG show a live preview. Tables scroll sideways when they don't fit, and copy or paste as
-Markdown, for a spreadsheet or as CSV.
+Shipped: GitHub-flavoured Markdown, maths, Mermaid diagrams and images (from the web only once you
+click). Links show where they go and warn when that could mislead. Code blocks are highlighted, with
+a language label, Copy and Paste, and a toggle to wrap long lines; HTML and SVG show a live preview.
+Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a spreadsheet or as
+CSV. Copy and Paste back give a reply formatted and as Markdown at once, for the app to pick, or
+either alone.
 
-- **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
-  in Mail or Notes. Paste back can already strip it (Paste as plain text); offer rich text in both
-  as well, so headings and bold survive.
 - **Open a preview's links** (Phase 5). A link in an HTML preview does nothing, since the frame
   can't load anything else. Open it in your browser through the same check as a link in a reply.
 

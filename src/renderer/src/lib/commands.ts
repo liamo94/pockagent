@@ -12,6 +12,7 @@ import {
   type WindowCommandId,
 } from '@shared/commands'
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
+import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
 import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
@@ -28,6 +29,20 @@ export const copyText = (text: string, done: string): void =>
 
 /** Pastes text into the app you came from (⌘V there), hiding the window. */
 export const pasteBack = (text: string): void => reportErrors(api.window.pasteBack(text))
+
+/**
+ * Copies a reply both as its Markdown and as formatted text (shared/formatted.ts): the app it's
+ * pasted into picks, so Mail gets the formatting and an editor the Markdown.
+ */
+export const copyReply = (markdown: string, done = 'Reply copied.'): void =>
+  void api.clipboard.write(markdown, markdownToHtml(markdown)).then(
+    () => toast(done),
+    (error: Error) => toast.error(error.message),
+  )
+
+/** Pastes a reply into the app you came from, as Markdown and formatted text, for it to pick. */
+export const pasteReply = (markdown: string): void =>
+  reportErrors(api.window.pasteBack(markdown, markdownToHtml(markdown)))
 
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
@@ -88,10 +103,13 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       success: 'Models refreshed.',
       error: (error: Error) => error.message,
     }),
-  'paste-last-reply': (ctx) => pasteBack(ctx.lastReply!),
+  'paste-last-reply': (ctx) => pasteReply(ctx.lastReply!),
+  'paste-last-reply-markdown': (ctx) => pasteBack(ctx.lastReply!),
   'paste-last-reply-plain': (ctx) => pasteBack(markdownToPlainText(ctx.lastReply!)),
   'paste-last-code-block': (ctx) => pasteBack(lastCodeBlock(ctx.lastReply!)!),
-  'copy-last-reply': (ctx) => copyText(ctx.lastReply!, 'Reply copied.'),
+  'copy-last-reply': (ctx) => copyReply(ctx.lastReply!),
+  'copy-last-reply-markdown': (ctx) => copyText(ctx.lastReply!, 'Reply copied as Markdown.'),
+  'copy-last-reply-plain': (ctx) => copyText(markdownToPlainText(ctx.lastReply!), 'Reply copied as plain text.'),
   'copy-last-code-block': (ctx) => copyText(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),
   'copy-chat-markdown': (ctx) => {
     const models = useStore.getState().providers.flatMap((p) => p.models)
