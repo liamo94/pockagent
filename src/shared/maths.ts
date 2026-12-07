@@ -38,15 +38,52 @@ export function normalizeMath(markdown: string): string {
   const inCode = (at: number): boolean => code.some(([start, end]) => at >= start && at < end)
   return markdown.replace(
     /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)/g,
-    (match, display: string, inline: string, at: number) => {
-      if (inCode(at)) return match
+    (match, display: string | undefined, inline: string | undefined, at: number) => {
+      // Empty, `$$` would pair up with the next dollar instead.
+      if (inCode(at) || !(display ?? inline)!.trim()) return match
       if (inline !== undefined) return `$${inline.trim()}$`
-      // On lines of its own, as LaTeX means it, with the line breaks Markdown needs around it.
-      const before = at === 0 || markdown[at - 1] === '\n' ? '' : '\n'
-      const after = markdown[at + match.length] === '\n' || at + match.length === markdown.length ? '' : '\n'
-      return `${before}$$\n${display.trim()}\n$$${after}`
+      const end = at + match.length
+      const lineEnd = markdown.indexOf('\n', end)
+      const before = markdown.slice(markdown.lastIndexOf('\n', at - 1) + 1, at)
+      return displayMath(display!, before, markdown.slice(end, lineEnd === -1 ? undefined : lineEnd))
     },
   )
+}
+
+/**
+ * `\[…\]` as `$$…$$`, without moving it out of the list item, quote or table cell it's in.
+ * `before` and `after` are the text on its line before and after it.
+ * - On one line, it stays within its line, which `settleMath` makes display maths.
+ * - Over several lines, each `$$` goes on a line of its own, or remark-math would read on to the
+ *   end of the reply. A line that has to be added starts with the indent or `>` of the lines
+ *   around it.
+ */
+function displayMath(tex: string, before: string, after: string): string {
+  if (!tex.includes('\n')) return `$$${tex.trim()}$$`
+  const prefix = (line: string): string => /^[ \t>]*/.exec(line)![0]
+  const lines = tex.split('\n')
+  const inner = prefix(lines[1]!)
+  const last = lines.pop()!
+  const closing = prefix(last)
+  const out = [/^[ \t>]*$/.test(before) ? '$$' : `\n${inner}$$`]
+  if (lines[0]!.trim()) out.push(inner + lines[0]!.trim())
+  out.push(...lines.slice(1))
+  if (last.slice(closing.length).trim()) out.push(last.trimEnd())
+  out.push(`${closing}$$`)
+  return out.join('\n') + (after.trim() ? `\n${closing}` : '')
+}
+
+/**
+ * Where each `\[…\]` outside code is in `markdown`, which `tree` was parsed from; one that isn't
+ * closed yet reaches the end. Until `normalizeMath` makes it maths, Markdown reads it as text, so a
+ * line in it that starts like a list item (`+ b`) would start a new block.
+ */
+export function bracketMathRanges(markdown: string, tree: Root): [number, number][] {
+  if (!markdown.includes('\\[')) return []
+  const code = codeRanges(tree)
+  return [...markdown.matchAll(/\\\[[\s\S]*?(?:\\\]|$)/g)]
+    .filter(({ index }) => !code.some(([start, end]) => index >= start && index < end))
+    .map(({ index, 0: match }) => [index, index + match.length])
 }
 
 function codeRanges(node: Nodes): [number, number][] {
@@ -88,8 +125,11 @@ export const isDisplay = (node: InlineMath): boolean =>
   (node.data as { hProperties?: { className?: string[] } } | undefined)?.hProperties?.className === DISPLAY
 
 function isPrice(node: InlineMath, source: string): boolean {
+  const start = node.position?.start.offset
   const end = node.position?.end.offset
-  return end == null || /^\s|\s$/.test(node.value) || /\d/.test(source[end] ?? '')
+  if (start == null || end == null) return true
+  // From the source: remark-math drops a space at each end of `$ 5 and $`.
+  return /\s/.test(source[start + 1]!) || /\s/.test(source[end - 2]!) || /\d/.test(source[end] ?? '')
 }
 
 const asText = (node: InlineMath, source: string): Text => ({

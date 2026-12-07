@@ -72,6 +72,13 @@ describe('checkLink', () => {
     expect(warning('mailto:help@bank.com', 'Email us')).toBeNull()
   })
 
+  it("doesn't throw on a % that isn't an escape", () => {
+    // Markdown leaves `%zz` as it is, and decodeURIComponent throws on it, which blanked the window.
+    expect(checkLink('mailto:help%zz@bank.com', 'help@bank.com').destination).toBe('help%zz@bank.com')
+    expect(checkLink('file:///tmp/100%zz.txt', 'notes').destination).toBe('/tmp/100%zz.txt')
+    expect(warning('https://a%zz@evil.example', 'Google')).toContain('a%zz@')
+  })
+
   it('gives nothing to open for blocked links', () => {
     expect(checkLink('javascript:alert(1)', 'click').kind).toBe('blocked')
   })

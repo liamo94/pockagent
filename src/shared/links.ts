@@ -40,7 +40,7 @@ export function checkLink(href: string, text: string): LinkCheck {
   const url = parse(href)
   if (!url || kind === 'blocked') return { kind: 'blocked', address: href, destination: '', warning: null }
   if (kind === 'mail') {
-    const to = decodeURIComponent(url.pathname)
+    const to = decode(url.pathname)
     const said = text.trim()
     const warning =
       said.includes('@') && !said.includes(' ') && said.toLowerCase() !== to.toLowerCase()
@@ -48,7 +48,7 @@ export function checkLink(href: string, text: string): LinkCheck {
         : null
     return { kind, address: url.href, destination: to, warning }
   }
-  if (kind === 'file') return { kind, address: url.href, destination: decodeURIComponent(url.pathname), warning: null }
+  if (kind === 'file') return { kind, address: url.href, destination: decode(url.pathname), warning: null }
   if (kind === 'app') return { kind, address: url.href, destination: url.protocol.slice(0, -1), warning: null }
   return { kind, address: url.href, destination: url.hostname, warning: webWarning(href, url, text) }
 }
@@ -56,7 +56,7 @@ export function checkLink(href: string, text: string): LinkCheck {
 function webWarning(href: string, url: URL, text: string): string | null {
   if (url.username || url.password) {
     const before = `${url.username}${url.password ? `:${url.password}` : ''}`
-    return `It goes to ${url.hostname}: “${decodeURIComponent(before)}@” before it is only a user name.`
+    return `It goes to ${url.hostname}: “${decode(before)}@” before it is only a user name.`
   }
   if (lookAlike(rawHost(href))) {
     return `Its address mixes in letters from another alphabet that can pass for Latin ones. Browsers show it as ${url.hostname}.`
@@ -71,11 +71,15 @@ function webWarning(href: string, url: URL, text: string): string | null {
  * outside ASCII in a link (а becomes %D0%B0), so they're decoded back.
  */
 function rawHost(href: string): string {
-  const host = /^[a-z][\w+.-]*:\/\/(?:[^/?#@]*@)?([^/?#:]*)/i.exec(href)?.[1] ?? ''
+  return decode(/^[a-z][\w+.-]*:\/\/(?:[^/?#@]*@)?([^/?#:]*)/i.exec(href)?.[1] ?? '')
+}
+
+/** Percent-decoded, or as it is when a `%` isn't followed by two hex digits (`%zz`), which would throw. */
+function decode(text: string): string {
   try {
-    return decodeURIComponent(host)
+    return decodeURIComponent(text)
   } catch {
-    return host
+    return text
   }
 }
 

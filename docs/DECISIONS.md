@@ -762,9 +762,12 @@ something, and paste the answer back where you were.
 - **Maths renders with KaTeX,** however the model writes it: `$…$` and `\(…\)` inline, `$$…$$`,
   `\[…\]` and ` ```math ` blocks as display maths (`shared/maths.ts`, remark-math and
   rehype-katex). `$$…$$` within a line is display maths too, as in LaTeX.
+  - **`\[…\]` stays where the model put it:** within a line, it's display maths in that line, so
+    it can sit in a table cell; over several lines, it stays in its list item or quote. A reply
+    isn't split into blocks inside one, since a line of it can look like a list item (`+ b`).
   - **A single `$` is only maths when it can't be money,** by Pandoc's rule: no space just inside
-    the `$` signs and no digit straight after the closing one. "It costs $5 and $10" stays text;
-    `$x^2$` renders.
+    the `$` signs and no digit straight after the closing one. "It costs $5 and $10" (or "$ 5 and
+    $ 10") stays text; `$x^2$` renders.
   - **Half-written maths doesn't flash red.** While its block is still streaming in, maths that
     doesn't parse yet shows as its source in muted monospace. Once the block is finished, maths
     that still doesn't parse shows its source in the error colour, with KaTeX's message on hover.
