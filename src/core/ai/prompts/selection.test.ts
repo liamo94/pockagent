@@ -35,5 +35,8 @@ describe('selection prompts', () => {
     expect(isSelectionMessage(selectionMessage('', 'teh cat'))).toBe(true)
     expect(isSelectionMessage(savedPromptMessage('Fix {{selection}} now', 'x', { clipboard: '', date: '' }))).toBe(true)
     expect(isSelectionMessage('What does <text> mean in XML?')).toBe(false)
+    // The trade-off for finding the text anywhere: a message with a <text> element on lines of its
+    // own is taken for one, and left out of ↑'s history too (docs/DECISIONS.md).
+    expect(isSelectionMessage('Why is this blank?\n<svg>\n<text>\nHi\n</text>\n</svg>')).toBe(true)
   })
 })

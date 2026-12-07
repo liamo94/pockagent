@@ -57,9 +57,9 @@ warning that comes a little early is better than one that comes too late. A PDF 
 counts 2,500 tokens a page (`PDF_PAGE_TOKENS`), near the top of Anthropic's range, and one sent as
 text counts as its text (see [context](context.md#pdfs)). Close enough to say "this
 chat is about 80% full", which is all it's for. The four characters and the image's 1,600 live in
-`shared/token-estimate.ts`, so the composer can use them too: its counter ("13K / 136K", left of
-Send) adds an estimate of what you're typing to the chat's size as you type. Nothing is sent to
-count a draft.
+`shared/token-estimate.ts`, so the composer can use them too: its counter ("113K / 136K", left of
+Send, once the chat is 80% full) adds an estimate of what you're typing to the chat's size as you
+type. Nothing is sent to count a draft.
 
 To see how close it is, the request recorder estimates every request too (`estimateRequest`, from
 the prompt and tool definitions as the provider gets them), and the inspector shows it as **Our
@@ -137,8 +137,8 @@ the cache in `cacheWriteTokens`. See [prompt caching](prompt-caching.md).
 ## What we record
 
 Every reply saves its `usage` (`shared/types.ts`, `TokenUsage`), added up over every step of the
-[agent loop](agent-loop.md) by `core/ai/usage.ts`. Each reply shows its cost, and the header the
-chat's total (`shared/usage-display.ts` words them). Claude Code replies record usage too, though
+[agent loop](agent-loop.md) by `core/ai/usage.ts`. Each reply shows its cost on hover, and the
+header the chat's total (`shared/usage-display.ts` words them). Claude Code replies record usage too, though
 your plan covers the cost.
 
 - **Input tokens include the cache.** `cachedInputTokens` were read from the prompt cache and
