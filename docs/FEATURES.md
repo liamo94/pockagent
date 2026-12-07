@@ -85,7 +85,7 @@ _Idea_ line says what it is.
 
 Shipped: GitHub-flavoured Markdown, maths and Mermaid diagrams. Links show where they go and warn
 when that could mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a
-toggle to wrap long lines. Tables scroll sideways when they don't fit, and copy or paste as
+toggle to wrap long lines; HTML and SVG show a live preview. Tables scroll sideways when they don't fit, and copy or paste as
 Markdown, for a spreadsheet or as CSV.
 
 - **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to
@@ -93,8 +93,8 @@ Markdown, for a spreadsheet or as CSV.
 - **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
   in Mail or Notes. Paste back can already strip it (Paste as plain text); offer rich text in both
   as well, so headings and bold survive.
-- **Preview HTML and SVG** (Phase 5). Render HTML or SVG code blocks in a sandboxed frame, next to
-  the code.
+- **Open a preview's links** (Phase 5). A link in an HTML preview does nothing, since the frame
+  can't load anything else. Open it in your browser through the same check as a link in a reply.
 
 ## Composer and your messages
 

@@ -830,6 +830,30 @@ something, and paste the answer back where you were.
     image draw the diagram onto a canvas.
   - ⌘F leaves diagrams out, drawn or not, as it does maths.
   - Mock's `mermaid` reply has a flowchart, a sequence diagram, a wide one and a broken one.
+- **HTML and SVG code blocks show a live preview** once their block is finished, with Preview and
+  Code in the header (`PreviewBlock` in `Markdown.tsx`, `shared/html-preview.ts`). An SVG or a
+  whole page (`<!doctype>`, `<html>` or `<body>`) starts as its preview; a fragment, like a lone
+  `<button>`, starts as code, since the markup is usually the point. Switching is kept per block
+  in the store, like a diagram's.
+  - **Scripts run, sandboxed.** Main serves each preview as a page of its own at
+    `pockagent-preview://<id>/` (`main/previews.ts`): a page in a `srcdoc` frame would share the
+    window's Content-Security-Policy, which stops scripts. The frame's `sandbox` allows scripts
+    and forms only, so the page has an origin of its own: it can't reach the app, its storage or
+    `window.pockagent`, open windows, or leave the frame. Forms send nothing, and links stay on
+    the page; a page's script that sends itself elsewhere only reaches an error page, as the
+    window lets its frames load previews and nothing else.
+  - **Off the network until you say:** a preview's policy only lets it use what's in its code, so
+    drawing a reply contacts no server. The globe in the header (Load from the web) lets that
+    block fetch the scripts, styles, fonts and images it links to, as pages built on a CDN expect,
+    for the rest of the session.
+  - **As tall as the page,** up to two-thirds of the window, then it scrolls inside; the page's
+    script reports its height to the UI. Enlarge opens it nearly as big as the window. A page
+    without a doctype gets one, or it would render in quirks mode and fill its frame. Previews are
+    on white, as pages expect.
+  - ⌘F goes by how a block starts: it skips the code of a block that starts as a preview, and
+    reads a fragment's.
+  - Mock's `html` reply has a page with a script, a link out and a picture from the web, an SVG
+    and a fragment.
 - **Links say where they go before you click.** Hovering one shows a tooltip after 300 ms: where it
   goes in bold (the host, the mail address, the file), then the whole address. A link that could
   mislead is marked ⚠, says why in its tooltip, and asks before it opens, with Cancel the button

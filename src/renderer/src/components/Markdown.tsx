@@ -30,7 +30,16 @@ import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 // Copying a selection with maths in it gives the maths' LaTeX, not KaTeX's pieces of text.
 import 'katex/contrib/copy-tex'
-import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, TriangleAlertIcon, WrapTextIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ClipboardPasteIcon,
+  CopyIcon,
+  GlobeIcon,
+  Maximize2Icon,
+  TriangleAlertIcon,
+  WrapTextIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -43,15 +52,18 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DiagramView } from './DiagramView'
+import { PreviewDialog, PreviewFrame } from './Preview'
 import { api, reportErrors } from '@/lib/api'
 import { copyText, pasteBack } from '@/lib/commands'
 import { diagramBackground, diagramPng, drawDiagram, drawnAlready, useDiagramTheme } from '@/lib/mermaid'
+import { previewUrl, previewUrlNow } from '@/lib/previews'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
 import { checkLink, linkKind, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
+import { previewFirst, previewKey, previewKind, webKey, type PreviewKind } from '@shared/html-preview'
 import { diagramError, diagramKey, isMermaid, standaloneSvg } from '@shared/mermaid'
 import { codeChunks, fencedCode } from '@shared/streaming-code'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
@@ -159,7 +171,7 @@ function holdInPlace(block: HTMLElement, top: number): void {
 
 /**
  * A code block as react-markdown gives it: `<pre>` with a highlighted `<code>` in it. A finished
- * Mermaid block is drawn (`MermaidBlock`).
+ * Mermaid block is drawn (`MermaidBlock`), and HTML and SVG can be previewed (`PreviewBlock`).
  */
 function CodeBlock({ children }: ComponentProps<'pre'>) {
   const streaming = useContext(Streaming)
@@ -167,6 +179,13 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
   const language = /language-([\w-]+)/.exec(code?.props?.className ?? '')?.[1]
   const text = textOf(code?.props?.children).replace(/\n$/, '')
   if (isMermaid(language) && !streaming) return <MermaidBlock source={text}>{children}</MermaidBlock>
+  const preview = previewKind(language, text)
+  if (preview && !streaming)
+    return (
+      <PreviewBlock kind={preview} source={text}>
+        {children}
+      </PreviewBlock>
+    )
   return (
     <CodeFrame language={language} text={text} streaming={streaming}>
       {children}
@@ -381,6 +400,110 @@ function MermaidBlock({ source, children }: { source: string; children: ReactNod
         {children}
       </CodeFrame>
       {svg && <DiagramView svg={svg} open={enlarged} onOpenChange={setEnlarged} />}
+    </div>
+  )
+}
+
+/**
+ * A finished HTML or SVG block, with Preview and Code in its header. An SVG or a whole page shows
+ * its preview first, a fragment its code (shared/html-preview.ts); switching is kept per message
+ * in the store. The preview is a page main serves on its own origin, in a sandboxed frame
+ * (Preview.tsx), kept off the network until you press Load from the web.
+ */
+function PreviewBlock({ kind, source, children }: { kind: PreviewKind; source: string; children: ReactNode }) {
+  const messageId = useContext(MessageId)
+  const first = previewFirst(kind, source)
+  const [switched, setSwitched] = useFold(previewKey(messageId, source))
+  const [web, setWeb] = useFold(webKey(messageId, source))
+  const showPreview = first !== switched
+  const [made, setMade] = useState(() => ({ web, url: previewUrlNow(kind, source, web) }))
+  const [enlarged, setEnlarged] = useState(false)
+  useEffect(() => {
+    if (!showPreview) return
+    let current = true
+    void previewUrl(kind, source, web).then(
+      (url) => current && setMade({ web, url }),
+      (failed: Error) => toast.error(failed.message),
+    )
+    return () => {
+      current = false
+    }
+  }, [kind, source, web, showPreview])
+  // Until the page for the new setting is ready, keep showing the old one.
+  const url = made.url
+
+  const toggle = (
+    <span className="flex rounded-md bg-muted p-0.5" role="group" aria-label="Show as">
+      {(['Preview', 'Code'] as const).map((view) => {
+        const on = (view === 'Preview') === showPreview
+        return (
+          <button
+            key={view}
+            type="button"
+            aria-pressed={on}
+            onClick={() => setSwitched((view === 'Preview') !== first)}
+            className={cn(
+              'rounded px-1.5 leading-5',
+              on ? 'bg-background text-foreground shadow-xs' : 'hover:text-foreground',
+            )}
+          >
+            {view}
+          </button>
+        )
+      })}
+    </span>
+  )
+  const previewActions = showPreview && (
+    <>
+      <Button
+        title={
+          web
+            ? 'Stop loading from the web: only what’s in the code'
+            : 'Load from the web: let this preview fetch scripts, styles, fonts and images it links to'
+        }
+        aria-label="Load from the web"
+        aria-pressed={web}
+        variant="quiet"
+        size="icon-action"
+        className={cn(web && 'bg-muted text-foreground')}
+        onClick={() => setWeb(!web)}
+      >
+        <GlobeIcon className="size-3.5" />
+      </Button>
+      <Button
+        title="Enlarge"
+        aria-label="Enlarge the preview"
+        variant="quiet"
+        size="icon-action"
+        disabled={!url}
+        onClick={() => setEnlarged(true)}
+      >
+        <Maximize2Icon className="size-3.5" />
+      </Button>
+    </>
+  )
+  return (
+    // ⌘F goes by how a block starts: it skips the code of one that starts as a preview (shared/find.ts).
+    <div data-no-find={first || undefined}>
+      <CodeFrame
+        language={kind}
+        text={source}
+        streaming={false}
+        controls={toggle}
+        actions={previewActions}
+        drawing={
+          showPreview ? (
+            url ? (
+              <PreviewFrame url={url} title={`Preview of the ${kind.toUpperCase()}`} fit />
+            ) : (
+              <div className="h-[150px] bg-white" />
+            )
+          ) : undefined
+        }
+      >
+        {children}
+      </CodeFrame>
+      {url && <PreviewDialog url={url} open={enlarged} onOpenChange={setEnlarged} />}
     </div>
   )
 }

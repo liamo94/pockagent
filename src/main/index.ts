@@ -18,7 +18,8 @@ import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
-import { registerAttachmentScheme, serveAttachments } from './attachments'
+import { registerSchemes, serveAttachments } from './attachments'
+import { PreviewPages } from './previews'
 import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
@@ -35,7 +36,7 @@ import { ChatWindow } from './window'
  * lives in core/ (Electron-free) and main/api/ (what the UI can ask for); this file only wires.
  */
 
-registerAttachmentScheme()
+registerSchemes()
 
 /** How old model lists can get before opening the window fetches them again. */
 const MODEL_REFRESH_INTERVAL = 6 * 60 * 60 * 1000
@@ -63,6 +64,7 @@ async function start(): Promise<void> {
   await store.purgeDeleted()
   const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
+  const previews = new PreviewPages()
 
   const chatWindow = new ChatWindow(state)
   const emit = chatWindow.send.bind(chatWindow)
@@ -228,6 +230,7 @@ async function start(): Promise<void> {
     state,
     commands,
     clipboard,
+    previews,
     chatWindow,
     recorder,
     dev,
@@ -235,6 +238,7 @@ async function start(): Promise<void> {
     applySettings,
   }
   serveAttachments(store)
+  previews.serve()
   // Copies opened before a crash or a forced quit.
   clearCopies()
   serveApi(createApi(ctx), chatWindow.win.webContents)

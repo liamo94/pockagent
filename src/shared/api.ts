@@ -21,6 +21,7 @@ import type {
   Settings,
 } from './types'
 import type { FolderListing } from './folders'
+import type { PreviewKind } from './html-preview'
 import type { SelectionChoice } from './selection-actions'
 
 /**
@@ -225,6 +226,14 @@ export interface PockagentApi {
     /** A prompt's files with their contents, to attach when it runs. */
     files(promptId: string): Promise<AttachmentInput[]>
   }
+  /** Previews of HTML and SVG code blocks in replies (shared/html-preview.ts). */
+  previews: {
+    /**
+     * Makes a page that previews `code`, served by main on its own origin, and resolves to its
+     * address for a sandboxed frame. `web` lets it load from the internet.
+     */
+    open(kind: PreviewKind, code: string, web: boolean): Promise<string>
+  }
   onEvent(listener: (event: AppEvent) => void): () => void
   /** Where a file or folder you dropped is on disk. Runs in the preload script, without main. */
   pathForFile(file: File): string
@@ -303,6 +312,7 @@ export const API_METHODS = {
     removeAttachment: true,
     files: true,
   },
+  previews: { open: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

@@ -95,7 +95,8 @@ core/
    `Markdown` renders a reply block by block (`shared/markdown-blocks.ts`), so only its last block
    is parsed again (a long code block, a run of lines at a time: `shared/streaming-code.ts`), and
    `MessageList` only puts the messages near the screen on the page. A finished Mermaid block is
-   drawn by `renderer/src/lib/mermaid.ts`, which loads Mermaid the first time it's needed. What
+   drawn by `renderer/src/lib/mermaid.ts`, which loads Mermaid the first time it's needed, and
+   HTML or SVG is previewed in a sandboxed frame from a page `main/previews.ts` serves. What
    you open in a message (a thought, a tool call) is kept in the store (`shared/open-folds.ts`),
    so it's still open when a message scrolled away comes back.
 8. When the run ends, `ChatRunner` saves the parts, status and token usage. `StatusTracker`

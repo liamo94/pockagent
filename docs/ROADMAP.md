@@ -33,14 +33,13 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed after the mid-phase review: 5.10, 5.7, 5.9, 5.12, 5.13 with 5.14, 5.11, and a
-review at the end.
+The order agreed after the mid-phase review: 5.7, 5.9, 5.12, 5.13 with 5.14, 5.11, and a review
+at the end.
 
 7. **Images in replies:** enlarge, save, copy. Remote images load on click, so reading a reply doesn't
    tell a server you're there.
 9. **Copy and paste as formatted text,** alongside Markdown and plain text (4.5 added Paste as
    plain text to Paste back's menu; formatted goes in the same menu, and Copy gets one).
-10. **HTML and SVG preview** in a sandboxed frame.
 11. **Read PDFs and Office files off the main thread.** `core/ai/context/pdf.ts` runs PDF.js in
     main, which waits while it reads: about half a second for 200 pages of text. `office.ts` unzips
     and parses there too. Time a big, image-heavy PDF and a big spreadsheet, and move the reading
@@ -54,6 +53,9 @@ review at the end.
     (`resize`, `toJPEG`) or in a worker.
 14. **The shot in a screenshot's quick answer.** The answer view shows a ⌃⌥S question without its
     shot; a small thumbnail beside the question, as ⌃⌥A's answer shows the selected text.
+18. **Links in a preview.** A link in an HTML preview stays put (5.10), since the frame can't load
+    anything else. Send its address to the UI instead (the preview's script already talks to it),
+    and open it through `checkLink` and `window.openLink`, as a link in a reply does.
 
 ## Phase 6: Model and context controls
 

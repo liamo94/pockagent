@@ -1,5 +1,6 @@
 import type { Nodes } from 'mdast'
 import { parseMarkdown } from './maths'
+import { previewFirst, previewKind } from './html-preview'
 import { isMermaid } from './mermaid'
 import { messageText } from './message-parts'
 import type { Message } from './types'
@@ -89,8 +90,9 @@ export function markdownPieces(markdown: string): TextPiece[] {
         pieces.push({ text: node.value, block: block ?? blocks++ })
         return
       case 'code':
-        // A ```math block is drawn as maths, like $$…$$, and a ```mermaid one as a diagram.
-        if (node.lang !== 'math' && !isMermaid(node.lang ?? undefined))
+        // A ```math block is drawn as maths, like $$…$$, a ```mermaid one as a diagram, and an SVG
+        // or a whole HTML page starts as its preview.
+        if (node.lang !== 'math' && !isMermaid(node.lang ?? undefined) && !startsAsPreview(node.lang, node.value))
           pieces.push({ text: node.value, block: blocks++ })
         return
       // Maths is drawn by KaTeX, not as text, so it isn't searched.
@@ -118,4 +120,10 @@ export function markdownPieces(markdown: string): TextPiece[] {
   }
   walk(parseMarkdown(markdown), null)
   return pieces
+}
+
+/** Whether a code block starts as a preview (shared/html-preview.ts), not code. */
+function startsAsPreview(language: string | null | undefined, code: string): boolean {
+  const kind = previewKind(language ?? undefined, code)
+  return kind !== null && previewFirst(kind, code)
 }
