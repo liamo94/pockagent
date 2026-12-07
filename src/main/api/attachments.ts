@@ -7,10 +7,12 @@ import { fetchLink } from '@core/ai/context/web-page'
 import { attachmentFileName } from '@core/lib/file-name'
 import type { ApiGroups } from '@shared/api'
 import { DOCUMENT_FORMATS, documentFormat } from '@shared/documents'
-import type { AttachmentFile } from '@shared/types'
+import type { AttachmentFile, AttachmentInput } from '@shared/types'
 import type { AppContext } from '../app-context'
 import { writeCopy } from '../attachment-copies'
 import { checkAttachments } from '../attachments'
+import { exclusive } from '../exclusive'
+import { pickScreenshot } from '../screenshot'
 
 export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): ApiGroups['attachments'] => {
   /**
@@ -64,6 +66,15 @@ export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): 
       if (!path) return null
       await writeFile(path, data)
       return basename(path)
+    },
+    choose: () => chatWindow.openDialog({ properties: ['openFile', 'multiSelections'], buttonLabel: 'Attach' }),
+    screenshot: async () => {
+      let image: AttachmentInput | null = null
+      // Skipped, so null, while ⌃⌥A or ⌃⌥S is using the clipboard or the screen.
+      await exclusive(async () => {
+        image = await pickScreenshot(chatWindow)
+      })()
+      return image
     },
     fetchLink: async (url) => {
       const fetched = await fetchLink(url)

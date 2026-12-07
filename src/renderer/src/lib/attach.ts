@@ -1,0 +1,117 @@
+import { toast } from 'sonner'
+import { audioType } from '@shared/audio'
+import { siteOf } from '@shared/pages'
+import type { AttachmentInput } from '@shared/types'
+import { api } from './api'
+import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage } from './attachments'
+import { attachPath } from './folders'
+import { addToDraft, draftAttachment, useStore, type DraftAttachment } from './store'
+
+/**
+ * The ways to add something to a chat's draft that the composer and ⌘K share: files, the clipboard,
+ * a screenshot, a page from a link. Each takes the draft to add to (`to`, null for the new chat),
+ * read when it starts, so switching chats while it works can't put it in the wrong one.
+ */
+
+/**
+ * Adds an attachment that takes a while to make, like audio being transcribed or a page being
+ * fetched: a chip saying `waiting` until it's ready, then the attachment. The chip is there as
+ * soon as this is called. Resolves to the attachment, or null when it failed, with a toast
+ * saying why.
+ */
+export async function addWhile(
+  to: string | null,
+  placeholder: AttachmentInput,
+  waiting: string,
+  make: () => Promise<AttachmentInput>,
+): Promise<AttachmentInput | null> {
+  const item: DraftAttachment = { ...draftAttachment(placeholder), waiting }
+  addToDraft(to, item)
+  // Removing the chip meanwhile leaves nothing to swap.
+  const swap = (by: DraftAttachment[]): void =>
+    useStore.getState().updateDraft(to, (draft) => ({
+      ...draft,
+      attachments: draft.attachments.flatMap((p) => (p.key === item.key ? by : [p])),
+    }))
+  try {
+    const made = await make()
+    swap([{ ...draftAttachment(made), key: item.key }])
+    return made
+  } catch (error) {
+    swap([])
+    toast.error((error as Error).message)
+    return null
+  }
+}
+
+export const addAudio = (file: File, to: string | null): Promise<AttachmentInput | null> =>
+  addWhile(
+    to,
+    { kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() },
+    'Transcribing…',
+    () => audioToAttachment(file, to),
+  )
+
+/** Fetches a link's page (or the file it links to), with a chip saying "Fetching…" meanwhile. */
+export const addLink = (url: string, to: string | null): Promise<AttachmentInput | null> =>
+  addWhile(
+    to,
+    { kind: 'page', name: siteOf(url), mediaType: 'text/markdown', data: new Uint8Array() },
+    'Fetching…',
+    () => linkToAttachment(url),
+  )
+
+/** Adds files from the attach button, a paste or a drop. Each that can't be attached says why in a toast. */
+export async function addFiles(files: Iterable<File>, to: string | null): Promise<void> {
+  for (const file of files) {
+    // Transcribing takes a while, so audio doesn't hold up the files after it.
+    if (audioType(file.name)) {
+      void addAudio(file, to)
+      continue
+    }
+    try {
+      addToDraft(to, draftAttachment(await fileToAttachment(file)))
+    } catch (error) {
+      toast.error((error as Error).message)
+    }
+  }
+}
+
+/** Attaches what's on the clipboard (the clipboard chip, ⌘K → Attach clipboard), or says there's nothing. */
+export async function attachClipboard(to: string | null): Promise<void> {
+  const attachment = await api.clipboard.take()
+  useStore.getState().dismissClipboardOffer()
+  if (!attachment) {
+    toast('The clipboard has no text or image to attach.')
+    return
+  }
+  await addShrunk(attachment, to)
+}
+
+/** Adds an attachment, an image scaled down to what models use first (shrinkImage). */
+const addShrunk = async (attachment: AttachmentInput, to: string | null): Promise<void> =>
+  addToDraft(to, draftAttachment(await shrinkImage(attachment).catch(() => attachment)))
+
+/** ⌘K → Attach file…: asks for files with macOS's open dialog, and attaches them to the chat on screen. */
+export async function chooseFiles(): Promise<void> {
+  const to = useStore.getState().currentChatId
+  for (const path of await api.attachments.choose()) {
+    try {
+      const found = await attachPath(path, to)
+      if (!found) toast.error(`${path.slice(path.lastIndexOf('/') + 1)} isn’t there any more.`)
+      else if ('audio' in found) void addAudio(found.audio, to)
+    } catch (error) {
+      toast.error((error as Error).message)
+    }
+  }
+}
+
+/**
+ * ⌘K → Attach screenshot: the window gets out of the way while you pick a region or window, then
+ * comes back with the shot in the chat on screen. Unlike ⌃⌥S, which starts a new chat with it.
+ */
+export async function attachScreenshot(): Promise<void> {
+  const to = useStore.getState().currentChatId
+  const image = await api.attachments.screenshot()
+  if (image) await addShrunk(image, to)
+}

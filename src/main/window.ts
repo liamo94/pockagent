@@ -23,8 +23,11 @@ const QUICK_MIN_HEIGHT = 56
 /** How much of the screen's height a long answer can take before it scrolls. */
 const QUICK_MAX_SHARE = 0.6
 
-/** Where to open: next to the mouse (hotkey) or under the menu bar icon (click). */
-export type Anchor = { type: 'cursor' } | { type: 'tray'; bounds: Rectangle }
+/**
+ * Where to open: next to the mouse (hotkey), under the menu bar icon (click), or where it was when
+ * it hid ('same'), for coming back after getting out of the way.
+ */
+export type Anchor = { type: 'cursor' } | { type: 'tray'; bounds: Rectangle } | { type: 'same' }
 
 /**
  * The one chat window. It's created hidden at launch and kept alive, so the hotkey shows it
@@ -275,6 +278,12 @@ export class ChatWindow {
   }
 
   private place(anchor: Anchor): void {
+    if (anchor.type === 'same') {
+      // Still on a screen, in case one was unplugged meanwhile.
+      const current = this.win.getBounds()
+      this.win.setBounds(clamp(current, screen.getDisplayMatching(current).workArea))
+      return
+    }
     const [width, height] = this.state.windowSize(this.mode)
     if (anchor.type === 'tray') {
       const { bounds } = anchor

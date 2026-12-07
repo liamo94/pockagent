@@ -363,6 +363,11 @@ export const COMMANDS = [
   },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'edit-system-prompt', title: 'System prompt…', runsIn: 'window' },
+  // Each way to attach something to the chat on screen, together so typing "attach" lists them all.
+  { id: 'attach-clipboard', title: 'Attach clipboard', runsIn: 'window' },
+  { id: 'attach-file', title: 'Attach file…', runsIn: 'window' },
+  { id: 'attach-screenshot', title: 'Attach screenshot', runsIn: 'window' },
+  { id: 'attach-page', title: 'Attach page…', runsIn: 'window' },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
   { id: 'run-prompt', title: 'Run saved prompt…', runsIn: 'window', when: (ctx) => ctx.savedPrompts > 0 },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },

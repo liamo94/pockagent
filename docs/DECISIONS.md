@@ -291,7 +291,9 @@ something, and paste the answer back where you were.
   until you type a question and press ↩.
   - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
-    leave out the shadow. Esc cancels, and the window comes back if it was open.
+    leave out the shadow. Esc cancels, and the window comes back if it was open, where it was.
+    ⌘K → Attach screenshot keeps the one-at-a-time rule below, so ⌃⌥A or ⌃⌥S while it's picking
+    does nothing (`main/exclusive.ts`). From the answer view, it comes back as the usual window.
   - **Screen Recording access** is needed, or macOS hands back only the wallpaper. The first
     press asks for it and says where to allow it, and to reopen pockagent if it still doesn't
     work: macOS often won't say it's allowed until then.
@@ -363,7 +365,7 @@ something, and paste the answer back where you were.
   reader. See [concepts/context.md](concepts/context.md#pages-from-links).
   - **Two ways in:** type `@https://…` in a message, which attaches on a space like `@path` and
     becomes `@example.com`; or paste a message that's just a link, and a chip offers "Attach the
-    page from example.com". Ignored, the link stays plain text. ⌘K comes with 4.16.
+    page from example.com". Ignored, the link stays plain text. ⌘K → Attach page… is a third.
   - **Fetched plainly from main:** no cookies, so you get what a signed-out visitor gets (no
     paywalled or signed-in pages); redirects followed; 15 seconds; at most 5 MB of HTML; http and
     https only. The User-Agent looks like a browser's, since many sites refuse anything else, and
@@ -485,6 +487,24 @@ something, and paste the answer back where you were.
     `.terminal`, `.webloc`, `.app`, `.pkg`, `.dmg`, `.jar` and the like) gets `.txt` after it, for
     every copy and Save as…. A linked file is named that way from the start. Characters that flip
     text direction are dropped, so a name can't pass for something it isn't.
+- **⌘K has every way to attach,** to the chat on screen: Attach clipboard, Attach file…, Attach
+  screenshot, Attach page… and Attach folder…. Separate commands rather than one "Attach…" page,
+  side by side, so typing "att" lists all five, recents remember the one you use, and each can have
+  a shortcut in Settings (none by default). The composer and ⌘K share the code
+  (`renderer/src/lib/attach.ts`), and each way adds to the draft of the chat it started in, even if
+  you switch chats while it works.
+  - **Attach clipboard** attaches what the clipboard chip would, text as `Clipboard.txt` or the
+    image, even after you've dismissed the chip. It's always listed, since ⌘K would have to read
+    the clipboard every time it opens to know; with nothing there, or a password manager's private
+    copy, a toast says so.
+  - **Attach file…** opens macOS's open dialog for one file or several, like the attach button,
+    and attaches each the way the button does (audio gets "Transcribing…").
+  - **Attach screenshot** hides the window while you pick, the same picker as ⌃⌥S, and brings it
+    back where it was with the shot in the chat's draft. ⌃⌥S still starts a new chat with it.
+  - **Attach page…** is a ⌘K page with a field for the link, filled in and selected when the
+    clipboard holds one, so ↩ attaches it and typing replaces it. A link typed without a scheme
+    (`example.com/post`) gets `https://` (`typedUrl` in `shared/pages.ts`). ↩ closes ⌘K and the
+    composer shows the page's "Fetching…" chip, as the paste offer does.
 - **Picking several files at once attaches them all.** The file input was cleared while its files
   were still being read, so only the first used to arrive.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record

@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArchiveIcon,
   BookTextIcon,
   ArchiveRestoreIcon,
   Building2Icon,
+  CameraIcon,
   ChartColumnIcon,
   CheckIcon,
   ChevronsRightIcon,
+  ClipboardIcon,
   ClipboardListIcon,
   ClipboardPasteIcon,
   ClipboardTypeIcon,
@@ -18,6 +20,7 @@ import {
   FileTextIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  GlobeIcon,
   KeyboardIcon,
   KeyRoundIcon,
   LoaderIcon,
@@ -30,6 +33,7 @@ import {
   MoonIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  PaperclipIcon,
   PencilIcon,
   PencilLineIcon,
   PinIcon,
@@ -58,6 +62,7 @@ import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCommandId } from '@shared/commands'
 import { oneLine } from '@shared/format'
 import { fuzzySort } from '@shared/fuzzy'
+import { siteOf, typedUrl } from '@shared/pages'
 import type { Appearance } from '@shared/types'
 import {
   CommandDialog,
@@ -70,6 +75,7 @@ import {
 } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
 import { api, reportErrors } from '@/lib/api'
+import { addLink } from '@/lib/attach'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
 import { useChatStatus, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
@@ -117,6 +123,10 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'find-in-chat': <SearchIcon />,
   'chat-info': <InfoIcon />,
   'edit-system-prompt': <ScrollTextIcon />,
+  'attach-clipboard': <ClipboardIcon />,
+  'attach-file': <PaperclipIcon />,
+  'attach-screenshot': <CameraIcon />,
+  'attach-page': <GlobeIcon />,
   'attach-folder': <FolderPlusIcon />,
   'run-prompt': <BookTextIcon />,
   'rename-chat': <PencilLineIcon />,
@@ -149,6 +159,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   shortcuts: 'Search shortcuts…',
   info: 'Search chat info…',
   prompt: 'Run a saved prompt…',
+  link: 'Paste or type a link…',
 }
 
 /** How many chats and models the top level shows; "Open chat…" lists every chat. */
@@ -208,6 +219,16 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   // Rename starts from the current name, so a small fix is a small edit.
   const [query, setQuery] = useState(page === 'rename' ? (ctx.chat?.title ?? '') : '')
   const results = useSearch(!page || page === 'chat' ? query : '')
+  const input = useRef<HTMLInputElement>(null)
+  // Attach page… starts from a link on the clipboard, selected, so typing replaces it.
+  useEffect(() => {
+    if (page !== 'link') return
+    void api.clipboard.link().then((link) => {
+      if (!link || input.current?.value) return
+      setQuery(link)
+      requestAnimationFrame(() => input.current?.select())
+    })
+  }, [page])
 
   const shownCommands = paletteCommands(ctx, recent, query)
   const allChats: ChatRow[] = results
@@ -222,6 +243,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     (c) => c.title,
   )
   const newName = query.trim()
+  const link = page === 'link' ? typedUrl(query) : null
   const renaming = page === 'rename' ? ctx.chat : null
   const appearances = fuzzySort(Object.entries(APPEARANCE_NAMES) as [Appearance, string][], query, ([, name]) => name)
   // Models from every connected provider, once you've typed enough to narrow them down.
@@ -249,6 +271,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   return (
     <>
       <CommandInput
+        ref={input}
         autoFocus
         value={query}
         onValueChange={setQuery}
@@ -259,7 +282,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         }}
       />
       <CommandList>
-        <CommandEmpty>Nothing found.</CommandEmpty>
+        <CommandEmpty>
+          {page === 'link' ? 'A link to a web page, like example.com/post.' : 'Nothing found.'}
+        </CommandEmpty>
         {page === 'provider' && (
           <CommandGroup heading="Provider">
             {pageProviders.map((p) => (
@@ -362,6 +387,17 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             <CommandItem value="rename" onSelect={() => close(() => void api.chats.rename(renaming.id, newName))}>
               <PencilIcon />
               <span className="truncate">Rename to “{newName}”</span>
+            </CommandItem>
+          </CommandGroup>
+        )}
+        {link && (
+          <CommandGroup heading="Attach page">
+            <CommandItem
+              value="attach-page"
+              onSelect={() => close(() => void addLink(link, useStore.getState().currentChatId))}
+            >
+              <GlobeIcon />
+              <span className="truncate">Attach the page from {siteOf(link)}</span>
             </CommandItem>
           </CommandGroup>
         )}

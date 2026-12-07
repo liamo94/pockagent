@@ -177,6 +177,8 @@ language label and a copy button.
   tell goes into Usage unpriced. macOS's `afinfo` could say.
 - **Links in a page's tables** (Phase 4). A page's tables keep each cell's text, so a link in a cell
   is lost.
+- **The attach button offers every way** (Phase 4). The paperclip only picks files. A menu on it
+  could offer a screenshot, a page and a folder too, as ⌘K does.
 - **Notice when Quick Look closes** (Phase 4). Close Quick Look by clicking another app and the
   window stays on screen until you come back to it.
 
@@ -237,8 +239,8 @@ pages, and Backspace goes back.
 - **Thinking: …** (Phase 6). A page that sets this chat's reasoning level.
 - **Persona: …** (Phase 6). Switch persona.
 - **New temporary chat** (Phase 7). See Privacy and security.
-- **Attach…** (Phase 4). The clipboard, a file, a screenshot, Link code, or a page from a link. One
-  place for every way to add context. Attach folder… is there already.
+- **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
+  folder…, side by side so "att" lists them all. Link code joins them in Phase 8.
 - **Next unread chat and Running chats** (shipped). With replies running in the background, this
   is how you find the one that just finished.
 - **Reopen deleted chat** (shipped). The undo toast goes after a few seconds. This brings back

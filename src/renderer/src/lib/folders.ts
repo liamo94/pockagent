@@ -4,7 +4,7 @@ import type { FolderListing } from '@shared/folders'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 import { fileToAttachment, IMAGE_TYPES } from './attachments'
-import { draftAttachment, revokeUrls, useStore, type DraftAttachment } from './store'
+import { addToDraft, draftAttachment, revokeUrls, useStore, type DraftAttachment } from './store'
 
 /**
  * Folders in the composer (shared/folders.ts). A folder is an attachment of its own, its file tree,
@@ -21,9 +21,6 @@ const mediaTypeOf = (name: string): string => {
 
 const toFile = (name: string, data: Uint8Array): File =>
   new File([data as BlobPart], name.slice(name.lastIndexOf('/') + 1), { type: mediaTypeOf(name) })
-
-const addToDraft = (chatId: string | null, item: DraftAttachment): void =>
-  useStore.getState().updateDraft(chatId, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
 
 /** Adds a folder main listed to a chat's draft, with nothing ticked, and opens the picker on it if `pick`. */
 export function addFolder(listing: FolderListing, chatId: string | null, { pick = false } = {}): void {

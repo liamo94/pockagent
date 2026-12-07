@@ -99,6 +99,16 @@ export interface PockagentApi {
     /** What the model reads of a sent attachment: an audio file's transcript, a page's text. Null for one with none. */
     text(attachmentId: string): Promise<string | null>
     /**
+     * Asks for files with macOS's open dialog, for ⌘K → Attach file…. Resolves to their paths, for
+     * `folders.open` to read, or none if you cancel.
+     */
+    choose(): Promise<string[]>
+    /**
+     * A screenshot of a region or window you pick (⌘K → Attach screenshot), with the window out of
+     * the way meanwhile. Null if you cancel. Throws a sentence to show you without Screen Recording access.
+     */
+    screenshot(): Promise<AttachmentInput | null>
+    /**
      * Fetches a link you're attaching (core/ai/context/web-page.ts): a page as its text, or a link
      * to a file (a PDF, an image) as the file, for the UI to attach as it would any file.
      */
@@ -131,6 +141,8 @@ export interface PockagentApi {
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
     take(): Promise<AttachmentInput | null>
+    /** The link on the clipboard, when that's all it holds, or null. */
+    link(): Promise<string | null>
     /** Puts text on the clipboard, without offering it back as an attachment next time. */
     write(text: string): Promise<void>
     dismiss(): void
@@ -242,9 +254,11 @@ export const API_METHODS = {
     fetchLink: true,
     open: true,
     saveAs: true,
+    choose: true,
+    screenshot: true,
   },
   folders: { choose: true, open: true, read: true },
-  clipboard: { take: true, write: true, dismiss: true },
+  clipboard: { take: true, link: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
   quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
