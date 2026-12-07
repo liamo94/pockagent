@@ -126,6 +126,22 @@
   }
 }
 
+/* Code blocks (Markdown.tsx). Each line is a span.code-line with its indent (shared/code-lines.ts). */
+.markdown pre {
+  tab-size: 4;
+}
+.code-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  & .code-line {
+    display: block;
+    /* A wrapped line carries on two columns past where its text starts, or halfway at most. */
+    --hang: min(calc((var(--indent) + 2) * 1ch), 50%);
+    padding-left: var(--hang);
+    text-indent: calc(-1 * var(--hang));
+  }
+}
+
 /* Find in chat (FindBar.tsx) marks matches with the CSS Custom Highlight API. */
 ::highlight(find) {
   background-color: color-mix(in oklab, var(--teal) 35%, transparent);

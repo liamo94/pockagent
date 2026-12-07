@@ -733,6 +733,18 @@ something, and paste the answer back where you were.
     over its 2,330 updates, the window's main thread worked 4.1 s instead of 10.0 s, and was busy
     about 31% of the time at the end instead of 99%. Splitting did most of it (4.8 s on its own);
     batching on its own took it to 7.5 s.
+- **Code blocks can wrap long lines** instead of scrolling sideways. A Wrap button shows in a code
+  block's header once one of its lines is too long for it (checked again as the window resizes or
+  the block streams in). Off to start with: wrapped code makes indentation and long shell commands
+  harder to read.
+  - **One choice for every code block,** saved in settings.json (`wrapCode`), the way ⌥Z works in
+    VS Code: if you want one block wrapped you usually want them all. Settings → Appearance has it
+    too. The block you pressed it on stays where it was on screen as the others reflow.
+  - **A wrapped line carries on indented,** two columns past where its text starts (half the
+    block at most), so one long line doesn't look like two. For that each line of a code block is
+    its own element after highlighting (`rehypeCodeLines` in `shared/code-lines.ts`), with a
+    highlighted span that runs over several lines cut at each line end. The text itself doesn't
+    change, so Copy, Paste and ⌘F see the same code. Tabs are 4 columns wide.
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, busy (its eyes blink), unread (teal dot) and error (red dot).
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header

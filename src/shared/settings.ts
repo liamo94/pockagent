@@ -86,6 +86,8 @@ export const settingsSchema = z
     /** The language "Translate" turns selected text into (shared/selection-actions.ts). */
     translateTo: z.string().trim().min(1).default('English').catch('English'),
     theme: z.string().default('mangle').catch('mangle'),
+    /** Wrap long lines in code blocks rather than scrolling sideways. Every block's Wrap button flips it. */
+    wrapCode: z.boolean().default(false).catch(false),
     /** Global shortcuts per command ID. */
     shortcuts: OWN_SHORTCUTS.shortcuts,
     /** Shortcuts inside the window per command ID. */

@@ -58,6 +58,7 @@ Something to scroll through, with most of what Markdown can do.
 
 \`\`\`ts
 export function greet(name: string): string {
+  // A comment long enough to run past the edge of the small window, for trying out Wrap on code blocks.
   return \`Hello, \${name}!\`
 }
 \`\`\`

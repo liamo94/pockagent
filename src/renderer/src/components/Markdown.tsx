@@ -1,10 +1,24 @@
-import { createContext, memo, useContext, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  createContext,
+  memo,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
-import { CheckIcon, ClipboardPasteIcon, CopyIcon } from 'lucide-react'
+import { CheckIcon, ClipboardPasteIcon, CopyIcon, WrapTextIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { api } from '@/lib/api'
 import { pasteBack } from '@/lib/commands'
+import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import { rehypeCodeLines } from '@shared/code-lines'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 
 /** This block is still streaming in, so its code may not be finished. */
@@ -50,16 +64,90 @@ export function CopyButton({
   )
 }
 
+/** Whether a line of the code in `pre` is too long for it: wider than the block, or wrapped. */
+function useTooLong(pre: RefObject<HTMLPreElement | null>, wrap: boolean, text: string): boolean {
+  const [tooLong, setTooLong] = useState(false)
+  useLayoutEffect(() => {
+    const element = pre.current!
+    const measure = (): void => {
+      if (!wrap) return setTooLong(element.scrollWidth > element.clientWidth)
+      // Wrapped, the code is taller than one line per line.
+      const style = getComputedStyle(element)
+      const height = element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      const lines = element.querySelectorAll('.code-line').length
+      setTooLong(height > (lines + 0.5) * parseFloat(style.lineHeight))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [pre, wrap, text])
+  return tooLong
+}
+
+/** The code block whose Wrap button was pressed, and where it was, to keep it there as code reflows. */
+let anchor: { block: HTMLElement; top: number } | null = null
+
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(parent).overflowY)) return parent
+  }
+  return null
+}
+
+/**
+ * Scrolls so `block` is back at `top` on screen, now and for the next few frames: the list can
+ * still move it after this render, as MessageList's virtualiser measures the messages above it.
+ */
+function holdInPlace(block: HTMLElement, top: number): void {
+  const scroller = scrollParent(block)
+  let frames = 0
+  const correct = (): void => {
+    const moved = block.getBoundingClientRect().top - top
+    if (moved) scroller?.scrollBy(0, moved)
+    if (++frames < 10) requestAnimationFrame(correct)
+  }
+  correct()
+}
+
 function CodeBlock({ children }: ComponentProps<'pre'>) {
   const streaming = useContext(Streaming)
+  const wrap = useStore((s) => s.settings?.wrapCode ?? false)
+  const block = useRef<HTMLDivElement>(null)
+  const pre = useRef<HTMLPreElement>(null)
   const code = children as { props?: { className?: string; children?: ReactNode } } | undefined
   const language = /language-([\w-]+)/.exec(code?.props?.className ?? '')?.[1]
   const text = textOf(code?.props?.children).replace(/\n$/, '')
+  const tooLong = useTooLong(pre, wrap, text)
+
+  // Wrapping reflows every code block above this one too: keep the one you pressed Wrap on where it was.
+  useLayoutEffect(() => {
+    if (anchor?.block !== block.current) return
+    holdInPlace(anchor.block, anchor.top)
+    anchor = null
+  }, [wrap])
+
   return (
-    <div className="overflow-hidden rounded-lg border bg-code-bg">
+    <div ref={block} className="overflow-hidden rounded-lg border bg-code-bg">
       <div data-no-find className="flex items-center justify-between border-b px-3 py-1">
         <span className="text-xs text-muted-foreground">{language ?? 'code'}</span>
         <span className="flex items-center gap-0.5">
+          {tooLong && (
+            <Button
+              title={wrap ? 'Scroll long lines sideways, in every code block' : 'Wrap long lines, in every code block'}
+              aria-label="Wrap long lines"
+              aria-pressed={wrap}
+              variant="quiet"
+              size="icon-action"
+              className={cn(wrap && 'bg-muted text-foreground')}
+              onClick={() => {
+                anchor = { block: block.current!, top: block.current!.getBoundingClientRect().top }
+                void api.settings.update({ wrapCode: !wrap })
+              }}
+            >
+              <WrapTextIcon className="size-3.5" />
+            </Button>
+          )}
           <CopyButton text={text} />
           {!streaming && (
             <Button
@@ -73,7 +161,12 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
           )}
         </span>
       </div>
-      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">{children}</pre>
+      <pre
+        ref={pre}
+        className={cn('overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed', wrap && 'code-wrap')}
+      >
+        {children}
+      </pre>
     </div>
   )
 }
@@ -81,8 +174,14 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
 const remarkPlugins = [remarkGfm]
 // Guessing a code block's language means trying every grammar, too slow to redo on each streamed
 // token, so a block still streaming only highlights code that names its language.
-const highlightStreaming: Options['rehypePlugins'] = [[rehypeHighlight, { detect: false, ignoreMissing: true }]]
-const highlightDone: Options['rehypePlugins'] = [[rehypeHighlight, { detect: true, ignoreMissing: true }]]
+const highlightStreaming: Options['rehypePlugins'] = [
+  [rehypeHighlight, { detect: false, ignoreMissing: true }],
+  rehypeCodeLines,
+]
+const highlightDone: Options['rehypePlugins'] = [
+  [rehypeHighlight, { detect: true, ignoreMissing: true }],
+  rehypeCodeLines,
+]
 const components: Components = {
   pre: CodeBlock,
   a: ({ href, children }) => (

@@ -258,6 +258,9 @@ export function SettingsView() {
               ))}
             </div>
           </Row>
+          <Row label="Wrap long lines in code" hint="Or press Wrap on any code block that scrolls sideways">
+            <Switch checked={settings.wrapCode} onCheckedChange={(wrapCode) => update({ wrapCode })} />
+          </Row>
         </Section>
 
         <Section title="General">
