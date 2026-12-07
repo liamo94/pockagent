@@ -785,6 +785,12 @@ something, and paste the answer back where you were.
   - **`\[…\]` stays where the model put it:** within a line, it's display maths in that line, so
     it can sit in a table cell; over several lines, it stays in its list item or quote. A reply
     isn't split into blocks inside one, since a line of it can look like a list item (`+ b`).
+  - **`$$` that hugs display maths still works:** `$$\begin{aligned}` on the first line and
+    `\end{aligned}$$` on the last. remark-math would drop the text after the opening `$$` and read
+    on to the end of the reply, since only a `$$` line of its own ends display maths, so
+    `normalizeMath` puts each `$$` on a line of its own first (`unhugDisplayMath`), in the list
+    item or quote it was in. The block splitter reads it the same way, so the reply after it is
+    still split into blocks.
   - **A single `$` is only maths when it can't be money,** by Pandoc's rule: no space just inside
     the `$` signs and no digit straight after the closing one. "It costs $5 and $10" (or "$ 5 and
     $ 10") stays text; `$x^2$` renders.

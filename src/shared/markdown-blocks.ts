@@ -1,5 +1,5 @@
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { bracketMathRanges, MARKDOWN_EXTENSIONS } from './maths'
+import { beforeUnhug, bracketMathRanges, MARKDOWN_EXTENSIONS, unhugDisplayMath } from './maths'
 import { fencedCode } from './streaming-code'
 
 /**
@@ -48,14 +48,18 @@ export class MarkdownBlocks {
 
 /**
  * Where each top-level block in `markdown` starts. Not inside `\[…\]`: each block's maths is
- * normalised on its own (shared/maths.ts), so it has to stay in one piece.
+ * normalised on its own (shared/maths.ts), so it has to stay in one piece. Display maths whose
+ * `$$` hugs it is read as the UI renders it, or it would run on to the end and nothing after it
+ * would be split.
  */
 function blockStarts(markdown: string): number[] {
-  const tree = fromMarkdown(markdown, MARKDOWN_EXTENSIONS)
-  const maths = bracketMathRanges(markdown, tree)
+  const { text, added } = unhugDisplayMath(markdown)
+  const tree = fromMarkdown(text, MARKDOWN_EXTENSIONS)
+  const maths = bracketMathRanges(text, tree)
   return tree.children
     .map((node) => node.position?.start.offset ?? 0)
     .filter((start) => !maths.some(([from, to]) => start > from && start < to))
+    .map((start) => beforeUnhug(start, added))
 }
 
 /**

@@ -33,8 +33,8 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed after the mid-phase review: 5.17, then 5.6, 5.10, 5.7, 5.9, 5.12, 5.13 with
-5.14, 5.11, and a review at the end.
+The order agreed after the mid-phase review: 5.6, 5.10, 5.7, 5.9, 5.12, 5.13 with 5.14, 5.11,
+and a review at the end.
 
 6. **Mermaid diagrams,** drawn once the reply finishes, with a source toggle.
 7. **Images in replies:** enlarge, save, copy. Remote images load on click, so reading a reply doesn't
@@ -55,10 +55,6 @@ The order agreed after the mid-phase review: 5.17, then 5.6, 5.10, 5.7, 5.9, 5.1
     (`resize`, `toJPEG`) or in a worker.
 14. **The shot in a screenshot's quick answer.** The answer view shows a ⌃⌥S question without its
     shot; a small thumbnail beside the question, as ⌃⌥A's answer shows the selected text.
-17. **Display maths that hugs its `$$`.** A model that writes `$$\begin{aligned}` on the first line
-    and `\end{aligned}$$` on the last gets the rest of the reply as one maths error: remark-math
-    only ends display maths at a `$$` line of its own. `normalizeMath` could put those `$$` on
-    their own lines, the way it does for `\[…\]`.
 
 ## Phase 6: Model and context controls
 

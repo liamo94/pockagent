@@ -119,6 +119,13 @@ And with brackets:
 \sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
 \]
 
+With the dollars hugging it:
+
+$$\begin{aligned}
+(a + b)^2 &= a^2 + 2ab + b^2 \\
+(a - b)^2 &= a^2 - 2ab + b^2
+\end{aligned}$$
+
 A wide one, to scroll: $$\left( \sum_{k=1}^{n} a_k b_k \right)^2 \le \left( \sum_{k=1}^{n} a_k^2 \right) \left( \sum_{k=1}^{n} b_k^2 \right) \quad \text{for all real } a_k, b_k$$
 
 Prices stay as they are: it costs $5 and $10, or $5/$6 each.

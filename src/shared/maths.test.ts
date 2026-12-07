@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Element as HastElement, Root as HastRoot } from 'hast'
 import type { Nodes, Parent } from 'mdast'
 import type { InlineMath } from 'mdast-util-math'
-import { isDisplay, normalizeMath, parseMarkdown, rehypeMathBlocks } from './maths'
+import { beforeUnhug, isDisplay, normalizeMath, parseMarkdown, rehypeMathBlocks, unhugDisplayMath } from './maths'
 
 /** The maths and text in a reply, in order, as [type, value]. */
 function pieces(markdown: string): [string, string][] {
@@ -42,6 +42,53 @@ describe('normalizeMath', () => {
 
   it('leaves text without them alone', () => {
     expect(normalizeMath('Plain $x$ text')).toBe('Plain $x$ text')
+  })
+})
+
+describe('unhugDisplayMath', () => {
+  it('puts $$ that hugs display maths on lines of their own', () => {
+    expect(normalizeMath('$$\\begin{aligned}\na &= b\n\\end{aligned}$$\n\nAfter')).toBe(
+      '$$\n\\begin{aligned}\na &= b\n\\end{aligned}\n$$\n\nAfter',
+    )
+    // Only one end hugging; text after the closing $$ goes on a line after it.
+    expect(normalizeMath('$$\\begin{x}\na\n$$\n')).toBe('$$\n\\begin{x}\na\n$$\n')
+    expect(normalizeMath('$$\na\n\\end{x}$$ more\n')).toBe('$$\na\n\\end{x}\n$$\n more\n')
+    // Each block in turn.
+    expect(normalizeMath('$$a\nb$$\n\n$$c\nd$$\n')).toBe('$$\na\nb\n$$\n\n$$\nc\nd\n$$\n')
+  })
+
+  it('keeps it in its list item or quote', () => {
+    expect(normalizeMath('- $$\\begin{a}\n  b\n  \\end{a}$$\n\nAfter')).toBe(
+      '- $$\n  \\begin{a}\n  b\n  \\end{a}\n  $$\n\nAfter',
+    )
+    expect(normalizeMath('> $$x\n> y$$\n')).toBe('> $$\n> x\n> y\n> $$\n')
+  })
+
+  it('opens it straight away while it streams in', () => {
+    expect(normalizeMath('$$\\begin{al')).toBe('$$\n\\begin{al')
+    expect(normalizeMath('$$\\begin{aligned}\na &= b\n\\end{aligned}$')).toBe(
+      '$$\n\\begin{aligned}\na &= b\n\\end{aligned}$',
+    )
+  })
+
+  it('leaves alone $$ that doesn’t hug, $$…$$ within a line, and code', () => {
+    for (const text of ['$$\na\n$$\n', '$$x$$ and $$y$$\n', '```\n$$a\nb$$\n```\n', '`$$a`\n']) {
+      expect(normalizeMath(text)).toBe(text)
+    }
+    // Code after a fixed block isn't maths any more, so it's left alone too.
+    expect(normalizeMath('$$a\nb$$\n\n```\n$$c\nd$$\n```\n')).toBe('$$\na\nb\n$$\n\n```\n$$c\nd$$\n```\n')
+  })
+
+  it('says where it added text, to find offsets in the original', () => {
+    const markdown = '$$a\nb$$\n\nAfter'
+    const { text, added } = unhugDisplayMath(markdown)
+    expect(beforeUnhug(text.indexOf('After'), added)).toBe(markdown.indexOf('After'))
+  })
+
+  it('renders as one maths block, with the rest of the reply after it', () => {
+    const tree = parseMarkdown('$$\\begin{aligned}\na &= b\n\\end{aligned}$$\n\nAfter')
+    expect(tree.children.map((node) => node.type)).toEqual(['math', 'paragraph'])
+    expect(tree.children[0]).toMatchObject({ value: '\\begin{aligned}\na &= b\n\\end{aligned}' })
   })
 })
 

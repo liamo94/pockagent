@@ -88,10 +88,6 @@ mislead. Code blocks are highlighted, with a language label, Copy and Paste, and
 long lines. Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a
 spreadsheet or as CSV.
 
-- **Display maths that hugs its `$$`** (Phase 5). remark-math only reads `$$` on a line of its own
-  as the start of display maths, so `$$\begin{aligned}` … `\end{aligned}$$` over several lines
-  reads on to the end of the reply, which then shows as one maths error. Put such `$$` on lines of
-  their own before parsing, the way `\[…\]` already is (`normalizeMath`).
 - **Mermaid diagrams** (Phase 5). Draw ` ```mermaid ` blocks as diagrams, with a toggle to see the
   source. Models reach for them for flows and architecture.
 - **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to
