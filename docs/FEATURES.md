@@ -141,7 +141,9 @@ language label and a copy button.
 
 ## Attachments
 
-- **Folders and audio** (Phase 4).
+- **Audio** (Phase 4).
+- **Ticked files as they are when you send** (Phase 4). A folder's ticked files are read when you
+  tick them, so a draft left for an hour sends the old version of a file you've since changed.
 - **Scans to models that only read text** (Phase 4). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Switch a sent PDF to text** (Phase 6). "Send as text" is only in the composer. Switching a PDF
@@ -221,7 +223,7 @@ pages, and Backspace goes back.
 - **Persona: …** (Phase 6). Switch persona.
 - **New temporary chat** (Phase 7). See Privacy and security.
 - **Attach…** (Phase 4). The clipboard, a file, a screenshot, Link code, or a page from a link. One
-  place for every way to add context.
+  place for every way to add context. Attach folder… is there already.
 - **Next unread chat and Running chats** (shipped). With replies running in the background, this
   is how you find the one that just finished.
 - **Reopen deleted chat** (shipped). The undo toast goes after a few seconds. This brings back

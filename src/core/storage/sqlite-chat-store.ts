@@ -409,7 +409,7 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document FROM attachments a
          JOIN messages m ON m.id = a.message_id
-         WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at`,
+         WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
       .all(chatId) as AttachmentRow[]
     return rows.map((row) => toMessage(row, attachments.filter((a) => a.message_id === row.id).map(toAttachment)))
@@ -420,7 +420,7 @@ export class SqliteChatStore implements ChatStore {
     if (!row) throw new Error(`No message ${id}`)
     const attachments = this.db
       .prepare(
-        'SELECT id, message_id, kind, name, media_type, size, pdf, document FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at',
+        'SELECT id, message_id, kind, name, media_type, size, pdf, document FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid',
       )
       .all(id) as AttachmentRow[]
     return toMessage(row, attachments.map(toAttachment))

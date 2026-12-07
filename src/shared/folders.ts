@@ -1,0 +1,174 @@
+import { CHARS_PER_TOKEN, IMAGE_TOKENS, roomToSend } from './token-estimate'
+import type { ModelInfo } from './types'
+
+/**
+ * Folders: attached as a file tree plus the files you tick. Main lists the folder
+ * (core/ai/context/folder.ts) and the model gets the tree as text, with each ticked file as an
+ * attachment of its own, named by its path in the folder. See docs/concepts/context.md.
+ */
+
+/** One thing in a folder, as the picker and the tree show it. */
+export interface FolderEntry {
+  /** Its path inside the folder, with `/` between names. */
+  path: string
+  dir: boolean
+  /** In bytes; 0 for a folder. */
+  size: number
+  /** A folder that .gitignore or the built-in list ignores: listed, not looked into. */
+  ignored?: boolean
+  /** A symlink: listed, not followed, so it can't lead outside the folder or round in a loop. */
+  link?: boolean
+}
+
+/** A folder main has listed, from ⌘K, a drop or `@path`. */
+export interface FolderListing {
+  /** Main's handle on the folder, for reading the files you tick. */
+  id: string
+  name: string
+  entries: FolderEntry[]
+  /** What the model gets: the tree as text, without the folder's full path. */
+  tree: string
+  /** Listing stopped at its limit, so some entries are missing. */
+  truncated: boolean
+}
+
+/** The most files you can tick in one folder. */
+export const MAX_FOLDER_FILES = 200
+
+/**
+ * The share of a model's room the files you tick can take together, as for PDFs (shared/pdf.ts):
+ * the chat is compacted at 90%, so the files alone never set that off.
+ */
+export const FOLDER_ROOM_SHARE = 0.5
+
+/** How many tokens of ticked files `model` takes, or null when its limits aren't known. */
+export function folderTokenLimit(model: Pick<ModelInfo, 'limits'> | undefined): number | null {
+  return model?.limits ? Math.floor(roomToSend(model.limits) * FOLDER_ROOM_SHARE) : null
+}
+
+const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+const extensionOf = (path: string): string => /\.([^./]+)$/.exec(nameOf(path))?.[1]?.toLowerCase() ?? ''
+
+const IMAGES = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
+const DOCUMENTS = new Set(['docx', 'xlsx', 'pptx'])
+/** Files nothing can attach. Anything else might be text; it's checked when it's read. */
+const BINARY = new Set(
+  (
+    'heic heif bmp tif tiff ico icns psd ai sketch fig raw cr2 nef ' +
+    'mp3 wav aac m4a flac ogg opus aiff mp4 mov m4v avi mkv webm ' +
+    'zip gz tgz bz2 xz 7z rar tar dmg pkg iso jar war apk ipa ' +
+    'exe dll so dylib a o obj lib class pyc pyo wasm node bin dat ' +
+    'woff woff2 ttf otf eot sqlite sqlite3 db lockb ' +
+    'doc xls ppt pages numbers key odt ods odp'
+  ).split(' '),
+)
+
+export type FolderFileKind = 'image' | 'pdf' | 'document' | 'text' | 'binary'
+
+/** What a file in a folder would attach as, going by its name. */
+export function folderFileKind(path: string): FolderFileKind {
+  const extension = extensionOf(path)
+  if (IMAGES.has(extension)) return 'image'
+  if (extension === 'pdf') return 'pdf'
+  if (DOCUMENTS.has(extension)) return 'document'
+  return BINARY.has(extension) ? 'binary' : 'text'
+}
+
+/** Files that often hold keys or passwords. The picker warns, and ticking their folder skips them. */
+export function mayHoldSecrets(path: string): boolean {
+  const name = nameOf(path).toLowerCase()
+  if (/^\.env(\..+)?$/.test(name)) return !/\.(example|sample|template|dist)$/.test(name)
+  if (/^id_(rsa|dsa|ecdsa|ed25519)$/.test(name)) return true
+  if (['.netrc', '.npmrc', '.pypirc', 'credentials'].includes(name)) return true
+  return ['pem', 'key', 'p12', 'pfx', 'keystore', 'jks'].includes(extensionOf(name))
+}
+
+const LOCKFILES = new Set(
+  (
+    'package-lock.json pnpm-lock.yaml yarn.lock bun.lock npm-shrinkwrap.json cargo.lock gemfile.lock ' +
+    'poetry.lock uv.lock pipfile.lock composer.lock podfile.lock package.resolved go.sum flake.lock ' +
+    'mix.lock pubspec.lock'
+  ).split(' '),
+)
+
+/** Long generated files: listed and tickable, but ticking their folder skips them. */
+export const isLockfile = (path: string): boolean => LOCKFILES.has(nameOf(path).toLowerCase())
+
+/** Whether you can tick it: a file, not ignored or a link, of a kind that can be attached. */
+export const canTick = (entry: FolderEntry): boolean =>
+  !entry.dir && !entry.ignored && !entry.link && folderFileKind(entry.path) !== 'binary'
+
+/** Whether ticking a folder ticks this file too. */
+export const ticksWithFolder = (entry: FolderEntry): boolean =>
+  canTick(entry) && !mayHoldSecrets(entry.path) && !isLockfile(entry.path)
+
+/**
+ * About how many tokens a ticked file adds, before it's read: a text file by its size, an image as
+ * a full-size one. PDFs and Office files give null; their text is only known once main reads them.
+ */
+export function folderFileTokens(entry: FolderEntry, folderName: string): number | null {
+  const kind = folderFileKind(entry.path)
+  if (kind === 'image') return IMAGE_TOKENS
+  if (kind !== 'text') return null
+  // As buildContext wraps it: <file name="folder/path">…</file>.
+  return Math.ceil((entry.size + folderName.length + entry.path.length + 21) / CHARS_PER_TOKEN)
+}
+
+/**
+ * `@path` in a message, to attach a folder or file: `@~/dev/app`, `@/tmp/notes.txt`,
+ * `@Documents/report.pdf` (from your home folder), or `@"~/My Folder"` for a path with spaces. A
+ * bare `@name` needs a `/` to count, so `@liam` stays a name.
+ */
+const MENTION = /(^|[\s`(])@(?:"([^"\n]+)"|((?:~|\/|[\w.-]+\/)[^\s`"]*))/g
+
+export interface Mention {
+  /** The path as typed, without `@` or quotes. */
+  path: string
+  /** Where `@` is, and where the mention ends. */
+  start: number
+  end: number
+}
+
+/** Every `@path` in the text. Trailing punctuation, like the full stop ending a sentence, is left off. */
+export function findMentions(text: string): Mention[] {
+  const found: Mention[] = []
+  for (const match of text.matchAll(MENTION)) {
+    const start = match.index + match[1]!.length
+    if (match[2]) {
+      found.push({ path: match[2], start, end: start + match[2].length + 3 })
+      continue
+    }
+    const path = match[3]!.replace(/[.,;:!?)'\]]+$/, '')
+    if (path && path !== '~/' && path !== '/') found.push({ path, start, end: start + path.length + 1 })
+  }
+  return found
+}
+
+/** The `@path` that ends right before `at`, as when you've just typed a space after it. */
+export const mentionBefore = (text: string, at: number): Mention | null =>
+  findMentions(text.slice(0, at)).find((m) => m.end === at) ?? null
+
+/**
+ * Writes each `@path` for `path` as `@name`, once what's there has attached, so the model sees the
+ * name the attachment has rather than a full path with your username in it. A caret at `caret`
+ * stays where it was in the text around it; one inside the mention goes after it.
+ */
+export function renameMentions(
+  text: string,
+  path: string,
+  name: string,
+  caret: number | null = null,
+): { text: string; caret: number | null } {
+  const written = /\s/.test(name) ? `@"${name}"` : `@${name}`
+  let renamed = ''
+  let from = 0
+  let moved = caret
+  for (const m of findMentions(text)) {
+    if (m.path !== path) continue
+    renamed += text.slice(from, m.start) + written
+    if (caret !== null && moved !== null && caret >= m.end) moved += written.length - (m.end - m.start)
+    else if (caret !== null && caret > m.start) moved = renamed.length
+    from = m.end
+  }
+  return { text: renamed + text.slice(from), caret: moved }
+}

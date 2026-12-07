@@ -82,6 +82,32 @@ describe('buildContext', () => {
     })
   })
 
+  it('sends a folder as its tree, then each file ticked in it, then your text', async () => {
+    const encode = (text: string) => new TextEncoder().encode(text)
+    const stored: Record<string, Uint8Array> = { f: encode('src/\n  a.ts\nREADME.md'), a: encode('export {}') }
+    const attachment = (id: string, kind: 'folder' | 'text', name: string) => ({
+      id,
+      kind,
+      name,
+      mediaType: 'text/plain',
+      size: stored[id]!.byteLength,
+    })
+    const { messages } = await buildContext({
+      messages: [
+        message('user', [{ type: 'text', text: 'What does this do?' }], {
+          attachments: [attachment('f', 'folder', 'app'), attachment('a', 'text', 'app/src/a.ts')],
+        }),
+      ],
+      systemPrompt: '',
+      loadAttachment: async (id) => ({ mediaType: 'text/plain', data: stored[id]! }),
+    })
+    expect(messages[0]!.content).toEqual([
+      { type: 'text', text: '<folder name="app">\nsrc/\n  a.ts\nREADME.md\n</folder>' },
+      { type: 'text', text: '<file name="app/src/a.ts">\nexport {}\n</file>' },
+      { type: 'text', text: 'What does this do?' },
+    ])
+  })
+
   it('starts the system prompt by saying the model can only reply with text, when the chat has no tools', async () => {
     const messages = [message('user', [{ type: 'text', text: 'Is port 5173 free?' }])]
     const toolless = await buildContext({

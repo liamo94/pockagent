@@ -1,5 +1,13 @@
 import { join } from 'node:path'
-import { BrowserWindow, dialog, screen, shell, type Rectangle, type SaveDialogOptions } from 'electron'
+import {
+  BrowserWindow,
+  dialog,
+  screen,
+  shell,
+  type OpenDialogOptions,
+  type Rectangle,
+  type SaveDialogOptions,
+} from 'electron'
 import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
@@ -108,6 +116,17 @@ export class ChatWindow {
     try {
       const { canceled, filePath } = await dialog.showSaveDialog(this.win, options)
       return canceled || !filePath ? null : filePath
+    } finally {
+      this.inDialog = false
+    }
+  }
+
+  /** Shows an open dialog on the window, which stays open behind it. Resolves to the paths picked, or [] if cancelled. */
+  async openDialog(options: OpenDialogOptions): Promise<string[]> {
+    this.inDialog = true
+    try {
+      const { canceled, filePaths } = await dialog.showOpenDialog(this.win, options)
+      return canceled ? [] : filePaths
     } finally {
       this.inDialog = false
     }

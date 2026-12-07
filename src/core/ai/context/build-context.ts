@@ -66,13 +66,17 @@ export async function buildContext(input: {
 }
 
 const inlineFile = (name: string, body: string): string => `<file name="${name}">\n${body}\n</file>`
+/** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */
+const inlineFolder = (name: string, tree: string): string => `<folder name="${name}">\n${tree}\n</folder>`
 
-/** Whether a text part is an attached text file, inlined by buildContext. */
-export const isInlinedFile = (text: string): boolean => text.startsWith('<file name="') && text.endsWith('</file>')
+/** Whether a text part is an attached file or folder, inlined by buildContext. */
+export const isInlinedFile = (text: string): boolean =>
+  (text.startsWith('<file name="') && text.endsWith('</file>')) ||
+  (text.startsWith('<folder name="') && text.endsWith('</folder>'))
 
 /**
- * Text files are inlined as text; images go as files, which vision models can read. PDFs in
- * `pdfFiles` go as files too, and the rest as the text read from them.
+ * Text files are inlined as text, and a folder as its file tree; images go as files, which vision
+ * models can read. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
  */
 async function userMessage(
   message: Message,
@@ -91,6 +95,8 @@ async function userMessage(
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || noPdfText(a.name)) })
     else if (a.kind === 'document')
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no text]`) })
+    else if (a.kind === 'folder')
+      content.push({ type: 'text', text: inlineFolder(a.name, new TextDecoder().decode(stored.data)) })
     else {
       const body = new TextDecoder().decode(stored.data)
       content.push({ type: 'text', text: inlineFile(a.name, body) })

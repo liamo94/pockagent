@@ -20,8 +20,9 @@ This has consequences:
   (`instructions` in the AI SDK). While a chat has no tools, which is every chat for now, the
   system prompt starts with a note saying so (`no-tools.md`, see [prompts](prompts.md)).
 - Your messages become `user` messages. Text attachments are pasted in, wrapped in
-  `<file name="...">` tags. Images go as image files, which vision models can read. PDFs go as
-  files or as their text (below).
+  `<file name="...">` tags, and a folder as its file tree in `<folder name="...">` tags (below).
+  Images go as image files, which vision models can read. PDFs go as files or as their text
+  (below).
 - Replies become `assistant` messages. A reply that used tools becomes several messages, because
   models expect tool use as a back-and-forth (see [Tools](tools.md)).
 - Thinking from earlier turns is left out. Providers don't need it once the turn is over, and it
@@ -90,6 +91,51 @@ as it is, and again under `mc:Fallback` for older apps, so the fallback is skipp
 says how big each file is when unpacked, but nothing makes it tell the truth: a "zip bomb" claims
 a few bytes and unpacks to gigabytes. So the reader unpacks a slice at a time and counts what
 actually comes out, stopping at 64 MB.
+
+## Folders
+
+A whole folder is usually far too big to send, and most of it doesn't matter to the question. So
+a folder goes the way Repomix and Gemini's code import pack a repo: its **file tree** plus the
+files you pick (`core/ai/context/folder.ts`, `shared/folders.ts`).
+
+The tree is cheap, a few tokens a line, and it shows the model how the project is laid out: where
+the tests are, what the entry point is called, which config files exist. With it the model can
+say which file it needs to see next, the way you'd ask a colleague to "send me `src/server.ts`".
+It's a list of names, nothing more:
+
+```
+<folder name="app">
+node_modules/ (ignored)
+src/
+  core/
+    agent.ts
+  index.ts
+package.json
+README.md
+</folder>
+```
+
+Typing `@~/dev/app` in a message attaches the folder too, and the text becomes `@app` once it
+has: the model can match that to `<folder name="app">`, and the full path, with your username in
+it, stays on your Mac.
+
+Each file you tick follows as its own attachment, named by its path in the folder
+(`<file name="app/src/index.ts">`), so it reads the same as a file attached on its own, and a
+ticked PDF or image goes the way it always does. Nothing is ticked at first, so a folder costs
+only its tree unless you choose more.
+
+What gets left out matters as much as what goes in. The walk follows `.gitignore` files at every
+level and `.git/info/exclude`, the same rules git uses to decide what's part of the project, plus
+a built-in list of dependency, build and cache folders (`node_modules`, `dist`, `.venv` and so
+on). An ignored folder still gets one line, so the model knows the dependencies are there without
+seeing them. The tree stops at 1,000 lines: past that, the deepest folders shrink to one line with
+how many files they hold. Files that often hold secrets (`.env`, keys) are listed but never ticked
+along with their folder, and lockfiles aren't either: they're long, generated, and rarely what
+you're asking about.
+
+The files you tick can take up to half the model's room together, as for PDFs, so a folder alone
+never makes the chat compact. Their contents are copied when you tick them and saved with the
+message, so the chat still makes sense after the files change.
 
 ## Summarising
 

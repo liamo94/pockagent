@@ -303,7 +303,7 @@ something, and paste the answer back where you were.
 
 ## Chatting
 
-- **Plain chat only for now.** Attachments are images, PDFs, Office files and text files. More capabilities come later.
+- **Plain chat only for now.** Attachments are images, PDFs, Office files, text files and folders. More capabilities come later.
 - **PDFs go as the file to models that read them, and as their text to the rest,** the way
   Claude.ai does it (`shared/pdf.ts`, `core/ai/context/pdf.ts`). See
   [concepts/context.md](concepts/context.md#pdfs).
@@ -357,6 +357,44 @@ something, and paste the answer back where you were.
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
     PowerPoint or PDF. Their format has no reliable open reader.
   - CSV and TSV already went as text files.
+- **A folder goes as its file tree plus the files you tick,** the way Repomix packs a repo and
+  Claude.ai's GitHub import picks files (`core/ai/context/folder.ts`, `shared/folders.ts`). See
+  [concepts/context.md](concepts/context.md#folders).
+  - **Three ways in:** ⌘K → Attach folder… (macOS's folder dialog), dropping a folder on the
+    composer, or typing `@path` in a message. The attach button stays for files.
+  - **`@path`** starts at your home folder (`@~/dev/app`, `@Documents/notes`) or is a full path
+    (`@/tmp/x`); `@"~/My Folder"` for one with spaces. A bare `@name` needs a `/`, so `@liam`
+    stays a name. A space after it attaches what's there, and so does sending; a path to a file
+    attaches the file. Once it attaches, the text says `@app` (or `@notes.txt`) instead, the name
+    the attachment has, so the model can match it to `<folder name="app">` and doesn't get a full
+    path with your username in it. It changes in the composer rather than only in the request, so
+    what you see is what's sent. A path with nothing there stays as you typed it, quietly, since
+    `@types/node` or `@/lib/api` in a coding question isn't meant as one. Autocomplete waits for
+    8.2.
+  - **The picker** opens straight away from ⌘K or a drop, but not for `@path`, so it doesn't
+    interrupt your typing; click the chip to open it. Several folders dropped at once open none.
+    **Nothing is ticked at first**, so a folder sends only its tree unless you choose more.
+    Ticking a folder ticks its files, except lockfiles and files that may hold secrets (`.env`,
+    keys, `.npmrc`), which are listed with a warning and ticked one at a time. It has a search,
+    and counts tokens as you tick against what the files can take.
+  - **The tree** is names only, folders first, indented two spaces, under no full path: the path
+    has your username in it, and a model with no tools can't use it. An ignored folder gets one
+    line (`node_modules/ (ignored)`), a symlink is listed but not followed. Past 1,000 lines the
+    deepest folders shrink to one line with how many files they hold, and listing stops at
+    20,000 entries.
+  - **Ignored:** `.gitignore` files at every level and `.git/info/exclude`, with the `ignore`
+    package, plus a built-in list of dependency, build and cache folders (`node_modules`, `dist`,
+    `build`, `.venv`, `target` and so on). `.git` and `.DS_Store` aren't listed at all.
+  - **Limits:** each ticked file has the limit it would have alone (2 MB of text, 20 MB for a PDF
+    or Office file), and a ticked PDF, Office file or image goes the way it would alone. Up to
+    200 files, and together no more than half the model's room, as for PDFs. PDFs and Office
+    files are counted once read, when you press Attach.
+  - **Sent as** one `<folder name="app">` block with the tree, then each ticked file as an
+    ordinary attachment named `app/src/index.ts`. The files are read when you tick them and saved
+    with the message, so the chat still makes sense after they change. A sent message shows one
+    chip, "app · tree + 3 files".
+  - **Main only reads files inside a folder you picked, dropped or typed,** by a handle it gave
+    out, and refuses `..` and symlinks that lead outside it.
 - **Picking several files at once attaches them all.** The file input was cleared while its files
   were still being read, so only the first used to arrive.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record

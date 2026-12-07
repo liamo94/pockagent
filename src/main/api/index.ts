@@ -4,6 +4,7 @@ import { attachmentsApi } from './attachments'
 import { chatsApi } from './chats'
 import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
+import { foldersApi } from './folders'
 import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
 import { promptsApi } from './prompts'
@@ -23,6 +24,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   providers: providersApi(ctx),
   settings: settingsApi(ctx),
   attachments: attachmentsApi(),
+  folders: foldersApi(ctx),
   clipboard: clipboardApi(ctx),
   window: windowApi(ctx),
   quick: quickApi(ctx),

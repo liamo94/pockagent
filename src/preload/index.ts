@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { API_METHODS, IPC, type PockagentApi } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 
@@ -24,5 +24,7 @@ api.onEvent = ((listener) => {
   ipcRenderer.on(IPC.event, handler)
   return () => ipcRenderer.off(IPC.event, handler)
 }) satisfies PockagentApi['onEvent']
+
+api.pathForFile = ((file) => webUtils.getPathForFile(file)) satisfies PockagentApi['pathForFile']
 
 contextBridge.exposeInMainWorld('pockagent', api)

@@ -19,6 +19,7 @@ import type {
   SearchResult,
   Settings,
 } from './types'
+import type { FolderListing } from './folders'
 import type { SelectionChoice } from './selection-actions'
 
 /**
@@ -89,6 +90,21 @@ export interface PockagentApi {
     /** Reads a Word, Excel or PowerPoint file you're attaching: what's in it. Throws for one that's broken or locked. */
     describeDocument(name: string, data: Uint8Array): Promise<DocumentInfo>
   }
+  /** Folders, attached as a file tree plus the files you tick (shared/folders.ts). */
+  folders: {
+    /** Asks for a folder with macOS's open dialog, and lists it. Null if you cancel. */
+    choose(): Promise<FolderListing | null>
+    /**
+     * Lists the folder at a path you dropped or typed after `@` (from your home folder), or reads
+     * the file there. Null when there's nothing there.
+     */
+    open(path: string): Promise<{ folder: FolderListing } | { file: { name: string; data: Uint8Array } } | null>
+    /** Reads files you ticked, by their paths in a folder `choose` or `open` listed. */
+    read(
+      folderId: string,
+      paths: string[],
+    ): Promise<({ path: string; data: Uint8Array } | { path: string; error: string })[]>
+  }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
     take(): Promise<AttachmentInput | null>
@@ -154,9 +170,11 @@ export interface PockagentApi {
     files(promptId: string): Promise<AttachmentInput[]>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
+  /** Where a file or folder you dropped is on disk. Runs in the preload script, without main. */
+  pathForFile(file: File): string
 }
 
-export type ApiGroups = Omit<PockagentApi, 'onEvent'>
+export type ApiGroups = Omit<PockagentApi, 'onEvent' | 'pathForFile'>
 
 /**
  * Every method name, so the preload script can build the bridge. Typecheck fails if one in
@@ -194,6 +212,7 @@ export const API_METHODS = {
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
   attachments: { describePdf: true, describeDocument: true },
+  folders: { choose: true, open: true, read: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
   quick: { ask: true, act: true },

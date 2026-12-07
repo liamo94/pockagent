@@ -1,4 +1,4 @@
-import { FileTextIcon, XIcon } from 'lucide-react'
+import { FileTextIcon, FolderIcon, XIcon } from 'lucide-react'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
 import type { DocumentInfo, PdfInfo } from '@shared/types'
 import { cn } from '@/lib/utils'
@@ -66,6 +66,52 @@ export function AttachmentChip({
           </div>
         </div>
       )}
+      <button
+        type="button"
+        aria-label={`Remove ${name}`}
+        onClick={onRemove}
+        className="absolute -top-1.5 -right-1.5 rounded-full border bg-popover p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
+  )
+}
+
+/**
+ * A folder waiting to be sent: its name and how many files are ticked in it. Clicking it opens the
+ * picker, when there's one to open (a folder put back after a failed send has none).
+ */
+export function FolderChip({
+  name,
+  files,
+  onOpen,
+  onRemove,
+}: {
+  name: string
+  files: number
+  onOpen?: () => void
+  onRemove: () => void
+}) {
+  const line = files ? `tree + ${files} ${files === 1 ? 'file' : 'files'}` : 'tree only'
+  return (
+    <div className="group relative">
+      <button
+        type="button"
+        disabled={!onOpen}
+        onClick={onOpen}
+        title={onOpen ? 'Pick the files to send with it' : undefined}
+        className="flex h-14 max-w-60 items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs enabled:hover:border-teal"
+      >
+        <FolderIcon className="size-4 shrink-0 text-teal" />
+        <div className="min-w-0">
+          <div className="truncate">{name}</div>
+          <div className="truncate text-muted-foreground">
+            {line}
+            {onOpen && ' · Pick files'}
+          </div>
+        </div>
+      </button>
       <button
         type="button"
         aria-label={`Remove ${name}`}

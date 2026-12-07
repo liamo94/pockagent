@@ -3,7 +3,7 @@ import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 
 /** Image types both Anthropic and OpenAI accept. */
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
 /**
  * Images are sent at most this big on their longest side. Anthropic shrinks anything larger to
@@ -56,30 +56,31 @@ const isPdf = (data: Uint8Array): boolean => new TextDecoder().decode(data.subar
 /**
  * Turns a pasted or dropped file into an attachment, or throws a message to show you. A PDF or
  * Office file is read by main first, for the chip to say what's in it (shared/pdf.ts,
- * shared/documents.ts).
+ * shared/documents.ts). `name` is what to call it, when that isn't the file's own name: a file
+ * ticked in a folder is named by its path there.
  */
-export async function fileToAttachment(file: File): Promise<AttachmentInput> {
-  const tip = iWorkTip(file.name)
+export async function fileToAttachment(file: File, name = file.name): Promise<AttachmentInput> {
+  const tip = iWorkTip(name)
   if (tip) throw new Error(tip)
   const data = new Uint8Array(await file.arrayBuffer())
-  const format = documentFormat(file.name)
+  const format = documentFormat(name)
   if (format) {
-    const document = await api.attachments.describeDocument(file.name, data)
-    return { kind: 'document', name: file.name, mediaType: DOCUMENT_FORMATS[format].mediaType, data, document }
+    const document = await api.attachments.describeDocument(name, data)
+    return { kind: 'document', name, mediaType: DOCUMENT_FORMATS[format].mediaType, data, document }
   }
   if (file.type.startsWith('image/')) {
-    if (!IMAGE_TYPES.includes(file.type)) throw new Error(`${file.name}: use PNG, JPEG, GIF or WebP images.`)
-    return shrinkImage({ kind: 'image', name: file.name || 'Image', mediaType: file.type, data })
+    if (!IMAGE_TYPES.includes(file.type)) throw new Error(`${name}: use PNG, JPEG, GIF or WebP images.`)
+    return shrinkImage({ kind: 'image', name: name || 'Image', mediaType: file.type, data })
   }
   if (isPdf(data)) {
-    const name = file.name || 'Document.pdf'
+    name ||= 'Document.pdf'
     const pdf = await api.attachments.describePdf(name, data)
     return { kind: 'pdf', name, mediaType: 'application/pdf', data, pdf }
   }
   if (!looksLikeText(data)) {
-    throw new Error(`${file.name}: only images, PDFs, Office files and text files can be attached.`)
+    throw new Error(`${name}: only images, PDFs, Office files and text files can be attached.`)
   }
-  return { kind: 'text', name: file.name || 'Text', mediaType: file.type || 'text/plain', data }
+  return { kind: 'text', name: name || 'Text', mediaType: file.type || 'text/plain', data }
 }
 
 /** Code files often have no MIME type, so check the bytes: text has no NULs and decodes as UTF-8. */

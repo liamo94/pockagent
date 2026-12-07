@@ -165,7 +165,8 @@ export interface Chat extends Timestamps {
 export type MessageRole = 'user' | 'assistant' | 'summary'
 export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
 
-export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document'
+/** A 'folder' is its file tree as text; the files ticked in it are attachments of their own. */
+export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder'
 
 /** What main read from a Word, Excel or PowerPoint file (shared/documents.ts). */
 export interface DocumentInfo {

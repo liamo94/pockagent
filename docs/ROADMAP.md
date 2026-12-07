@@ -34,12 +34,11 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
-12. **Folders,** as a file tree plus the files you pick.
 13. **Audio,** transcribed before sending.
 14. **A page from a link,** attached as text.
 15. **Open an attachment** full size or in Quick Look.
 16. **Attach… in ⌘K.** A screenshot from there should go in the chat on screen, not a new one as
-    ⌃⌥S does.
+    ⌃⌥S does. Attach folder… shipped with folders (4.12); put it with the rest.
 17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
     prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
     Without one, acting on selected text puts the selection after the prompt's text, in `<text>`
@@ -69,6 +68,8 @@ in Phase 4 turns out to be cheap, pull it forward.
     hides with `returnFocus`, as Esc does. With the window pinned and you working in another app,
     that brings forward whichever app came before pockagent instead. Hand focus back only when the
     window had it (`ChatWindow.hide`), for every way it hides.
+25. **Ticked files as they are when you send.** A folder's ticked files are read when you tick
+    them (`lib/folders.ts`). Read them again when you send, or say which changed since.
 
 ## Phase 5: Better replies
 
@@ -193,8 +194,10 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
 1. **Link folder.** One folder per chat, saved on the chat, set from ⌘K and shown in the header.
    Pick from recent folders with fuzzy search on the path, seeded with the folders Claude Code has
    worked in (each session file under `~/.claude/projects` records its `cwd`), so linking the repo
-   you're in takes a few keys.
+   you're in takes a few keys. Attaching a folder (4.12) already lists one, following .gitignore
+   (`core/ai/context/folder.ts`), and has a picker to reuse.
 2. **`@` mentions.** File and folder autocomplete from the chat's folder, or your home folder.
+   Typed `@path`s already attach (4.12, `findMentions` in `shared/folders.ts`); this adds the menu.
 3. **Link code.** `@path:30` and `@path:30-40` in the composer and in pasted text, plus a "Link code"
    dialog with a preview. The lines are copied with their numbers when you send.
 4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text.
