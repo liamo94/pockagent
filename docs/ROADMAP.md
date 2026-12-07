@@ -33,14 +33,12 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed at the start of the phase: 5.8, 5.5, a review, then 5.6, 5.10, 5.7, 5.9,
-5.12, 5.13 with 5.14, 5.11, and a review at the end.
+The order agreed at the start of the phase: a review now, then 5.6, 5.10, 5.7, 5.9, 5.12,
+5.13 with 5.14, 5.11, and a review at the end.
 
-5. **Maths** with KaTeX.
 6. **Mermaid diagrams,** drawn once the reply finishes, with a source toggle.
 7. **Images in replies:** enlarge, save, copy. Remote images load on click, so reading a reply doesn't
    tell a server you're there.
-8. **Links:** the full address on hover, and a warning when the text and the address disagree.
 9. **Copy and paste as formatted text,** alongside Markdown and plain text (4.5 added Paste as
    plain text to Paste back's menu; formatted goes in the same menu, and Copy gets one).
 10. **HTML and SVG preview** in a sandboxed frame.
@@ -64,6 +62,10 @@ The order agreed at the start of the phase: 5.8, 5.5, a review, then 5.6, 5.10, 
 16. **Keep what you opened in a message.** Since 5.2, a message scrolled far off the page is
     dropped and drawn again when it comes back, so an open thought, summary or tool call is
     folded again. Keep which ones are open per message in the store.
+17. **Display maths that hugs its `$$`.** A model that writes `$$\begin{aligned}` on the first line
+    and `\end{aligned}$$` on the last gets the rest of the reply as one maths error: remark-math
+    only ends display maths at a `$$` line of its own. `normalizeMath` could put those `$$` on
+    their own lines, the way it does for `\[…\]`.
 
 ## Phase 6: Model and context controls
 

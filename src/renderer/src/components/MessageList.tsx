@@ -527,7 +527,8 @@ function SummaryDivider({ message }: { message?: Message }) {
         <div className="h-px flex-1 bg-border" />
       </div>
       {message && open && (
-        <div className="mt-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-foreground">
+        // ⌘F doesn't search summaries (shared/find.ts), so it doesn't mark them either.
+        <div data-no-find className="mt-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-foreground">
           <Markdown text={messageText(message)} />
           <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             {message.model && <span>Written by {modelName(models, message.model)}</span>}

@@ -69,6 +69,13 @@ describe('messagePieces', () => {
     expect(count(pieces, 'picture')).toBe(0)
   })
 
+  it('leaves maths out, since KaTeX draws it, but keeps prices', () => {
+    const pieces = reply('Where $x = 2$ and \\(y\\):\n\n$$\nx + y\n$$\n\nIt costs $5 and $10.')
+    expect(count(pieces, 'x')).toBe(0)
+    expect(count(pieces, 'where  and :')).toBe(1)
+    expect(count(pieces, '$5 and $10')).toBe(1)
+  })
+
   it('reads every text part of a reply, and skips its thinking', () => {
     const pieces = messagePieces({
       role: 'assistant',
