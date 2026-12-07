@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   ArrowDownIcon,
   ChevronsRightIcon,
@@ -15,6 +15,7 @@ import {
   ScanSearchIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { documentSummary } from '@shared/documents'
@@ -277,7 +278,10 @@ function UserMessage({
           </div>
         ) : (
           text && (
-            <div className="selectable max-w-full rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2 whitespace-pre-wrap">
+            <div
+              data-find
+              className="selectable max-w-full rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2 whitespace-pre-wrap"
+            >
               {text}
             </div>
           )
@@ -545,6 +549,23 @@ function settledIds(messages: Message[]): Set<string> {
   return new Set(messages.flatMap((m) => (now - m.createdAt > 1000 ? [m.id] : [])))
 }
 
+/** A row in the list: a message, or the "Summarising…" line while a summary is written. */
+type Row = { key: string; message: Message; index: number } | { key: 'summarising'; message?: undefined }
+
+/** A guess at a row's height before it's been on the page, from how much text it has. */
+function estimateHeight(row: Row): number {
+  if (!row.message) return 24
+  if (row.message.role === 'summary') return 24
+  const length = row.message.parts.reduce((n, p) => n + (p.type === 'text' ? p.text.length : 0), 0)
+  return 56 + Math.ceil(length / 70) * 24
+}
+
+/**
+ * The open chat's messages. Only the ones on screen, and a few either side, are on the page
+ * (@tanstack/react-virtual), so a chat with a thousand messages opens as fast as one with ten.
+ * Each row is measured once it's there. The selected message, your last message (which you can
+ * edit) and the message ⌘F is on stay on the page wherever you scroll.
+ */
 export function MessageList({ messages }: { messages: Message[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
@@ -556,11 +577,38 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
   const compacting = status?.type === 'compacting'
   const selectedId = useStore((s) => s.selectedMessageId)
+  const foundId = useStore((s) => s.foundMessageId)
   const clearSelected = useStore((s) => s.clearSelectedMessage)
   /** The message whose attachments O listed, while the list is open. */
   const [listing, setListing] = useState<string | null>(null)
   // Messages above the latest summary are only on screen; the model gets the summary instead.
   const summaryIndex = latestSummary(messages)
+
+  const rows: Row[] = []
+  messages.forEach((message, index) => {
+    // A new summary lands just above your latest message.
+    if (compacting && index === lastUserIndex) rows.push({ key: 'summarising' })
+    if (message.role !== 'summary' || message.status === 'complete') rows.push({ key: message.id, message, index })
+  })
+  const kept = [selectedId, foundId, listing, messages[lastUserIndex]?.id].flatMap((id) => {
+    const index = id ? rows.findIndex((row) => row.key === id) : -1
+    return index === -1 ? [] : [index]
+  })
+  // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
+  // re-renders the list itself when it scrolls or measures a row.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    getItemKey: (index) => rows[index]!.key,
+    estimateSize: (index) => estimateHeight(rows[index]!),
+    rangeExtractor: (range) => [...new Set([...defaultRangeExtractor(range), ...kept])].sort((a, b) => a - b),
+    overscan: 3,
+    gap: 24,
+    paddingStart: 16,
+    paddingEnd: 24,
+    useFlushSync: false,
+  })
 
   // Changes when you send something or open another chat. Either way, go to the bottom.
   const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
@@ -571,10 +619,11 @@ export function MessageList({ messages }: { messages: Message[] }) {
   }
 
   // Messages already there when a chat comes on screen stay still; ones that arrive while you
-  // watch ease in.
+  // watch ease in, once: scrolled away and back, they're just there.
   const chatId = messages[0]?.chatId
   const [shown, setShown] = useState(() => ({ chatId, ids: settledIds(messages) }))
   if (chatId !== shown.chatId) setShown({ chatId, ids: settledIds(messages) })
+  const eased = (id: string): void => setShown((s) => ({ ...s, ids: new Set(s.ids).add(id) }))
 
   // Follow new text while you're at the bottom; stay put if you've scrolled up to read.
   useLayoutEffect(() => {
@@ -629,6 +678,46 @@ export function MessageList({ messages }: { messages: Message[] }) {
     e.preventDefault()
   }
 
+  const renderRow = (row: Row) => {
+    if (!row.message) return <SummaryDivider />
+    const { message: m, index: i } = row
+    if (m.role === 'summary') return <SummaryDivider message={m} />
+    return (
+      <div
+        data-message-id={m.id}
+        data-selected={m.id === selectedId || undefined}
+        tabIndex={-1}
+        onKeyDown={(e) => onMessageKey(e, m, i)}
+        // Clicking elsewhere, or editing it, lets go of the selection. Its list of
+        // attachments doesn't; the message gets the keyboard back when that closes.
+        onBlur={() => m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false)}
+        onAnimationEnd={(e) => e.target === e.currentTarget && eased(m.id)}
+        className={cn(
+          'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background',
+          i < summaryIndex && 'opacity-60',
+          !shown.ids.has(m.id) && 'message-in',
+        )}
+      >
+        {m.role === 'user' ? (
+          <UserMessage
+            message={m}
+            editable={i === lastUserIndex}
+            canEdit={messageActions(messages, i, busy).canEdit}
+            listing={m.id === listing}
+            onListed={() => setListing(null)}
+          />
+        ) : (
+          <AssistantMessage
+            message={m}
+            isLast={i === messages.length - 1}
+            canRerun={messageActions(messages, i, busy).canRegenerate}
+            canPaste={messageActions(messages, i, busy).canPaste}
+          />
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="relative min-h-0 flex-1">
       <div
@@ -639,49 +728,17 @@ export function MessageList({ messages }: { messages: Message[] }) {
           setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
         }}
       >
-        <div data-message-list className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-6">
-          {messages.map((m, i) => (
-            <Fragment key={m.id}>
-              {/* A new summary lands just above your latest message. */}
-              {compacting && i === lastUserIndex && <SummaryDivider />}
-              {m.role === 'summary' ? (
-                m.status === 'complete' && <SummaryDivider message={m} />
-              ) : (
-                <div
-                  data-message-id={m.id}
-                  data-selected={m.id === selectedId || undefined}
-                  tabIndex={-1}
-                  onKeyDown={(e) => onMessageKey(e, m, i)}
-                  // Clicking elsewhere, or editing it, lets go of the selection. Its list of
-                  // attachments doesn't; the message gets the keyboard back when that closes.
-                  onBlur={() =>
-                    m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false)
-                  }
-                  className={cn(
-                    'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background',
-                    i < summaryIndex && 'opacity-60',
-                    !shown.ids.has(m.id) && 'message-in',
-                  )}
-                >
-                  {m.role === 'user' ? (
-                    <UserMessage
-                      message={m}
-                      editable={i === lastUserIndex}
-                      canEdit={messageActions(messages, i, busy).canEdit}
-                      listing={m.id === listing}
-                      onListed={() => setListing(null)}
-                    />
-                  ) : (
-                    <AssistantMessage
-                      message={m}
-                      isLast={i === messages.length - 1}
-                      canRerun={messageActions(messages, i, busy).canRegenerate}
-                      canPaste={messageActions(messages, i, busy).canPaste}
-                    />
-                  )}
-                </div>
-              )}
-            </Fragment>
+        <div data-message-list className="relative mx-auto max-w-3xl" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((item) => (
+            <div
+              key={item.key}
+              data-index={item.index}
+              ref={virtualizer.measureElement}
+              className="absolute inset-x-0 top-0 px-4"
+              style={{ transform: `translateY(${item.start}px)` }}
+            >
+              {renderRow(rows[item.index]!)}
+            </div>
           ))}
         </div>
       </div>

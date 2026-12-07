@@ -689,6 +689,25 @@ something, and paste the answer back where you were.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
   search, and are never purged. Sending a message in one brings it back to the list.
+- **Long chats stay fast.** Only the messages on screen, and three either side, are on the page
+  (`MessageList`, with `@tanstack/react-virtual`). The rest are placeholders of their measured
+  height, or a guess from their length until they've been shown. In a chat of 1,000 messages,
+  opening it went from 2.1 s to 0.13 s, the page from 44,000 elements to under 300, and a reply
+  streaming into it from keeping the window busy all the time to about 30%.
+  - **The whole chat is still loaded,** only not drawn: fetching 1,000 messages takes about 15 ms,
+    and Copy chat, ⌥↑, ↑ history and ⌘F all need every message. Loading older messages as you
+    scroll waits until a fetch is slow.
+  - **The selected message, your last message and ⌘F's current match stay on the page** wherever
+    you scroll, so the keyboard, an edit in progress and the highlight don't vanish with them.
+  - **Scrolling up holds still:** a message measured as it comes into view above the screen moves
+    the scroll position by the difference, so what you're reading doesn't jump.
+  - **Messages scrolled far away forget what you opened in them:** a folded thought, a summary, a
+    tool call. Selecting text with the mouse only reaches the messages on the page; Copy chat
+    takes all of it.
+  - **The UI keeps the messages of six chats in memory:** the open one and the five you opened
+    before it (`chatsToKeep` in `shared/recent-chats.ts`), plus any that are replying, have a
+    message queued or are in the answer view. Others are dropped when you open a chat and fetched
+    again when you go back. Until then nothing shows, rather than the new-chat greeting.
 - **Streaming stays cheap as a reply grows.** A reply is rendered block by block (paragraphs,
   headings, lists, code, tables: `MarkdownBlocks` in `shared/markdown-blocks.ts`). As it streams,
   finished blocks render once and only the last one is parsed again, from where it starts. Before,
@@ -887,13 +906,18 @@ all.
   each search moves focus out of the box. Instead `components/FindBar.tsx` walks the text in the
   message list, `findMatches` (`shared/find.ts`) finds the query, and `CSS.highlights` colours the
   ranges without changing the page.
+  - **It counts in the messages, and highlights on the page.** Only the messages near the screen
+    are on the page, so "3 of 40" comes from each message's text: yours as you wrote it, a reply's
+    Markdown as the text it shows (`messagePieces`). Going to a match keeps its message on the
+    page, then scrolls to it. Counts are kept per message, so a streaming reply only recounts
+    itself.
   - It ignores case, and finds a match across bold or code inside a paragraph, but not from one
-    paragraph into the next. Button labels ("Copy", "Regenerate") aren't searched.
+    paragraph into the next. Button labels ("Copy", "Regenerate") and a code block's language
+    aren't searched.
   - ↩ or ⌘G goes to the next match, ⇧ the previous, and the current one scrolls into view. Esc
     closes it. ⌘F while it's open selects the search to type over.
   - It searches again as a reply streams in, but stays on the match you're on.
-  - It only finds what's on the page: folded thinking and summaries aren't searched. Once long
-    chats render only the messages on screen (5.2), it'll need to search the messages instead.
+  - Thinking, tool calls, attachments' names and summaries aren't searched.
   - Opening another chat closes it.
 - **Buttons hidden until you hover also show when you tab to them:** a message's actions (and when
   it's selected with ⌥↑), and a sidebar row's ⋯ button.

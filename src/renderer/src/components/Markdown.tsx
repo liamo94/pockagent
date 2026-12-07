@@ -57,7 +57,7 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
   const text = textOf(code?.props?.children).replace(/\n$/, '')
   return (
     <div className="overflow-hidden rounded-lg border bg-code-bg">
-      <div className="flex items-center justify-between border-b px-3 py-1">
+      <div data-no-find className="flex items-center justify-between border-b px-3 py-1">
         <span className="text-xs text-muted-foreground">{language ?? 'code'}</span>
         <span className="flex items-center gap-0.5">
           <CopyButton text={text} />
@@ -117,14 +117,14 @@ export const Markdown = memo(function Markdown({ text, streaming = false }: { te
   const [blocks] = useState(() => new MarkdownBlocks())
   if (crossesBlocks(text)) {
     return (
-      <div className="markdown selectable">
+      <div data-find className="markdown selectable">
         <Block text={text} streaming={streaming} />
       </div>
     )
   }
   const { done, last } = blocks.split(text)
   return (
-    <div className="markdown selectable">
+    <div data-find className="markdown selectable">
       {done.map((block, i) => (
         <Block key={i} text={block} streaming={false} />
       ))}

@@ -36,6 +36,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-virtual": "^3.14.32",
     "@types/better-sqlite3": "^9.6.0",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.6",

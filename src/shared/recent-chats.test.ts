@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { chatsByUse, finishChatCycle, stepChatCycle, stepThrough, touchRecent, type ChatCycle } from './recent-chats'
+import {
+  chatsByUse,
+  chatsToKeep,
+  finishChatCycle,
+  stepChatCycle,
+  stepThrough,
+  touchRecent,
+  type ChatCycle,
+} from './recent-chats'
 import type { Chat } from './types'
 
 const chat = (id: string, archived = false): Chat => ({ id, archivedAt: archived ? 1 : null }) as Chat
@@ -72,5 +80,27 @@ describe('a ⌃Tab cycle', () => {
 
   it('has nowhere to go with one chat', () => {
     expect(stepChatCycle(null, [chat('a')], ['a'], 'a', 1)).toBeNull()
+  })
+})
+
+describe('chatsToKeep', () => {
+  it('keeps the open chat and the last five opened before it', () => {
+    const recent = ['open', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    expect(chatsToKeep(['h', 'g', 'f', 'e', 'd', 'c', 'b', 'open'], recent, [])).toEqual([
+      'f',
+      'e',
+      'd',
+      'c',
+      'b',
+      'open',
+    ])
+  })
+
+  it('keeps a chat that is still needed however long ago it was opened', () => {
+    expect(chatsToKeep(['a', 'old', 'quick'], ['a'], ['old', null, 'quick', undefined], 0)).toEqual([
+      'a',
+      'old',
+      'quick',
+    ])
   })
 })

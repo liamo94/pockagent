@@ -33,12 +33,9 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed at the start of the phase: 5.2, 5.3, 5.4, 5.8, 5.5, a review, then 5.6, 5.10,
+The order agreed at the start of the phase: 5.3, 5.4, 5.8, 5.5, a review, then 5.6, 5.10,
 5.7, 5.9, 5.12, 5.13 with 5.14, 5.11, and a review at the end.
 
-2. **Long chats.** Render only the messages on screen, load older ones as you scroll, and drop chats
-   from memory that you haven't looked at in a while. Find in chat (⌘F) searches the page, so it will need to
-   search the messages instead.
 3. **Code block wrap toggle.**
 4. **Tables:** borders, sideways scrolling, copy as Markdown or CSV.
 5. **Maths** with KaTeX.
@@ -66,6 +63,9 @@ The order agreed at the start of the phase: 5.2, 5.3, 5.4, 5.8, 5.5, a review, t
     block is one block, parsed and highlighted again every frame (about 5.5 ms for 500 lines). Add
     a Mock reply with a long code file, measure it the way 5.1's PR did, and if it shows, highlight
     finished lines once and redo only the last few.
+16. **Keep what you opened in a message.** Since 5.2, a message scrolled far off the page is
+    dropped and drawn again when it comes back, so an open thought, summary or tool call is
+    folded again. Keep which ones are open per message in the store.
 
 ## Phase 6: Model and context controls
 

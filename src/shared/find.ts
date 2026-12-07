@@ -1,3 +1,10 @@
+import type { Nodes } from 'mdast'
+import { fromMarkdown } from 'mdast-util-from-markdown'
+import { gfmFromMarkdown } from 'mdast-util-gfm'
+import { gfm } from 'micromark-extension-gfm'
+import { messageText } from './message-parts'
+import type { Message } from './types'
+
 /** A piece of text on the page, and which block (paragraph, list item, code block) it's in. */
 export interface TextPiece {
   text: string
@@ -43,4 +50,67 @@ export function findMatches(pieces: TextPiece[], query: string): TextMatch[] {
     first = last + 1
   }
   return matches
+}
+
+/**
+ * The text a message shows, in pieces with their blocks, the way FindBar reads it off the page:
+ * your message as you wrote it, and a reply's Markdown as the text it renders to. The message
+ * list only puts the messages near the screen on the page, so ⌘F counts matches in these instead,
+ * and highlights them on the page once their message is there. Summaries aren't searched.
+ */
+export function messagePieces(message: Pick<Message, 'role' | 'parts'>): TextPiece[] {
+  if (message.role === 'user') {
+    const text = messageText(message)
+    return text ? [{ text, block: 0 }] : []
+  }
+  if (message.role !== 'assistant') return []
+  const pieces: TextPiece[] = []
+  for (const part of message.parts) {
+    if (part.type !== 'text' || !part.text) continue
+    const offset = pieces.length ? pieces.at(-1)!.block + 1 : 0
+    pieces.push(...markdownPieces(part.text).map((p) => ({ ...p, block: p.block + offset })))
+  }
+  return pieces
+}
+
+/**
+ * Markdown as the text react-markdown renders it to. A paragraph, heading, table cell or code
+ * block is a block, as `p`, `h1`, `td` and `pre` are on the page. Images show no text, and raw
+ * HTML shows as it's written.
+ */
+export function markdownPieces(markdown: string): TextPiece[] {
+  const pieces: TextPiece[] = []
+  let blocks = 0
+  const walk = (node: Nodes, block: number | null): void => {
+    switch (node.type) {
+      case 'text':
+      case 'inlineCode':
+      case 'html':
+        // HTML between blocks stands on its own, like the text it becomes.
+        pieces.push({ text: node.value, block: block ?? blocks++ })
+        return
+      case 'code':
+        pieces.push({ text: node.value, block: blocks++ })
+        return
+      case 'break':
+        // A <br> and the line break after it.
+        if (block !== null) pieces.push({ text: '\n', block })
+        return
+      case 'paragraph':
+      case 'heading':
+      case 'tableCell': {
+        const own = blocks++
+        for (const child of node.children) walk(child, own)
+        return
+      }
+      case 'image':
+      case 'imageReference':
+      case 'definition':
+        return
+      default:
+        if ('children' in node) for (const child of node.children) walk(child, block)
+    }
+  }
+  walk(fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] }), null)
+  return pieces
 }
