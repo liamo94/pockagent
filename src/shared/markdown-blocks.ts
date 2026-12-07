@@ -1,6 +1,5 @@
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { gfmFromMarkdown } from 'mdast-util-gfm'
-import { gfm } from 'micromark-extension-gfm'
+import { bracketMathRanges, MARKDOWN_EXTENSIONS } from './maths'
 
 /**
  * A reply's Markdown cut into its top-level blocks (paragraphs, headings, lists, code, tables…),
@@ -44,10 +43,16 @@ export class MarkdownBlocks {
   }
 }
 
-/** Where each top-level block in `markdown` starts. */
+/**
+ * Where each top-level block in `markdown` starts. Not inside `\[…\]`: each block's maths is
+ * normalised on its own (shared/maths.ts), so it has to stay in one piece.
+ */
 function blockStarts(markdown: string): number[] {
-  const tree = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
-  return tree.children.map((node) => node.position?.start.offset ?? 0)
+  const tree = fromMarkdown(markdown, MARKDOWN_EXTENSIONS)
+  const maths = bracketMathRanges(markdown, tree)
+  return tree.children
+    .map((node) => node.position?.start.offset ?? 0)
+    .filter((start) => !maths.some(([from, to]) => start > from && start < to))
 }
 
 /**

@@ -1,16 +1,58 @@
-import { createContext, memo, useContext, useState, type ComponentProps, type ReactNode } from 'react'
-import ReactMarkdown, { type Components, type Options } from 'react-markdown'
+import {
+  createContext,
+  memo,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+  type ExtraProps,
+  type Options,
+  type UrlTransform,
+} from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
 import rehypeHighlight from 'rehype-highlight'
-import { CheckIcon, ClipboardPasteIcon, CopyIcon } from 'lucide-react'
+import rehypeKatex from 'rehype-katex'
+import 'katex/dist/katex.min.css'
+// Copying a selection with maths in it gives the maths' LaTeX, not KaTeX's pieces of text.
+import 'katex/contrib/copy-tex'
+import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, TriangleAlertIcon, WrapTextIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { pasteBack } from '@/lib/commands'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { api, reportErrors } from '@/lib/api'
+import { copyText, pasteBack } from '@/lib/commands'
+import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import { rehypeCodeLines } from '@shared/code-lines'
+import { checkLink, linkKind, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
+import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
+import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
 
 /** This block is still streaming in, so its code may not be finished. */
 const Streaming = createContext(false)
+/** The Markdown being rendered, which react-markdown's node positions point into. */
+const Source = createContext('')
 
-/** Pulls plain text back out of highlighted code, for the copy and paste buttons. */
+/** Pulls plain text back out of rendered children: highlighted code for Copy and Paste, a link's text. */
 function textOf(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(textOf).join('')
@@ -20,8 +62,10 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
-/** `iconOnly` drops the label, for tight spots; the label becomes the tooltip. */
-/** Copies `text`; a function is only called on click, for text that's costly to make. */
+/**
+ * Copies `text`; a function is only called on click, for text that's costly to make. `iconOnly`
+ * drops the label, for tight spots; the label becomes the tooltip.
+ */
 export function CopyButton({
   text,
   label = 'Copy',
@@ -50,16 +94,90 @@ export function CopyButton({
   )
 }
 
+/** Whether a line of the code in `pre` is too long for it: wider than the block, or wrapped. */
+function useTooLong(pre: RefObject<HTMLPreElement | null>, wrap: boolean, text: string): boolean {
+  const [tooLong, setTooLong] = useState(false)
+  useLayoutEffect(() => {
+    const element = pre.current!
+    const measure = (): void => {
+      if (!wrap) return setTooLong(element.scrollWidth > element.clientWidth)
+      // Wrapped, the code is taller than one line per line.
+      const style = getComputedStyle(element)
+      const height = element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      const lines = element.querySelectorAll('.code-line').length
+      setTooLong(height > (lines + 0.5) * parseFloat(style.lineHeight))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [pre, wrap, text])
+  return tooLong
+}
+
+/** The code block whose Wrap button was pressed, and where it was, to keep it there as code reflows. */
+let anchor: { block: HTMLElement; top: number } | null = null
+
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(parent).overflowY)) return parent
+  }
+  return null
+}
+
+/**
+ * Scrolls so `block` is back at `top` on screen, now and for the next few frames: the list can
+ * still move it after this render, as MessageList's virtualiser measures the messages above it.
+ */
+function holdInPlace(block: HTMLElement, top: number): void {
+  const scroller = scrollParent(block)
+  let frames = 0
+  const correct = (): void => {
+    const moved = block.getBoundingClientRect().top - top
+    if (moved) scroller?.scrollBy(0, moved)
+    if (++frames < 10) requestAnimationFrame(correct)
+  }
+  correct()
+}
+
 function CodeBlock({ children }: ComponentProps<'pre'>) {
   const streaming = useContext(Streaming)
+  const wrap = useStore((s) => s.settings?.wrapCode ?? false)
+  const block = useRef<HTMLDivElement>(null)
+  const pre = useRef<HTMLPreElement>(null)
   const code = children as { props?: { className?: string; children?: ReactNode } } | undefined
   const language = /language-([\w-]+)/.exec(code?.props?.className ?? '')?.[1]
   const text = textOf(code?.props?.children).replace(/\n$/, '')
+  const tooLong = useTooLong(pre, wrap, text)
+
+  // Wrapping reflows every code block above this one too: keep the one you pressed Wrap on where it was.
+  useLayoutEffect(() => {
+    if (anchor?.block !== block.current) return
+    holdInPlace(anchor.block, anchor.top)
+    anchor = null
+  }, [wrap])
+
   return (
-    <div className="overflow-hidden rounded-lg border bg-code-bg">
+    <div ref={block} className="overflow-hidden rounded-lg border bg-code-bg">
       <div data-no-find className="flex items-center justify-between border-b px-3 py-1">
         <span className="text-xs text-muted-foreground">{language ?? 'code'}</span>
         <span className="flex items-center gap-0.5">
+          {tooLong && (
+            <Button
+              title={wrap ? 'Scroll long lines sideways, in every code block' : 'Wrap long lines, in every code block'}
+              aria-label="Wrap long lines"
+              aria-pressed={wrap}
+              variant="quiet"
+              size="icon-action"
+              className={cn(wrap && 'bg-muted text-foreground')}
+              onClick={() => {
+                anchor = { block: block.current!, top: block.current!.getBoundingClientRect().top }
+                void api.settings.update({ wrapCode: !wrap })
+              }}
+            >
+              <WrapTextIcon className="size-3.5" />
+            </Button>
+          )}
           <CopyButton text={text} />
           {!streaming && (
             <Button
@@ -73,45 +191,283 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
           )}
         </span>
       </div>
-      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">{children}</pre>
+      <pre
+        ref={pre}
+        className={cn('overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed', wrap && 'code-wrap')}
+      >
+        {children}
+      </pre>
     </div>
   )
 }
 
-const remarkPlugins = [remarkGfm]
-// Guessing a code block's language means trying every grammar, too slow to redo on each streamed
-// token, so a block still streaming only highlights code that names its language.
-const highlightStreaming: Options['rehypePlugins'] = [[rehypeHighlight, { detect: false, ignoreMissing: true }]]
-const highlightDone: Options['rehypePlugins'] = [[rehypeHighlight, { detect: true, ignoreMissing: true }]]
-const components: Components = {
-  pre: CodeBlock,
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ),
+/** Whether a sideways-scrolling element has more to see to its left and to its right. */
+function useScrollEdges(scroller: RefObject<HTMLDivElement | null>): { left: boolean; right: boolean } {
+  const [edges, setEdges] = useState({ left: false, right: false })
+  useLayoutEffect(() => {
+    const element = scroller.current!
+    const measure = (): void => {
+      const left = element.scrollLeft > 1
+      const right = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+      setEdges((was) => (was.left === left && was.right === right ? was : { left, right }))
+    }
+    measure()
+    element.addEventListener('scroll', measure, { passive: true })
+    // The scroller resizes with the window; what's in it grows as a table streams in.
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    observer.observe(element.firstElementChild!)
+    return () => {
+      element.removeEventListener('scroll', measure)
+      observer.disconnect()
+    }
+  }, [scroller])
+  return edges
 }
 
+const NO_TABLE: TableCopies = { markdown: '', spreadsheet: '', csv: '' }
+
+/**
+ * A table that scrolls sideways when its columns can't fit, fading at the side with more. Under
+ * it, while the pointer is over it, Copy and Paste: as the Markdown the model wrote, or from the
+ * menus for a spreadsheet (tab-separated) or as CSV. Not while it's still streaming in.
+ */
+function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
+  const source = useContext(Source)
+  const streaming = useContext(Streaming)
+  const scroller = useRef<HTMLDivElement>(null)
+  const edges = useScrollEdges(scroller)
+  const offset = node?.position?.start.offset
+  // Worked out on click: most tables are never copied.
+  const copies = (): TableCopies => (offset == null ? NO_TABLE : (tableAt(source, offset) ?? NO_TABLE))
+  return (
+    <div className="group/table relative">
+      <div className="relative overflow-hidden rounded-lg border">
+        <div ref={scroller} className="overflow-x-auto">
+          <table>{children}</table>
+        </div>
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-y-0 left-0 w-6 bg-linear-to-r from-background to-transparent transition-opacity',
+            !edges.left && 'opacity-0',
+          )}
+        />
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-background to-transparent transition-opacity',
+            !edges.right && 'opacity-0',
+          )}
+        />
+      </div>
+      {!streaming && offset != null && (
+        <div
+          data-no-find
+          className="absolute top-full right-2 z-10 flex items-center rounded-b-md border border-t-0 bg-background px-0.5 opacity-0 transition-opacity group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-[state=open]:opacity-100"
+        >
+          <CopyButton text={() => copies().markdown} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button title="More ways to copy" aria-label="More ways to copy" variant="quiet" size="icon-action">
+                <ChevronDownIcon className="size-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => copyText(copies().spreadsheet, 'Table copied for a spreadsheet.')}>
+                Copy for a spreadsheet
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => copyText(copies().csv, 'Table copied as CSV.')}>
+                Copy as CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            title="Paste this table into the app you came from"
+            variant="quiet"
+            size="action"
+            onClick={() => pasteBack(copies().markdown)}
+          >
+            <ClipboardPasteIcon className="size-3.5" /> Paste
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button title="More ways to paste" aria-label="More ways to paste" variant="quiet" size="icon-action">
+                <ChevronDownIcon className="size-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => pasteBack(copies().spreadsheet)}>
+                Paste for a spreadsheet
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => pasteBack(copies().csv)}>Paste as CSV</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** What a link does, under its address in the tooltip, when that isn't opening a web page. */
+const DOES: Partial<Record<LinkCheck['kind'], string>> = {
+  mail: 'Opens in your mail app',
+  file: 'Shows the file in Finder',
+  app: 'Opens in another app',
+  blocked: 'This link can’t be opened',
+}
+
+/**
+ * A link in a reply. Hovering shows where it really goes. One that could mislead (shared/links.ts)
+ * is marked ⚠, and it asks before opening, as does a link to another app.
+ */
+function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
+  const text = textOf(children)
+  const check = useMemo(() => checkLink(href, text), [href, text])
+  // Set while asking: the app that would open it ('' for a web page, or when macOS doesn't say).
+  const [asking, setAsking] = useState<string | null>(null)
+  // A footnote's link, and its way back, move within the reply.
+  if (href.startsWith('#')) return <a href={href}>{children}</a>
+  const open = (): void => reportErrors(api.window.openLink(href))
+  const click = (event: MouseEvent): void => {
+    event.preventDefault()
+    if (check.kind === 'blocked') return
+    if (check.kind === 'app') void api.window.linkApp(href).then(setAsking, () => setAsking(''))
+    else if (check.warning) setAsking('')
+    else open()
+  }
+  return (
+    <>
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          {/* The href lets the link be focused and read out; clicks go through `click`. */}
+          <a href={href} onClick={click} onAuxClick={(event) => event.preventDefault()}>
+            {children}
+            {check.warning && (
+              <TriangleAlertIcon aria-label="Check where this goes" className="ml-0.5 inline size-3 text-amber-500" />
+            )}
+          </a>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-80">
+          <div className="font-semibold">{check.destination || check.address}</div>
+          <div className="break-all opacity-80">{check.address}</div>
+          {DOES[check.kind] && <div className="opacity-80">{DOES[check.kind]}</div>}
+          {check.warning && <div className="mt-1 font-medium text-amber-300 dark:text-amber-700">{check.warning}</div>}
+        </TooltipContent>
+      </Tooltip>
+      <Dialog open={asking !== null} onOpenChange={(isOpen) => !isOpen && setAsking(null)}>
+        <DialogContent className="gap-3 bg-popover p-4 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {check.kind === 'app' ? `Open in ${asking || 'another app'}?` : `Open ${check.destination}?`}
+            </DialogTitle>
+            <DialogDescription>{check.warning ?? 'A link in this reply wants to open another app.'}</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs break-all">{check.address}</div>
+          {/* For a link that could mislead, Cancel is the button to press, and has focus. */}
+          <DialogFooter>
+            <Button
+              variant={check.warning ? 'default' : 'outline'}
+              size="sm"
+              autoFocus={!!check.warning}
+              onClick={() => setAsking(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={check.warning ? 'outline' : 'default'}
+              size="sm"
+              className={cn(check.warning && 'order-first')}
+              onClick={() => {
+                setAsking(null)
+                open()
+              }}
+            >
+              Open
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+/** Display maths, with a Copy LaTeX button while the pointer is over it. */
+function MathBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
+  const tex = String(node?.properties.dataTex ?? '')
+  return (
+    <span className="math-block group/math relative block">
+      {children}
+      {/* A span, as display maths within a line is inside a <p>. */}
+      {tex && (
+        <span
+          data-no-find
+          className="absolute top-0 right-0 rounded-md bg-background opacity-0 transition-opacity group-focus-within/math:opacity-100 group-hover/math:opacity-100"
+        >
+          <CopyButton text={tex} label="Copy LaTeX" iconOnly />
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Links keep any scheme, so another app's can ask before opening; script and data links go. */
+const urlTransform: UrlTransform = (url, key) =>
+  key === 'href' ? (url.startsWith('#') || linkKind(url) !== 'blocked' ? url : '') : defaultUrlTransform(url)
+
+const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSettleMath]
+// Maths that doesn't parse shows as its source: quietly while its block streams in (it may only
+// be half-written), in the error colour once it's done. KaTeX runs before the code plugins, so they
+// never see maths, and after rehypeTableColumns, which should count a cell's LaTeX rather than the
+// several copies of it KaTeX writes.
+// Guessing a code block's language means trying every grammar, too slow to redo on each streamed
+// token, so a block still streaming only highlights code that names its language.
+const rehypeStreaming: Options['rehypePlugins'] = [
+  rehypeTableColumns,
+  [rehypeKatex, { errorColor: 'var(--muted-foreground)' }],
+  rehypeMathBlocks,
+  [rehypeHighlight, { detect: false, ignoreMissing: true }],
+  rehypeCodeLines,
+]
+const rehypeDone: Options['rehypePlugins'] = [
+  rehypeTableColumns,
+  [rehypeKatex, { errorColor: 'var(--destructive)' }],
+  rehypeMathBlocks,
+  [rehypeHighlight, { detect: true, ignoreMissing: true }],
+  rehypeCodeLines,
+]
+const components = {
+  pre: CodeBlock,
+  table: TableBlock,
+  a: Link,
+  // rehypeMathBlocks' own element; react-markdown's types only list HTML's.
+  'math-block': MathBlock,
+} as Components
+
 /** One top-level block, or a whole reply that can't be split. Renders again only when its text changes. */
-const Block = memo(function Block({ text, streaming }: { text: string; streaming: boolean }) {
+const Block = memo(function Block({ text: written, streaming }: { text: string; streaming: boolean }) {
+  // \(…\) and \[…\] as remark-math reads maths (shared/maths.ts).
+  const text = useMemo(() => normalizeMath(written), [written])
   return (
     <Streaming value={streaming}>
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={streaming ? highlightStreaming : highlightDone}
-        components={components}
-      >
-        {text}
-      </ReactMarkdown>
+      <Source value={text}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={streaming ? rehypeStreaming : rehypeDone}
+          components={components}
+          urlTransform={urlTransform}
+        >
+          {text}
+        </ReactMarkdown>
+      </Source>
     </Streaming>
   )
 })
 
 /**
- * Reply text: GitHub-flavoured Markdown with highlighted code. Links open in your browser.
- * It's rendered block by block (shared/markdown-blocks.ts), so as a reply streams in, finished
- * blocks stay as they are and only the last one is parsed again. A finished code block gets its
- * language guessed and its Paste button straight away; the last one waits until `streaming` ends.
+ * Reply text: GitHub-flavoured Markdown with maths and highlighted code. Links say where they go
+ * and open through main (`Link`). It's rendered block by block (shared/markdown-blocks.ts), so
+ * as a reply streams in, finished blocks stay as they are and only the last one is parsed again.
+ * A finished code block gets its language guessed and its Paste button straight away; the last
+ * one waits until `streaming` ends.
  */
 export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
   const [blocks] = useState(() => new MarkdownBlocks())

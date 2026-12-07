@@ -45,4 +45,10 @@ describe('markdownToPlainText', () => {
   it('leaves text with no Markdown in it alone', () => {
     expect(markdownToPlainText('Bonjour tout le monde')).toBe('Bonjour tout le monde')
   })
+
+  it('keeps maths as its LaTeX, and prices as they are', () => {
+    expect(markdownToPlainText('So $x^2$, or \\(y\\), for $5 and $10.\n\n$$\na + b\n$$')).toBe(
+      'So $x^2$, or $y$, for $5 and $10.\n\n$$\na + b\n$$',
+    )
+  })
 })
