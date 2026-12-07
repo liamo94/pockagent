@@ -158,6 +158,13 @@ export interface PockagentApi {
     setQuickHeight(height: number): void
     /** Grows the compact answer view back into the usual window, to carry on as a chat. */
     leaveQuick(): void
+    /**
+     * Dragging the window by the chat's title, which can't be a drag area: that would swallow the
+     * double-click that renames it. `startDrag` once the pointer has moved, then `drag` as it moves:
+     * main follows the cursor from where it was then, so the window keeps its place under it.
+     */
+    startDrag(): void
+    drag(): void
   }
   /** The chats the compact answer view starts. Each resolves to the new chat once its reply has started. */
   quick: {
@@ -261,7 +268,7 @@ export const API_METHODS = {
   },
   folders: { choose: true, open: true, read: true },
   clipboard: { take: true, link: true, text: true, write: true, dismiss: true },
-  window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
+  window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true, startDrag: true, drag: true },
   quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },

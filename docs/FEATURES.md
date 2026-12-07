@@ -354,18 +354,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
-- **Where the window opens** (Ongoing). It opens at the cursor, kept on screen but right up
-  against the edge when the cursor is near one. Keep a margin from the edges, and let you choose:
-  at the cursor, where you left it, or centred. Further: remember a place per screen, or open
-  beside the text you're working in.
-- **Drag the window by its title** (Ongoing). Dragging from the chat's title doesn't move the
-  window: the title is a button (double-click renames it), and buttons are left out of the drag
-  area.
-- **Less on screen** (Ongoing). The chat's details (cost or tokens in the header, the context
-  meter, tokens or cost under each reply) are always showing. Keep them in the background:
-  quieter, on hover, or only when they matter, like the meter near the limit.
-- **A nod to Mangle** (Ongoing). "If you like this app, you'll like Mangle", somewhere calm like
-  Settings' About or the end of onboarding.
+- **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
+  where you left it, or centred. Further: remember a place per screen, or open beside the text
+  you're working in.
 - **Empty states** (Ongoing), and suggestions of what to ask based on the clipboard or the app you
   came from (Phase 10).
 - **Release work** (Before a public release): signing, auto-update, crash reports.

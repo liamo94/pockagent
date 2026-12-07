@@ -32,6 +32,9 @@ import { SavedPrompts } from './SavedPrompts'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 
+/** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
+const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
+
 /** This month's spend, from the usage log, with the way to the dashboard. */
 function MonthUsage() {
   const [entries, setEntries] = useState<UsageEntry[] | null>(null)
@@ -295,6 +298,19 @@ export function SettingsView() {
             <Switch checked={recording} onCheckedChange={(recordRequests) => update({ recordRequests })} />
           </Row>
         </Section>
+
+        <p className="pb-2 text-center text-xs text-muted-foreground">
+          If you like pockagent, you’ll like{' '}
+          <a
+            href={MANGLE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-foreground underline-offset-2 hover:underline"
+          >
+            Mangle
+          </a>
+          .
+        </p>
       </div>
     </div>
   )

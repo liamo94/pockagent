@@ -1,3 +1,4 @@
+import { useRef, type HTMLAttributes } from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -49,9 +50,40 @@ function IconButton({
   )
 }
 
-/** The chat's name (double-click to rename), plus new chat, pin and expand. The model is picked in the composer. */
+/**
+ * Moves the window when you drag the title. It can't be part of the header's drag area, which
+ * would swallow the double-click that renames the chat, so it moves the window itself, once the
+ * pointer has gone a few points: a click or a double-click still reaches the title.
+ */
+function useTitleDrag(): HTMLAttributes<HTMLElement> {
+  const from = useRef<{ x: number; y: number; moving: boolean } | null>(null)
+  const stop = (): void => void (from.current = null)
+  return {
+    onPointerDown: (e) => {
+      if (e.button !== 0) return
+      from.current = { x: e.clientX, y: e.clientY, moving: false }
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove: (e) => {
+      const start = from.current
+      if (!start) return
+      if (!start.moving) {
+        // Until the window moves, the pointer's place in it is how far it's gone.
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4) return
+        start.moving = true
+        api.window.startDrag()
+      }
+      api.window.drag()
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+  }
+}
+
+/** The chat's name (double-click to rename, drag to move the window), plus new chat, pin and expand. The model is picked in the composer. */
 function Title() {
   const chat = useCurrentChat()
+  const drag = useTitleDrag()
   const rename = useInlineEdit(chat?.title ?? '', (title) => {
     if (chat) void api.chats.rename(chat.id, title)
   })
@@ -61,20 +93,33 @@ function Title() {
     return <InlineEdit edit={rename} autoFocus className="min-w-0 flex-1 px-1.5 py-0.5 font-medium" />
   }
   return (
-    <span role="button" title="Double-click to rename" className="truncate font-medium" onDoubleClick={rename.start}>
+    <span
+      role="button"
+      title="Double-click to rename"
+      className="truncate font-medium"
+      onDoubleClick={rename.start}
+      {...drag}
+    >
       {chat.title}
     </span>
   )
 }
 
-/** What the open chat has cost so far, or its tokens on a plan. The tooltip breaks it down. */
+/**
+ * What the open chat has cost so far, or its tokens on a plan, while you hover the title, the
+ * buttons or where it is (the rest of the header is for dragging, which gets no hover). The
+ * tooltip breaks it down.
+ */
 function ChatCost() {
   const messages = useCurrentMessages()
   const total = totalUsage(messages.map((m) => m.usage))
   const label = totalLabel(total)
   if (!label) return null
   return (
-    <span title={describeTotal(total)} className="ml-2 shrink-0 text-[11px] text-muted-foreground tabular-nums">
+    <span
+      title={describeTotal(total)}
+      className="ml-2 shrink-0 text-[11px] text-muted-foreground tabular-nums opacity-0 transition-opacity [app-region:no-drag] group-hover/header:opacity-100"
+    >
       {label}
     </span>
   )
@@ -122,7 +167,7 @@ export function Header() {
   const expandHint = useShortcutHint('toggle-expanded')
 
   return (
-    <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
+    <header className="group/header drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
       <div className="flex min-w-0 flex-1 items-center">
         {view === 'settings' ? (
           <span className="font-medium">Settings</span>

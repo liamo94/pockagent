@@ -326,13 +326,6 @@ native Mac app. Pick tasks from here between phases, or alongside a phase that c
 screen.
 
 - **Fix first:**
-  - **Drag the window by its title.** The title is `role="button"` so a double-click renames it,
-    and `.drag-region [role='button']` is no-drag (`styles.css`), so dragging from it does
-    nothing. A drag area swallows mouse events, which is why. Either drag it ourselves (mousedown
-    on the title, move the window from main past a few pixels, and still rename on a double-click
-    that didn't move), or make the title draggable and rename from ⌘K and the sidebar.
-  - **A margin round the window.** `clamp` in `main/window.ts` keeps it on screen but flush with
-    the edge when the cursor is near one. Keep about 12 px clear.
   - **No default shortcut for Delete chat.** ⌘⌫ deletes the chat from an empty composer, and it's
     easy to hit by accident there: you clear a line, press it once more out of habit, and the chat
     goes. Undo helps, but only for a few seconds. Remove the default, so Delete stays in ⌘K and the
@@ -367,12 +360,6 @@ screen.
   name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
 - **Better UX:**
-  - **Less on screen.** The chat's details are always showing: cost or tokens in the header, the
-    context meter, tokens or cost under each reply. Keep them in the background: quieter, on
-    hover, or only when they matter (the meter near the limit). Go through each screen with Liam
-    first.
-  - "If you like this app, you'll like Mangle", somewhere calm like Settings' About or the end of
-    onboarding. Needs Mangle's link.
   - Keep each chat's scroll position when you switch away and back.
   - Empty states that help: a new chat suggests what to try, no search results offers to clear the
     search, no providers goes straight to adding one.
