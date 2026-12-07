@@ -12,6 +12,7 @@ import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
+import { today } from '@shared/placeholders'
 import { resolveSettings } from '@shared/settings'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
@@ -207,7 +208,15 @@ async function start(): Promise<void> {
   const ctx: AppContext = {
     store,
     chats,
-    quick: new QuickChats({ store, chats, providers, settings, emit }),
+    quick: new QuickChats({
+      store,
+      chats,
+      providers,
+      settings,
+      emit,
+      clipboardText: () => clipboard.text(),
+      date: () => today(new Date(), app.getLocale()),
+    }),
     providers,
     transcriber: new Transcriber({
       model: () => providers.transcriptionModel(),

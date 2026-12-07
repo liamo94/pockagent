@@ -107,8 +107,7 @@ turndown.addRule('link', {
 })
 
 /** A link's address as Markdown can hold it, in a table too. */
-const linkTarget = (href: string): string =>
-  href.replace(/([<>()])/g, '\\$1').replace(/[\s|]/g, encodeURIComponent)
+const linkTarget = (href: string): string => href.replace(/([<>()])/g, '\\$1').replace(/[\s|]/g, encodeURIComponent)
 
 // Images: the model gets no picture from a link to one, so only its description goes, and an
 // image without one goes altogether. An image URL can be a hundred tokens.

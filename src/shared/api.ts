@@ -143,6 +143,8 @@ export interface PockagentApi {
     take(): Promise<AttachmentInput | null>
     /** The link on the clipboard, when that's all it holds, or null. */
     link(): Promise<string | null>
+    /** The clipboard's text, for a saved prompt's `{{clipboard}}`, or null when it's private. */
+    text(): Promise<string | null>
     /** Puts text on the clipboard, without offering it back as an attachment next time. */
     write(text: string): Promise<void>
     dismiss(): void
@@ -156,11 +158,18 @@ export interface PockagentApi {
     setQuickHeight(height: number): void
     /** Grows the compact answer view back into the usual window, to carry on as a chat. */
     leaveQuick(): void
+    /**
+     * Dragging the window by the chat's title, which can't be a drag area: that would swallow the
+     * double-click that renames it. `startDrag` once the pointer has moved, then `drag` as it moves:
+     * main follows the cursor from where it was then, so the window keeps its place under it.
+     */
+    startDrag(): void
+    drag(): void
   }
   /** The chats the compact answer view starts. Each resolves to the new chat once its reply has started. */
   quick: {
-    /** A quick answer (⌃⌥Q): a new chat with your question, and a short reply. */
-    ask(question: string, start: NewChat): Promise<string>
+    /** A quick answer (⌃⌥Q): a new chat with your question, and a short reply. `files`: ⌃⌥S's screenshot. */
+    ask(question: string, start: NewChat, files?: AttachmentInput[]): Promise<string>
     /** Acting on selected text (⌃⌥A): main writes the message from what you picked. */
     act(text: string, choice: SelectionChoice, start: NewChat): Promise<string>
   }
@@ -258,8 +267,8 @@ export const API_METHODS = {
     screenshot: true,
   },
   folders: { choose: true, open: true, read: true },
-  clipboard: { take: true, link: true, write: true, dismiss: true },
-  window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },
+  clipboard: { take: true, link: true, text: true, write: true, dismiss: true },
+  window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true, startDrag: true, drag: true },
   quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },

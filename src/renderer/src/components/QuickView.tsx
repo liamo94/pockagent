@@ -25,16 +25,18 @@ const NOTICE_TIME = 6000
 const openAsChat = (): void => api.window.leaveQuick()
 
 /**
- * The compact answer view: the window shrunk to a Spotlight-sized box for a quick answer (⌃⌥Q)
- * or acting on selected text (⌃⌥A). It asks, or lists what to do with the selection, then shows
- * the answer as it streams. A finished quick answer fades after a few seconds; ↩ opens it as a
+ * The compact answer view: the window shrunk to a Spotlight-sized box for a quick answer (⌃⌥Q),
+ * a question about a screenshot (⌃⌥S) or acting on selected text (⌃⌥A). It asks, or lists what to
+ * do with the selection, then shows the answer as it streams. A finished quick answer fades after a few seconds; ↩ opens it as a
  * full chat instead. Each is an ordinary chat in your history.
  */
 export function QuickView() {
   const quickChat = useStore((s) => s.quickChat)
   const selection = useStore((s) => s.selection)
+  const quickShot = useStore((s) => s.quickShot)
   if (quickChat) return <QuickAnswer key={quickChat.asked} />
   if (selection && !selection.chatId) return <SelectionPicker text={selection.text} />
+  if (quickShot) return <QuickAsk key={quickShot.shot.key} shot={quickShot.shot.url} />
   return <QuickAsk />
 }
 
@@ -152,24 +154,39 @@ function QuickNotice({ notice }: { notice: ToastT }) {
   )
 }
 
-/** A one-line box for the question. ↩ asks it in a new chat. */
-function QuickAsk() {
-  const [question, setQuestion] = useState('')
+/**
+ * A one-line box for the question. ↩ asks it in a new chat. With ⌃⌥S's screenshot (`shot`, its
+ * thumbnail), the question is about the shot, and ⌘O takes both to the usual window instead. What
+ * you type is in the store, so it's still there if the ask fails.
+ */
+function QuickAsk({ shot }: { shot?: string }) {
+  const question = useStore((s) => s.quickQuestion)
+  const setQuestion = useStore((s) => s.setQuickQuestion)
   const askQuick = useStore((s) => s.askQuick)
+  const openQuickShot = useStore((s) => s.openQuickShot)
   const model = useStore((s) => s.draftModel ?? s.defaultModel)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   return (
     <QuickShell
       top={
         <div className="flex h-14 shrink-0 items-center gap-3 px-4">
-          <Mascot className="w-6 shrink-0" />
+          {shot ? (
+            <img src={shot} alt="Your screenshot" className="size-9 shrink-0 rounded border object-cover" />
+          ) : (
+            <Mascot className="w-6 shrink-0" />
+          )}
           <input
             autoFocus
             aria-label="Quick question"
-            placeholder="Ask a quick question…"
+            placeholder={shot ? 'Ask about your screenshot…' : 'Ask a quick question…'}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {
+              if (shot && e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
+                e.preventDefault()
+                reportErrors(openQuickShot(question))
+                return
+              }
               if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
               e.preventDefault()
               reportErrors(askQuick(question))
@@ -178,6 +195,22 @@ function QuickAsk() {
           />
           {model && <span className="shrink-0 text-xs text-muted-foreground">{modelName(models, model)}</span>}
         </div>
+      }
+      bottom={
+        shot && (
+          <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-[11px] text-muted-foreground">
+            <span>
+              <kbd className="font-sans">↩</kbd> Ask
+            </span>
+            <button
+              type="button"
+              className="hover:text-foreground"
+              onClick={() => reportErrors(openQuickShot(question))}
+            >
+              <kbd className="font-sans">⌘O</kbd> Open in the window
+            </button>
+          </div>
+        )
       }
     />
   )

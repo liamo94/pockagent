@@ -159,10 +159,10 @@ something, and paste the answer back where you were.
   it. Only a reply written after the latest summary (not just below it, where Compact can leave
   an older one) and from the chat's model counts, and never Claude
   Code's: its count includes its own prompt. Its chats are estimated throughout.
-- **The composer counts the next request as you type,** left of Send: the chat's size plus an
-  estimate of your message and attachments, against what the model can read ("13K / 136K"),
-  amber from 80% and red past it. Without a known limit it shows only your message ("~200").
-  Drafts are never sent to be counted.
+- **The composer counts the next request as you type,** left of Send, from 80% of what the model
+  can read: the chat's size plus an estimate of your message and attachments, against that limit
+  ("113K / 136K"), amber, and red past it. Below 80% it's hidden, as noise you don't need; ⌘K →
+  Chat info has the numbers any time. Drafts are never sent to be counted.
 - **Counting exactly is a choice in Chat info, not automatic.** It's free, but it's a network
   call, and the provider's count already arrives with every reply. Not in the inspector, as
   planned: a sent request already has the provider's count there, as tokens in. It counts by
@@ -183,7 +183,9 @@ something, and paste the answer back where you were.
   - The chat's total in the header still adds up only the replies and summaries in the chat, so
     it can be less than the dashboard: titles and replies you regenerated away aren't in it.
 - **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
-  shows the chat's total next to its title. A reply on your plan shows its tokens instead
+  shows the chat's total next to its title. Both only while you hover (the reply, or the title
+  and the header's buttons), so they stay out of the way; notes that say something is different
+  about a reply (stopped, cut off, another model) always show. A reply on your plan shows its tokens instead
   ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
   written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
   the hover adds what it would have cost at API prices, which Claude Code reports; that never
@@ -217,9 +219,19 @@ something, and paste the answer back where you were.
     stays quietly in the menu bar.
 - **Window behaviour (like Mangle):**
   - It opens next to the cursor when you use the hotkey, and under the menu bar icon when you click it.
+    It keeps 24 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
+    cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
+    there.
+  - **Drag it by the header,** the chat's title included. The title can't be part of the drag
+    area, since that would swallow the double-click that renames the chat, so it moves the window
+    itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from
+    where it was then. Before, dragging from the title did nothing.
   - Esc, or clicking into another app, hides it and hands focus back to the app you were in.
     Hiding hands focus back only when the window had it (`ChatWindow.hide`), so a pinned window
     that hides while you work in another app, like an answer fading, leaves you where you are.
+    ⌘Tab to another app hides it too, as a click does (checked by hand). Another app brought
+    forward by a script doesn't blur the panel, so the window stays up then; nothing does that in
+    everyday use, so there's no watcher for it.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
   - A pin button stops it hiding when you click elsewhere.
@@ -272,8 +284,8 @@ something, and paste the answer back where you were.
       copy the line you're on, and mark the copy `isFromEmptySelection` in the data Chromium
       keeps beside it. That counts as nothing selected. Other editors that do the same without a
       mark (JetBrains) still give you the line.
-    It waits for the shortcut's keys to come up first, or ⌘C would arrive as ⌃⌥⌘C. A clipboard
-    manager will see that copy.
+      It waits for the shortcut's keys to come up first, or ⌘C would arrive as ⌃⌥⌘C. A clipboard
+      manager will see that copy.
   - **Not over a password.** When the clipboard holds something a password manager marked
     concealed, it doesn't press ⌘C, and a toast says why: putting the password back would count as
     a new copy, so the password manager would never clear it.
@@ -285,7 +297,8 @@ something, and paste the answer back where you were.
     `core/ai/prompts/` (`rewrite.md`, `translate.md` and so on, built by `prompts/selection.ts`).
     The UI sends only the text and what you picked. A saved prompt's text takes the instruction's
     place, with its model, system prompt and files; if its model isn't available, a toast says the
-    chat keeps its own.
+    chat keeps its own. A saved prompt with `{{selection}}` gets the text there instead of after
+    it, still in the tags (`savedPromptMessage`), so "Translate {{selection}} into French" works.
   - **The result shows in the answer view, and you choose.** Nothing changes in the other app until
     you say so. For actions that replace the text (all but Explain, and any saved prompt), ↩ pastes
     the reply back over the selection, with paste back. ⌘O opens it as a chat instead, where ↩ in
@@ -301,8 +314,20 @@ something, and paste the answer back where you were.
   - The new chat starts with the model and system prompt you'd set for a new chat, if any; a
     saved prompt's own replace them.
 - **Ask about a screenshot (⌃⌥S):** the window gets out of the way, you pick part of the screen,
-  and the shot lands in a new chat's composer, after anything already typed there. Nothing is sent
-  until you type a question and press ↩.
+  and the window comes back as the compact answer view, like ⌃⌥Q, with the shot's thumbnail
+  beside a one-line box ("Ask about your screenshot…"). ↩ asks in a new chat, with the shot, and
+  the reply is kept short as a quick answer's is. Nothing is sent until you type a question.
+  - **⌘O takes it to the usual window** instead: a new chat's composer gets the shot and what
+    you'd typed, after anything already there, for when you want to write more. Before this, that
+    was the only way, and the full window was too much for a quick "what's this error?".
+  - The shot waits in the view (`quickShot` in the store) until you ask or press ⌘O. Leaving the
+    view without asking (Esc, clicking away) lets it go, as it does a question you'd typed, and
+    ⌃⌥Q or ⌃⌥A afterwards starts fresh without it. If the ask fails, the shot and the question
+    stay, so you can try again.
+  - **The shot shows at once,** from the original, and is shrunk behind it; ↩ and ⌘O wait for
+    that. Shrinking (`OffscreenCanvas.convertToBlob`) waits for the window to be idle, and right
+    after a quick answer that took seconds in a test, while the view showed the plain box: ↩ then
+    asked without the shot.
   - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
     leave out the shadow. Esc cancels, and the window comes back if it was open, where it was.
@@ -311,10 +336,11 @@ something, and paste the answer back where you were.
   - **Screen Recording access** is needed, or macOS hands back only the wallpaper. The first
     press asks for it and says where to allow it, and to reopen pockagent if it still doesn't
     work: macOS often won't say it's allowed until then.
-  - The new chat keeps the model and system prompt you'd set for it.
+  - The new chat keeps the model and system prompt you'd set for it, either way.
   - The shot is shrunk like any pasted image, so it costs the same tokens as pasting it.
 - **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
-- **Settings** is a page inside the chat window, not a separate window.
+- **Settings** is a page inside the chat window, not a separate window. At its foot, a line
+  points to Mangle on the App Store: "If you like pockagent, you'll like Mangle".
 - **No Dock icon.** Launch at login is off by default.
 
 ## Chatting
@@ -442,7 +468,7 @@ something, and paste the answer back where you were.
   Claude.ai's GitHub import picks files (`core/ai/context/folder.ts`, `shared/folders.ts`). See
   [concepts/context.md](concepts/context.md#folders).
   - **Three ways in:** ⌘K → Attach folder… (macOS's folder dialog), dropping a folder on the
-    composer, or typing `@path` in a message. The attach button stays for files.
+    composer, or typing `@path` in a message. The attach button's menu has Folder… too.
   - **`@path`** starts at your home folder (`@~/dev/app`, `@Documents/notes`) or is a full path
     (`@/tmp/x`); `@"~/My Folder"` for one with spaces. A bare `@name` needs a `/`, so `@liam`
     stays a name. A space after it attaches what's there, and so does sending; a path to a file
@@ -521,16 +547,22 @@ something, and paste the answer back where you were.
     image, even after you've dismissed the chip. It's always listed, since ⌘K would have to read
     the clipboard every time it opens to know; with nothing there, or a password manager's private
     copy, a toast says so.
-  - **Attach file…** opens macOS's open dialog for one file or several, like the attach button,
-    and attaches each through the same code as the button (audio gets "Transcribing…").
+  - **Attach file…** opens macOS's open dialog for one file or several, and attaches each through
+    the same code as a paste or a drop (audio gets "Transcribing…").
   - **Attach screenshot** hides the window while you pick, the same picker as ⌃⌥S, and brings it
     back where it was with the shot in the chat's draft. ⌃⌥S still starts a new chat with it.
   - **Attach page…** is a ⌘K page with a field for the link, filled in and selected when the
     clipboard holds one, so ↩ attaches it and typing replaces it. A link typed without a scheme
     (`example.com/post`) gets `https://` (`typedUrl` in `shared/pages.ts`). ↩ closes ⌘K and the
     composer shows the page's "Fetching…" chip, as the paste offer does.
-- **Picking several files at once attaches them all.** The file input was cleared while its files
-  were still being read, so only the first used to arrive.
+- **The attach button is a menu of the same five:** File…, Clipboard, Screenshot, Page… and
+  Folder…, each running its ⌘K command and showing its shortcut if you gave it one. Clicking it
+  no longer opens the file dialog straight away, so the other ways show where you look with the
+  mouse, as ChatGPT's and Claude's + buttons do. File… is first: one more click, or ↩ ↩ from Tab. The
+  keyboard goes back to the composer afterwards, apart from Page…, which opens ⌘K for the link.
+- **Picking several files at once attaches them all.** The attach button's file input was cleared
+  while its files were still being read, so only the first used to arrive. The button now uses
+  Attach file…'s open dialog instead.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record
   requests). On by default in dev builds and off in the installed app until you choose; main decides
   which and sends the UI the answer (`resolveSettings`). The last 50 model calls stay in memory:
@@ -589,6 +621,25 @@ something, and paste the answer back where you were.
     ones are kept 30 days, like chats.
   - Their files are served like a message's (`pockagent-attachment://`), and checked the same way.
   - Each field saves when you leave it, as the rest of Settings does.
+  - **Placeholders** (`shared/placeholders.ts`): `{{selection}}`, `{{clipboard}}` and `{{date}}`
+    are filled in when it runs, in one pass, so text filled in is never read for placeholders.
+    Spaces inside the braces are fine; anything else in braces (`{{language}}`) stays as typed.
+    - `{{selection}}` is where ⌃⌥A puts the selected text, inside `<text>` tags as before, since
+      the tags are what keep text that reads like instructions from being followed. In the
+      window, what's already in the composer goes there instead, as you typed it, and the caret
+      after it; with nothing there, the caret goes in the gap, to type or paste the text where
+      the prompt wants it. Without `{{selection}}`, the prompt goes ahead of what's there.
+    - ↑ in the composer leaves out what ⌃⌥A sent (`isSelectionMessage`). With the text anywhere
+      in the message now, that's any message with a `<text>` block on lines of its own, so a
+      pasted SVG with one is left out of ↑ too. It's rare and only costs a history entry; telling
+      them apart exactly would mean marking ⌃⌥A's messages in the database.
+    - `{{clipboard}}` is the clipboard's text, read only for a prompt that has it. A password
+      manager's private copy isn't put in a message: it's left empty with a toast saying so.
+    - `{{date}}` is today written out in your Mac's format ("Monday, 7 December 2026"), so a model
+      that doesn't know the date can work from it.
+    - In the window, `{{clipboard}}` and `{{date}}` are filled in as the text lands in the
+      composer, so you see what will be sent and can change it.
+    - The caret only moves if you're still on the chat you ran it in.
 - **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a
@@ -796,8 +847,12 @@ all.
 - **⌥↑ and ⌥↓ select a message,** with a ring round it and its buttons showing. The selected
   message has the keyboard, so plain letters act on it: C copies it, E edits it, R regenerates it
   and P pastes it back, each only where its button would work (E on your last message, R on the
-  last reply, until branches exist, and P on a finished reply). Esc, or ⌥↓ past the last message, goes back to the composer; so does saving
-  or cancelling an edit. Clicking elsewhere lets go of the selection.
+  last reply, until branches exist, and P on a finished reply). O opens its attachment as clicking
+  it would (Quick Look, the page, a folder's tree); with several, it lists them under the chips to
+  pick one with ↑↓ and ↩, and the message keeps the keyboard when the list closes. Letters typed
+  in the list are for the list, not the message (they used to reach it, so C copied it). Esc, or
+  ⌥↓ past the last message, goes back to the composer; so does saving or cancelling an edit.
+  Clicking elsewhere lets go of the selection.
   - ⌥↑ from the composer starts at the last message. With a draft in the composer, ⌥↑ moves the
     cursor instead (see above).
   - The letters follow the key's position, like shortcuts. They're not commands, since a shortcut

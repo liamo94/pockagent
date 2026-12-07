@@ -61,7 +61,7 @@ export const addLink = (url: string, to: string | null): Promise<AttachmentInput
     () => linkToAttachment(url),
   )
 
-/** Adds files from the attach button, a paste or a drop. Each that can't be attached says why in a toast. */
+/** Adds files from Attach file…, a paste or a drop. Each that can't be attached says why in a toast. */
 export async function addFiles(files: Iterable<File>, to: string | null): Promise<void> {
   for (const file of files) {
     // Transcribing takes a while, so audio doesn't hold up the files after it.
@@ -92,7 +92,7 @@ export async function attachClipboard(to: string | null): Promise<void> {
 const addShrunk = async (attachment: AttachmentInput, to: string | null): Promise<void> =>
   addToDraft(to, draftAttachment(await shrinkImage(attachment).catch(() => attachment)))
 
-/** ⌘K → Attach file…: asks for files with macOS's open dialog, and attaches them to the chat on screen. */
+/** Attach file… (⌘K, the attach button): asks for files with macOS's open dialog, and attaches them to the chat on screen. */
 export async function chooseFiles(): Promise<void> {
   const to = useStore.getState().currentChatId
   for (const path of await api.attachments.choose()) {

@@ -8,6 +8,7 @@ import {
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
+  ImageIcon,
   LoaderCircleIcon,
   PencilIcon,
   RotateCcwIcon,
@@ -45,11 +46,10 @@ import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 
 /**
- * A message's attachments. A folder shows as one chip with the files ticked in it, which follow it
- * named `folder/…`.
+ * A message's attachments as they show: a folder is one chip with the files ticked in it, which
+ * follow it named `folder/…`.
  */
-function Attachments({ items }: { items: AttachmentMeta[] }) {
-  if (items.length === 0) return null
+function attachmentGroups(items: AttachmentMeta[]): { item: AttachmentMeta; files: AttachmentMeta[] }[] {
   const shown: { item: AttachmentMeta; files: AttachmentMeta[] }[] = []
   for (const item of items) {
     const last = shown.at(-1)
@@ -57,11 +57,57 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
       last.files.push(item)
     else shown.push({ item, files: [] })
   }
+  return shown
+}
+
+/**
+ * A message's attachments. `listing`: O on the picked message asked for the list of them, to open
+ * one from the keyboard; `onListed` once it closes, when the message gets the keyboard back.
+ */
+function Attachments({
+  items,
+  listing = false,
+  onListed,
+}: {
+  items: AttachmentMeta[]
+  listing?: boolean
+  onListed?: () => void
+}) {
+  const row = useRef<HTMLDivElement>(null)
+  if (items.length === 0) return null
+  const shown = attachmentGroups(items)
   return (
-    <div className="mb-1.5 flex flex-wrap justify-end gap-1.5">
+    <div ref={row} className="relative mb-1.5 flex flex-wrap justify-end gap-1.5">
       {shown.map(({ item, files }) => (
         <SentAttachment key={item.id} attachment={item} files={files} />
       ))}
+      {shown.length > 1 && (
+        <DropdownMenu open={listing} onOpenChange={(open) => !open && onListed?.()}>
+          {/* Nothing to click: it's there for the list to sit under the chips. */}
+          <DropdownMenuTrigger asChild>
+            <span aria-hidden className="pointer-events-none absolute right-0 bottom-0" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="max-w-72 min-w-40"
+            // Back to the picked message, rather than to the trigger.
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              row.current?.closest<HTMLElement>('[data-message-id]')?.focus({ preventScroll: true })
+            }}
+          >
+            {shown.map(({ item, files }) => {
+              const Icon = item.kind === 'image' ? ImageIcon : describeSent(item, files).icon
+              return (
+                <DropdownMenuItem key={item.id} onSelect={attachmentActions(item, { id: item.id }).open}>
+                  <Icon />
+                  <span className="truncate">{item.name}</span>
+                </DropdownMenuItem>
+              )
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   )
 }
@@ -160,8 +206,23 @@ function Retrying({ retry }: { retry: RetryNote }) {
   )
 }
 
-/** `editable`: it's your last message, so "Edit last message" in ⌘K reaches it. `canEdit`: right now. */
-function UserMessage({ message, editable, canEdit }: { message: Message; editable: boolean; canEdit: boolean }) {
+/**
+ * `editable`: it's your last message, so "Edit last message" in ⌘K reaches it. `canEdit`: right
+ * now. `listing`, `onListed`: the list of its attachments that O opens (Attachments).
+ */
+function UserMessage({
+  message,
+  editable,
+  canEdit,
+  listing,
+  onListed,
+}: {
+  message: Message
+  editable: boolean
+  canEdit: boolean
+  listing: boolean
+  onListed: () => void
+}) {
   const text = messageText(message)
   const edit = useInlineEdit(text, (draft) => reportErrors(api.messages.editLast(message.chatId, draft)))
   const editing = edit.draft !== null
@@ -196,7 +257,7 @@ function UserMessage({ message, editable, canEdit }: { message: Message; editabl
     <div className="group flex items-end justify-end gap-1">
       {actions}
       <div className={cn('flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
-        <Attachments items={message.attachments} />
+        <Attachments items={message.attachments} listing={listing} onListed={onListed} />
         {editing ? (
           <div className="w-full">
             <Textarea
@@ -239,6 +300,8 @@ interface Note {
   text: string
   hint?: string
   warn?: boolean
+  /** Only on hover, like what the reply cost. */
+  quiet?: boolean
 }
 
 const ACTION_LABELS: Record<ErrorAction['type'], string> = {
@@ -322,7 +385,8 @@ function AssistantMessage({
         text: modelName(models, message.model),
         hint: 'Written by a different model from the one this chat uses now',
       },
-    usage && message.usage ? { text: usage, hint: describeUsage(message.usage) } : null,
+    // What it cost is there on hover; the rest say something's different about this reply.
+    usage && message.usage ? { text: usage, hint: describeUsage(message.usage), quiet: true } : null,
   ]
   const notes = maybeNotes.filter((note): note is Note => !!note)
 
@@ -396,7 +460,15 @@ function AssistantMessage({
           )}
           <span className="ml-auto text-[11px] text-muted-foreground">
             {notes.map((note, i) => (
-              <span key={note.text} title={note.hint} className={cn(note.warn && 'text-amber-600 dark:text-amber-400')}>
+              <span
+                key={note.text}
+                title={note.hint}
+                className={cn(
+                  note.warn && 'text-amber-600 dark:text-amber-400',
+                  note.quiet &&
+                    'opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 in-data-selected:opacity-100',
+                )}
+              >
                 {i > 0 && ' · '}
                 {note.text}
               </span>
@@ -476,6 +548,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const compacting = status?.type === 'compacting'
   const selectedId = useStore((s) => s.selectedMessageId)
   const clearSelected = useStore((s) => s.clearSelectedMessage)
+  /** The message whose attachments O listed, while the list is open. */
+  const [listing, setListing] = useState<string | null>(null)
   // Messages above the latest summary are only on screen; the model gets the summary instead.
   const summaryIndex = latestSummary(messages)
 
@@ -499,7 +573,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     if (selectedId && !messages.some((m) => m.id === selectedId)) clearSelected(true)
   }, [messages, selectedId, clearSelected])
 
-  // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E, R and P reach it, and bring it into view.
+  // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E, R, P and O reach it, and bring it into view.
   useEffect(() => {
     const el = selectedId && scroller.current?.querySelector<HTMLElement>(`[data-message-id="${selectedId}"]`)
     if (!el) return
@@ -509,9 +583,12 @@ export function MessageList({ messages }: { messages: Message[] }) {
 
   /**
    * C copies the selected message, E edits it, R reruns it and P pastes it back, when its buttons
-   * would. Esc lets go.
+   * would. O opens its attachment, or lists them when it has several. Esc lets go. Only keys
+   * pressed on the message itself: ones typed in its list of attachments reach it too, through
+   * React's tree, and they're for the list.
    */
   const onMessageKey = (e: KeyboardEvent, message: Message, index: number): void => {
+    if (e.target !== e.currentTarget) return
     if (message.id !== selectedId || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const text = messageText(message)
     const { canEdit, canRegenerate, canPaste } = messageActions(messages, index, busy)
@@ -529,6 +606,10 @@ export function MessageList({ messages }: { messages: Message[] }) {
       runCommand('regenerate-reply')
     } else if (e.code === 'KeyP' && canPaste) {
       pasteBack(text)
+    } else if (e.code === 'KeyO' && message.attachments.length > 0) {
+      const [first, ...rest] = attachmentGroups(message.attachments)
+      if (rest.length > 0) setListing(message.id)
+      else if (first) attachmentActions(first.item, { id: first.item.id }).open?.()
     } else return
     e.preventDefault()
   }
@@ -556,8 +637,11 @@ export function MessageList({ messages }: { messages: Message[] }) {
                   data-selected={m.id === selectedId || undefined}
                   tabIndex={-1}
                   onKeyDown={(e) => onMessageKey(e, m, i)}
-                  // Clicking elsewhere, or editing it, lets go of the selection.
-                  onBlur={() => m.id === useStore.getState().selectedMessageId && clearSelected(false)}
+                  // Clicking elsewhere, or editing it, lets go of the selection. Its list of
+                  // attachments doesn't; the message gets the keyboard back when that closes.
+                  onBlur={() =>
+                    m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false)
+                  }
                   className={cn(
                     'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background',
                     i < summaryIndex && 'opacity-60',
@@ -568,6 +652,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
                       message={m}
                       editable={i === lastUserIndex}
                       canEdit={messageActions(messages, i, busy).canEdit}
+                      listing={m.id === listing}
+                      onListed={() => setListing(null)}
                     />
                   ) : (
                     <AssistantMessage
