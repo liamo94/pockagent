@@ -22,6 +22,19 @@ why saving one that works is worth it. A saved prompt can also carry a model and
 and running it sets those on the chat, so a "Code review" prompt can bring a strict reviewer's
 instructions and a stronger model with it.
 
+**Templates.** A prompt that always says the same thing is limited; one with gaps to fill is a
+template. `{{selection}}`, `{{clipboard}}` and `{{date}}` in a saved prompt are filled in when it
+runs (`shared/placeholders.ts`), the same way `{{language}}` in `translate.md` becomes your
+language. The model never sees the braces, only the finished message. Two things matter when
+filling one in. It's done in a single pass, so a clipboard that happens to contain `{{date}}`
+isn't filled in again: what you paste in is data, not more template. And the selected text still
+goes inside `<text>` tags where `{{selection}}` is (`savedPromptMessage` in
+`core/ai/prompts/selection.ts`), for the reason in the next section. Run from the window, the
+prompt lands in the composer instead, and what you'd typed there fills `{{selection}}` as plain
+text (`fillInComposer`): you can see and edit the whole message before it goes, so it's yours
+rather than text pulled in from elsewhere. `{{date}}` is worth having
+because a model has no clock: it only knows the date if something in the request tells it.
+
 **Instructions and data apart.** Acting on selected text sends what to do and the text to do it to
 in one message, so the model has to tell them apart. The instruction comes first and the text
 follows in `<text>` tags (`core/ai/prompts/selection.ts`). Without the tags, selected text that

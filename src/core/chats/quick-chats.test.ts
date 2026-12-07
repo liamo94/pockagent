@@ -11,7 +11,7 @@ const sonnet = { providerId: 'anthropic', modelId: 'sonnet' } as const
 const opus = { providerId: 'anthropic', modelId: 'opus' } as const
 const defaults = { model: null, systemPrompt: null }
 
-function setup() {
+function setup({ clipboard = 'COPIED' as string | null } = {}) {
   const store = new SqliteChatStore(':memory:')
   const events: AppEvent[] = []
   const settings = new SettingsStore(null)
@@ -23,8 +23,17 @@ function setup() {
     models: async () => [{ ...sonnet, name: 'Sonnet' }],
     defaultModel: async () => sonnet,
   } as unknown as ProviderRegistry
-  const quick = new QuickChats({ store, chats: { send }, providers, settings, emit: (e) => events.push(e) })
-  return { store, send, quick, events }
+  const clipboardText = vi.fn(async () => clipboard)
+  const quick = new QuickChats({
+    store,
+    chats: { send },
+    providers,
+    settings,
+    emit: (e) => events.push(e),
+    clipboardText,
+    date: () => 'Monday, 7 December 2026',
+  })
+  return { store, send, quick, events, clipboardText }
 }
 
 describe('QuickChats', () => {
@@ -33,6 +42,13 @@ describe('QuickChats', () => {
     const chatId = await quick.ask('  Capital of France? ', { model: opus, systemPrompt: 'Be terse.' })
     expect(send).toHaveBeenCalledWith(chatId, 'Capital of France?', [], { quick: true })
     expect(await store.getChat(chatId)).toMatchObject({ model: opus, systemPrompt: 'Be terse.' })
+  })
+
+  it('sends what the quick question is about with it, like ⌃⌥S’s screenshot', async () => {
+    const { send, quick } = setup()
+    const shot = { kind: 'image', name: 'Screenshot.png', mediaType: 'image/png', data: new Uint8Array([1]) } as const
+    const chatId = await quick.ask('What is this error?', defaults, [shot])
+    expect(send).toHaveBeenCalledWith(chatId, 'What is this error?', [shot], { quick: true })
   })
 
   it('starts a new chat on the default model when you haven’t picked one', async () => {
@@ -69,6 +85,35 @@ describe('QuickChats', () => {
     const [message] = await store.listMessages(chatId)
     expect(messageText(message!)).toBe('Review this.\n\n<text>\nconst a = 1\n</text>')
     expect(message!.attachments.map((a) => a.name)).toEqual(['style.md'])
+  })
+
+  it('puts the selection where a saved prompt says, still in tags, and fills its placeholders', async () => {
+    const { store, quick } = setup()
+    const prompt = await store.createPrompt('Compare')
+    await store.updatePrompt(prompt.id, { text: 'Compare {{selection}} with {{clipboard}}. Today is {{date}}.' })
+    const chatId = await quick.act('old', { kind: 'prompt', promptId: prompt.id }, defaults)
+    const [message] = await store.listMessages(chatId)
+    expect(messageText(message!)).toMatch(
+      /^Compare <text>\nold\n<\/text> with COPIED\. Today is Monday, 7 December 2026\.$/,
+    )
+  })
+
+  it('reads the clipboard only for a prompt that asks for it, and never a password', async () => {
+    const plain = setup()
+    const review = await plain.store.createPrompt('Review')
+    await plain.store.updatePrompt(review.id, { text: 'Review this.' })
+    await plain.quick.act('x', { kind: 'prompt', promptId: review.id }, defaults)
+    expect(plain.clipboardText).not.toHaveBeenCalled()
+
+    const { store, quick, events } = setup({ clipboard: null })
+    const prompt = await store.createPrompt('Compare')
+    await store.updatePrompt(prompt.id, { text: 'Compare with: {{clipboard}}' })
+    const chatId = await quick.act('x', { kind: 'prompt', promptId: prompt.id }, defaults)
+    const [message] = await store.listMessages(chatId)
+    expect(messageText(message!)).toBe('Compare with:\n\n<text>\nx\n</text>')
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'toast', message: expect.stringMatching(/password/) }),
+    )
   })
 
   it('keeps the chat’s model when the prompt’s isn’t available, and says so', async () => {

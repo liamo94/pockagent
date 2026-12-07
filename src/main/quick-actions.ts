@@ -51,9 +51,12 @@ export function quickActions(
       emit({ type: 'selection', text })
       chatWindow.showQuick()
     }),
+    // The answer view, with the shot and a box to ask about it.
     'ask-about-screenshot': shown(async () => {
-      const image = await pickScreenshot(chatWindow)
-      if (image) emit({ type: 'screenshot', image })
+      const image = await pickScreenshot(chatWindow, { quick: true })
+      if (!image) return
+      emit({ type: 'screenshot', image })
+      chatWindow.showQuick()
     }),
   }
 }

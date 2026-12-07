@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { afinfoSeconds, audioSummary, audioType, canShrinkAudio, countWords, formatDuration, TRANSCRIPTION_PRICE } from './audio'
+import {
+  afinfoSeconds,
+  audioSummary,
+  audioType,
+  canShrinkAudio,
+  countWords,
+  formatDuration,
+  TRANSCRIPTION_PRICE,
+} from './audio'
 import { costOf, formatPrice } from './pricing'
 
 describe('audio', () => {

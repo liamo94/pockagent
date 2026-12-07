@@ -114,6 +114,10 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
         placeholder="What it sends, as your message. e.g. Review this code for bugs and anything unclear."
         className="min-h-24 text-sm"
       />
+      <p className="-mt-1.5 text-xs text-muted-foreground">
+        {'{{selection}}'} is where selected text goes (⌃⌥A; it goes at the end without one). {'{{clipboard}}'} and{' '}
+        {'{{date}}'} are filled in when it runs.
+      </p>
 
       <div className="flex items-center justify-between gap-4">
         <div>
