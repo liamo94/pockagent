@@ -487,5 +487,5 @@ export type AppEvent =
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */
   | { type: 'selection'; text: string }
-  /** A screenshot from the "Ask about a screenshot" shortcut, for a new chat's composer. */
+  /** A screenshot from the "Ask about a screenshot" shortcut (⌃⌥S), to ask about in the answer view. */
   | { type: 'screenshot'; image: AttachmentInput }

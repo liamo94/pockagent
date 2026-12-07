@@ -305,8 +305,14 @@ something, and paste the answer back where you were.
   - The new chat starts with the model and system prompt you'd set for a new chat, if any; a
     saved prompt's own replace them.
 - **Ask about a screenshot (⌃⌥S):** the window gets out of the way, you pick part of the screen,
-  and the shot lands in a new chat's composer, after anything already typed there. Nothing is sent
-  until you type a question and press ↩.
+  and the window comes back as the compact answer view, like ⌃⌥Q, with the shot's thumbnail
+  beside a one-line box ("Ask about your screenshot…"). ↩ asks in a new chat, with the shot, and
+  the reply is kept short as a quick answer's is. Nothing is sent until you type a question.
+  - **⌘O takes it to the usual window** instead: a new chat's composer gets the shot and what
+    you'd typed, after anything already there, for when you want to write more. Before this, that
+    was the only way, and the full window was too much for a quick "what's this error?".
+  - The shot waits in the view (`quickShot` in the store) until you ask or press ⌘O. ⌃⌥Q or ⌃⌥A
+    afterwards starts fresh without it. It stays if the ask fails, so you can try again.
   - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
     leave out the shadow. Esc cancels, and the window comes back if it was open, where it was.
@@ -315,7 +321,7 @@ something, and paste the answer back where you were.
   - **Screen Recording access** is needed, or macOS hands back only the wallpaper. The first
     press asks for it and says where to allow it, and to reopen pockagent if it still doesn't
     work: macOS often won't say it's allowed until then.
-  - The new chat keeps the model and system prompt you'd set for it.
+  - The new chat keeps the model and system prompt you'd set for it, either way.
   - The shot is shrunk like any pasted image, so it costs the same tokens as pasting it.
 - **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
 - **Settings** is a page inside the chat window, not a separate window.

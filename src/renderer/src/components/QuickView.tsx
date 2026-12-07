@@ -33,8 +33,10 @@ const openAsChat = (): void => api.window.leaveQuick()
 export function QuickView() {
   const quickChat = useStore((s) => s.quickChat)
   const selection = useStore((s) => s.selection)
+  const quickShot = useStore((s) => s.quickShot)
   if (quickChat) return <QuickAnswer key={quickChat.asked} />
   if (selection && !selection.chatId) return <SelectionPicker text={selection.text} />
+  if (quickShot) return <QuickAsk key={quickShot.key} shot={quickShot.url} />
   return <QuickAsk />
 }
 
@@ -152,24 +154,37 @@ function QuickNotice({ notice }: { notice: ToastT }) {
   )
 }
 
-/** A one-line box for the question. ↩ asks it in a new chat. */
-function QuickAsk() {
+/**
+ * A one-line box for the question. ↩ asks it in a new chat. With ⌃⌥S's screenshot (`shot`, its
+ * thumbnail), the question is about the shot, and ⌘O takes both to the usual window instead.
+ */
+function QuickAsk({ shot }: { shot?: string }) {
   const [question, setQuestion] = useState('')
   const askQuick = useStore((s) => s.askQuick)
+  const openQuickShot = useStore((s) => s.openQuickShot)
   const model = useStore((s) => s.draftModel ?? s.defaultModel)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   return (
     <QuickShell
       top={
         <div className="flex h-14 shrink-0 items-center gap-3 px-4">
-          <Mascot className="w-6 shrink-0" />
+          {shot ? (
+            <img src={shot} alt="Your screenshot" className="size-9 shrink-0 rounded border object-cover" />
+          ) : (
+            <Mascot className="w-6 shrink-0" />
+          )}
           <input
             autoFocus
             aria-label="Quick question"
-            placeholder="Ask a quick question…"
+            placeholder={shot ? 'Ask about your screenshot…' : 'Ask a quick question…'}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {
+              if (shot && e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
+                e.preventDefault()
+                reportErrors(openQuickShot(question))
+                return
+              }
               if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
               e.preventDefault()
               reportErrors(askQuick(question))
@@ -178,6 +193,22 @@ function QuickAsk() {
           />
           {model && <span className="shrink-0 text-xs text-muted-foreground">{modelName(models, model)}</span>}
         </div>
+      }
+      bottom={
+        shot && (
+          <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-[11px] text-muted-foreground">
+            <span>
+              <kbd className="font-sans">↩</kbd> Ask
+            </span>
+            <button
+              type="button"
+              className="hover:text-foreground"
+              onClick={() => reportErrors(openQuickShot(question))}
+            >
+              <kbd className="font-sans">⌘O</kbd> Open in the window
+            </button>
+          </div>
+        )
       }
     />
   )

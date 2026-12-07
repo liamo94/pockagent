@@ -21,20 +21,15 @@ to each other. "Concept page" means the change adds or updates a page in
    keyboard. Phase 3, done, shows what goes to the model and what it costs. ⌘K and the inspector
    come early because every later phase adds commands, and every AI feature is easier to build and
    learn from when you can see the exact request.
-2. **Phases 4 to 6 improve the everyday loop:** the quick loop, how replies look, and control over
-   the model and its context.
+2. **Phases 4 to 6 improve the everyday loop.** Phase 4, done, made the quick loop faster:
+   selected text, screenshots, quick answers and every kind of attachment. Phases 5 and 6 cover
+   how replies look, and control over the model and its context.
 3. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
    model act through tools.
 4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
-in Phase 4 turns out to be cheap, pull it forward.
-
-## Phase 4: Faster quick loop
-
-20. **Ask about a screenshot in the answer view.** ⌃⌥S could open the compact answer view with the
-    shot and a one-line box, like ⌃⌥Q, rather than the full window with the shot in a new chat's
-    composer. Keep the full window for a shot you want to write more about.
+in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 

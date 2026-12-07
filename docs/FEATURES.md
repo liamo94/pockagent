@@ -108,9 +108,6 @@ language label and a copy button.
 - **Format your own messages** (Phase 5). Your messages show as plain text. Render them as Markdown
   too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
   indent inside a code block).
-- **Ask about a screenshot in the answer view** (Phase 4). ⌃⌥S puts the shot in a new chat in the
-  full window. For a quick "what's this error?", the compact answer view that ⌃⌥Q uses would do,
-  with the shot and a one-line box.
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.

@@ -156,6 +156,8 @@ interface State {
    * chat, once main has started it. `replaces` when ↩ pastes the reply over the selection.
    */
   quickChat: { chatId: string | null; asked: string; replaces: boolean } | null
+  /** ⌃⌥S's screenshot, for the answer view to ask about, until you ask or open it in the window. */
+  quickShot: DraftAttachment | null
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
   /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
@@ -210,8 +212,16 @@ interface Actions {
    * and gives the chat its system prompt, when it has them. Nothing is sent.
    */
   runPrompt(prompt: SavedPrompt): Promise<void>
-  /** Asks a quick question in a new chat, for the answer view, and opens that chat. */
+  /**
+   * Asks a quick question in a new chat, for the answer view, and opens that chat. With ⌃⌥S's
+   * screenshot waiting, the question is about it, and the shot goes with it.
+   */
   askQuick(question: string): Promise<void>
+  /**
+   * ⌘O on ⌃⌥S's screenshot: the shot and what you'd typed go to a new chat's composer in the usual
+   * window, to write more before sending.
+   */
+  openQuickShot(question: string): Promise<void>
   /**
    * Sends the selection to a new chat with what you picked to do with it: a built-in action or a
    * saved prompt (with its model, system prompt and files). Main writes the message.
@@ -381,11 +391,16 @@ export const useStore = create<StoreState>()((set, get) => {
     return chatId
   }
 
-  /** A screenshot goes in a new chat's composer, after anything already typed there, for you to ask about. */
-  const attachScreenshot = async (image: AttachmentInput): Promise<void> => {
-    await get().openChat(null)
+  /** ⌃⌥S's screenshot, scaled down to what models use (shrinkImage), for the answer view. */
+  const takeQuickShot = async (image: AttachmentInput): Promise<void> => {
     const shrunk = await shrinkImage(image).catch(() => image)
-    addToDraft(null, draftAttachment(shrunk))
+    setQuickShot(draftAttachment(shrunk))
+  }
+  /** Replaces the answer view's screenshot, letting go of the old one's thumbnail. */
+  const setQuickShot = (shot: DraftAttachment | null): void => {
+    const old = get().quickShot
+    if (old && old !== shot) revokeUrls([old])
+    set({ quickShot: shot })
   }
 
   /** Sets a chat's model, or a new chat's (null) before its first message. */
@@ -517,13 +532,16 @@ export const useStore = create<StoreState>()((set, get) => {
         else toast(event.message)
         break
       case 'quick-ask':
+        setQuickShot(null)
         set({ selection: null, quickChat: null, palette: null })
         break
       case 'selection':
+        setQuickShot(null)
         set({ selection: { text: event.text, chatId: null, replaces: false }, quickChat: null, palette: null })
         break
       case 'screenshot':
-        void attachScreenshot(event.image)
+        set({ selection: null, quickChat: null, palette: null })
+        void takeQuickShot(event.image)
         break
       case 'prompts-changed':
         void loadPrompts()
@@ -563,6 +581,7 @@ export const useStore = create<StoreState>()((set, get) => {
     selection: null,
     quick: false,
     quickChat: null,
+    quickShot: null,
     deletedChat: null,
     findOpen: false,
     selectedMessageId: null,
@@ -683,9 +702,23 @@ export const useStore = create<StoreState>()((set, get) => {
     setSystemPrompt: (systemPrompt) => setSystemPromptOf(get().currentChatId, systemPrompt),
 
     async askQuick(question) {
+      const shot = get().quickShot
       const quickChat = { chatId: null, asked: question.trim(), replaces: false }
       set({ quickChat })
-      await startQuick(quickChat, () => api.quick.ask(question, newChat()))
+      const files = shot ? [shot.input] : []
+      // Kept until the chat has started, so a failed ask goes back to it.
+      if (await startQuick(quickChat, () => api.quick.ask(question, newChat(), files))) setQuickShot(null)
+    },
+
+    async openQuickShot(question) {
+      const shot = get().quickShot
+      if (!shot) return
+      set({ quickShot: null })
+      await get().openChat(null)
+      // After anything already in the new chat's composer.
+      get().updateDraft(null, (draft) => joinDrafts(draft, { text: question.trim(), attachments: [shot] }))
+      api.window.leaveQuick()
+      get().focusComposer()
     },
 
     async actOnSelection(choice) {

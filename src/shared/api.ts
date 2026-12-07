@@ -161,8 +161,8 @@ export interface PockagentApi {
   }
   /** The chats the compact answer view starts. Each resolves to the new chat once its reply has started. */
   quick: {
-    /** A quick answer (⌃⌥Q): a new chat with your question, and a short reply. */
-    ask(question: string, start: NewChat): Promise<string>
+    /** A quick answer (⌃⌥Q): a new chat with your question, and a short reply. `files`: ⌃⌥S's screenshot. */
+    ask(question: string, start: NewChat, files?: AttachmentInput[]): Promise<string>
     /** Acting on selected text (⌃⌥A): main writes the message from what you picked. */
     act(text: string, choice: SelectionChoice, start: NewChat): Promise<string>
   }

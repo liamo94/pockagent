@@ -22,17 +22,20 @@ interface Deps {
 }
 
 /**
- * The chats the compact answer view starts from outside the window: a quick answer (⌃⌥Q), and
- * acting on selected text (⌃⌥A). Each is an ordinary new chat, so it's in your history and opens
+ * The chats the compact answer view starts from outside the window: a quick answer (⌃⌥Q, or
+ * ⌃⌥S with a screenshot), and acting on selected text (⌃⌥A). Each is an ordinary new chat, so it's in your history and opens
  * in full. Both resolve to the chat once its reply has started.
  */
 export class QuickChats {
   constructor(private deps: Deps) {}
 
-  /** Asks `question` in a new chat, and asks the model to keep the reply short. */
-  async ask(question: string, start: NewChat): Promise<string> {
+  /**
+   * Asks `question` in a new chat, and asks the model to keep the reply short. `files`: what it's
+   * about, like ⌃⌥S's screenshot.
+   */
+  async ask(question: string, start: NewChat, files: AttachmentInput[] = []): Promise<string> {
     const chatId = await this.create(start)
-    await this.deps.chats.send(chatId, question.trim(), [], { quick: true })
+    await this.deps.chats.send(chatId, question.trim(), files, { quick: true })
     return chatId
   }
 
