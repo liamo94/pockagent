@@ -171,8 +171,8 @@ language label and a copy button.
 - **Pages that need JavaScript** (Phase 4). A page from a link is fetched without running its
   scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
   would get what you see in a browser.
-- **Open an attachment** (Phase 4). Click a sent attachment to see it full size or in Quick Look.
-  Today you can only see a thumbnail or a name.
+- **Open a message's attachment from the keyboard** (Phase 4). ⌥↑ picks a message, and C, E and R
+  act on it; O could open its first attachment, or a list of them.
 
 ## Chats
 

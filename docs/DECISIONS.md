@@ -378,8 +378,8 @@ something, and paste the answer back where you were.
     Markdown, CSV or JSON, up to 20 MB. Anything else is refused, naming its type.
   - **Sent as** `<page url="…" title="…">` with the Markdown, so the model knows where it came from
     and can cite it. Read once, when you attach it, and saved with the message (the Markdown is
-    the attachment), never fetched again. The chip shows the title, the site and the words, and
-    clicking it, or the sent message's chip, shows the text the model reads.
+    the attachment), never fetched again. The chip shows the title, the site and the words.
+    Clicking it opens the page in your browser; its ⋯ menu shows the text the model reads.
   - **No setting yet.** Local-only mode (7.6) will turn it off with everything else.
 - **Audio goes as its transcript,** written by OpenAI's `gpt-transcribe` when you attach it
   (`core/ai/transcription.ts`, `shared/audio.ts`). None of our providers' chat models hear audio.
@@ -390,9 +390,9 @@ something, and paste the answer back where you were.
   - **`gpt-transcribe`, not `gpt-4o-mini-transcribe`:** OpenAI shuts the `gpt-4o-*-transcribe`
     models and `whisper-1` down on 26 February 2027.
   - **Transcribed when you attach,** once, since it costs money: the chip says "Transcribing…",
-    then "3:12 · 450 words", and clicking it, or the sent message's chip, shows the transcript.
-    Sending waits until it's done. The transcript is saved with the message (`extracted_text`)
-    and the audio with it, for Open an attachment (4.15). You can't edit a transcript yet.
+    then "3:12 · 450 words". Clicking it plays it in Quick Look, and its ⋯ menu shows the
+    transcript. Sending waits until it's done. The transcript is saved with the message
+    (`extracted_text`), and the audio with it. You can't edit a transcript yet.
   - **Formats:** MP3, M4A (Voice Memos), WAV, AAC, FLAC, Ogg (including WhatsApp's `.opus`) and
     WebM. Video waits (4.26).
   - **Size:** OpenAI takes 25 MB. A bigger file is shrunk first with macOS's `afconvert` to mono
@@ -445,6 +445,21 @@ something, and paste the answer back where you were.
     chip, "app · tree + 3 files".
   - **Main only reads files inside a folder you picked, dropped or typed,** by a handle it gave
     out, and refuses `..` and symlinks that lead outside it.
+- **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
+  prompt (`renderer/src/lib/attachment-actions.ts`).
+  - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):
+    images zoom, PDFs and Office files page through, audio plays. A page from a link opens in your
+    browser, and a sent folder shows its tree. A folder in the composer still opens its picker.
+  - **⋯ on hover, or a right-click,** has the rest: Quick Look (or Open the page), **What the model
+    reads** (a transcript, a PDF's or Office file's text, a page's Markdown), **Open in its app**
+    (the app macOS opens that kind with) and **Save as…**. For something still in the composer,
+    What the model reads is there once the text is known: audio and pages.
+  - **Keyboard:** Tab reaches each chip; Space or ↩ opens it, and Esc closes Quick Look.
+  - **The window stays open while Quick Look shows,** though the panel takes focus. macOS doesn't
+    say when the panel closes, so the window keeps itself until it has focus again.
+  - **Copies on disk:** Quick Look and other apps need a file, so opening one writes a copy to
+    `pockagent-attachments` in the temp folder, one folder each. It's emptied at quit and again at
+    launch, so nothing you attached lingers there.
 - **Picking several files at once attaches them all.** The file input was cleared while its files
   were still being read, so only the first used to arrive.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record

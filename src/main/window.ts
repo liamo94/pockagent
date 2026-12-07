@@ -39,6 +39,8 @@ export class ChatWindow {
   private quitting = false
   /** A save dialog is open, so the window stays when it loses focus to it. */
   private inDialog = false
+  /** Quick Look is showing a file, so the window stays when the panel takes focus, until it gets it back. */
+  private previewing = false
   private saveSizeTimer: NodeJS.Timeout | undefined
   private listening = false
   private waiting: AppEvent[] = []
@@ -87,7 +89,12 @@ export class ChatWindow {
     })
 
     this.win.on('blur', () => {
-      if (!this.pinned && !this.inDialog && !this.win.webContents.isDevToolsFocused()) this.hide(false)
+      if (!this.pinned && !this.inDialog && !this.previewing && !this.win.webContents.isDevToolsFocused()) {
+        this.hide(false)
+      }
+    })
+    this.win.on('focus', () => {
+      this.previewing = false
     })
     this.win.on('close', (event) => {
       if (!this.quitting) {
@@ -130,6 +137,15 @@ export class ChatWindow {
     } finally {
       this.inDialog = false
     }
+  }
+
+  /**
+   * Shows a file in Quick Look, over the window. macOS gives no word when the panel closes, so the
+   * window stays put until it has focus again.
+   */
+  previewFile(path: string, name: string): void {
+    this.previewing = true
+    this.win.previewFile(path, name)
   }
 
   isVisible(): boolean {

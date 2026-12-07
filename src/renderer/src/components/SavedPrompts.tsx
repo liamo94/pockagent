@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
+import { attachmentActions } from '@/lib/attachment-actions'
 import { fileToAttachment } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
@@ -162,6 +163,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
             size="sm"
             name={a.name}
             imageUrl={a.kind === 'image' ? `pockagent-attachment://${a.id}` : undefined}
+            actions={attachmentActions(a, { id: a.id })}
             onRemove={() => reportErrors(api.prompts.removeAttachment(a.id))}
           />
         ))}

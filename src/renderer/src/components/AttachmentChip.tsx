@@ -1,8 +1,20 @@
-import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
+import type { ReactElement, ReactNode } from 'react'
+import {
+  AudioLinesIcon,
+  EllipsisIcon,
+  FileTextIcon,
+  FolderIcon,
+  GlobeIcon,
+  LoaderCircleIcon,
+  XIcon,
+} from 'lucide-react'
 import { audioSummary } from '@shared/audio'
 import { pageSummary } from '@shared/pages'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
 import type { AudioInfo, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import type { AttachmentActions } from '@/lib/attachment-actions'
 import { cn } from '@/lib/utils'
 
 /** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
@@ -20,9 +32,61 @@ export interface PdfSending extends PdfInfo {
 }
 
 /**
+ * An attachment's menu (lib/attachment-actions.ts): the same items from its ⋯ button and from a
+ * right-click. `wrap` goes round the chip, so right-clicking it opens the menu; `button` is the ⋯,
+ * wherever it should sit.
+ */
+export function attachmentMenu(
+  name: string,
+  actions: AttachmentActions | undefined,
+  className?: string,
+): { wrap: (chip: ReactElement) => ReactElement; button: ReactNode } {
+  const items = actions?.menu ?? []
+  if (items.length === 0) return { wrap: (chip) => chip, button: null }
+  return {
+    wrap: (chip) => (
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
+        <ContextMenuContent className="min-w-40">
+          {items.map((item) => (
+            <ContextMenuItem key={item.label} onSelect={item.run}>
+              {item.label}
+            </ContextMenuItem>
+          ))}
+        </ContextMenuContent>
+      </ContextMenu>
+    ),
+    button: (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`More for ${name}`}
+            className={cn(
+              'rounded-full border bg-popover p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+              className,
+            )}
+          >
+            <EllipsisIcon className="size-3" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          {items.map((item) => (
+            <DropdownMenuItem key={item.label} onSelect={item.run}>
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ),
+  }
+}
+
+/**
  * A file waiting to be sent: an image's thumbnail or a file's name, with × to remove it. The ×
  * shows on hover and when it has the keyboard, and stays in the tab order, so Tab reaches it. A
  * PDF also says how many pages it has and how it'll be sent, and an Office file what's in it.
+ * Clicking it, or Space or ↩ once Tab reaches it, opens it (`actions`); ⋯ or a right-click has the rest.
  */
 export function AttachmentChip({
   name,
@@ -32,7 +96,7 @@ export function AttachmentChip({
   audio,
   page,
   waiting,
-  onOpen,
+  actions,
   onRemove,
   size = 'md',
 }: {
@@ -47,30 +111,49 @@ export function AttachmentChip({
   page?: PageInfo
   /** What it's doing while it can't be sent yet: "Transcribing…", "Fetching…". */
   waiting?: string
-  /** Shows what the model reads of it: a transcript, a page's text. */
-  onOpen?: () => void
+  /** Opening it, and its ⋯ menu. None while it's still `waiting`. */
+  actions?: AttachmentActions
   onRemove: () => void
   size?: 'sm' | 'md'
 }) {
   const box = size === 'sm' ? 'size-12' : 'size-14'
-  const Box = onOpen ? 'button' : 'div'
   const Icon = audio ? AudioLinesIcon : page ? GlobeIcon : FileTextIcon
-  return (
+  const open = waiting ? undefined : actions?.open
+  const menu = attachmentMenu(name, waiting ? undefined : actions, 'absolute -top-1.5 right-4')
+  return menu.wrap(
     <div className="group relative">
       {imageUrl ? (
-        <img src={imageUrl} alt={name} className={cn(box, 'rounded-lg border object-cover')} />
+        <button
+          type="button"
+          disabled={!open}
+          onClick={open}
+          title={actions?.openLabel}
+          aria-label={`${actions?.openLabel ?? 'Image'}: ${name}`}
+          className="block rounded-lg"
+        >
+          <img src={imageUrl} alt="" className={cn(box, 'rounded-lg border object-cover')} />
+        </button>
       ) : (
-        <Box
-          {...(onOpen ? { type: 'button' as const, onClick: onOpen, title: 'What the model reads of it' } : {})}
+        <div
+          // The whole chip opens it. The button underneath is for Tab, Space and ↩; the PDF's switch sits on top.
+          onClick={open}
+          title={actions?.openLabel}
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
             pdf || document || audio || page || waiting ? 'max-w-60' : 'max-w-40',
-            'flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
-            onOpen && 'hover:border-teal',
+            'relative flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
+            open && 'cursor-default hover:border-teal',
           )}
         >
-          <Icon className="size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
+          {open && (
+            <button
+              type="button"
+              aria-label={`${actions?.openLabel}: ${name}`}
+              className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            />
+          )}
+          <Icon className="relative size-4 shrink-0 text-muted-foreground" />
+          <div className="relative min-w-0">
             <div className="truncate">{name}</div>
             {pdf && <PdfLine pdf={pdf} />}
             {document && (
@@ -101,8 +184,9 @@ export function AttachmentChip({
               </div>
             )}
           </div>
-        </Box>
+        </div>
       )}
+      {menu.button}
       <button
         type="button"
         aria-label={`Remove ${name}`}
@@ -111,7 +195,7 @@ export function AttachmentChip({
       >
         <XIcon className="size-3" />
       </button>
-    </div>
+    </div>,
   )
 }
 
@@ -194,7 +278,15 @@ function Toggle({ onClick, children }: { onClick: () => void; children: string }
   return (
     <>
       {' · '}
-      <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={onClick}>
+      <button
+        type="button"
+        className="underline-offset-2 hover:text-foreground hover:underline"
+        onClick={(e) => {
+          // It sits on the chip, which opens the PDF when clicked.
+          e.stopPropagation()
+          onClick()
+        }}
+      >
         {children}
       </button>
     </>

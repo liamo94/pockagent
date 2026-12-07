@@ -1,8 +1,8 @@
-import { AudioLinesIcon, GlobeIcon } from 'lucide-react'
+import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { useStore } from '@/lib/store'
+import { useStore, type AttachmentTextKind } from '@/lib/store'
 
-const ABOUT = {
+const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: string; empty: string }> = {
   audio: {
     icon: AudioLinesIcon,
     about: 'The model reads this transcript in place of the audio.',
@@ -13,9 +13,24 @@ const ABOUT = {
     about: 'What the model reads of the page: its article, as Markdown.',
     empty: 'No text was found on the page.',
   },
+  pdf: {
+    icon: FileTextIcon,
+    about: 'Its text, which the model gets when it can’t read the PDF itself or you chose text.',
+    empty: 'It has no text to read; it may be a scan.',
+  },
+  document: {
+    icon: FileTextIcon,
+    about: 'The model reads this text in place of the file. Pictures and formatting are left out.',
+    empty: 'It has no text.',
+  },
+  folder: {
+    icon: FolderIcon,
+    about: 'The folder’s tree. The files ticked in it follow as attachments of their own.',
+    empty: 'It was empty.',
+  },
 }
 
-/** What the model reads in place of an attachment: an audio file's transcript, or a page's text. */
+/** What the model reads in place of an attachment: a transcript, a page's or a document's text, a folder's tree. */
 export function AttachmentTextDialog() {
   const shown = useStore((s) => s.attachmentText)
   const showAttachmentText = useStore((s) => s.showAttachmentText)

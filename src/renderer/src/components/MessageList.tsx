@@ -34,11 +34,13 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
+import { attachmentActions } from '@/lib/attachment-actions'
 import { formatBytes } from '@/lib/attachments'
 import { copyText, inspect, pasteBack, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useBusy, useChatStatus, useCurrentChat, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { attachmentMenu } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 
@@ -48,13 +50,6 @@ import { MessageParts } from './MessageParts'
  */
 function Attachments({ items }: { items: AttachmentMeta[] }) {
   if (items.length === 0) return null
-  /** Shows what the model read in place of an audio file or a page. */
-  const showText = (a: AttachmentMeta, kind: 'audio' | 'page'): void =>
-    reportErrors(
-      api.attachments
-        .text(a.id)
-        .then((text) => useStore.getState().showAttachmentText({ name: a.name, text: text ?? '', kind })),
-    )
   const shown: { item: AttachmentMeta; files: AttachmentMeta[] }[] = []
   for (const item of items) {
     const last = shown.at(-1)
@@ -64,67 +59,74 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
   }
   return (
     <div className="mb-1.5 flex flex-wrap justify-end gap-1.5">
-      {shown.map(({ item: a, files }) =>
-        a.kind === 'image' ? (
-          <img
-            key={a.id}
-            src={`pockagent-attachment://${a.id}`}
-            alt={a.name}
-            className="max-h-40 max-w-[220px] rounded-lg border object-cover"
-          />
-        ) : a.kind === 'folder' ? (
-          <div
-            key={a.id}
-            title={files.map((f) => f.name).join('\n') || 'Only its tree was sent.'}
-            className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs"
-          >
-            <FolderIcon className="size-3.5 text-teal" />
-            {a.name}
-            <span className="text-muted-foreground">
-              {files.length ? `tree + ${files.length} ${files.length === 1 ? 'file' : 'files'}` : 'tree only'}
-            </span>
-          </div>
-        ) : a.kind === 'audio' ? (
-          <button
-            key={a.id}
-            type="button"
-            title="Read the transcript"
-            onClick={() => showText(a, 'audio')}
-            className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-teal"
-          >
-            <AudioLinesIcon className="size-3.5 text-muted-foreground" />
-            {a.name}
-            {a.audio && <span className="text-muted-foreground">{audioSummary(a.audio)}</span>}
-          </button>
-        ) : a.kind === 'page' ? (
-          <button
-            key={a.id}
-            type="button"
-            title={a.page ? `${a.page.url}\nWhat the model read of it` : undefined}
-            onClick={() => showText(a, 'page')}
-            className="flex max-w-full items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-teal"
-          >
-            <GlobeIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate">{a.name}</span>
-            {a.page && <span className="shrink-0 text-muted-foreground">{pageSummary(a.page)}</span>}
-          </button>
-        ) : (
-          <div key={a.id} className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs">
-            <FileTextIcon className="size-3.5 text-muted-foreground" />
-            {a.name}
-            <span className="text-muted-foreground">
-              {a.pdf
-                ? `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}`
-                : a.document
-                  ? documentSummary(a.document)
-                  : formatBytes(a.size)}
-              {a.pdf?.asText && ' · sent as text'}
-            </span>
-          </div>
-        ),
-      )}
+      {shown.map(({ item, files }) => (
+        <SentAttachment key={item.id} attachment={item} files={files} />
+      ))}
     </div>
   )
+}
+
+/** One sent attachment. Clicking opens it (lib/attachment-actions.ts); ⋯ or a right-click has the rest. */
+function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; files: AttachmentMeta[] }) {
+  const actions = attachmentActions(a, { id: a.id })
+  const menu = attachmentMenu(a.name, actions, 'absolute -top-1.5 -right-1.5')
+  const label = `${actions.openLabel}: ${a.name}`
+  if (a.kind === 'image') {
+    return menu.wrap(
+      <div className="group relative">
+        <button
+          type="button"
+          onClick={actions.open}
+          title={actions.openLabel}
+          aria-label={label}
+          className="block rounded-lg"
+        >
+          <img
+            src={`pockagent-attachment://${a.id}`}
+            alt=""
+            className="max-h-40 max-w-[220px] rounded-lg border object-cover"
+          />
+        </button>
+        {menu.button}
+      </div>,
+    )
+  }
+  const { icon: Icon, detail, title } = describeSent(a, files)
+  return menu.wrap(
+    <div className="group relative max-w-full">
+      <button
+        type="button"
+        onClick={actions.open}
+        title={title ?? actions.openLabel}
+        aria-label={label}
+        className="flex max-w-full items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-teal"
+      >
+        <Icon className={cn('size-3.5 shrink-0', a.kind === 'folder' ? 'text-teal' : 'text-muted-foreground')} />
+        <span className="truncate">{a.name}</span>
+        {detail && <span className="shrink-0 text-muted-foreground">{detail}</span>}
+      </button>
+      {menu.button}
+    </div>,
+  )
+}
+
+/** A sent attachment's icon, what's in it, and a tooltip when there's more to say than what clicking does. */
+function describeSent(
+  a: AttachmentMeta,
+  files: AttachmentMeta[],
+): { icon: typeof FileTextIcon; detail: string; title?: string } {
+  if (a.kind === 'folder') {
+    const detail = files.length ? `tree + ${files.length} ${files.length === 1 ? 'file' : 'files'}` : 'tree only'
+    return { icon: FolderIcon, detail, title: files.map((f) => f.name).join('\n') || 'Only its tree was sent.' }
+  }
+  if (a.kind === 'audio') return { icon: AudioLinesIcon, detail: a.audio ? audioSummary(a.audio) : '' }
+  if (a.kind === 'page') return { icon: GlobeIcon, detail: a.page ? pageSummary(a.page) : '', title: a.page?.url }
+  const detail = a.pdf
+    ? `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}${a.pdf.asText ? ' · sent as text' : ''}`
+    : a.document
+      ? documentSummary(a.document)
+      : formatBytes(a.size)
+  return { icon: FileTextIcon, detail }
 }
 
 export function TypingDots() {

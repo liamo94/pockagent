@@ -1,5 +1,6 @@
 import type {
   AppEvent,
+  AttachmentFile,
   AttachmentInput,
   Chat,
   ChatInfo,
@@ -104,6 +105,13 @@ export interface PockagentApi {
     fetchLink(
       url: string,
     ): Promise<{ page: AttachmentInput } | { file: { name: string; mediaType: string; data: Uint8Array } }>
+    /**
+     * Opens an attachment from a copy on disk: in Quick Look on the window ('look'), or in the app
+     * macOS opens its kind with ('app'). Throws a sentence to show you.
+     */
+    open(file: AttachmentFile, how: 'look' | 'app'): Promise<void>
+    /** Saves an attachment where you choose. Resolves to its name, or null if you cancel. */
+    saveAs(file: AttachmentFile): Promise<string | null>
   }
   /** Folders, attached as a file tree plus the files you tick (shared/folders.ts). */
   folders: {
@@ -226,7 +234,15 @@ export const API_METHODS = {
   },
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
-  attachments: { describePdf: true, describeDocument: true, transcribe: true, text: true, fetchLink: true },
+  attachments: {
+    describePdf: true,
+    describeDocument: true,
+    transcribe: true,
+    text: true,
+    fetchLink: true,
+    open: true,
+    saveAs: true,
+  },
   folders: { choose: true, open: true, read: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },

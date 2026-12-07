@@ -37,6 +37,9 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 export type PalettePage =
   'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt'
 
+/** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
+export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder'
+
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
   key: number
@@ -106,8 +109,8 @@ interface State {
   systemPromptOpen: boolean
   /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
   folderPicker: { draft: string; key: number } | null
-  /** What the model reads of an attachment, open to read: a transcript or a page's text. */
-  attachmentText: { name: string; text: string; kind: 'audio' | 'page' } | null
+  /** What the model reads of an attachment, open to read: a transcript, a page's text, a folder's tree. */
+  attachmentText: { name: string; text: string; kind: AttachmentTextKind } | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -213,7 +216,7 @@ interface Actions {
   /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
   setFolderPicker(picker: { draft: string; key: number } | null): void
   /** Shows what the model reads of an attachment, or closes it (null). */
-  showAttachmentText(shown: { name: string; text: string; kind: 'audio' | 'page' } | null): void
+  showAttachmentText(shown: { name: string; text: string; kind: AttachmentTextKind } | null): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */

@@ -27,10 +27,10 @@ yet, so for now everything goes through a transcript.
 ## When it happens
 
 Transcribing costs money and takes a few seconds, so it happens once, when you attach the file.
-The chip says "Transcribing…" until it's done, then the length and the words ("3:12 · 450 words");
-click it to read the transcript. The transcript is saved with the message and goes to the model on
-every request after, like any text file, as `<file name="memo.m4a">…</file>`. The audio is kept
-too, for opening later.
+The chip says "Transcribing…" until it's done, then the length and the words ("3:12 · 450 words").
+Clicking it plays the audio; its ⋯ menu shows the transcript, which is exactly what the model
+gets. The transcript is saved with the message and goes to the model on every request after, like
+any text file, as `<file name="memo.m4a">…</file>`.
 
 ## Size
 
