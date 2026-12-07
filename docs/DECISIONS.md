@@ -196,7 +196,7 @@ something, and paste the answer back where you were.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `huge`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `huge`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -759,6 +759,26 @@ something, and paste the answer back where you were.
     plain text, the same as Paste as plain text gives.
   - Cells are copied as written, so a cell that starts with `=` becomes a formula once it's in a
     spreadsheet.
+- **Links say where they go before you click.** Hovering one shows a tooltip after 300 ms: where it
+  goes in bold (the host, the mail address, the file), then the whole address. A link that could
+  mislead is marked ⚠, says why in its tooltip, and asks before it opens, with Cancel the button
+  to press (`checkLink` in `shared/links.ts`). A model can be steered by a page or file it read
+  into writing such a link, and a reply looks trustworthy, so this is for that, not for the model
+  making mistakes. It warns when:
+  - **The text names another site:** `[paypal.com](https://paypa1-login.example)`. Subdomains of
+    the same site are fine (`example.com` to `docs.example.com`). Text only counts as an address
+    with `https://`, `www.` or a common ending (.com, .io, .dev…), since `README.md` and
+    `main.rs` are file names that happen to end in real domains.
+  - **A user name hides the host:** `https://google.com@evil.example` goes to evil.example.
+  - **The host mixes in look-alike letters:** Greek, Cyrillic or Armenian under a Latin ending,
+    like `аpple.com` with a Cyrillic а. It's shown the way browsers show it (`xn--pple-43d.com`). A
+    whole name in one of those alphabets under its own ending (`пример.рф`) isn't flagged.
+  - **A mail link writes to someone other than its text says.**
+- **What a link opens:** http(s) in your browser and mailto in your mail app, straight away; any
+  other scheme (`vscode:`, `slack:`…) asks first, naming the app macOS would use. A `file:` link
+  only shows the file in Finder: opening it could run it. Script and data links never open.
+  Opening goes through main (`window.openLink`), which checks the scheme again. Middle-clicking a
+  link does nothing, so nothing gets past the check.
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, busy (its eyes blink), unread (teal dot) and error (red dot).
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header

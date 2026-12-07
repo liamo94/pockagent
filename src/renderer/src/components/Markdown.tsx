@@ -3,23 +3,41 @@ import {
   memo,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
-import ReactMarkdown, { type Components, type ExtraProps, type Options } from 'react-markdown'
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+  type ExtraProps,
+  type Options,
+  type UrlTransform,
+} from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
-import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, WrapTextIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, TriangleAlertIcon, WrapTextIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { api } from '@/lib/api'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { api, reportErrors } from '@/lib/api'
 import { copyText, pasteBack } from '@/lib/commands'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
+import { checkLink, linkKind, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
 
@@ -281,6 +299,93 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
   )
 }
 
+/** What a link does, under its address in the tooltip, when that isn't opening a web page. */
+const DOES: Partial<Record<LinkCheck['kind'], string>> = {
+  mail: 'Opens in your mail app',
+  file: 'Shows the file in Finder',
+  app: 'Opens in another app',
+  blocked: 'This link can’t be opened',
+}
+
+/**
+ * A link in a reply. Hovering shows where it really goes. One that could mislead (shared/links.ts)
+ * is marked ⚠, and it asks before opening, as does a link to another app.
+ */
+function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
+  const text = textOf(children)
+  const check = useMemo(() => checkLink(href, text), [href, text])
+  // Set while asking: the app that would open it ('' for a web page, or when macOS doesn't say).
+  const [asking, setAsking] = useState<string | null>(null)
+  // A footnote's link, and its way back, move within the reply.
+  if (href.startsWith('#')) return <a href={href}>{children}</a>
+  const open = (): void => reportErrors(api.window.openLink(href))
+  const click = (event: MouseEvent): void => {
+    event.preventDefault()
+    if (check.kind === 'blocked') return
+    if (check.kind === 'app') void api.window.linkApp(href).then(setAsking, () => setAsking(''))
+    else if (check.warning) setAsking('')
+    else open()
+  }
+  return (
+    <>
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          {/* The href lets the link be focused and read out; clicks go through `click`. */}
+          <a href={href} onClick={click} onAuxClick={(event) => event.preventDefault()}>
+            {children}
+            {check.warning && (
+              <TriangleAlertIcon aria-label="Check where this goes" className="ml-0.5 inline size-3 text-amber-500" />
+            )}
+          </a>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-80">
+          <div className="font-semibold">{check.destination || check.address}</div>
+          <div className="break-all opacity-80">{check.address}</div>
+          {DOES[check.kind] && <div className="opacity-80">{DOES[check.kind]}</div>}
+          {check.warning && <div className="mt-1 font-medium text-amber-300 dark:text-amber-700">{check.warning}</div>}
+        </TooltipContent>
+      </Tooltip>
+      <Dialog open={asking !== null} onOpenChange={(isOpen) => !isOpen && setAsking(null)}>
+        <DialogContent className="gap-3 bg-popover p-4 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {check.kind === 'app' ? `Open in ${asking || 'another app'}?` : `Open ${check.destination}?`}
+            </DialogTitle>
+            <DialogDescription>{check.warning ?? 'A link in this reply wants to open another app.'}</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs break-all">{check.address}</div>
+          {/* For a link that could mislead, Cancel is the button to press, and has focus. */}
+          <DialogFooter>
+            <Button
+              variant={check.warning ? 'default' : 'outline'}
+              size="sm"
+              autoFocus={!!check.warning}
+              onClick={() => setAsking(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={check.warning ? 'outline' : 'default'}
+              size="sm"
+              className={cn(check.warning && 'order-first')}
+              onClick={() => {
+                setAsking(null)
+                open()
+              }}
+            >
+              Open
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+/** Links keep any scheme, so another app's can ask before opening; script and data links go. */
+const urlTransform: UrlTransform = (url, key) =>
+  key === 'href' ? (url.startsWith('#') || linkKind(url) !== 'blocked' ? url : '') : defaultUrlTransform(url)
+
 const remarkPlugins = [remarkGfm]
 // Guessing a code block's language means trying every grammar, too slow to redo on each streamed
 // token, so a block still streaming only highlights code that names its language.
@@ -297,11 +402,7 @@ const rehypeDone: Options['rehypePlugins'] = [
 const components: Components = {
   pre: CodeBlock,
   table: TableBlock,
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ),
+  a: Link,
 }
 
 /** One top-level block, or a whole reply that can't be split. Renders again only when its text changes. */
@@ -313,6 +414,7 @@ const Block = memo(function Block({ text, streaming }: { text: string; streaming
           remarkPlugins={remarkPlugins}
           rehypePlugins={streaming ? rehypeStreaming : rehypeDone}
           components={components}
+          urlTransform={urlTransform}
         >
           {text}
         </ReactMarkdown>

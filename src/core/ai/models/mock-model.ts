@@ -91,6 +91,17 @@ And a small one that fits:
 | ⌘F | Find |
 `
 
+const LINKS_REPLY = `Links of every kind, to hover and click:
+
+- A plain one: [the docs](https://example.com/docs/getting-started), and one written out: https://example.com/a/very/long/path/that/goes/on/and/on?with=a&query=string
+- Text that names another site: [paypal.com](https://paypa1-login.example/verify)
+- A user name before an @: [Google](https://google.com@evil.example/login)
+- Look-alike letters: [Apple ID](https://\u0430pple.com/id)
+- Email: [help@example.com](mailto:help@example.com), and one that isn't who it says: [help@bank.com](mailto:attacker@evil.example)
+- Another app: [open in VS Code](vscode://file/tmp/notes.md), and a file: [notes](file:///tmp/notes.md)
+- A script, which never opens: [click me](javascript:alert(1))
+`
+
 /** Long enough for re-rendering the whole reply on every word to show. */
 const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
   LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
@@ -103,6 +114,10 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'This reply takes its time. '.repeat(20).trim(),
   },
   long: { about: 'a long Markdown reply with code, a table and a list', pace: 10, text: LONG_REPLY },
+  links: {
+    about: 'links of every kind: plain, misleading, email, another app, a file, a script',
+    text: LINKS_REPLY,
+  },
   tables: {
     about: 'a table too wide for the small window, and a small one',
     pace: 10,

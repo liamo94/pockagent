@@ -83,7 +83,8 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown (lists, links), highlighted code blocks with a language label,
+Shipped: GitHub-flavoured Markdown (lists, links that show where they go and warn when that could
+mislead), highlighted code blocks with a language label,
 copy and paste buttons, and a toggle to wrap long lines, and tables that scroll sideways when they
 don't fit, with copy and paste as Markdown, for a spreadsheet or as CSV.
 
@@ -93,8 +94,6 @@ don't fit, with copy and paste as Markdown, for a spreadsheet or as CSV.
   source. Models reach for them for flows and architecture.
 - **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to
   enlarge, save or copy.
-- **Links** (Phase 5). Show the full address on hover, and warn when the link text looks like a
-  different address from where it goes.
 - **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
   in Mail or Notes. Paste back can already strip it (Paste as plain text); offer rich text in both
   as well, so headings and bold survive.
