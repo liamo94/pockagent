@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
-import { findMentions, mentionBefore } from '@shared/folders'
+import { findMentions, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
 import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
@@ -26,6 +26,7 @@ import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
 import {
+  composerElement,
   composerRef,
   copyDraftAttachments,
   draftAttachment,
@@ -82,18 +83,35 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }
 
-  /** Attaches the folder or file at an `@path` you typed, once per draft. A path with nothing there stays text. */
+  /**
+   * Attaches the folder or file at an `@path` you typed, once per draft, and writes it as `@name`
+   * (shared/folders.ts). A path with nothing there stays as you typed it.
+   */
   const attachMention = async (path: string, to = chatId): Promise<void> => {
     const key = to ?? ''
     const tried = triedMentions.current.get(key) ?? new Set<string>()
     triedMentions.current.set(key, tried)
     if (tried.has(path)) return
     tried.add(path)
+    let name: string | null
     try {
-      await attachPath(path, to, { mention: path })
+      name = await attachPath(path, to)
     } catch (error) {
       toast.error((error as Error).message)
+      return
     }
+    if (!name) return
+    // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
+    tried.add(name)
+    // The text box shows this draft only if you're still in the chat it's for.
+    const input = useStore.getState().currentChatId === to ? composerElement() : null
+    let caret: number | null = null
+    updateDraft(to, (draft) => {
+      const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null)
+      caret = renamed.caret
+      return { ...draft, text: renamed.text }
+    })
+    if (input && caret !== null) requestAnimationFrame(() => input.setSelectionRange(caret, caret))
   }
 
   const add = (attachment: AttachmentInput, to = chatId): void => {

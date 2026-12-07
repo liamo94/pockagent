@@ -46,8 +46,6 @@ export interface DraftAttachment {
   folder?: { listing: FolderListing; ticked: string[] }
   /** A file ticked in a folder: the folder's key. Its chip shows it, and removing it removes this. */
   inFolder?: number
-  /** The `@path` you typed that attached it. */
-  mention?: string
 }
 
 export interface Draft {
@@ -257,6 +255,7 @@ let composerInput: HTMLTextAreaElement | null = null
 export const composerRef = (element: HTMLTextAreaElement | null): void => {
   composerInput = element
 }
+export const composerElement = (): HTMLTextAreaElement | null => composerInput
 
 /** The find bar's text box, so ⌘F can focus it again while it's open. */
 let findInput: HTMLInputElement | null = null

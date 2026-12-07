@@ -8,6 +8,7 @@ import {
   isLockfile,
   mayHoldSecrets,
   mentionBefore,
+  renameMentions,
   ticksWithFolder,
 } from './folders'
 
@@ -63,6 +64,19 @@ describe('findMentions', () => {
 
   it('leaves names and email addresses alone', () => {
     expect(findMentions('ask @liam or mail me@example.com/x')).toEqual([])
+  })
+
+  it('writes an attached @path as the name it attached as, keeping the caret in place', () => {
+    const text = 'see @~/dev/app and @~/dev/app, then more'
+    expect(renameMentions(text, '~/dev/app', 'app', text.length)).toEqual({
+      text: 'see @app and @app, then more',
+      caret: 'see @app and @app, then more'.length,
+    })
+    // A caret inside the mention goes after it; one before it stays put.
+    expect(renameMentions('see @~/dev/app', '~/dev/app', 'app', 8).caret).toBe(8)
+    expect(renameMentions('see @~/dev/app', '~/dev/app', 'app', 2).caret).toBe(2)
+    expect(renameMentions('@"~/My Folder" ok', '~/My Folder', 'My Folder').text).toBe('@"My Folder" ok')
+    expect(renameMentions('@~/a/b', '~/other', 'b').text).toBe('@~/a/b')
   })
 
   it('finds the @path you just finished typing', () => {

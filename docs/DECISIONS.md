@@ -365,8 +365,12 @@ something, and paste the answer back where you were.
   - **`@path`** starts at your home folder (`@~/dev/app`, `@Documents/notes`) or is a full path
     (`@/tmp/x`); `@"~/My Folder"` for one with spaces. A bare `@name` needs a `/`, so `@liam`
     stays a name. A space after it attaches what's there, and so does sending; a path to a file
-    attaches the file. A path with nothing there stays text, quietly, since `@types/node` or
-    `@/lib/api` in a coding question isn't meant as one. Autocomplete waits for 8.2.
+    attaches the file. Once it attaches, the text says `@app` (or `@notes.txt`) instead, the name
+    the attachment has, so the model can match it to `<folder name="app">` and doesn't get a full
+    path with your username in it. It changes in the composer rather than only in the request, so
+    what you see is what's sent. A path with nothing there stays as you typed it, quietly, since
+    `@types/node` or `@/lib/api` in a coding question isn't meant as one. Autocomplete waits for
+    8.2.
   - **The picker** opens straight away from ⌘K or a drop, but not for `@path`, so it doesn't
     interrupt your typing; click the chip to open it. Several folders dropped at once open none.
     **Nothing is ticked at first**, so a folder sends only its tree unless you choose more.

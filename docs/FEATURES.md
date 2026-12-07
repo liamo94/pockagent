@@ -142,9 +142,6 @@ language label and a copy button.
 ## Attachments
 
 - **Audio** (Phase 4).
-- **What an `@path` tells the model** (Phase 4). Typing `@~/dev/app` attaches the folder, but the
-  message still has the full path in it, your username too, which the folder's tree leaves out
-  on purpose.
 - **Ticked files as they are when you send** (Phase 4). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
 - **Scans to models that only read text** (Phase 4). A scanned PDF has no text to send a model

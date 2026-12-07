@@ -115,6 +115,10 @@ README.md
 </folder>
 ```
 
+Typing `@~/dev/app` in a message attaches the folder too, and the text becomes `@app` once it
+has: the model can match that to `<folder name="app">`, and the full path, with your username in
+it, stays on your Mac.
+
 Each file you tick follows as its own attachment, named by its path in the folder
 (`<file name="app/src/index.ts">`), so it reads the same as a file attached on its own, and a
 ticked PDF or image goes the way it always does. Nothing is ticked at first, so a folder costs

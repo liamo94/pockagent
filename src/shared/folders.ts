@@ -147,3 +147,28 @@ export function findMentions(text: string): Mention[] {
 /** The `@path` that ends right before `at`, as when you've just typed a space after it. */
 export const mentionBefore = (text: string, at: number): Mention | null =>
   findMentions(text.slice(0, at)).find((m) => m.end === at) ?? null
+
+/**
+ * Writes each `@path` for `path` as `@name`, once what's there has attached, so the model sees the
+ * name the attachment has rather than a full path with your username in it. A caret at `caret`
+ * stays where it was in the text around it; one inside the mention goes after it.
+ */
+export function renameMentions(
+  text: string,
+  path: string,
+  name: string,
+  caret: number | null = null,
+): { text: string; caret: number | null } {
+  const written = /\s/.test(name) ? `@"${name}"` : `@${name}`
+  let renamed = ''
+  let from = 0
+  let moved = caret
+  for (const m of findMentions(text)) {
+    if (m.path !== path) continue
+    renamed += text.slice(from, m.start) + written
+    if (caret !== null && moved !== null && caret >= m.end) moved += written.length - (m.end - m.start)
+    else if (caret !== null && caret > m.start) moved = renamed.length
+    from = m.end
+  }
+  return { text: renamed + text.slice(from), caret: moved }
+}

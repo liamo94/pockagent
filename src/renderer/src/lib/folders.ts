@@ -25,18 +25,14 @@ const addToDraft = (chatId: string | null, item: DraftAttachment): void =>
   useStore.getState().updateDraft(chatId, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
 
 /** Adds a folder main listed to a chat's draft, with nothing ticked, and opens the picker on it if `pick`. */
-export function addFolder(
-  listing: FolderListing,
-  chatId: string | null,
-  { pick = false, mention }: { pick?: boolean; mention?: string } = {},
-): void {
+export function addFolder(listing: FolderListing, chatId: string | null, { pick = false } = {}): void {
   const input: AttachmentInput = {
     kind: 'folder',
     name: listing.name,
     mediaType: 'text/plain',
     data: new TextEncoder().encode(listing.tree),
   }
-  const item: DraftAttachment = { ...draftAttachment(input), folder: { listing, ticked: [] }, mention }
+  const item: DraftAttachment = { ...draftAttachment(input), folder: { listing, ticked: [] } }
   addToDraft(chatId, item)
   if (pick) useStore.getState().setFolderPicker({ draft: chatId ?? '', key: item.key })
 }
@@ -50,22 +46,18 @@ export async function chooseFolder(): Promise<void> {
 
 /**
  * Attaches what's at a path you dropped or typed after `@`: a folder, opening the picker if `pick`,
- * or a file. Resolves to false when there's nothing there.
+ * or a file. Resolves to the name it attached as, or null when there's nothing there.
  */
-export async function attachPath(
-  path: string,
-  chatId: string | null,
-  { pick = false, mention }: { pick?: boolean; mention?: string } = {},
-): Promise<boolean> {
+export async function attachPath(path: string, chatId: string | null, { pick = false } = {}): Promise<string | null> {
   const found = await api.folders.open(path)
-  if (!found) return false
-  if ('folder' in found) addFolder(found.folder, chatId, { pick, mention })
-  else
-    addToDraft(chatId, {
-      ...draftAttachment(await fileToAttachment(toFile(found.file.name, found.file.data))),
-      mention,
-    })
-  return true
+  if (!found) return null
+  if ('folder' in found) {
+    addFolder(found.folder, chatId, { pick })
+    return found.folder.name
+  }
+  const input = await fileToAttachment(toFile(found.file.name, found.file.data))
+  addToDraft(chatId, draftAttachment(input))
+  return input.name
 }
 
 /**

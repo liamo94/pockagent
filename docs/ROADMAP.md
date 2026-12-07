@@ -68,10 +68,7 @@ in Phase 4 turns out to be cheap, pull it forward.
     hides with `returnFocus`, as Esc does. With the window pinned and you working in another app,
     that brings forward whichever app came before pockagent instead. Hand focus back only when the
     window had it (`ChatWindow.hide`), for every way it hides.
-25. **What an `@path` tells the model.** Typing `@~/dev/app` attaches the folder, and the message
-    keeps the path as you typed it, username and all, though the tree leaves the full path out on
-    purpose. Decide whether to swap it for `@app` once it attaches, or keep what you wrote.
-26. **Ticked files as they are when you send.** A folder's ticked files are read when you tick
+25. **Ticked files as they are when you send.** A folder's ticked files are read when you tick
     them (`lib/folders.ts`). Read them again when you send, or say which changed since.
 
 ## Phase 5: Better replies
