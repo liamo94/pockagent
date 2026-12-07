@@ -1,6 +1,6 @@
 import type { Dirent } from 'node:fs'
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
-import { basename, isAbsolute, join, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import ignore, { type Ignore } from 'ignore'
 import type { FolderEntry } from '@shared/folders'
 
@@ -45,18 +45,22 @@ export const BUILT_IN_IGNORES = [
   'DerivedData/',
 ]
 
-/** Ignore rules from one file, which apply below the folder it's in (`base`, '' for the top). */
+/**
+ * Ignore rules from one file, which apply below the folder it's in: `base` inside the folder
+ * you picked ('' for its top), or above it, `prefix` being the way down from there ("src/").
+ */
 interface Rules {
   base: string
+  prefix: string
   ig: Ignore
 }
 
 const isIgnored = (rules: Rules[], path: string, dir: boolean): boolean => {
   let ignored = false
   // Rules deeper down come later and win, as in git; `!pattern` brings a path back.
-  for (const { base, ig } of rules) {
+  for (const { base, prefix, ig } of rules) {
     if (base && !path.startsWith(`${base}/`)) continue
-    const result = ig.test((base ? path.slice(base.length + 1) : path) + (dir ? '/' : ''))
+    const result = ig.test(prefix + (base ? path.slice(base.length + 1) : path) + (dir ? '/' : ''))
     if (result.ignored) ignored = true
     else if (result.unignored) ignored = false
   }
@@ -66,8 +70,47 @@ const isIgnored = (rules: Rules[], path: string, dir: boolean): boolean => {
 const readText = (path: string): Promise<string | null> => readFile(path, 'utf8').catch(() => null)
 
 /**
+ * The rules from above the folder you picked, when it's inside a git repo: the .gitignore files
+ * from the repo's top down to it, and .git/info/exclude. Picking `app/src` still leaves out what
+ * `app/.gitignore` does. None if the folder you picked is itself ignored: you chose it.
+ */
+async function rulesAbove(root: string): Promise<Rules[]> {
+  const above: string[] = []
+  let top: string | null = null
+  for (let dir = dirname(root); dir !== dirname(dir); dir = dirname(dir)) {
+    above.unshift(dir)
+    if (
+      await lstat(join(dir, '.git')).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      top = dir
+      break
+    }
+  }
+  if (!top) return []
+  const rules: Rules[] = []
+  const exclude = await readText(join(top, '.git', 'info', 'exclude'))
+  const prefixOf = (dir: string): string => `${relative(dir, root).split(sep).join('/')}/`
+  if (exclude) rules.push({ base: '', prefix: prefixOf(top), ig: ignore().add(exclude) })
+  for (const dir of above) {
+    const gitignore = await readText(join(dir, '.gitignore'))
+    if (gitignore) rules.push({ base: '', prefix: prefixOf(dir), ig: ignore().add(gitignore) })
+  }
+  let ignored = false
+  for (const { prefix, ig } of rules) {
+    const result = ig.test(prefix)
+    if (result.ignored) ignored = true
+    else if (result.unignored) ignored = false
+  }
+  return ignored ? [] : rules
+}
+
+/**
  * Lists a folder, nearest entries first, so a big one still shows every top-level folder before
- * stopping. Follows .gitignore files at every level, .git/info/exclude and BUILT_IN_IGNORES: an
+ * stopping. Follows .gitignore files at every level, and above it up to its repo's top (rulesAbove),
+ * .git/info/exclude and BUILT_IN_IGNORES: an
  * ignored folder is listed but not looked into, and an ignored file is left out. Symlinks are
  * listed, not followed. A folder it can't read is listed, empty.
  */
@@ -75,9 +118,9 @@ export async function walkFolder(
   root: string,
   { maxEntries = MAX_FOLDER_ENTRIES } = {},
 ): Promise<{ name: string; entries: FolderEntry[]; truncated: boolean }> {
-  const top: Rules[] = [{ base: '', ig: ignore().add(BUILT_IN_IGNORES) }]
+  const top: Rules[] = [{ base: '', prefix: '', ig: ignore().add(BUILT_IN_IGNORES) }, ...(await rulesAbove(root))]
   const exclude = await readText(join(root, '.git', 'info', 'exclude'))
-  if (exclude) top.push({ base: '', ig: ignore().add(exclude) })
+  if (exclude) top.push({ base: '', prefix: '', ig: ignore().add(exclude) })
 
   const entries: FolderEntry[] = []
   const queue: { path: string; rules: Rules[] }[] = [{ path: '', rules: top }]
@@ -93,7 +136,7 @@ export async function walkFolder(
     const gitignore = items.some((d) => d.name === '.gitignore' && d.isFile())
       ? await readText(join(full, '.gitignore'))
       : null
-    const rules = gitignore ? [...above, { base: dir, ig: ignore().add(gitignore) }] : above
+    const rules = gitignore ? [...above, { base: dir, prefix: '', ig: ignore().add(gitignore) }] : above
     items.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     const sizes = await Promise.all(
       items.map((d) =>

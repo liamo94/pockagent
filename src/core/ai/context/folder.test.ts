@@ -75,6 +75,25 @@ describe('walkFolder', () => {
     expect(paths((await walkFolder(root)).entries)).not.toContain('b.md')
   })
 
+  it('follows the repo’s rules from above a subfolder you picked', async () => {
+    await mkdir(join(outside, '.git', 'info'), { recursive: true })
+    await writeFile(join(outside, '.git', 'info', 'exclude'), 'notes.md\n')
+    await writeFile(join(outside, '.gitignore'), 'app/gen/\n*.tmp\n')
+    await files({ 'gen/out.ts': '', 'a.tmp': '', 'notes.md': '', 'keep.ts': '' })
+    const { entries } = await walkFolder(root)
+    expect(entries).toEqual([
+      { path: 'gen', dir: true, size: 0, ignored: true },
+      { path: 'keep.ts', dir: false, size: 0 },
+    ])
+  })
+
+  it('ignores the rules above when the folder you picked is itself ignored', async () => {
+    await mkdir(join(outside, '.git'))
+    await writeFile(join(outside, '.gitignore'), 'app/\n')
+    await files({ 'a.ts': '' })
+    expect(paths((await walkFolder(root)).entries)).toEqual(['a.ts'])
+  })
+
   it('lists symlinks without following them', async () => {
     await files({ 'real/a.ts': '' })
     await symlink(outside, join(root, 'up'))
