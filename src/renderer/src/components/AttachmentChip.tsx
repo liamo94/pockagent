@@ -1,6 +1,7 @@
-import { FileTextIcon, FolderIcon, XIcon } from 'lucide-react'
+import { AudioLinesIcon, FileTextIcon, FolderIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
+import { audioSummary } from '@shared/audio'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
-import type { DocumentInfo, PdfInfo } from '@shared/types'
+import type { AudioInfo, DocumentInfo, PdfInfo } from '@shared/types'
 import { cn } from '@/lib/utils'
 
 /** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
@@ -27,6 +28,7 @@ export function AttachmentChip({
   imageUrl,
   pdf,
   document,
+  audio,
   onRemove,
   size = 'md',
 }: {
@@ -35,23 +37,32 @@ export function AttachmentChip({
   imageUrl?: string
   pdf?: PdfSending
   document?: DocumentInfo
+  /** Audio's length and words, or null while it's being transcribed. `onOpen` shows the transcript. */
+  audio?: { info: AudioInfo | null; onOpen?: () => void }
   onRemove: () => void
   size?: 'sm' | 'md'
 }) {
   const box = size === 'sm' ? 'size-12' : 'size-14'
+  const Box = audio?.onOpen ? 'button' : 'div'
   return (
     <div className="group relative">
       {imageUrl ? (
         <img src={imageUrl} alt={name} className={cn(box, 'rounded-lg border object-cover')} />
       ) : (
-        <div
+        <Box
+          {...(audio?.onOpen ? { type: 'button' as const, onClick: audio.onOpen, title: 'Read the transcript' } : {})}
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
-            pdf || document ? 'max-w-60' : 'max-w-40',
-            'flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-xs',
+            pdf || document || audio ? 'max-w-60' : 'max-w-40',
+            'flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
+            audio?.onOpen && 'hover:border-teal',
           )}
         >
-          <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+          {audio ? (
+            <AudioLinesIcon className="size-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+          )}
           <div className="min-w-0">
             <div className="truncate">{name}</div>
             {pdf && <PdfLine pdf={pdf} />}
@@ -63,8 +74,16 @@ export function AttachmentChip({
                 {DOCUMENT_FORMATS[document.format].name} · {documentSummary(document)}
               </div>
             )}
+            {audio &&
+              (audio.info ? (
+                <div className="truncate text-muted-foreground">{audioSummary(audio.info)}</div>
+              ) : (
+                <div className="flex items-center gap-1 text-muted-foreground">
+                  <LoaderCircleIcon className="size-3 animate-spin" /> Transcribing…
+                </div>
+              ))}
           </div>
-        </div>
+        </Box>
       )}
       <button
         type="button"

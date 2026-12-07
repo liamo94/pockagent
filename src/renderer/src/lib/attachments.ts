@@ -1,3 +1,4 @@
+import { audioType } from '@shared/audio'
 import { DOCUMENT_FORMATS, documentFormat, iWorkTip } from '@shared/documents'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
@@ -62,6 +63,8 @@ const isPdf = (data: Uint8Array): boolean => new TextDecoder().decode(data.subar
 export async function fileToAttachment(file: File, name = file.name): Promise<AttachmentInput> {
   const tip = iWorkTip(name)
   if (tip) throw new Error(tip)
+  // Transcribing costs money, so audio only goes through audioToAttachment, for a message.
+  if (audioType(name)) throw new Error(`${name}: audio can only be attached to a message.`)
   const data = new Uint8Array(await file.arrayBuffer())
   const format = documentFormat(name)
   if (format) {
@@ -78,9 +81,31 @@ export async function fileToAttachment(file: File, name = file.name): Promise<At
     return { kind: 'pdf', name, mediaType: 'application/pdf', data, pdf }
   }
   if (!looksLikeText(data)) {
-    throw new Error(`${name}: only images, PDFs, Office files and text files can be attached.`)
+    throw new Error(`${name}: only images, PDFs, Office files, audio and text files can be attached.`)
   }
   return { kind: 'text', name: name || 'Text', mediaType: file.type || 'text/plain', data }
+}
+
+/** How long an audio file is, from its header, or null when the browser can't tell. */
+function audioSeconds(file: File): Promise<number | null> {
+  const url = URL.createObjectURL(file)
+  return new Promise<number | null>((resolve) => {
+    const audio = new Audio()
+    audio.preload = 'metadata'
+    // A WebM recording often says Infinity until it has been played through.
+    audio.onloadedmetadata = () => resolve(Number.isFinite(audio.duration) ? audio.duration : null)
+    audio.onerror = () => resolve(null)
+    audio.src = url
+  }).finally(() => URL.revokeObjectURL(url))
+}
+
+/**
+ * Turns an audio file into an attachment by transcribing it (core/ai/transcription.ts), which
+ * costs money, logged under the chat it's for. Throws a message to show you.
+ */
+export async function audioToAttachment(file: File, chatId: string | null): Promise<AttachmentInput> {
+  const [data, seconds] = await Promise.all([file.arrayBuffer().then((b) => new Uint8Array(b)), audioSeconds(file)])
+  return api.attachments.transcribe(file.name, data, seconds, chatId ?? '')
 }
 
 /** Code files often have no MIME type, so check the bytes: text has no NULs and decodes as UTF-8. */

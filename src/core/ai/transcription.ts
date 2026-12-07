@@ -1,0 +1,93 @@
+import type { TranscriptionModelV4 } from '@ai-sdk/provider'
+import { transcribe } from 'ai'
+import { audioType, canShrinkAudio, countWords, MAX_AUDIO_BYTES, MAX_TRANSCRIBE_BYTES } from '@shared/audio'
+import type { AudioInfo, ModelPrice, ModelRef } from '@shared/types'
+import { describeError } from './errors'
+import type { LogUsage } from './usage-meter'
+
+/**
+ * Transcription: speech in, text out, from a model made only for that. Chat models like Claude
+ * don't hear audio, so an audio file is turned into text when you attach it, and the chat model
+ * reads the transcript like any text file. A transcription model has its own AI SDK type and call
+ * (`transcribe`), and is priced by the minute of audio rather than by the token. See
+ * docs/concepts/transcription.md.
+ */
+
+/** A transcription model you can use, with what to log its calls under. */
+export interface TranscriptionChoice {
+  model: TranscriptionModelV4
+  ref: ModelRef
+  price?: ModelPrice
+}
+
+export interface Transcribed {
+  text: string
+  info: AudioInfo
+  /** The audio to keep: the file itself, or the smaller copy that was sent when it had to shrink. */
+  name: string
+  mediaType: string
+  data: Uint8Array
+}
+
+export class Transcriber {
+  constructor(
+    private deps: {
+      /** The model to use, or null when no provider that transcribes is connected. */
+      model: () => Promise<TranscriptionChoice | null>
+      /** Shrinks audio to an M4A at speech quality (macOS's afconvert). */
+      shrink: (data: Uint8Array, name: string) => Promise<Uint8Array>
+      log: LogUsage
+      now?: () => number
+    },
+  ) {}
+
+  /**
+   * Transcribes an audio file you're attaching, for `chatId` ('' for a new chat). `seconds` is how
+   * long it is, as the UI read it; the model doesn't always say, and the price depends on it.
+   * Throws a sentence to show you.
+   */
+  async transcribe(input: {
+    name: string
+    data: Uint8Array
+    seconds: number | null
+    chatId: string
+  }): Promise<Transcribed> {
+    const { name } = input
+    const type = audioType(name)
+    if (!type) throw new Error(`${name} isn’t an audio file pockagent can read.`)
+    if (input.data.byteLength > MAX_AUDIO_BYTES) throw new Error(`${name} is too large to attach.`)
+    let sent = { name, mediaType: type, data: input.data }
+    if (sent.data.byteLength > MAX_TRANSCRIBE_BYTES) {
+      if (!canShrinkAudio(name)) throw new Error(`${name} is over 25 MB. Save it as M4A or MP3, then attach that.`)
+      const data = await this.deps.shrink(input.data, name)
+      if (data.byteLength > MAX_TRANSCRIBE_BYTES) {
+        throw new Error(`${name} is too long to transcribe. Up to about two hours of audio works.`)
+      }
+      sent = { name: name.replace(/\.[^.]+$/, '.m4a'), mediaType: 'audio/mp4', data }
+    }
+
+    const choice = await this.deps.model()
+    if (!choice) throw new Error('Add an OpenAI key in Settings to transcribe audio.')
+    let result: Awaited<ReturnType<typeof transcribe>>
+    try {
+      result = await transcribe({ model: choice.model, audio: sent.data })
+    } catch (error) {
+      throw new Error(`${name} couldn’t be transcribed. ${describeError(error)}`, { cause: error })
+    }
+    const seconds = input.seconds ?? result.durationInSeconds ?? null
+    this.deps.log({
+      at: (this.deps.now ?? Date.now)(),
+      chatId: input.chatId,
+      kind: 'transcription',
+      model: choice.ref,
+      usage: {
+        inputTokens: 0,
+        outputTokens: 0,
+        ...(seconds ? { audioSeconds: seconds } : {}),
+        ...(choice.price ? { price: choice.price } : {}),
+      },
+    })
+    const text = result.text.trim()
+    return { text, info: { seconds, words: countWords(text) }, ...sent }
+  }
+}

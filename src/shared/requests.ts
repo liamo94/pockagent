@@ -11,6 +11,7 @@ export const REQUEST_KINDS: Record<RequestLabel['kind'], string> = {
   title: 'Title',
   summary: 'Summary',
   replay: 'Replay',
+  transcription: 'Transcription',
 }
 
 /** A part of a message that was sent: text as text, anything else (an image, a tool call) as data. */

@@ -20,7 +20,8 @@ This has consequences:
   (`instructions` in the AI SDK). While a chat has no tools, which is every chat for now, the
   system prompt starts with a note saying so (`no-tools.md`, see [prompts](prompts.md)).
 - Your messages become `user` messages. Text attachments are pasted in, wrapped in
-  `<file name="...">` tags, and a folder as its file tree in `<folder name="...">` tags (below).
+  `<file name="...">` tags, a folder as its file tree in `<folder name="...">` tags (below), and
+  audio as its transcript (see [transcription](transcription.md)).
   Images go as image files, which vision models can read. PDFs go as files or as their text
   (below).
 - Replies become `assistant` messages. A reply that used tools becomes several messages, because

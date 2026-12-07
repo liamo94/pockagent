@@ -301,6 +301,8 @@ function Note({ entry, files, ticked }: { entry: FolderEntry; files: number; tic
   if (entry.link) return note('link', '', 'Links aren’t followed')
   if (entry.dir) return files ? note(ticked ? `${ticked} of ${files}` : `${files}`) : null
   if (folderFileKind(entry.path) === 'binary') return note('can’t attach')
+  if (folderFileKind(entry.path) === 'audio')
+    return note('attach it on its own', '', 'Audio is transcribed, which costs a little')
   if (mayHoldSecrets(entry.path)) {
     return note('may hold secrets', 'text-amber-700 dark:text-amber-400', 'Ticking its folder leaves it out')
   }

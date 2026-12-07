@@ -22,6 +22,8 @@ export const promptsApi = ({ store, emit }: AppContext): ApiGroups['prompts'] =>
     }),
     delete: changing((id: string) => store.deletePrompt(id)),
     addAttachment: changing(async (promptId: string, attachment) => {
+      // Its transcript is written once, for a message; a prompt would need a new one each run.
+      if (attachment.kind === 'audio') throw new Error('Audio can’t be saved with a prompt yet.')
       checkAttachments([attachment])
       await store.addPromptAttachment(promptId, attachment)
     }),

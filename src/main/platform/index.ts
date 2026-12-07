@@ -26,6 +26,11 @@ export interface Platform {
   requestScreenPermission(): void
   /** A screenshot of a region or window you pick, as PNG bytes, or null if you cancel. */
   captureScreen(): Promise<Uint8Array | null>
+  /**
+   * Audio made small enough to transcribe: mono M4A at speech quality, about 11 MB an hour.
+   * `name` says its format. Throws when it can't read it.
+   */
+  shrinkAudio(data: Uint8Array, name: string): Promise<Uint8Array>
 
   // Not built yet: placeholders for roadmap features, so callers can be written against them.
   /** The app you came from, and its page if it's a browser (Phase 10: context from your Mac). */
@@ -52,6 +57,9 @@ const fallback: Platform = {
   canCaptureScreen: () => false,
   requestScreenPermission: () => {},
   captureScreen: notYet,
+  shrinkAudio: async () => {
+    throw new Error('Shrinking audio only works on macOS so far. Attach a file under 25 MB.')
+  },
   frontmostApp: notYet,
 }
 

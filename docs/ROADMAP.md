@@ -34,7 +34,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
-13. **Audio,** transcribed before sending.
 14. **A page from a link,** attached as text.
 15. **Open an attachment** full size or in Quick Look.
 16. **Attach… in ⌘K.** A screenshot from there should go in the chat on screen, not a new one as
@@ -63,13 +62,21 @@ in Phase 4 turns out to be cheap, pull it forward.
     `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
     export a copy), which needs the app and an Automation permission. Until then, give the old
     Office formats a tip like iWork's (save as `.docx` and so on): today they get "only images,
-    PDFs, Office files and text files can be attached", which reads wrong for a Word file.
+    PDFs, Office files, audio and text files can be attached", which reads wrong for a Word file.
 24. **The answer view's fade hands focus back only if it has it.** A finished answer fades and
     hides with `returnFocus`, as Esc does. With the window pinned and you working in another app,
     that brings forward whichever app came before pockagent instead. Hand focus back only when the
     window had it (`ChatWindow.hide`), for every way it hides.
 25. **Ticked files as they are when you send.** A folder's ticked files are read when you tick
     them (`lib/folders.ts`). Read them again when you send, or say which changed since.
+26. **Video files.** Transcribe a video's soundtrack (`.mp4`, `.mov`): OpenAI takes `.mp4`, and
+    `afconvert` can pull the audio out of a bigger one first.
+27. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
+    February 2027; check what replaces it. A meeting recording reads far better with names.
+28. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
+    isn't recorded. Showing its request and reply would make it as visible as a chat call.
+29. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and
+    transcribing again each time costs money. Saving the transcript with the prompt would fix it.
 
 ## Phase 5: Better replies
 
@@ -187,7 +194,10 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
    keeps a backup.
 5. **Lock with Touch ID** (optional) before showing chat history.
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
-   models.dev. Needs 6.13.
+   models.dev. Needs 6.13, and 7.7 for audio.
+7. **Transcribe on your Mac.** Apple's SpeechAnalyzer (macOS 26) transcribes on the device: free,
+   private and fast. It needs a small Swift helper and the Speech Recognition permission. Use it
+   without an OpenAI key, and always in local-only mode. Concept page: transcription.
 
 ## Phase 8: Files and folders
 

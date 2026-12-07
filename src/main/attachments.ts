@@ -1,5 +1,6 @@
 import { protocol } from 'electron'
 import type { ChatStore } from '@core/storage/chat-store'
+import { MAX_TRANSCRIBE_BYTES } from '@shared/audio'
 import { documentFormat } from '@shared/documents'
 import type { AttachmentInput } from '@shared/types'
 
@@ -19,6 +20,7 @@ const LIMITS = {
   pdf: MAX_PDF_BYTES,
   document: MAX_PDF_BYTES,
   folder: MAX_TEXT_BYTES,
+  audio: MAX_TRANSCRIBE_BYTES,
 }
 
 /** Must run before the app is ready. */
@@ -39,9 +41,11 @@ export function serveAttachments(store: ChatStore): void {
 /** Attachments come from the UI, so check them before saving. */
 export function checkAttachments(attachments: AttachmentInput[]): void {
   for (const a of attachments) {
-    if (!(a.kind in LIMITS)) throw new Error('Only images, PDFs, Office files, text files and folders can be attached.')
+    if (!(a.kind in LIMITS))
+      throw new Error('Only images, PDFs, Office files, audio, text files and folders can be attached.')
     if (a.data.byteLength > LIMITS[a.kind]) throw new Error(`${a.name} is too large to attach.`)
     if (a.kind === 'pdf' && a.mediaType !== 'application/pdf') throw new Error(`${a.name} isn’t a PDF.`)
+    if (a.kind === 'audio' && !a.audio) throw new Error(`${a.name} hasn’t been transcribed.`)
     if (a.kind === 'document' && !documentFormat(a.name))
       throw new Error(`${a.name} isn’t a Word, Excel or PowerPoint file.`)
   }

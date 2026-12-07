@@ -1,5 +1,5 @@
 import type { CliProvider } from '../definition'
-import { MOCK_LIMITS, MockModel } from '../mock-model'
+import { MOCK_LIMITS, MockModel, MockTranscriptionModel } from '../mock-model'
 
 /**
  * Scripted replies and errors on demand, for trying the app for free. Main only lists it in dev
@@ -36,4 +36,6 @@ export const mock: CliProvider<{ connectedAt: number }> = {
     },
   ],
   languageModel: (_connection, modelId) => new MockModel(modelId),
+  // Only used without an OpenAI key, which comes first.
+  transcription: { modelId: 'mock-transcribe', model: () => new MockTranscriptionModel() },
 }

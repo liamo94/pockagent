@@ -75,8 +75,8 @@ export const isInlinedFile = (text: string): boolean =>
   (text.startsWith('<folder name="') && text.endsWith('</folder>'))
 
 /**
- * Text files are inlined as text, and a folder as its file tree; images go as files, which vision
- * models can read. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
+ * Text files are inlined as text, a folder as its file tree and audio as its transcript; images go
+ * as files, which vision models can read. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
  */
 async function userMessage(
   message: Message,
@@ -95,6 +95,8 @@ async function userMessage(
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || noPdfText(a.name)) })
     else if (a.kind === 'document')
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no text]`) })
+    else if (a.kind === 'audio')
+      content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no speech in it]`) })
     else if (a.kind === 'folder')
       content.push({ type: 'text', text: inlineFolder(a.name, new TextDecoder().decode(stored.data)) })
     else {

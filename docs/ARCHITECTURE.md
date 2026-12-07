@@ -53,6 +53,8 @@ core/
     count-tokens.ts  Counts a request exactly with the provider's free counting endpoint.
     usage-meter.ts  Logs every model call's tokens and cost, for the usage dashboard. Middleware
                   on every model ProviderRegistry hands out, always on.
+    transcription.ts  Turns audio you attach into text with a transcription model, shrinking a
+                  big file first, and logs what it cost.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.

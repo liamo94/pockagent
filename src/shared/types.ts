@@ -21,6 +21,8 @@ export interface ModelPrice {
   cacheRead?: number
   /** Writing to the prompt cache: Anthropic charges a little more than `input`. Missing means the same as `input`. */
   cacheWrite?: number
+  /** A transcription model's price per minute of audio, in USD (shared/audio.ts). */
+  audioMinute?: number
 }
 
 /** What a model can do, when the catalogue knows. Missing means unknown, not no. */
@@ -165,8 +167,17 @@ export interface Chat extends Timestamps {
 export type MessageRole = 'user' | 'assistant' | 'summary'
 export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
 
-/** A 'folder' is its file tree as text; the files ticked in it are attachments of their own. */
-export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder'
+/**
+ * A 'folder' is its file tree as text; the files ticked in it are attachments of their own. 'audio'
+ * goes as its transcript.
+ */
+export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio'
+
+/** An audio file's length, when it could be read, and its transcript's words (shared/audio.ts). */
+export interface AudioInfo {
+  seconds: number | null
+  words: number
+}
 
 /** What main read from a Word, Excel or PowerPoint file (shared/documents.ts). */
 export interface DocumentInfo {
@@ -194,6 +205,8 @@ export interface AttachmentMeta {
   pdf?: PdfInfo & { asText: boolean }
   /** An Office file's format and what's in it. */
   document?: DocumentInfo
+  /** An audio file's length and its transcript's words. */
+  audio?: AudioInfo
 }
 
 /**
@@ -256,11 +269,13 @@ export interface TokenUsage {
    * reply), so it isn't the chat's size. Missing on an estimate.
    */
   contextTokens?: number
+  /** Audio transcribed, for a transcription model priced by the minute. */
+  audioSeconds?: number
 }
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay'
+  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay' | 'transcription'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string
@@ -391,6 +406,8 @@ export interface AttachmentInput {
   asText?: boolean
   /** An Office file's format and what's in it, read by main when you attach it. */
   document?: DocumentInfo
+  /** An audio file's transcript, written when you attach it, since writing it costs money. */
+  audio?: AudioInfo & { transcript: string }
 }
 
 export interface SearchResult {

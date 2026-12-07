@@ -4,6 +4,21 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-07: transcription
+
+- **First use of the AI SDK's `transcribe`** and `TranscriptionModelV4`, a model type of its own
+  next to chat models. `@ai-sdk/openai`'s `.transcription(id)` makes one. Audio you attach is
+  transcribed with it, and the chat model gets the text. See
+  [concepts/transcription.md](concepts/transcription.md).
+- **OpenAI's `gpt-transcribe`,** not `gpt-4o-mini-transcribe`: OpenAI's speech-to-text guide says
+  `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` and `gpt-4o-transcribe-diarize` shut
+  down on 26 February 2027. `gpt-transcribe` is $0.0045 a minute, and its responses don't say how
+  long the audio was (the SDK lists `duration: false` for it), so the UI reads the length from
+  the file. Files go up to 25 MB.
+- **models.dev doesn't list transcription models,** so the price lives in `shared/audio.ts`.
+  `ModelPrice` gained `audioMinute` and `TokenUsage` gained `audioSeconds`, and `costOf` adds
+  them.
+
 ## 2026-12-06: PDFs
 
 - **Providers read PDFs as text plus page images.** Anthropic turns each page into its text and

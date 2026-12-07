@@ -303,7 +303,7 @@ something, and paste the answer back where you were.
 
 ## Chatting
 
-- **Plain chat only for now.** Attachments are images, PDFs, Office files, text files and folders. More capabilities come later.
+- **Plain chat only for now.** Attachments are images, PDFs, Office files, audio, text files and folders. More capabilities come later.
 - **PDFs go as the file to models that read them, and as their text to the rest,** the way
   Claude.ai does it (`shared/pdf.ts`, `core/ai/context/pdf.ts`). See
   [concepts/context.md](concepts/context.md#pdfs).
@@ -357,6 +357,32 @@ something, and paste the answer back where you were.
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
     PowerPoint or PDF. Their format has no reliable open reader.
   - CSV and TSV already went as text files.
+- **Audio goes as its transcript,** written by OpenAI's `gpt-transcribe` when you attach it
+  (`core/ai/transcription.ts`, `shared/audio.ts`). None of our providers' chat models hear audio.
+  See [concepts/transcription.md](concepts/transcription.md).
+  - **It needs an OpenAI key.** Without one, attaching audio says to add one. In dev, Mock
+    transcribes when there's no key. On-device transcription with Apple's SpeechAnalyzer is a
+    follow-up (7.7), and local-only mode will need it.
+  - **`gpt-transcribe`, not `gpt-4o-mini-transcribe`:** OpenAI shuts the `gpt-4o-*-transcribe`
+    models and `whisper-1` down on 26 February 2027.
+  - **Transcribed when you attach,** once, since it costs money: the chip says "Transcribing…",
+    then "3:12 · 450 words", and clicking it, or the sent message's chip, shows the transcript.
+    Sending waits until it's done. The transcript is saved with the message (`extracted_text`)
+    and the audio with it, for Open an attachment (4.15). You can't edit a transcript yet.
+  - **Formats:** MP3, M4A (Voice Memos), WAV, AAC, FLAC, Ogg (including WhatsApp's `.opus`) and
+    WebM. Video waits (4.26).
+  - **Size:** OpenAI takes 25 MB. A bigger file is shrunk first with macOS's `afconvert` to mono
+    AAC at 16 kHz and 24 kbps, about two hours in 25 MB, and that smaller copy is what's kept
+    (`talk.wav` becomes `talk.m4a`). Ogg and WebM can't be shrunk, so over 25 MB they're refused
+    with a tip to save as M4A or MP3. Attaching tops out at 200 MB.
+  - **Sent as** `<file name="memo.m4a">` with the transcript as plain text: no timestamps or
+    speakers (4.27).
+  - **Cost:** $0.0045 a minute, logged in Usage as a Transcription under the chat it was for. The
+    price is in `shared/audio.ts`, since models.dev doesn't list transcription models.
+    `gpt-transcribe` doesn't say how long the audio was, so the UI reads the length from the file
+    (the window's CSP allows `media-src blob:` for it).
+  - **Not in saved prompts** or in a folder's ticked files: either would transcribe it again each
+    time. Attach audio on its own.
 - **A folder goes as its file tree plus the files you tick,** the way Repomix packs a repo and
   Claude.ai's GitHub import picks files (`core/ai/context/folder.ts`, `shared/folders.ts`). See
   [concepts/context.md](concepts/context.md#folders).

@@ -1,4 +1,5 @@
 import { createOpenAI } from '@ai-sdk/openai'
+import { TRANSCRIPTION_MODEL, TRANSCRIPTION_PRICE } from '@shared/audio'
 import type { ApiKeyProvider } from '../definition'
 import { chatModels } from '../model-lists'
 import { getJson } from './http'
@@ -26,6 +27,11 @@ export const openai: ApiKeyProvider = {
     return chatModels('openai', body.data, isOpenAIChatModel)
   },
   languageModel: (key, modelId, fetch) => createOpenAI({ apiKey: key, fetch })(modelId),
+  transcription: {
+    modelId: TRANSCRIPTION_MODEL,
+    price: TRANSCRIPTION_PRICE,
+    model: (key) => createOpenAI({ apiKey: key }).transcription(TRANSCRIPTION_MODEL),
+  },
   // The AI SDK sends replies to the Responses API, and this is its counting endpoint:
   // https://developers.openai.com/api/reference/resources/responses/subresources/input_tokens
   tokenCounter: {
