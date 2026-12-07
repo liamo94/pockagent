@@ -159,10 +159,10 @@ something, and paste the answer back where you were.
   it. Only a reply written after the latest summary (not just below it, where Compact can leave
   an older one) and from the chat's model counts, and never Claude
   Code's: its count includes its own prompt. Its chats are estimated throughout.
-- **The composer counts the next request as you type,** left of Send: the chat's size plus an
-  estimate of your message and attachments, against what the model can read ("13K / 136K"),
-  amber from 80% and red past it. Without a known limit it shows only your message ("~200").
-  Drafts are never sent to be counted.
+- **The composer counts the next request as you type,** left of Send, from 80% of what the model
+  can read: the chat's size plus an estimate of your message and attachments, against that limit
+  ("113K / 136K"), amber, and red past it. Below 80% it's hidden, as noise you don't need; ⌘K →
+  Chat info has the numbers any time. Drafts are never sent to be counted.
 - **Counting exactly is a choice in Chat info, not automatic.** It's free, but it's a network
   call, and the provider's count already arrives with every reply. Not in the inspector, as
   planned: a sent request already has the provider's count there, as tokens in. It counts by
@@ -183,7 +183,9 @@ something, and paste the answer back where you were.
   - The chat's total in the header still adds up only the replies and summaries in the chat, so
     it can be less than the dashboard: titles and replies you regenerated away aren't in it.
 - **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
-  shows the chat's total next to its title. A reply on your plan shows its tokens instead
+  shows the chat's total next to its title. Both only while you hover (the reply, or the title
+  and the header's buttons), so they stay out of the way; notes that say something is different
+  about a reply (stopped, cut off, another model) always show. A reply on your plan shows its tokens instead
   ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
   written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
   the hover adds what it would have cost at API prices, which Claude Code reports; that never
@@ -217,6 +219,13 @@ something, and paste the answer back where you were.
     stays quietly in the menu bar.
 - **Window behaviour (like Mangle):**
   - It opens next to the cursor when you use the hotkey, and under the menu bar icon when you click it.
+    It keeps 12 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
+    cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
+    there.
+  - **Drag it by the header,** the chat's title included. The title can't be part of the drag
+    area, since that would swallow the double-click that renames the chat, so it moves the window
+    itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from
+    where it was then. Before, dragging from the title did nothing.
   - Esc, or clicking into another app, hides it and hands focus back to the app you were in.
     Hiding hands focus back only when the window had it (`ChatWindow.hide`), so a pinned window
     that hides while you work in another app, like an answer fading, leaves you where you are.
@@ -330,7 +339,8 @@ something, and paste the answer back where you were.
   - The new chat keeps the model and system prompt you'd set for it, either way.
   - The shot is shrunk like any pasted image, so it costs the same tokens as pasting it.
 - **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
-- **Settings** is a page inside the chat window, not a separate window.
+- **Settings** is a page inside the chat window, not a separate window. At its foot, a line
+  points to Mangle on the App Store: "If you like pockagent, you'll like Mangle".
 - **No Dock icon.** Launch at login is off by default.
 
 ## Chatting
