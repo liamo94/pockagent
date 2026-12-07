@@ -16,6 +16,7 @@ import { resolveSettings } from '@shared/settings'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
 import type { AppContext } from './app-context'
+import { clearCopies } from './attachment-copies'
 import { registerAttachmentScheme, serveAttachments } from './attachments'
 import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
@@ -224,6 +225,8 @@ async function start(): Promise<void> {
     applySettings,
   }
   serveAttachments(store)
+  // Copies opened before a crash or a forced quit.
+  clearCopies()
   serveApi(createApi(ctx), chatWindow.win.webContents)
 
   applySettings(settings.settings)
@@ -240,5 +243,6 @@ async function start(): Promise<void> {
   app.on('will-quit', () => {
     clearInterval(purgeTimer)
     store.close()
+    clearCopies()
   })
 }

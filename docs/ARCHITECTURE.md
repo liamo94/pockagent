@@ -151,6 +151,10 @@ tested. `frontmostApp` is already there as a placeholder for a roadmap feature. 
 shortcuts that use these, ⌃⌥A and ⌃⌥S, are in `main/quick-actions.ts`, with ⌃⌥Q. ⌃⌥Q and ⌃⌥A
 open the compact answer view: `ChatWindow.showQuick` in main, `components/QuickView.tsx` in the UI.
 
+**Something you can do with an attachment.** Add it to `attachmentActions` in
+`renderer/src/lib/attachment-actions.ts`. The composer, sent messages and saved prompts all read
+their click and ⋯ menu from there.
+
 **A theme.** Copy `renderer/src/themes/mangle.css`, rename the selector, import it in
 `styles.css`, and add it to the picker in Settings.
 

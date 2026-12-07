@@ -24,6 +24,7 @@ import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
+import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
 import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage } from '@/lib/attachments'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
@@ -63,7 +64,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
   const setFolderPicker = useStore((s) => s.setFolderPicker)
-  const showAttachmentText = useStore((s) => s.showAttachmentText)
   /** A link you pasted on its own, offered as a page to attach. */
   const [linkOffer, setLinkOffer] = useState<string | null>(null)
   /** The `@path`s tried in each chat's draft, so each is looked up once ('' is the new chat). */
@@ -189,17 +189,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       to,
     )
 
-  /** What the model reads of an attachment, to show when its chip is clicked: a transcript, a page's text. */
-  const openText = ({ input, waiting }: DraftAttachment): (() => void) | undefined => {
-    if (waiting) return undefined
-    if (input.audio) {
-      const text = input.audio.transcript
-      return () => showAttachmentText({ name: input.name, text, kind: 'audio' })
-    }
-    if (input.page)
-      return () => showAttachmentText({ name: input.name, text: new TextDecoder().decode(input.data), kind: 'page' })
-    return undefined
-  }
+  /** Opening a file in the composer, and its ⋯ menu, with the text the model will read where it's known already. */
+  const actionsOf = ({ input }: DraftAttachment): AttachmentActions =>
+    attachmentActions(input, {
+      data: input.data,
+      text: input.audio?.transcript ?? (input.page ? new TextDecoder().decode(input.data) : undefined),
+    })
 
   const addFiles = async (files: Iterable<File>): Promise<void> => {
     const to = chatId
@@ -430,7 +425,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   audio={p.input.audio}
                   page={p.input.page}
                   waiting={p.waiting}
-                  onOpen={openText(p)}
+                  actions={actionsOf(p)}
                   onRemove={() => remove(p.key)}
                 />
               ),

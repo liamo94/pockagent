@@ -34,7 +34,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
-15. **Open an attachment** full size or in Quick Look.
 16. **Attach… in ⌘K.** A screenshot from there should go in the chat on screen, not a new one as
     ⌃⌥S does. Attach folder… shipped with folders (4.12); put it with the rest.
 17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
@@ -79,6 +78,8 @@ in Phase 4 turns out to be cheap, pull it forward.
 30. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
     scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
     a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
+31. **Open a message's attachment from the keyboard.** With a message picked (⌥↑), O opens its
+    attachment in Quick Look, or a list when it has several (`lib/attachment-actions.ts`).
 
 ## Phase 5: Better replies
 

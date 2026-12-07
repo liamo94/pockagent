@@ -1,50 +1,83 @@
+import { writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { app, shell } from 'electron'
 import { readDocument } from '@core/ai/context/office'
 import { readPdf } from '@core/ai/context/pdf'
 import { fetchLink } from '@core/ai/context/web-page'
+import { attachmentFileName } from '@core/lib/file-name'
 import type { ApiGroups } from '@shared/api'
-import type { AppContext } from '../app-context'
 import { DOCUMENT_FORMATS, documentFormat } from '@shared/documents'
+import type { AttachmentFile } from '@shared/types'
+import type { AppContext } from '../app-context'
+import { writeCopy } from '../attachment-copies'
 import { checkAttachments } from '../attachments'
 
-export const attachmentsApi = ({ transcriber, store }: AppContext): ApiGroups['attachments'] => ({
-  describePdf: async (name, data) => {
-    checkAttachments([{ kind: 'pdf', name, mediaType: 'application/pdf', data }])
-    return (await readPdf(name, data)).info
-  },
-  describeDocument: async (name, data) => {
-    const format = documentFormat(name)
-    if (!format) throw new Error(`${name} isn’t a Word, Excel or PowerPoint file.`)
-    checkAttachments([{ kind: 'document', name, mediaType: DOCUMENT_FORMATS[format].mediaType, data }])
-    return readDocument(name, format, data).info
-  },
-  transcribe: async (name, data, seconds, chatId) => {
-    const done = await transcriber.transcribe({ name, data, seconds, chatId })
-    return {
-      kind: 'audio',
-      name: done.name,
-      mediaType: done.mediaType,
-      data: done.data,
-      audio: { ...done.info, transcript: done.text },
-    }
-  },
-  text: async (id) => {
-    const found = await store.getAttachmentData(id)
-    if (!found) return null
-    // A page's Markdown is the attachment itself; a transcript is saved beside the audio.
-    return found.text ?? (found.mediaType === 'text/markdown' ? new TextDecoder().decode(found.data) : null)
-  },
-  fetchLink: async (url) => {
-    const fetched = await fetchLink(url)
-    if (fetched.kind === 'file') return { file: fetched }
-    const { info, text } = fetched
-    return {
-      page: {
-        kind: 'page',
-        name: info.title,
-        mediaType: 'text/markdown',
-        data: new TextEncoder().encode(text),
-        page: info,
-      },
-    }
-  },
-})
+export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): ApiGroups['attachments'] => {
+  /** An attachment's bytes: from the database for a saved one, as they are for one in the composer. */
+  const bytesOf = async (file: AttachmentFile): Promise<{ mediaType: string; data: Uint8Array }> => {
+    if ('data' in file) return file
+    const found = await store.getAttachmentData(file.id)
+    if (!found) throw new Error(`${file.name} isn’t there any more.`)
+    return found
+  }
+
+  return {
+    describePdf: async (name, data) => {
+      checkAttachments([{ kind: 'pdf', name, mediaType: 'application/pdf', data }])
+      return (await readPdf(name, data)).info
+    },
+    describeDocument: async (name, data) => {
+      const format = documentFormat(name)
+      if (!format) throw new Error(`${name} isn’t a Word, Excel or PowerPoint file.`)
+      checkAttachments([{ kind: 'document', name, mediaType: DOCUMENT_FORMATS[format].mediaType, data }])
+      return readDocument(name, format, data).info
+    },
+    transcribe: async (name, data, seconds, chatId) => {
+      const done = await transcriber.transcribe({ name, data, seconds, chatId })
+      return {
+        kind: 'audio',
+        name: done.name,
+        mediaType: done.mediaType,
+        data: done.data,
+        audio: { ...done.info, transcript: done.text },
+      }
+    },
+    text: async (id) => {
+      const found = await store.getAttachmentData(id)
+      if (!found) return null
+      // A transcript or a document's text is saved beside the file; a page's Markdown or a folder's
+      // tree is the attachment itself.
+      return found.text ?? (found.mediaType.startsWith('text/') ? new TextDecoder().decode(found.data) : null)
+    },
+    open: async (file, how) => {
+      const { mediaType, data } = await bytesOf(file)
+      const path = await writeCopy(file.name, mediaType, data)
+      if (how === 'look') return chatWindow.previewFile(path, file.name)
+      const error = await shell.openPath(path)
+      if (error) throw new Error(`${file.name} couldn’t be opened: ${error}`)
+    },
+    saveAs: async (file) => {
+      const { mediaType, data } = await bytesOf(file)
+      const path = await chatWindow.saveDialog({
+        defaultPath: join(app.getPath('downloads'), attachmentFileName(file.name, mediaType)),
+      })
+      if (!path) return null
+      await writeFile(path, data)
+      return basename(path)
+    },
+    fetchLink: async (url) => {
+      const fetched = await fetchLink(url)
+      if (fetched.kind === 'file') return { file: fetched }
+      const { info, text } = fetched
+      return {
+        page: {
+          kind: 'page',
+          name: info.title,
+          mediaType: 'text/markdown',
+          data: new TextEncoder().encode(text),
+          page: info,
+        },
+      }
+    },
+  }
+}
