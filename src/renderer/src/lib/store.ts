@@ -28,6 +28,7 @@ import { Batcher } from '@shared/batcher'
 import { availableModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
+import { setFold, type OpenFolds } from '@shared/open-folds'
 import { chatsToKeep, finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
@@ -175,6 +176,8 @@ interface State {
   foundMessageId: string | null
   /** The message picked with ⌥↑ or ⌥↓ in the open chat. MessageList gives it the keyboard. */
   selectedMessageId: string | null
+  /** The thoughts, tool calls and summaries you opened, by `foldKey`. See shared/open-folds.ts. */
+  openFolds: OpenFolds
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
   editLastRequested: boolean
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
@@ -276,6 +279,7 @@ interface Actions {
   /** Closes the find bar and gives the keyboard back to the composer. */
   closeFind(): void
   setFoundMessage(messageId: string | null): void
+  setFoldOpen(key: string, open: boolean): void
   /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
@@ -627,6 +631,7 @@ export const useStore = create<StoreState>()((set, get) => {
     findOpen: false,
     foundMessageId: null,
     selectedMessageId: null,
+    openFolds: {},
     editLastRequested: false,
     addingKey: false,
     requests: [],
@@ -702,6 +707,7 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     setFoundMessage: (messageId) => set({ foundMessageId: messageId }),
+    setFoldOpen: (key, open) => set((s) => ({ openFolds: setFold(s.openFolds, key, open) })),
 
     clearSelectedMessage(focus) {
       set({ selectedMessageId: null })
@@ -947,6 +953,13 @@ export const useCurrentProvider = (): ProviderInfo | null => useStore(currentPro
 export const useCurrentMessages = (): Message[] => useStore(currentMessages)
 /** Whether requests are being recorded. Main decides the default (shared/settings.ts, resolveSettings). */
 export const useRecording = (): boolean => useStore((s) => !!s.settings?.recordRequests)
+
+/** Whether a fold (`foldKey`) is open, and a way to open or close it, kept as the message list redraws it. */
+export function useFold(key: string): [boolean, (open: boolean) => void] {
+  const open = useStore((s) => key in s.openFolds)
+  const setFoldOpen = useStore((s) => s.setFoldOpen)
+  return [open, (next) => setFoldOpen(key, next)]
+}
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 export const useQueued = (chatId: string | null): QueuedMessage | null =>

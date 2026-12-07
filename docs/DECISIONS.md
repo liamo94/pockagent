@@ -701,9 +701,12 @@ something, and paste the answer back where you were.
     you scroll, so the keyboard, an edit in progress and the highlight don't vanish with them.
   - **Scrolling up holds still:** a message measured as it comes into view above the screen moves
     the scroll position by the difference, so what you're reading doesn't jump.
-  - **Messages scrolled far away forget what you opened in them:** a folded thought, a summary, a
-    tool call. Selecting text with the mouse only reaches the messages on the page; Copy chat
-    takes all of it.
+  - **What you open in a message stays open** when it's scrolled away and back: a thought, a
+    tool call, a summary. The store keeps which ones (`openFolds`, `shared/open-folds.ts`), by
+    message, for every chat until you quit, rather than dropping them with a chat's messages: it's
+    a few bytes each. Mermaid's source toggle and HTML preview will keep theirs there too. A
+    regenerated reply is a new message, so it starts folded.
+  - Selecting text with the mouse only reaches the messages on the page; Copy chat takes all of it.
   - **The UI keeps the messages of six chats in memory:** the open one and the five you opened
     before it (`chatsToKeep` in `shared/recent-chats.ts`), plus any that are replying, have a
     message queued or are in the answer view. Others are dropped when you open a chat and fetched

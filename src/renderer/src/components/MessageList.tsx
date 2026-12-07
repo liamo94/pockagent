@@ -18,6 +18,7 @@ import {
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
+import { foldKey } from '@shared/open-folds'
 import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
@@ -40,7 +41,7 @@ import { attachmentActions } from '@/lib/attachment-actions'
 import { formatBytes } from '@/lib/attachments'
 import { copyText, inspect, pasteBack, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
-import { useBusy, useChatStatus, useCurrentChat, useRecording, useStore } from '@/lib/store'
+import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { attachmentMenu } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
@@ -397,7 +398,7 @@ function AssistantMessage({
   return (
     <div className="group relative">
       {message.parts.length > 0 ? (
-        <MessageParts parts={message.parts} streaming={streaming} />
+        <MessageParts messageId={message.id} parts={message.parts} streaming={streaming} />
       ) : (
         streaming && <TypingDots />
       )}
@@ -489,7 +490,7 @@ function AssistantMessage({
  * them. Shows "Summarising…" while one is being written. See docs/concepts/compaction.md.
  */
 function SummaryDivider({ message }: { message?: Message }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useFold(foldKey(message?.id ?? ''))
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const usage = message ? usageLabel(message.usage) : null
   const label = (

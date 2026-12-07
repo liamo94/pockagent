@@ -1,10 +1,25 @@
+import type { ReactNode } from 'react'
 import { BrainIcon, ChevronRightIcon, LoaderCircleIcon, WrenchIcon } from 'lucide-react'
+import { foldKey } from '@shared/open-folds'
 import type { MessagePart, ReasoningPart, ToolPart, ToolState } from '@shared/types'
+import { useFold } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 
-/** A reply's parts in order: thinking, text, tool calls. See shared/message-parts.ts. */
-export function MessageParts({ parts, streaming }: { parts: MessagePart[]; streaming: boolean }) {
+/**
+ * A reply's parts in order: thinking, text, tool calls. See shared/message-parts.ts. Which thoughts
+ * and tool calls are open is kept by `messageId` in the store, since the message list can drop the
+ * message and draw it again.
+ */
+export function MessageParts({
+  messageId,
+  parts,
+  streaming,
+}: {
+  messageId: string
+  parts: MessagePart[]
+  streaming: boolean
+}) {
   return (
     <div className="flex flex-col gap-2">
       {parts.map((part, i) => {
@@ -13,9 +28,9 @@ export function MessageParts({ parts, streaming }: { parts: MessagePart[]; strea
           case 'text':
             return part.text ? <Markdown key={i} text={part.text} streaming={streaming && last} /> : null
           case 'reasoning':
-            return <Reasoning key={i} part={part} active={streaming && last} />
+            return <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
           case 'tool':
-            return <ToolCall key={i} part={part} />
+            return <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
         }
       })}
     </div>
@@ -23,16 +38,16 @@ export function MessageParts({ parts, streaming }: { parts: MessagePart[]; strea
 }
 
 /** Collapsed by default: the answer matters more than how the model got there. */
-function Reasoning({ part, active }: { part: ReasoningPart; active: boolean }) {
+function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; active: boolean }) {
   return (
-    <details className="group/fold rounded-lg border bg-card/50 text-xs">
+    <Fold fold={fold}>
       <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
         <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
         <BrainIcon className="size-3.5" />
         {active ? 'Thinking…' : 'Thought'}
       </summary>
       <div className="selectable border-t px-3 py-2 whitespace-pre-wrap text-muted-foreground">{part.text}</div>
-    </details>
+    </Fold>
   )
 }
 
@@ -46,9 +61,9 @@ const TOOL_STATE: Record<ToolState, string> = {
 
 const pretty = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value, null, 2))
 
-function ToolCall({ part }: { part: ToolPart }) {
+function ToolCall({ fold, part }: { fold: string; part: ToolPart }) {
   return (
-    <details className="group/fold rounded-lg border bg-card/50 text-xs">
+    <Fold fold={fold}>
       <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 select-none">
         <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-open/fold:rotate-90" />
         {part.state === 'running' ? (
@@ -68,6 +83,20 @@ function ToolCall({ part }: { part: ToolPart }) {
           <pre className="whitespace-pre-wrap text-muted-foreground">{pretty(part.output)}</pre>
         )}
       </div>
+    </Fold>
+  )
+}
+
+/** A `<details>` whose open state is kept in the store under `fold`. */
+function Fold({ fold, children }: { fold: string; children: ReactNode }) {
+  const [open, setOpen] = useFold(fold)
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group/fold rounded-lg border bg-card/50 text-xs"
+    >
+      {children}
     </details>
   )
 }
