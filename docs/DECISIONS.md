@@ -786,12 +786,19 @@ something, and paste the answer back where you were.
   - **The text names another site:** `[paypal.com](https://paypa1-login.example)`. Subdomains of
     the same site are fine (`example.com` to `docs.example.com`). Text only counts as an address
     with `https://`, `www.` or a common ending (.com, .io, .dev…), since `README.md` and
-    `main.rs` are file names that happen to end in real domains.
+    `main.rs` are file names that happen to end in real domains. Endings that are mostly script
+    files (.sh, .pl, .cc, .in) don't count either, so `[install.sh](…/install.sh)` doesn't warn;
+    .so, .ai and .app do, for `notion.so` and the like.
   - **A user name hides the host:** `https://google.com@evil.example` goes to evil.example.
   - **The host mixes in look-alike letters:** Greek, Cyrillic or Armenian under a Latin ending,
     like `аpple.com` with a Cyrillic а. It's shown the way browsers show it (`xn--pple-43d.com`). A
-    whole name in one of those alphabets under its own ending (`пример.рф`) isn't flagged.
-  - **A mail link writes to someone other than its text says.**
+    whole name in one of those alphabets under its own ending (`пример.рф`) isn't flagged. Nor is
+    a name written out in its own letters (`münchen.de`), but one written as `xn--…` under a Latin
+    ending is, since that form could hide look-alike letters.
+  - **A mail link writes to someone other than its text says,** or to more people than it shows,
+    with `?cc=` or `?bcc=`.
+  - **A link connects to a server** (`smb:`, `afp:`, `ftp:`…): Finder connects, and the server
+    can ask for your password.
 - **What a link opens:** http(s) in your browser and mailto in your mail app, straight away; any
   other scheme (`vscode:`, `slack:`…) asks first, naming the app macOS would use. A `file:` link
   only shows the file in Finder: opening it could run it. Script and data links never open.
