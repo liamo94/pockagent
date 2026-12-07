@@ -53,3 +53,18 @@ export function stepChatCycle(
 /** Letting go of ⌃: the recent list, with only the chat you stopped on moved to the front. */
 export const finishChatCycle = (cycle: ChatCycle, currentChatId: string | null): string[] =>
   currentChatId ? touchRecent(cycle.recent, currentChatId) : cycle.recent
+
+/**
+ * Which of the chats loaded in the UI keep their messages in memory: the last `limit` you opened
+ * besides the open one, and any it still needs (a reply streaming, a message queued, the answer
+ * view's chat). The rest are fetched again if you open them; that's quick.
+ */
+export function chatsToKeep(
+  loaded: string[],
+  recent: string[],
+  needed: (string | null | undefined)[],
+  limit = 5,
+): string[] {
+  const keep = new Set([...recent.slice(0, limit + 1), ...needed])
+  return loaded.filter((id) => keep.has(id))
+}

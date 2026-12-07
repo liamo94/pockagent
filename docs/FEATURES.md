@@ -83,21 +83,19 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown (lists, tables, links) and highlighted code blocks with a
-language label and a copy button.
+Shipped: GitHub-flavoured Markdown and maths. Links show where they go and warn when that could
+mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a toggle to wrap
+long lines. Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a
+spreadsheet or as CSV.
 
-- **Code block wrap toggle** (Phase 5). Long lines scroll sideways, which is awkward in the small
-  window.
-- **Tables that fit** (Phase 5). Tables render but have little styling. They need borders, sideways
-  scrolling in the small window, and copy as Markdown or CSV.
-- **Maths** (Phase 5). Render LaTeX with KaTeX. Models write maths in LaTeX whether we render it or
-  not.
+- **Display maths that hugs its `$$`** (Phase 5). remark-math only reads `$$` on a line of its own
+  as the start of display maths, so `$$\begin{aligned}` … `\end{aligned}$$` over several lines
+  reads on to the end of the reply, which then shows as one maths error. Put such `$$` on lines of
+  their own before parsing, the way `\[…\]` already is (`normalizeMath`).
 - **Mermaid diagrams** (Phase 5). Draw ` ```mermaid ` blocks as diagrams, with a toggle to see the
   source. Models reach for them for flows and architecture.
 - **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to
   enlarge, save or copy.
-- **Links** (Phase 5). Show the full address on hover, and warn when the link text looks like a
-  different address from where it goes.
 - **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
   in Mail or Notes. Paste back can already strip it (Paste as plain text); offer rich text in both
   as well, so headings and bold survive.
@@ -336,13 +334,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Performance
 
-- **Long chats** (Phase 5). `MessageList` renders every message, and the store keeps every chat
-  you've opened in memory until you quit. Render only what's on screen, load older messages as you
-  scroll, and drop chats you haven't looked at in a while.
 - **Long code blocks while they stream** (Phase 5). Only a reply's last block is parsed again as it
   streams, but a long code block is one block: a 500-line file is parsed and highlighted again
   every frame, about 5.5 ms of an 8 ms frame at 120 Hz. Highlight only the lines that have
   finished, or keep finished lines' highlighting and redo only the last few.
+- **Folds stay open while you scroll** (Phase 5). Only the messages near the screen are on the
+  page, so one scrolled far away forgets that you opened its thinking, its summary or a tool call.
 - **Faster first words** (Ongoing): warm up connections when the window opens.
 - **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
   thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or

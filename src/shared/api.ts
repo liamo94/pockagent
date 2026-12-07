@@ -165,6 +165,13 @@ export interface PockagentApi {
      */
     startDrag(): void
     drag(): void
+    /**
+     * Opens a link from a reply (shared/links.ts): a web page in your browser, mailto in your mail
+     * app, a file shown in Finder, another scheme in its app. Script and data links never open.
+     */
+    openLink(url: string): Promise<void>
+    /** The app macOS would open a link with, like "Visual Studio Code", or '' if none. */
+    linkApp(url: string): Promise<string>
   }
   /** The chats the compact answer view starts. Each resolves to the new chat once its reply has started. */
   quick: {
@@ -268,7 +275,16 @@ export const API_METHODS = {
   },
   folders: { choose: true, open: true, read: true },
   clipboard: { take: true, link: true, text: true, write: true, dismiss: true },
-  window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true, startDrag: true, drag: true },
+  window: {
+    ready: true,
+    pasteBack: true,
+    setQuickHeight: true,
+    leaveQuick: true,
+    startDrag: true,
+    drag: true,
+    openLink: true,
+    linkApp: true,
+  },
   quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },

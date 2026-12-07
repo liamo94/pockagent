@@ -52,10 +52,19 @@ function ChatView() {
   const chatId = useStore((s) => s.currentChatId)
   const busy = useBusy(chatId)
   const findOpen = useStore((s) => s.findOpen)
+  // A chat that isn't in memory yet (never opened, or forgotten) loads in a moment: show nothing
+  // meanwhile rather than flash the new-chat greeting.
+  const loading = useStore((s) => !!s.currentChatId && !s.messages[s.currentChatId])
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       {findOpen && messages.length > 0 && <FindBar />}
-      {messages.length === 0 ? <EmptyChat /> : <MessageList messages={messages} />}
+      {loading ? (
+        <div className="flex-1" />
+      ) : messages.length === 0 ? (
+        <EmptyChat />
+      ) : (
+        <MessageList messages={messages} />
+      )}
       <Composer busy={busy} chatId={chatId} />
     </div>
   )

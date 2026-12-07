@@ -111,18 +111,73 @@
   & blockquote {
     @apply border-l-2 pl-3 text-muted-foreground;
   }
+  /* Tables (TableBlock in Markdown.tsx): cells wrap, within limits, before the table scrolls sideways. */
   & table {
-    @apply w-full border-collapse text-xs;
+    @apply w-full border-collapse text-xs tabular-nums;
   }
   & th,
   & td {
-    @apply border px-2 py-1 text-left;
+    @apply px-2.5 py-1.5 align-top;
+    /* Each column at least as wide as its longest cell, up to a limit (rehypeTableColumns), plus
+       padding; past that, words and URLs break wherever they need to. */
+    min-width: calc(var(--min-ch, 6) * 1ch + 1.25rem);
+    max-width: calc(40ch + 1.25rem);
+    overflow-wrap: anywhere;
+  }
+  /* GFM's column alignment arrives as align="right" or "center". */
+  & th:not([align]),
+  & td:not([align]) {
+    text-align: left;
+  }
+  & th {
+    @apply bg-muted/60 font-medium;
+  }
+  & td {
+    @apply border-t;
+  }
+  & tbody tr:hover td {
+    @apply bg-muted/40;
   }
   & :not(pre) > code {
     @apply rounded bg-code-bg px-1 py-0.5 font-mono text-[0.85em];
   }
   & hr {
     @apply border-border;
+  }
+}
+
+/* Code blocks (Markdown.tsx). Each line is a span.code-line with its indent (shared/code-lines.ts). */
+.markdown pre {
+  tab-size: 4;
+}
+.code-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  & .code-line {
+    display: block;
+    /* A wrapped line carries on two columns past where its text starts, or halfway at most. */
+    --hang: min(calc((var(--indent) + 2) * 1ch), 50%);
+    padding-left: var(--hang);
+    text-indent: calc(-1 * var(--hang));
+  }
+}
+
+/* Maths (KaTeX, Markdown.tsx). Display maths scrolls sideways when it's too wide. */
+.markdown {
+  & .katex {
+    font-size: 1.1em;
+  }
+  & .math-block {
+    margin-inline: 0;
+  }
+  & .katex-display {
+    margin: 0;
+    padding: 0.25em 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  & .katex-error {
+    @apply font-mono text-[0.85em] whitespace-pre-wrap;
   }
 }
 

@@ -28,7 +28,7 @@ import { Batcher } from '@shared/batcher'
 import { availableModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
-import { finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
+import { chatsToKeep, finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
 import { shrinkImage } from './attachments'
@@ -171,6 +171,8 @@ interface State {
   deletedChat: Chat | null
   /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
   findOpen: boolean
+  /** The message holding ⌘F's current match, which MessageList keeps on the page so it can be shown. */
+  foundMessageId: string | null
   /** The message picked with ⌥↑ or ⌥↓ in the open chat. MessageList gives it the keyboard. */
   selectedMessageId: string | null
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
@@ -273,6 +275,7 @@ interface Actions {
   openFind(): void
   /** Closes the find bar and gives the keyboard back to the composer. */
   closeFind(): void
+  setFoundMessage(messageId: string | null): void
   /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
@@ -329,6 +332,21 @@ export const useStore = create<StoreState>()((set, get) => {
     const messages = await api.messages.list(chatId)
     set((s) => ({ messages: { ...s.messages, [chatId]: messages } }))
   }
+  /** Drops the messages of chats you haven't opened lately (`chatsToKeep`), so memory doesn't grow all session. */
+  const forgetUnusedChats = (): void =>
+    set((s) => {
+      const loaded = Object.keys(s.messages)
+      const needed = [
+        s.currentChatId,
+        s.quickChat?.chatId,
+        ...Object.keys(s.queued),
+        ...loaded.filter((id) => isBusy(s.statuses[id])),
+      ]
+      const keep = chatsToKeep(loaded, s.recentChatIds, needed)
+      return keep.length === loaded.length
+        ? {}
+        : { messages: Object.fromEntries(keep.map((id) => [id, s.messages[id]!])) }
+    })
   /** Chats being fetched again because streamed updates went missing; once at a time is enough. */
   const resyncing = new Set<string>()
   const resync = (chatId: string): void => {
@@ -607,6 +625,7 @@ export const useStore = create<StoreState>()((set, get) => {
     quickQuestion: '',
     deletedChat: null,
     findOpen: false,
+    foundMessageId: null,
     selectedMessageId: null,
     editLastRequested: false,
     addingKey: false,
@@ -638,9 +657,11 @@ export const useStore = create<StoreState>()((set, get) => {
         systemPromptOpen: false,
         selectedMessageId: null,
         findOpen: false,
+        foundMessageId: null,
         recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
       }))
       api.chats.viewing(chatId)
+      forgetUnusedChats()
       if (chatId) await loadMessages(chatId)
       get().focusComposer()
     },
@@ -676,9 +697,11 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     closeFind() {
-      set({ findOpen: false })
+      set({ findOpen: false, foundMessageId: null })
       get().focusComposer()
     },
+
+    setFoundMessage: (messageId) => set({ foundMessageId: messageId }),
 
     clearSelectedMessage(focus) {
       set({ selectedMessageId: null })
