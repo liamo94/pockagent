@@ -161,8 +161,6 @@ language label and a copy button.
 - **Pages that need JavaScript** (Phase 9). A page from a link is fetched without running its
   scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
   would get what you see in a browser.
-- **Open a message's attachment from the keyboard** (Phase 4). ⌥↑ picks a message, and C, E and R
-  act on it; O could open its first attachment, or a list of them.
 - **The attach button offers every way** (Phase 4). The paperclip only picks files. A menu on it
   could offer a screenshot, a page and a folder too, as ⌘K does.
 
@@ -370,9 +368,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
-- **Switching apps from the keyboard** (Phase 4, from the end-of-Phase-4 review). The window hides
-  when you click into another app. Bringing another app forward by script left it up and still
-  counting as focused, so ⌘Tab may too; check by hand.
 - **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
   are left out entirely. Once tools exist, a failed reply may already have run a tool, and the
   model needs to know it did, or it may run it again.

@@ -220,6 +220,9 @@ something, and paste the answer back where you were.
   - Esc, or clicking into another app, hides it and hands focus back to the app you were in.
     Hiding hands focus back only when the window had it (`ChatWindow.hide`), so a pinned window
     that hides while you work in another app, like an answer fading, leaves you where you are.
+    ⌘Tab to another app hides it too, as a click does (checked by hand). Another app brought
+    forward by a script doesn't blur the panel, so the window stays up then; nothing does that in
+    everyday use, so there's no watcher for it.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
   - A pin button stops it hiding when you click elsewhere.
@@ -796,7 +799,9 @@ all.
 - **⌥↑ and ⌥↓ select a message,** with a ring round it and its buttons showing. The selected
   message has the keyboard, so plain letters act on it: C copies it, E edits it, R regenerates it
   and P pastes it back, each only where its button would work (E on your last message, R on the
-  last reply, until branches exist, and P on a finished reply). Esc, or ⌥↓ past the last message, goes back to the composer; so does saving
+  last reply, until branches exist, and P on a finished reply). O opens its attachment as clicking
+  it would (Quick Look, the page, a folder's tree); with several, it lists them under the chips to
+  pick one with ↑↓ and ↩, and the message keeps the keyboard when the list closes. Esc, or ⌥↓ past the last message, goes back to the composer; so does saving
   or cancelling an edit. Clicking elsewhere lets go of the selection.
   - ⌥↑ from the composer starts at the last message. With a draft in the composer, ⌥↑ moves the
     cursor instead (see above).

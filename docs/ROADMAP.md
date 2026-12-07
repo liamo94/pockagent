@@ -39,19 +39,10 @@ in Phase 4 turns out to be cheap, pull it forward.
 20. **Ask about a screenshot in the answer view.** ⌃⌥S could open the compact answer view with the
     shot and a one-line box, like ⌃⌥Q, rather than the full window with the shot in a new chat's
     composer. Keep the full window for a shot you want to write more about.
-31. **Open a message's attachment from the keyboard.** With a message picked (⌥↑), O opens its
-    attachment in Quick Look, or a list when it has several (`lib/attachment-actions.ts`).
 36. **The attach button offers every way.** The composer's paperclip only picks files; the
     clipboard, a screenshot, a page and a folder are in ⌘K (4.16) or need a paste, a drop or an
     `@`. A small menu on it (File…, Screenshot, Page…, Folder…) would show them where you look with
     the mouse, reusing `renderer/src/lib/attach.ts`.
-37. **Switching apps from the keyboard.** The window hides when it loses focus, and hiding hands
-    focus back only if it had it (`ChatWindow.focused`, from its focus and blur events). In a test,
-    another app coming forward by script (`tell application "Finder" to activate`) neither blurred
-    the panel nor made pockagent resign active, and `isFocused()` stayed true. If ⌘Tab does the
-    same, the window stays up behind the app you switched to and ⌃⌥Space hides it instead of
-    bringing it forward. Try ⌘Tab by hand; if it does, watch for another app activating
-    (`NSWorkspace` notifications through a small helper) rather than for a blur.
 
 ## Phase 5: Better replies
 
