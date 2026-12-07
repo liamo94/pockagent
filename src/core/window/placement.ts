@@ -8,7 +8,7 @@ export interface Rect {
 }
 
 /** How far the window keeps from the screen's edges when it opens, so it never sits flush with one. */
-export const EDGE_MARGIN = 12
+export const EDGE_MARGIN = 24
 
 /**
  * Keeps a rectangle inside the screen's usable area, `margin` clear of its edges, shrinking it if

@@ -219,7 +219,7 @@ something, and paste the answer back where you were.
     stays quietly in the menu bar.
 - **Window behaviour (like Mangle):**
   - It opens next to the cursor when you use the hotkey, and under the menu bar icon when you click it.
-    It keeps 12 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
+    It keeps 24 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
     cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
     there.
   - **Drag it by the header,** the chat's title included. The title can't be part of the drag
