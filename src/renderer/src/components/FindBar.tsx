@@ -9,7 +9,8 @@ import { findInputRef, useStore } from '@/lib/store'
 /** Elements that end a run of text, so a match can't join the end of one to the start of the next. */
 const BLOCKS = 'p, li, pre, td, th, h1, h2, h3, h4, h5, h6, blockquote, [data-find]'
 /** Text in a message that isn't the chat's: button labels like "Copy", a code block's language. */
-const SKIP = 'button, [aria-hidden="true"], [data-no-find]'
+// KaTeX's maths reads as scattered letters, so it isn't searched (shared/find.ts leaves it out too).
+const SKIP = 'button, [aria-hidden="true"], [data-no-find], .katex, .katex-error'
 
 /**
  * Every match for `query` on the page within `scope`, as DOM ranges, in order. Only the text

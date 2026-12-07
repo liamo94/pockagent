@@ -83,13 +83,15 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown (lists, links that show where they go and warn when that could
-mislead), highlighted code blocks with a language label,
-copy and paste buttons, and a toggle to wrap long lines, and tables that scroll sideways when they
-don't fit, with copy and paste as Markdown, for a spreadsheet or as CSV.
+Shipped: GitHub-flavoured Markdown and maths. Links show where they go and warn when that could
+mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a toggle to wrap
+long lines. Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a
+spreadsheet or as CSV.
 
-- **Maths** (Phase 5). Render LaTeX with KaTeX. Models write maths in LaTeX whether we render it or
-  not.
+- **Display maths that hugs its `$$`** (Phase 5). remark-math only reads `$$` on a line of its own
+  as the start of display maths, so `$$\begin{aligned}` … `\end{aligned}$$` over several lines
+  reads on to the end of the reply, which then shows as one maths error. Put such `$$` on lines of
+  their own before parsing, the way `\[…\]` already is (`normalizeMath`).
 - **Mermaid diagrams** (Phase 5). Draw ` ```mermaid ` blocks as diagrams, with a toggle to see the
   source. Models reach for them for flows and architecture.
 - **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to

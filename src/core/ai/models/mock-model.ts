@@ -102,6 +102,31 @@ const LINKS_REPLY = `Links of every kind, to hover and click:
 - A script, which never opens: [click me](javascript:alert(1))
 `
 
+const MATHS_REPLY =
+  String.raw`Maths written every way models write it.
+
+Inline with dollars: the area is $A = \pi r^2$, and with brackets: \(e^{i\pi} + 1 = 0\).
+
+Display maths with dollars:
+
+$$
+\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+$$
+
+And with brackets:
+
+\[
+\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
+\]
+
+A wide one, to scroll: $$\left( \sum_{k=1}^{n} a_k b_k \right)^2 \le \left( \sum_{k=1}^{n} a_k^2 \right) \left( \sum_{k=1}^{n} b_k^2 \right) \quad \text{for all real } a_k, b_k$$
+
+Prices stay as they are: it costs $5 and $10, or $5/$6 each.
+
+Broken maths shows its source: $\frac{1}{$.
+
+` + '```math\n\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}\n```\n'
+
 /** Long enough for re-rendering the whole reply on every word to show. */
 const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
   LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
@@ -114,6 +139,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'This reply takes its time. '.repeat(20).trim(),
   },
   long: { about: 'a long Markdown reply with code, a table and a list', pace: 10, text: LONG_REPLY },
+  maths: {
+    about: 'maths written every way models write it, with prices and a broken formula',
+    pace: 15,
+    text: MATHS_REPLY,
+  },
   links: {
     about: 'links of every kind: plain, misleading, email, another app, a file, a script',
     text: LINKS_REPLY,

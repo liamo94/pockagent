@@ -78,6 +78,26 @@ describe('MarkdownBlocks', () => {
     expect(last).toBe('End\n')
   })
 
+  it('keeps display maths with a blank line in it as one block', () => {
+    const { done, last } = new MarkdownBlocks().split('$$\na\n\nb\n$$\n\nAfter\n')
+    expect(done).toEqual(['$$\na\n\nb\n$$\n\n'])
+    expect(last).toBe('After\n')
+  })
+
+  it('keeps \\[…\\] as one block, though a line in it looks like a list item', () => {
+    const text = 'Intro\n\n\\[\nx = a\n+ b\n\\]\n\nAfter\n'
+    const streamed = new MarkdownBlocks()
+    for (let end = 1; end < text.length; end++) streamed.split(text.slice(0, end))
+    expect(streamed.split(text)).toEqual({ done: ['Intro\n\n', '\\[\nx = a\n+ b\n\\]\n\n'], last: 'After\n' })
+    // Not yet closed, it holds the blocks after it back.
+    expect(new MarkdownBlocks().split('\\[\nx = a\n+ b\n\nMore\n')).toEqual({
+      done: [],
+      last: '\\[\nx = a\n+ b\n\nMore\n',
+    })
+    // In code it's only text.
+    expect(new MarkdownBlocks().split('`\\[`\n\n- a\n\nEnd\n').done).toEqual(['`\\[`\n\n', '- a\n\n'])
+  })
+
   it('keeps a code block with blank lines in it as one block', () => {
     const { done, last } = new MarkdownBlocks().split('```\na\n\nb\n```\n\nAfter\n')
     expect(done).toEqual(['```\na\n\nb\n```\n\n'])

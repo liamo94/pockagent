@@ -1,7 +1,5 @@
 import type { Nodes } from 'mdast'
-import { fromMarkdown } from 'mdast-util-from-markdown'
-import { gfmFromMarkdown } from 'mdast-util-gfm'
-import { gfm } from 'micromark-extension-gfm'
+import { parseMarkdown } from './maths'
 import { messageText } from './message-parts'
 import type { Message } from './types'
 
@@ -90,7 +88,12 @@ export function markdownPieces(markdown: string): TextPiece[] {
         pieces.push({ text: node.value, block: block ?? blocks++ })
         return
       case 'code':
-        pieces.push({ text: node.value, block: blocks++ })
+        // A ```math block is drawn as maths, like $$…$$.
+        if (node.lang !== 'math') pieces.push({ text: node.value, block: blocks++ })
+        return
+      // Maths is drawn by KaTeX, not as text, so it isn't searched.
+      case 'math':
+      case 'inlineMath':
         return
       case 'break':
         // A <br> and the line break after it.
@@ -111,6 +114,6 @@ export function markdownPieces(markdown: string): TextPiece[] {
         if ('children' in node) for (const child of node.children) walk(child, block)
     }
   }
-  walk(fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] }), null)
+  walk(parseMarkdown(markdown), null)
   return pieces
 }

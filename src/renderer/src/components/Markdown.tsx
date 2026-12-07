@@ -19,7 +19,12 @@ import ReactMarkdown, {
   type UrlTransform,
 } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
 import rehypeHighlight from 'rehype-highlight'
+import rehypeKatex from 'rehype-katex'
+import 'katex/dist/katex.min.css'
+// Copying a selection with maths in it gives the maths' LaTeX, not KaTeX's pieces of text.
+import 'katex/contrib/copy-tex'
 import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, TriangleAlertIcon, WrapTextIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -39,6 +44,7 @@ import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
 import { checkLink, linkKind, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
+import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
 
 /** This block is still streaming in, so its code may not be finished. */
@@ -46,7 +52,7 @@ const Streaming = createContext(false)
 /** The Markdown being rendered, which react-markdown's node positions point into. */
 const Source = createContext('')
 
-/** Pulls plain text back out of highlighted code, for the copy and paste buttons. */
+/** Pulls plain text back out of rendered children: highlighted code for Copy and Paste, a link's text. */
 function textOf(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(textOf).join('')
@@ -56,8 +62,10 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
-/** `iconOnly` drops the label, for tight spots; the label becomes the tooltip. */
-/** Copies `text`; a function is only called on click, for text that's costly to make. */
+/**
+ * Copies `text`; a function is only called on click, for text that's costly to make. `iconOnly`
+ * drops the label, for tight spots; the label becomes the tooltip.
+ */
 export function CopyButton({
   text,
   label = 'Copy',
@@ -382,31 +390,62 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   )
 }
 
+/** Display maths, with a Copy LaTeX button while the pointer is over it. */
+function MathBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
+  const tex = String(node?.properties.dataTex ?? '')
+  return (
+    <span className="math-block group/math relative block">
+      {children}
+      {/* A span, as display maths within a line is inside a <p>. */}
+      {tex && (
+        <span
+          data-no-find
+          className="absolute top-0 right-0 rounded-md bg-background opacity-0 transition-opacity group-focus-within/math:opacity-100 group-hover/math:opacity-100"
+        >
+          <CopyButton text={tex} label="Copy LaTeX" iconOnly />
+        </span>
+      )}
+    </span>
+  )
+}
+
 /** Links keep any scheme, so another app's can ask before opening; script and data links go. */
 const urlTransform: UrlTransform = (url, key) =>
   key === 'href' ? (url.startsWith('#') || linkKind(url) !== 'blocked' ? url : '') : defaultUrlTransform(url)
 
-const remarkPlugins = [remarkGfm]
+const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSettleMath]
+// Maths that doesn't parse shows as its source: quietly while its block streams in (it may only
+// be half-written), in the error colour once it's done. KaTeX runs before the code plugins, so they
+// never see maths, and after rehypeTableColumns, which should count a cell's LaTeX rather than the
+// several copies of it KaTeX writes.
 // Guessing a code block's language means trying every grammar, too slow to redo on each streamed
 // token, so a block still streaming only highlights code that names its language.
 const rehypeStreaming: Options['rehypePlugins'] = [
+  rehypeTableColumns,
+  [rehypeKatex, { errorColor: 'var(--muted-foreground)' }],
+  rehypeMathBlocks,
   [rehypeHighlight, { detect: false, ignoreMissing: true }],
   rehypeCodeLines,
-  rehypeTableColumns,
 ]
 const rehypeDone: Options['rehypePlugins'] = [
+  rehypeTableColumns,
+  [rehypeKatex, { errorColor: 'var(--destructive)' }],
+  rehypeMathBlocks,
   [rehypeHighlight, { detect: true, ignoreMissing: true }],
   rehypeCodeLines,
-  rehypeTableColumns,
 ]
-const components: Components = {
+const components = {
   pre: CodeBlock,
   table: TableBlock,
   a: Link,
-}
+  // rehypeMathBlocks' own element; react-markdown's types only list HTML's.
+  'math-block': MathBlock,
+} as Components
 
 /** One top-level block, or a whole reply that can't be split. Renders again only when its text changes. */
-const Block = memo(function Block({ text, streaming }: { text: string; streaming: boolean }) {
+const Block = memo(function Block({ text: written, streaming }: { text: string; streaming: boolean }) {
+  // \(…\) and \[…\] as remark-math reads maths (shared/maths.ts).
+  const text = useMemo(() => normalizeMath(written), [written])
   return (
     <Streaming value={streaming}>
       <Source value={text}>
@@ -424,10 +463,11 @@ const Block = memo(function Block({ text, streaming }: { text: string; streaming
 })
 
 /**
- * Reply text: GitHub-flavoured Markdown with highlighted code. Links open in your browser.
- * It's rendered block by block (shared/markdown-blocks.ts), so as a reply streams in, finished
- * blocks stay as they are and only the last one is parsed again. A finished code block gets its
- * language guessed and its Paste button straight away; the last one waits until `streaming` ends.
+ * Reply text: GitHub-flavoured Markdown with maths and highlighted code. Links say where they go
+ * and open through main (`Link`). It's rendered block by block (shared/markdown-blocks.ts), so
+ * as a reply streams in, finished blocks stay as they are and only the last one is parsed again.
+ * A finished code block gets its language guessed and its Paste button straight away; the last
+ * one waits until `streaming` ends.
  */
 export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
   const [blocks] = useState(() => new MarkdownBlocks())
