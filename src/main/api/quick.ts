@@ -1,11 +1,13 @@
 import type { ApiGroups } from '@shared/api'
 import { SELECTION_ACTIONS } from '@shared/selection-actions'
 import type { AppContext } from '../app-context'
+import { checkAttachments } from '../attachments'
 
 export const quickApi = ({ quick }: AppContext): ApiGroups['quick'] => ({
-  ask: (question, start) => {
+  ask: (question, start, files = []) => {
     if (!question.trim()) throw new Error('Type a question first.')
-    return quick.ask(question, start)
+    checkAttachments(files)
+    return quick.ask(question, start, files)
   },
   act: (text, choice, start) => {
     if (choice.kind === 'action' && !SELECTION_ACTIONS.some((a) => a.id === choice.action)) {

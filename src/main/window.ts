@@ -6,12 +6,14 @@ import {
   screen,
   shell,
   type OpenDialogOptions,
+  type Point,
   type Rectangle,
   type SaveDialogOptions,
 } from 'electron'
 import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
+import { clamp } from '@core/window/placement'
 import { platform } from './platform'
 
 type Mode = 'compact' | 'expanded'
@@ -271,6 +273,22 @@ export class ChatWindow {
     this.sendMode()
   }
 
+  /** Where the window and the cursor were when you started dragging the window by its title. */
+  private dragFrom: { window: Point; cursor: Point } | null = null
+
+  /** Dragging by the title (api.window.startDrag): moves with the cursor from where it is now. */
+  startDrag(): void {
+    const [x, y] = this.win.getPosition()
+    this.dragFrom = { window: { x: x!, y: y! }, cursor: screen.getCursorScreenPoint() }
+  }
+
+  drag(): void {
+    if (!this.dragFrom) return
+    const { window, cursor } = this.dragFrom
+    const now = screen.getCursorScreenPoint()
+    this.win.setPosition(window.x + now.x - cursor.x, window.y + now.y - cursor.y)
+  }
+
   toggle(anchor?: Anchor): void {
     if (this.win.isVisible() && this.win.isFocused()) this.hide(true)
     else this.show(anchor)
@@ -304,9 +322,9 @@ export class ChatWindow {
 
   private place(anchor: Anchor): void {
     if (anchor.type === 'same') {
-      // Still on a screen, in case one was unplugged meanwhile.
+      // Still on a screen, in case one was unplugged meanwhile. No margin: it's where you left it.
       const current = this.win.getBounds()
-      this.win.setBounds(clamp(current, screen.getDisplayMatching(current).workArea))
+      this.win.setBounds(clamp(current, screen.getDisplayMatching(current).workArea, 0))
       return
     }
     const [width, height] = this.state.windowSize(this.mode)
@@ -314,7 +332,8 @@ export class ChatWindow {
       const { bounds } = anchor
       const area = screen.getDisplayMatching(bounds).workArea
       const x = Math.round(bounds.x + bounds.width / 2 - width / 2)
-      this.win.setBounds(clamp({ x, y: area.y + 6, width, height }, area))
+      // Just under the menu bar, which is the top of the work area.
+      this.win.setBounds(clamp({ x, y: area.y + 6, width, height }, area, 6))
       return
     }
     const cursor = screen.getCursorScreenPoint()
@@ -322,17 +341,5 @@ export class ChatWindow {
     const x = this.expanded ? area.x + (area.width - width) / 2 : cursor.x - width / 2
     const y = this.expanded ? area.y + (area.height - height) / 2 : cursor.y - height / 2
     this.win.setBounds(clamp({ x: Math.round(x), y: Math.round(y), width, height }, area))
-  }
-}
-
-/** Keeps a rectangle inside the screen's usable area, shrinking it if it's too big. */
-function clamp(rect: Rectangle, area: Rectangle): Rectangle {
-  const width = Math.min(rect.width, area.width)
-  const height = Math.min(rect.height, area.height)
-  return {
-    width,
-    height,
-    x: Math.max(area.x, Math.min(rect.x, area.x + area.width - width)),
-    y: Math.max(area.y, Math.min(rect.y, area.y + area.height - height)),
   }
 }

@@ -1,8 +1,9 @@
 import { sameModel } from '@shared/model-ref'
+import { placeholdersIn } from '@shared/placeholders'
 import type { SelectionChoice } from '@shared/selection-actions'
 import type { AppEvent, AttachmentInput, NewChat } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
-import { selectionInstruction, selectionMessage } from '../ai/prompts/selection'
+import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { promptFiles } from '../storage/prompt-files'
@@ -14,26 +15,34 @@ interface Deps {
   providers: Pick<ProviderRegistry, 'models' | 'defaultModel'>
   settings: SettingsStore
   emit: (event: AppEvent) => void
+  /** The clipboard's text for `{{clipboard}}`, or null when a password manager marked it private. */
+  clipboardText: () => Promise<string | null>
+  /** Today for `{{date}}` (`today` in shared/placeholders.ts). */
+  date: () => string
 }
 
 /**
- * The chats the compact answer view starts from outside the window: a quick answer (⌃⌥Q), and
- * acting on selected text (⌃⌥A). Each is an ordinary new chat, so it's in your history and opens
- * in full. Both resolve to the chat once its reply has started.
+ * The chats the compact answer view starts from outside the window: a quick answer (⌃⌥Q, or ⌃⌥S
+ * with a screenshot), and acting on selected text (⌃⌥A). Each is an ordinary new chat, so it's in
+ * your history and opens in full. Both resolve to the chat once its reply has started.
  */
 export class QuickChats {
   constructor(private deps: Deps) {}
 
-  /** Asks `question` in a new chat, and asks the model to keep the reply short. */
-  async ask(question: string, start: NewChat): Promise<string> {
+  /**
+   * Asks `question` in a new chat, and asks the model to keep the reply short. `files`: what it's
+   * about, like ⌃⌥S's screenshot.
+   */
+  async ask(question: string, start: NewChat, files: AttachmentInput[] = []): Promise<string> {
     const chatId = await this.create(start)
-    await this.deps.chats.send(chatId, question.trim(), [], { quick: true })
+    await this.deps.chats.send(chatId, question.trim(), files, { quick: true })
     return chatId
   }
 
   /**
    * Sends the selection to a new chat with what you picked to do with it, as one message
-   * (prompts/selection.ts). A saved prompt brings its own text, model, system prompt and files.
+   * (prompts/selection.ts). A saved prompt brings its own text, model, system prompt and files,
+   * and its placeholders are filled in.
    */
   async act(text: string, choice: SelectionChoice, start: NewChat): Promise<string> {
     if (choice.kind === 'action') {
@@ -52,7 +61,20 @@ export class QuickChats {
     }
     const systemPrompt = prompt.systemPrompt ?? start.systemPrompt
     const files = await promptFiles(this.deps.store, prompt)
-    return this.send({ model, systemPrompt }, selectionMessage(prompt.text, text), files)
+    const clipboard = await this.placeholderClipboard(prompt.text)
+    const message = savedPromptMessage(prompt.text, text, { clipboard, date: this.deps.date() })
+    return this.send({ model, systemPrompt }, message, files)
+  }
+
+  /** What `{{clipboard}}` becomes: read only for a prompt that has it, and never a password. */
+  private async placeholderClipboard(prompt: string): Promise<string> {
+    if (!placeholdersIn(prompt).has('clipboard')) return ''
+    const text = await this.deps.clipboardText()
+    if (text === null) {
+      const message = 'Your clipboard holds a password, so {{clipboard}} was left empty.'
+      this.deps.emit({ type: 'toast', kind: 'info', message })
+    }
+    return text ?? ''
   }
 
   private async send(start: NewChat, text: string, files: AttachmentInput[]): Promise<string> {
