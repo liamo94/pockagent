@@ -170,23 +170,30 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
 
 ## Phase 8: Files and folders
 
-1. **Link folder.** One folder per chat, saved on the chat, set from ⌘K and shown in the header.
-   Pick from recent folders with fuzzy search on the path, seeded with the folders Claude Code has
-   worked in (each session file under `~/.claude/projects` records its `cwd`), so linking the repo
-   you're in takes a few keys. Attaching a folder (4.12) already lists one, following .gitignore
-   (`core/ai/context/folder.ts`), and has a picker to reuse.
+1. **Link folder.** One folder per chat, its working directory, saved on the chat, set from ⌘K
+   and shown in the header. Pick from recent folders with fuzzy search on the path, seeded with the
+   folders Claude Code has worked in (each session file under `~/.claude/projects` records its
+   `cwd`), so linking the repo you're in takes a few keys. Paths relative to it work (`apps/item`,
+   `../mangle`), and you can change it mid-chat like `cd`; the folder each message was sent from
+   is kept with it. Attaching a folder (4.12) already lists one, following .gitignore
+   (`core/ai/context/folder.ts`), and has a picker to reuse. Decide here whether Claude Code runs
+   in the linked folder (it runs in an empty one, `harness/claude-code/cli.ts`): it would read the
+   folder's CLAUDE.md, and its tools could reach the files. Concept page: context.
 2. **`@` mentions.** File and folder autocomplete from the chat's folder, or your home folder.
    Typed `@path`s already attach (4.12, `findMentions` in `shared/folders.ts`); this adds the menu.
 3. **Link code.** `@path:30` and `@path:30-40` in the composer and in pasted text, plus a "Link code"
    dialog with a preview, listed in ⌘K with the other Attach commands (4.16). The lines are copied
    with their numbers when you send.
-4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text.
+4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text. The link shows as
+   a chip that opens the chat, the linked chat lists what links to it, and "New chat linked to
+   this one" starts one in a step.
 5. **`!` shell commands.** Run in the chat's folder with a timeout, confirm the first time per folder,
    and attach the output. Redaction (7.1) checks the output.
 6. **Projects.** Chats that share instructions, files and a folder. Decide first whether a project
    is a folder, as in Claude Code, where every chat linked to that folder is in it, or a group that
    may have a folder, as in Claude's Projects. A folder suits coding chats and a group suits the
-   rest. Design it alongside folders and tags (11.2).
+   rest. Liam leans to folders: the ones you link are remembered as projects. Design it alongside
+   folders and tags (11.2).
 7. **Chats by folder.** Filter the sidebar and "Open chat…" to one folder or project, search
    folders by path, and show the folder's name on each chat row.
 8. **Continue on…** Hand the chat to another app: Claude Code, Codex, Cursor, T3 Code, Claude.ai
@@ -293,6 +300,16 @@ and recovery better than we would.
    for messages. ⌥⌘↑ and ⌥⌘↓ look free (⌃↑ and ⌃↓ are Mission Control's), but `editsText` gives
    arrows with ⌘ or ⌥ to a text box that has text, so either let these through or pick other keys.
    Check them against macOS and our menu, as the other defaults were. Cheap, so it can go any time.
+7. **Backups and restore.** Copy `chats.sqlite` (SQLite's backup API, so a write in progress is
+   safe), the prompts' files and settings to a folder you pick, on a schedule, keeping the last
+   few. Restore from Settings, and offer it on first launch when a backup folder is found. Keys are
+   encrypted to this Mac's Keychain (`main/keys.ts`), so a restore asks for them again, unless the
+   backup is protected with a password. Goes with 7.4: an encrypted database needs its key backed
+   up too.
+8. **Select several chats** in the sidebar and "Open chat…", and archive, delete or export them
+   together, with one Undo. Delete all chats in Settings, behind a confirmation.
+9. **Back and forward** through the chats you've opened (⌘[ and ⌘]), for following links between
+   chats (8.4) and coming back.
 
 ## Ongoing: accessibility
 
@@ -364,7 +381,9 @@ screen.
 - **Settings and customization:**
   - Themes beyond Mangle, accent colour, font and font size, compact mode. With a second theme,
     add a "Theme: …" page to ⌘K next to "Appearance: …".
-  - Window size, position and opacity, and whether it opens at the cursor or under the icon.
+  - Where it opens: at the cursor (now), where you left it, centred, or under the menu bar icon.
+    Further: remember a place per screen, or open beside the app or text you're working in
+    (Accessibility already reads the selection for ⌃⌥A). Plus window size and opacity.
   - Choose the title model, notification style and menu bar icon style.
   - Default model per provider and per persona.
 - **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back.

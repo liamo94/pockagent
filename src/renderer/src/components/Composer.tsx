@@ -699,7 +699,7 @@ function AttachMenu() {
 }
 
 /**
- * How many tokens the next request will be: the chat as main last measured it, plus what you're
+ * How many tokens the next request will be, shown near the limit: the chat as main last measured it, plus what you're
  * typing, against what the model can read. An estimate, counted as you type; nothing is sent.
  */
 function TokenCounter({ chatId }: { chatId: string | null }) {
@@ -717,7 +717,8 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
     ),
     modelName: modelName(models, chat?.model),
   })
-  if (!count) return null
+  // Only once it's worth knowing: from 80% of what the model can read. ⌘K → Chat info has it any time.
+  if (!count || count.level === 'ok') return null
   return (
     <span
       title={count.title}

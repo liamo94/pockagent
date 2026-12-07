@@ -300,6 +300,8 @@ interface Note {
   text: string
   hint?: string
   warn?: boolean
+  /** Only on hover, like what the reply cost. */
+  quiet?: boolean
 }
 
 const ACTION_LABELS: Record<ErrorAction['type'], string> = {
@@ -383,7 +385,8 @@ function AssistantMessage({
         text: modelName(models, message.model),
         hint: 'Written by a different model from the one this chat uses now',
       },
-    usage && message.usage ? { text: usage, hint: describeUsage(message.usage) } : null,
+    // What it cost is there on hover; the rest say something's different about this reply.
+    usage && message.usage ? { text: usage, hint: describeUsage(message.usage), quiet: true } : null,
   ]
   const notes = maybeNotes.filter((note): note is Note => !!note)
 
@@ -457,7 +460,15 @@ function AssistantMessage({
           )}
           <span className="ml-auto text-[11px] text-muted-foreground">
             {notes.map((note, i) => (
-              <span key={note.text} title={note.hint} className={cn(note.warn && 'text-amber-600 dark:text-amber-400')}>
+              <span
+                key={note.text}
+                title={note.hint}
+                className={cn(
+                  note.warn && 'text-amber-600 dark:text-amber-400',
+                  note.quiet &&
+                    'opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 in-data-selected:opacity-100',
+                )}
+              >
                 {i > 0 && ' · '}
                 {note.text}
               </span>
