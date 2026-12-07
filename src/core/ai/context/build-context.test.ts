@@ -108,6 +108,29 @@ describe('buildContext', () => {
     ])
   })
 
+  it('sends a page with where it came from', async () => {
+    const page = {
+      id: 'p',
+      kind: 'page' as const,
+      name: 'A "post"',
+      mediaType: 'text/markdown',
+      size: 5,
+      page: { url: 'https://example.com/a?b=1&c=2', title: 'A "post"', words: 1 },
+    }
+    const { messages } = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Sum up' }], { attachments: [page] })],
+      systemPrompt: '',
+      loadAttachment: async () => ({ mediaType: 'text/markdown', data: new TextEncoder().encode('# Hi') }),
+    })
+    expect(messages[0]!.content).toEqual([
+      {
+        type: 'text',
+        text: '<page url="https://example.com/a?b=1&amp;c=2" title="A &quot;post&quot;">\n# Hi\n</page>',
+      },
+      { type: 'text', text: 'Sum up' },
+    ])
+  })
+
   it('sends audio as its transcript', async () => {
     const audio = { id: 'a', kind: 'audio' as const, name: 'memo.m4a', mediaType: 'audio/mp4', size: 3 }
     const { messages } = await buildContext({

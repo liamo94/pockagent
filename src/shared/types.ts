@@ -169,9 +169,18 @@ export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
 
 /**
  * A 'folder' is its file tree as text; the files ticked in it are attachments of their own. 'audio'
- * goes as its transcript.
+ * goes as its transcript, and a 'page' (from a link) as its article in Markdown.
  */
-export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio'
+export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio' | 'page'
+
+/** A page from a link (shared/pages.ts): where it was, its title, and how much text it had. */
+export interface PageInfo {
+  url: string
+  title: string
+  words: number
+  /** Hardly any text: the page probably fills itself in with JavaScript, which isn't run. */
+  thin?: true
+}
 
 /** An audio file's length, when it could be read, and its transcript's words (shared/audio.ts). */
 export interface AudioInfo {
@@ -207,6 +216,8 @@ export interface AttachmentMeta {
   document?: DocumentInfo
   /** An audio file's length and its transcript's words. */
   audio?: AudioInfo
+  /** A page's link and title. */
+  page?: PageInfo
 }
 
 /**
@@ -408,6 +419,8 @@ export interface AttachmentInput {
   document?: DocumentInfo
   /** An audio file's transcript, written when you attach it, since writing it costs money. */
   audio?: AudioInfo & { transcript: string }
+  /** A page's link and title. Its Markdown is the data. */
+  page?: PageInfo
 }
 
 export interface SearchResult {

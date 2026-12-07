@@ -303,7 +303,7 @@ something, and paste the answer back where you were.
 
 ## Chatting
 
-- **Plain chat only for now.** Attachments are images, PDFs, Office files, audio, text files and folders. More capabilities come later.
+- **Plain chat only for now.** Attachments are images, PDFs, Office files, audio, text files, folders and pages from links. More capabilities come later.
 - **PDFs go as the file to models that read them, and as their text to the rest,** the way
   Claude.ai does it (`shared/pdf.ts`, `core/ai/context/pdf.ts`). See
   [concepts/context.md](concepts/context.md#pdfs).
@@ -357,6 +357,30 @@ something, and paste the answer back where you were.
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
     PowerPoint or PDF. Their format has no reliable open reader.
   - CSV and TSV already went as text files.
+- **A page from a link goes as its article, in Markdown,** read on your Mac when you attach it
+  (`core/ai/context/web-page.ts`, `shared/pages.ts`). Attaching it yourself works with any model
+  and costs no tool round; the fetch tool (Phase 9) will let the model do it, with the same
+  reader. See [concepts/context.md](concepts/context.md#pages-from-links).
+  - **Two ways in:** type `@https://…` in a message, which attaches on a space like `@path` and
+    becomes `@example.com`; or paste a message that's just a link, and a chip offers "Attach the
+    page from example.com". Ignored, the link stays plain text. ⌘K comes with 4.16.
+  - **Fetched plainly from main:** no cookies, so you get what a signed-out visitor gets (no
+    paywalled or signed-in pages); redirects followed; 15 seconds; at most 5 MB of HTML; http and
+    https only. The User-Agent looks like a browser's, since many sites refuse anything else, and
+    ends in `pockagent`. The site sees a request from your Mac and nothing else goes out.
+  - **Read with Readability** (Firefox's reader view) on `linkedom`, which drops menus, ads and
+    footers, and written as Markdown with Turndown: headings, lists, links (made absolute), code,
+    and tables as Markdown tables. Up to 200,000 characters, about 50K tokens; past that the text
+    says the rest is left out.
+  - **Pages that need JavaScript** come back nearly empty, since scripts aren't run. Under 50 words,
+    the chip warns "may need JavaScript". Loading those in a hidden window is 4.30.
+  - **A link to a file** attaches as that file: a PDF, a PNG, JPEG, GIF or WebP image, plain text,
+    Markdown, CSV or JSON, up to 20 MB. Anything else is refused, naming its type.
+  - **Sent as** `<page url="…" title="…">` with the Markdown, so the model knows where it came from
+    and can cite it. Read once, when you attach it, and saved with the message (the Markdown is
+    the attachment), never fetched again. The chip shows the title, the site and the words, and
+    clicking it, or the sent message's chip, shows the text the model reads.
+  - **No setting yet.** Local-only mode (7.6) will turn it off with everything else.
 - **Audio goes as its transcript,** written by OpenAI's `gpt-transcribe` when you attach it
   (`core/ai/transcription.ts`, `shared/audio.ts`). None of our providers' chat models hear audio.
   See [concepts/transcription.md](concepts/transcription.md).

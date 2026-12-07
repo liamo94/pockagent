@@ -34,7 +34,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
-14. **A page from a link,** attached as text.
 15. **Open an attachment** full size or in Quick Look.
 16. **Attach… in ⌘K.** A screenshot from there should go in the chat on screen, not a new one as
     ⌃⌥S does. Attach folder… shipped with folders (4.12); put it with the rest.
@@ -77,6 +76,9 @@ in Phase 4 turns out to be cheap, pull it forward.
     isn't recorded. Showing its request and reply would make it as visible as a chat call.
 29. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and
     transcribing again each time costs money. Saving the transcript with the prompt would fix it.
+30. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
+    scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
+    a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
 
 ## Phase 5: Better replies
 
@@ -239,7 +241,8 @@ and recovery better than we would.
    refuses everything, and Settings lists what's always allowed. Concept page: tools.
 2. **Keep tool parts of failed replies** in the context. Lands with the first tool.
 3. **Tool log:** every tool run, its input and output, and who approved it.
-4. **Web search and fetch a URL,** the first tools. Pass the chat's tools to `countTokens` too
+4. **Web search and fetch a URL,** the first tools. Fetch can use the reader that attaching a
+   link uses (`core/ai/context/web-page.ts`). Pass the chat's tools to `countTokens` too
    (`core/ai/count-tokens.ts`), or Count exactly in Chat info leaves their definitions out, and
    count them in `ChatRunner`'s estimate of a reply that broke off, as the usage log's does.
 5. **Agent progress:** steps so far, and stop or redirect between steps. Concept page: agent loop.

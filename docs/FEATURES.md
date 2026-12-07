@@ -143,8 +143,12 @@ language label and a copy button.
 
 - **Transcribe on your Mac** (Phase 7). Audio is transcribed by OpenAI today, so it needs an
   OpenAI key and sends the audio out. Apple's SpeechAnalyzer does it on the device, for free.
+  _Idea: a speech model small enough to run on your Mac's own chip. It's a little less accurate
+  than a big hosted one, but nothing leaves the machine and nothing is billed._
 - **Video files** (Phase 4). Transcribe a video's soundtrack.
 - **Who said what** (Phase 4). Speaker labels in a transcript, for meetings and interviews.
+  _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
+  "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
 - **Transcriptions in the inspector** (Phase 4). The inspector only records chat model calls.
 - **Audio in saved prompts** (Phase 4). Refused today, since it would be transcribed on every run.
 - **Ticked files as they are when you send** (Phase 4). A folder's ticked files are read when you
@@ -164,9 +168,9 @@ language label and a copy button.
 - **More document formats** (Phase 4). Older Office files, OpenDocument, RTF, and Pages, Numbers
   and Keynote, which today get a tip to export first. Older Office files get no tip yet, only
   "can't be attached".
-- **A page from a link** (Phase 4). Paste a URL and attach the page as text. The fetch tool (Phase 9)
-  lets the model do this itself, but attaching it yourself works with any model and costs no tool
-  round.
+- **Pages that need JavaScript** (Phase 4). A page from a link is fetched without running its
+  scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
+  would get what you see in a browser.
 - **Open an attachment** (Phase 4). Click a sent attachment to see it full size or in Quick Look.
   Today you can only see a thumbnail or a name.
 
@@ -268,6 +272,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Agents, tools and extensions
 
 - **First tools: web search and fetch** (Phase 9).
+  _Idea: with a fetch tool the model decides mid-reply to read a page; the app fetches it and hands
+  the text back as a tool result, and the model carries on. Attaching a page (shipped) sends the
+  same text, but you choose it up front, with any model and no extra round._
 - **Show what changed** (Phase 9). When a harness edits files: which files each turn changed, a
   diff for each edit, and Undo for a turn, from a snapshot taken before it ran.
 - **Notice when a chat needs a harness** (Phase 9). Ask a chat model to change code and it can only

@@ -1,7 +1,8 @@
-import { AudioLinesIcon, FileTextIcon, FolderIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
+import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
 import { audioSummary } from '@shared/audio'
+import { pageSummary } from '@shared/pages'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
-import type { AudioInfo, DocumentInfo, PdfInfo } from '@shared/types'
+import type { AudioInfo, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
 import { cn } from '@/lib/utils'
 
 /** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
@@ -29,6 +30,9 @@ export function AttachmentChip({
   pdf,
   document,
   audio,
+  page,
+  waiting,
+  onOpen,
   onRemove,
   size = 'md',
 }: {
@@ -37,32 +41,35 @@ export function AttachmentChip({
   imageUrl?: string
   pdf?: PdfSending
   document?: DocumentInfo
-  /** Audio's length and words, or null while it's being transcribed. `onOpen` shows the transcript. */
-  audio?: { info: AudioInfo | null; onOpen?: () => void }
+  /** Audio's length and words. */
+  audio?: AudioInfo
+  /** A page's site and words. */
+  page?: PageInfo
+  /** What it's doing while it can't be sent yet: "Transcribing…", "Fetching…". */
+  waiting?: string
+  /** Shows what the model reads of it: a transcript, a page's text. */
+  onOpen?: () => void
   onRemove: () => void
   size?: 'sm' | 'md'
 }) {
   const box = size === 'sm' ? 'size-12' : 'size-14'
-  const Box = audio?.onOpen ? 'button' : 'div'
+  const Box = onOpen ? 'button' : 'div'
+  const Icon = audio ? AudioLinesIcon : page ? GlobeIcon : FileTextIcon
   return (
     <div className="group relative">
       {imageUrl ? (
         <img src={imageUrl} alt={name} className={cn(box, 'rounded-lg border object-cover')} />
       ) : (
         <Box
-          {...(audio?.onOpen ? { type: 'button' as const, onClick: audio.onOpen, title: 'Read the transcript' } : {})}
+          {...(onOpen ? { type: 'button' as const, onClick: onOpen, title: 'What the model reads of it' } : {})}
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
-            pdf || document || audio ? 'max-w-60' : 'max-w-40',
+            pdf || document || audio || page || waiting ? 'max-w-60' : 'max-w-40',
             'flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
-            audio?.onOpen && 'hover:border-teal',
+            onOpen && 'hover:border-teal',
           )}
         >
-          {audio ? (
-            <AudioLinesIcon className="size-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-          )}
+          <Icon className="size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
             <div className="truncate">{name}</div>
             {pdf && <PdfLine pdf={pdf} />}
@@ -74,14 +81,25 @@ export function AttachmentChip({
                 {DOCUMENT_FORMATS[document.format].name} · {documentSummary(document)}
               </div>
             )}
-            {audio &&
-              (audio.info ? (
-                <div className="truncate text-muted-foreground">{audioSummary(audio.info)}</div>
+            {audio && <div className="truncate text-muted-foreground">{audioSummary(audio)}</div>}
+            {page &&
+              (page.thin ? (
+                <div
+                  className="truncate text-amber-700 dark:text-amber-400"
+                  title="Pages that fill themselves in with JavaScript come back nearly empty: it isn’t run."
+                >
+                  {pageSummary(page)} · may need JavaScript
+                </div>
               ) : (
-                <div className="flex items-center gap-1 text-muted-foreground">
-                  <LoaderCircleIcon className="size-3 animate-spin" /> Transcribing…
+                <div className="truncate text-muted-foreground" title={page.url}>
+                  {pageSummary(page)}
                 </div>
               ))}
+            {waiting && (
+              <div className="flex items-center gap-1 text-muted-foreground">
+                <LoaderCircleIcon className="size-3 animate-spin" /> {waiting}
+              </div>
+            )}
           </div>
         </Box>
       )}

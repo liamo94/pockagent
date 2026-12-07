@@ -2,7 +2,7 @@ import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResult
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import { noPdfText, pdfsAsFiles } from '@shared/pdf'
-import type { AttachmentMeta, Message, ToolPart } from '@shared/types'
+import type { AttachmentMeta, Message, PageInfo, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -68,15 +68,20 @@ export async function buildContext(input: {
 const inlineFile = (name: string, body: string): string => `<file name="${name}">\n${body}\n</file>`
 /** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */
 const inlineFolder = (name: string, tree: string): string => `<folder name="${name}">\n${tree}\n</folder>`
+const attribute = (value: string): string => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+/** A page from a link, with where it came from, so the model can say so (core/ai/context/web-page.ts). */
+const inlinePage = (page: PageInfo, text: string): string =>
+  `<page url="${attribute(page.url)}" title="${attribute(page.title)}">\n${text}\n</page>`
 
 /** Whether a text part is an attached file or folder, inlined by buildContext. */
 export const isInlinedFile = (text: string): boolean =>
   (text.startsWith('<file name="') && text.endsWith('</file>')) ||
-  (text.startsWith('<folder name="') && text.endsWith('</folder>'))
+  (text.startsWith('<folder name="') && text.endsWith('</folder>')) ||
+  (text.startsWith('<page url="') && text.endsWith('</page>'))
 
 /**
- * Text files are inlined as text, a folder as its file tree and audio as its transcript; images go
- * as files, which vision models can read. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
+ * Text files are inlined as text, a folder as its file tree, audio as its transcript and a page as
+ * its Markdown; images go as files, which vision models can read. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
  */
 async function userMessage(
   message: Message,
@@ -97,6 +102,8 @@ async function userMessage(
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no text]`) })
     else if (a.kind === 'audio')
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no speech in it]`) })
+    else if (a.kind === 'page' && a.page)
+      content.push({ type: 'text', text: inlinePage(a.page, new TextDecoder().decode(stored.data)) })
     else if (a.kind === 'folder')
       content.push({ type: 'text', text: inlineFolder(a.name, new TextDecoder().decode(stored.data)) })
     else {

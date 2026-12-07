@@ -95,8 +95,15 @@ export interface PockagentApi {
      * which may be a smaller copy of the file. Throws a sentence to show you.
      */
     transcribe(name: string, data: Uint8Array, seconds: number | null, chatId: string): Promise<AttachmentInput>
-    /** A sent audio file's transcript, or null. */
-    transcript(attachmentId: string): Promise<string | null>
+    /** What the model reads of a sent attachment: an audio file's transcript, a page's text. Null for one with none. */
+    text(attachmentId: string): Promise<string | null>
+    /**
+     * Fetches a link you're attaching (core/ai/context/web-page.ts): a page as its text, or a link
+     * to a file (a PDF, an image) as the file, for the UI to attach as it would any file.
+     */
+    fetchLink(
+      url: string,
+    ): Promise<{ page: AttachmentInput } | { file: { name: string; mediaType: string; data: Uint8Array } }>
   }
   /** Folders, attached as a file tree plus the files you tick (shared/folders.ts). */
   folders: {
@@ -219,7 +226,7 @@ export const API_METHODS = {
   },
   providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
   settings: { get: true, update: true },
-  attachments: { describePdf: true, describeDocument: true, transcribe: true, transcript: true },
+  attachments: { describePdf: true, describeDocument: true, transcribe: true, text: true, fetchLink: true },
   folders: { choose: true, open: true, read: true },
   clipboard: { take: true, write: true, dismiss: true },
   window: { ready: true, pasteBack: true, setQuickHeight: true, leaveQuick: true },

@@ -1,5 +1,6 @@
 import { readDocument } from '@core/ai/context/office'
 import { readPdf } from '@core/ai/context/pdf'
+import { fetchLink } from '@core/ai/context/web-page'
 import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 import { DOCUMENT_FORMATS, documentFormat } from '@shared/documents'
@@ -26,5 +27,24 @@ export const attachmentsApi = ({ transcriber, store }: AppContext): ApiGroups['a
       audio: { ...done.info, transcript: done.text },
     }
   },
-  transcript: async (id) => (await store.getAttachmentData(id))?.text ?? null,
+  text: async (id) => {
+    const found = await store.getAttachmentData(id)
+    if (!found) return null
+    // A page's Markdown is the attachment itself; a transcript is saved beside the audio.
+    return found.text ?? (found.mediaType === 'text/markdown' ? new TextDecoder().decode(found.data) : null)
+  },
+  fetchLink: async (url) => {
+    const fetched = await fetchLink(url)
+    if (fetched.kind === 'file') return { file: fetched }
+    const { info, text } = fetched
+    return {
+      page: {
+        kind: 'page',
+        name: info.title,
+        mediaType: 'text/markdown',
+        data: new TextEncoder().encode(text),
+        page: info,
+      },
+    }
+  },
 })

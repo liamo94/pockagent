@@ -21,6 +21,7 @@ const LIMITS = {
   document: MAX_PDF_BYTES,
   folder: MAX_TEXT_BYTES,
   audio: MAX_TRANSCRIBE_BYTES,
+  page: MAX_TEXT_BYTES,
 }
 
 /** Must run before the app is ready. */
@@ -42,10 +43,11 @@ export function serveAttachments(store: ChatStore): void {
 export function checkAttachments(attachments: AttachmentInput[]): void {
   for (const a of attachments) {
     if (!(a.kind in LIMITS))
-      throw new Error('Only images, PDFs, Office files, audio, text files and folders can be attached.')
+      throw new Error('Only images, PDFs, Office files, audio, text files, folders and pages can be attached.')
     if (a.data.byteLength > LIMITS[a.kind]) throw new Error(`${a.name} is too large to attach.`)
     if (a.kind === 'pdf' && a.mediaType !== 'application/pdf') throw new Error(`${a.name} isn’t a PDF.`)
     if (a.kind === 'audio' && !a.audio) throw new Error(`${a.name} hasn’t been transcribed.`)
+    if (a.kind === 'page' && !a.page) throw new Error(`${a.name} has no link.`)
     if (a.kind === 'document' && !documentFormat(a.name))
       throw new Error(`${a.name} isn’t a Word, Excel or PowerPoint file.`)
   }
