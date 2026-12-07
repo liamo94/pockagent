@@ -72,6 +72,45 @@ describe('checkLink', () => {
     expect(warning('mailto:help@bank.com', 'Email us')).toBeNull()
   })
 
+  it("doesn't take a script's file name for an address", () => {
+    expect(warning('https://raw.githubusercontent.com/a/b/main/install.sh', 'install.sh')).toBeNull()
+    expect(warning('https://github.com/a/b/blob/main/build.pl', 'build.pl')).toBeNull()
+    expect(warning('https://github.com/a/b/blob/main/main.cc', 'main.cc')).toBeNull()
+    expect(warning('https://github.com/a/b/blob/main/requirements.in', 'requirements.in')).toBeNull()
+    // Endings that are mostly sites still count.
+    expect(warning('https://evil.example', 'notion.so')).toBe('It says notion.so but goes to evil.example.')
+  })
+
+  it('warns about a host written as xn--… under a Latin ending', () => {
+    expect(warning('https://xn--pple-43d.com/id', 'Apple')).toContain('xn--')
+    expect(warning('https://xn--e1afmkfd.xn--p1ai', 'пример')).toBeNull()
+  })
+
+  it('warns when a mail link writes to more people than it shows', () => {
+    expect(warning('mailto:help@bank.com?cc=a@evil.example&bcc=b@evil.example', 'help@bank.com')).toBe(
+      'It also writes to a@evil.example, b@evil.example.',
+    )
+    expect(warning('mailto:help@bank.com?subject=Hi', 'Email us')).toBeNull()
+    const check = checkLink('mailto:?to=attacker@evil.example', 'help@bank.com')
+    expect(check.destination).toBe('attacker@evil.example')
+    expect(check.warning).toBe('It says help@bank.com but writes to attacker@evil.example.')
+  })
+
+  it('warns that a server link connects to a server', () => {
+    expect(checkLink('smb://files.example/share', 'the share')).toMatchObject({
+      kind: 'app',
+      warning: 'It connects your Mac to the server files.example.',
+    })
+    expect(warning('vscode://file/a.ts', 'open it')).toBeNull()
+  })
+
+  it("doesn't throw on a % that isn't an escape", () => {
+    // Markdown leaves `%zz` as it is, and decodeURIComponent throws on it, which blanked the window.
+    expect(checkLink('mailto:help%zz@bank.com', 'help@bank.com').destination).toBe('help%zz@bank.com')
+    expect(checkLink('file:///tmp/100%zz.txt', 'notes').destination).toBe('/tmp/100%zz.txt')
+    expect(warning('https://a%zz@evil.example', 'Google')).toContain('a%zz@')
+  })
+
   it('gives nothing to open for blocked links', () => {
     expect(checkLink('javascript:alert(1)', 'click').kind).toBe('blocked')
   })

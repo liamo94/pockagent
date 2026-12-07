@@ -39,27 +39,48 @@ export function checkLink(href: string, text: string): LinkCheck {
   const kind = linkKind(href)
   const url = parse(href)
   if (!url || kind === 'blocked') return { kind: 'blocked', address: href, destination: '', warning: null }
-  if (kind === 'mail') {
-    const to = decodeURIComponent(url.pathname)
-    const said = text.trim()
-    const warning =
-      said.includes('@') && !said.includes(' ') && said.toLowerCase() !== to.toLowerCase()
-        ? `It says ${said} but writes to ${to}.`
-        : null
-    return { kind, address: url.href, destination: to, warning }
+  if (kind === 'mail') return { kind, address: url.href, ...mailCheck(url, text) }
+  if (kind === 'file') return { kind, address: url.href, destination: decode(url.pathname), warning: null }
+  if (kind === 'app') {
+    const warning = SERVERS.has(url.protocol) ? `It connects your Mac to the server ${url.hostname}.` : null
+    return { kind, address: url.href, destination: url.protocol.slice(0, -1), warning }
   }
-  if (kind === 'file') return { kind, address: url.href, destination: decodeURIComponent(url.pathname), warning: null }
-  if (kind === 'app') return { kind, address: url.href, destination: url.protocol.slice(0, -1), warning: null }
   return { kind, address: url.href, destination: url.hostname, warning: webWarning(href, url, text) }
 }
+
+/**
+ * Who a mail link writes to, and whether that's someone other than its text says. Recipients can
+ * also hide in `?cc=`, `?bcc=` and `?to=`, which a quick look at the draft can miss.
+ */
+function mailCheck(url: URL, text: string): Pick<LinkCheck, 'destination' | 'warning'> {
+  const param = (name: string): string[] =>
+    [...url.searchParams].filter(([key]) => key.toLowerCase() === name).map(([, value]) => value)
+  const to = [decode(url.pathname), ...param('to')].filter(Boolean).join(', ')
+  const copied = [...param('cc'), ...param('bcc')].join(', ')
+  const said = text.trim()
+  const warnings = [
+    said.includes('@') && !said.includes(' ') && said.toLowerCase() !== to.toLowerCase()
+      ? `It says ${said} but writes to ${to}.`
+      : null,
+    copied ? `It also writes to ${copied}.` : null,
+  ].filter(Boolean)
+  return { destination: to, warning: warnings.join(' ') || null }
+}
+
+/** Schemes that have Finder connect to a server, which can then ask for your password. */
+const SERVERS = new Set(['smb:', 'afp:', 'nfs:', 'ftp:', 'ftps:', 'sftp:', 'vnc:'])
 
 function webWarning(href: string, url: URL, text: string): string | null {
   if (url.username || url.password) {
     const before = `${url.username}${url.password ? `:${url.password}` : ''}`
-    return `It goes to ${url.hostname}: “${decodeURIComponent(before)}@” before it is only a user name.`
+    return `It goes to ${url.hostname}: “${decode(before)}@” before it is only a user name.`
   }
-  if (lookAlike(rawHost(href))) {
+  const host = rawHost(href)
+  if (lookAlike(host)) {
     return `Its address mixes in letters from another alphabet that can pass for Latin ones. Browsers show it as ${url.hostname}.`
+  }
+  if (encoded(host)) {
+    return 'Its address is written as xn--…, the form browsers use for letters from other alphabets, so it could hide some that pass for Latin ones.'
   }
   const said = addressIn(text)
   if (said && !sameSite(said, url.hostname)) return `It says ${said} but goes to ${url.hostname}.`
@@ -71,11 +92,15 @@ function webWarning(href: string, url: URL, text: string): string | null {
  * outside ASCII in a link (а becomes %D0%B0), so they're decoded back.
  */
 function rawHost(href: string): string {
-  const host = /^[a-z][\w+.-]*:\/\/(?:[^/?#@]*@)?([^/?#:]*)/i.exec(href)?.[1] ?? ''
+  return decode(/^[a-z][\w+.-]*:\/\/(?:[^/?#@]*@)?([^/?#:]*)/i.exec(href)?.[1] ?? '')
+}
+
+/** Percent-decoded, or as it is when a `%` isn't followed by two hex digits (`%zz`), which would throw. */
+function decode(text: string): string {
   try {
-    return decodeURIComponent(host)
+    return decodeURIComponent(text)
   } catch {
-    return host
+    return text
   }
 }
 
@@ -90,13 +115,23 @@ function lookAlike(host: string): boolean {
 }
 
 /**
+ * A host written as `xn--…` under a Latin ending: the way browsers write letters from other
+ * alphabets, so it could hide the ones `lookAlike` looks for.
+ */
+function encoded(host: string): boolean {
+  const labels = host.toLowerCase().split('.')
+  return labels.slice(0, -1).some((label) => label.startsWith('xn--')) && !labels.at(-1)!.startsWith('xn--')
+}
+
+/**
  * Domains that link text often ends in. Text only counts as an address with a scheme, a `www.`,
- * or one of these: `README.md` and `main.rs` name files, though .md and .rs are domains too.
+ * or one of these: `README.md` and `main.rs` name files, though .md and .rs are domains too. So
+ * do .sh, .pl, .cc and .in, which are left out for that.
  */
 const COMMON_TLDS = new Set(
   (
-    'com org net edu gov mil int io dev app ai co uk de fr es it nl be ch at se no dk fi ie pt pl cz ' +
-    'eu us ca au nz jp cn kr in br mx ru info biz xyz me tv cc gg ly to so sh fm site online tech ' +
+    'com org net edu gov mil int io dev app ai co uk de fr es it nl be ch at se no dk fi ie pt cz ' +
+    'eu us ca au nz jp cn kr br mx ru info biz xyz me tv gg ly to so fm site online tech ' +
     'cloud page blog news shop store'
   ).split(' '),
 )
