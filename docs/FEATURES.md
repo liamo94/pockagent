@@ -325,6 +325,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
   thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or
   spreadsheets, and the window waits meanwhile. Move it to a worker if that shows.
+- **Shrink images without waiting** (Phase 5). A pasted, attached or ⌃⌥S image is scaled down
+  with `OffscreenCanvas.convertToBlob`, which waits until the window is idle. In a test, right after
+  a quick answer, that took up to 14 seconds. ⌃⌥S's view shows the shot meanwhile, but ↩ waits.
 
 ## Polish
 
@@ -360,6 +363,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Loose ends
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
+
+- **The shot in a screenshot's quick answer** (Phase 5, from the end-of-Phase-4 review). The answer
+  to a ⌃⌥S question shows only the question. A small thumbnail beside it would say what it's
+  about, as ⌃⌥A's answer shows the selected text.
 
 - **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
   are left out entirely. Once tools exist, a failed reply may already have run a tool, and the

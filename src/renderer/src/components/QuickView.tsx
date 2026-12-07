@@ -25,9 +25,9 @@ const NOTICE_TIME = 6000
 const openAsChat = (): void => api.window.leaveQuick()
 
 /**
- * The compact answer view: the window shrunk to a Spotlight-sized box for a quick answer (⌃⌥Q)
- * or acting on selected text (⌃⌥A). It asks, or lists what to do with the selection, then shows
- * the answer as it streams. A finished quick answer fades after a few seconds; ↩ opens it as a
+ * The compact answer view: the window shrunk to a Spotlight-sized box for a quick answer (⌃⌥Q),
+ * a question about a screenshot (⌃⌥S) or acting on selected text (⌃⌥A). It asks, or lists what to
+ * do with the selection, then shows the answer as it streams. A finished quick answer fades after a few seconds; ↩ opens it as a
  * full chat instead. Each is an ordinary chat in your history.
  */
 export function QuickView() {
@@ -36,7 +36,7 @@ export function QuickView() {
   const quickShot = useStore((s) => s.quickShot)
   if (quickChat) return <QuickAnswer key={quickChat.asked} />
   if (selection && !selection.chatId) return <SelectionPicker text={selection.text} />
-  if (quickShot) return <QuickAsk key={quickShot.key} shot={quickShot.url} />
+  if (quickShot) return <QuickAsk key={quickShot.shot.key} shot={quickShot.shot.url} />
   return <QuickAsk />
 }
 
@@ -156,10 +156,12 @@ function QuickNotice({ notice }: { notice: ToastT }) {
 
 /**
  * A one-line box for the question. ↩ asks it in a new chat. With ⌃⌥S's screenshot (`shot`, its
- * thumbnail), the question is about the shot, and ⌘O takes both to the usual window instead.
+ * thumbnail), the question is about the shot, and ⌘O takes both to the usual window instead. What
+ * you type is in the store, so it's still there if the ask fails.
  */
 function QuickAsk({ shot }: { shot?: string }) {
-  const [question, setQuestion] = useState('')
+  const question = useStore((s) => s.quickQuestion)
+  const setQuestion = useStore((s) => s.setQuickQuestion)
   const askQuick = useStore((s) => s.askQuick)
   const openQuickShot = useStore((s) => s.openQuickShot)
   const model = useStore((s) => s.draftModel ?? s.defaultModel)

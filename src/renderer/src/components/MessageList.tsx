@@ -572,9 +572,12 @@ export function MessageList({ messages }: { messages: Message[] }) {
 
   /**
    * C copies the selected message, E edits it, R reruns it and P pastes it back, when its buttons
-   * would. O opens its attachment, or lists them when it has several. Esc lets go.
+   * would. O opens its attachment, or lists them when it has several. Esc lets go. Only keys
+   * pressed on the message itself: ones typed in its list of attachments reach it too, through
+   * React's tree, and they're for the list.
    */
   const onMessageKey = (e: KeyboardEvent, message: Message, index: number): void => {
+    if (e.target !== e.currentTarget) return
     if (message.id !== selectedId || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const text = messageText(message)
     const { canEdit, canRegenerate, canPaste } = messageActions(messages, index, busy)

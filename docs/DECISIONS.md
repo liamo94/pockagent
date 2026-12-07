@@ -275,8 +275,8 @@ something, and paste the answer back where you were.
       copy the line you're on, and mark the copy `isFromEmptySelection` in the data Chromium
       keeps beside it. That counts as nothing selected. Other editors that do the same without a
       mark (JetBrains) still give you the line.
-    It waits for the shortcut's keys to come up first, or ⌘C would arrive as ⌃⌥⌘C. A clipboard
-    manager will see that copy.
+      It waits for the shortcut's keys to come up first, or ⌘C would arrive as ⌃⌥⌘C. A clipboard
+      manager will see that copy.
   - **Not over a password.** When the clipboard holds something a password manager marked
     concealed, it doesn't press ⌘C, and a toast says why: putting the password back would count as
     a new copy, so the password manager would never clear it.
@@ -311,8 +311,14 @@ something, and paste the answer back where you were.
   - **⌘O takes it to the usual window** instead: a new chat's composer gets the shot and what
     you'd typed, after anything already there, for when you want to write more. Before this, that
     was the only way, and the full window was too much for a quick "what's this error?".
-  - The shot waits in the view (`quickShot` in the store) until you ask or press ⌘O. ⌃⌥Q or ⌃⌥A
-    afterwards starts fresh without it. It stays if the ask fails, so you can try again.
+  - The shot waits in the view (`quickShot` in the store) until you ask or press ⌘O. Leaving the
+    view without asking (Esc, clicking away) lets it go, as it does a question you'd typed, and
+    ⌃⌥Q or ⌃⌥A afterwards starts fresh without it. If the ask fails, the shot and the question
+    stay, so you can try again.
+  - **The shot shows at once,** from the original, and is shrunk behind it; ↩ and ⌘O wait for
+    that. Shrinking (`OffscreenCanvas.convertToBlob`) waits for the window to be idle, and right
+    after a quick answer that took seconds in a test, while the view showed the plain box: ↩ then
+    asked without the shot.
   - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
     leave out the shadow. Esc cancels, and the window comes back if it was open, where it was.
@@ -610,14 +616,21 @@ something, and paste the answer back where you were.
     Spaces inside the braces are fine; anything else in braces (`{{language}}`) stays as typed.
     - `{{selection}}` is where ⌃⌥A puts the selected text, inside `<text>` tags as before, since
       the tags are what keep text that reads like instructions from being followed. In the
-      window there's no selection, so it's taken out and the caret goes there, to type or paste
-      the text where the prompt wants it.
+      window, what's already in the composer goes there instead, as you typed it, and the caret
+      after it; with nothing there, the caret goes in the gap, to type or paste the text where
+      the prompt wants it. Without `{{selection}}`, the prompt goes ahead of what's there.
+    - ↑ in the composer leaves out what ⌃⌥A sent (`isSelectionMessage`). With the text anywhere
+      in the message now, that's any message with a `<text>` block on lines of its own, so a
+      pasted SVG with one is left out of ↑ too. It's rare and only costs a history entry; telling
+      them apart exactly would mean marking ⌃⌥A's messages in the database.
     - `{{clipboard}}` is the clipboard's text, read only for a prompt that has it. A password
       manager's private copy isn't put in a message: it's left empty with a toast saying so.
     - `{{date}}` is today written out in your Mac's format ("Monday, 7 December 2026"), so a model
       that doesn't know the date can work from it.
     - In the window, `{{clipboard}}` and `{{date}}` are filled in as the text lands in the
-      composer, so you see what will be sent and can change it. Typing `/` at the start of a message opens a menu of built-ins and saved
+      composer, so you see what will be sent and can change it.
+    - The caret only moves if you're still on the chat you ran it in.
+- **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a
   message never opens it (`shared/slash-commands.ts`).
@@ -826,8 +839,10 @@ all.
   and P pastes it back, each only where its button would work (E on your last message, R on the
   last reply, until branches exist, and P on a finished reply). O opens its attachment as clicking
   it would (Quick Look, the page, a folder's tree); with several, it lists them under the chips to
-  pick one with ↑↓ and ↩, and the message keeps the keyboard when the list closes. Esc, or ⌥↓ past the last message, goes back to the composer; so does saving
-  or cancelling an edit. Clicking elsewhere lets go of the selection.
+  pick one with ↑↓ and ↩, and the message keeps the keyboard when the list closes. Letters typed
+  in the list are for the list, not the message (they used to reach it, so C copied it). Esc, or
+  ⌥↓ past the last message, goes back to the composer; so does saving or cancelling an edit.
+  Clicking elsewhere lets go of the selection.
   - ⌥↑ from the composer starts at the last message. With a draft in the composer, ⌥↑ moves the
     cursor instead (see above).
   - The letters follow the key's position, like shortcuts. They're not commands, since a shortcut

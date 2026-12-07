@@ -54,6 +54,13 @@ in a later phase turns out to be cheap, pull it forward.
     to a worker if it holds the window up.
 12. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
     code.
+13. **Shrink images without waiting.** `shrinkImage` (`renderer/src/lib/attachments.ts`) waits on
+    `OffscreenCanvas.convertToBlob`, which only encodes when the window is idle, with a fallback of
+    about a second per encode; right after a quick answer, a ⌃⌥S shot took up to 14 seconds in a
+    test. Time it with a real Retina shot, and if it shows, encode in main with `nativeImage`
+    (`resize`, `toJPEG`) or in a worker.
+14. **The shot in a screenshot's quick answer.** The answer view shows a ⌃⌥S question without its
+    shot; a small thumbnail beside the question, as ⌃⌥A's answer shows the selected text.
 
 ## Phase 6: Model and context controls
 

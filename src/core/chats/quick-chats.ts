@@ -22,9 +22,9 @@ interface Deps {
 }
 
 /**
- * The chats the compact answer view starts from outside the window: a quick answer (⌃⌥Q, or
- * ⌃⌥S with a screenshot), and acting on selected text (⌃⌥A). Each is an ordinary new chat, so it's in your history and opens
- * in full. Both resolve to the chat once its reply has started.
+ * The chats the compact answer view starts from outside the window: a quick answer (⌃⌥Q, or ⌃⌥S
+ * with a screenshot), and acting on selected text (⌃⌥A). Each is an ordinary new chat, so it's in
+ * your history and opens in full. Both resolve to the chat once its reply has started.
  */
 export class QuickChats {
   constructor(private deps: Deps) {}
