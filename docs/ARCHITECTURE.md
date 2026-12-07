@@ -70,7 +70,9 @@ core/
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
   lib/            Small helpers, like atomic JSON file writes, safe names for attachment copies
-                  (file-name.ts), and oneAtATime for shortcuts that mustn't overlap.
+                  (file-name.ts), and oneAtATime for shortcuts that mustn't overlap. web-fetch.ts
+                  fetches as a signed-out visitor, for pages from links and for fetch-image.ts,
+                  which fetches an image in a reply once you click to load it.
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 

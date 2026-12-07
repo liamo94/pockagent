@@ -854,6 +854,19 @@ something, and paste the answer back where you were.
     reads a fragment's.
   - Mock's `html` reply has a page with a script, a link out and a picture from the web, an SVG
     and a fragment.
+- **Images in replies** (`ReplyImage.tsx`, `shared/reply-images.ts`). One written into the reply
+  as a `data:` image shows straight away. One from the web shows as a card with its description
+  and site and a Load button, so reading a reply doesn't tell a server you're there; once loaded
+  it stays loaded for the session (kept per message in the store). Anything else (a `file:`
+  address, a type it can't show) is a card that never loads.
+  - **Main fetches it** (`core/lib/fetch-image.ts`), as a signed-out visitor, as for a page from a
+    link: no cookies or referrer, images only (PNG, JPEG, GIF, WebP, AVIF, SVG), up to 10 MB, 15
+    seconds. The UI shows the bytes from memory, so the window's policy still loads no image from
+    the web.
+  - **Fits the reply's width, and at most 320 px tall;** click it to see it at its own size. Copy
+    image (as PNG, put on the clipboard by main, like a diagram) and Save image… hang under it on
+    hover, as a table's buttons do, so they never cover a small one.
+  - Mock's `images` reply has one of each.
 - **Links say where they go before you click.** Hovering one shows a tooltip after 300 ms: where it
   goes in bold (the host, the mail address, the file), then the whole address. A link that could
   mislead is marked ⚠, says why in its tooltip, and asks before it opens, with Cancel the button

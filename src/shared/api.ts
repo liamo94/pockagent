@@ -226,6 +226,14 @@ export interface PockagentApi {
     /** A prompt's files with their contents, to attach when it runs. */
     files(promptId: string): Promise<AttachmentInput[]>
   }
+  /** Images in replies (shared/reply-images.ts). */
+  images: {
+    /**
+     * Fetches an image a reply shows from the web, once you click to load it: as a signed-out
+     * visitor, images only, up to 10 MB. Throws a sentence to show you.
+     */
+    fetch(url: string): Promise<{ mediaType: string; data: Uint8Array }>
+  }
   /** Previews of HTML and SVG code blocks in replies (shared/html-preview.ts). */
   previews: {
     /**
@@ -312,6 +320,7 @@ export const API_METHODS = {
     removeAttachment: true,
     files: true,
   },
+  images: { fetch: true },
   previews: { open: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 

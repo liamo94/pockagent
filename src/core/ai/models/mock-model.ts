@@ -243,6 +243,22 @@ And a fragment, which starts as code:
 \`\`\`
 `
 
+/** A small picture written into the reply itself, as an SVG `data:` address. */
+const INLINE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" rx="12" fill="#33c799"/><circle cx="50" cy="40" r="18" fill="#0a1914"/><circle cx="110" cy="40" r="18" fill="#0a1914"/></svg>',
+)}`
+
+const IMAGES_REPLY = `An image written into the reply, which shows straight away:
+
+![Mangle's eyes](${INLINE_IMAGE})
+
+One from the web, which waits until you load it:
+
+![A photo of a cat](https://images.example.com/photos/cat.jpg)
+
+And a file on your Mac, which never loads: ![Your hosts file](file:///etc/hosts.png)
+`
+
 /** Long enough for re-rendering the whole reply on every word to show. */
 const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
   LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
@@ -278,6 +294,10 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'a 500-line code file in one block, to see what a long code block costs while it streams',
     pace: 5,
     text: CODE_REPLY,
+  },
+  images: {
+    about: 'images in a reply: one written into it, one from the web (loads on click), one that never loads',
+    text: IMAGES_REPLY,
   },
   html: {
     about: 'HTML and SVG previews: a page with a script, an SVG and a fragment',
