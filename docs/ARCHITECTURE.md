@@ -90,7 +90,10 @@ core/
    Anthropic, `withCacheBreakpoints` wraps that, marking where the prompt cache ends.
 6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the
    update to the UI as a `message-delta` event, numbered so the UI can keep them in order.
-7. The UI's store applies it with `applyDelta`, the same file main used, and React re-renders.
+7. The UI's store applies it with `applyDelta`, the same file main used. Updates wait for the
+   next frame and are applied together (`shared/batcher.ts`), so React re-renders once a frame.
+   `Markdown` renders a reply block by block (`shared/markdown-blocks.ts`), so only its last block
+   is parsed again, and `MessageList` only puts the messages near the screen on the page.
 8. When the run ends, `ChatRunner` saves the parts, status and token usage. `StatusTracker`
    settles the status (cleared, `unread` or `error`) as the run lets go of the chat, so the two
    never disagree. It decides whether you saw it, and you get a notification if you didn't. `Titler` names new chats.

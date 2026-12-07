@@ -196,7 +196,7 @@ something, and paste the answer back where you were.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -689,6 +689,121 @@ something, and paste the answer back where you were.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
   search, and are never purged. Sending a message in one brings it back to the list.
+- **Long chats stay fast.** Only the messages on screen, and three either side, are on the page
+  (`MessageList`, with `@tanstack/react-virtual`). The rest are placeholders of their measured
+  height, or a guess from their length until they've been shown. In a chat of 1,000 messages,
+  opening it went from 2.1 s to 0.13 s, the page from 44,000 elements to under 300, and a reply
+  streaming into it from keeping the window busy all the time to about 30%.
+  - **The whole chat is still loaded,** only not drawn: fetching 1,000 messages takes about 15 ms,
+    and Copy chat, ⌥↑, ↑ history and ⌘F all need every message. Loading older messages as you
+    scroll waits until a fetch is slow.
+  - **The selected message, your last message and ⌘F's current match stay on the page** wherever
+    you scroll, so the keyboard, an edit in progress and the highlight don't vanish with them.
+  - **Scrolling up holds still:** a message measured as it comes into view above the screen moves
+    the scroll position by the difference, so what you're reading doesn't jump.
+  - **Messages scrolled far away forget what you opened in them:** a folded thought, a summary, a
+    tool call. Selecting text with the mouse only reaches the messages on the page; Copy chat
+    takes all of it.
+  - **The UI keeps the messages of six chats in memory:** the open one and the five you opened
+    before it (`chatsToKeep` in `shared/recent-chats.ts`), plus any that are replying, have a
+    message queued or are in the answer view. Others are dropped when you open a chat and fetched
+    again when you go back. Until then nothing shows, rather than the new-chat greeting.
+- **Streaming stays cheap as a reply grows.** A reply is rendered block by block (paragraphs,
+  headings, lists, code, tables: `MarkdownBlocks` in `shared/markdown-blocks.ts`). As it streams,
+  finished blocks render once and only the last one is parsed again, from where it starts. Before,
+  every few words re-parsed and re-rendered the whole reply, so by the end of a long one the window
+  was busy 99% of the time.
+  - **A block is finished once the next one starts on a line that has ended.** Markdown never
+    reopens a closed block, but a half-written line can mislead: a lone `#` is an empty heading
+    until the next character makes it `#hashtag`, part of the paragraph above. A test streams a
+    sample a character at a time and checks the blocks against parsing it whole.
+  - **A reply with a link definition (`[name]: url`) or a footnote renders whole,** as before:
+    those reach across blocks. `crossesBlocks` errs towards yes, which only costs speed.
+  - **A finished code block gets its language guessed and its Paste button straight away;** only
+    the block still streaming waits for the end.
+  - **Streamed updates are applied once a frame** (`Batcher` in `shared/batcher.ts`, with
+    `requestAnimationFrame`), in one store update, so React renders once for all the words that
+    arrived since the last frame. Any other event (a reply's final version, statuses) applies
+    what's waiting first, so nothing arrives out of order. Batching in main instead would save IPC
+    messages too, but main doesn't know when the window draws.
+  - **New messages ease in** (150 ms, a fade and a 6 px rise; off with Reduce Motion). Messages
+    already there when a chat opens don't. The list follows streamed text without jumping, and
+    stays put when you've scrolled up to read.
+  - Mock's `huge` reply (the long one ten times over, fast) is for measuring this. On a MacBook,
+    over its 2,330 updates, the window's main thread worked 4.1 s instead of 10.0 s, and was busy
+    about 31% of the time at the end instead of 99%. Splitting did most of it (4.8 s on its own);
+    batching on its own took it to 7.5 s.
+- **Code blocks can wrap long lines** instead of scrolling sideways. A Wrap button shows in a code
+  block's header once one of its lines is too long for it (checked again as the window resizes or
+  the block streams in). Off to start with: wrapped code makes indentation and long shell commands
+  harder to read.
+  - **One choice for every code block,** saved in settings.json (`wrapCode`), the way ⌥Z works in
+    VS Code: if you want one block wrapped you usually want them all. Settings → Appearance has it
+    too. The block you pressed it on stays where it was on screen as the others reflow.
+  - **A wrapped line carries on indented,** two columns past where its text starts (half the
+    block at most), so one long line doesn't look like two. For that each line of a code block is
+    its own element after highlighting (`rehypeCodeLines` in `shared/code-lines.ts`), with a
+    highlighted span that runs over several lines cut at each line end. The text itself doesn't
+    change, so Copy, Paste and ⌘F see the same code. Tabs are 4 columns wide.
+- **Tables fit the small window as far as they can, then scroll sideways.** Cells wrap, but each
+  column stays as wide as its longest cell up to 16 characters (`rehypeTableColumns` in
+  `shared/tables.ts`), so a column of sentences doesn't end up a word wide. When that's still too
+  wide, the table scrolls sideways, fading at the side that has more. Quiet styling: a rounded
+  border, a muted header, lines between rows, the row under the pointer lit, and columns aligned
+  the way the Markdown asks (`---:` for numbers).
+  - **Copy and Paste sit under a table** while the pointer is over it (or it has focus), so they
+    take no room otherwise; not while it's still streaming in. Copy gives the table's Markdown
+    exactly as the model wrote it. Each one's ▾ menu offers it **for a spreadsheet**
+    (tab-separated: Numbers, Excel and Sheets split it into cells, where pasted CSV lands in one
+    column) or **as CSV**, for a file (`tableAt` in `shared/tables.ts`). Those two have the cells'
+    plain text, the same as Paste as plain text gives.
+  - Cells are copied as written, so a cell that starts with `=` becomes a formula once it's in a
+    spreadsheet.
+- **Maths renders with KaTeX,** however the model writes it: `$…$` and `\(…\)` inline, `$$…$$`,
+  `\[…\]` and ` ```math ` blocks as display maths (`shared/maths.ts`, remark-math and
+  rehype-katex). `$$…$$` within a line is display maths too, as in LaTeX.
+  - **`\[…\]` stays where the model put it:** within a line, it's display maths in that line, so
+    it can sit in a table cell; over several lines, it stays in its list item or quote. A reply
+    isn't split into blocks inside one, since a line of it can look like a list item (`+ b`).
+  - **A single `$` is only maths when it can't be money,** by Pandoc's rule: no space just inside
+    the `$` signs and no digit straight after the closing one. "It costs $5 and $10" (or "$ 5 and
+    $ 10") stays text; `$x^2$` renders.
+  - **Half-written maths doesn't flash red.** While its block is still streaming in, maths that
+    doesn't parse yet shows as its source in muted monospace. Once the block is finished, maths
+    that still doesn't parse shows its source in the error colour, with KaTeX's message on hover.
+  - **Copying gives LaTeX:** select text with maths in it and ⌘C gives `$…$` (KaTeX's copy-tex),
+    and display maths has a Copy LaTeX button while the pointer is over it. Paste as plain text
+    keeps maths as written. ⌘F leaves maths out: KaTeX's output doesn't read as text.
+  - Wide display maths scrolls sideways.
+  - KaTeX loads with the app: about 0.56 MB more JavaScript, read once when the window first
+    loads.
+- **Links say where they go before you click.** Hovering one shows a tooltip after 300 ms: where it
+  goes in bold (the host, the mail address, the file), then the whole address. A link that could
+  mislead is marked ⚠, says why in its tooltip, and asks before it opens, with Cancel the button
+  to press (`checkLink` in `shared/links.ts`). A model can be steered by a page or file it read
+  into writing such a link, and a reply looks trustworthy, so this is for that, not for the model
+  making mistakes. It warns when:
+  - **The text names another site:** `[paypal.com](https://paypa1-login.example)`. Subdomains of
+    the same site are fine (`example.com` to `docs.example.com`). Text only counts as an address
+    with `https://`, `www.` or a common ending (.com, .io, .dev…), since `README.md` and
+    `main.rs` are file names that happen to end in real domains. Endings that are mostly script
+    files (.sh, .pl, .cc, .in) don't count either, so `[install.sh](…/install.sh)` doesn't warn;
+    .so, .ai and .app do, for `notion.so` and the like.
+  - **A user name hides the host:** `https://google.com@evil.example` goes to evil.example.
+  - **The host mixes in look-alike letters:** Greek, Cyrillic or Armenian under a Latin ending,
+    like `аpple.com` with a Cyrillic а. It's shown the way browsers show it (`xn--pple-43d.com`). A
+    whole name in one of those alphabets under its own ending (`пример.рф`) isn't flagged. Nor is
+    a name written out in its own letters (`münchen.de`), but one written as `xn--…` under a Latin
+    ending is, since that form could hide look-alike letters.
+  - **A mail link writes to someone other than its text says,** or to more people than it shows,
+    with `?cc=` or `?bcc=`.
+  - **A link connects to a server** (`smb:`, `afp:`, `ftp:`…): Finder connects, and the server
+    can ask for your password.
+- **What a link opens:** http(s) in your browser and mailto in your mail app, straight away; any
+  other scheme (`vscode:`, `slack:`…) asks first, naming the app macOS would use. A `file:` link
+  only shows the file in Finder: opening it could run it. Script and data links never open.
+  Opening goes through main (`window.openLink`), which checks the scheme again. Middle-clicking a
+  link does nothing, so nothing gets past the check.
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, busy (its eyes blink), unread (teal dot) and error (red dot).
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
@@ -714,8 +829,8 @@ something, and paste the answer back where you were.
     It parses the Markdown with mdast (what react-markdown uses underneath), not regexes. Plain
     Markdown stays the default: it's what you'd want in a code editor, chat apps and anything that
     renders it.
-  - **Only the code:** every code block has Paste next to Copy, once the reply has finished (a
-    block still streaming may not be finished). "Paste last code block" in ⌘K takes the last
+  - **Only the code:** every code block has Paste next to Copy, once the block has finished (one
+    still streaming may not be complete). "Paste last code block" in ⌘K takes the last
     reply's last block, like Copy last code block, and has no default shortcut.
 
 ## Keyboard
@@ -862,13 +977,18 @@ all.
   each search moves focus out of the box. Instead `components/FindBar.tsx` walks the text in the
   message list, `findMatches` (`shared/find.ts`) finds the query, and `CSS.highlights` colours the
   ranges without changing the page.
+  - **It counts in the messages, and highlights on the page.** Only the messages near the screen
+    are on the page, so "3 of 40" comes from each message's text: yours as you wrote it, a reply's
+    Markdown as the text it shows (`messagePieces`). Going to a match keeps its message on the
+    page, then scrolls to it. Counts are kept per message, so a streaming reply only recounts
+    itself.
   - It ignores case, and finds a match across bold or code inside a paragraph, but not from one
-    paragraph into the next. Button labels ("Copy", "Regenerate") aren't searched.
+    paragraph into the next. Button labels ("Copy", "Regenerate") and a code block's language
+    aren't searched.
   - ↩ or ⌘G goes to the next match, ⇧ the previous, and the current one scrolls into view. Esc
     closes it. ⌘F while it's open selects the search to type over.
   - It searches again as a reply streams in, but stays on the match you're on.
-  - It only finds what's on the page: folded thinking and summaries aren't searched. Once long
-    chats render only the messages on screen (5.2), it'll need to search the messages instead.
+  - Thinking, tool calls, attachments' names and summaries aren't searched.
   - Opening another chat closes it.
 - **Buttons hidden until you hover also show when you tab to them:** a message's actions (and when
   it's selected with ⌥↑), and a sidebar row's ⋯ button.
