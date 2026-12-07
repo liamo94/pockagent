@@ -83,19 +83,19 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown (lists, tables, links) and highlighted code blocks with a
-language label, copy and paste buttons, and a toggle to wrap long lines.
+Shipped: GitHub-flavoured Markdown and maths. Links show where they go and warn when that could
+mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a toggle to wrap
+long lines. Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a
+spreadsheet or as CSV.
 
-- **Tables that fit** (Phase 5). Tables render but have little styling. They need borders, sideways
-  scrolling in the small window, and copy as Markdown or CSV.
-- **Maths** (Phase 5). Render LaTeX with KaTeX. Models write maths in LaTeX whether we render it or
-  not.
+- **Display maths that hugs its `$$`** (Phase 5). remark-math only reads `$$` on a line of its own
+  as the start of display maths, so `$$\begin{aligned}` … `\end{aligned}$$` over several lines
+  reads on to the end of the reply, which then shows as one maths error. Put such `$$` on lines of
+  their own before parsing, the way `\[…\]` already is (`normalizeMath`).
 - **Mermaid diagrams** (Phase 5). Draw ` ```mermaid ` blocks as diagrams, with a toggle to see the
   source. Models reach for them for flows and architecture.
 - **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to
   enlarge, save or copy.
-- **Links** (Phase 5). Show the full address on hover, and warn when the link text looks like a
-  different address from where it goes.
 - **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
   in Mail or Notes. Paste back can already strip it (Paste as plain text); offer rich text in both
   as well, so headings and bold survive.

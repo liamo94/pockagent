@@ -1,4 +1,7 @@
+import { fileURLToPath } from 'node:url'
+import { app, shell } from 'electron'
 import type { ApiGroups } from '@shared/api'
+import { linkKind } from '@shared/links'
 import type { AppContext } from '../app-context'
 import { platform } from '../platform'
 
@@ -27,4 +30,12 @@ export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroup
   leaveQuick: () => chatWindow.leaveQuick(),
   startDrag: () => chatWindow.startDrag(),
   drag: () => chatWindow.drag(),
+  openLink: async (url) => {
+    if (typeof url !== 'string') return
+    const kind = linkKind(url)
+    // Opening a file could run it, so it's only shown.
+    if (kind === 'file') shell.showItemInFolder(fileURLToPath(url))
+    else if (kind !== 'blocked') await shell.openExternal(url)
+  },
+  linkApp: async (url) => (typeof url === 'string' ? app.getApplicationNameForProtocol(url) : ''),
 })
