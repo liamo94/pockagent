@@ -1,5 +1,6 @@
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { bracketMathRanges, MARKDOWN_EXTENSIONS } from './maths'
+import { fencedCode } from './streaming-code'
 
 /**
  * A reply's Markdown cut into its top-level blocks (paragraphs, headings, lists, code, tables…),
@@ -28,6 +29,8 @@ export class MarkdownBlocks {
       this.doneText = ''
     }
     const tail = text.slice(this.doneText.length)
+    // An open code block runs to the end, so there's nothing to look for: skip parsing it again.
+    if (fencedCode(tail)?.end === null) return { done: this.done, last: tail }
     const starts = blockStarts(tail)
     // A block is only finished once the next one starts on a line that has ended: until then, a
     // lone `#` or `-` could still turn out to be part of the paragraph above it.

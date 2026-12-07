@@ -93,7 +93,8 @@ core/
 7. The UI's store applies it with `applyDelta`, the same file main used. Updates wait for the
    next frame and are applied together (`shared/batcher.ts`), so React re-renders once a frame.
    `Markdown` renders a reply block by block (`shared/markdown-blocks.ts`), so only its last block
-   is parsed again, and `MessageList` only puts the messages near the screen on the page. What
+   is parsed again (a long code block, a run of lines at a time: `shared/streaming-code.ts`), and
+   `MessageList` only puts the messages near the screen on the page. What
    you open in a message (a thought, a tool call) is kept in the store (`shared/open-folds.ts`),
    so it's still open when a message scrolled away comes back.
 8. When the run ends, `ChatRunner` saves the parts, status and token usage. `StatusTracker`

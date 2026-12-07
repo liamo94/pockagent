@@ -104,6 +104,14 @@ describe('MarkdownBlocks', () => {
     expect(last).toBe('After\n')
   })
 
+  it('keeps an open code block as the last block, whatever is in it', () => {
+    const text = 'Intro\n\n```md\n# Not a heading\n\n- not a list\n'
+    expect(new MarkdownBlocks().split(text)).toEqual({
+      done: ['Intro\n\n'],
+      last: '```md\n# Not a heading\n\n- not a list\n',
+    })
+  })
+
   it('waits for the line to end before a new block finishes the one above it', () => {
     const blocks = new MarkdownBlocks()
     // On its own, `#` is an empty heading; `#hashtag` is part of the paragraph.

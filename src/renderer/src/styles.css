@@ -150,11 +150,14 @@
 .markdown pre {
   tab-size: 4;
 }
+/* A line of its own, so a line streaming in only lays out itself, not the whole block (5.15). */
+.markdown pre .code-line {
+  display: block;
+}
 .code-wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   & .code-line {
-    display: block;
     /* A wrapped line carries on two columns past where its text starts, or halfway at most. */
     --hang: min(calc((var(--indent) + 2) * 1ch), 50%);
     padding-left: var(--hang);

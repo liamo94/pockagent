@@ -724,6 +724,23 @@ something, and paste the answer back where you were.
     those reach across blocks. `crossesBlocks` errs towards yes, which only costs speed.
   - **A finished code block gets its language guessed and its Paste button straight away;** only
     the block still streaming waits for the end.
+  - **A long code block streams in a run of lines at a time.** A code block is one block however
+    long it gets, so a 500-line file was parsed and highlighted whole every frame. While one is
+    open, the UI reads its fence itself (`fencedCode` in `shared/streaming-code.ts`; the splitter
+    skips parsing it too, since nothing can start until it closes), cuts the code into runs of
+    20 to 100 lines (`codeChunks`), and highlights each run once (`StreamingCode` in
+    `Markdown.tsx`), so only the last run is redone. Once its closing fence is in, it renders
+    whole, with its language guessed, as any finished block. Only a code block of its own: one in
+    a list item or a quote still renders whole each frame, as before; long ones are rare there.
+    - **Runs end before a line at the margin after a blank line,** usually where a function or
+      class starts, so a comment or string rarely carries over from one run to the next. When one
+      does, the next run is coloured wrongly until the block finishes.
+    - **Each line of code is its own block** (`display: block`), so a line streaming in only lays
+      out itself, not every line above it. It looks and copies the same.
+    - Mock's `code` reply (a 500-line file) is for measuring this. Over its 3,438 updates the
+      window's main thread worked 5.9 s instead of 17.2 s (script 2.7 s instead of 12.4 s, layout
+      0.5 s instead of 1.7 s), and was busy 22% of the time instead of 67%, at 120 frames a
+      second instead of 97. `huge` is unchanged.
   - **Streamed updates are applied once a frame** (`Batcher` in `shared/batcher.ts`, with
     `requestAnimationFrame`), in one store update, so React renders once for all the words that
     arrived since the last frame. Any other event (a reply's final version, statuses) applies

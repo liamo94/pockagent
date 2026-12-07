@@ -127,6 +127,33 @@ Broken maths shows its source: $\frac{1}{$.
 
 ` + '```math\n\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}\n```\n'
 
+/** One made-up module, 10 lines, numbered so the file doesn't repeat itself exactly. */
+const codeSection = (i: number): string => `/** Loads item ${i} and caches it for a minute. */
+export async function loadItem${i}(id: string, cache: Map<string, Item>): Promise<Item> {
+  const cached = cache.get(\`item-${i}-\${id}\`)
+  if (cached && Date.now() - cached.at < 60_000) return cached
+  const response = await fetch(\`/api/items/${i}/\${encodeURIComponent(id)}\`, { headers: { accept: 'application/json' } })
+  if (!response.ok) throw new Error(\`Item ${i} failed: \${response.status}\`)
+  const item = { ...((await response.json()) as Omit<Item, 'at'>), at: Date.now() }
+  cache.set(\`item-${i}-\${id}\`, item)
+  return item
+}
+`
+
+/** A 500-line file in one code block: one block, so it's parsed and highlighted again as it grows. */
+const CODE_REPLY = `Here's the whole file:
+
+\`\`\`ts
+interface Item {
+  id: string
+  name: string
+  at: number
+}
+
+${Array.from({ length: 45 }, (_, i) => codeSection(i + 1)).join('\n')}\`\`\`
+
+That's all 500 lines.`
+
 /** Long enough for re-rendering the whole reply on every word to show. */
 const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
   LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
@@ -157,6 +184,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'the long reply ten times over, fast, to see what streaming costs',
     pace: 5,
     text: HUGE_REPLY,
+  },
+  code: {
+    about: 'a 500-line code file in one block, to see what a long code block costs while it streams',
+    pace: 5,
+    text: CODE_REPLY,
   },
   think: {
     about: 'thinks first, then answers',

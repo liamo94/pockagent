@@ -1,5 +1,7 @@
 import {
   createContext,
+  createElement,
+  Fragment,
   memo,
   useContext,
   useLayoutEffect,
@@ -7,6 +9,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -45,7 +48,9 @@ import { rehypeCodeLines } from '@shared/code-lines'
 import { checkLink, linkKind, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
+import { codeChunks, fencedCode } from '@shared/streaming-code'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
+import type { Element, ElementContent, Root } from 'hast'
 
 /** This block is still streaming in, so its code may not be finished. */
 const Streaming = createContext(false)
@@ -140,14 +145,34 @@ function holdInPlace(block: HTMLElement, top: number): void {
   correct()
 }
 
+/** A code block as react-markdown gives it: `<pre>` with a highlighted `<code>` in it. */
 function CodeBlock({ children }: ComponentProps<'pre'>) {
   const streaming = useContext(Streaming)
-  const wrap = useStore((s) => s.settings?.wrapCode ?? false)
-  const block = useRef<HTMLDivElement>(null)
-  const pre = useRef<HTMLPreElement>(null)
   const code = children as { props?: { className?: string; children?: ReactNode } } | undefined
   const language = /language-([\w-]+)/.exec(code?.props?.className ?? '')?.[1]
   const text = textOf(code?.props?.children).replace(/\n$/, '')
+  return (
+    <CodeFrame language={language} text={text} streaming={streaming}>
+      {children}
+    </CodeFrame>
+  )
+}
+
+/** A code block's header (its language, Wrap, Copy and Paste) and `<pre>`, around its `<code>`. */
+function CodeFrame({
+  language,
+  text,
+  streaming,
+  children,
+}: {
+  language?: string
+  text: string
+  streaming: boolean
+  children: ReactNode
+}) {
+  const wrap = useStore((s) => s.settings?.wrapCode ?? false)
+  const block = useRef<HTMLDivElement>(null)
+  const pre = useRef<HTMLPreElement>(null)
   const tooLong = useTooLong(pre, wrap, text)
 
   // Wrapping reflows every code block above this one too: keep the one you pressed Wrap on where it was.
@@ -198,6 +223,79 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
         {children}
       </pre>
     </div>
+  )
+}
+
+/** Highlighted code as React elements: spans with their classes and `--indent`. */
+function toReact(nodes: ElementContent[]): ReactNode[] {
+  return nodes.map((node, i) => {
+    if (node.type === 'text') return node.value
+    if (node.type !== 'element') return null
+    const { className, style } = node.properties
+    const indent = /--indent:\s*(\d+)/.exec(String(style ?? ''))?.[1]
+    return createElement(
+      node.tagName,
+      {
+        key: i,
+        className: Array.isArray(className) ? className.join(' ') : undefined,
+        style: indent ? ({ '--indent': indent } as CSSProperties) : undefined,
+      },
+      ...toReact(node.children),
+    )
+  })
+}
+
+// Made once: rehype-highlight sets up its own copy of highlight.js each time it's called.
+const highlightTree = rehypeHighlight({ detect: false })
+const splitCodeLines = rehypeCodeLines()
+// rehype-highlight reports a language it doesn't know on the file; the code just stays plain.
+const noFile = { message() {} } as unknown as Parameters<typeof highlightTree>[1]
+
+/**
+ * `code` highlighted as `language` and cut into `span.code-line`s, with the plugins a finished
+ * block uses: what its `<code>` holds, for one run of a block that's still streaming in.
+ */
+function highlightCode(code: string, language?: string): ElementContent[] {
+  const element: Element = {
+    type: 'element',
+    tagName: 'code',
+    properties: { className: language ? [`language-${language}`] : [] },
+    children: [{ type: 'text', value: code }],
+  }
+  const tree: Root = {
+    type: 'root',
+    children: [{ type: 'element', tagName: 'pre', properties: {}, children: [element] }],
+  }
+  highlightTree(tree, noFile)
+  splitCodeLines(tree)
+  return element.children
+}
+
+/** A run of a streaming code block's lines, highlighted once: it renders again only if it changes. */
+const CodeChunk = memo(function CodeChunk({ code, language }: { code: string; language?: string }) {
+  return toReact(highlightCode(code, language))
+})
+
+/**
+ * A code block that's still streaming in, rendered in runs of lines (`codeChunks`) so only the last
+ * run is highlighted again as it grows, not the whole block. Once it's finished, react-markdown
+ * renders it whole, as any other block.
+ */
+function StreamingCode({ language, code }: { language?: string; code: string }) {
+  const chunks = codeChunks(code)
+  return (
+    <CodeFrame language={/^[\w-]+/.exec(language ?? '')?.[0]} text={code.replace(/\n$/, '')} streaming>
+      <code className={language ? `hljs language-${language}` : undefined}>
+        {chunks.map((chunk, i) => (
+          // The last run ends with a newline, as a finished block's code does.
+          <CodeChunk
+            key={i}
+            language={language}
+            code={i < chunks.length - 1 ? chunk : chunk.replace(/\n$/, '') + '\n'}
+          />
+        ))}
+      </code>
+    </CodeFrame>
   )
 }
 
@@ -479,12 +577,24 @@ export const Markdown = memo(function Markdown({ text, streaming = false }: { te
     )
   }
   const { done, last } = blocks.split(text)
+  // A code block streaming in is rendered a run of lines at a time, rather than whole every frame.
+  // Once its closing fence is in, it's finished: render it as one, and what's after it on its own.
+  const code = streaming ? fencedCode(last) : null
   return (
     <div data-find className="markdown selectable">
       {done.map((block, i) => (
         <Block key={i} text={block} streaming={false} />
       ))}
-      <Block key={done.length} text={last} streaming={streaming} />
+      {!code ? (
+        <Block key={done.length} text={last} streaming={streaming} />
+      ) : code.end === null ? (
+        <StreamingCode key={done.length} language={code.language} code={code.code} />
+      ) : (
+        <Fragment key={done.length}>
+          <Block text={last.slice(0, code.end)} streaming={false} />
+          <Block text={last.slice(code.end)} streaming />
+        </Fragment>
+      )}
     </div>
   )
 })
