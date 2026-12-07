@@ -11,7 +11,7 @@ export interface CommandContext {
   chat: Chat | null
   /** The chat on screen's messages, or none. */
   messages: Message[]
-  /** A message picked with ⌥↑ or ⌥↓, so C, E and R act on it. */
+  /** A message picked with ⌥↑ or ⌥↓, so C, E, R, P and O act on it. */
   messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean

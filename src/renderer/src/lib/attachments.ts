@@ -1,5 +1,5 @@
 import { audioType } from '@shared/audio'
-import { DOCUMENT_FORMATS, documentFormat, iWorkTip } from '@shared/documents'
+import { DOCUMENT_FORMATS, documentFormat, exportTip } from '@shared/documents'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 
@@ -61,7 +61,7 @@ const isPdf = (data: Uint8Array): boolean => new TextDecoder().decode(data.subar
  * ticked in a folder is named by its path there.
  */
 export async function fileToAttachment(file: File, name = file.name): Promise<AttachmentInput> {
-  const tip = iWorkTip(name)
+  const tip = exportTip(name)
   if (tip) throw new Error(tip)
   // Transcribing costs money, so audio only goes through audioToAttachment, for a message.
   if (audioType(name)) throw new Error(`${name}: audio can only be attached to a message.`)

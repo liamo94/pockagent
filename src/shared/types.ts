@@ -466,7 +466,11 @@ export type AppEvent =
   | { type: 'statuses'; statuses: Record<string, ChatStatus> }
   | { type: 'settings-changed'; settings: Settings }
   | { type: 'providers-changed' }
-  | { type: 'window-shown'; clipboard: ClipboardOffer | null }
+  /**
+   * `back`: it came back after getting out of the way for a screenshot, so you never left
+   * pockagent, and focus went back to the app it hid in front of.
+   */
+  | { type: 'window-shown'; clipboard: ClipboardOffer | null; back: boolean }
   | { type: 'open-chat'; chatId: string }
   /** Run a command in the UI (shared/commands.ts), e.g. one started by a global shortcut. */
   | { type: 'run-command'; id: WindowCommandId }
@@ -483,5 +487,5 @@ export type AppEvent =
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */
   | { type: 'selection'; text: string }
-  /** A screenshot from the "Ask about a screenshot" shortcut, for a new chat's composer. */
+  /** A screenshot from the "Ask about a screenshot" shortcut (⌃⌥S), to ask about in the answer view. */
   | { type: 'screenshot'; image: AttachmentInput }

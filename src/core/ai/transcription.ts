@@ -36,6 +36,8 @@ export class Transcriber {
       model: () => Promise<TranscriptionChoice | null>
       /** Shrinks audio to an M4A at speech quality (macOS's afconvert). */
       shrink: (data: Uint8Array, name: string) => Promise<Uint8Array>
+      /** How long audio is (macOS's afinfo), or null when it can't tell. Asked last, when no one else knows. */
+      measure?: (data: Uint8Array, name: string) => Promise<number | null>
       log: LogUsage
       now?: () => number
     },
@@ -43,8 +45,9 @@ export class Transcriber {
 
   /**
    * Transcribes an audio file you're attaching, for `chatId` ('' for a new chat). `seconds` is how
-   * long it is, as the UI read it; the model doesn't always say, and the price depends on it.
-   * Throws a sentence to show you.
+   * long it is, as the UI read it; the model doesn't always say, and the price depends on it. When
+   * neither knows, `measure` asks; a shrunk copy is an M4A, which it can always read. Throws a
+   * sentence to show you.
    */
   async transcribe(input: {
     name: string
@@ -74,7 +77,8 @@ export class Transcriber {
     } catch (error) {
       throw new Error(`${name} couldn’t be transcribed. ${describeError(error)}`, { cause: error })
     }
-    const seconds = input.seconds ?? result.durationInSeconds ?? null
+    const seconds =
+      input.seconds ?? result.durationInSeconds ?? (await this.deps.measure?.(sent.data, sent.name)) ?? null
     this.deps.log({
       at: (this.deps.now ?? Date.now)(),
       chatId: input.chatId,

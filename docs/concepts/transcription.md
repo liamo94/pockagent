@@ -47,5 +47,6 @@ transcription models, so the price is in `shared/audio.ts`, and a transcription'
 its seconds (`audioSeconds`) rather than tokens. It's logged like any other model call, so Usage
 shows it as Transcriptions. The model doesn't say how long the audio was, so the UI reads that
 from the file before sending it. A recording made in a browser (WebM) doesn't say either until
-it's been read to the end, so the UI seeks past its end first. When nothing can tell, the call is
-counted as unpriced, not as free.
+it's been read to the end, so the UI seeks past its end first. When the UI still can't tell, main
+asks macOS's `afinfo`, which reads most formats and always reads the M4A a big file is shrunk to.
+When nothing can tell (`afinfo` doesn't read Ogg), the call is counted as unpriced, not as free.

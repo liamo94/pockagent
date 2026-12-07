@@ -1,16 +1,19 @@
 import { join } from 'node:path'
 import {
+  app,
   BrowserWindow,
   dialog,
   screen,
   shell,
   type OpenDialogOptions,
+  type Point,
   type Rectangle,
   type SaveDialogOptions,
 } from 'electron'
 import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
+import { clamp } from '@core/window/placement'
 import { platform } from './platform'
 
 type Mode = 'compact' | 'expanded'
@@ -42,12 +45,20 @@ export class ChatWindow {
   private quitting = false
   /** A save dialog is open, so the window stays when it loses focus to it. */
   private inDialog = false
-  /** Quick Look is showing a file, so the window stays when the panel takes focus, until it gets it back. */
+  /**
+   * Quick Look is showing a file, so the window stays when the panel takes focus, until it gets it
+   * back or another app takes over.
+   */
   private previewing = false
+  /**
+   * Has the keyboard, from its focus and blur events. `isFocused()` can stay true for the panel
+   * after another app comes forward.
+   */
+  private focused = false
   private saveSizeTimer: NodeJS.Timeout | undefined
   private listening = false
   private waiting: AppEvent[] = []
-  private shownListeners: (() => void)[] = []
+  private shownListeners: ((back: boolean) => void)[] = []
 
   constructor(private state: AppState) {
     const [width, height] = state.windowSize('compact')
@@ -92,12 +103,22 @@ export class ChatWindow {
     })
 
     this.win.on('blur', () => {
+      this.focused = false
       if (!this.pinned && !this.inDialog && !this.previewing && !this.win.webContents.isDevToolsFocused()) {
         this.hide(false)
       }
     })
     this.win.on('focus', () => {
+      this.focused = true
       this.previewing = false
+    })
+    // Clicking another app while Quick Look shows only drops the panel behind it, and the window
+    // keeps ignoring blurs, so both go once pockagent stops being the active app.
+    app.on('did-resign-active', () => {
+      if (!this.previewing || this.pinned) return
+      this.previewing = false
+      this.win.closeFilePreview()
+      this.hide(false)
     })
     this.win.on('close', (event) => {
       if (!this.quitting) {
@@ -144,7 +165,7 @@ export class ChatWindow {
 
   /**
    * Shows a file in Quick Look, over the window. macOS gives no word when the panel closes, so the
-   * window stays put until it has focus again.
+   * window stays put until it has focus again, or until another app takes over.
    */
   previewFile(path: string, name: string): void {
     this.previewing = true
@@ -155,8 +176,8 @@ export class ChatWindow {
     return this.win.isVisible()
   }
 
-  /** Calls `listener` each time the window appears. */
-  onShown(listener: () => void): void {
+  /** Calls `listener` each time the window appears, with whether it came `back` (show). */
+  onShown(listener: (back: boolean) => void): void {
     this.shownListeners.push(listener)
   }
 
@@ -173,24 +194,30 @@ export class ChatWindow {
     for (const event of this.waiting.splice(0)) this.send(event)
   }
 
-  show(anchor: Anchor = { type: 'cursor' }): void {
+  /** `back` when it's coming back after getting out of the way (pickScreenshot), rather than opening. */
+  show(anchor: Anchor = { type: 'cursor' }, { back = false } = {}): void {
     if (this.quick) this.leaveQuick()
     else if (!this.win.isVisible()) this.place(anchor)
-    this.reveal()
+    this.reveal(back)
   }
 
-  private reveal(): void {
+  private reveal(back = false): void {
     platform.unhide()
     this.win.show()
     this.win.focus()
-    for (const listener of this.shownListeners) listener()
+    for (const listener of this.shownListeners) listener(back)
   }
 
-  /** `returnFocus` hands focus back to the previous app (Esc, ⌘W). A blur already moved it. */
+  /**
+   * `returnFocus` hands focus back to the previous app (Esc, ⌘W), if the window had it. A blur
+   * already moved it, and a pinned window hiding while you work elsewhere (an answer that fades)
+   * would otherwise bring the app before pockagent in front of the one you're in.
+   */
   hide(returnFocus: boolean): void {
     if (!this.win.isVisible()) return
+    const focused = this.focused
     this.win.hide()
-    if (returnFocus) platform.returnFocus()
+    if (returnFocus && focused) platform.returnFocus()
     // It opens as the usual window next time, unless a quick action asks for the answer view.
     if (this.quick) {
       this.quick = false
@@ -246,6 +273,22 @@ export class ChatWindow {
     this.sendMode()
   }
 
+  /** Where the window and the cursor were when you started dragging the window by its title. */
+  private dragFrom: { window: Point; cursor: Point } | null = null
+
+  /** Dragging by the title (api.window.startDrag): moves with the cursor from where it is now. */
+  startDrag(): void {
+    const [x, y] = this.win.getPosition()
+    this.dragFrom = { window: { x: x!, y: y! }, cursor: screen.getCursorScreenPoint() }
+  }
+
+  drag(): void {
+    if (!this.dragFrom) return
+    const { window, cursor } = this.dragFrom
+    const now = screen.getCursorScreenPoint()
+    this.win.setPosition(window.x + now.x - cursor.x, window.y + now.y - cursor.y)
+  }
+
   toggle(anchor?: Anchor): void {
     if (this.win.isVisible() && this.win.isFocused()) this.hide(true)
     else this.show(anchor)
@@ -279,9 +322,9 @@ export class ChatWindow {
 
   private place(anchor: Anchor): void {
     if (anchor.type === 'same') {
-      // Still on a screen, in case one was unplugged meanwhile.
+      // Still on a screen, in case one was unplugged meanwhile. No margin: it's where you left it.
       const current = this.win.getBounds()
-      this.win.setBounds(clamp(current, screen.getDisplayMatching(current).workArea))
+      this.win.setBounds(clamp(current, screen.getDisplayMatching(current).workArea, 0))
       return
     }
     const [width, height] = this.state.windowSize(this.mode)
@@ -289,7 +332,8 @@ export class ChatWindow {
       const { bounds } = anchor
       const area = screen.getDisplayMatching(bounds).workArea
       const x = Math.round(bounds.x + bounds.width / 2 - width / 2)
-      this.win.setBounds(clamp({ x, y: area.y + 6, width, height }, area))
+      // Just under the menu bar, which is the top of the work area.
+      this.win.setBounds(clamp({ x, y: area.y + 6, width, height }, area, 6))
       return
     }
     const cursor = screen.getCursorScreenPoint()
@@ -297,17 +341,5 @@ export class ChatWindow {
     const x = this.expanded ? area.x + (area.width - width) / 2 : cursor.x - width / 2
     const y = this.expanded ? area.y + (area.height - height) / 2 : cursor.y - height / 2
     this.win.setBounds(clamp({ x: Math.round(x), y: Math.round(y), width, height }, area))
-  }
-}
-
-/** Keeps a rectangle inside the screen's usable area, shrinking it if it's too big. */
-function clamp(rect: Rectangle, area: Rectangle): Rectangle {
-  const width = Math.min(rect.width, area.width)
-  const height = Math.min(rect.height, area.height)
-  return {
-    width,
-    height,
-    x: Math.max(area.x, Math.min(rect.x, area.x + area.width - width)),
-    y: Math.max(area.y, Math.min(rect.y, area.y + area.height - height)),
   }
 }

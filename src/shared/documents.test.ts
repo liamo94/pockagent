@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { documentFormat, documentSummary, iWorkTip } from './documents'
+import { documentFormat, documentSummary, exportTip } from './documents'
 
 describe('documents', () => {
   it('knows Office files by their extension', () => {
@@ -11,12 +11,21 @@ describe('documents', () => {
   })
 
   it('says how to export an iWork file', () => {
-    expect(iWorkTip('Plan.pages')).toBe(
+    expect(exportTip('Plan.pages')).toBe(
       'pockagent can’t read Pages files yet. In Pages, choose File › Export To › Word or PDF, then attach that.',
     )
-    expect(iWorkTip('budget.numbers')).toContain('Excel or CSV')
-    expect(iWorkTip('deck.key')).toContain('Keynote')
-    expect(iWorkTip('deck.pptx')).toBeNull()
+    expect(exportTip('budget.numbers')).toContain('Excel or CSV')
+    expect(exportTip('deck.key')).toContain('Keynote')
+    expect(exportTip('deck.pptx')).toBeNull()
+  })
+
+  it('says how to save an older Office file as one it reads', () => {
+    expect(exportTip('Report.DOC')).toBe(
+      'pockagent can’t read older Word files (.doc) yet. In Word, choose File › Save As and pick .docx, then attach that.',
+    )
+    expect(exportTip('budget.xls')).toContain('Excel files (.xls)')
+    expect(exportTip('deck.ppt')).toContain('pick .pptx')
+    expect(exportTip('notes.docs')).toBeNull()
   })
 
   it('sums one up for its chip', () => {

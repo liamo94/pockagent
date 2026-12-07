@@ -12,6 +12,7 @@ import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
+import { today } from '@shared/placeholders'
 import { resolveSettings } from '@shared/settings'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
@@ -159,7 +160,7 @@ async function start(): Promise<void> {
     },
   })
 
-  chatWindow.onShown(() => {
+  chatWindow.onShown((back) => {
     chats.markSeen()
     warnAboutShortcuts()
     void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
@@ -167,7 +168,7 @@ async function start(): Promise<void> {
     void clipboard
       .offer()
       .catch(() => null)
-      .then((offer) => emit({ type: 'window-shown', clipboard: offer }))
+      .then((offer) => emit({ type: 'window-shown', clipboard: offer, back }))
   })
 
   function openChat(chatId: string): void {
@@ -207,11 +208,20 @@ async function start(): Promise<void> {
   const ctx: AppContext = {
     store,
     chats,
-    quick: new QuickChats({ store, chats, providers, settings, emit }),
+    quick: new QuickChats({
+      store,
+      chats,
+      providers,
+      settings,
+      emit,
+      clipboardText: () => clipboard.text(),
+      date: () => today(new Date(), app.getLocale()),
+    }),
     providers,
     transcriber: new Transcriber({
       model: () => providers.transcriptionModel(),
       shrink: (data, name) => platform.shrinkAudio(data, name),
+      measure: (data, name) => platform.audioSeconds(data, name),
       log: logUsage,
     }),
     settings,

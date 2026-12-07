@@ -12,6 +12,7 @@ import type { AppContext } from '../app-context'
 import { writeCopy } from '../attachment-copies'
 import { checkAttachments } from '../attachments'
 import { exclusive } from '../exclusive'
+import { platform } from '../platform'
 import { pickScreenshot } from '../screenshot'
 
 export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): ApiGroups['attachments'] => {
@@ -57,6 +58,8 @@ export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): 
       const { fileName, data } = await bytesOf(file)
       const path = await writeCopy(fileName, data)
       if (how === 'look') return chatWindow.previewFile(path, file.name)
+      // attachmentFileName adds .txt after an extension macOS would run, but a list can miss one.
+      await platform.quarantine(path)
       const error = await shell.openPath(path)
       if (error) throw new Error(`${file.name} couldn’t be opened: ${error}`)
     },
@@ -65,6 +68,7 @@ export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): 
       const path = await chatWindow.saveDialog({ defaultPath: join(app.getPath('downloads'), fileName) })
       if (!path) return null
       await writeFile(path, data)
+      await platform.quarantine(path)
       return basename(path)
     },
     choose: () => chatWindow.openDialog({ properties: ['openFile', 'multiSelections'], buttonLabel: 'Attach' }),

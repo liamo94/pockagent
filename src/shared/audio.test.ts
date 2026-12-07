@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { audioSummary, audioType, canShrinkAudio, countWords, formatDuration, TRANSCRIPTION_PRICE } from './audio'
+import {
+  afinfoSeconds,
+  audioSummary,
+  audioType,
+  canShrinkAudio,
+  countWords,
+  formatDuration,
+  TRANSCRIPTION_PRICE,
+} from './audio'
 import { costOf, formatPrice } from './pricing'
 
 describe('audio', () => {
+  it('reads a recording’s length from afinfo', () => {
+    expect(afinfoSeconds('File type ID:   WAVE\nestimated duration: 1.501500 sec\naudio bytes: 24024')).toBe(1.5015)
+    expect(afinfoSeconds('estimated duration: 0.000000 sec')).toBeNull()
+    expect(afinfoSeconds('Audio file could not be opened')).toBeNull()
+  })
+
   it('knows audio by its name', () => {
     expect(audioType('Memo.M4A')).toBe('audio/mp4')
     expect(audioType('note.opus')).toBe('audio/ogg')

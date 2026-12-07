@@ -33,13 +33,21 @@ export const documentFormat = (name: string): DocumentFormat | null =>
   ) ?? null
 
 const IWORK: Record<string, string> = { pages: 'Pages', numbers: 'Numbers', key: 'Keynote' }
+/** Office's formats from before 2007, which are binary rather than zipped XML. */
+const OLD_OFFICE: Record<string, DocumentFormat> = { doc: 'word', xls: 'excel', ppt: 'powerpoint' }
 
 /**
- * What to say about a Pages, Numbers or Keynote file, which has no format we can read, or null for
- * any other file.
+ * What to say about a file in a format we can't read but you can save as one we can: Pages,
+ * Numbers and Keynote, and Office's older formats (`.doc`, `.xls`, `.ppt`). Null for any other file.
  */
-export function iWorkTip(name: string): string | null {
-  const app = IWORK[extensionOf(name)]
+export function exportTip(name: string): string | null {
+  const extension = extensionOf(name)
+  const old = OLD_OFFICE[extension]
+  if (old) {
+    const { name: app, extension: modern } = DOCUMENT_FORMATS[old]
+    return `pockagent can’t read older ${app} files (.${extension}) yet. In ${app}, choose File › Save As and pick .${modern}, then attach that.`
+  }
+  const app = IWORK[extension]
   if (!app) return null
   const to = app === 'Numbers' ? 'Excel or CSV' : app === 'Keynote' ? 'PowerPoint or PDF' : 'Word or PDF'
   return `pockagent can’t read ${app} files yet. In ${app}, choose File › Export To › ${to}, then attach that.`

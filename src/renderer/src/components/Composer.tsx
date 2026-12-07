@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from
 import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
+  CameraIcon,
   ClipboardIcon,
   ClockIcon,
   CopyIcon,
+  FolderPlusIcon,
   GlobeIcon,
   PaperclipIcon,
   PencilIcon,
@@ -23,12 +25,19 @@ import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
 import { addAudio, addFiles, addLink, attachClipboard } from '@/lib/attach'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
-import { modelName, sameModel } from '@/lib/format'
+import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import {
   composerElement,
   composerRef,
@@ -50,7 +59,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const { text, attachments: pending } = useDraft(chatId)
   const updateDraft = useStore((s) => s.updateDraft)
   const [dragging, setDragging] = useState(false)
-  const fileInput = useRef<HTMLInputElement>(null)
   const clipboardOffer = useStore((s) => s.clipboardOffer)
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
   const focusComposer = useStore((s) => s.focusComposer)
@@ -498,26 +506,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         />
 
         <div className="flex items-center justify-between px-2 pb-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7 text-muted-foreground"
-            aria-label="Attach files"
-            onClick={() => fileInput.current?.click()}
-          >
-            <PaperclipIcon className="size-4" />
-          </Button>
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => {
-              // A copy: clearing the input below empties its list while the files are still being read.
-              void addFiles([...(e.target.files ?? [])], chatId)
-              e.target.value = ''
-            }}
-          />
+          <AttachMenu />
           <div className="flex min-w-0 flex-1 items-center">
             <ProviderPicker />
             <span className="text-xs text-muted-foreground/50">/</span>
@@ -667,8 +656,50 @@ function QueuedChip({ chatId }: { chatId: string }) {
   )
 }
 
+/** The ways to attach something, from the paperclip: ⌘K's Attach commands, with their shortcuts. */
+const ATTACH_ITEMS = [
+  { id: 'attach-file', label: 'File…', icon: PaperclipIcon },
+  { id: 'attach-clipboard', label: 'Clipboard', icon: ClipboardIcon },
+  { id: 'attach-screenshot', label: 'Screenshot', icon: CameraIcon },
+  { id: 'attach-page', label: 'Page…', icon: GlobeIcon },
+  { id: 'attach-folder', label: 'Folder…', icon: FolderPlusIcon },
+] as const
+
 /**
- * How many tokens the next request will be: the chat as main last measured it, plus what you're
+ * The paperclip's menu. File… is first, so from the keyboard ↩ ↩ picks files. The keyboard goes
+ * back to the composer afterwards, unless Page… opened ⌘K for the link.
+ */
+function AttachMenu() {
+  const shortcuts = useStore((s) => s.settings?.windowShortcuts)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label="Attach">
+          <PaperclipIcon className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="min-w-44"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          if (!useStore.getState().palette) useStore.getState().focusComposer()
+        }}
+      >
+        {ATTACH_ITEMS.map(({ id, label, icon: Icon }) => (
+          <DropdownMenuItem key={id} onSelect={() => runCommand(id)}>
+            <Icon />
+            {label}
+            {shortcuts?.[id] && <DropdownMenuShortcut>{formatShortcut(shortcuts[id])}</DropdownMenuShortcut>}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/**
+ * How many tokens the next request will be, shown near the limit: the chat as main last measured it, plus what you're
  * typing, against what the model can read. An estimate, counted as you type; nothing is sent.
  */
 function TokenCounter({ chatId }: { chatId: string | null }) {
@@ -686,7 +717,8 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
     ),
     modelName: modelName(models, chat?.model),
   })
-  if (!count) return null
+  // Only once it's worth knowing: from 80% of what the model can read. ⌘K → Chat info has it any time.
+  if (!count || count.level === 'ok') return null
   return (
     <span
       title={count.title}

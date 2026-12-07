@@ -19,7 +19,8 @@ const mediaTypeOf = (name: string): string => {
   return IMAGE_TYPES.includes(type) ? type : ''
 }
 
-const toFile = (name: string, data: Uint8Array): File =>
+/** A file main read, as a File for fileToAttachment, named by the last part of its path. */
+export const toFile = (name: string, data: Uint8Array): File =>
   new File([data as BlobPart], name.slice(name.lastIndexOf('/') + 1), { type: mediaTypeOf(name) })
 
 /** Adds a folder main listed to a chat's draft, with nothing ticked, and opens the picker on it if `pick`. */
