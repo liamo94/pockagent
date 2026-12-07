@@ -151,6 +151,11 @@ tested. `frontmostApp` is already there as a placeholder for a roadmap feature. 
 shortcuts that use these, ⌃⌥A and ⌃⌥S, are in `main/quick-actions.ts`, with ⌃⌥Q. ⌃⌥Q and ⌃⌥A
 open the compact answer view: `ChatWindow.showQuick` in main, `components/QuickView.tsx` in the UI.
 
+**A way to attach something.** Add it to `renderer/src/lib/attach.ts`, which the composer and
+⌘K's Attach commands share, taking the draft it adds to when it starts (`to`), never the chat on
+screen when it finishes. Something that takes a while goes through `addWhile`, so its chip says
+what it's waiting for.
+
 **Something you can do with an attachment.** Add it to `attachmentActions` in
 `renderer/src/lib/attachment-actions.ts`. The composer, sent messages and saved prompts all read
 their click and ⋯ menu from there.

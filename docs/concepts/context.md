@@ -157,6 +157,9 @@ The page goes to the model with where it came from, so it can cite it:
 </page>
 ```
 
+You attach one by typing `@https://…`, pasting a link on its own and taking the chip's offer, or
+⌘K → Attach page…, which asks for the link.
+
 Attaching a page yourself is the low-tech version of a **fetch tool**, where the model decides to
 read a page and the app fetches it in the middle of the reply (Phase 9). That needs a model that
 uses tools and costs an extra round trip; attaching works with any model, and you choose what

@@ -11,6 +11,7 @@ import type { AttachmentFile } from '@shared/types'
 import type { AppContext } from '../app-context'
 import { writeCopy } from '../attachment-copies'
 import { checkAttachments } from '../attachments'
+import { pickScreenshot } from '../screenshot'
 
 export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): ApiGroups['attachments'] => {
   /**
@@ -65,6 +66,8 @@ export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): 
       await writeFile(path, data)
       return basename(path)
     },
+    choose: () => chatWindow.openDialog({ properties: ['openFile', 'multiSelections'], buttonLabel: 'Attach' }),
+    screenshot: () => pickScreenshot(chatWindow),
     fetchLink: async (url) => {
       const fetched = await fetchLink(url)
       if (fetched.kind === 'file') return { file: fetched }

@@ -34,8 +34,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
    code.
-16. **Attach… in ⌘K.** A screenshot from there should go in the chat on screen, not a new one as
-    ⌃⌥S does. Attach folder… shipped with folders (4.12); put it with the rest.
 17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
     prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
     Without one, acting on selected text puts the selection after the prompt's text, in `<text>`
@@ -93,6 +91,10 @@ in Phase 4 turns out to be cheap, pull it forward.
 35. **Links in a page's tables.** A table goes as Markdown with each cell's text
     (`core/ai/context/web-page.ts`), so a link in a cell, like a story's on Hacker News, is lost.
     Keep them as Markdown links in the cell.
+36. **The attach button offers every way.** The composer's paperclip only picks files; the
+    clipboard, a screenshot, a page and a folder are in ⌘K (4.16) or need a paste, a drop or an
+    `@`. A small menu on it (File…, Screenshot, Page…, Folder…) would show them where you look with
+    the mouse, reusing `renderer/src/lib/attach.ts`.
 
 ## Phase 5: Better replies
 
@@ -225,7 +227,8 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
 2. **`@` mentions.** File and folder autocomplete from the chat's folder, or your home folder.
    Typed `@path`s already attach (4.12, `findMentions` in `shared/folders.ts`); this adds the menu.
 3. **Link code.** `@path:30` and `@path:30-40` in the composer and in pasted text, plus a "Link code"
-   dialog with a preview. The lines are copied with their numbers when you send.
+   dialog with a preview, listed in ⌘K with the other Attach commands (4.16). The lines are copied
+   with their numbers when you send.
 4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text.
 5. **`!` shell commands.** Run in the chat's folder with a timeout, confirm the first time per folder,
    and attach the output. Redaction (7.1) checks the output.
@@ -298,7 +301,8 @@ and recovery better than we would.
 ## Phase 10: Context from your Mac
 
 1. **Know where you came from:** the frontmost app, the browser tab's address and title, the Finder
-   selection (`platform.frontmostApp`), each one click to attach.
+   selection (`platform.frontmostApp`), each one click to attach. ⌘K → Attach page… could start
+   from the tab's address the way it starts from a link on the clipboard.
 2. **Per-app behaviour:** a default persona or prompt per app.
 3. **Clipboard history.**
 4. **Voice input,** and reading replies aloud.

@@ -14,7 +14,6 @@ import {
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { audioType } from '@shared/audio'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
@@ -22,11 +21,11 @@ import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { AttachmentInput, PdfInfo } from '@shared/types'
+import type { PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
-import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage } from '@/lib/attachments'
+import { addAudio, addFiles, addLink, attachClipboard } from '@/lib/attach'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
@@ -34,7 +33,6 @@ import {
   composerElement,
   composerRef,
   copyDraftAttachments,
-  draftAttachment,
   revokeUrls,
   useCurrentChat,
   useCurrentModel,
@@ -161,11 +159,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (input && caret !== null) input.setSelectionRange(caret, caret)
   }
 
-  const add = (attachment: AttachmentInput, to = chatId): void => {
-    const item = draftAttachment(attachment)
-    updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
-  }
-
   /** A PDF goes as its text instead of the file, or back. */
   const toggleText = (key: number): void =>
     updateDraft(chatId, (draft) => ({
@@ -184,53 +177,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return { ...draft, attachments: draft.attachments.filter((p) => !gone(p)) }
     })
 
-  /**
-   * Adds an attachment that takes a while to make, like audio being transcribed or a page being
-   * fetched: a chip saying `waiting` until it's ready, then the attachment. The chip is there as
-   * soon as this is called. Resolves to the attachment, or null when it failed, with a toast
-   * saying why.
-   */
-  const addWhile = async (
-    placeholder: AttachmentInput,
-    waiting: string,
-    make: () => Promise<AttachmentInput>,
-    to = chatId,
-  ): Promise<AttachmentInput | null> => {
-    const item: DraftAttachment = { ...draftAttachment(placeholder), waiting }
-    updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
-    // Removing the chip meanwhile leaves nothing to swap.
-    const swap = (by: DraftAttachment[]): void =>
-      updateDraft(to, (draft) => ({
-        ...draft,
-        attachments: draft.attachments.flatMap((p) => (p.key === item.key ? by : [p])),
-      }))
-    try {
-      const made = await make()
-      swap([{ ...draftAttachment(made), key: item.key }])
-      return made
-    } catch (error) {
-      swap([])
-      toast.error((error as Error).message)
-      return null
-    }
-  }
-
-  const addAudio = (file: File, to = chatId): Promise<AttachmentInput | null> =>
-    addWhile(
-      { kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() },
-      'Transcribing…',
-      () => audioToAttachment(file, to),
-      to,
-    )
-
-  const addLink = (url: string, to = chatId): Promise<AttachmentInput | null> =>
-    addWhile(
-      { kind: 'page', name: siteOf(url), mediaType: 'text/markdown', data: new Uint8Array() },
-      'Fetching…',
-      () => linkToAttachment(url),
-      to,
-    )
-
   /** Opening a file in the composer, and its ⋯ menu, with the text the model will read where it's known already. */
   const actionsOf = ({ input }: DraftAttachment): AttachmentActions =>
     attachmentActions(input, {
@@ -238,27 +184,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       text: input.audio?.transcript ?? (input.page ? new TextDecoder().decode(input.data) : undefined),
     })
 
-  const addFiles = async (files: Iterable<File>): Promise<void> => {
-    const to = chatId
-    for (const file of files) {
-      // Transcribing takes a while, so audio doesn't hold up the files after it.
-      if (audioType(file.name)) {
-        void addAudio(file, to)
-        continue
-      }
-      try {
-        add(await fileToAttachment(file), to)
-      } catch (error) {
-        toast.error((error as Error).message)
-      }
-    }
-  }
-
   const takeClipboard = async (): Promise<void> => {
-    const to = chatId
-    const attachment = await api.clipboard.take()
-    dismissClipboardOffer()
-    if (attachment) add(await shrinkImage(attachment).catch(() => attachment), to)
+    await attachClipboard(chatId)
     focusComposer()
   }
 
@@ -383,7 +310,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const files = [...e.clipboardData.files]
     if (files.length > 0) {
       e.preventDefault()
-      void addFiles(files)
+      void addFiles(files, chatId)
       return
     }
     // A link on its own goes in as text, as you pasted it, with an offer to attach its page.
@@ -407,7 +334,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       if (item.webkitGetAsEntry()?.isDirectory) folders.push(api.pathForFile(file))
       else files.push(file)
     }
-    void addFiles(files)
+    void addFiles(files, to)
     // One folder opens the picker; with several, their chips do.
     for (const path of folders) reportErrors(attachPath(path, to, { pick: folders.length === 1 }))
   }
@@ -432,7 +359,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             onClick={() => {
               setLinkOffer(null)
               focusComposer()
-              void addLink(linkOffer)
+              void addLink(linkOffer, chatId)
             }}
             className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
           >
@@ -587,7 +514,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             hidden
             onChange={(e) => {
               // A copy: clearing the input below empties its list while the files are still being read.
-              void addFiles([...(e.target.files ?? [])])
+              void addFiles([...(e.target.files ?? [])], chatId)
               e.target.value = ''
             }}
           />

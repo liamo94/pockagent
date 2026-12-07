@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { clipboard, nativeImage } from 'electron'
 import { oneLine } from '@shared/format'
+import { isWebUrl } from '@shared/pages'
 import type { AttachmentInput, ClipboardOffer } from '@shared/types'
 
 /**
@@ -21,6 +22,13 @@ export class ClipboardOffers {
     if (!current) return null
     this.handled = current.signature
     return current.attachment
+  }
+
+  /** The clipboard's text when it's one web link, for ⌘K → Attach page… to start from. */
+  async link(): Promise<string | null> {
+    const current = await read()
+    const text = current?.attachment.kind === 'text' ? new TextDecoder().decode(current.attachment.data).trim() : ''
+    return isWebUrl(text) ? text : null
   }
 
   async dismiss(): Promise<void> {

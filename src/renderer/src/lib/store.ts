@@ -35,7 +35,7 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
-  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt'
+  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt' | 'link'
 
 /** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
 export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder'
@@ -69,6 +69,10 @@ export function draftAttachment(input: AttachmentInput): DraftAttachment {
       : undefined
   return { key: nextAttachmentKey++, input, url }
 }
+
+/** Adds an attachment to a chat's draft (null: the new chat's), after the ones already there. */
+export const addToDraft = (chatId: string | null, item: DraftAttachment): void =>
+  useStore.getState().updateDraft(chatId, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
 
 /** Copies of composer files with new keys and thumbnails, keeping which folder each was ticked in. */
 export function copyDraftAttachments(items: DraftAttachment[]): DraftAttachment[] {
@@ -379,7 +383,7 @@ export const useStore = create<StoreState>()((set, get) => {
   const attachScreenshot = async (image: AttachmentInput): Promise<void> => {
     await get().openChat(null)
     const shrunk = await shrinkImage(image).catch(() => image)
-    get().updateDraft(null, (draft) => ({ ...draft, attachments: [...draft.attachments, draftAttachment(shrunk)] }))
+    addToDraft(null, draftAttachment(shrunk))
   }
 
   /** Sets a chat's model, or a new chat's (null) before its first message. */

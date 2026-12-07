@@ -21,6 +21,18 @@ export function isWebUrl(text: string): boolean {
   }
 }
 
+/**
+ * The link in what you typed for ⌘K → Attach page…, or null: a web link as it is, or one written
+ * without https:// ("example.com/post"), which gets it.
+ */
+export function typedUrl(text: string): string | null {
+  const typed = text.trim()
+  if (isWebUrl(typed)) return typed
+  // A host with a dot in it, then maybe a port and a path. No scheme of its own, so not "mailto:".
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#]\S*)?$/i.test(typed)) return null
+  return isWebUrl(`https://${typed}`) ? `https://${typed}` : null
+}
+
 /** The site, without www: "example.com". */
 export const siteOf = (url: string): string => new URL(url).hostname.replace(/^www\./, '')
 

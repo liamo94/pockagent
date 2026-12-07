@@ -1,6 +1,7 @@
 import { oneAtATime } from '@core/lib/one-at-a-time'
 import type { AppEvent } from '@shared/types'
 import { platform } from './platform'
+import { pickScreenshot } from './screenshot'
 import type { ChatWindow } from './window'
 
 type Handler = () => Promise<void>
@@ -52,22 +53,8 @@ export function quickActions(
       chatWindow.showQuick()
     }),
     'ask-about-screenshot': shown(async () => {
-      if (!platform.canCaptureScreen()) {
-        platform.requestScreenPermission()
-        return say(
-          'To ask about a screenshot, allow pockagent in System Settings › Privacy & Security › Screen Recording, then try again. If it still doesn’t work, quit and reopen pockagent.',
-        )
-      }
-      // Out of the way, so you can pick what's under it.
-      const wasVisible = chatWindow.isVisible()
-      chatWindow.hide(true)
-      const data = await platform.captureScreen()
-      if (!data) {
-        if (wasVisible) chatWindow.show()
-        return
-      }
-      chatWindow.show()
-      emit({ type: 'screenshot', image: { kind: 'image', name: 'Screenshot.png', mediaType: 'image/png', data } })
+      const image = await pickScreenshot(chatWindow)
+      if (image) emit({ type: 'screenshot', image })
     }),
   }
 }
