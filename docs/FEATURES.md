@@ -161,8 +161,6 @@ language label and a copy button.
 - **Pages that need JavaScript** (Phase 9). A page from a link is fetched without running its
   scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
   would get what you see in a browser.
-- **The attach button offers every way** (Phase 4). The paperclip only picks files. A menu on it
-  could offer a screenshot, a page and a folder too, as ⌘K does.
 
 ## Chats
 
@@ -222,7 +220,8 @@ pages, and Backspace goes back.
 - **Persona: …** (Phase 6). Switch persona.
 - **New temporary chat** (Phase 7). See Privacy and security.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
-  folder…, side by side so "att" lists them all. Link code joins them in Phase 8.
+  folder…, side by side so "att" lists them all, and in the composer's attach button menu. Link
+  code joins them in Phase 8.
 - **Next unread chat and Running chats** (shipped). With replies running in the background, this
   is how you find the one that just finished.
 - **Reopen deleted chat** (shipped). The undo toast goes after a few seconds. This brings back

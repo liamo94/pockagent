@@ -39,10 +39,6 @@ in Phase 4 turns out to be cheap, pull it forward.
 20. **Ask about a screenshot in the answer view.** ⌃⌥S could open the compact answer view with the
     shot and a one-line box, like ⌃⌥Q, rather than the full window with the shot in a new chat's
     composer. Keep the full window for a shot you want to write more about.
-36. **The attach button offers every way.** The composer's paperclip only picks files; the
-    clipboard, a screenshot, a page and a folder are in ⌘K (4.16) or need a paste, a drop or an
-    `@`. A small menu on it (File…, Screenshot, Page…, Folder…) would show them where you look with
-    the mouse, reusing `renderer/src/lib/attach.ts`.
 
 ## Phase 5: Better replies
 

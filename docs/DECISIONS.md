@@ -445,7 +445,7 @@ something, and paste the answer back where you were.
   Claude.ai's GitHub import picks files (`core/ai/context/folder.ts`, `shared/folders.ts`). See
   [concepts/context.md](concepts/context.md#folders).
   - **Three ways in:** ⌘K → Attach folder… (macOS's folder dialog), dropping a folder on the
-    composer, or typing `@path` in a message. The attach button stays for files.
+    composer, or typing `@path` in a message. The attach button's menu has Folder… too.
   - **`@path`** starts at your home folder (`@~/dev/app`, `@Documents/notes`) or is a full path
     (`@/tmp/x`); `@"~/My Folder"` for one with spaces. A bare `@name` needs a `/`, so `@liam`
     stays a name. A space after it attaches what's there, and so does sending; a path to a file
@@ -524,16 +524,22 @@ something, and paste the answer back where you were.
     image, even after you've dismissed the chip. It's always listed, since ⌘K would have to read
     the clipboard every time it opens to know; with nothing there, or a password manager's private
     copy, a toast says so.
-  - **Attach file…** opens macOS's open dialog for one file or several, like the attach button,
-    and attaches each through the same code as the button (audio gets "Transcribing…").
+  - **Attach file…** opens macOS's open dialog for one file or several, and attaches each through
+    the same code as a paste or a drop (audio gets "Transcribing…").
   - **Attach screenshot** hides the window while you pick, the same picker as ⌃⌥S, and brings it
     back where it was with the shot in the chat's draft. ⌃⌥S still starts a new chat with it.
   - **Attach page…** is a ⌘K page with a field for the link, filled in and selected when the
     clipboard holds one, so ↩ attaches it and typing replaces it. A link typed without a scheme
     (`example.com/post`) gets `https://` (`typedUrl` in `shared/pages.ts`). ↩ closes ⌘K and the
     composer shows the page's "Fetching…" chip, as the paste offer does.
-- **Picking several files at once attaches them all.** The file input was cleared while its files
-  were still being read, so only the first used to arrive.
+- **The attach button is a menu of the same five:** File…, Clipboard, Screenshot, Page… and
+  Folder…, each running its ⌘K command and showing its shortcut if you gave it one. Clicking it
+  no longer opens the file dialog straight away, so the other ways show where you look with the
+  mouse, as ChatGPT's and Claude's + buttons do. File… is first: one more click, or ↩ ↩ from Tab. The
+  keyboard goes back to the composer afterwards, apart from Page…, which opens ⌘K for the link.
+- **Picking several files at once attaches them all.** The attach button's file input was cleared
+  while its files were still being read, so only the first used to arrive. The button now uses
+  Attach file…'s open dialog instead.
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record
   requests). On by default in dev builds and off in the installed app until you choose; main decides
   which and sends the UI the answer (`resolveSettings`). The last 50 model calls stay in memory:
