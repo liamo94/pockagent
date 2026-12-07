@@ -429,9 +429,12 @@ something, and paste the answer back where you were.
     the attachment has, so the model can match it to `<folder name="app">` and doesn't get a full
     path with your username in it. It changes in the composer rather than only in the request, so
     what you see is what's sent. Sending first waits for the `@path`s being looked up, so a space
-    and ↩ straight after still attaches. A path to a file that may hold secrets (`.env`, `id_rsa`)
-    isn't attached by sending, since pasted text could name one: ↩ says so, a second ↩ sends it as
-    text, and a typed space after it still attaches it. A path with nothing there stays as you typed it, quietly, since
+    and ↩ straight after still attaches. An `@path` that came in pasted text is attached by ↩ too,
+    but sending stops there once ("Attached notes.pdf from what you pasted. Press ↩ again to send")
+    so you see the chips first: you didn't write that text and may not have read all of it. One you
+    typed goes in one ↩, since you know what you named. A path to a file that may hold secrets
+    (`.env`, `id_rsa`) isn't attached by sending at all: ↩ says so, a second ↩ sends it as text,
+    and a typed space after it still attaches it. A path with nothing there stays as you typed it, quietly, since
     `@types/node` or `@/lib/api` in a coding question isn't meant as one. Autocomplete waits for
     8.2.
   - **The picker** opens straight away from ⌘K or a drop, but not for `@path`, so it doesn't

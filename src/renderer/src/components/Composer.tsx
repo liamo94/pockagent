@@ -69,11 +69,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const [linkOffer, setLinkOffer] = useState<string | null>(null)
   /**
    * The `@path`s tried in each chat's draft ('' is the new chat), so each is looked up once, with
-   * when each lookup is done: sending waits for the ones under way.
+   * whether it attached anything once the lookup is done: sending waits for the ones under way.
    */
-  const triedMentions = useRef(new Map<string, Map<string, Promise<void>>>())
+  const triedMentions = useRef(new Map<string, Map<string, Promise<boolean>>>())
   /** `@path`s that may hold secrets, per draft, which sending said it would leave as text. */
   const leftAsText = useRef(new Map<string, Set<string>>())
+  /** `@path`s that came in pasted text, per draft, which sending stops to show once it attaches them. */
+  const pastedMentions = useRef(new Map<string, Set<string>>())
   /** Sending is under way, so a second ↩ meanwhile doesn't send it twice. */
   const submitting = useRef(false)
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
@@ -97,46 +99,53 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }
 
-  /** The `@path`s looked up in a chat's draft. */
-  const triedIn = (to: string | null): Map<string, Promise<void>> => {
+  /** A chat's draft's entry in one of the per-draft maps above, made when it has none. */
+  const inDraft = <T,>(map: Map<string, T>, to: string | null, make: () => T): T => {
     const key = to ?? ''
-    const tried = triedMentions.current.get(key) ?? new Map<string, Promise<void>>()
-    triedMentions.current.set(key, tried)
-    return tried
+    const found = map.get(key) ?? make()
+    map.set(key, found)
+    return found
   }
+
+  /** The `@path`s looked up in a chat's draft. */
+  const triedIn = (to: string | null): Map<string, Promise<boolean>> =>
+    inDraft(triedMentions.current, to, () => new Map<string, Promise<boolean>>())
 
   /**
    * Attaches the folder, file or page at an `@path` you typed, once per draft, and writes it as
    * `@name` (shared/folders.ts) once it's attached. A path with nothing there stays as you typed it.
    * Resolves once the attachment is in the draft, or its chip is there saying it's on its way:
    * audio being transcribed and pages being fetched take a while, and sending says to wait for them.
+   * Resolves to whether there was something to attach.
    */
-  const attachMention = (path: string, to = chatId): Promise<void> => {
+  const attachMention = (path: string, to = chatId): Promise<boolean> => {
     const tried = triedIn(to)
     const lookup = tried.get(path) ?? lookUpMention(path, to)
     tried.set(path, lookup)
     return lookup
   }
 
-  const lookUpMention = async (path: string, to: string | null): Promise<void> => {
+  const lookUpMention = async (path: string, to: string | null): Promise<boolean> => {
     // A page is renamed to its site; a file or folder to its name.
     if (isWebUrl(path)) {
       void addLink(path, to).then((page) => page && renameMention(path, siteOf(path), to))
-      return
+      return true
     }
     try {
       const found = await attachPath(path, to)
       if (found && 'audio' in found) void addAudio(found.audio, to).then((a) => a && renameMention(path, a.name, to))
       else if (found) renameMention(path, found.name, to)
+      return !!found
     } catch (error) {
       toast.error((error as Error).message)
+      return false
     }
   }
 
   /** Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. */
   const renameMention = (path: string, name: string, to: string | null): void => {
     // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
-    triedIn(to).set(name, Promise.resolve())
+    triedIn(to).set(name, Promise.resolve(true))
     // The text box shows this draft only if you're still in the chat it's for.
     const input = useStore.getState().currentChatId === to ? composerElement() : null
     let caret: number | null = null
@@ -267,8 +276,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // An `@path` you haven't finished with a space is attached now, unless it may hold secrets:
     // pasted text could name one. Then the draft is read again.
     const tried = triedIn(chatId)
-    const warned = leftAsText.current.get(chatId ?? '') ?? new Set<string>()
-    leftAsText.current.set(chatId ?? '', warned)
+    const warned = inDraft(leftAsText.current, chatId, () => new Set<string>())
+    const pasted = inDraft(pastedMentions.current, chatId, () => new Set<string>())
     const mentions = findMentions(text)
     const secrets = new Set(
       mentions.filter((m) => !tried.has(m.path) && !isWebUrl(m.path) && mayHoldSecrets(m.path)).map((m) => m.path),
@@ -282,7 +291,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       })
       return
     }
-    await Promise.all(mentions.filter((m) => !secrets.has(m.path)).map((m) => attachMention(m.path)))
+    const fromPaste = new Set(mentions.filter((m) => pasted.has(m.path) && !tried.has(m.path)).map((m) => m.path))
+    const attached = await Promise.all(
+      mentions.filter((m) => !secrets.has(m.path)).map(async (m) => ((await attachMention(m.path)) ? m.path : null)),
+    )
+    // You didn't write pasted text and may not have read all of it, so what it attached is shown
+    // before it goes. What you typed goes straight away: you know what you named.
+    const shown = attached.filter((path) => path !== null && fromPaste.has(path)) as string[]
+    if (shown.length > 0) {
+      const names = shown.map((path) => (isWebUrl(path) ? siteOf(path) : path.slice(path.lastIndexOf('/') + 1)))
+      const what = names.length <= 2 ? names.join(' and ') : `${names.length} things`
+      toast(`Attached ${what} from what you pasted. Press ↩ again to send.`)
+      return
+    }
     const draft = useStore.getState().drafts[chatId ?? ''] ?? { text: '', attachments: [] }
     const message = draft.text.trim()
     const pending = draft.attachments
@@ -297,6 +318,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     setLinkOffer(null)
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
+    pastedMentions.current.delete(chatId ?? '')
     if (busy && chatId) {
       // It goes when the reply finishes.
       queueMessage(chatId, { text: message, attachments: pending })
@@ -365,8 +387,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return
     }
     // A link on its own goes in as text, as you pasted it, with an offer to attach its page.
-    const pasted = e.clipboardData.getData('text/plain').trim()
-    if (isWebUrl(pasted)) setLinkOffer(pasted)
+    const pasted = e.clipboardData.getData('text/plain')
+    if (isWebUrl(pasted.trim())) setLinkOffer(pasted.trim())
+    // Any `@path` in it is attached by sending, which stops to show what it attached first.
+    const fromPaste = inDraft(pastedMentions.current, chatId, () => new Set<string>())
+    for (const m of findMentions(pasted)) fromPaste.add(m.path)
   }
 
   const onDrop = (e: DragEvent): void => {
