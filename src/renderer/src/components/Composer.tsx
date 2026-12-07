@@ -4,6 +4,7 @@ import {
   ClipboardIcon,
   ClockIcon,
   CopyIcon,
+  GlobeIcon,
   PaperclipIcon,
   PencilIcon,
   PlusIcon,
@@ -16,13 +17,14 @@ import { audioType } from '@shared/audio'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
+import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentInput, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
-import { audioToAttachment, fileToAttachment, shrinkImage } from '@/lib/attachments'
+import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage } from '@/lib/attachments'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
@@ -61,7 +63,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
   const setFolderPicker = useStore((s) => s.setFolderPicker)
-  const showTranscript = useStore((s) => s.showTranscript)
+  const showAttachmentText = useStore((s) => s.showAttachmentText)
+  /** A link you pasted on its own, offered as a page to attach. */
+  const [linkOffer, setLinkOffer] = useState<string | null>(null)
   /** The `@path`s tried in each chat's draft, so each is looked up once ('' is the new chat). */
   const triedMentions = useRef(new Map<string, Set<string>>())
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
@@ -97,7 +101,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     tried.add(path)
     let name: string | null
     try {
-      name = await attachPath(path, to)
+      // A page is renamed to its site; a file or folder to its name.
+      name = isWebUrl(path) ? ((await addLink(path, to)) ? siteOf(path) : null) : await attachPath(path, to)
     } catch (error) {
       toast.error((error as Error).message)
       return
@@ -139,25 +144,61 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return { ...draft, attachments: draft.attachments.filter((p) => !gone(p)) }
     })
 
-  /** Audio shows as "Transcribing…" until its transcript arrives, then becomes the transcribed attachment. */
-  const addAudio = async (file: File, to = chatId): Promise<void> => {
-    const placeholder: DraftAttachment = {
-      ...draftAttachment({ kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() }),
-      transcribing: true,
-    }
-    updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, placeholder] }))
+  /**
+   * Adds an attachment that takes a while to make, like audio being transcribed or a page being
+   * fetched: a chip saying `waiting` until it's ready, then the attachment. Resolves to whether it
+   * worked; a failure says why in a toast.
+   */
+  const addWhile = async (
+    placeholder: AttachmentInput,
+    waiting: string,
+    make: () => Promise<AttachmentInput>,
+    to = chatId,
+  ): Promise<boolean> => {
+    const item: DraftAttachment = { ...draftAttachment(placeholder), waiting }
+    updateDraft(to, (draft) => ({ ...draft, attachments: [...draft.attachments, item] }))
+    // Removing the chip meanwhile leaves nothing to swap.
     const swap = (by: DraftAttachment[]): void =>
       updateDraft(to, (draft) => ({
         ...draft,
-        attachments: draft.attachments.flatMap((p) => (p.key === placeholder.key ? by : [p])),
+        attachments: draft.attachments.flatMap((p) => (p.key === item.key ? by : [p])),
       }))
     try {
-      const input = await audioToAttachment(file, to)
-      swap([{ ...draftAttachment(input), key: placeholder.key }])
+      swap([{ ...draftAttachment(await make()), key: item.key }])
+      return true
     } catch (error) {
       swap([])
       toast.error((error as Error).message)
+      return false
     }
+  }
+
+  const addAudio = (file: File, to = chatId): Promise<boolean> =>
+    addWhile(
+      { kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() },
+      'Transcribing…',
+      () => audioToAttachment(file, to),
+      to,
+    )
+
+  const addLink = (url: string, to = chatId): Promise<boolean> =>
+    addWhile(
+      { kind: 'page', name: siteOf(url), mediaType: 'text/markdown', data: new Uint8Array() },
+      'Fetching…',
+      () => linkToAttachment(url),
+      to,
+    )
+
+  /** What the model reads of an attachment, to show when its chip is clicked: a transcript, a page's text. */
+  const openText = ({ input, waiting }: DraftAttachment): (() => void) | undefined => {
+    if (waiting) return undefined
+    if (input.audio) {
+      const text = input.audio.transcript
+      return () => showAttachmentText({ name: input.name, text, kind: 'audio' })
+    }
+    if (input.page)
+      return () => showAttachmentText({ name: input.name, text: new TextDecoder().decode(input.data), kind: 'page' })
+    return undefined
   }
 
   const addFiles = async (files: Iterable<File>): Promise<void> => {
@@ -193,10 +234,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
     if (!message && pending.length === 0 && replacing) return replaceSelection()
     if (!message && pending.length === 0) return
-    if (pending.some((p) => p.transcribing)) {
-      toast('Wait for the transcript, or remove the audio.')
+    const waiting = pending.find((p) => p.waiting)
+    if (waiting) {
+      toast(`Wait for ${waiting.input.name} to finish, or remove it.`)
       return
     }
+    setLinkOffer(null)
     triedMentions.current.delete(chatId ?? '')
     if (busy && chatId) {
       // It goes when the reply finishes.
@@ -263,7 +306,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (files.length > 0) {
       e.preventDefault()
       void addFiles(files)
+      return
     }
+    // A link on its own goes in as text, as you pasted it, with an offer to attach its page.
+    const pasted = e.clipboardData.getData('text/plain').trim()
+    if (isWebUrl(pasted)) setLinkOffer(pasted)
   }
 
   const onDrop = (e: DragEvent): void => {
@@ -297,6 +344,34 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       <ContextWarning />
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
+      {linkOffer && text.includes(linkOffer) && (
+        <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setLinkOffer(null)
+              focusComposer()
+              void addLink(linkOffer)
+            }}
+            className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+          >
+            <GlobeIcon className="size-3.5 shrink-0 text-teal" />
+            <span className="truncate text-muted-foreground">Attach the page from {siteOf(linkOffer)}</span>
+            <PlusIcon className="size-3.5 shrink-0" />
+          </button>
+          <button
+            type="button"
+            aria-label="Don’t attach the page"
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+            onClick={() => {
+              setLinkOffer(null)
+              focusComposer()
+            }}
+          >
+            <XIcon className="size-3" />
+          </button>
+        </div>
+      )}
       {clipboardOffer && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
           <button
@@ -352,16 +427,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   imageUrl={p.url}
                   pdf={pdfs.sending(p, () => toggleText(p.key))}
                   document={p.input.document}
-                  audio={
-                    p.input.kind === 'audio'
-                      ? {
-                          info: p.input.audio ?? null,
-                          onOpen: p.input.audio
-                            ? () => showTranscript({ name: p.input.name, text: p.input.audio?.transcript ?? '' })
-                            : undefined,
-                        }
-                      : undefined
-                  }
+                  audio={p.input.audio}
+                  page={p.input.page}
+                  waiting={p.waiting}
+                  onOpen={openText(p)}
                   onRemove={() => remove(p.key)}
                 />
               ),

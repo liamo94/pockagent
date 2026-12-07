@@ -7,6 +7,7 @@ import {
   AudioLinesIcon,
   FileTextIcon,
   FolderIcon,
+  GlobeIcon,
   LoaderCircleIcon,
   PencilIcon,
   RotateCcwIcon,
@@ -18,6 +19,7 @@ import { latestSummary } from '@shared/compaction'
 import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
+import { pageSummary } from '@shared/pages'
 import { markdownToPlainText } from '@shared/plain-text'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
@@ -46,11 +48,12 @@ import { MessageParts } from './MessageParts'
  */
 function Attachments({ items }: { items: AttachmentMeta[] }) {
   if (items.length === 0) return null
-  const showTranscript = (a: AttachmentMeta): void =>
+  /** Shows what the model read in place of an audio file or a page. */
+  const showText = (a: AttachmentMeta, kind: 'audio' | 'page'): void =>
     reportErrors(
       api.attachments
-        .transcript(a.id)
-        .then((text) => useStore.getState().showTranscript({ name: a.name, text: text ?? '' })),
+        .text(a.id)
+        .then((text) => useStore.getState().showAttachmentText({ name: a.name, text: text ?? '', kind })),
     )
   const shown: { item: AttachmentMeta; files: AttachmentMeta[] }[] = []
   for (const item of items) {
@@ -86,12 +89,24 @@ function Attachments({ items }: { items: AttachmentMeta[] }) {
             key={a.id}
             type="button"
             title="Read the transcript"
-            onClick={() => showTranscript(a)}
+            onClick={() => showText(a, 'audio')}
             className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-teal"
           >
             <AudioLinesIcon className="size-3.5 text-muted-foreground" />
             {a.name}
             {a.audio && <span className="text-muted-foreground">{audioSummary(a.audio)}</span>}
+          </button>
+        ) : a.kind === 'page' ? (
+          <button
+            key={a.id}
+            type="button"
+            title={a.page ? `${a.page.url}\nWhat the model read of it` : undefined}
+            onClick={() => showText(a, 'page')}
+            className="flex max-w-full items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-teal"
+          >
+            <GlobeIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate">{a.name}</span>
+            {a.page && <span className="shrink-0 text-muted-foreground">{pageSummary(a.page)}</span>}
           </button>
         ) : (
           <div key={a.id} className="flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs">

@@ -62,6 +62,12 @@ describe('findMentions', () => {
     expect(text.slice(quoted.start, quoted.end)).toBe('@"~/My Folder"')
   })
 
+  it('finds @links too', () => {
+    expect(findMentions('read @https://example.com/a?b=1, then answer').map((m) => m.path)).toEqual([
+      'https://example.com/a?b=1',
+    ])
+  })
+
   it('leaves names and email addresses alone', () => {
     expect(findMentions('ask @liam or mail me@example.com/x')).toEqual([])
   })

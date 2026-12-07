@@ -21,7 +21,8 @@ This has consequences:
   system prompt starts with a note saying so (`no-tools.md`, see [prompts](prompts.md)).
 - Your messages become `user` messages. Text attachments are pasted in, wrapped in
   `<file name="...">` tags, a folder as its file tree in `<folder name="...">` tags (below), and
-  audio as its transcript (see [transcription](transcription.md)).
+  audio as its transcript (see [transcription](transcription.md)), and a page from a link as its
+  article in `<page url="..." title="...">` tags (below).
   Images go as image files, which vision models can read. PDFs go as files or as their text
   (below).
 - Replies become `assistant` messages. A reply that used tools becomes several messages, because
@@ -137,6 +138,33 @@ you're asking about.
 The files you tick can take up to half the model's room together, as for PDFs, so a folder alone
 never makes the chat compact. Their contents are copied when you tick them and saved with the
 message, so the chat still makes sense after the files change.
+
+## Pages from links
+
+A web page's HTML is mostly not the page: menus, scripts, ads, cookie banners and footers. Sent
+as it is, a news article can be 200K tokens of markup round 2K tokens of story. So a link you
+attach is read the way a browser's reader view reads it (`core/ai/context/web-page.ts`):
+Readability, the engine behind Firefox's reader view, finds the article, and Turndown writes it
+as Markdown. Models read Markdown well, and it keeps what carries meaning (headings, lists,
+links, tables, code) at a few characters each.
+
+The page goes to the model with where it came from, so it can cite it:
+
+```
+<page url="https://example.com/post" title="How we ship">
+# How we ship
+...
+</page>
+```
+
+Attaching a page yourself is the low-tech version of a **fetch tool**, where the model decides to
+read a page and the app fetches it in the middle of the reply (Phase 9). That needs a model that
+uses tools and costs an extra round trip; attaching works with any model, and you choose what
+goes in. Both use the same reader.
+
+What a plain fetch can't get: pages behind a sign-in (it sends no cookies), and pages that build
+themselves with JavaScript, which come back nearly empty. The chip warns when a page has hardly
+any text.
 
 ## Summarising
 

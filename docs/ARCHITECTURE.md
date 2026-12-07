@@ -37,7 +37,8 @@ core/
                   compaction.ts decides what a summary replaces. pdf.ts reads a PDF's text,
                   for models that can't read PDFs (shared/pdf.ts decides which). office.ts
                   turns Word, Excel and PowerPoint files into text. folder.ts lists a folder
-                  as the file tree the model gets, following .gitignore.
+                  as the file tree the model gets, following .gitignore. web-page.ts fetches a
+                  link and keeps its article as Markdown.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
     prompts/      Every prompt we write, as .md files. selection.ts puts an action's

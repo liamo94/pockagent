@@ -122,9 +122,10 @@ export function folderFileTokens(entry: FolderEntry, folderName: string): number
 /**
  * `@path` in a message, to attach a folder or file: `@~/dev/app`, `@/tmp/notes.txt`,
  * `@Documents/report.pdf` (from your home folder), or `@"~/My Folder"` for a path with spaces. A
- * bare `@name` needs a `/` to count, so `@liam` stays a name.
+ * bare `@name` needs a `/` to count, so `@liam` stays a name. `@https://…` attaches a page
+ * (shared/pages.ts).
  */
-const MENTION = /(^|[\s`(])@(?:"([^"\n]+)"|((?:~|\/|[\w.-]+\/)[^\s`"]*))/g
+const MENTION = /(^|[\s`(])@(?:"([^"\n]+)"|((?:https?:\/\/|~|\/|[\w.-]+\/)[^\s`"]*))/g
 
 export interface Mention {
   /** The path as typed, without `@` or quotes. */

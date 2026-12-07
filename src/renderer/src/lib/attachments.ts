@@ -108,6 +108,17 @@ export async function audioToAttachment(file: File, chatId: string | null): Prom
   return api.attachments.transcribe(file.name, data, seconds, chatId ?? '')
 }
 
+/**
+ * Fetches a link you're attaching (core/ai/context/web-page.ts): a page as its text, or a link to
+ * a file as that file, read as any file you attach would be. Throws a message to show you.
+ */
+export async function linkToAttachment(url: string): Promise<AttachmentInput> {
+  const fetched = await api.attachments.fetchLink(url)
+  if ('page' in fetched) return fetched.page
+  const { name, mediaType, data } = fetched.file
+  return fileToAttachment(new File([data as BlobPart], name, { type: mediaType }))
+}
+
 /** Code files often have no MIME type, so check the bytes: text has no NULs and decodes as UTF-8. */
 function looksLikeText(data: Uint8Array): boolean {
   const head = data.subarray(0, 8192)

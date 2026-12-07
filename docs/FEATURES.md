@@ -164,9 +164,9 @@ language label and a copy button.
 - **More document formats** (Phase 4). Older Office files, OpenDocument, RTF, and Pages, Numbers
   and Keynote, which today get a tip to export first. Older Office files get no tip yet, only
   "can't be attached".
-- **A page from a link** (Phase 4). Paste a URL and attach the page as text. The fetch tool (Phase 9)
-  lets the model do this itself, but attaching it yourself works with any model and costs no tool
-  round.
+- **Pages that need JavaScript** (Phase 4). A page from a link is fetched without running its
+  scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
+  would get what you see in a browser.
 - **Open an attachment** (Phase 4). Click a sent attachment to see it full size or in Quick Look.
   Today you can only see a thumbnail or a name.
 
