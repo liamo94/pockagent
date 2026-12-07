@@ -339,9 +339,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Long chats** (Phase 5). `MessageList` renders every message, and the store keeps every chat
   you've opened in memory until you quit. Render only what's on screen, load older messages as you
   scroll, and drop chats you haven't looked at in a while.
-- **Streaming render cost** (Phase 5). Each delta re-parses the whole reply's Markdown, so a long
-  reply gets slower as it grows. Parse finished blocks once and only re-parse the last one, and
-  batch deltas to one render per frame. Language detection already waits until the end.
+- **Long code blocks while they stream** (Phase 5). Only a reply's last block is parsed again as it
+  streams, but a long code block is one block: a 500-line file is parsed and highlighted again
+  every frame, about 5.5 ms of an 8 ms frame at 120 Hz. Highlight only the lines that have
+  finished, or keep finished lines' highlighting and redo only the last few.
 - **Faster first words** (Ongoing): warm up connections when the window opens.
 - **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
   thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or

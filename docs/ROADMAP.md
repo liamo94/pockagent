@@ -33,8 +33,9 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-1. **Cheaper streaming.** Parse finished Markdown blocks once and re-parse only the last, and render
-   deltas at most once a frame. First, because everything below adds rendering work.
+The order agreed at the start of the phase: 5.2, 5.3, 5.4, 5.8, 5.5, a review, then 5.6, 5.10,
+5.7, 5.9, 5.12, 5.13 with 5.14, 5.11, and a review at the end.
+
 2. **Long chats.** Render only the messages on screen, load older ones as you scroll, and drop chats
    from memory that you haven't looked at in a while. Find in chat (⌘F) searches the page, so it will need to
    search the messages instead.
@@ -61,6 +62,10 @@ in a later phase turns out to be cheap, pull it forward.
     (`resize`, `toJPEG`) or in a worker.
 14. **The shot in a screenshot's quick answer.** The answer view shows a ⌃⌥S question without its
     shot; a small thumbnail beside the question, as ⌃⌥A's answer shows the selected text.
+15. **Long code blocks while they stream.** 5.1 only re-parses a reply's last block, but a long code
+    block is one block, parsed and highlighted again every frame (about 5.5 ms for 500 lines). Add
+    a Mock reply with a long code file, measure it the way 5.1's PR did, and if it shows, highlight
+    finished lines once and redo only the last few.
 
 ## Phase 6: Model and context controls
 
@@ -370,7 +375,6 @@ screen.
   - Long chat titles, model names and error messages truncate or wrap cleanly in the small window.
 - **Animations:** short (under 200 ms), on purpose, and off when Reduce Motion is on.
   - The window fades and scales in when it opens and out when it hides, like Spotlight.
-  - New messages ease in, and streamed text doesn't make the list jump. Goes with 5.1.
   - A calmer waiting state before the first words than a bare spinner, with "Thinking" while the
     model reasons.
   - Sidebar rows animate when a chat is added, archived, restored or deleted.

@@ -74,6 +74,11 @@ export function greet(name: string): string {
 
 ${'More text so the reply is long enough to scroll. '.repeat(12).trim()}`
 
+/** Long enough for re-rendering the whole reply on every word to show. */
+const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
+  LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
+).join('\n\n')
+
 export const SCENARIOS: Record<string, Scenario> = {
   slow: {
     about: 'streams for about 20 seconds, for spinners, “N running” and Stop',
@@ -81,6 +86,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'This reply takes its time. '.repeat(20).trim(),
   },
   long: { about: 'a long Markdown reply with code, a table and a list', pace: 10, text: LONG_REPLY },
+  huge: {
+    about: 'the long reply ten times over, fast, to see what streaming costs',
+    pace: 5,
+    text: HUGE_REPLY,
+  },
   think: {
     about: 'thinks first, then answers',
     reasoning: 'The user asked me to think. Let me consider this carefully, one step at a time, before answering.',

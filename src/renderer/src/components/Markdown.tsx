@@ -1,12 +1,13 @@
 import { createContext, memo, useContext, useState, type ComponentProps, type ReactNode } from 'react'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { CheckIcon, ClipboardPasteIcon, CopyIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { pasteBack } from '@/lib/commands'
+import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 
-/** The text is still streaming in, so its last code block may not be finished. */
+/** This block is still streaming in, so its code may not be finished. */
 const Streaming = createContext(false)
 
 /** Pulls plain text back out of highlighted code, for the copy and paste buttons. */
@@ -77,31 +78,57 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
   )
 }
 
+const remarkPlugins = [remarkGfm]
+// Guessing a code block's language means trying every grammar, too slow to redo on each streamed
+// token, so a block still streaming only highlights code that names its language.
+const highlightStreaming: Options['rehypePlugins'] = [[rehypeHighlight, { detect: false, ignoreMissing: true }]]
+const highlightDone: Options['rehypePlugins'] = [[rehypeHighlight, { detect: true, ignoreMissing: true }]]
+const components: Components = {
+  pre: CodeBlock,
+  a: ({ href, children }) => (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  ),
+}
+
+/** One top-level block, or a whole reply that can't be split. Renders again only when its text changes. */
+const Block = memo(function Block({ text, streaming }: { text: string; streaming: boolean }) {
+  return (
+    <Streaming value={streaming}>
+      <ReactMarkdown
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={streaming ? highlightStreaming : highlightDone}
+        components={components}
+      >
+        {text}
+      </ReactMarkdown>
+    </Streaming>
+  )
+})
+
 /**
  * Reply text: GitHub-flavoured Markdown with highlighted code. Links open in your browser.
- * Guessing a code block's language means trying every grammar, too slow to redo on each streamed
- * token, so it waits until `streaming` ends. Blocks that name their language highlight as they stream.
- * Code blocks can be copied, and pasted back once the text has finished.
+ * It's rendered block by block (shared/markdown-blocks.ts), so as a reply streams in, finished
+ * blocks stay as they are and only the last one is parsed again. A finished code block gets its
+ * language guessed and its Paste button straight away; the last one waits until `streaming` ends.
  */
 export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  const [blocks] = useState(() => new MarkdownBlocks())
+  if (crossesBlocks(text)) {
+    return (
+      <div className="markdown selectable">
+        <Block text={text} streaming={streaming} />
+      </div>
+    )
+  }
+  const { done, last } = blocks.split(text)
   return (
     <div className="markdown selectable">
-      <Streaming value={streaming}>
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          rehypePlugins={[[rehypeHighlight, { detect: !streaming, ignoreMissing: true }]]}
-          components={{
-            pre: CodeBlock,
-            a: ({ href, children }) => (
-              <a href={href} target="_blank" rel="noreferrer">
-                {children}
-              </a>
-            ),
-          }}
-        >
-          {text}
-        </ReactMarkdown>
-      </Streaming>
+      {done.map((block, i) => (
+        <Block key={i} text={block} streaming={false} />
+      ))}
+      <Block key={done.length} text={last} streaming={streaming} />
     </div>
   )
 })

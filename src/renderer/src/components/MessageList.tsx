@@ -536,6 +536,15 @@ function SummaryDivider({ message }: { message?: Message }) {
   )
 }
 
+/**
+ * The messages that are already old when a chat comes on screen. Your first message in a new chat
+ * is only just made, so it still eases in.
+ */
+function settledIds(messages: Message[]): Set<string> {
+  const now = Date.now()
+  return new Set(messages.flatMap((m) => (now - m.createdAt > 1000 ? [m.id] : [])))
+}
+
 export function MessageList({ messages }: { messages: Message[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
@@ -560,6 +569,12 @@ export function MessageList({ messages }: { messages: Message[] }) {
     setSeenAnchor(anchor)
     setAtBottom(true)
   }
+
+  // Messages already there when a chat comes on screen stay still; ones that arrive while you
+  // watch ease in.
+  const chatId = messages[0]?.chatId
+  const [shown, setShown] = useState(() => ({ chatId, ids: settledIds(messages) }))
+  if (chatId !== shown.chatId) setShown({ chatId, ids: settledIds(messages) })
 
   // Follow new text while you're at the bottom; stay put if you've scrolled up to read.
   useLayoutEffect(() => {
@@ -645,6 +660,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
                   className={cn(
                     'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background',
                     i < summaryIndex && 'opacity-60',
+                    !shown.ids.has(m.id) && 'message-in',
                   )}
                 >
                   {m.role === 'user' ? (

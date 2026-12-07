@@ -196,7 +196,7 @@ something, and paste the answer back where you were.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `huge`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -689,6 +689,31 @@ something, and paste the answer back where you were.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
   search, and are never purged. Sending a message in one brings it back to the list.
+- **Streaming stays cheap as a reply grows.** A reply is rendered block by block (paragraphs,
+  headings, lists, code, tables: `MarkdownBlocks` in `shared/markdown-blocks.ts`). As it streams,
+  finished blocks render once and only the last one is parsed again, from where it starts. Before,
+  every few words re-parsed and re-rendered the whole reply, so by the end of a long one the window
+  was busy 99% of the time.
+  - **A block is finished once the next one starts on a line that has ended.** Markdown never
+    reopens a closed block, but a half-written line can mislead: a lone `#` is an empty heading
+    until the next character makes it `#hashtag`, part of the paragraph above. A test streams a
+    sample a character at a time and checks the blocks against parsing it whole.
+  - **A reply with a link definition (`[name]: url`) or a footnote renders whole,** as before:
+    those reach across blocks. `crossesBlocks` errs towards yes, which only costs speed.
+  - **A finished code block gets its language guessed and its Paste button straight away;** only
+    the block still streaming waits for the end.
+  - **Streamed updates are applied once a frame** (`Batcher` in `shared/batcher.ts`, with
+    `requestAnimationFrame`), in one store update, so React renders once for all the words that
+    arrived since the last frame. Any other event (a reply's final version, statuses) applies
+    what's waiting first, so nothing arrives out of order. Batching in main instead would save IPC
+    messages too, but main doesn't know when the window draws.
+  - **New messages ease in** (150 ms, a fade and a 6 px rise; off with Reduce Motion). Messages
+    already there when a chat opens don't. The list follows streamed text without jumping, and
+    stays put when you've scrolled up to read.
+  - Mock's `huge` reply (the long one ten times over, fast) is for measuring this. On a MacBook,
+    over its 2,330 updates, the window's main thread worked 4.1 s instead of 10.0 s, and was busy
+    about 31% of the time at the end instead of 99%. Splitting did most of it (4.8 s on its own);
+    batching on its own took it to 7.5 s.
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, busy (its eyes blink), unread (teal dot) and error (red dot).
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
@@ -714,8 +739,8 @@ something, and paste the answer back where you were.
     It parses the Markdown with mdast (what react-markdown uses underneath), not regexes. Plain
     Markdown stays the default: it's what you'd want in a code editor, chat apps and anything that
     renders it.
-  - **Only the code:** every code block has Paste next to Copy, once the reply has finished (a
-    block still streaming may not be finished). "Paste last code block" in ⌘K takes the last
+  - **Only the code:** every code block has Paste next to Copy, once the block has finished (one
+    still streaming may not be complete). "Paste last code block" in ⌘K takes the last
     reply's last block, like Copy last code block, and has no default shortcut.
 
 ## Keyboard

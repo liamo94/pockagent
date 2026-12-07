@@ -21,6 +21,27 @@ change crosses IPC as a small update, not the whole reply:
 3. The UI applies it with `applyDelta` from the same file, so both sides always agree on what
    the reply looks like.
 
+### Drawing it
+
+A model can send a hundred small updates a second, and a reply is Markdown, which has to be parsed
+before it can be shown. Redoing the whole reply for every update gets slower as the reply grows:
+by the end of a 10,000-character reply, the window was busy 99% of the time just keeping up. Two
+things keep the work small and the same size all the way through:
+
+- **Parse only what changed.** A Markdown document is a list of top-level blocks: paragraphs,
+  headings, lists, code blocks, tables. Once the next block has started, the ones before it can't
+  change, so `MarkdownBlocks` (`shared/markdown-blocks.ts`) remembers where the last block starts
+  and only parses from there. The UI renders each finished block once and keeps it. Two things
+  reach across blocks, link definitions and footnotes, so a reply with either renders whole.
+- **Draw at most once a frame.** The screen redraws 60 to 120 times a second. Updates that arrive
+  between two frames are applied together in one store update (`Batcher` in `shared/batcher.ts`),
+  so React renders once for all of them.
+
+Chat apps that render Markdown as it streams all meet this, and solve it the same two ways. A
+half-written reply is also briefly invalid Markdown (a code block without its closing fence, a
+table without its divider row); rendering it anyway, and letting the next update fix it, is the
+usual choice.
+
 The parts are only saved to the database when the reply finishes. So a chat you open partway
 through a reply can't be loaded from the database alone: the updates that follow would add to
 parts the UI never got. `ChatService.listMessages` fills the reply in from `ChatRunner`, which

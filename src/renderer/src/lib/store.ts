@@ -24,6 +24,7 @@ import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { applyDelta } from '@shared/message-parts'
+import { Batcher } from '@shared/batcher'
 import { availableModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
@@ -37,6 +38,8 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
   'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt' | 'link'
+
+type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
 /** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
 export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder'
@@ -460,26 +463,41 @@ export const useStore = create<StoreState>()((set, get) => {
     return files
   }
 
+  /**
+   * Applies a frame's worth of streamed updates in one go, so React renders once for all of them.
+   * A chat whose updates have a gap is fetched again.
+   */
+  const applyDeltas = (events: MessageDelta[]): void => {
+    const missed = new Set<string>()
+    set((s) => {
+      const messages = { ...s.messages }
+      for (const event of events) {
+        const list = messages[event.chatId]
+        if (!list || missed.has(event.chatId)) continue
+        messages[event.chatId] = list.map((m) => {
+          if (m.id !== event.messageId) return m
+          const next = applyDelta(m, event.seq, event.update)
+          if (!next) missed.add(event.chatId)
+          return next ?? m
+        })
+      }
+      return { messages }
+    })
+    for (const chatId of missed) resync(chatId)
+  }
+  const deltas = new Batcher(applyDeltas, (run) => requestAnimationFrame(run))
+
   const handleEvent = (event: AppEvent): void => {
+    // Streamed text waits for the next frame. Anything else might depend on it (a reply's final
+    // version, its status), so what's waiting goes first.
+    if (event.type === 'message-delta') return deltas.push(event)
+    deltas.flush()
     switch (event.type) {
       case 'message-added':
         updateMessages(event.message.chatId, (list) =>
           list.some((m) => m.id === event.message.id) ? list : [...list, event.message],
         )
         break
-      case 'message-delta': {
-        let missed = false
-        updateMessages(event.chatId, (list) =>
-          list.map((m) => {
-            if (m.id !== event.messageId) return m
-            const next = applyDelta(m, event.seq, event.update)
-            if (!next) missed = true
-            return next ?? m
-          }),
-        )
-        if (missed) resync(event.chatId)
-        break
-      }
       case 'message-updated':
         updateMessages(event.message.chatId, (list) => list.map((m) => (m.id === event.message.id ? event.message : m)))
         break

@@ -175,6 +175,22 @@
   color: var(--code-attr);
 }
 
+/* A message that arrives while you watch eases in (MessageList.tsx). */
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.message-in {
+  animation: message-in 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-in {
+    animation: none;
+  }
+}
+
 @keyframes typing {
   0%,
   80%,
