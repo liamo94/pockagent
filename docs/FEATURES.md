@@ -83,11 +83,10 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown (lists, tables, links) and highlighted code blocks with a
-language label, copy and paste buttons, and a toggle to wrap long lines.
+Shipped: GitHub-flavoured Markdown (lists, links), highlighted code blocks with a language label,
+copy and paste buttons, and a toggle to wrap long lines, and tables that scroll sideways when they
+don't fit, with copy and paste as Markdown, for a spreadsheet or as CSV.
 
-- **Tables that fit** (Phase 5). Tables render but have little styling. They need borders, sideways
-  scrolling in the small window, and copy as Markdown or CSV.
 - **Maths** (Phase 5). Render LaTeX with KaTeX. Models write maths in LaTeX whether we render it or
   not.
 - **Mermaid diagrams** (Phase 5). Draw ` ```mermaid ` blocks as diagrams, with a toggle to see the

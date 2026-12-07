@@ -75,6 +75,22 @@ export function greet(name: string): string {
 
 ${'More text so the reply is long enough to scroll. '.repeat(12).trim()}`
 
+const TABLES_REPLY = `Here are some made-up models to compare:
+
+| Model | Context | Input $/M | Output $/M | Good at | Docs |
+| :---- | ------: | --------: | ---------: | :------ | :--- |
+| Small | 32K | 0.25 | 1.25 | Quick answers, tidying text, and anything where speed matters more than depth | https://example.com/docs/models/small-model-overview |
+| Medium | 200K | 3.00 | 15.00 | Writing and code, with \`tools\` | https://example.com/docs/models/medium |
+| **Large** | 1M | 15.00 | 75.00 | Long documents, hard problems, planning several steps ahead | https://example.com/docs/models/large |
+
+And a small one that fits:
+
+| Key | Does |
+| --- | ---- |
+| ⌘K | Commands |
+| ⌘F | Find |
+`
+
 /** Long enough for re-rendering the whole reply on every word to show. */
 const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
   LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
@@ -87,6 +103,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'This reply takes its time. '.repeat(20).trim(),
   },
   long: { about: 'a long Markdown reply with code, a table and a list', pace: 10, text: LONG_REPLY },
+  tables: {
+    about: 'a table too wide for the small window, and a small one',
+    pace: 10,
+    text: TABLES_REPLY,
+  },
   huge: {
     about: 'the long reply ten times over, fast, to see what streaming costs',
     pace: 5,

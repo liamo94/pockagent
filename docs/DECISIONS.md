@@ -196,7 +196,7 @@ something, and paste the answer back where you were.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `huge`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `huge`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -745,6 +745,20 @@ something, and paste the answer back where you were.
     its own element after highlighting (`rehypeCodeLines` in `shared/code-lines.ts`), with a
     highlighted span that runs over several lines cut at each line end. The text itself doesn't
     change, so Copy, Paste and ⌘F see the same code. Tabs are 4 columns wide.
+- **Tables fit the small window as far as they can, then scroll sideways.** Cells wrap, but each
+  column stays as wide as its longest cell up to 16 characters (`rehypeTableColumns` in
+  `shared/tables.ts`), so a column of sentences doesn't end up a word wide. When that's still too
+  wide, the table scrolls sideways, fading at the side that has more. Quiet styling: a rounded
+  border, a muted header, lines between rows, the row under the pointer lit, and columns aligned
+  the way the Markdown asks (`---:` for numbers).
+  - **Copy and Paste sit under a table** while the pointer is over it (or it has focus), so they
+    take no room otherwise; not while it's still streaming in. Copy gives the table's Markdown
+    exactly as the model wrote it. Each one's ▾ menu offers it **for a spreadsheet**
+    (tab-separated: Numbers, Excel and Sheets split it into cells, where pasted CSV lands in one
+    column) or **as CSV**, for a file (`tableAt` in `shared/tables.ts`). Those two have the cells'
+    plain text, the same as Paste as plain text gives.
+  - Cells are copied as written, so a cell that starts with `=` becomes a formula once it's in a
+    spreadsheet.
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, busy (its eyes blink), unread (teal dot) and error (red dot).
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header

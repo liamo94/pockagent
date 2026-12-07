@@ -61,8 +61,18 @@ function listItem(item: ListItem, marker: string): string {
   return `${marker} ${lines.join('\n')}`
 }
 
-const table = (node: Table): string =>
-  node.children.map((row) => row.children.map((cell) => inline(cell.children)).join('\t')).join('\n')
+const table = (node: Table): string => tableAsTsv(tableCells(node))
+
+/** Each row's cells as plain text. */
+export const tableCells = (node: Table): string[][] =>
+  node.children.map((row) => row.children.map((cell) => inline(cell.children)))
+
+/**
+ * Rows as tab-separated text, which Numbers, Excel and Sheets split into cells when it's pasted.
+ * A tab or line break inside a cell would split it too, so those become spaces.
+ */
+export const tableAsTsv = (rows: string[][]): string =>
+  rows.map((row) => row.map((cell) => cell.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n')
 
 const inline = (nodes: Nodes[]): string => nodes.map(span).join('')
 

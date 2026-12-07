@@ -9,20 +9,24 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import ReactMarkdown, { type Components, type Options } from 'react-markdown'
+import ReactMarkdown, { type Components, type ExtraProps, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
-import { CheckIcon, ClipboardPasteIcon, CopyIcon, WrapTextIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, WrapTextIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { api } from '@/lib/api'
-import { pasteBack } from '@/lib/commands'
+import { copyText, pasteBack } from '@/lib/commands'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
+import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
 
 /** This block is still streaming in, so its code may not be finished. */
 const Streaming = createContext(false)
+/** The Markdown being rendered, which react-markdown's node positions point into. */
+const Source = createContext('')
 
 /** Pulls plain text back out of highlighted code, for the copy and paste buttons. */
 function textOf(node: ReactNode): string {
@@ -171,19 +175,128 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
   )
 }
 
+/** Whether a sideways-scrolling element has more to see to its left and to its right. */
+function useScrollEdges(scroller: RefObject<HTMLDivElement | null>): { left: boolean; right: boolean } {
+  const [edges, setEdges] = useState({ left: false, right: false })
+  useLayoutEffect(() => {
+    const element = scroller.current!
+    const measure = (): void => {
+      const left = element.scrollLeft > 1
+      const right = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+      setEdges((was) => (was.left === left && was.right === right ? was : { left, right }))
+    }
+    measure()
+    element.addEventListener('scroll', measure, { passive: true })
+    // The scroller resizes with the window; what's in it grows as a table streams in.
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    observer.observe(element.firstElementChild!)
+    return () => {
+      element.removeEventListener('scroll', measure)
+      observer.disconnect()
+    }
+  }, [scroller])
+  return edges
+}
+
+const NO_TABLE: TableCopies = { markdown: '', spreadsheet: '', csv: '' }
+
+/**
+ * A table that scrolls sideways when its columns can't fit, fading at the side with more. Under
+ * it, while the pointer is over it, Copy and Paste: as the Markdown the model wrote, or from the
+ * menus for a spreadsheet (tab-separated) or as CSV. Not while it's still streaming in.
+ */
+function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
+  const source = useContext(Source)
+  const streaming = useContext(Streaming)
+  const scroller = useRef<HTMLDivElement>(null)
+  const edges = useScrollEdges(scroller)
+  const offset = node?.position?.start.offset
+  // Worked out on click: most tables are never copied.
+  const copies = (): TableCopies => (offset == null ? NO_TABLE : (tableAt(source, offset) ?? NO_TABLE))
+  return (
+    <div className="group/table relative">
+      <div className="relative overflow-hidden rounded-lg border">
+        <div ref={scroller} className="overflow-x-auto">
+          <table>{children}</table>
+        </div>
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-y-0 left-0 w-6 bg-linear-to-r from-background to-transparent transition-opacity',
+            !edges.left && 'opacity-0',
+          )}
+        />
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-background to-transparent transition-opacity',
+            !edges.right && 'opacity-0',
+          )}
+        />
+      </div>
+      {!streaming && offset != null && (
+        <div
+          data-no-find
+          className="absolute top-full right-2 z-10 flex items-center rounded-b-md border border-t-0 bg-background px-0.5 opacity-0 transition-opacity group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-[state=open]:opacity-100"
+        >
+          <CopyButton text={() => copies().markdown} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button title="More ways to copy" aria-label="More ways to copy" variant="quiet" size="icon-action">
+                <ChevronDownIcon className="size-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => copyText(copies().spreadsheet, 'Table copied for a spreadsheet.')}>
+                Copy for a spreadsheet
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => copyText(copies().csv, 'Table copied as CSV.')}>
+                Copy as CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            title="Paste this table into the app you came from"
+            variant="quiet"
+            size="action"
+            onClick={() => pasteBack(copies().markdown)}
+          >
+            <ClipboardPasteIcon className="size-3.5" /> Paste
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button title="More ways to paste" aria-label="More ways to paste" variant="quiet" size="icon-action">
+                <ChevronDownIcon className="size-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => pasteBack(copies().spreadsheet)}>
+                Paste for a spreadsheet
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => pasteBack(copies().csv)}>Paste as CSV</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+    </div>
+  )
+}
+
 const remarkPlugins = [remarkGfm]
 // Guessing a code block's language means trying every grammar, too slow to redo on each streamed
 // token, so a block still streaming only highlights code that names its language.
-const highlightStreaming: Options['rehypePlugins'] = [
+const rehypeStreaming: Options['rehypePlugins'] = [
   [rehypeHighlight, { detect: false, ignoreMissing: true }],
   rehypeCodeLines,
+  rehypeTableColumns,
 ]
-const highlightDone: Options['rehypePlugins'] = [
+const rehypeDone: Options['rehypePlugins'] = [
   [rehypeHighlight, { detect: true, ignoreMissing: true }],
   rehypeCodeLines,
+  rehypeTableColumns,
 ]
 const components: Components = {
   pre: CodeBlock,
+  table: TableBlock,
   a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer">
       {children}
@@ -195,13 +308,15 @@ const components: Components = {
 const Block = memo(function Block({ text, streaming }: { text: string; streaming: boolean }) {
   return (
     <Streaming value={streaming}>
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={streaming ? highlightStreaming : highlightDone}
-        components={components}
-      >
-        {text}
-      </ReactMarkdown>
+      <Source value={text}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={streaming ? rehypeStreaming : rehypeDone}
+          components={components}
+        >
+          {text}
+        </ReactMarkdown>
+      </Source>
     </Streaming>
   )
 })
