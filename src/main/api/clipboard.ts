@@ -6,5 +6,6 @@ export const clipboardApi = ({ clipboard }: AppContext): ApiGroups['clipboard'] 
   link: () => clipboard.link(),
   text: () => clipboard.text(),
   write: (text) => clipboard.writeText(text),
+  writeImage: (png) => clipboard.writeImage(png),
   dismiss: () => void clipboard.dismiss(),
 })

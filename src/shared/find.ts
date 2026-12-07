@@ -1,5 +1,6 @@
 import type { Nodes } from 'mdast'
 import { parseMarkdown } from './maths'
+import { isMermaid } from './mermaid'
 import { messageText } from './message-parts'
 import type { Message } from './types'
 
@@ -88,8 +89,9 @@ export function markdownPieces(markdown: string): TextPiece[] {
         pieces.push({ text: node.value, block: block ?? blocks++ })
         return
       case 'code':
-        // A ```math block is drawn as maths, like $$…$$.
-        if (node.lang !== 'math') pieces.push({ text: node.value, block: blocks++ })
+        // A ```math block is drawn as maths, like $$…$$, and a ```mermaid one as a diagram.
+        if (node.lang !== 'math' && !isMermaid(node.lang ?? undefined))
+          pieces.push({ text: node.value, block: blocks++ })
         return
       // Maths is drawn by KaTeX, not as text, so it isn't searched.
       case 'math':

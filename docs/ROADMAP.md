@@ -33,10 +33,9 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed after the mid-phase review: 5.6, 5.10, 5.7, 5.9, 5.12, 5.13 with 5.14, 5.11,
-and a review at the end.
+The order agreed after the mid-phase review: 5.10, 5.7, 5.9, 5.12, 5.13 with 5.14, 5.11, and a
+review at the end.
 
-6. **Mermaid diagrams,** drawn once the reply finishes, with a source toggle.
 7. **Images in replies:** enlarge, save, copy. Remote images load on click, so reading a reply doesn't
    tell a server you're there.
 9. **Copy and paste as formatted text,** alongside Markdown and plain text (4.5 added Paste as

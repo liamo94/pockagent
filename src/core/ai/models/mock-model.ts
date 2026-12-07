@@ -161,6 +161,45 @@ ${Array.from({ length: 45 }, (_, i) => codeSection(i + 1)).join('\n')}\`\`\`
 
 That's all 500 lines.`
 
+const MERMAID_REPLY = `A flowchart:
+
+\`\`\`mermaid
+flowchart LR
+  You[You ask] --> Context[buildContext]
+  Context --> Model{Model}
+  Model -->|text| Reply[Reply streams in]
+  Model -->|tool call| Tools[Run the tool]
+  Tools --> Model
+\`\`\`
+
+A sequence diagram:
+
+\`\`\`mermaid
+sequenceDiagram
+  participant UI
+  participant Main
+  participant Model
+  UI->>Main: messages.send
+  Main->>Model: request
+  Model-->>Main: streamed parts
+  Main-->>UI: message-delta, once a frame
+\`\`\`
+
+One too wide for the window, to enlarge:
+
+\`\`\`mermaid
+flowchart LR
+  A[Read the request] --> B[Find the files] --> C[Plan the change] --> D[Write the code] --> E[Run the tests] --> F[Fix what failed] --> G[Write the summary] --> H[Open the pull request]
+\`\`\`
+
+And one that doesn't parse:
+
+\`\`\`mermaid
+flowchart LR
+  A -->
+\`\`\`
+`
+
 /** Long enough for re-rendering the whole reply on every word to show. */
 const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
   LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
@@ -196,6 +235,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'a 500-line code file in one block, to see what a long code block costs while it streams',
     pace: 5,
     text: CODE_REPLY,
+  },
+  mermaid: {
+    about: 'Mermaid diagrams: a flowchart, a sequence diagram, a wide one and a broken one',
+    pace: 10,
+    text: MERMAID_REPLY,
   },
   think: {
     about: 'thinks first, then answers',

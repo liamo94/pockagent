@@ -530,7 +530,7 @@ function SummaryDivider({ message }: { message?: Message }) {
       {message && open && (
         // ⌘F doesn't search summaries (shared/find.ts), so it doesn't mark them either.
         <div data-no-find className="mt-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-foreground">
-          <Markdown text={messageText(message)} />
+          <Markdown text={messageText(message)} messageId={message.id} />
           <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             {message.model && <span>Written by {modelName(models, message.model)}</span>}
             {usage && message.usage && <span title={describeUsage(message.usage)}>{usage}</span>}

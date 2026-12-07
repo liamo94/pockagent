@@ -120,7 +120,10 @@ export interface PockagentApi {
      * macOS opens its kind with ('app'). Throws a sentence to show you.
      */
     open(file: AttachmentFile, how: 'look' | 'app'): Promise<void>
-    /** Saves an attachment where you choose. Resolves to its name, or null if you cancel. */
+    /**
+     * Saves an attachment, or a file the UI made (a diagram's SVG or PNG), where you choose.
+     * Resolves to its name, or null if you cancel.
+     */
     saveAs(file: AttachmentFile): Promise<string | null>
   }
   /** Folders, attached as a file tree plus the files you tick (shared/folders.ts). */
@@ -147,6 +150,8 @@ export interface PockagentApi {
     text(): Promise<string | null>
     /** Puts text on the clipboard, without offering it back as an attachment next time. */
     write(text: string): Promise<void>
+    /** Puts a PNG on the clipboard (Copy as image on a diagram), without offering it back either. */
+    writeImage(png: Uint8Array): Promise<void>
     dismiss(): void
   }
   window: {
@@ -274,7 +279,7 @@ export const API_METHODS = {
     screenshot: true,
   },
   folders: { choose: true, open: true, read: true },
-  clipboard: { take: true, link: true, text: true, write: true, dismiss: true },
+  clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
   window: {
     ready: true,
     pasteBack: true,

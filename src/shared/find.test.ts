@@ -76,6 +76,12 @@ describe('messagePieces', () => {
     expect(count(pieces, '$5 and $10')).toBe(1)
   })
 
+  it('leaves Mermaid diagrams out, since they’re drawn', () => {
+    const pieces = reply('Flow:\n\n```mermaid\ngraph TD\n  Start --> End\n```\n\nThe end.')
+    expect(count(pieces, 'Start')).toBe(0)
+    expect(count(pieces, 'end')).toBe(1)
+  })
+
   it('reads every text part of a reply, and skips its thinking', () => {
     const pieces = messagePieces({
       role: 'assistant',

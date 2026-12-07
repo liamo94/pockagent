@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { clipboard, nativeImage } from 'electron'
+import { clipboard, ClipboardItem, nativeImage } from 'electron'
 import { oneLine } from '@shared/format'
 import { isWebUrl } from '@shared/pages'
 import type { AttachmentInput, ClipboardOffer } from '@shared/types'
@@ -45,6 +45,13 @@ export class ClipboardOffers {
   async writeText(text: string): Promise<void> {
     await clipboard.writeText(text)
     this.handled = signature(text)
+  }
+
+  /** Puts a PNG on the clipboard (a diagram, for Copy as image) without offering it back to you. */
+  async writeImage(png: Uint8Array): Promise<void> {
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })])
+    // macOS can hand back different bytes from the ones it was given, so note what reads back.
+    this.handled = (await read())?.signature ?? null
   }
 }
 

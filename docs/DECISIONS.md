@@ -803,6 +803,33 @@ something, and paste the answer back where you were.
   - Wide display maths scrolls sideways.
   - KaTeX loads with the app: about 0.56 MB more JavaScript, read once when the window first
     loads.
+- **Mermaid diagrams are drawn** as soon as their block is finished: its closing fence is in,
+  though the reply may still be streaming below it (`MermaidBlock` in `Markdown.tsx`). While it
+  streams it's a code block like any other. A reply that renders whole (one with a link
+  definition or footnote) draws its diagrams when it finishes.
+  - **Diagram and Code in the block's header** switch between the diagram and its source. Each
+    block keeps its own choice in the store with what you open in a message
+    (`shared/open-folds.ts`, keyed by message and source: `diagramKey` in `shared/mermaid.ts`),
+    so it holds while the list scrolls the message away and back, until you quit.
+  - **Wide diagrams shrink to fit the reply;** click one to enlarge it in a dialog, at its own
+    size, scrolling both ways, with − and + and a pinch to zoom.
+  - **Copy and Paste give the source.** The menu by Copy has Copy as image (a PNG at twice the
+    diagram's size, on the theme's card colour, put on the clipboard by main so it isn't offered
+    back as an attachment), Save as SVG… and Save as PNG….
+  - **Drawn in the app's colours:** Mermaid's `base` theme, fed from the theme's CSS variables
+    (nodes in the accent colour with a teal border, lines in muted text), and drawn again when
+    you change theme or light/dark.
+  - **One that doesn't parse stays code,** with Mermaid's message under the header in the error
+    colour (all of it on hover), and Diagram greyed out.
+  - **Mermaid loads the first time a reply has a diagram,** in chunks of its own: it's several
+    megabytes, and most replies have none. The window's own script grew by about 30 KB. Drawn
+    diagrams are kept (the last 50, by source and theme), so a message drawn again shows them at
+    once.
+  - **Safe to draw what a model wrote:** `securityLevel: 'strict'` sanitises labels and turns off
+    clicks and links in diagrams. Labels are SVG text rather than HTML, which also lets Copy as
+    image draw the diagram onto a canvas.
+  - ⌘F leaves diagrams out, drawn or not, as it does maths.
+  - Mock's `mermaid` reply has a flowchart, a sequence diagram, a wide one and a broken one.
 - **Links say where they go before you click.** Hovering one shows a tooltip after 300 ms: where it
   goes in bold (the host, the mail address, the file), then the whole address. A link that could
   mislead is marked ⚠, says why in its tooltip, and asks before it opens, with Cancel the button

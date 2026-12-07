@@ -83,13 +83,11 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown and maths. Links show where they go and warn when that could
-mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a toggle to wrap
-long lines. Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a
-spreadsheet or as CSV.
+Shipped: GitHub-flavoured Markdown, maths and Mermaid diagrams. Links show where they go and warn
+when that could mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a
+toggle to wrap long lines. Tables scroll sideways when they don't fit, and copy or paste as
+Markdown, for a spreadsheet or as CSV.
 
-- **Mermaid diagrams** (Phase 5). Draw ` ```mermaid ` blocks as diagrams, with a toggle to see the
-  source. Models reach for them for flows and architecture.
 - **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to
   enlarge, save or copy.
 - **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
