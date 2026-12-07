@@ -31,6 +31,12 @@ export const audioType = (name: string): string | null => AUDIO_TYPES[extensionO
 /** Whether a file too big to send can be shrunk first. */
 export const canShrinkAudio = (name: string): boolean => SHRINKABLE.has(extensionOf(name))
 
+/** How long a recording is, from what macOS's `afinfo` printed about it ("estimated duration: 61.5 sec"). */
+export function afinfoSeconds(output: string): number | null {
+  const seconds = Number(/estimated duration: ([\d.]+) sec/.exec(output)?.[1])
+  return seconds > 0 ? seconds : null
+}
+
 /** The most OpenAI takes in one request. Bigger files are shrunk to speech quality first. */
 export const MAX_TRANSCRIBE_BYTES = 25 * 1024 * 1024
 /** The most you can attach. Shrunk, that's still a couple of hours of speech. */

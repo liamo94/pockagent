@@ -21,7 +21,7 @@ export async function pickScreenshot(chatWindow: ChatWindow): Promise<Attachment
   chatWindow.hide(true)
   const data = await platform.captureScreen()
   // Back where it was, or next to where you picked.
-  if (wasVisible && !wasQuick) chatWindow.show({ type: 'same' })
-  else if (data || wasVisible) chatWindow.show()
+  if (wasVisible && !wasQuick) chatWindow.show({ type: 'same' }, { back: true })
+  else if (data || wasVisible) chatWindow.show({ type: 'cursor' }, { back: wasVisible })
   return data && { kind: 'image', name: 'Screenshot.png', mediaType: 'image/png', data }
 }

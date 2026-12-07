@@ -171,7 +171,8 @@ Wikipedia link has a tooltip title, and an image's URL can be a hundred tokens w
 model, which gets no picture from it, nothing. So links with no text go, link titles go, and an
 image becomes its description (`[Image: Build status]`), or nothing without one. Old sites lay
 pages out with tables inside tables (Hacker News), which make no sense as Markdown tables, so a
-table with another inside it goes as its contents. Each fix is small; together they're the
+table with another inside it goes as its contents. A link inside a table cell stays a link: a
+list of stories is useless to a model that can't tell where each one goes. Each fix is small; together they're the
 difference between paying for the page and paying for its markup. A big article is still big: a
 long Wikipedia page read as 175,000 characters, about 44K tokens, just under the 200,000 cap.
 

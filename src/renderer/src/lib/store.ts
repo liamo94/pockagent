@@ -489,8 +489,13 @@ export const useStore = create<StoreState>()((set, get) => {
         break
       case 'window-shown':
         // Opened again, you may have come from another app, so ↩ no longer replaces the selection
-        // its action was for. A selection still waiting for an action (chatId null) stays.
-        set((s) => ({ clipboardOffer: event.clipboard, selection: s.selection?.chatId ? null : s.selection }))
+        // its action was for. A selection still waiting for an action (chatId null) stays, and so
+        // does one when the window only got out of the way for a screenshot: it handed focus back
+        // to the app the selection is in, and macOS's picker doesn't bring another one forward.
+        set((s) => ({
+          clipboardOffer: event.clipboard,
+          selection: s.selection?.chatId && !event.back ? null : s.selection,
+        }))
         get().focusComposer()
         break
       case 'open-chat':

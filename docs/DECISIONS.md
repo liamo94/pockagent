@@ -218,6 +218,8 @@ something, and paste the answer back where you were.
 - **Window behaviour (like Mangle):**
   - It opens next to the cursor when you use the hotkey, and under the menu bar icon when you click it.
   - Esc, or clicking into another app, hides it and hands focus back to the app you were in.
+    Hiding hands focus back only when the window had it (`ChatWindow.hide`), so a pinned window
+    that hides while you work in another app, like an answer fading, leaves you where you are.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
   - A pin button stops it hiding when you click elsewhere.
@@ -242,7 +244,7 @@ something, and paste the answer back where you were.
   - **Toasts show inside the view,** as a line under the question, with × to close; the window
     grows for them. A toast would cover the one-line box (`QuickNotices`).
   - **A finished answer fades,** 5 seconds after it ends, and the window hides and hands focus
-    back to your app. Hovering it, or pressing a key in it, stops the fade. Reduce Motion skips the
+    back to your app, if it had it. Hovering it, or pressing a key in it, stops the fade. Reduce Motion skips the
     fade itself. One that can still replace the selection doesn't fade, so it can't disappear as
     you go to paste it. Nor does one that failed: ↩ opens it as a chat, where Retry is.
   - Opening the window any other way while it's shrunk (⌃⌥Space, the menu bar icon) grows it
@@ -261,6 +263,15 @@ something, and paste the answer back where you were.
     asks for it. Main asks the Accessibility API for the focused text's selection first, which
     leaves the clipboard alone. Many native apps answer; browsers and Electron apps usually don't,
     so then it presses ⌘C for you and puts back what was on the clipboard, every type it held.
+    - **It watches the clipboard's change count** (`NSPasteboard.changeCount`) to know whether
+      ⌘C copied anything, rather than clearing the clipboard and waiting for text. Nothing copied
+      in half a second means nothing was selected, and the clipboard is left alone. An app that
+      copies later than that would leave your selection on the clipboard, so for a second more a
+      later copy is put back (`core/selection/copy-selection.ts`).
+    - **VS Code's whole line isn't a selection.** With nothing selected, VS Code and its forks
+      copy the line you're on, and mark the copy `isFromEmptySelection` in the data Chromium
+      keeps beside it. That counts as nothing selected. Other editors that do the same without a
+      mark (JetBrains) still give you the line.
     It waits for the shortcut's keys to come up first, or ⌘C would arrive as ⌃⌥⌘C. A clipboard
     manager will see that copy.
   - **Not over a password.** When the clipboard holds something a password manager marked
@@ -282,7 +293,10 @@ something, and paste the answer back where you were.
     change it first; ↩ then pastes the latest reply. Those instructions ask for the new text alone,
     so it can be pasted as it is.
   - **Replace works once.** After it pastes, or once the window opens again, the selection is
-    gone or you may be in another app, so ↩ goes back to doing nothing in an empty composer. The
+    gone or you may be in another app, so ↩ goes back to doing nothing in an empty composer.
+    Coming back from ⌘K → Attach screenshot doesn't count: the window only got out of the way,
+    handing focus back to the app the selection is in, and macOS's picker doesn't bring another
+    app forward. The
     reply is still in the chat to copy or paste back from ⌘K.
   - The new chat starts with the model and system prompt you'd set for a new chat, if any; a
     saved prompt's own replace them.
@@ -357,7 +371,9 @@ something, and paste the answer back where you were.
     file past it is refused as too big to read. A file with a password isn't a zip, so it's
     refused with a toast saying to remove the password.
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
-    PowerPoint or PDF. Their format has no reliable open reader.
+    PowerPoint or PDF. Their format has no reliable open reader. Older Office files (`.doc`,
+    `.xls`, `.ppt`) get one too: save as `.docx`, `.xlsx` or `.pptx` (`exportTip` in
+    `shared/documents.ts`).
   - CSV and TSV already went as text files.
 - **A page from a link goes as its article, in Markdown,** read on your Mac when you attach it
   (`core/ai/context/web-page.ts`, `shared/pages.ts`). Attaching it yourself works with any model
@@ -380,11 +396,12 @@ something, and paste the answer back where you were.
     text (GitHub's heading anchors), link titles (every Wikipedia link has one), and image URLs,
     which can be a hundred tokens each; an image goes as `[Image: its alt text]`, or not at all
     without one. A table with another table inside is laying out the page (Hacker News), so it goes
-    as its contents, and empty rows and columns, often spacers, are dropped. List items have one
+    as its contents, and empty rows and columns, often spacers, are dropped. A link in a cell stays
+    a Markdown link, so a list of stories keeps where each one goes. List items have one
     space after the marker. A page with no article, like a news site's home page, goes as its whole
     body.
   - **Pages that need JavaScript** come back nearly empty, since scripts aren't run. Under 50 words,
-    the chip warns "may need JavaScript". Loading those in a hidden window is 4.30.
+    the chip warns "may need JavaScript". Loading those in a hidden window is 9.20.
   - **A link to a file** attaches as that file: a PDF, a PNG, JPEG, GIF or WebP image, plain text,
     Markdown, CSV or JSON, up to 20 MB. Anything else is refused, naming its type.
   - **Sent as** `<page url="…" title="…">` with the Markdown, so the model knows where it came from
@@ -405,18 +422,20 @@ something, and paste the answer back where you were.
     transcript. ↩ before it's done says to wait for it or remove it, as for a page being fetched. The transcript is saved with the message
     (`extracted_text`), and the audio with it. You can't edit a transcript yet.
   - **Formats:** MP3, M4A (Voice Memos), WAV, AAC, FLAC, Ogg (including WhatsApp's `.opus`) and
-    WebM. Video waits (4.26).
+    WebM. Video waits (8.13).
   - **Size:** OpenAI takes 25 MB. A bigger file is shrunk first with macOS's `afconvert` to mono
     AAC at 16 kHz and 24 kbps, about two hours in 25 MB, and that smaller copy is what's kept
     (`talk.wav` becomes `talk.m4a`). Ogg and WebM can't be shrunk, so over 25 MB they're refused
     with a tip to save as M4A or MP3. Attaching tops out at 200 MB.
   - **Sent as** `<file name="memo.m4a">` with the transcript as plain text: no timestamps or
-    speakers (4.27).
+    speakers (8.14).
   - **Cost:** $0.0045 a minute, logged in Usage as a Transcription under the chat it was for. The
     price is in `shared/audio.ts`, since models.dev doesn't list transcription models.
     `gpt-transcribe` doesn't say how long the audio was, so the UI reads the length from the file
     (the window's CSP allows `media-src blob:` for it; a browser-made WebM needs a seek to the end
-    first). When nothing can tell, Usage counts the call as unpriced rather than free.
+    first). When the window can't, main asks macOS's `afinfo`; a copy that had to shrink is an
+    M4A, which it always reads. When nothing can tell (an Ogg file), Usage counts the call as
+    unpriced rather than free.
   - **Not in saved prompts** or in a folder's ticked files: either would transcribe it again each
     time. Attach audio on its own. Typed as `@path`, it gets the same "Transcribing…" chip.
 - **A folder goes as its file tree plus the files you tick,** the way Repomix packs a repo and
@@ -476,7 +495,9 @@ something, and paste the answer back where you were.
     What the model reads is there once the text is known: audio and pages.
   - **Keyboard:** Tab reaches each chip; Space or ↩ opens it, and Esc closes Quick Look.
   - **The window stays open while Quick Look shows,** though the panel takes focus. macOS doesn't
-    say when the panel closes, so the window keeps itself until it has focus again.
+    say when the panel closes, so the window keeps itself until it has focus again. Clicking into
+    another app only drops the panel behind it, so when pockagent stops being the active app,
+    the panel closes and the window hides, as it would have without Quick Look, unless pinned.
   - **Copies on disk:** Quick Look and other apps need a file, so opening one writes a copy to
     `pockagent-attachments` in the temp folder, one folder each. It's emptied at quit and again at
     launch, so nothing you attached lingers there.
@@ -485,7 +506,10 @@ something, and paste the answer back where you were.
     `.command` in Terminal and opens what a `.webloc` points at. So a page is always written as
     `.md`, and a name ending in an extension macOS runs, installs or follows (`.command`, `.tool`,
     `.terminal`, `.webloc`, `.app`, `.pkg`, `.dmg`, `.jar` and the like) gets `.txt` after it, for
-    every copy and Save as…. A linked file is named that way from the start. Characters that flip
+    every copy and Save as…. A linked file is named that way from the start. A list can miss one,
+    so a copy opened in its app and a file saved with Save as… also get the quarantine flag a
+    browser puts on a download (`com.apple.quarantine`), and Gatekeeper asks before anything in
+    it runs. Characters that flip
     text direction are dropped, so a name can't pass for something it isn't.
 - **⌘K has every way to attach,** to the chat on screen: Attach clipboard, Attach file…, Attach
   screenshot, Attach page… and Attach folder…. Separate commands rather than one "Attach…" page,
@@ -498,7 +522,7 @@ something, and paste the answer back where you were.
     the clipboard every time it opens to know; with nothing there, or a password manager's private
     copy, a toast says so.
   - **Attach file…** opens macOS's open dialog for one file or several, like the attach button,
-    and attaches each the way the button does (audio gets "Transcribing…").
+    and attaches each through the same code as the button (audio gets "Transcribing…").
   - **Attach screenshot** hides the window while you pick, the same picker as ⌃⌥S, and brings it
     back where it was with the shot in the chat's draft. ⌃⌥S still starts a new chat with it.
   - **Attach page…** is a ⌘K page with a field for the link, filled in and selected when the

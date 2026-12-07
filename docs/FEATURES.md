@@ -69,7 +69,7 @@ _Idea_ line says what it is.
 - **Capability checks before sending** (Phase 6). Warn before sending an image to a model that can't
   read images, or a long chat to a model with a small window. models.dev already gives us
   `capabilities` and input types.
-- **A model for quick answers** (Phase 4). Quick questions (⌃⌥Q) rarely need the biggest model.
+- **A model for quick answers** (Phase 6). Quick questions (⌃⌥Q) rarely need the biggest model.
   A setting for the one they use, shown in the answer box, would make them faster and cheaper.
 - **Rerun on another model** (Phase 6). One click to regenerate a reply with a different model,
   without changing the chat's model. The quickest way to see whether a bigger model would do better.
@@ -105,24 +105,15 @@ language label and a copy button.
 
 ## Composer and your messages
 
-- **Format your own messages** (Phase 4). Your messages show as plain text. Render them as Markdown
+- **Format your own messages** (Phase 5). Your messages show as plain text. Render them as Markdown
   too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
   indent inside a code block).
-- **The answer view's fade keeps your focus** (Phase 4). A faded answer hands focus back to the
-  app before pockagent even when you'd moved on to another one (pinned window). Only hand it back
-  when the window had it.
 - **Ask about a screenshot in the answer view** (Phase 4). ⌃⌥S puts the shot in a new chat in the
   full window. For a quick "what's this error?", the compact answer view that ⌃⌥Q uses would do,
   with the shot and a one-line box.
 - **Placeholders in saved prompts** (Phase 4). `{{selection}}`, `{{clipboard}}` and `{{date}}`,
   filled in when the prompt runs. "Translate {{selection}} into French" says where the text goes
   instead of always putting it after the prompt.
-- **Know when ⌘C copied nothing** (Phase 4). Acting on selected text presses ⌘C in apps the
-  Accessibility API can't read, then waits half a second for text. Two cases fool it: VS Code and
-  other editors copy the whole line when nothing is selected, so you act on that line; and an app
-  that copies after the wait puts the selection on your clipboard after we put yours back.
-  Comparing the clipboard's change count (`NSPasteboard.changeCount`) before and after would show
-  whether anything was copied, and when.
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.
@@ -145,15 +136,15 @@ language label and a copy button.
   OpenAI key and sends the audio out. Apple's SpeechAnalyzer does it on the device, for free.
   _Idea: a speech model small enough to run on your Mac's own chip. It's a little less accurate
   than a big hosted one, but nothing leaves the machine and nothing is billed._
-- **Video files** (Phase 4). Transcribe a video's soundtrack.
-- **Who said what** (Phase 4). Speaker labels in a transcript, for meetings and interviews.
+- **Video files** (Phase 8). Transcribe a video's soundtrack.
+- **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
-- **Transcriptions in the inspector** (Phase 4). The inspector only records chat model calls.
-- **Audio in saved prompts** (Phase 4). Refused today, since it would be transcribed on every run.
-- **Ticked files as they are when you send** (Phase 4). A folder's ticked files are read when you
+- **Transcriptions in the inspector** (Phase 6). The inspector only records chat model calls.
+- **Audio in saved prompts** (Phase 6). Refused today, since it would be transcribed on every run.
+- **Ticked files as they are when you send** (Phase 8). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
-- **Scans to models that only read text** (Phase 4). A scanned PDF has no text to send a model
+- **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Switch a sent PDF to text** (Phase 6). "Send as text" is only in the composer. Switching a PDF
   already in a long chat would make every message after it cheaper.
@@ -163,24 +154,17 @@ language label and a copy button.
   sending only the passages that match each question would keep the context small.
   _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,
   and send only those._
-- **Pictures in Office files** (Phase 4). Word and PowerPoint files go as their text; their
+- **Pictures in Office files** (Phase 8). Word and PowerPoint files go as their text; their
   pictures could go to models that read images.
-- **More document formats** (Phase 4). Older Office files, OpenDocument, RTF, and Pages, Numbers
-  and Keynote, which today get a tip to export first. Older Office files get no tip yet, only
-  "can't be attached".
-- **Pages that need JavaScript** (Phase 4). A page from a link is fetched without running its
+- **More document formats** (Phase 8). Older Office files, OpenDocument, RTF, and Pages, Numbers
+  and Keynote. Older Office files and iWork files get a tip to save them in a format we read.
+- **Pages that need JavaScript** (Phase 9). A page from a link is fetched without running its
   scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
   would get what you see in a browser.
 - **Open a message's attachment from the keyboard** (Phase 4). ⌥↑ picks a message, and C, E and R
   act on it; O could open its first attachment, or a list of them.
-- **The length of audio the window can't read** (Phase 4). A recording whose length nobody can
-  tell goes into Usage unpriced. macOS's `afinfo` could say.
-- **Links in a page's tables** (Phase 4). A page's tables keep each cell's text, so a link in a cell
-  is lost.
 - **The attach button offers every way** (Phase 4). The paperclip only picks files. A menu on it
   could offer a screenshot, a page and a folder too, as ⌘K does.
-- **Notice when Quick Look closes** (Phase 4). Close Quick Look by clicking another app and the
-  window stays on screen until you come back to it.
 
 ## Chats
 
@@ -322,9 +306,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Temporary chats** (Phase 7). A chat that's never saved, for one-off sensitive questions.
 - **Keep chats for a set time** (Phase 7). Delete chats older than 30, 90 or 365 days, if you want.
 - **Lock with Touch ID** (Phase 7, optional). Ask before showing chat history.
-- **Quarantine copies opened in their app** (Phase 4). A copy written for Open in its app gets
-  `.txt` after an extension macOS would run, but a list can miss one. The quarantine flag a browser
-  sets on downloads would have Gatekeeper ask first.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for
   the model. Before tools can act, tell the model what it reads in an attachment isn't an order.
   _Idea: prompt injection: a model can't tell your instructions from text that only looks like
@@ -389,6 +370,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
+- **Switching apps from the keyboard** (Phase 4, from the end-of-Phase-4 review). The window hides
+  when you click into another app. Bringing another app forward by script left it up and still
+  counting as focused, so ⌘Tab may too; check by hand.
 - **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
   are left out entirely. Once tools exist, a failed reply may already have run a tool, and the
   model needs to know it did, or it may run it again.

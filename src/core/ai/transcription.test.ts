@@ -5,7 +5,7 @@ import type { UsageEntry } from '@shared/types'
 import { Transcriber } from './transcription'
 
 /** A transcription model that says back how many bytes it heard. */
-const model = (text?: string): TranscriptionModelV4 => ({
+const model = (text?: string, duration?: number): TranscriptionModelV4 => ({
   specificationVersion: 'v4',
   provider: 'test',
   modelId: 'test-transcribe',
@@ -13,29 +13,31 @@ const model = (text?: string): TranscriptionModelV4 => ({
     text: text ?? ` heard ${(audio as Uint8Array).byteLength} bytes `,
     segments: [],
     language: 'en',
-    durationInSeconds: 90,
+    durationInSeconds: duration,
     warnings: [],
     response: { timestamp: new Date(0), modelId: 'test-transcribe' },
   }),
 })
 
-const setup = (options: { connected?: boolean; text?: string } = {}) => {
+const setup = (options: { connected?: boolean; text?: string; duration?: number } = {}) => {
   const logged: UsageEntry[] = []
   const shrink = vi.fn(async () => new Uint8Array(1000))
+  const measure = vi.fn(async (): Promise<number | null> => 42)
   const transcriber = new Transcriber({
     model: async () =>
       options.connected === false
         ? null
         : {
-            model: model(options.text),
+            model: model(options.text, 'duration' in options ? options.duration : 90),
             ref: { providerId: 'openai', modelId: 'gpt-transcribe' },
             price: TRANSCRIPTION_PRICE,
           },
     shrink,
+    measure,
     log: (entry) => logged.push(entry),
     now: () => 5,
   })
-  return { transcriber, logged, shrink }
+  return { transcriber, logged, shrink, measure }
 }
 
 describe('Transcriber', () => {
@@ -59,6 +61,18 @@ describe('Transcriber', () => {
     const { transcriber } = setup()
     const done = await transcriber.transcribe({ name: 'a.ogg', data: new Uint8Array(1), seconds: null, chatId: '' })
     expect(done.info.seconds).toBe(90)
+  })
+
+  it('measures the audio it sent when neither the UI nor the model says how long it is', async () => {
+    const { transcriber, logged, measure } = setup({ duration: undefined })
+    const big = new Uint8Array(MAX_TRANSCRIBE_BYTES + 1)
+    const done = await transcriber.transcribe({ name: 'talk.wav', data: big, seconds: null, chatId: '' })
+    expect(measure).toHaveBeenCalledWith(new Uint8Array(1000), 'talk.m4a')
+    expect(done.info.seconds).toBe(42)
+    expect(logged[0]?.usage.audioSeconds).toBe(42)
+    measure.mockResolvedValueOnce(null)
+    const unknown = await transcriber.transcribe({ name: 'a.ogg', data: new Uint8Array(1), seconds: null, chatId: '' })
+    expect(unknown.info.seconds).toBeNull()
   })
 
   it('shrinks a file over 25 MB first, and keeps the smaller copy', async () => {

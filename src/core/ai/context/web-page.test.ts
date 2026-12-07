@@ -43,6 +43,17 @@ describe('readPage', () => {
     expect(readPage(html, 'https://example.com/').text).toContain('| Plan | Price |\n| --- | --- |\n| Pro | $20 |')
   })
 
+  it('keeps the links in a table’s cells', () => {
+    const html = article(
+      `<p>${words(80)}</p><table><tr><th>Story</th><th>Points</th></tr>` +
+        `<tr><td><a href="https://news.example/item?id=1">First | story</a> (example.org)</td><td>40</td></tr>` +
+        `<tr><td><a href="/item?id=2">Second</a> <a href="javascript:vote()">vote</a> <a href="/x"></a></td><td>12</td></tr></table>`,
+    )
+    const { text } = readPage(html, 'https://news.example/')
+    expect(text).toContain('| [First \\| story](https://news.example/item?id=1) (example.org) | 40 |')
+    expect(text).toContain('| [Second](https://news.example/item?id=2) vote | 12 |')
+  })
+
   it('leaves out what costs tokens and tells the model nothing', () => {
     const html = article(
       `<p>${words(80)}</p>` +

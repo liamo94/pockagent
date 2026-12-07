@@ -31,6 +31,13 @@ export interface Platform {
    * `name` says its format. Throws when it can't read it.
    */
   shrinkAudio(data: Uint8Array, name: string): Promise<Uint8Array>
+  /** How long a recording is, in seconds, or null when it can't tell. `name` says its format. */
+  audioSeconds(data: Uint8Array, name: string): Promise<number | null>
+  /**
+   * Marks a file we wrote for another app as from outside, as a browser marks a download (macOS:
+   * the quarantine flag), so the OS asks before anything in it runs. Never throws.
+   */
+  quarantine(path: string): Promise<void>
 
   // Not built yet: placeholders for roadmap features, so callers can be written against them.
   /** The app you came from, and its page if it's a browser (Phase 10: context from your Mac). */
@@ -60,6 +67,8 @@ const fallback: Platform = {
   shrinkAudio: async () => {
     throw new Error('Shrinking audio only works on macOS so far. Attach a file under 25 MB.')
   },
+  audioSeconds: async () => null,
+  quarantine: async () => {},
   frontmostApp: notYet,
 }
 

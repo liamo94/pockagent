@@ -102,9 +102,13 @@ turndown.addRule('link', {
     const href = (node as unknown as DomNode).getAttribute('href') ?? ''
     if (!content.trim()) return ''
     if (/^(javascript:|#)/i.test(href)) return content
-    return `[${content}](${href.replace(/([<>()])/g, '\\$1').replace(/\s/g, encodeURIComponent)})`
+    return `[${content}](${linkTarget(href)})`
   },
 })
+
+/** A link's address as Markdown can hold it, in a table too. */
+const linkTarget = (href: string): string =>
+  href.replace(/([<>()])/g, '\\$1').replace(/[\s|]/g, encodeURIComponent)
 
 // Images: the model gets no picture from a link to one, so only its description goes, and an
 // image without one goes altogether. An image URL can be a hundred tokens.
@@ -151,7 +155,7 @@ turndown.addRule('table', {
         Array.from(row.childNodes)
           .filter((cell) => cell.nodeName === 'TH' || cell.nodeName === 'TD')
           .flatMap((cell) => {
-            const text = (cell.textContent ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim()
+            const text = cellText(cell).replace(/\s+/g, ' ').trim()
             // A cell across several columns keeps the ones after it under their headings.
             const span = Math.min(Math.max(Number(cell.getAttribute('colspan')) || 1, 1), 20)
             return [text, ...Array<string>(span - 1).fill('')]
@@ -180,6 +184,23 @@ interface DomNode {
   parentNode: DomNode | null
   nextSibling: DomNode | null
   getAttribute(name: string): string | null
+}
+
+/**
+ * A table cell's text, with its links kept as Markdown links, as the link rule writes them: a
+ * story's link on Hacker News is in a cell.
+ */
+function cellText(node: DomNode): string {
+  return Array.from(node.childNodes)
+    .map((child) => {
+      if (child.nodeType === 3) return (child.textContent ?? '').replace(/\|/g, '\\|')
+      if (child.nodeType !== 1) return ''
+      const text = cellText(child)
+      const href = child.nodeName === 'A' ? child.getAttribute('href') : null
+      if (!href || !text.trim() || /^(javascript:|#)/i.test(href)) return text
+      return `[${text.trim()}](${linkTarget(href)})`
+    })
+    .join('')
 }
 
 /** Elements named `tag` inside `node`. Turndown's DOM in Node has no querySelectorAll, and its lists can't be spread. */

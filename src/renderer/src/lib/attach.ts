@@ -4,7 +4,7 @@ import { siteOf } from '@shared/pages'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage } from './attachments'
-import { attachPath } from './folders'
+import { toFile } from './folders'
 import { addToDraft, draftAttachment, useStore, type DraftAttachment } from './store'
 
 /**
@@ -97,9 +97,9 @@ export async function chooseFiles(): Promise<void> {
   const to = useStore.getState().currentChatId
   for (const path of await api.attachments.choose()) {
     try {
-      const found = await attachPath(path, to)
+      const found = await api.folders.open(path)
       if (!found) toast.error(`${path.slice(path.lastIndexOf('/') + 1)} isn’t there any more.`)
-      else if ('audio' in found) void addAudio(found.audio, to)
+      else if ('file' in found) await addFiles([toFile(found.file.name, found.file.data)], to)
     } catch (error) {
       toast.error((error as Error).message)
     }

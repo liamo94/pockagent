@@ -32,69 +32,26 @@ in Phase 4 turns out to be cheap, pull it forward.
 
 ## Phase 4: Faster quick loop
 
-9. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
-   code.
 17. **Placeholders in saved prompts.** `{{selection}}`, `{{clipboard}}` and `{{date}}` in a
     prompt's text, filled in when it runs, so a prompt can say where the text it works on goes.
     Without one, acting on selected text puts the selection after the prompt's text, in `<text>`
     tags. `translate.md` already fills in `{{language}}` this way (`core/ai/prompts/selection.ts`).
-18. **Know when ⌘C copied nothing.** Compare `NSPasteboard.changeCount` before and after acting on
-    selected text presses ⌘C, so an editor that copies the whole line with nothing selected, or
-    an app that copies late, can't act on the wrong text or leave it on your clipboard.
-19. **A model for quick answers.** A setting for the model ⌃⌥Q asks, so quick questions can go to a
-    fast, cheap model while new chats keep the default. Today it's the new chat's model. Show it in
-    the answer box, with a way to switch for one question.
 20. **Ask about a screenshot in the answer view.** ⌃⌥S could open the compact answer view with the
     shot and a one-line box, like ⌃⌥Q, rather than the full window with the shot in a new chat's
     composer. Keep the full window for a shot you want to write more about.
-21. **Scans to models that only read text.** A scanned PDF has no text, so a model that can't
-    read PDFs is only told so (4.10). Turn its pages into images for models that read images, or
-    run macOS's text recognition (Vision) on them. Concept page: context.
-22. **Pictures in Office files.** Word and PowerPoint files are sent as their text, without the
-    pictures in them. Send those to models that read images, after the text where they sat, the
-    way a slide's chart matters as much as its title.
-23. **More document formats.** Older Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`),
-    OpenDocument (`.odt`, `.ods`, `.odp`) and RTF. macOS's `textutil` reads `.doc`, `.rtf` and
-    `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
-    export a copy), which needs the app and an Automation permission. Until then, give the old
-    Office formats a tip like iWork's (save as `.docx` and so on): today they get "only images,
-    PDFs, Office files, audio and text files can be attached", which reads wrong for a Word file.
-24. **The answer view's fade hands focus back only if it has it.** A finished answer fades and
-    hides with `returnFocus`, as Esc does. With the window pinned and you working in another app,
-    that brings forward whichever app came before pockagent instead. Hand focus back only when the
-    window had it (`ChatWindow.hide`), for every way it hides.
-25. **Ticked files as they are when you send.** A folder's ticked files are read when you tick
-    them (`lib/folders.ts`). Read them again when you send, or say which changed since.
-26. **Video files.** Transcribe a video's soundtrack (`.mp4`, `.mov`): OpenAI takes `.mp4`, and
-    `afconvert` can pull the audio out of a bigger one first.
-27. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
-    February 2027; check what replaces it. A meeting recording reads far better with names.
-28. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
-    isn't recorded. Showing its request and reply would make it as visible as a chat call.
-29. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and
-    transcribing again each time costs money. Saving the transcript with the prompt would fix it.
-30. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
-    scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
-    a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
 31. **Open a message's attachment from the keyboard.** With a message picked (⌥↑), O opens its
     attachment in Quick Look, or a list when it has several (`lib/attachment-actions.ts`).
-32. **Quarantine copies opened in their app.** A copy we write gets `.txt` after an extension macOS
-    would run (`core/lib/file-name.ts`), but that's a list, and lists miss things. Setting
-    `com.apple.quarantine` on each copy (`main/attachment-copies.ts`), as a browser does on a
-    download, would have Gatekeeper ask before anything we missed runs.
-33. **The length of audio the window can't read.** When neither the window nor the model says how
-    long a recording is, its transcription goes into Usage unpriced. Main could ask `afinfo`, and
-    after shrinking, the M4A's length is always known (`core/ai/transcription.ts`).
-34. **Notice when Quick Look closes.** The window stays while Quick Look shows, until it has focus
-    again (`ChatWindow.previewFile`). Close the panel by clicking another app and the window stays
-    on screen. Check whether the panel is still up when another app takes focus.
-35. **Links in a page's tables.** A table goes as Markdown with each cell's text
-    (`core/ai/context/web-page.ts`), so a link in a cell, like a story's on Hacker News, is lost.
-    Keep them as Markdown links in the cell.
 36. **The attach button offers every way.** The composer's paperclip only picks files; the
     clipboard, a screenshot, a page and a folder are in ⌘K (4.16) or need a paste, a drop or an
     `@`. A small menu on it (File…, Screenshot, Page…, Folder…) would show them where you look with
     the mouse, reusing `renderer/src/lib/attach.ts`.
+37. **Switching apps from the keyboard.** The window hides when it loses focus, and hiding hands
+    focus back only if it had it (`ChatWindow.focused`, from its focus and blur events). In a test,
+    another app coming forward by script (`tell application "Finder" to activate`) neither blurred
+    the panel nor made pockagent resign active, and `isFocused()` stayed true. If ⌘Tab does the
+    same, the window stays up behind the app you switched to and ⌃⌥Space hides it instead of
+    bringing it forward. Try ⌘Tab by hand; if it does, watch for another app activating
+    (`NSWorkspace` notifications through a small helper) rather than for a blur.
 
 ## Phase 5: Better replies
 
@@ -117,6 +74,8 @@ in Phase 4 turns out to be cheap, pull it forward.
     main, which waits while it reads: about half a second for 200 pages of text. `office.ts` unzips
     and parses there too. Time a big, image-heavy PDF and a big spreadsheet, and move the reading
     to a worker if it holds the window up.
+12. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
+    code.
 
 ## Phase 6: Model and context controls
 
@@ -201,6 +160,13 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
     its PDFs gets the whole page limit, and an older PDF that actually goes as text (`pdfsAsFiles`,
     newest first) is counted as the file. Work out which PDFs go as files across the chat once,
     then size each message from that.
+24. **A model for quick answers.** A setting for the model ⌃⌥Q asks, so quick questions can go to a
+    fast, cheap model while new chats keep the default. Today it's the new chat's model. Show it in
+    the answer box, with a way to switch for one question.
+25. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
+    isn't recorded. Showing its request and reply would make it as visible as a chat call.
+26. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and
+    transcribing again each time costs money. Saving the transcript with the prompt would fix it.
 
 ## Phase 7: Privacy
 
@@ -244,6 +210,23 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
    and `codex` take a first prompt), open its URL scheme where it has one, or copy the handoff and
    open the app. Check what each app accepts before writing its adapter. Open chat in an editor
    already writes the chat to a file, so start from that.
+9. **Scans to models that only read text.** A scanned PDF has no text, so a model that can't
+   read PDFs is only told so (4.10). Turn its pages into images for models that read images, or
+   run macOS's text recognition (Vision) on them. Concept page: context.
+10. **Pictures in Office files.** Word and PowerPoint files are sent as their text, without the
+    pictures in them. Send those to models that read images, after the text where they sat, the
+    way a slide's chart matters as much as its title.
+11. **More document formats.** Older Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`),
+    OpenDocument (`.odt`, `.ods`, `.odp`) and RTF. macOS's `textutil` reads `.doc`, `.rtf` and
+    `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
+    export a copy), which needs the app and an Automation permission. Until then, old Office and
+    iWork files get a tip to save them in a format we read (`exportTip` in `shared/documents.ts`).
+12. **Ticked files as they are when you send.** A folder's ticked files are read when you tick
+    them (`lib/folders.ts`). Read them again when you send, or say which changed since.
+13. **Video files.** Transcribe a video's soundtrack (`.mp4`, `.mov`): OpenAI takes `.mp4`, and
+    `afconvert` can pull the audio out of a bigger one first.
+14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
+    February 2027; check what replaces it. A meeting recording reads far better with names.
 
 ## Phase 9: Tools, MCP and agents
 
@@ -297,6 +280,9 @@ and recovery better than we would.
     could act. Before the first tool that changes something or sends data out, tell the model in
     the system prompt that `<page>` and `<file>` blocks are material to read, not orders, and keep
     approvals (9.1) on for anything a page could trigger. Concept page: tools.
+20. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
+    scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
+    a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
 
 ## Phase 10: Context from your Mac
 

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { app, clipboard, ClipboardItem, desktopCapturer, systemPreferences } from 'electron'
-import { copySelection, type SelectionClipboard } from '@core/selection/copy-selection'
+import { copySelection, type Copied, type SelectionClipboard } from '@core/selection/copy-selection'
+import { afinfoSeconds } from '@shared/audio'
 import { isPrivateClipboard } from '../clipboard'
 import type { Platform } from './index'
 import { notYet } from './not-yet'
@@ -23,18 +24,55 @@ const AX_SELECTION = `function run() {
 }`
 
 /**
- * Presses ⌘C in the frontmost app. The shortcut that got us here may still be held, and its keys
- * would turn this into ⌃⌥⌘C, so wait (up to a second) for them to come up first.
+ * Presses ⌘C in the frontmost app, then waits up to half a second for the clipboard's change count
+ * to go up, and says what happened as copySelection's `Copied`, with Chromium's custom data in
+ * base64. The shortcut that got us here may still be held, and its keys would turn this into
+ * ⌃⌥⌘C, so it waits (up to a second) for them to come up first.
  */
 const PRESS_COPY = `ObjC.import('AppKit')
 function run() {
   const held = (1 << 17) | (1 << 18) | (1 << 19) | (1 << 20)
   for (let i = 0; i < 50 && ($.NSEvent.modifierFlags & held); i++) delay(0.02)
+  const board = $.NSPasteboard.generalPasteboard
+  // The count comes through the bridge as a string.
+  const count = () => Number(board.changeCount)
+  const before = count()
   Application('System Events').keystroke('c', { using: 'command down' })
+  for (let i = 0; i < 25 && count() === before; i++) delay(0.02)
+  const changed = count() !== before
+  let custom = ''
+  if (changed) {
+    // The count goes up as the app clears the clipboard, a moment before it writes.
+    delay(0.05)
+    const data = board.dataForType('org.chromium.web-custom-data')
+    if (!data.isNil()) custom = data.base64EncodedStringWithOptions(0).js
+  }
+  return JSON.stringify({ changed, count: count(), custom })
 }`
 
-const jxa = async (script: string): Promise<string> =>
-  (await run('osascript', ['-l', 'JavaScript', '-e', script])).stdout.replace(/\n$/, '')
+/** Waits up to a second for the clipboard's change count to move from the one given: "changed" if it does. */
+const CHANGES_AFTER = `ObjC.import('AppKit')
+function run(argv) {
+  const board = $.NSPasteboard.generalPasteboard
+  for (let i = 0; i < 50; i++) {
+    if (Number(board.changeCount) !== Number(argv[0])) return 'changed'
+    delay(0.02)
+  }
+  return ''
+}`
+
+const jxa = async (script: string, ...args: string[]): Promise<string> =>
+  (await run('osascript', ['-l', 'JavaScript', '-e', script, ...args])).stdout.replace(/\n$/, '')
+
+/** Presses ⌘C for copySelection (PRESS_COPY). */
+async function pressCopy(): Promise<Copied> {
+  const { changed, count, custom } = JSON.parse(await jxa(PRESS_COPY)) as {
+    changed: boolean
+    count: number
+    custom: string
+  }
+  return { changed, count, webCustomData: new Uint8Array(Buffer.from(custom, 'base64')) }
+}
 
 /** The real clipboard for copySelection. Every type is read out on save, since a read item's data can't be fetched once it changes. */
 const selectionClipboard: SelectionClipboard<ClipboardItem[]> = {
@@ -53,7 +91,6 @@ const selectionClipboard: SelectionClipboard<ClipboardItem[]> = {
     if (saved.length > 0) await clipboard.write(saved).catch(() => {})
     else clipboard.clear()
   },
-  clear: () => clipboard.clear(),
   readText: () => clipboard.readText(),
   isPrivate: isPrivateClipboard,
 }
@@ -76,7 +113,12 @@ export const mac: Platform = {
   selectedText: async () => {
     const text = await jxa(AX_SELECTION).catch(() => '')
     if (text.trim()) return text
-    return copySelection({ clipboard: selectionClipboard, pressCopy: () => jxa(PRESS_COPY).then(() => {}), sleep })
+    return copySelection({
+      clipboard: selectionClipboard,
+      pressCopy,
+      changesAfter: async (count) => (await jxa(CHANGES_AFTER, String(count))) === 'changed',
+      sleep,
+    })
   },
   canCaptureScreen: () => systemPreferences.getMediaAccessStatus('screen') === 'granted',
   requestScreenPermission: () => {
@@ -111,6 +153,24 @@ export const mac: Platform = {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  },
+  audioSeconds: async (data, name) => {
+    const dir = await mkdtemp(join(app.getPath('temp'), 'pockagent-audio-'))
+    try {
+      const file = join(dir, `in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`)
+      await writeFile(file, data)
+      return afinfoSeconds((await run('afinfo', [file])).stdout)
+    } catch {
+      return null // a format it doesn't read, like Ogg
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+  quarantine: async (path) => {
+    // Flags, then when (seconds since 1970, in hex), then who. Gatekeeper checks it the first time
+    // the file, or an app or script in it, is opened.
+    const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};pockagent;`
+    await run('xattr', ['-w', 'com.apple.quarantine', value, path]).catch(() => {})
   },
   frontmostApp: notYet,
 }
