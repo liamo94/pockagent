@@ -4,6 +4,22 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: group E experiments (Claude Code)
+
+Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan.
+
+- **Claude Code can say the effort it will use** (6.27). Nothing in its messages does: the init
+  message has no `effort` on our host, and neither has the result. But the Agent SDK's
+  `getSettings()` (on `Query`, missing from its types) returns `applied.effort` before the
+  message goes, and the run matches it. Opus 4.6 asked for `xhigh` applies `high`, Haiku 4.5
+  applies none (`null`), and with no level the 5.5 models apply `medium`. The harness now asks as
+  each run starts and reports that level as sent (core/ai/harness/claude-code/cli.ts). See
+  concepts/reasoning.md.
+- **Claude Code refuses a chat too long for its model before sending it** (6.14). Haiku 4.5 (200K)
+  sent one message of about 250K tokens fails in about a second with "Prompt is too long · the
+  request is ~389271 tokens (limit 200000) … A single-exchange conversation cannot be compacted".
+  `classifyError` reads it as too long, so the error box and compaction work as for an API key.
+
 ## 2026-12-08: group D (PDF text, transcription records, spending, image descriptions)
 
 - **The AI SDK has no middleware for transcription models**, only for language models

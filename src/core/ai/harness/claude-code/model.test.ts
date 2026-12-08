@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateText, streamText } from 'ai'
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { EffortLevel, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { classifyError } from '../../errors'
 import { ClaudeCodeModel, effortFor, toClaudeInput, type RunClaude } from './model'
 
@@ -29,11 +29,17 @@ function reply(chunks: string[]): SDKMessage[] {
   ] as unknown as SDKMessage[]
 }
 
-function fakeClaude(messages: SDKMessage[]) {
+/** `applied`: the effort Claude Code says it will use. Left out, it couldn't say. */
+function fakeClaude(messages: SDKMessage[], applied?: EffortLevel | null) {
   const calls: Parameters<RunClaude>[0][] = []
-  const run: RunClaude = async function* (input) {
+  const run: RunClaude = (input) => {
     calls.push(input)
-    yield* messages
+    return {
+      messages: (async function* () {
+        yield* messages
+      })(),
+      effort: Promise.resolve(applied),
+    }
   }
   return { model: new ClaudeCodeModel('sonnet', run), calls }
 }
@@ -114,6 +120,19 @@ describe('ClaudeCodeModel', () => {
     await result.consumeStream()
     expect(calls[0]!.effort).toBe('high')
     expect((await result.request).body).toMatchObject({ effort: 'high' })
+  })
+
+  it('says the effort Claude Code applied, when it lowered it or picked its own', async () => {
+    const send = async (applied: EffortLevel | null, reasoning?: 'xhigh') => {
+      const { model } = fakeClaude(reply(['Hi']), applied)
+      const result = streamText({ model, prompt: 'hello', reasoning, include: { requestBody: true } })
+      await result.consumeStream()
+      return (await result.request).body as { effort?: string }
+    }
+    expect((await send('high', 'xhigh')).effort).toBe('high')
+    expect((await send('medium')).effort).toBe('medium')
+    // A model without effort, like Haiku 4.5, is sent none.
+    expect((await send(null, 'xhigh')).effort).toBeUndefined()
   })
 
   it('has no Off or Minimal: Minimal becomes Low, and Off leaves its own setting', () => {

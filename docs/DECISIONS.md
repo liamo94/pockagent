@@ -115,7 +115,8 @@ something, and paste the answer back where you were.
   - Claude Code takes the level as `effort`. Its model list says which levels each model takes,
     so the picker offers only those, and a model without effort counts as not thinking: the CLI
     has no Off, and nothing else to set. A level it lacks goes to the nearest one below before
-    it's sent.
+    it's sent. The level saved as sent is the one Claude Code says it applied (`getSettings`), so
+    a reply shows "Thinking: Low" when the CLI lowered High for a limit (6.27).
   - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
     it. Quick answers start there too. Picking a level in a new chat before its first message
     keeps it for that chat, as the model does.
@@ -993,7 +994,9 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   status, but it names some problems (signed out, overloaded, server error, model not available),
   and the harness passes on that kind with Claude's own wording. Anything it doesn't name is sorted
   by its text, so a chat too long for the model still compacts and retries. Reaching your plan's
-  usage limit isn't retried, since it lasts hours.
+  usage limit isn't retried, since it lasts hours. Checked against the real CLI (6.14): it refuses
+  a chat too long for its model before sending anything, in about a second ("Prompt is too long ·
+  the request is ~389271 tokens (limit 200000) …"), and that reads as too long.
 - **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **↑ recalls what you've sent,** like a shell. ↑ in an empty composer brings back your last

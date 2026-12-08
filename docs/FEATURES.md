@@ -59,11 +59,6 @@ _Idea_ line says what it is.
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step
   between chatting and an agent doing things._
-- **The effort Claude Code really used** (Phase 6). A reply's notes say what pockagent passed
-  Claude Code, but the CLI can lower it again: for the model, or for an organisation's limit.
-  Claude Code can say the level it applied, so the note could say that instead.
-  _Idea: a harness sits between you and the model and makes its own choices, so what you ask the
-  harness for isn't always what the model gets._
 
 ## Rendering replies
 

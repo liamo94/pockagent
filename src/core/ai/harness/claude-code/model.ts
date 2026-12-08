@@ -22,7 +22,17 @@ export type RunClaude = (input: {
   /** How hard to think (`--effort`). Left out, Claude Code uses its own setting. */
   effort?: EffortLevel
   abortSignal?: AbortSignal
-}) => AsyncIterable<SDKMessage>
+}) => ClaudeRun
+
+export interface ClaudeRun {
+  messages: AsyncIterable<SDKMessage>
+  /**
+   * The effort Claude Code will really use, which can be lower than asked (an organisation's
+   * limit, say), or its own default when none was asked. Null when it sends none: a model without
+   * effort. Undefined when it couldn't say.
+   */
+  effort: Promise<EffortLevel | null | undefined>
+}
 
 /**
  * The AI SDK's reasoning level as Claude Code's effort. It has no Off or Minimal: Minimal becomes
@@ -209,8 +219,12 @@ export class ClaudeCodeModel implements LanguageModelV4 {
 
   async doStream(options: LanguageModelV4CallOptions) {
     const { system, content } = toClaudeInput(options.prompt)
-    const effort = effortFor(options.reasoning)
-    const parts = toStreamParts(this.runClaude({ system, content, effort, abortSignal: options.abortSignal }))
+    const asked = effortFor(options.reasoning)
+    const run = this.runClaude({ system, content, effort: asked, abortSignal: options.abortSignal })
+    // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
+    const applied = await run.effort
+    const effort = applied === undefined ? asked : (applied ?? undefined)
+    const parts = toStreamParts(run.messages)
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {
         try {
@@ -227,7 +241,7 @@ export class ClaudeCodeModel implements LanguageModelV4 {
       },
     })
     // What Claude Code is handed, for the inspector's Wire tab: the system prompt and one message,
-    // with the earlier turns wrapped inside it, and the effort when there is one.
+    // with the earlier turns wrapped inside it, and the effort it applied when there is one.
     return { stream, request: { body: { system, content, ...(effort ? { effort } : {}) } } }
   }
 

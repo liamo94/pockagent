@@ -3,7 +3,7 @@ import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type EffortLevel, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { ClaudeCodeModel, type RunClaude } from './model'
@@ -163,8 +163,29 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
   }
 }
 
+/**
+ * The effort Claude Code will send with the next message, after its model's levels and any limit
+ * on it: the `get_settings` control request's `applied.effort`. The Agent SDK has the method but
+ * not its type yet. Undefined if this CLI can't say within a few seconds.
+ */
+async function appliedEffort(session: Query): Promise<EffortLevel | null | undefined> {
+  const settings = session as Query & { getSettings?(): Promise<{ applied?: { effort?: EffortLevel | null } }> }
+  if (!settings.getSettings) return undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), 5000)))
+  const applied = settings.getSettings().then(
+    (s) => s.applied?.effort,
+    () => undefined,
+  )
+  try {
+    return await Promise.race([applied, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
-  const runClaude: RunClaude = async function* ({ system, content, effort, abortSignal }) {
+  const runClaude: RunClaude = ({ system, content, effort, abortSignal }) => {
     const abortController = new AbortController()
     abortSignal?.addEventListener('abort', () => abortController.abort(), { once: true })
     const prompt = (async function* () {
@@ -181,11 +202,14 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         abortController,
       },
     })
-    try {
-      yield* session
-    } finally {
-      session.close()
-    }
+    const messages = (async function* () {
+      try {
+        yield* session
+      } finally {
+        session.close()
+      }
+    })()
+    return { messages, effort: appliedEffort(session) }
   }
   return new ClaudeCodeModel(modelId, runClaude)
 }

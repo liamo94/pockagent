@@ -43,9 +43,7 @@ second review (done); then the experiments together (14, 15, 16, 17, 19, 27), 20
 the second review), and a review at the end. Trying group C's providers for real moved to Phase 7
 (7.8 to 7.13).
 
-14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
-    work before a refusal. The refusal itself, our backstop, is still untested against the real
-    CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
+
 15. **Why a request missed the cache.** Anthropic's cache diagnostics (beta
     `cache-diagnosis-2026-04-07`): send the previous reply's message id, and the response says
     where this request stopped matching it. Show that in the inspector next to Prompt cache, so
@@ -77,12 +75,6 @@ the second review), and a review at the end. Trying group C's providers for real
     when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
     Chat info says whether the cache is warm. Comes after 16, which decides how long the cache
     lasts. Concept page: prompt caching.
-27. **The effort Claude Code really used.** 6.1 passes Claude Code the chat's thinking level as
-    `effort`, stepped down to the levels its model list says the model takes, and the reply saves
-    that. The CLI can lower it again (an organisation's limit, say) without saying so in the
-    reply. The Agent SDK reports the level it applied (`get_settings`'s `applied.effort`, or the
-    init message's `effort` on some hosts): check what a real run reports, and save that as the
-    level sent. Concept page: reasoning.
 
 37. **Describe a saved prompt's images.** 6.29 describes an image in a chat when you ask; a saved
     prompt's images still reach a model that can't see as a line naming them. Describe each once
