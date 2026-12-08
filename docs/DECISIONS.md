@@ -698,6 +698,11 @@ something, and paste the answer back where you were.
     one, or ⌘R for the last. The new reply goes beside it as another version, so the old one and
     anything after it stay a ‹ › away. Retry on a failed reply replaces it instead: an error has
     nothing to go back to. Removing a message deletes only what's below it; other branches stay.
+  - Rerun with model (6.8): Regenerate's ▾ lists every connected provider's models, and ⌘K's
+    "Rerun with model…" page does the same for the selected reply, else the last. The reply is
+    written again with that model, as another version, sized and sent for it (its context limit,
+    PDFs and thinking level). The chat keeps its own model, so your next message goes there, and
+    the reply notes the model that wrote it.
   - ⌘K search finds text on every branch. Opening a hit shows its branch, then selects the message.
     Export, Copy chat, Chat info and ⌘F use the branch on screen.
   - E on a selected message edits it; ⌘K's Edit last message edits your last one.

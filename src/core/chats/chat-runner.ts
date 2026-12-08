@@ -52,6 +52,8 @@ interface Run {
   quick?: boolean
   /** The reply so far. Its parts are only saved when it finishes. */
   reply?: LiveReply
+  /** Rerun with model (6.8): this one reply is written by it. The chat keeps its own model. */
+  model?: ModelRef
 }
 
 interface LiveReply {
@@ -145,9 +147,13 @@ export class ChatRunner {
    * Starts a reply in the background. With `continuing`, a reply that was cut off, the new text
    * is added to that reply instead of a new one. With `quick`, it's a quick answer.
    */
-  start(chatId: string, { continuing, quick }: { continuing?: Message; quick?: boolean } = {}): void {
+  start(
+    chatId: string,
+    { continuing, quick, model }: { continuing?: Message; quick?: boolean; model?: ModelRef } = {},
+  ): void {
     const run = this.begin(chatId, { type: 'replying' })
     run.quick = quick
+    run.model = model
     void this.reply(chatId, run, continuing)
       .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
@@ -187,8 +193,10 @@ export class ChatRunner {
   private async reply(chatId: string, run: Run, continuing?: Message): Promise<Ended | null> {
     const { store, emit } = this.deps
     const { signal } = run.controller
-    const chat = await store.getChat(chatId)
-    if (!chat) return null
+    const saved = await store.getChat(chatId)
+    if (!saved) return null
+    // A rerun on another model is that model's reply, sized and sent for it.
+    const chat = run.model && !continuing ? { ...saved, model: run.model } : saved
     const question = (await store.listMessages(chatId)).find((m) => m.role === 'user')
     // The model that wrote the reply finishes it.
     const model = continuing?.model ?? chat.model

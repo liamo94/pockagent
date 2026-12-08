@@ -32,13 +32,14 @@ import { messageText } from '@shared/message-parts'
 import { pageSummary } from '@shared/pages'
 import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
-import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
+import type { AttachmentMeta, ErrorAction, FinishReason, Message, ModelRef, RetryNote } from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -54,6 +55,7 @@ import { cn } from '@/lib/utils'
 import { attachmentMenu } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
+import { ModelRow } from './ModelPicker'
 
 /**
  * A message's attachments as they show: a folder is one chip with the files ticked in it, which
@@ -394,9 +396,49 @@ function RememberButton({ text }: { text: string }) {
   )
 }
 
-/** Writes a reply again beside it (a failed one is replaced), then hands the keyboard back. */
-const regenerate = (message: Message): void =>
-  reportErrors(api.messages.regenerate(message.chatId, message.id).then(() => useStore.getState().focusComposer()))
+/**
+ * Writes a reply again beside it (a failed one is replaced), with `model` for Rerun with model,
+ * then hands the keyboard back.
+ */
+const regenerate = (message: Message, model?: ModelRef): void =>
+  reportErrors(
+    api.messages.regenerate(message.chatId, message.id, model).then(() => useStore.getState().focusComposer()),
+  )
+
+/** Regenerate's ▾: write the reply again with another model, as another version. The chat keeps its own. */
+function RerunMenu({ message }: { message: Message }) {
+  const providers = useStore((s) => s.providers).filter((p) => p.connected)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="quiet"
+          size="icon-action"
+          className="-ml-1 w-4"
+          aria-label="Rerun with model"
+          title="Rerun with model: write this reply again with another model, as another version"
+        >
+          <ChevronDownIcon className="size-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-[50vh] w-72 overflow-y-auto">
+        {providers.map((p) => (
+          <div key={p.id}>
+            <DropdownMenuLabel className="text-xs text-muted-foreground">Rerun with {p.name}</DropdownMenuLabel>
+            {p.models.map((m) => (
+              <DropdownMenuItem
+                key={m.modelId}
+                onSelect={() => regenerate(message, { providerId: m.providerId, modelId: m.modelId })}
+              >
+                <ModelRow model={m} selected={sameModel(m, message.model)} />
+              </DropdownMenuItem>
+            ))}
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
 /** A reply's less used actions, kept off its row of buttons: Pin to chat and Remember. */
 function MoreMenu({ message, text }: { message: Message; text: string }) {
@@ -608,6 +650,7 @@ function AssistantMessage({
               {isLast && 'Regenerate'}
             </Button>
           )}
+          {canRerun && message.status !== 'error' && <RerunMenu message={message} />}
           {canPaste && <PasteButton text={text} isLast={isLast} />}
           {text && !streaming && <MoreMenu message={message} text={text} />}
           {recording && (

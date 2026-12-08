@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { messageActions, stepSelection } from './message-actions'
+import { messageActions, rerunTarget, stepSelection } from './message-actions'
 import type { Message } from './types'
 
 const message = (role: Message['role'], extra: Partial<Message> = {}): Message =>
@@ -60,5 +60,26 @@ describe('stepSelection', () => {
 
   it('starts again from the end when the selected message is gone', () => {
     expect(stepSelection(list, 'regenerated', -1)).toBe('u2')
+  })
+})
+
+describe('rerunTarget', () => {
+  const chat = [
+    message('user', { id: 'q1' }),
+    message('assistant', { id: 'a1' }),
+    message('user', { id: 'q2' }),
+    message('assistant', { id: 'a2' }),
+  ]
+
+  it('is the selected reply, else the last', () => {
+    expect(rerunTarget(chat, 'a1')?.id).toBe('a1')
+    expect(rerunTarget(chat, 'q2')?.id).toBe('a2')
+    expect(rerunTarget(chat, null)?.id).toBe('a2')
+  })
+
+  it('isn’t a failed reply, which Retry replaces', () => {
+    const failed = [...chat.slice(0, 3), message('assistant', { id: 'a2', status: 'error' })]
+    expect(rerunTarget(failed, null)).toBeNull()
+    expect(rerunTarget(failed, 'a1')?.id).toBe('a1')
   })
 })

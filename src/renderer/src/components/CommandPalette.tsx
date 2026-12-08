@@ -65,12 +65,14 @@ import {
   Undo2Icon,
 } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
+import { currentMessages } from '@shared/command-context'
 import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCommandId } from '@shared/commands'
 import { oneLine } from '@shared/format'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
+import { rerunTarget } from '@shared/message-actions'
 import { siteOf, typedUrl } from '@shared/pages'
 import { thinkingLevels, thinkingName } from '@shared/reasoning'
-import type { Appearance } from '@shared/types'
+import type { Appearance, ModelRef } from '@shared/types'
 import {
   CommandDialog,
   CommandEmpty,
@@ -109,6 +111,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-persona': <DramaIcon />,
   remember: <BrainIcon />,
   'toggle-chat-memory': <BrainIcon />,
+  'rerun-with-model': <RotateCcwIcon />,
   'previous-branch': <ChevronLeftIcon />,
   'next-branch': <ChevronRightIcon />,
   'pin-note': <PinIcon />,
@@ -181,6 +184,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
   thinking: 'Choose how hard it thinks…',
+  rerun: 'Rerun the reply with…',
   persona: 'Choose a persona…',
   pins: 'Search what’s pinned…',
   chat: 'Search chats…',
@@ -204,6 +208,15 @@ interface ChatRow {
   /** The message a search hit is from, to show its branch and select it. */
   messageId?: string | null
   lastActiveAt: number
+}
+
+/** Writes the selected reply (else the last) again with `model`, as another version. */
+function rerunWith(model: ModelRef): void {
+  const state = useStore.getState()
+  const target = rerunTarget(currentMessages(state), state.selectedMessageId)
+  if (!target) return
+  const ref = { providerId: model.providerId, modelId: model.modelId }
+  reportErrors(api.messages.regenerate(target.chatId, target.id, ref).then(() => state.focusComposer()))
 }
 
 /** Opens a chat, or a search hit's message in it, on its own branch if that isn't the one on screen. */
@@ -392,6 +405,23 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             {pagePersonas.map((p) => (
               <CommandItem key={p.id} value={`persona:${p.id}`} onSelect={() => close(() => void setPersona(p.id))}>
                 <PersonaRow persona={p} selected={p.id === currentPersona?.id} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'rerun' && (
+          <CommandGroup heading="Rerun with model">
+            {fuzzySort(
+              connected.flatMap((p) => p.models),
+              query,
+              (m) => `${m.name} ${m.modelId}`,
+            ).map((m) => (
+              <CommandItem
+                key={`${m.providerId}/${m.modelId}`}
+                value={`rerun:${m.providerId}/${m.modelId}`}
+                onSelect={() => close(() => rerunWith(m))}
+              >
+                <ModelRow model={m} selected={false} />
               </CommandItem>
             ))}
           </CommandGroup>

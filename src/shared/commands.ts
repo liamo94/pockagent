@@ -377,6 +377,12 @@ export const COMMANDS = [
     when: (ctx) => !!rerunnableReply(ctx),
   },
   {
+    id: 'rerun-with-model',
+    title: 'Rerun with model…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && !ctx.busy && ctx.messages.some((m) => m.role === 'assistant' && m.status !== 'error'),
+  },
+  {
     id: 'continue-reply',
     title: 'Continue reply',
     runsIn: 'window',

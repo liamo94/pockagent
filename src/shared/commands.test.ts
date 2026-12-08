@@ -107,6 +107,7 @@ describe('COMMANDS', () => {
       'Export chat…',
       'Open chat in editor',
       'Regenerate reply',
+      'Rerun with model…',
       'Edit last message',
       'Find in chat…',
       'Chat info…',

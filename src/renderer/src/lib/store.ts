@@ -58,6 +58,7 @@ export type PalettePage =
   | 'provider'
   | 'model'
   | 'thinking'
+  | 'rerun'
   | 'persona'
   | 'pins'
   | 'chat'

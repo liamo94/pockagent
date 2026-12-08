@@ -841,6 +841,22 @@ describe('ChatService', () => {
     expect(await texts()).toEqual(['Q1', 'A1 1/3', 'Q2', 'A2'])
   })
 
+  it('reruns a reply on another model as a new version, leaving the chat’s model alone', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service, languageModel } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const other = { providerId: 'anthropic', modelId: 'claude-other' }
+
+    await service.regenerate(chat.id, undefined, other)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const rerun = await lastMessage(store, chat.id)
+    expect(rerun).toMatchObject({ model: other, branch: { at: 2, of: 2 } })
+    expect(languageModel).toHaveBeenLastCalledWith(other, expect.objectContaining({ kind: 'reply' }))
+    expect((await store.getChat(chat.id))!.model).toEqual(model)
+  })
+
   it('keeps a finished replay as another version of the reply it replayed', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
     const { store, service } = setup(chatModel)

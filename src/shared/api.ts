@@ -81,10 +81,10 @@ export interface PockagentApi {
     send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
     stop(chatId: string): Promise<void>
     /**
-     * Writes the last reply, or `messageId`, again as another version beside it. A failed reply is
-     * replaced instead (Retry).
+     * Writes the last reply, or `messageId`, again as another version beside it, with `model` if
+     * given (the chat keeps its own). A failed reply is replaced instead (Retry).
      */
-    regenerate(chatId: string, messageId?: string): Promise<void>
+    regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */

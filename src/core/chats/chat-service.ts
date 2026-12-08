@@ -17,6 +17,7 @@ import type {
   Message,
   MessagePart,
   ModelLimits,
+  ModelRef,
   RecordedRequest,
   ReplayOptions,
   RequestLabel,
@@ -163,12 +164,13 @@ export class ChatService {
   }
 
   /**
-   * Writes a reply again: the last one, or `messageId`. The new one goes beside it as another
+   * Writes a reply again: the last one, or `messageId`, with the chat's model or `model` (Rerun
+   * with model, which leaves the chat's own alone). The new one goes beside it as another
    * version, so the old one and anything after it stay a ‹ › away. A failed reply is replaced
    * instead (Retry), since there's nothing in it to go back to. With your message last, it's
    * answered.
    */
-  async regenerate(chatId: string, messageId?: string): Promise<void> {
+  async regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void> {
     if (this.runner.isRunning(chatId)) return
     const { store, emit } = this.deps
     const messages = await store.listMessages(chatId)
@@ -177,7 +179,7 @@ export class ChatService {
     if (reply.role === 'assistant' && reply.status === 'error') await store.deleteMessagesFrom(chatId, reply.id)
     else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
     emit({ type: 'messages-changed', chatId })
-    this.runner.start(chatId)
+    this.runner.start(chatId, { model })
   }
 
   /**
