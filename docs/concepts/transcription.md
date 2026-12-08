@@ -32,6 +32,15 @@ Clicking it plays the audio; its ⋯ menu shows the transcript, which is exactly
 gets. The transcript is saved with the message and goes to the model on every request after, like
 any text file, as `<file name="memo.m4a">…</file>`.
 
+Audio in a saved prompt works the same way. It's transcribed once, when you add it in Settings →
+Saved prompts, and its transcript is saved with the prompt. Each time the prompt runs, the message
+gets the audio and that transcript, so running a prompt never pays to transcribe it again. Usage
+logs that one transcription with no chat.
+
+With Record requests on, each transcription shows in the [inspector](requests.md) like a chat
+model's request: the audio it was sent, the transcript that came back, the language it heard and
+each segment's timing. Real models return segments; Mock returns none.
+
 ## Size
 
 OpenAI takes files up to 25 MB, about 25 minutes of audio at normal quality. Speech doesn't need

@@ -26,7 +26,7 @@ import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@sh
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
-import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
+import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { PdfInfo } from '@shared/types'
@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
-import { addAudio, addFiles, addLink, attachClipboard } from '@/lib/attach'
+import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage } from '@/lib/attach'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
@@ -210,11 +210,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     })
 
   /** Opening a file in the composer, and its ⋯ menu, with the text the model will read where it's known already. */
-  const actionsOf = ({ input }: DraftAttachment): AttachmentActions =>
-    attachmentActions(input, {
+  const actionsOf = ({ input, key }: DraftAttachment): AttachmentActions => {
+    const actions = attachmentActions(input, {
       data: input.data,
-      text: input.audio?.transcript ?? (input.page ? new TextDecoder().decode(input.data) : undefined),
+      text:
+        input.audio?.transcript ?? input.description ?? (input.page ? new TextDecoder().decode(input.data) : undefined),
     })
+    if (input.kind === 'image')
+      actions.menu.push({
+        label: input.description ? 'Describe again' : 'Describe for models that can’t see',
+        run: () => void describeDraftImage(chatId, key),
+      })
+    return actions
+  }
 
   const takeClipboard = async (): Promise<void> => {
     await attachClipboard(chatId)
@@ -345,6 +353,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (item.kind === 'prompt') return reportErrors(runPrompt(item.prompt))
     const store = useStore.getState()
     if (item.id === 'model') store.openPalette('model')
+    else if (item.id === 'shape') store.openPalette('shape')
     else if (item.id === 'new') runCommand('new-chat')
     else if (item.id === 'system') store.setSystemPromptOpen(true)
     else {
@@ -490,10 +499,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   page={p.input.page}
                   waiting={p.waiting}
                   unseen={
-                    p.input.kind === 'image' && !seesImages(modelInfo)
-                      ? { model: modelInfo!.name, onSwitch: () => useStore.getState().openPalette('model') }
+                    p.input.kind === 'image' && !p.input.description && !seesImages(modelInfo)
+                      ? {
+                          model: modelInfo!.name,
+                          onSwitch: () => useStore.getState().openPalette('model'),
+                          onDescribe: () => void describeDraftImage(chatId, p.key),
+                        }
                       : undefined
                   }
+                  described={!!p.input.description}
                   actions={actionsOf(p)}
                   onRemove={() => remove(p.key)}
                 />
@@ -775,6 +789,8 @@ const ATTACH_ITEMS = [
   { id: 'attach-screenshot', label: 'Screenshot', icon: CameraIcon },
   { id: 'attach-page', label: 'Page…', icon: GlobeIcon },
   { id: 'attach-folder', label: 'Folder…', icon: FolderPlusIcon },
+  // Not an attachment, but it's what else goes with the message (6.34).
+  { id: 'choose-shape', label: 'Reply shape…', icon: BracesIcon },
 ] as const
 
 /**
@@ -857,30 +873,16 @@ function usePdfSending(attachments: DraftAttachment[]): {
   const limit = useStore((s) => pdfPageLimit(s.providers.flatMap((p) => p.models).find((m) => sameModel(m, model))))
   const pdfs = attachments.filter((a) => a.input.kind === 'pdf')
   const info = (a: DraftAttachment): PdfInfo => a.input.pdf ?? { pages: 1, chars: 0 }
-  const asFiles = (sendAsFile?: DraftAttachment): boolean[] =>
-    pdfsAsFiles(
-      pdfs.map((a) => ({ ...info(a), asText: a !== sendAsFile && a.input.asText })),
-      limit,
-    )
-  const sent = asFiles()
+  const going = pdfsGoing(
+    pdfs.map((a) => ({ ...info(a), asText: a.input.asText })),
+    limit,
+  )
   return {
     sending: (attachment, onToggle) => {
       const i = pdfs.indexOf(attachment)
       if (i === -1) return undefined
-      const pdf = info(attachment)
-      const asFile = sent[i]!
-      const why: PdfSending['why'] = asFile
-        ? 'file'
-        : limit === 0
-          ? 'model'
-          : attachment.input.asText
-            ? 'chosen'
-            : pdf.pages > limit
-              ? 'too-long'
-              : 'with-others'
-      // Back to the file only if it would fit with the others.
-      const canToggle = asFile || (why === 'chosen' && asFiles(attachment)[i]!)
-      return { ...pdf, asFile, why, limit, onToggle: canToggle ? onToggle : undefined }
+      const { asFile, why, canSwitch } = going[i]!
+      return { ...info(attachment), asFile, why, limit, onToggle: canSwitch ? onToggle : undefined }
     },
   }
 }

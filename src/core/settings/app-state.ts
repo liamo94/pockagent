@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import type { ModelInfo, ProviderId } from '@shared/types'
+import type { SpendingWarned } from '../ai/spending-limit'
 import { readJson, writeJson } from '../lib/json-file'
 
 export type WindowMode = 'compact' | 'expanded'
@@ -16,6 +17,8 @@ interface State {
   connections: Partial<Record<ProviderId, unknown>>
   /** Command IDs you last picked in ⌘K, newest first, so ⌘K can list them first. */
   recentCommands: string[]
+  /** The last spending warning (core/ai/spending-limit.ts), so a restart doesn't give it again. */
+  spendingWarned: SpendingWarned | null
 }
 
 const MAX_RECENT_COMMANDS = 10
@@ -25,6 +28,7 @@ const DEFAULT_STATE: State = {
   windowSizes: { compact: [440, 580], expanded: [980, 700] },
   connections: {},
   recentCommands: [],
+  spendingWarned: null,
 }
 
 export class AppState {
@@ -79,6 +83,15 @@ export class AppState {
     this.state.recentCommands = [id, ...this.recentCommands().filter((c) => c !== id)].slice(0, MAX_RECENT_COMMANDS)
     this.save()
     return this.state.recentCommands
+  }
+
+  spendingWarned(): SpendingWarned | null {
+    return this.state.spendingWarned
+  }
+
+  setSpendingWarned(warned: SpendingWarned): void {
+    this.state.spendingWarned = warned
+    this.save()
   }
 
   private save(): void {

@@ -7,10 +7,12 @@ import {
   FolderIcon,
   GlobeIcon,
   LoaderCircleIcon,
+  ScanTextIcon,
   XIcon,
 } from 'lucide-react'
 import { audioSummary } from '@shared/audio'
 import { pageSummary } from '@shared/pages'
+import type { PdfWhy } from '@shared/pdf'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
 import type { AudioInfo, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -21,11 +23,7 @@ import { cn } from '@/lib/utils'
 /** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
 export interface PdfSending extends PdfInfo {
   asFile: boolean
-  /**
-   * Why it goes as it does: as the file, or as text because the model can't read PDFs, you chose
-   * text, it's longer than the model's page limit, or it is with the newer PDFs.
-   */
-  why: 'file' | 'model' | 'chosen' | 'too-long' | 'with-others'
+  why: PdfWhy
   /** How many pages of PDFs the model gets as files (pdfPageLimit in shared/pdf.ts). */
   limit: number
   /** Switches between the file and its text, where that changes how it goes. */
@@ -98,6 +96,7 @@ export function AttachmentChip({
   page,
   waiting,
   unseen,
+  described,
   actions,
   onRemove,
   size = 'md',
@@ -107,9 +106,11 @@ export function AttachmentChip({
   imageUrl?: string
   /**
    * An image the model can't see: it gets a line naming it instead (shared/capabilities.ts). The
-   * chip says so, and clicking the warning switches model.
+   * chip says so; clicking the warning switches model, and the button beside it has it described.
    */
-  unseen?: { model: string; onSwitch: () => void }
+  unseen?: { model: string; onSwitch: () => void; onDescribe: () => void }
+  /** An image described for models that can't see (6.29): they read that in its place. */
+  described?: boolean
   pdf?: PdfSending
   document?: DocumentInfo
   /** Audio's length and words. */
@@ -193,17 +194,37 @@ export function AttachmentChip({
           </div>
         </div>
       )}
-      {imageUrl && unseen && (
-        <button
-          type="button"
-          onClick={unseen.onSwitch}
-          title={`${unseen.model} can’t see images, so it’s only told there’s one called ${name}. Click to switch model.`}
-          aria-label={`${unseen.model} can’t see images. Switch model`}
-          className="absolute bottom-1 left-1 rounded-full border border-amber-500/40 bg-popover p-0.5 text-amber-600 dark:text-amber-400"
+      {imageUrl && waiting && (
+        <div
+          title={waiting}
+          className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/60 text-muted-foreground"
         >
-          <EyeOffIcon className="size-3" />
-        </button>
+          <LoaderCircleIcon className="size-4 animate-spin" />
+        </div>
       )}
+      {imageUrl && unseen && !waiting && (
+        <>
+          <button
+            type="button"
+            onClick={unseen.onSwitch}
+            title={`${unseen.model} can’t see images, so it’s only told there’s one called ${name}. Click to switch model.`}
+            aria-label={`${unseen.model} can’t see images. Switch model`}
+            className="absolute bottom-1 left-1 rounded-full border border-amber-500/40 bg-popover p-0.5 text-amber-600 dark:text-amber-400"
+          >
+            <EyeOffIcon className="size-3" />
+          </button>
+          <button
+            type="button"
+            onClick={unseen.onDescribe}
+            title={`Describe it with a model that can see, so ${unseen.model} reads the description instead. One small call.`}
+            aria-label={`Describe ${name} for ${unseen.model}`}
+            className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <ScanTextIcon className="size-3" />
+          </button>
+        </>
+      )}
+      {imageUrl && described && !waiting && <DescribedBadge />}
       {menu.button}
       <button
         type="button"
@@ -263,16 +284,33 @@ export function FolderChip({
   )
 }
 
-/** "12 pages · PDF · Send as text", or a warning when a scan would go as text it doesn't have. */
-function PdfLine({ pdf }: { pdf: PdfSending }) {
-  const pages = `${pdf.pages} ${pdf.pages === 1 ? 'page' : 'pages'}`
-  const why = {
+/** On an image described for models that can't see (6.29), in the composer or sent. */
+export function DescribedBadge() {
+  return (
+    <span
+      title="Described: models that can’t see images read its description in its place"
+      className="absolute bottom-1 left-1 rounded-full border bg-popover p-0.5 text-teal"
+    >
+      <ScanTextIcon className="size-3" />
+    </span>
+  )
+}
+
+/** Why a PDF goes as the file or as its text, for a chip's tooltip, in the composer or sent. */
+export function pdfWhyText(why: PdfWhy, limit: number): string {
+  return {
     file: 'The model reads the PDF itself: each page’s text and an image of it, so charts and scans count. About 2,500 tokens a page, sent again with every message.',
     chosen: 'Its text only: far fewer tokens, but charts and scans are lost.',
     model: 'This model can’t read PDFs, so it gets the text.',
-    'too-long': `This model gets up to ${pdf.limit} pages of PDFs as files, so this one goes as its text.`,
-    'with-others': `With the PDFs after it, this one is past the ${pdf.limit} pages this model gets as files, so it goes as its text.`,
-  }[pdf.why]
+    'too-long': `This model gets up to ${limit} pages of PDFs as files, so this one goes as its text.`,
+    'with-others': `With the PDFs after it, this one is past the ${limit} pages this model gets as files, so it goes as its text.`,
+  }[why]
+}
+
+/** "12 pages · PDF · Send as text", or a warning when a scan would go as text it doesn't have. */
+function PdfLine({ pdf }: { pdf: PdfSending }) {
+  const pages = `${pdf.pages} ${pdf.pages === 1 ? 'page' : 'pages'}`
+  const why = pdfWhyText(pdf.why, pdf.limit)
   if (!pdf.asFile && pdf.chars === 0) {
     return (
       <div

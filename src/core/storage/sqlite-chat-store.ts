@@ -219,6 +219,12 @@ export const MIGRATIONS = [
   ALTER TABLE prompts ADD COLUMN shape TEXT;
   ALTER TABLE messages ADD COLUMN format TEXT;
   `,
+  // Audio in a saved prompt, transcribed once when it's added: its length and words as JSON, and
+  // the transcript, copied into each message the prompt sends.
+  `
+  ALTER TABLE prompt_attachments ADD COLUMN audio TEXT;
+  ALTER TABLE prompt_attachments ADD COLUMN extracted_text TEXT;
+  `,
 ]
 
 /**
@@ -417,6 +423,8 @@ interface AttachmentRow {
   document?: string | null
   audio?: string | null
   page?: string | null
+  /** 1 when it has text beside it: for an image, a description. */
+  has_text?: number | null
 }
 
 const toChat = (row: ChatRow): Chat => ({
@@ -471,6 +479,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   ...(row.document ? { document: JSON.parse(row.document) as AttachmentMeta['document'] } : {}),
   ...(row.audio ? { audio: JSON.parse(row.audio) as AttachmentMeta['audio'] } : {}),
   ...(row.page ? { page: JSON.parse(row.page) as AttachmentMeta['page'] } : {}),
+  ...(row.kind === 'image' && row.has_text ? { described: true } : {}),
 })
 
 const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
@@ -674,7 +683,8 @@ export class SqliteChatStore implements ChatStore {
     const rows = ids.map((id) => tree.row(id)!)
     const attachments = this.db
       .prepare(
-        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page FROM attachments a
+        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page,
+           a.extracted_text IS NOT NULL AS has_text FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
@@ -742,7 +752,8 @@ export class SqliteChatStore implements ChatStore {
     if (!row) throw new Error(`No message ${id}`)
     const attachments = this.db
       .prepare(
-        'SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid',
+        `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, extracted_text IS NOT NULL AS has_text
+         FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`,
       )
       .all(id) as AttachmentRow[]
     // With its versions counted, as listMessages has it: the UI swaps in the message an event
@@ -963,13 +974,50 @@ export class SqliteChatStore implements ChatStore {
     await this.showBranch(chatId, deleted.messageId)
   }
 
+  async setPdfAsText(attachmentId: string, asText: boolean): Promise<{ chatId: string; messageId: string } | null> {
+    const row = this.db
+      .prepare(
+        `SELECT a.pdf, a.message_id, m.chat_id FROM attachments a JOIN messages m ON m.id = a.message_id
+         WHERE a.id = ? AND a.kind = 'pdf' AND a.deleted_at IS NULL`,
+      )
+      .get(attachmentId) as { pdf: string | null; message_id: string; chat_id: string } | undefined
+    if (!row?.pdf) return null
+    const pdf = { ...(JSON.parse(row.pdf) as NonNullable<AttachmentMeta['pdf']>), asText }
+    this.db
+      .prepare('UPDATE attachments SET pdf = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(pdf), this.now(), attachmentId)
+    this.changed(row.chat_id)
+    return { chatId: row.chat_id, messageId: row.message_id }
+  }
+
+  async attachmentOwner(
+    attachmentId: string,
+  ): Promise<{ chatId: string; messageId: string; kind: AttachmentKind } | null> {
+    const row = this.db
+      .prepare(
+        `SELECT a.kind, a.message_id, m.chat_id FROM attachments a JOIN messages m ON m.id = a.message_id
+         WHERE a.id = ? AND a.deleted_at IS NULL`,
+      )
+      .get(attachmentId) as { kind: AttachmentKind; message_id: string; chat_id: string } | undefined
+    return row ? { chatId: row.chat_id, messageId: row.message_id, kind: row.kind } : null
+  }
+
+  async setAttachmentText(attachmentId: string, text: string): Promise<void> {
+    const owner = await this.attachmentOwner(attachmentId)
+    if (!owner) return
+    this.db
+      .prepare('UPDATE attachments SET extracted_text = ?, updated_at = ? WHERE id = ?')
+      .run(text, this.now(), attachmentId)
+    this.changed(owner.chatId)
+  }
+
   async getAttachmentData(
     id: string,
   ): Promise<{ kind: AttachmentKind; mediaType: string; data: Uint8Array; text: string | null } | null> {
     const row = this.db
       .prepare(
         `SELECT kind, media_type, data, extracted_text FROM attachments WHERE id = @id AND deleted_at IS NULL
-         UNION ALL SELECT kind, media_type, data, NULL FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
+         UNION ALL SELECT kind, media_type, data, extracted_text FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
       )
       .get({ id }) as
       { kind: AttachmentKind; media_type: string; data: Buffer; extracted_text: string | null } | undefined
@@ -1053,7 +1101,7 @@ export class SqliteChatStore implements ChatStore {
     if (rows.length === 0) return []
     const attachments = this.db
       .prepare(
-        `SELECT id, prompt_id, kind, name, media_type, size FROM prompt_attachments
+        `SELECT id, prompt_id, kind, name, media_type, size, audio FROM prompt_attachments
          WHERE deleted_at IS NULL AND prompt_id IN (${rows.map(() => '?').join(', ')}) ORDER BY created_at`,
       )
       .all(...rows.map((r) => r.id)) as (Omit<AttachmentRow, 'message_id'> & { prompt_id: string })[]
@@ -1232,10 +1280,23 @@ export class SqliteChatStore implements ChatStore {
     const now = this.now()
     this.db
       .prepare(
-        `INSERT INTO prompt_attachments (id, prompt_id, kind, name, media_type, size, data, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO prompt_attachments
+           (id, prompt_id, kind, name, media_type, size, data, audio, extracted_text, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(randomUUID(), promptId, a.kind, a.name, a.mediaType, a.data.byteLength, Buffer.from(a.data), now, now)
+      .run(
+        randomUUID(),
+        promptId,
+        a.kind,
+        a.name,
+        a.mediaType,
+        a.data.byteLength,
+        Buffer.from(a.data),
+        a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
+        a.audio?.transcript ?? null,
+        now,
+        now,
+      )
   }
 
   async removePromptAttachment(id: string): Promise<void> {

@@ -61,6 +61,7 @@ export type PalettePage =
   | 'model'
   | 'thinking'
   | 'rerun'
+  | 'shape'
   | 'alongside'
   | 'persona'
   | 'pins'
@@ -76,7 +77,7 @@ export type PalettePage =
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
 /** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
-export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder'
+export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {

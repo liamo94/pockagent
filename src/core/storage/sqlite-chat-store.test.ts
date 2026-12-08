@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
 import { KEEP_DELETED_FOR } from './chat-store'
 import { MIGRATIONS, SqliteChatStore, toFtsQuery } from './sqlite-chat-store'
+import { promptFiles } from './prompt-files'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
 
@@ -492,6 +493,29 @@ describe('SqliteChatStore', () => {
     clock += KEEP_DELETED_FOR + 1
     await store.purgeDeleted()
     expect([count('prompts'), count('prompt_attachments')]).toEqual([1, 1])
+  })
+
+  it('keeps a saved prompt’s audio with its transcript, so it isn’t transcribed again', async () => {
+    const prompt = await store.createPrompt('Standup')
+    await store.addPromptAttachment(prompt.id, {
+      kind: 'audio',
+      name: 'memo.m4a',
+      mediaType: 'audio/mp4',
+      data: new Uint8Array(4),
+      audio: { seconds: 12, words: 3, transcript: 'Ship it today.' },
+    })
+    const [memo] = (await store.getPrompt(prompt.id))!.attachments
+    expect(memo).toMatchObject({ kind: 'audio', audio: { seconds: 12, words: 3 } })
+    expect((await store.getAttachmentData(memo!.id))!.text).toBe('Ship it today.')
+    expect(await promptFiles(store, (await store.getPrompt(prompt.id))!)).toEqual([
+      {
+        kind: 'audio',
+        name: 'memo.m4a',
+        mediaType: 'audio/mp4',
+        data: new Uint8Array(4),
+        audio: { seconds: 12, words: 3, transcript: 'Ship it today.' },
+      },
+    ])
   })
 
   it('marks interrupted replies as stopped', async () => {

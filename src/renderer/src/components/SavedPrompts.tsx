@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ChevronRightIcon, PaperclipIcon, PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { audioType } from '@shared/audio'
 import { oneLine } from '@shared/format'
 import type { ModelRef, SavedPrompt, SavedPromptPatch } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions } from '@/lib/attachment-actions'
-import { fileToAttachment } from '@/lib/attachments'
+import { audioToAttachment, fileToAttachment } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { AttachmentChip } from './AttachmentChip'
@@ -85,12 +86,31 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   const [text, setText] = useState(prompt.text)
   const [systemPrompt, setSystemPrompt] = useState(prompt.systemPrompt)
   const fileInput = useRef<HTMLInputElement>(null)
+  // Audio being transcribed, by a key of its own, shown as a waiting chip until it's saved.
+  const [transcribing, setTranscribing] = useState<{ key: string; name: string }[]>([])
+  const removed = useRef(new Set<string>())
 
   const update = (patch: SavedPromptPatch): void => reportErrors(api.prompts.update(prompt.id, patch))
+  /**
+   * Audio is transcribed once, now, and saved with its transcript, so running the prompt doesn't
+   * pay to transcribe it again. Logged in Usage with no chat.
+   */
+  const addAudio = async (file: File): Promise<void> => {
+    const key = crypto.randomUUID()
+    setTranscribing((now) => [...now, { key, name: file.name }])
+    try {
+      const audio = await audioToAttachment(file, null)
+      // × on its chip while it was transcribing: it isn't saved, though the transcript was paid for.
+      if (!removed.current.has(key)) await api.prompts.addAttachment(prompt.id, audio)
+    } finally {
+      setTranscribing((now) => now.filter((t) => t.key !== key))
+    }
+  }
   const addFiles = async (files: Iterable<File>): Promise<void> => {
     for (const file of files) {
       try {
-        await api.prompts.addAttachment(prompt.id, await fileToAttachment(file))
+        if (audioType(file.name)) await addAudio(file)
+        else await api.prompts.addAttachment(prompt.id, await fileToAttachment(file))
       } catch (error) {
         toast.error((error as Error).message)
       }
@@ -171,8 +191,21 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
             size="sm"
             name={a.name}
             imageUrl={a.kind === 'image' ? `pockagent-attachment://${a.id}` : undefined}
+            {...(a.audio ? { audio: a.audio } : {})}
             actions={attachmentActions(a, { id: a.id })}
             onRemove={() => reportErrors(api.prompts.removeAttachment(a.id))}
+          />
+        ))}
+        {transcribing.map((t) => (
+          <AttachmentChip
+            key={t.key}
+            size="sm"
+            name={t.name}
+            waiting="Transcribing…"
+            onRemove={() => {
+              removed.current.add(t.key)
+              setTranscribing((now) => now.filter((other) => other.key !== t.key))
+            }}
           />
         ))}
         <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => fileInput.current?.click()}>

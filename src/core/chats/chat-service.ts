@@ -25,14 +25,16 @@ import type {
   ReplyFormat,
   RequestLabel,
 } from '@shared/types'
-import { buildContext, pinnedText, type ModelContext } from '../ai/context/build-context'
+import { buildContext, pinnedText, type BuiltContext } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
 import { readDocument, type ReadDocument } from '../ai/context/office'
 import type { DocumentFormat } from '@shared/documents'
+import { describeImage } from '../ai/context/describe-image'
 import { readPdf } from '../ai/context/pdf'
 import { Summariser, type Summary } from '../ai/context/summariser'
+import { pickDescriber } from '../ai/models/model-lists'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import { ToolRegistry } from '../ai/tools/tool'
@@ -47,7 +49,7 @@ interface Deps {
   store: ChatStore
   providers: Pick<
     ProviderRegistry,
-    'languageModel' | 'models' | 'billingUrl' | 'counting' | 'countTokens' | 'holdsToSchema'
+    'languageModel' | 'models' | 'defaultModel' | 'billingUrl' | 'counting' | 'countTokens' | 'holdsToSchema'
   >
   settings: SettingsStore
   emit: (event: AppEvent) => void
@@ -65,7 +67,7 @@ interface Deps {
 interface NextRequest {
   chat: Chat
   messages: Message[]
-  context: ModelContext
+  context: BuiltContext
   limits?: ModelLimits
 }
 
@@ -157,6 +159,8 @@ export class ChatService {
     const saved = await Promise.all(
       attachments.map(async (a) => {
         if (a.kind === 'audio') return { ...a, text: a.audio?.transcript ?? '' }
+        // Described when you asked, for models that can't see (describeImage).
+        if (a.kind === 'image' && a.description) return { ...a, text: a.description }
         if (a.kind === 'pdf') {
           const { info, text } = await readPdf(a.name, a.data)
           return { ...a, pdf: info, text }
@@ -305,6 +309,45 @@ export class ChatService {
     this.deps.emit({ type: 'messages-changed', chatId })
   }
 
+  /**
+   * Sends a PDF already in a chat as its text from now on, or as the file again (6.22). Its text was
+   * saved when it was sent, so nothing is read again. Every later request is smaller, but the first
+   * one changes from that message on, so it misses the prompt cache there.
+   */
+  async sendPdfAsText(attachmentId: string, asText: boolean): Promise<void> {
+    const changed = await this.deps.store.setPdfAsText(attachmentId, asText)
+    if (!changed) throw new Error('That PDF is no longer in the chat.')
+    this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
+  }
+
+  /**
+   * Has a model that can see describe an image, for models that can't (6.29): the small model
+   * beside your model for new chats, or the chat's, if it sees (pickDescriber). Its cost goes under
+   * `chatId` ('' for a new chat). Resolves to the description.
+   */
+  async describeImage(chatId: string, image: { mediaType: string; data: Uint8Array }): Promise<string> {
+    const { store, providers } = this.deps
+    const chat = chatId ? await store.getChat(chatId) : null
+    const describer = pickDescriber(await providers.models(), [await providers.defaultModel(), chat?.model ?? null])
+    if (!describer) throw new Error('No connected model can see images, so none can describe this one.')
+    const description = await describeImage(
+      await providers.languageModel(describer, { kind: 'description', chatId }),
+      image,
+    )
+    if (!description) throw new Error('The model didn’t describe it. Try again.')
+    return description
+  }
+
+  /** Describes an image already in a chat (describeImage), and saves it to be sent in its place. */
+  async describeSentImage(attachmentId: string): Promise<void> {
+    const { store, emit } = this.deps
+    const owner = await store.attachmentOwner(attachmentId)
+    const image = owner?.kind === 'image' ? await store.getAttachmentData(attachmentId) : null
+    if (!owner || !image) throw new Error('That image is no longer in the chat.')
+    await store.setAttachmentText(attachmentId, await this.describeImage(owner.chatId, image))
+    emit({ type: 'messages-changed', chatId: owner.chatId })
+  }
+
   /** Shows the version of `messageId` before it (`step` -1) or after it (1), and its branch. */
   async switchBranch(chatId: string, messageId: string, step: 1 | -1): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before switching.')
@@ -369,7 +412,7 @@ export class ChatService {
       size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
       noTools: this.runner.noTools,
-      biggest: await this.biggestMessages(next.chat, next.messages),
+      biggest: this.biggestMessages(next),
       memory: next.chat.usesMemory ? await this.memorySize() : null,
     }
   }
@@ -381,22 +424,19 @@ export class ChatService {
   }
 
   /**
-   * The messages that take the most of the next request, each estimated on its own as it's sent:
-   * a reply as its text and tool calls, your message with its attachments. Only those after the
+   * The messages that take the most of the next request, each measured as that request sends it: a
+   * reply as its text and tool calls, your message with its attachments, each PDF as the file or
+   * its text the way the whole chat's PDFs share the model's page limit (6.23). Only those after the
    * latest summary are sent.
    */
-  private async biggestMessages(chat: Chat, messages: Message[], count = 3): Promise<ChatInfo['biggest']> {
-    const sent = messages.slice(latestSummary(messages) + 1).filter((m) => m.role !== 'summary')
-    const sizes = await Promise.all(
-      sent.map(async (m) => ({
-        messageId: m.id,
-        tokens: estimateTokens({
-          instructions: undefined,
-          messages: (await this.runner.contextOf(chat, [m])).messages,
-        }),
-      })),
-    )
-    return sizes
+  private biggestMessages({ context }: NextRequest, count = 3): ChatInfo['biggest'] {
+    const sizes = new Map<string, number>()
+    context.messages.forEach((message, i) => {
+      const id = context.messageIds[i]!
+      sizes.set(id, (sizes.get(id) ?? 0) + estimateTokens({ instructions: undefined, messages: [message] }))
+    })
+    return [...sizes]
+      .map(([messageId, tokens]) => ({ messageId, tokens }))
       .filter((s) => s.tokens > 0)
       .sort((a, b) => b.tokens - a.tokens)
       .slice(0, count)

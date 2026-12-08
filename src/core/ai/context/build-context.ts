@@ -2,7 +2,7 @@ import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResult
 import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
-import { noPdfText, pdfsAsFiles } from '@shared/pdf'
+import { noPdfText, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import type { AttachmentMeta, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 
@@ -16,6 +16,14 @@ export interface ModelContext {
   /** The system prompt: instructions that sit above the conversation. */
   instructions: string | undefined
   messages: ModelMessage[]
+}
+
+/**
+ * A context as buildContext made it, with the saved message each of `messages` came from, so one
+ * message's share of the request can be measured as it's sent (Chat info's biggest messages).
+ */
+export interface BuiltContext extends ModelContext {
+  messageIds: string[]
 }
 
 /** An attachment's contents, and a PDF's text (shared/pdf.ts). */
@@ -50,22 +58,27 @@ export async function buildContext(input: {
   memory?: Pick<Memory, 'text'>[]
   /** Text pinned to the chat, sent with every request (pinnedText). */
   pinned?: Pick<Pin, 'name' | 'text'>[]
-}): Promise<ModelContext> {
+}): Promise<BuiltContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
   const summary = input.messages[from]
   const sent = input.messages.slice(from + 1)
-  const pdfs = sent.flatMap((m) => (m.role === 'user' ? m.attachments.filter((a) => a.pdf) : []))
+  const pdfs = sentPdfs(input.messages)
   const asFiles = pdfsAsFiles(
     pdfs.map((a) => a.pdf!),
     input.pdfPages ?? 0,
   )
   const pdfFiles = new Set(pdfs.filter((_, i) => asFiles[i]).map((a) => a.id))
   const messages: ModelMessage[] = []
+  const messageIds: string[] = []
+  const add = (id: string, ...some: ModelMessage[]): void => {
+    messages.push(...some)
+    messageIds.push(...some.map(() => id))
+  }
   for (const message of sent) {
     if (message.role === 'user')
-      messages.push(await userMessage(message, input.loadAttachment, pdfFiles, input.seesImages ?? true))
-    else if (message.role === 'assistant' && message.status !== 'error') messages.push(...assistantMessages(message))
+      add(message.id, await userMessage(message, input.loadAttachment, pdfFiles, input.seesImages ?? true))
+    else if (message.role === 'assistant' && message.status !== 'error') add(message.id, ...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
@@ -78,7 +91,7 @@ export async function buildContext(input: {
     pinnedText(input.pinned ?? []),
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]
-  return { instructions: parts.filter(Boolean).join('\n\n') || undefined, messages }
+  return { instructions: parts.filter(Boolean).join('\n\n') || undefined, messages, messageIds }
 }
 
 /** A name or link inside `"…"`, so one with a quote in it can't end it early. */
@@ -112,16 +125,21 @@ const inlineFolder = (name: string, tree: string): string => `<folder name="${at
 const inlinePage = (page: PageInfo, text: string): string =>
   `<page url="${attribute(page.url)}" title="${attribute(page.title)}">\n${text}\n</page>`
 
+/** An image's description, for a model that can't see it (describe-image.ts). */
+const inlineImage = (name: string, description: string): string =>
+  `<image name="${attribute(name)}">\n${description}\n</image>`
+
 /** Whether a text part is an attached file or folder, inlined by buildContext. */
 export const isInlinedFile = (text: string): boolean =>
   (text.startsWith('<file name="') && text.endsWith('</file>')) ||
+  (text.startsWith('<image name="') && text.endsWith('</image>')) ||
   (text.startsWith('<folder name="') && text.endsWith('</folder>')) ||
   (text.startsWith('<page url="') && text.endsWith('</page>'))
 
 /**
  * Text files are inlined as text, a folder as its file tree, audio as its transcript and a page as
- * its Markdown; images go as files, which vision models can read, or as a line naming them for a
- * model that can't (`seesImages`). PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
+ * its Markdown; images go as files, which vision models can read, or for a model that can't
+ * (`seesImages`) as their description if you asked for one, else a line naming them. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
  */
 async function userMessage(
   message: Message,
@@ -133,11 +151,12 @@ async function userMessage(
   if (message.attachments.length === 0) return { role: 'user', content: text }
   const content: Exclude<UserContent, string> = []
   for (const a of message.attachments) {
+    const stored = await loadAttachment(a.id)
     if (a.kind === 'image' && !seesImages) {
-      content.push({ type: 'text', text: unseenImageText(a.name) })
+      // Described when you asked (describe-image.ts); otherwise a line saying there was one.
+      content.push({ type: 'text', text: stored?.text ? inlineImage(a.name, stored.text) : unseenImageText(a.name) })
       continue
     }
-    const stored = await loadAttachment(a.id)
     if (!stored) continue
     if (a.kind === 'image') content.push({ type: 'file', data: stored.data, mediaType: stored.mediaType })
     else if (a.kind === 'pdf' && pdfFiles.has(a.id)) content.push(pdfFile(a, stored.data))

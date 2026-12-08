@@ -22,9 +22,11 @@ export const promptsApi = ({ store, emit }: AppContext): ApiGroups['prompts'] =>
     }),
     delete: changing((id: string) => store.deletePrompt(id)),
     addAttachment: changing(async (promptId: string, attachment) => {
-      // Its transcript is written once, for a message; a prompt would need a new one each run. A
-      // prompt has nowhere to keep a page's link or a folder's ticked files yet.
-      if (attachment.kind === 'audio') throw new Error('Audio can’t be saved with a prompt yet.')
+      // Audio comes transcribed (attachments.transcribe), once, and its transcript is kept with the
+      // prompt: transcribing it each run would cost money each time. A prompt has nowhere to keep a
+      // page's link or a folder's ticked files yet.
+      if (attachment.kind === 'audio' && !attachment.audio)
+        throw new Error(`${attachment.name} has to be transcribed before it’s saved with a prompt.`)
       if (attachment.kind === 'page' || attachment.kind === 'folder')
         throw new Error(`A ${attachment.kind} can’t be saved with a prompt yet.`)
       checkAttachments([attachment])

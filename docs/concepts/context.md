@@ -80,6 +80,17 @@ can't see]` in each image's place. Not just the new one: every request resends t
   text-only model. Missing capabilities mean unknown, and unknown is treated as "can see": a
   wrong guess there fails loudly, while treating it as blind would quietly hide images from
   models that read them.
+
+  A line naming the image tells the model almost nothing. When you ask, a model that can see
+  describes it once (`core/ai/context/describe-image.ts`): what it shows, any text in it word for
+  word, and the numbers in a chart. The description is saved with the image, the way audio
+  keeps its transcript, and goes as `<image name="photo.png">…</image>` in the image's place, to
+  models that can't see only. It's the same move as transcription: turn an input the model can't
+  take into text it can. It costs one call, to a small model that sees (the cheapest that does,
+  when the models you use can't), so it's never automatic.
+  What it loses is what a description leaves out: the model can't look again for something it
+  didn't mention.
+
 - **Size.** A smaller window isn't refused up front, since compaction can summarise the chat to
   fit. The model lists just say so before you switch.
 - **Pins.** They're the exception to "compaction makes it fit": they live in the system prompt,
@@ -110,16 +121,24 @@ pockagent sends the file when it can, the way Claude.ai does (`shared/pdf.ts`):
 - Up to 100 pages a request, newest PDFs first, and no more than fit in half the model's room
   (`pdfPageLimit`). Older ones, and any PDF past the limit, go as text. A 200K Claude model has
   about 136K of room once its longest reply is set aside, so it gets 27 pages as files.
-- Not one you switched to "Send as text" on its chip in the composer. Every request in a chat
-  sends its PDFs again, so for a long chat about a long PDF, the text can save a lot.
+- Not one you switched to "Send as text" on its chip in the composer, or later on its chip in the
+  chat or in Chat info. Every request in a chat sends its PDFs again, so for a long chat about a
+  long PDF, the text can save a lot.
 
 Why half the room: at 2,500 tokens a page, 100 pages is 250K tokens, more than a 200K model can
 take. Even 50 pages fill 90% of its room, where [compaction](compaction.md) starts, so every
 message would summarise the chat, and the PDF with it once it's older than your latest message.
 Sent as text, the same PDF is a tenth of the size and stays. The other half is for the chat.
 
+Switching a PDF already in the chat changes an earlier message, so the next request differs from
+the last one from that message on. The [prompt cache](prompt-caching.md) matches a request from its
+start, so that reply reads the cache up to the PDF and writes the rest again; replies after it read
+it as before. The limit is shared too: with a newer PDF as text, an older one that went as text
+can fit as the file in its place, which saves nothing. `textSwitch` (`shared/pdf.ts`) works out the
+saving across the chat, so pockagent can say so.
+
 The text is read once, when you send the message, and saved with the PDF, so switching the chat to
-a model that can't read PDFs doesn't read it again. The estimate counts a PDF sent as a file at
+a model that can't read PDFs, or a PDF to its text, doesn't read it again. The estimate counts a PDF sent as a file at
 2,500 tokens a page: `buildContext` notes its pages on the file part (under a `pockagent` key in
 `providerOptions`, which providers ignore), since the file itself doesn't say.
 

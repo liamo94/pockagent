@@ -60,7 +60,7 @@ describe('chatInfoGroups', () => {
         'Memory: Nothing saved yet (Facts you asked it to keep, in the system prompt above. Settings → Memory lists them)',
         'Your messages: 3K · 30%',
         'Replies: 6K · 60% (Without their thinking, which isn’t sent again)',
-        'Attachments: 1K · 10% (Images and text files)',
+        'Attachments: 1K · 10% (Images, PDFs and other files)',
         'Total: 10K of 200K · 5% (Sent again with every reply. An estimate)',
       ],
       'Biggest messages': [],
@@ -94,7 +94,7 @@ describe('chatInfoGroups', () => {
       'Your messages: 3K · 28%',
       'Replies: 6K · 56% (Without their thinking, which isn’t sent again)',
       'Tool calls: 200 · 2% (And their results)',
-      'Attachments: 1K · 9% (Images and text files)',
+      'Attachments: 1K · 9% (Images, PDFs and other files)',
       'Total: 11K (Sent again with every reply. An estimate. Messages before the summary aren’t sent. The model’s limit isn’t known)',
     ])
   })
@@ -141,6 +141,57 @@ describe('chatInfoGroups', () => {
       'A longer reply: 40 · <1% (A reply)',
     ])
     expect(groups.find((g) => g.heading === 'Biggest messages')!.rows[0]!.messageId).toBe(screenshot.id)
+  })
+
+  it('says which PDFs go as the file, and offers each one’s text, biggest saving first', () => {
+    const withPdfs = (id: string, pages: number, asText = false) =>
+      ({
+        ...message('user', null, ''),
+        attachments: [
+          {
+            id,
+            kind: 'pdf',
+            name: `${id}.pdf`,
+            mediaType: 'application/pdf',
+            size: 1,
+            pdf: { pages, chars: 4000, asText },
+          },
+        ],
+      }) as Message
+    const [small, big, chosen] = [withPdfs('small', 2), withPdfs('big', 10), withPdfs('chosen', 5, true)]
+    const messages = [small, big, chosen]
+    const biggest = [{ messageId: big.id, tokens: 25_000 }]
+    const groups = chatInfoGroups({ chat, messages, modelName: 'C', info: { ...info, biggest }, pdfPages: 27, now })
+    expect(read(groups)['Biggest messages']).toEqual([
+      'big.pdf: 25K · 250% (Yours · 1 attachment · big.pdf as the file)',
+      // 10 pages at 2,500 tokens, less 1,000 for its text.
+      'Send big.pdf as text: −24K a reply (From now on. Far fewer tokens, but charts and scans are lost)',
+      'Send small.pdf as text: −4K a reply (From now on. Far fewer tokens, but charts and scans are lost)',
+    ])
+    expect(groups.find((g) => g.heading === 'Biggest messages')!.rows[1]).toMatchObject({
+      pdf: { id: 'big' },
+      change: { saves: 24_000, inPlace: [], noText: false },
+    })
+    // An older PDF that would take its place is named, even when that saves nothing.
+    const [older, newer] = [withPdfs('older', 20), withPdfs('newer', 20)]
+    const both = [older, newer]
+    const crowded = chatInfoGroups({ chat, messages: both, modelName: 'C', info, pdfPages: 27, now })
+    expect(read(crowded)['Biggest messages']).toEqual([
+      'Send newer.pdf as text: Saves nothing (From now on. older.pdf would go as the file in its place)',
+    ])
+    // A model that can't read PDFs gets them all as text already.
+    const text = chatInfoGroups({ chat, messages, modelName: 'C', info: { ...info, biggest }, pdfPages: 0, now })
+    expect(read(text)['Biggest messages']).toEqual(['big.pdf: 25K · 250% (Yours · 1 attachment)'])
+    // A scan's text is nothing, which the saving alone wouldn't say.
+    const scan = {
+      ...withPdfs('scan', 4),
+      attachments: [{ ...withPdfs('scan', 4).attachments[0]!, pdf: { pages: 4, chars: 0, asText: false } }],
+    }
+    expect(
+      read(chatInfoGroups({ chat, messages: [scan], modelName: 'C', info, pdfPages: 27, now }))['Biggest messages'],
+    ).toEqual([
+      'Send scan.pdf as text: −10K a reply (From now on. It has no text, so the model would read nothing of it: it may be a scan)',
+    ])
   })
 
   it('waits for the estimate, and says when nothing has been spent', () => {

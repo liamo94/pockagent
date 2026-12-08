@@ -239,6 +239,18 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     Ollama, LM Studio, Apple Intelligence): unknown means it can. The composer's image chip
     is dimmed with a warning badge, which opens the model list. In dev, Mock Mini can't see, and
     refuses an image that reaches it anyway, as a real model does.
+  - **Describing an image for it** (6.29), only when you ask: "Describe for models that can't
+    see" in an image's ⋯ menu, sent or in the composer, or the button beside the composer chip's
+    warning. One call per image, to a small model that sees (`pickDescriber`: the small model
+    beside your model for new chats, then the chat's, or that model itself if it sees, then the
+    cheapest that sees of any connected provider: a small one first, then by price, never a local
+    or `:free` one), its cost under the chat as an Image description. With none that sees, it
+    says so in a toast.
+    The description is saved with the image (`attachments.extracted_text`, as a transcript is)
+    and goes as `<image name="photo.png">…</image>` in place of the line, to models that can't
+    see only; those that can still get the image. The chip shows a badge, its ⋯ menu shows the
+    description (What the model reads), and Describe again replaces it. Not for a saved
+    prompt's images.
   - **⌃⌥S's screenshot** goes to the new-chat model when the quick-answer model can't see it (or
     else the first connected model that can), for that question. The answer box shows that model
     in Model ▾ and says why under the question ("Mock Mini can't see images, so Mock answers
@@ -335,9 +347,13 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     and how far off the total was. Main works it out (`chats.info`), since it needs the
     attachments' contents.
   - **Biggest messages:** the three messages that take the most of the next request, each
-    estimated on its own as it's sent (with its attachments), and their share. Picking one closes
+    measured as that request sends it (with its attachments), and their share. Picking one closes
     ⌘K and selects it in the chat, as ⌥↑ would. Only messages after the latest summary are sent,
-    so only those are listed.
+    so only those are listed. PDFs share the model's page limit across the chat, so each is sized
+    as the file or its text the way the whole request sends it (6.23): `buildContext` notes which
+    saved message each model message came from. Sized alone, an older PDF that goes as text
+    counted as the file. A message's hint names its PDFs that go as the file, and below the
+    messages is a "Send report.pdf as text" row for each, biggest saving first (6.22).
   - **Spent so far:** the chat's total, as the header adds it up, with cache reads and writes and
     thinking as their share of tokens in and out. Thinking only shows here, since it isn't sent
     again.
@@ -367,6 +383,17 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     12 months) and tables by model and by what each call was for. Bars show money when anything
     was priced, and tokens when everything was on a plan.
   - Settings shows this month's spend under Usage, with a button to the dashboard.
+  - **A spending limit** (6.18): one amount, per day or per month in local time, in Settings →
+    Usage. Off by default. Only money actually charged counts: priced calls, OpenRouter's billed
+    cost and transcriptions, not calls on a plan or local models. It warns once at 80% and once
+    past it, each period (`SpendingWatcher`, the last warning kept in state.json; a new amount
+    starts over): a toast with Open usage when the window shows, a macOS notification when it's
+    hidden. It never blocks a call. Settings says "$3.20 of $10.00 this month", amber from 80%
+    and red past it, and the dashboard has a Limit stat and draws a daily limit on the daily bars
+    (a monthly one on the 12 months' bars) when it's within their scale. Nothing in the chat.
+    The amount field takes "10", "$10", "1,000" or "12.50"; anything else goes back to the limit
+    you had rather than turning it off, and empty is none. "A day" picked before an amount is
+    kept.
   - The chat's total in the header still adds up only the replies and summaries in the chat, so
     it can be less than the dashboard: titles and replies you regenerated away aren't in it.
 - **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
@@ -566,6 +593,19 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     request in the chat sends it again, so it adds up. The choice is saved with the message, and
     the message says "sent as text". The chip shows the pages and how it'll go, and why on hover.
     It offers the switch only where it changes how the PDF goes.
+  - **A PDF already in the chat switches too** (6.22): "Send as text from now on" in its chip's ⋯
+    or right-click menu, and "Send as the file" back when it would fit, again only where it changes
+    how it goes. Chat info offers it for each PDF that goes as the file (below). It switches at once,
+    with a toast saying about how many tokens each reply saves and that the next reply writes the
+    chat to the cache again, since the request changes from that message on, and Undo. Its text
+    was saved when it was sent, so nothing is read again. Switching a newer PDF to text can let an
+    older one go as the file in its place, so the saving is worked out across the chat
+    (`textSwitch`), and the toast and Chat info name the PDF that takes its place. A PDF with no
+    text (a scan) can still switch, but Chat info's row and the toast say the model would read
+    nothing of it, since the saving alone looks like a bargain.
+  - **A sent PDF's chip says how it goes in the next request** ("20 pages · as text", "as the
+    file"), and why on hover, like the composer's, since a newer PDF or another model changes it.
+    One before the latest summary isn't sent, and says so.
   - **A scan has no text.** Sent as text, the model is told
     `[report.pdf has no text to read; it may be a scan]`, and the chip warns before you send.
     Turning pages into images for those models is a follow-up.
@@ -669,8 +709,20 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     first). When the window can't, main asks macOS's `afinfo`; a copy that had to shrink is an
     M4A, which it always reads. When nothing can tell (an Ogg file), Usage counts the call as
     unpriced rather than free.
-  - **Not in saved prompts** or in a folder's ticked files: either would transcribe it again each
-    time. Attach audio on its own. Typed as `@path`, it gets the same "Transcribing…" chip.
+  - **In a saved prompt, transcribed once when you add it** (6.26), in Settings → Saved prompts:
+    its chip says "Transcribing…", then its length and words. The transcript is saved with the
+    prompt (`prompt_attachments.extracted_text`) and copied into each message the prompt sends, so
+    running it never transcribes again. Usage logs it with no chat. It's view-only, as in chats
+    (⋯ What the model reads). × while it's transcribing leaves it out, though it's paid for.
+  - **Not in a folder's ticked files:** it would be transcribed again each time. Attach audio on
+    its own. Typed as `@path`, it gets the same "Transcribing…" chip.
+  - **Recorded for the inspector** (6.25), with Record requests on, in a view of its own: the list
+    names the file; Sent shows the audio (name, type, size, never its bytes) and any options;
+    Transcript shows the text, the language heard and each segment's timing; the facts are its
+    time, the audio's length and its cost. No Diff, Replay or Stream: it sends a file, not the
+    chat, and comes back whole. The audio's chip doesn't link to it; the list is enough. The AI
+    SDK has no transcription middleware, so `RequestRecorder.wrapTranscription` wraps the model by
+    hand.
 - **A folder goes as its file tree plus the files you tick,** the way Repomix packs a repo and
   Claude.ai's GitHub import picks files (`core/ai/context/folder.ts`, `shared/folders.ts`). See
   [concepts/context.md](concepts/context.md#folders).
@@ -832,7 +884,9 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     "Rerun with model…" page does the same for the selected reply, else the last. The reply is
     written again with that model, as another version, sized and sent for it (its context limit,
     PDFs and thinking level). The chat keeps its own model, so your next message goes there, and
-    the reply notes the model that wrote it.
+    the reply notes the model that wrote it. Continue on a cut-off reply is sized and sent for the
+    model that wrote it too, so a rerun on a model that sees gets the images, and one that can't
+    gets their descriptions (fixed at Review 2: it was built for the chat's model).
   - ⌘K search finds text on every branch. Opening a hit shows its branch, then selects the message.
     Export, Copy chat, Chat info and ⌘F use the branch on screen.
   - E on a selected message edits it; ⌘K's Edit last message edits your last one.
@@ -905,6 +959,12 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
       fit shows as written under "This doesn't match Event."
     - In dev, Mock answers with an example that fits, and Mock Mini ignores the shape, to show
       a reply that doesn't.
+    - **Any message can ask for a shape** (6.34), without running a prompt: `/shape`, Reply
+      shape… in the composer's attach menu, or ⌘K, which all open one list of your saved
+      prompts' shapes by name (no Settings section of their own). Picking adds the same chip and
+      leaves your text alone; None takes it off. It's for that message only, as above. Your
+      message shows "Reply as Event" under it, with its fields on hover. Two prompts with the
+      same name list both, told apart by their fields.
 - **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a

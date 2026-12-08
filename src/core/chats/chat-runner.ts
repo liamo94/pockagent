@@ -17,7 +17,7 @@ import type {
   RequestLabel,
   TokenUsage,
 } from '@shared/types'
-import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { buildContext, type BuiltContext, type ModelContext } from '../ai/context/build-context'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
@@ -271,15 +271,15 @@ export class ChatRunner {
     const { signal } = run.controller
     const saved = await store.getChat(chatId)
     if (!saved) return null
-    // A rerun on another model is that model's reply, sized and sent for it.
-    const rerun = options.model ?? run.model
-    const chat = rerun && !continuing ? { ...saved, model: rerun } : saved
+    // A rerun on another model is that model's reply, sized and sent for it. The model that wrote a
+    // cut-off reply finishes it, so its images and PDFs go the way that model takes them.
+    const writer = continuing ? continuing.model : (options.model ?? run.model)
+    const chat = writer ? { ...saved, model: writer } : saved
     const branch = await store.listMessages(chatId)
     const question = branch.find((m) => m.role === 'user')
     // The shape your latest message asks its reply to fit, if any. Continuing keeps the reply's own.
     const format = continuing ? continuing.format : (branch.findLast((m) => m.role === 'user')?.format ?? null)
-    // The model that wrote the reply finishes it.
-    const model = continuing?.model ?? chat.model
+    const model = chat.model
     const context = await this.fitContext(chat, model, run, continuing, mayCompact)
     if (!context) {
       // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
@@ -527,7 +527,7 @@ export class ChatRunner {
   async contextOf(
     chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory'>,
     messages: Message[],
-  ): Promise<ModelContext> {
+  ): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps
     const model = (await providers.models()).find((m) => sameModel(m, chat.model))
     return buildContext({

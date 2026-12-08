@@ -40,7 +40,8 @@ core/
                   run in a worker thread by document-reader.ts,
                   turns Word, Excel and PowerPoint files into text. folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
-                  link and keeps its article as Markdown.
+                  link and keeps its article as Markdown. describe-image.ts has a model that
+                  sees write down an image, for models that can't.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
                   structured.ts asks for a reply shape in words where the provider can't hold
                   the model to it, and checks the finished reply against it.
@@ -60,6 +61,8 @@ core/
                   on every model ProviderRegistry hands out, always on.
     transcription.ts  Turns audio you attach into text with a transcription model, shrinking a
                   big file first, and logs what it cost.
+    spending-limit.ts  Adds up each day's or month's spend after every logged call, and warns
+                  once near your limit and once past it. It never blocks a call.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.

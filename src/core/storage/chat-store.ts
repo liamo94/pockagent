@@ -124,6 +124,15 @@ export interface ChatStore {
   settleComparison(messageId: string): Promise<void>
   /** Ends the branch on screen at `messageId`, so a new message follows it (Regenerate). */
   setLeaf(chatId: string, messageId: string | null): Promise<void>
+  /**
+   * Whether a sent PDF goes as its text from now on, rather than the file (6.22). Resolves to its
+   * message, or null when there's no such PDF.
+   */
+  setPdfAsText(attachmentId: string, asText: boolean): Promise<{ chatId: string; messageId: string } | null>
+  /** The chat and message a sent attachment is in, and what kind it is. Null when it's gone. */
+  attachmentOwner(attachmentId: string): Promise<{ chatId: string; messageId: string; kind: AttachmentKind } | null>
+  /** Saves text beside a sent attachment, read in its place: an image's description (6.29). */
+  setAttachmentText(attachmentId: string, text: string): Promise<void>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,

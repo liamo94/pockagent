@@ -77,7 +77,12 @@ replies, tool calls and their results, and attachments (images, and text files i
 chat, as `ChatService.info` works it out. It's a breakdown of the next request, not of what the
 chat has cost, but every request sends all of it again, so the biggest part of it is what makes
 each reply expensive. Often that's one pasted file or screenshot, so Chat info also lists the
-three biggest messages, each estimated on its own, and picking one takes you to it.
+three biggest messages, and picking one takes you to it. Each is measured inside the whole request,
+not on its own: `buildContext` returns which saved message each model message came from
+(`messageIds`), and its share is added up from those. On its own, a message can be sent
+differently. PDFs share one page limit across the chat, so an older PDF that goes as text would
+count as the whole file. A PDF that goes as the file gets a row to send its text instead (see
+[context](context.md#pdfs)).
 
 ## How full a chat is
 
@@ -197,3 +202,17 @@ reply's usage does.
 ⌘K → Usage adds the log up (`shared/usage-report.ts`): by day, by model and by what each call was
 for. It's where the "every reply resends the chat" idea shows as money: replies dwarf titles,
 and a long chat's later replies cost more than its first ones.
+
+## A spending limit
+
+Providers bill you after the fact, and an agent loop or a long chat can spend more than you'd
+guess. A spending limit is a daily or monthly amount in Settings → Usage. It only adds up what the
+usage log already has (`shared/spending.ts`), so it costs nothing to keep. Only money actually
+charged counts: calls on a plan (Claude Code) and local models cost nothing extra.
+
+After every logged call, `SpendingWatcher` (`core/ai/spending-limit.ts`) adds up this day's or
+month's spend and warns once as it passes 80%, and once as it passes the limit: a toast with the
+window open, or a macOS notification when it's hidden, since a quick answer can spend while it
+is. It saves what it last warned about, so a restart doesn't warn again, and a new amount starts
+over. It warns and never blocks: a reply cut off halfway would still have cost money, and a limit
+reached in the middle of something is better as a warning than an error.
