@@ -326,9 +326,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Performance
 
 - **Faster first words** (Ongoing): warm up connections when the window opens.
-- **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
-  thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or
-  spreadsheets, and the window waits meanwhile. Move it to a worker if that shows.
 
 ## Polish
 

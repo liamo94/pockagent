@@ -20,6 +20,8 @@ import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
 import { registerSchemes, serveAttachments } from './attachments'
 import { PreviewPages } from './previews'
+import { DocumentReader } from '@core/ai/context/document-reader'
+import createOfficeWorker from '@core/ai/context/office-worker?nodeWorker'
 import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
@@ -65,6 +67,7 @@ async function start(): Promise<void> {
   const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
   const previews = new PreviewPages()
+  const documents = new DocumentReader(() => createOfficeWorker({}))
 
   const chatWindow = new ChatWindow(state)
   const emit = chatWindow.send.bind(chatWindow)
@@ -156,6 +159,7 @@ async function start(): Promise<void> {
     settings,
     emit,
     isWindowVisible: () => chatWindow.isVisible(),
+    readDocument: (name, format, data) => documents.read(name, format, data),
     onStatusesChanged: (statuses) => tray.setStatuses(statuses),
     onUnseenReply: (chat, message) => {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
@@ -231,6 +235,7 @@ async function start(): Promise<void> {
     commands,
     clipboard,
     previews,
+    documents,
     chatWindow,
     recorder,
     dev,

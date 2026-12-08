@@ -22,7 +22,8 @@ import { buildContext, type ModelContext } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
-import { readDocument } from '../ai/context/office'
+import { readDocument, type ReadDocument } from '../ai/context/office'
+import type { DocumentFormat } from '@shared/documents'
 import { readPdf } from '../ai/context/pdf'
 import { Summariser } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -47,6 +48,8 @@ interface Deps {
   onStatusesChanged: (statuses: Record<string, ChatStatus>) => void
   tools?: ToolRegistry
   approve?: Approver
+  /** Reads an Office file's text: in a worker thread in the app (DocumentReader), here by default. */
+  readDocument?: (name: string, format: DocumentFormat, data: Uint8Array) => Promise<ReadDocument>
 }
 
 interface NextRequest {
@@ -136,7 +139,9 @@ export class ChatService {
         }
         const format = a.kind === 'document' ? documentFormat(a.name) : null
         if (!format) return a
-        const { info, text } = readDocument(a.name, format, a.data)
+        const read =
+          this.deps.readDocument ?? (async (...args: Parameters<typeof readDocument>) => readDocument(...args))
+        const { info, text } = await read(a.name, format, a.data)
         return { ...a, document: info, text }
       }),
     )

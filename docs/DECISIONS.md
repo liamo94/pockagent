@@ -401,6 +401,11 @@ something, and paste the answer back where you were.
     claim to be small and unpack to gigabytes. Pictures aren't unpacked, so they don't count. A
     file past it is refused as too big to read. A file with a password isn't a zip, so it's
     refused with a toast saying to remove the password.
+  - **Read in a worker thread** (`DocumentReader`, `office-worker.ts`), so main never waits: a
+    100,000-row spreadsheet (4 MB) takes about 0.7 s to read, and in main that held up streamed
+    replies and every other request meanwhile; now main stalls 3 ms at most. The last 8 files read
+    are kept by their bytes, so sending one doesn't read it again. PDFs stay in main: PDF.js works
+    in steps, so 200 to 500 pages (0.4 to 0.6 s) never held main more than 14 ms (timed in 5.11).
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
     PowerPoint or PDF. Their format has no reliable open reader. Older Office files (`.doc`,
     `.xls`, `.ppt`) get one too: save as `.docx`, `.xlsx` or `.pptx` (`exportTip` in
