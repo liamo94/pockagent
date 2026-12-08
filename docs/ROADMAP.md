@@ -33,19 +33,13 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed after the mid-phase review: 5.13 with 5.14, 5.11, and a review at the end.
+The order agreed after the mid-phase review: 5.11, then a review at the end. Where 5.18, added by
+5.10, goes is for that review.
 
 11. **Read PDFs and Office files off the main thread.** `core/ai/context/pdf.ts` runs PDF.js in
     main, which waits while it reads: about half a second for 200 pages of text. `office.ts` unzips
     and parses there too. Time a big, image-heavy PDF and a big spreadsheet, and move the reading
     to a worker if it holds the window up.
-13. **Shrink images without waiting.** `shrinkImage` (`renderer/src/lib/attachments.ts`) waits on
-    `OffscreenCanvas.convertToBlob`, which only encodes when the window is idle, with a fallback of
-    about a second per encode; right after a quick answer, a ⌃⌥S shot took up to 14 seconds in a
-    test. Time it with a real Retina shot, and if it shows, encode in main with `nativeImage`
-    (`resize`, `toJPEG`) or in a worker.
-14. **The shot in a screenshot's quick answer.** The answer view shows a ⌃⌥S question without its
-    shot; a small thumbnail beside the question, as ⌃⌥A's answer shows the selected text.
 18. **Links in a preview.** A link in an HTML preview stays put (5.10), since the frame can't load
     anything else. Send its address to the UI instead (the preview's script already talks to it),
     and open it through `checkLink` and `window.openLink`, as a link in a reply does.

@@ -325,9 +325,14 @@ something, and paste the answer back where you were.
     ⌃⌥Q or ⌃⌥A afterwards starts fresh without it. If the ask fails, the shot and the question
     stay, so you can try again.
   - **The shot shows at once,** from the original, and is shrunk behind it; ↩ and ⌘O wait for
-    that. Shrinking (`OffscreenCanvas.convertToBlob`) waits for the window to be idle, and right
-    after a quick answer that took seconds in a test, while the view showed the plain box: ↩ then
-    asked without the shot.
+    that. Shrinking stays in the window (`shrinkImage`, `OffscreenCanvas.convertToBlob`): timed
+    in 5.13 on a Retina-sized shot (3456×2234), it takes about 50 ms idle, while a reply streams
+    or with the window hidden, and 336 ms with the window 95% busy. The 14 seconds seen in Phase
+    4 came from streaming keeping the window busy nearly all the time, which 5.1 fixed. Shrinking
+    in main with `nativeImage` took about 115 ms, and would hold main up meanwhile.
+  - **The answer shows its shot:** a 28 px thumbnail before the question in its header, as
+    ⌃⌥A's answer shows the selected text. Click it to see it in Quick Look, as an attachment
+    opens; the answer view is too small for a dialog. It's the shrunk shot, the one the model got.
   - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
     leave out the shadow. Esc cancels, and the window comes back if it was open, where it was.
