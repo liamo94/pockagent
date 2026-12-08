@@ -3,7 +3,7 @@ import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
 import { availableModel, modelName, sameModel } from './model-ref'
 import { findPersona, personaSettings } from './personas'
-import { canThink, thinkingName } from './reasoning'
+import { canThink, levelToSend, thinkingName } from './reasoning'
 import type {
   Chat,
   ChatStatus,
@@ -12,6 +12,7 @@ import type {
   ModelRef,
   NewChat,
   Persona,
+  Pin,
   ProviderInfo,
   ReasoningLevel,
   SavedPrompt,
@@ -41,6 +42,8 @@ export interface CommandState {
    */
   draftPersonaId: string | null | undefined
   personas: Persona[]
+  /** What's pinned to each chat that's been opened. */
+  pins: Record<string, Pin[]>
   defaultModel: ModelRef | null
   providers: ProviderInfo[]
   settings: Settings | null
@@ -126,6 +129,24 @@ export const currentMessages = (s: Pick<CommandState, 'currentChatId' | 'message
   s.currentChatId ? (s.messages[s.currentChatId] ?? NO_MESSAGES) : NO_MESSAGES
 
 /**
+ * The selected message if it has other branches, else the last one on screen that does. Two
+ * replies side by side are columns until you keep one, not versions to flip (BranchSwitcher).
+ */
+const branchAt = (messages: Message[], selectedId: string | null): Message | null => {
+  const flips = (m: Message): boolean => !!m.branch && !m.comparedWith
+  return messages.find((m) => m.id === selectedId && flips(m)) ?? messages.findLast(flips) ?? null
+}
+
+/**
+ * The thinking level the composer's picker shows for the chat on screen: the one it's sent, so a
+ * level the model doesn't list (Off, on Claude Code) shows as the one it becomes. Null when the
+ * model can't think.
+ */
+function thinkingShown(model: ModelInfo | null, level: ReasoningLevel): string | null {
+  return canThink(model) ? thinkingName(levelToSend(level, model ?? undefined)) : null
+}
+
+/**
  * What the commands in shared/commands.ts see of the UI's state. Settings covers the chat, so
  * there it's as if none is open, and the chat's commands (⌘⌫, ⌘R, ⌥↑) don't act on one you can't
  * see. Nor do the provider and model, which the header picks for the chat.
@@ -147,9 +168,11 @@ export function commandContext(s: CommandState): CommandContext {
     lastReply: (reply && messageText(reply)) || null,
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(provider.models, currentModel(s)) : null,
-    thinkingName: provider && canThink(currentModelInfo(s)) ? thinkingName(currentReasoning(s)) : null,
+    thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
+    branched: branchAt(messages, s.selectedMessageId),
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,
     personas: s.personas.length,
+    pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,
     expanded: s.expanded,
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,

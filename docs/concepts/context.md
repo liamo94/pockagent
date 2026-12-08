@@ -32,11 +32,39 @@ This has consequences:
 - Failed replies are left out, even if some text arrived before the error, so the model never
   sees half an answer as something it said. Empty replies are left out too. Replies you stopped
   stay in: you saw them and carried on.
+- Your **memory**, facts kept across chats, goes in the system prompt after your instructions,
+  unless the chat leaves it out (see [memory](memory.md)).
+- What's **pinned** to the chat goes in the system prompt, after your instructions: a line saying
+  what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
   goes in the system prompt (see [compaction](compaction.md)).
+- Only the branch on screen is sent: an edit or a regenerated reply starts a branch, and the
+  others stay saved but unseen (see [messages and parts](messages-and-parts.md#storage)).
+
+So the system prompt is, in order: the no-tools note, your instructions, memory, pins, then the
+summary. What changes least goes first, for the [prompt cache](prompt-caching.md). A quick answer
+adds its note at the very end, for that one reply.
 
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
 result is; see [tokens and cost](tokens-and-cost.md#estimating).
+
+## Pinned context
+
+A long chat loses its start: compaction replaces old messages with a summary, and a summary keeps
+the gist, not the exact spec you pasted or the plan the model wrote. Pinning keeps a piece of text
+in front of the model on every turn. You pin a note, or a copy of a message's text, and it shows as
+a chip above the composer.
+
+Where it goes is the interesting part. The conversation is the part compaction rewrites, so pins
+go in the system prompt instead, which compaction never touches. They sit after your instructions
+and before the summary: pins change less often than the summary does, and the
+[prompt cache](prompt-caching.md) only reads a request's start up to the first thing that
+changed. Editing a pin changes the system prompt, so the next request writes the chat to the cache
+again, the same as changing the system prompt does.
+
+A pin is a copy. Editing it leaves the message it came from alone, so the history stays as it was
+sent. It also costs its tokens on every request, which is why the chips only show when something
+is pinned, and each one's hover says roughly how many tokens it adds (`shared/pins.ts`).
 
 ## PDFs
 
@@ -201,17 +229,20 @@ the `summary.md` prompt, rather than as a conversation. Sent as a conversation, 
 carry on chatting instead of stepping back to describe it.
 
 - **Which model.** Summarising is easy, so it uses the same small, cheap model as titles
-  (`pickSmallModel`). If the chat is too long for that model, it uses the chat's own model, which
-  has read the whole chat before.
-- **When even that's too small,** turns are left out of the transcript, and the transcript says
-  so. The newest stay, and so does the first, which usually says what the chat is for. Better a
-  summary of most of the chat than none.
+  (`pickSmallModel`), always. Not the chat's own model, even for a chat too long for the small
+  one: the chat's model is often the provider's biggest, and a surprise bill is worse than a
+  thinner summary.
+- **A chat too long for it** is read in chunks (`chunkMessages`): the first chunk is summarised,
+  then the next chunk with that summary folded in, and so on, so the last summary covers the
+  whole chat. Each chunk leaves room for the summary so far. A single message too long even for a
+  chunk keeps its end, and the transcript says something was left out.
 - **An earlier summary** can be passed in with the turns that came after it. The prompt asks the
-  model to fold it in, so summaries can build on each other as a chat keeps growing.
+  model to fold it in, which is what makes chunks work, and lets summaries build on each other as
+  a chat keeps growing.
 
 Summaries lose detail by design, so we only use them where that's the point: Copy summary, Move to
-a new chat, and [compaction](compaction.md), which swaps old turns for a summary before a request
-would overflow.
+a new chat (a new chat that starts from one, while the old chat is archived), and
+[compaction](compaction.md), which swaps old turns for a summary before a request would overflow.
 
 ## Claude Code is different
 

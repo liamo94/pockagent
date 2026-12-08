@@ -27,13 +27,6 @@ _Idea_ line says what it is.
 - **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".
-- **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives
-  compaction, and can be updated in place. Today an attachment is part of one old message.
-- **Memory across chats** (Phase 6). Facts you ask it to keep ("I use pnpm", "British spelling") are
-  added to every chat, with a page in Settings to see, edit and delete them. Saves repeating
-  yourself in every chat.
-  _Idea: models remember nothing between requests; memory is text the app saves and adds to the
-  context for you._
 - **Per-app context** (Phase 10): where you came from, and a default persona per app.
 - **Projects** (Phase 8). A group of chats that share instructions, files and a folder, like
   Claude's Projects. It builds on Link folder, and should be designed alongside folders and tags
@@ -57,7 +50,6 @@ _Idea_ line says what it is.
   better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
   _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
   is billed, at the price of being much weaker than the big hosted ones._
-- **Side by side** (Phase 6): one prompt, two models.
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
   that extract something ("turn this email into a calendar event") and for anything that acts on
@@ -72,14 +64,8 @@ _Idea_ line says what it is.
   Claude Code can say the level it applied, so the note could say that instead.
   _Idea: a harness sits between you and the model and makes its own choices, so what you ask the
   harness for isn't always what the model gets._
-- **Rerun on another model** (Phase 6). One click to regenerate a reply with a different model,
-  without changing the chat's model. The quickest way to see whether a bigger model would do better.
-
-## Replies and errors
-
-- **Alternate reply branches** (Phase 6).
-- **Edit any message** (Phase 6). Only your last message can be edited today. Editing an earlier one
-  should start a branch from there. Messages already store `parentId`, so storage is ready.
+- **Delete a branch** (Phase 6). Branches pile up as you edit, and there's no way to remove one you
+  don't want, short of deleting the chat.
 
 ## Rendering replies
 
@@ -191,9 +177,6 @@ pages, and Backspace goes back.
 - **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
-- **Move to a new chat** (Phase 6). Start a fresh chat that carries this one over as a summary, or as
-  the last few turns. Handy when a chat drifts onto a new topic or gets long. Forking from a chosen
-  message is the same idea, and lands with it.
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
@@ -219,8 +202,6 @@ pages, and Backspace goes back.
 - **Refresh models** (shipped). For when a provider releases a model and you don't want to wait for
   the automatic refresh.
 - **Regenerate, Edit last message and Continue** (shipped).
-- **Rerun with model…** (Phase 6). Opens the model list and regenerates the last reply on the model
-  you pick, without changing the chat's model. The ⌘K side of "Rerun on another model" (Models).
 - **Copy last reply, last code block, or the whole chat as Markdown** (shipped). The last code
   block is often the thing you came to paste.
 - **Paste last reply as plain text, and Paste last code block** (shipped). Next to Paste last reply
@@ -269,6 +250,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Agents, tools and extensions
 
+- **A remember tool, and memory by relevance** (Phase 9). The model saves a fact to memory itself
+  when you say something worth keeping, with a chip to undo it, and once memory grows, only the
+  facts close to your message are sent.
+  _Idea: retrieval. Embeddings turn each fact into numbers for what it means, so the app can send
+  the few that match the message instead of every fact every time._
 - **First tools: web search and fetch** (Phase 9).
   _Idea: with a fetch tool the model decides mid-reply to read a page; the app fetches it and hands
   the text back as a tool result, and the model carries on. Attaching a page (shipped) sends the

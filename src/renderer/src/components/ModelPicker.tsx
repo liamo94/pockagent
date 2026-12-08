@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CheckIcon, ChevronDownIcon, KeyRoundIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, ColumnsIcon, KeyRoundIcon, XIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +20,7 @@ import {
 import { cn } from '@/lib/utils'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
 import { personaSummary } from '@shared/personas'
-import { canThink, thinkingLevels, thinkingName } from '@shared/reasoning'
+import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
@@ -181,7 +181,8 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
 export function ThinkingPicker() {
   const setReasoning = useStore((s) => s.setReasoning)
   const model = useCurrentModelInfo()
-  const level = useCurrentReasoning()
+  // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
+  const level = levelToSend(useCurrentReasoning(), model ?? undefined)
   if (!canThink(model)) return null
 
   return (
@@ -214,7 +215,44 @@ export function ModelPicker() {
             <ModelRow model={model} selected={sameModel(model, current)} />
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => runCommand('side-by-side')}>
+          <ColumnsIcon className="size-3.5" />
+          Side by side with…
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * The second model answering each message too, side by side (6.9), until × turns it off. Only
+ * there when one is picked (the model menu's Side by side with…, or ⌘K).
+ */
+export function AlongsidePicker() {
+  const alongside = useStore((s) => s.alongside[s.currentChatId ?? ''] ?? null)
+  const setAlongside = useStore((s) => s.setAlongside)
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  if (!alongside) return null
+  return (
+    <div className="flex min-w-0 shrink items-center text-xs text-muted-foreground">
+      <span className="text-muted-foreground/50">+</span>
+      <button
+        type="button"
+        title="Each message also goes to this model, side by side. Click to pick another."
+        onClick={() => runCommand('side-by-side')}
+        className="max-w-32 truncate rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground"
+      >
+        {modelName(models, alongside)}
+      </button>
+      <button
+        type="button"
+        aria-label="Stop answering side by side"
+        onClick={() => setAlongside(null)}
+        className="rounded-md p-1 hover:bg-muted hover:text-foreground"
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
   )
 }

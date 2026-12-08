@@ -27,8 +27,15 @@ splits them apart again for the model.
 Parts are saved as JSON in the `messages.parts` column. The plain text also goes in
 `messages.content` so full-text search keeps working. Each message also records:
 
-- `parentId`: the message before it. Today that's always the previous one. It's there so
-  branching (alternate replies, forking a chat) can come later without another migration.
+- `parentId`: the message before it. A chat is a tree, not a list: editing a message adds a new
+  one with the same parent, so the two are siblings and each starts its own branch. The chat
+  remembers which branch is on screen by its last message (`chats.leaf_id`), and `listMessages`
+  walks up the parents from there. Everything that builds a request reads that list, so the model
+  only ever sees one branch, as if the others never happened.
+- `branch`: which version of itself a message is ("2 of 3"), worked out when the list is read.
+- `comparedWith`: side by side, two models answer one message at once, as two siblings that name
+  each other. Only one is on the branch, so the model never sees the other; the screen shows both
+  until you keep one, which turns them into ordinary versions.
 - `usage`: tokens the reply used. See [Tokens and cost](tokens-and-cost.md).
 - `finishReason`: why the model stopped writing, e.g. `length` when it was cut off. See
   [Streaming](streaming.md#why-a-reply-ends).
