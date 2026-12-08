@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import Database from 'better-sqlite3'
+import Database from 'better-sqlite3-multiple-ciphers'
 import { messageText } from '@shared/message-parts'
 import type {
   AttachmentKind,
@@ -36,6 +36,7 @@ import {
   type NewChatSettings,
   type NewMessage,
 } from './chat-store'
+import { applyKey } from './encryption'
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
 export const MIGRATIONS = [
@@ -527,16 +528,21 @@ export class SqliteChatStore implements ChatStore {
   private db: Database.Database
   private listeners = new Set<(chatId: string) => void>()
 
+  private temporary: boolean
+
   /**
-   * `path` is a file, or ':memory:' for tests and temporary chats. `temporary`: every chat in it is
-   * one (Chat.temporary), as with-temporary-chats.ts keeps them.
+   * `path` is a file, or ':memory:' for tests and temporary chats. `key`: the file is encrypted
+   * with it (encryption.ts). `temporary`: every chat in it is one (Chat.temporary), as
+   * with-temporary-chats.ts keeps them.
    */
   constructor(
     path: string,
     private now: () => number = Date.now,
-    private temporary = false,
+    { key, temporary = false }: { key?: string; temporary?: boolean } = {},
   ) {
+    this.temporary = temporary
     this.db = new Database(path)
+    if (key) applyKey(this.db, key)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
     // Erasing a chat (Keep chats, the purge) overwrites its text with zeros, rather than leaving it

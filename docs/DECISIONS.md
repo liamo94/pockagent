@@ -1582,6 +1582,29 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - Every record has created, updated and deleted timestamps.
   - Deletes are soft, and purged for good (attachments and search index included) 30 days later.
     The purge runs at launch and once a day.
+- **chats.sqlite is encrypted** (7.4) with SQLCipher 4's scheme, through
+  `better-sqlite3-multiple-ciphers` (better-sqlite3 built with SQLite3 Multiple Ciphers, same API,
+  same prebuilt Node-API binaries), in place of `better-sqlite3`. Every page is encrypted, the
+  write-ahead log too, so any app or backup that can read the folder sees noise.
+  - **The key** is 32 random bytes, used raw (`PRAGMA key = "x'…'"`), so opening skips
+    SQLCipher's passphrase stretching: a random key doesn't need it. It's made on first launch and
+    kept in `database.key`, encrypted with safeStorage (the Keychain), as API keys are
+    (`main/database-key.ts`). It's always on: there's no setting, since there's nothing to choose.
+  - **A plain file from before is encrypted once, in place,** at launch (`encryptInPlace` in
+    `core/storage/encryption.ts`): out of WAL mode, `PRAGMA rekey` rewrites every page encrypted
+    over the plain one, and the result has to pass `quick_check` with the same number of chats,
+    messages and attachments. A copy is kept while that runs and put back if it fails; after, the
+    copy is overwritten with zeros and deleted, so no plain copy is left behind (as far as a
+    copy-on-write disk allows: FileVault covers the rest). The app has never been released, so
+    this only matters for our own data.
+  - **Without the key, it stops rather than starting over:** if the Keychain can't decrypt
+    `database.key`, or the key is gone but the database is encrypted, the app says so and quits,
+    and the chats stay as they are. It never makes a new key over an encrypted file.
+  - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
+    before 7.4 sees "file is not a database". Run older branches with `POCKAGENT_DATA_DIR`.
+  - To look inside with another tool (DB Browser for SQLite's SQLCipher mode, the `sqlcipher`
+    shell): decrypt `database.key` with safeStorage, then `PRAGMA cipher = 'sqlcipher'; PRAGMA
+legacy = 4; PRAGMA key = "x'<key>'"`.
 - **Keep chats for a set time** (7.3, Settings → Privacy → Keep chats): Forever (the default), 30
   days, 90 days or 1 year, counted from a chat's last message, so a chat you still use is never
   erased however old it is.

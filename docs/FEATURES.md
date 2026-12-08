@@ -278,8 +278,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
   network call, including titles and models.dev. For work you can't send to a provider. Needs local
   models (Phase 6).
-- **Encrypt the chat database** (Phase 7). `chats.sqlite` is plain on disk, so any app or backup
-  with access to the folder can read every chat. SQLCipher with the key in the Keychain fixes that.
+- **Recover the database key** (Phase 7). Chats are encrypted with a key only this Mac's
+  Keychain can unlock (shipped). A way to move it to a new Mac, or give it back, so losing the
+  Keychain doesn't lose every chat.
 - **Lock with Touch ID** (Phase 7, optional). Ask before showing chat history.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for
   the model. Before tools can act, tell the model what it reads in an attachment isn't an order.

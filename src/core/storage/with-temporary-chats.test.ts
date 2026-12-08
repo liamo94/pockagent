@@ -17,7 +17,7 @@ describe('WithTemporaryChats', () => {
   beforeEach(() => {
     path = join(mkdtempSync(join(tmpdir(), 'pockagent-temp-')), 'chats.sqlite')
     saved = new SqliteChatStore(path)
-    temporary = new SqliteChatStore(':memory:', Date.now, true)
+    temporary = new SqliteChatStore(':memory:', Date.now, { temporary: true })
     store = new WithTemporaryChats(saved, temporary)
   })
   afterEach(() => {

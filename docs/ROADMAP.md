@@ -48,15 +48,12 @@ Intelligence without trying them against the real thing: trying each for real, a
 that. Tasks 14 and 15 are follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
 ask before using one.
 
-The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 5 (1 to 3
+The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 5 (1 to 4
 done); a review; then one sitting with keys and the Claude Code plan for 15, 14, 8 and 9; then
 the local ones, 10, 11 and 12, with 7 and 13 next to each other since both need a Swift helper,
 and 6 last, since it needs local models that really work; and a review at the end. 16 came from
-1; its place is for the first review to decide.
+1, and 17 from 4; their places are for the first review to decide.
 
-4. **Encrypt the chat database** (SQLCipher, key in the Keychain), with a one-time migration that
-   keeps a backup. Keep `secure_delete` (7.3) on, and decide what happens to the plain file and
-   its backup once the encrypted copy works: deleting a file leaves its bytes on the disk.
 5. **Lock with Touch ID** (optional) before showing chat history.
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
    models.dev. Needs 6.13, and 7.7 for audio.
@@ -108,6 +105,11 @@ and 6 last, since it needs local models that really work; and a review at the en
     that go as text. Pins, memory facts, system prompts and personas are sent too, with every
     message of a chat, and ⌃⌥A's saved prompts fill in `{{clipboard}}` in main, where the window
     never sees it. Check each as it's saved (or filled in), with the same masks. Found by 7.1.
+17. **Moving or recovering the database key.** The chats can only be read with `database.key`,
+    which only this Mac's Keychain can decrypt (7.4). Moving to a new Mac without the Keychain, or
+    losing the Keychain entry, loses every chat. Offer a way out: show the key once to write down,
+    or export it with a password, and a way to give it back when the app can't unlock the chats.
+    Found by 7.4.
 
 ## Phase 8: Files and folders
 
