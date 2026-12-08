@@ -25,14 +25,14 @@ _Idea_ line says what it is.
   (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
   path, or a group that may have one. Liam leans to the first: folders you link are remembered as
   projects, to pick again in a few keys.
+- **A recap in the right voice** (Phase 7). The coming-back recap (6.20) sometimes speaks as the
+  assistant ("the next step was for me to write that script") when it should tell you about the
+  chat. Seen on Claude Code's Haiku 5.5 in 3 of 4 runs.
+  _Idea: a model asked to step outside a conversation still slips into its role in it unless the
+  prompt names the roles from outside._
 
 ## Models
 
-- **One note for every Claude Code call** (Phase 6). Claude Code gets the chat as a transcript,
-  and its system prompt says to carry the conversation on, even for a title or a summary, where
-  the job is something else. Check those still do their job, and make the note neutral if not.
-  _Idea: a harness's own instructions go with every call made through it, so they have to suit
-  calls that aren't chat as well._
 - **Claude Code's thinking in the reply** (Phase 7). A reply through Claude Code never shows
   its thinking: the harness drops thinking blocks, and in 6.39's runs they arrived empty anyway
   (the CLI hides the text unless asked). Asking for a summarised display (the SDK's

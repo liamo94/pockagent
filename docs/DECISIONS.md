@@ -87,6 +87,11 @@ something, and paste the answer back where you were.
   - The transcript only grows at the end, a block per turn, so each run reads the chat so far from
     Claude Code's cache (6.19). It used to end in a closing `</history>` and then your message, so
     each run started differently from the last and wrote the whole chat to the cache again.
+  - The system prompt always ends with the same note, "Continue it naturally and reply to the last
+    <user> turn", on one-off calls too, so a change there would miss every chat's cache. Tried on
+    Haiku 5.5 against a neutral "Reply to the last <user> turn" (6.40, 20 runs): titles, summaries,
+    recaps, image descriptions and a reply shape's JSON did their job under both, even for a chat
+    that asks for a poem or ends on an open request. So it stays.
   - Chat runs set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, which stops a small Haiku call the
     CLI makes of its own each run (about 1,200 tokens on your plan). Listing models doesn't, since
     it also stops the CLI fetching its newest model list.

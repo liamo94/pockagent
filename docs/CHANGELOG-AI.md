@@ -4,6 +4,15 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: the transcript note on one-off calls (6.40)
+
+- **Claude Code's one-off calls do their job under our chat note.** Every run's system prompt ends
+  "Continue it naturally and reply to the last <user> turn", titles and summaries too. Haiku 5.5
+  at Low (20 runs, this note and a neutral "Reply to the last <user> turn"): titles, summaries,
+  recaps, image descriptions and an Event reply shape's JSON came back right under both. The
+  note is unchanged (core/ai/harness/claude-code/model.ts). The recap sometimes says "for me" as
+  the assistant, under both notes (follow-up 7.15). See concepts/harnesses.md.
+
 ## 2026-12-08: Off for Claude Code (6.39)
 
 Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan, each of its 13

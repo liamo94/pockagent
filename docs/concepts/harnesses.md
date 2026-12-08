@@ -19,6 +19,13 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
 - Each run takes one message, so the chat goes inside it as a transcript of `<user>` and
   `<assistant>` turns (see [Context](context.md)). The inspector's Wire tab shows exactly that
   message (see [requests](requests.md)).
+- The harness's own instructions go with every call made through it, not just chat. Ours end
+  with a note to "continue it naturally and reply to the last <user> turn", even on a title or a
+  summary, whose job is something else. That could have made a title call carry on the chat. In
+  practice the job's own prompt wins: tried on Haiku 5.5, a title for a chat that asks for a poem
+  came back as a title, a summary of a chat that ends on a request stayed a summary, and a reply
+  shape stayed bare JSON, under this note and a neutral one alike (6.40). The note stays as it
+  is, since changing it would cost every chat one cache miss.
 - The CLI makes choices of its own: it caches for an hour, picks its own effort when given none,
   and makes a small extra Haiku call each run unless `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is
   set, which pockagent does for chat runs.
