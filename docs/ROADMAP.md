@@ -37,14 +37,9 @@ in a later phase turns out to be cheap, pull it forward.
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-The order agreed at the start of the phase, one PR a task: branches, 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
+The order agreed at the start of the phase, one PR a task: branches, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-7. **Fork from a message, and Move to a new chat** (as a summary or the last few turns). Summarise
-   a chat too long for the summary model in chunks, each building on the last one's summary
-   (`Summariser` already takes an earlier summary), rather than leaving out its middle. Compaction
-   and Copy summary use it too. Not with the provider's biggest model: a surprise bill is worse
-   than a thinner summary.
 9. **Side by side.** One prompt to two models, in two columns. Keep the better reply.
 10. **Capability checks** before sending: images to a model without vision, a long chat to a small
     window. A quick answer's model (6.24) is often a small one, so check ⌃⌥S's screenshot against

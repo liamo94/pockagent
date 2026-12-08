@@ -114,6 +114,8 @@ describe('COMMANDS', () => {
       'System prompt…',
       'Remember…',
       'Leave memory out of this chat',
+      'Fork from here',
+      'Move to a new chat',
       'Pin a note…',
       'Attach clipboard',
       'Attach file…',

@@ -50,6 +50,13 @@ export interface PockagentApi {
      * no longer the persona's, so the chat stops showing one.
      */
     setSystemPrompt(chatId: string, systemPrompt: string | null): Promise<void>
+    /**
+     * A new chat with the messages on screen up to and including `messageId`, and the chat's
+     * settings and pins. Resolves to it; the old chat stays as it was.
+     */
+    fork(chatId: string, messageId: string): Promise<Chat>
+    /** A new chat that starts from a summary of this one, which is archived. Resolves to the new chat. */
+    moveToNewChat(chatId: string): Promise<Chat>
     /** Whether the chat is sent your memory (shared/memory.ts). */
     setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
@@ -324,6 +331,8 @@ export const API_METHODS = {
     setReasoning: true,
     configure: true,
     setUsesMemory: true,
+    fork: true,
+    moveToNewChat: true,
     delete: true,
     restore: true,
     archive: true,

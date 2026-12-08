@@ -11,6 +11,7 @@ import {
   ClipboardPasteIcon,
   CopyIcon,
   EllipsisIcon,
+  GitForkIcon,
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
@@ -255,13 +256,12 @@ function UserMessage({
   const actions = (text || canEdit) && !editing && (
     <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100">
       {text && <CopyButton text={text} iconOnly />}
-      {text && <PinButton message={message} />}
-      {text && <RememberButton text={text} />}
       {canEdit && (
         <Button variant="quiet" size="icon-action" aria-label="Edit" title="Edit" onClick={edit.start}>
           <PencilIcon className="size-3.5" />
         </Button>
       )}
+      <MoreMenu message={message} text={text} />
     </div>
   )
 
@@ -380,22 +380,6 @@ function BranchSwitcher({ message }: { message: Message }) {
   )
 }
 
-/** Opens "Remember" with the message's text, to trim into a fact for every chat. */
-function RememberButton({ text }: { text: string }) {
-  const setRemembering = useStore((s) => s.setRemembering)
-  return (
-    <Button
-      variant="quiet"
-      size="icon-action"
-      aria-label="Remember"
-      title="Remember: keep a fact from this for every chat"
-      onClick={() => setRemembering(text)}
-    >
-      <BrainIcon className="size-3.5" />
-    </Button>
-  )
-}
-
 /**
  * Writes a reply again beside it (a failed one is replaced), with `model` for Rerun with model,
  * then hands the keyboard back.
@@ -440,10 +424,11 @@ function RerunMenu({ message }: { message: Message }) {
   )
 }
 
-/** A reply's less used actions, kept off its row of buttons: Pin to chat and Remember. */
+/** A message's less used actions, kept off its row of buttons: Pin to chat, Remember and Fork. */
 function MoreMenu({ message, text }: { message: Message; text: string }) {
   const pinMessage = useStore((s) => s.pinMessage)
   const setRemembering = useStore((s) => s.setRemembering)
+  const forkFrom = useStore((s) => s.forkFrom)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -452,30 +437,21 @@ function MoreMenu({ message, text }: { message: Message; text: string }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem onSelect={() => reportErrors(pinMessage(message))}>
-          <PinIcon /> Pin to chat
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setRemembering(text)}>
-          <BrainIcon /> Remember…
+        {text && (
+          <DropdownMenuItem onSelect={() => reportErrors(pinMessage(message))}>
+            <PinIcon /> Pin to chat
+          </DropdownMenuItem>
+        )}
+        {text && (
+          <DropdownMenuItem onSelect={() => setRemembering(text)}>
+            <BrainIcon /> Remember…
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => reportErrors(forkFrom(message))}>
+          <GitForkIcon /> Fork from here
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-/** Pins a copy of the message's text to the chat, to go with every message from now on. */
-function PinButton({ message }: { message: Message }) {
-  const pinMessage = useStore((s) => s.pinMessage)
-  return (
-    <Button
-      variant="quiet"
-      size="icon-action"
-      aria-label="Pin to chat"
-      title="Pin to chat: send a copy of this with every message, so it’s never summarised away"
-      onClick={() => reportErrors(pinMessage(message))}
-    >
-      <PinIcon className="size-3.5" />
-    </Button>
   )
 }
 
@@ -652,7 +628,7 @@ function AssistantMessage({
           )}
           {canRerun && message.status !== 'error' && <RerunMenu message={message} />}
           {canPaste && <PasteButton text={text} isLast={isLast} />}
-          {text && !streaming && <MoreMenu message={message} text={text} />}
+          {!streaming && <MoreMenu message={message} text={text} />}
           {recording && (
             <Button
               title="Inspect: see the request behind this reply"

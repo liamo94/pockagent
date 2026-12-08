@@ -29,7 +29,7 @@ import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens
 import { readDocument, type ReadDocument } from '../ai/context/office'
 import type { DocumentFormat } from '@shared/documents'
 import { readPdf } from '../ai/context/pdf'
-import { Summariser } from '../ai/context/summariser'
+import { Summariser, type Summary } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import { ToolRegistry } from '../ai/tools/tool'
@@ -384,9 +384,15 @@ export class ChatService {
 
   /** A short summary of the chat so far, written by a small model. */
   async summarise(chatId: string): Promise<string> {
-    const { store } = this.deps
-    const chat = await store.getChat(chatId)
+    const chat = await this.deps.store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
+    return (await this.summaryOf(chat)).text
+  }
+
+  /** The chat on screen summed up, folding in a compaction summary if it has one. */
+  private async summaryOf(chat: Chat): Promise<Summary> {
+    const { store } = this.deps
+    const chatId = chat.id
     const saved = await store.listMessages(chatId)
     // Your custom instructions steer replies, not what the chat was about, so they're left out.
     const { messages } = await buildContext({
@@ -398,7 +404,75 @@ export class ChatService {
     // In a compacted chat, buildContext starts after the summary, so fold the summary in.
     const summary = saved[latestSummary(saved)]
     const previous = summary ? messageText(summary) : undefined
-    return (await this.summariser.summarise({ chatId, chatModel: chat.model, messages, previous })).text
+    return this.summariser.summarise({ chatId, chatModel: chat.model, messages, previous })
+  }
+
+  /**
+   * A new chat with the messages on screen up to and including `messageId`, their attachments, and
+   * the chat's settings and pins, so you can go another way from there. Resolves to the new chat.
+   * The old one stays as it was.
+   */
+  async fork(chatId: string, messageId: string): Promise<Chat> {
+    const { store } = this.deps
+    const chat = await store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    const messages = await this.listMessages(chatId)
+    const at = messages.findIndex((m) => m.id === messageId)
+    if (at < 0) throw new Error('That message is no longer on screen in its chat.')
+    const fork = await this.copyChat(chat, `Fork: ${chat.title}`)
+    for (const m of messages.slice(0, at + 1)) {
+      if (m.status === 'streaming') continue
+      // What it cost stays with the chat that paid for it.
+      const copy = await store.addMessage({
+        chatId: fork.id,
+        role: m.role,
+        parts: m.parts,
+        model: m.model,
+        status: m.status,
+        attachmentsFrom: m.id,
+      })
+      await store.updateMessage(copy.id, {
+        error: m.error,
+        errorAction: m.errorAction,
+        finishReason: m.finishReason,
+        reasoning: m.reasoning,
+      })
+    }
+    return (await store.getChat(fork.id))!
+  }
+
+  /**
+   * Starts a new chat from a summary of this one (chunked if it's long: Summariser), with the
+   * chat's settings and pins, and archives this one. For a chat that's grown expensive to carry on.
+   */
+  async moveToNewChat(chatId: string): Promise<Chat> {
+    const { store } = this.deps
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, first.')
+    const chat = await store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    const summary = await this.summaryOf(chat)
+    const moved = await this.copyChat(chat, chat.title)
+    await store.addMessage({
+      chatId: moved.id,
+      role: 'summary',
+      parts: textParts(summary.text),
+      model: summary.model,
+      usage: summary.usage,
+    })
+    await store.setArchived(chatId, true)
+    return (await store.getChat(moved.id))!
+  }
+
+  /** A new chat with `chat`'s model, level, system prompt, persona, memory switch and pins. */
+  private async copyChat(chat: Chat, title: string): Promise<Chat> {
+    const { store } = this.deps
+    const { systemPrompt, reasoning, personaId } = chat
+    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId })
+    await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
+    for (const pin of await store.listPins(chat.id)) {
+      await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })
+    }
+    return copy
   }
 
   /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */

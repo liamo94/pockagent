@@ -103,6 +103,16 @@ something, and paste the answer back where you were.
     note…" (a chat that's been saved) and "Pinned (n)…", a page that opens each.
   - A pin is a copy: editing it never changes the message, and the dialog says so.
   - A message's pin is named after its first line, as plain text, up to 40 characters.
+- **Fork and Move to a new chat** (6.7).
+  - Fork from here (a message's ⋯, or ⌘K for the selected message, else the last) makes a new
+    chat with the messages on screen up to and including that one, their attachments, and the
+    chat's model, thinking level, system prompt, persona, memory switch and pins, titled "Fork: …",
+    and opens it. Their cost stays with the chat that paid for it. The old chat is untouched.
+  - Move to a new chat (⌘K, Chat info) summarises the chat, starts a new one with that summary
+    (shown as Summarised, as compaction's is) and the same settings and pins, opens it, and
+    archives the old one, which stays searchable. It's only as a summary: not the last few turns.
+  - Your messages and replies both keep their less used actions under ⋯: Pin to chat, Remember…
+    and Fork from here.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
   _(Default I chose; not discussed.)_ They're fetched at launch, and again when you open the window
   if they're more than 6 hours old, since the app can stay running for weeks. The same refresh
@@ -110,13 +120,13 @@ something, and paste the answer back where you were.
 - **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
   full-size GPT model.
 - **Chat titles** are written automatically by a cheap model (Haiku, or a GPT mini/nano model).
-- **Summaries come from the same cheap model,** or from the chat's own model when the chat is too
-  long for the cheap one. The model reads the chat as a transcript, with images and files named
-  but not sent, and your custom instructions left out. If the chat is too long for both, turns
-  from the middle are left out: the newest stay, and so does the first, which usually says what
-  the chat is for. A summary keeps the goal, decisions, open questions and exact names,
-  numbers and code, in a few sentences up to about 400 words (`summary.md`). Compaction and Copy
-  summary use it.
+- **Summaries come from the same cheap model,** always (6.7). A chat too long for it is read in
+  chunks, each summary folding in the one before (`chunkMessages`), rather than sent to the chat's
+  own model, which is often the provider's biggest: a thinner summary beats a surprise bill. The
+  model reads the chat as a transcript, with images and files named but not sent, and your custom
+  instructions left out. A single message too long for a chunk keeps its end. A summary keeps the
+  goal, decisions, open questions and exact names, numbers and code, in a few sentences up to about
+  400 words (`summary.md`). Compaction, Copy summary and Move to a new chat use it.
 - **Rough cost labels in the model picker:** Cheap, Mid, Pricey or Very expensive, plus a line on what
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
@@ -760,8 +770,7 @@ something, and paste the answer back where you were.
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
-  Continue on a cut-off reply. A reply's Pin to chat and Remember… are under ⋯, to keep its row
-  short; your messages show them as icons beside the bubble.
+  Continue on a cut-off reply. Pin to chat, Remember… and Fork from here are under each message's ⋯.
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
   Open Settings for a rejected key, the provider's billing page when you're out of credit, New chat
   when a chat is too long for the model, and Switch model when the model is unavailable or overloaded.

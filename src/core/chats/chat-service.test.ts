@@ -895,6 +895,49 @@ describe('ChatService', () => {
     await expect(service.keepReplay({ ...replay, error: 'Stopped' })).rejects.toThrow('finished')
   })
 
+  it('forks the branch on screen up to a message into a new chat, with its settings and pins', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model, { systemPrompt: 'Be terse.', reasoning: 'high' })
+    await store.addPin(chat.id, { name: 'Stack', text: 'Postgres.', messageId: null })
+    const file = { kind: 'text', name: 'a.txt', mediaType: 'text/plain', data: new TextEncoder().encode('A') } as const
+    await service.send(chat.id, 'first', [file])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'second', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [, reply] = await store.listMessages(chat.id)
+
+    const fork = await service.fork(chat.id, reply!.id)
+    const { title } = (await store.getChat(chat.id))!
+    expect(fork).toMatchObject({ title: `Fork: ${title}`, systemPrompt: 'Be terse.', reasoning: 'high', model })
+    const copied = await store.listMessages(fork.id)
+    expect(copied.map((m) => [m.role, messageText(m)])).toEqual([
+      ['user', 'first'],
+      ['assistant', 'ok'],
+    ])
+    expect(copied[0]!.attachments.map((a) => a.name)).toEqual(['a.txt'])
+    expect(copied[1]!.usage).toBeNull()
+    expect((await store.listPins(fork.id)).map((p) => p.text)).toEqual(['Postgres.'])
+    expect(await store.listMessages(chat.id)).toHaveLength(4)
+  })
+
+  it('moves a chat to a new one that starts from its summary, and archives it', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service, titler } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'plan the trip', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await vi.waitFor(async () => expect((await store.getChat(chat.id))!.titleSource).toBe('auto'))
+
+    const moved = await service.moveToNewChat(chat.id)
+    const [summary, ...rest] = await store.listMessages(moved.id)
+    expect(summary).toMatchObject({ role: 'summary', model: { modelId: 'claude-haiku' } })
+    expect(rest).toEqual([])
+    expect(titler.doGenerateCalls.length).toBeGreaterThan(1) // the title, then the summary
+    expect((await store.getChat(chat.id))!.archivedAt).not.toBeNull()
+    expect(moved.title).toBe((await store.getChat(chat.id))!.title)
+  })
+
   it('replays the chat as the request sent it, without a summary written since', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
     const { store, service } = setup(chatModel)

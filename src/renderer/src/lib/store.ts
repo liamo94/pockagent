@@ -286,6 +286,10 @@ interface Actions {
   setRemembering(text: string | null): void
   /** Turns memory on or off for the chat on screen. */
   setUsesMemory(usesMemory: boolean): Promise<void>
+  /** A new chat with the messages up to and including `message`, opened. */
+  forkFrom(message: Message): Promise<void>
+  /** A new chat from a summary of the chat on screen, which is archived; opened. */
+  moveToNewChat(): Promise<void>
   /** Pins a copy of a message's text to its chat. */
   pinMessage(message: Message): Promise<void>
   /** Takes a pin off its chat, with Undo. */
@@ -917,6 +921,23 @@ export const useStore = create<StoreState>()((set, get) => {
 
     setModel: (model) => setModelOf(get().currentChatId, model),
     setPersona: (personaId) => setPersonaOf(get().currentChatId, personaId),
+    async forkFrom(message) {
+      const fork = await api.chats.fork(message.chatId, message.id)
+      await get().openChat(fork.id)
+      toast(`Forked into “${fork.title}”. The old chat is as it was.`)
+    },
+    async moveToNewChat() {
+      const chatId = get().currentChatId
+      if (!chatId) return
+      const moving = api.chats.moveToNewChat(chatId)
+      toast.promise(moving, {
+        loading: 'Summarising the chat for a new one…',
+        success: 'Moved to a new chat that starts from a summary. The old one is archived.',
+        error: (error: Error) => error.message,
+      })
+      const moved = await moving
+      await get().openChat(moved.id)
+    },
     async pinMessage(message) {
       const name = pinName(message)
       await api.pins.add(message.chatId, { name, text: messageText(message), messageId: message.id })
