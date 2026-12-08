@@ -10,7 +10,6 @@ import type {
   Message,
   ModelInfo,
   ModelRef,
-  NewChat,
   Persona,
   ProviderId,
   ProviderInfo,
@@ -31,6 +30,7 @@ import {
   currentProvider,
   currentReasoning,
   newChatStart,
+  quickStart,
 } from '@shared/command-context'
 import { chatSettings, findPersona, personaSettings, settingsBefore } from '@shared/personas'
 import { pickModelForProvider } from '@shared/default-model'
@@ -207,6 +207,8 @@ interface State {
   quickShot: { shot: DraftAttachment; shrunk: Promise<AttachmentInput> } | null
   /** What's typed in the answer view's box, kept here so a failed ask puts it back. */
   quickQuestion: string
+  /** The model picked in the answer view for this one question, or null for Settings' (quickStart). */
+  quickModel: ModelRef | null
   /** The chat you deleted last, for "Reopen deleted chat". Cleared once it's back. */
   deletedChat: Chat | null
   /** ⌘F's find bar is open over the chat. Opening another chat closes it. */
@@ -280,6 +282,8 @@ interface Actions {
    */
   askQuick(question: string): Promise<void>
   setQuickQuestion(question: string): void
+  /** Picks the model for this one quick answer, or null for Settings'. */
+  setQuickModel(model: ModelRef | null): void
   /**
    * ⌘O on ⌃⌥S's screenshot: the shot and what you'd typed go to a new chat's composer in the usual
    * window, to write more before sending.
@@ -447,9 +451,6 @@ export const useStore = create<StoreState>()((set, get) => {
         handBack(chatId, queued)
       })
   }
-
-  /** A new chat starts with the model and system prompt you'd set for one in the window, if any. */
-  const newChat = (): NewChat => newChatStart(get())
 
   /**
    * A new chat's draft with what Settings' persona fills in written into it, before you change
@@ -671,15 +672,20 @@ export const useStore = create<StoreState>()((set, get) => {
         break
       case 'quick-ask':
         setQuickShot(null)
-        set({ selection: null, quickChat: null, quickQuestion: '', palette: null })
+        set({ selection: null, quickChat: null, quickQuestion: '', quickModel: null, palette: null })
         break
       case 'selection':
         setQuickShot(null)
-        set({ selection: { text: event.text, chatId: null, replaces: false }, quickChat: null, palette: null })
+        set({
+          selection: { text: event.text, chatId: null, replaces: false },
+          quickChat: null,
+          quickModel: null,
+          palette: null,
+        })
         break
       case 'screenshot':
         setQuickShot({ shot: draftAttachment(event.image), shrunk: shrinkImage(event.image).catch(() => event.image) })
-        set({ selection: null, quickChat: null, quickQuestion: '', palette: null })
+        set({ selection: null, quickChat: null, quickQuestion: '', quickModel: null, palette: null })
         break
       case 'personas-changed':
         void loadPersonas()
@@ -727,6 +733,7 @@ export const useStore = create<StoreState>()((set, get) => {
     quickChat: null,
     quickShot: null,
     quickQuestion: '',
+    quickModel: null,
     deletedChat: null,
     findOpen: false,
     foundMessageId: null,
@@ -864,6 +871,7 @@ export const useStore = create<StoreState>()((set, get) => {
     setSystemPrompt: (systemPrompt) => setSystemPromptOf(get().currentChatId, systemPrompt),
 
     setQuickQuestion: (quickQuestion) => set({ quickQuestion }),
+    setQuickModel: (quickModel) => set({ quickModel }),
 
     async askQuick(question) {
       const quickShot = get().quickShot
@@ -880,7 +888,8 @@ export const useStore = create<StoreState>()((set, get) => {
           set({ quickChat })
         }
       }
-      const ask = async (): Promise<string> => api.quick.ask(question, newChat(), image ? [image] : [])
+      const start = quickStart(get(), get().quickModel)
+      const ask = async (): Promise<string> => api.quick.ask(question, start, image ? [image] : [])
       // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
       if (await startQuick(quickChat, ask)) {
         if (get().quickShot === quickShot) setQuickShot(null)
@@ -915,7 +924,8 @@ export const useStore = create<StoreState>()((set, get) => {
       const replaces = action?.replaces ?? true
       const quickChat = { chatId: null, asked, replaces }
       set({ quickChat })
-      const chatId = await startQuick(quickChat, () => api.quick.act(selection.text, choice, newChat()))
+      const start = quickStart(get(), get().quickModel)
+      const chatId = await startQuick(quickChat, () => api.quick.act(selection.text, choice, start))
       // Unless you've selected something else since.
       if (chatId && get().selection === selection) set({ selection: { ...selection, chatId, replaces } })
     },

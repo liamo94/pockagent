@@ -67,10 +67,6 @@ _Idea_ line says what it is.
 - **Capability checks before sending** (Phase 6). Warn before sending an image to a model that can't
   read images, or a long chat to a model with a small window. models.dev already gives us
   `capabilities` and input types.
-- **A model for quick answers** (Phase 6). Quick questions (⌃⌥Q) rarely need the biggest model.
-  A setting for the one they use, shown in the answer box, would make them faster and cheaper.
-  Its thinking level too: quick answers start at the level for new chats, and High or Max makes a
-  quick question slow.
 - **The effort Claude Code really used** (Phase 6). A reply's notes say what pockagent passed
   Claude Code, but the CLI can lower it again: for the model, or for an organisation's limit.
   Claude Code can say the level it applied, so the note could say that instead.

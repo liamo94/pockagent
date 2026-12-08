@@ -37,7 +37,7 @@ in a later phase turns out to be cheap, pull it forward.
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-The order agreed at the start of the phase, one PR a task: 24, 3, 4; then branches, 5, 6, 8,
+The order agreed at the start of the phase, one PR a task: 3, 4; then branches, 5, 6, 8,
 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
@@ -56,7 +56,8 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
 8. **Rerun with model,** as a button and in ⌘K. The new reply is a branch.
 9. **Side by side.** One prompt to two models, in two columns. Keep the better reply.
 10. **Capability checks** before sending: images to a model without vision, a long chat to a small
-    window.
+    window. A quick answer's model (6.24) is often a small one, so check ⌃⌥S's screenshot against
+    it too.
 11. **Structured output,** used first by saved prompts that set a schema. Concept page: structured
     output (new).
 12. **Gemini and OpenRouter,** one provider file each.
@@ -115,10 +116,6 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     its PDFs gets the whole page limit, and an older PDF that actually goes as text (`pdfsAsFiles`,
     newest first) is counted as the file. Work out which PDFs go as files across the chat once,
     then size each message from that.
-24. **A model for quick answers.** A setting for the model ⌃⌥Q asks, so quick questions can go to a
-    fast, cheap model while new chats keep the default. Today it's the new chat's model. Show it in
-    the answer box, with a way to switch for one question. A thinking level with it: quick answers
-    start at the level for new chats (6.1), and a quick question rarely wants High.
 25. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
     isn't recorded. Showing its request and reply would make it as visible as a chat call.
 26. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and

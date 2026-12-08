@@ -1,7 +1,7 @@
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
-import { modelName, sameModel } from './model-ref'
+import { availableModel, modelName, sameModel } from './model-ref'
 import { findPersona, personaSettings } from './personas'
 import { canThink, thinkingName } from './reasoning'
 import type {
@@ -79,6 +79,22 @@ export function newChatStart(s: DraftState): NewChat {
     reasoning: s.draftReasoning ?? from.reasoning ?? null,
     personaId: fallback ? fallback.id : (s.draftPersonaId ?? null),
   }
+}
+
+/**
+ * What a quick answer (⌃⌥Q, ⌃⌥S) or acting on selected text (⌃⌥A) starts with: a new chat's
+ * start, with Settings' quick-answer model and level in place of its own, and `chosen` (picked in
+ * the answer box for this one question) over both. Off goes to the model's default on a model
+ * that can't turn thinking off (Claude Code).
+ */
+export function quickStart(s: DraftState & Pick<CommandState, 'defaultModel'>, chosen: ModelRef | null): NewChat {
+  const start = newChatStart(s)
+  const setting = s.settings?.quickModel
+  const model = chosen ?? (availableModel(s.providers, setting) ? setting! : start.model)
+  const info = availableModel(s.providers, model ?? s.defaultModel)
+  const level = s.settings?.quickThinking ?? start.reasoning ?? null
+  const takesOff = !info?.capabilities?.reasoningLevels || info.capabilities.reasoningLevels.includes('none')
+  return { ...start, model, reasoning: level === 'none' && !takesOff ? 'provider-default' : level }
 }
 
 type CurrentState = Pick<CommandState, 'chats' | 'currentChatId' | 'defaultModel'> & DraftState

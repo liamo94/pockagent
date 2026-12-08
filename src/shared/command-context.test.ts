@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandContext, currentPersona, newChatStart, type CommandState } from './command-context'
+import { commandContext, currentPersona, newChatStart, quickStart, type CommandState } from './command-context'
 import { DEFAULT_SETTINGS } from './settings'
 import type { Chat, Message, Persona, ProviderInfo } from './types'
 
@@ -150,5 +150,52 @@ describe('newChatStart', () => {
   it('shows the open chat’s persona, not the new chat’s', () => {
     const chats = [{ ...chat('c1'), personaId: null }]
     expect(currentPersona({ ...fresh, chats, currentChatId: 'c1' })).toBeNull()
+  })
+})
+
+describe('quickStart', () => {
+  const opus = { providerId: 'anthropic', modelId: 'opus' }
+  const haiku = { providerId: 'anthropic', modelId: 'haiku' }
+  const sonnetCode = { providerId: 'claude-code', modelId: 'sonnet' }
+  const providers = [
+    { ...anthropic, models: [...anthropic.models, { ...haiku, name: 'Haiku' }] },
+    {
+      id: 'claude-code',
+      name: 'Claude Code',
+      connected: true,
+      models: [{ ...sonnetCode, name: 'Sonnet', capabilities: { reasoning: true, reasoningLevels: ['low', 'high'] } }],
+    },
+  ] as ProviderInfo[]
+  const editor = { id: 'p1', name: 'Editor', systemPrompt: 'You edit.', model: opus, reasoning: 'high' } as Persona
+  const state: CommandState = {
+    ...base,
+    currentChatId: null,
+    providers,
+    personas: [editor],
+    settings: { ...DEFAULT_SETTINGS, newChatPersona: 'p1', quickModel: haiku },
+  }
+
+  it('uses the quick-answer model and Off, keeping the new chat’s persona prompt', () => {
+    expect(quickStart(state, null)).toEqual({
+      model: haiku,
+      systemPrompt: 'You edit.',
+      reasoning: 'none',
+      personaId: 'p1',
+    })
+  })
+
+  it('lets the model picked for this question win, and falls back when the setting’s isn’t there', () => {
+    expect(quickStart(state, opus).model).toBe(opus)
+    const gone = { ...state, settings: { ...state.settings!, quickModel: { providerId: 'openai', modelId: 'x' } } }
+    expect(quickStart(gone, null).model).toBe(opus)
+  })
+
+  it('follows new chats when the settings say the same', () => {
+    const same = { ...state, settings: { ...state.settings!, quickModel: null, quickThinking: null } }
+    expect(quickStart(same, null)).toMatchObject({ model: opus, reasoning: 'high' })
+  })
+
+  it('sends the model’s default for Off on a model that can’t turn thinking off', () => {
+    expect(quickStart(state, sonnetCode).reasoning).toBe('provider-default')
   })
 })

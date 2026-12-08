@@ -302,8 +302,17 @@ something, and paste the answer back where you were.
   - Opening the window any other way while it's shrunk (⌃⌥Space, the menu bar icon) grows it
     back. Hiding it puts it back to the usual size for next time.
 - **Quick answer (⌃⌥Q):** a one-line box opens; type a question and press ↩. It's sent to a new
-  chat with the model and system prompt you'd set for a new chat, and the reply streams in below.
-  ⌃⌥Q again while it has the keyboard hides it.
+  chat with the system prompt you'd set for a new chat, and the reply streams in below. ⌃⌥Q again
+  while it has the keyboard hides it.
+  - **Its own model and thinking level** (6.24): Settings → Chat → Quick answers, a model ("Same
+    as new chats" unless you pick one) and a level (Off unless you change it, since thinking
+    makes a quick question slow; "Same as new chats" is a choice too). On a model that can't turn
+    thinking off (Claude Code), Off sends the model's default. They win over Settings' persona
+    for new chats, whose system prompt still applies. ⌃⌥S and ⌃⌥A use them too, and a saved
+    prompt's own model still wins (`quickStart` in `shared/command-context.ts`).
+  - The box shows the model ("Mock Mini ▾"), and so does ⌃⌥A's list, beside the selection.
+    Picking another there is for that question only: the next one goes back to the setting. The
+    cursor goes back to the box, so ↩ asks.
   - **It asks for a short answer.** `core/ai/prompts/quick-answer.md` goes at the end of the
     system prompt for that reply only, saying it's for a small view that fades: answer directly,
     with no preamble. Opened as a chat, later replies don't get it. Last, so everything before it
