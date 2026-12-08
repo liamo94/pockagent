@@ -33,11 +33,18 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-What's left: the end-of-phase review. Where 5.18, added by 5.10, goes is for that review.
+What's left: 5.18 and 5.19, together in one PR. The end-of-phase review (2026-12-08) agreed to do
+both before Phase 5 ends: they both change the preview's own script. 5.19 runs a preview's scripts
+only once you press Run scripts.
 
 18. **Links in a preview.** A link in an HTML preview stays put (5.10), since the frame can't load
     anything else. Send its address to the UI instead (the preview's script already talks to it),
     and open it through `checkLink` and `window.openLink`, as a link in a reply does.
+19. **WebRTC in a preview.** A preview's policy keeps it off the network, but no policy covers
+    WebRTC: its script can still reach a STUN or TURN server (DECISIONS → HTML and SVG previews).
+    Electron can't turn WebRTC off for a frame, so a preview's scripts run only once you press Run
+    scripts (per block, for the session, like Load from the web). An SVG or a page without scripts
+    still shows at once, and the height script keeps running, allowed by a nonce.
 
 ## Phase 6: Model and context controls
 

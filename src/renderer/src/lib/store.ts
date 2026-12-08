@@ -769,11 +769,19 @@ export const useStore = create<StoreState>()((set, get) => {
 
     async askQuick(question) {
       const quickShot = get().quickShot
-      // The answer shows the shot it's about. Shrinking takes a moment, and the question waits for it anyway.
-      const image = quickShot ? await quickShot.shrunk : undefined
-      const shot = image && { image, url: await dataUrl(image) }
-      const quickChat = { chatId: null, asked: question.trim(), replaces: false, shot }
+      // The answer shows at once, so a second ↩ can't ask again while the shot is being shrunk.
+      let quickChat: NonNullable<State['quickChat']> = { chatId: null, asked: question.trim(), replaces: false }
       set({ quickChat })
+      const image = quickShot ? await quickShot.shrunk : undefined
+      if (image) {
+        // Its thumbnail is the shrunk shot, the one the model gets. Unless you've moved on meanwhile.
+        const url = await dataUrl(image).catch(() => null)
+        if (get().quickChat !== quickChat) return
+        if (url) {
+          quickChat = { ...quickChat, shot: { image, url } }
+          set({ quickChat })
+        }
+      }
       const ask = async (): Promise<string> => api.quick.ask(question, newChat(), image ? [image] : [])
       // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
       if (await startQuick(quickChat, ask)) {

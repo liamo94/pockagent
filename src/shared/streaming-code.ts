@@ -44,6 +44,16 @@ export function fencedCode(block: string): FencedCode | null {
   return { language, code, end: null }
 }
 
+/**
+ * The code block at the start of a reply's last block, to render a run of lines at a time while it
+ * streams in (`StreamingCode`), or null to render the block as Markdown. A ```` ```math ```` block is
+ * display maths, not code (rehype-katex draws it), so it renders as maths as it streams, as before.
+ */
+export function streamingCode(block: string): FencedCode | null {
+  const code = fencedCode(block)
+  return code && code.language !== 'math' ? code : null
+}
+
 /** A run of lines is at least this long before it can end at a blank line… */
 const MIN_LINES = 20
 /** …and ends here whatever comes next. */
