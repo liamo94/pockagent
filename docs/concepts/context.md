@@ -285,6 +285,8 @@ a new chat (a new chat that starts from one, while the old chat is archived), an
 
 ## Claude Code is different
 
-Claude Code takes one new message per run, not a conversation. So for Claude Code we put the
-earlier turns inside a `<history>` block at the top of your latest message
-(`core/ai/harness/claude-code/model.ts`, `toClaudeInput`). Same idea, different packaging.
+Claude Code takes one new message per run, not a conversation. So for Claude Code the whole chat
+goes inside that message as a transcript, each turn wrapped in `<user>` or `<assistant>`
+(`core/ai/harness/claude-code/model.ts`, `toClaudeInput`). Same idea, different packaging. The
+transcript only ever grows at the end, so the CLI can read it back from its cache (see
+[prompt caching](prompt-caching.md#claude-code)).

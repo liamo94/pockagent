@@ -30,9 +30,12 @@ _Idea_ line says what it is.
   (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
   path, or a group that may have one. Liam leans to the first: folders you link are remembered as
   projects, to pick again in a few keys.
-- **Find where tokens go to waste** (Phase 6). Check every kind of call against the usage log and
-  the inspector: what it sends, what it reads from the cache, and whether anything is sent when
-  you only open or switch chats. Cheaper replies come from fixing what this finds.
+
+- **Titles from the cheapest small model** (Phase 6). Titles and summaries go to the first of a
+  provider's small models in its list ("mini" before "nano"), not the cheapest: on OpenAI that's
+  gpt-5.4-mini at $0.75 a million tokens in, where gpt-5-nano is $0.05. Found by the 6.19 audit.
+  _Idea: a title is a one-off job any small model does well, so its price is all that tells two
+  apart._
 - **Coming back to a long chat** (Phase 6). Reopening a chat is free, but the first message after a
   pause writes the whole chat to the cache again. For a big chat with a cold cache, say what the
   next message will cost, recap where you left off, and offer Compact or Move to a new chat.
@@ -40,6 +43,12 @@ _Idea_ line says what it is.
   you left a minute ago, even though nothing in it changed._
 
 ## Models
+
+- **Off for Claude Code** (Phase 6). The CLI can't be told Off through `--effort`, but it has a
+  `CLAUDE_CODE_DISABLE_THINKING` switch, so models that can stop thinking (Haiku 4.5, Sonnet 5,
+  Opus 4.8) could offer Off there too. Which models honour it needs trying.
+  _Idea: a harness exposes some of the model's settings and not others; an environment variable
+  can be the only way in._
 
 - **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
   its default window, often 4K, so chats compact early.

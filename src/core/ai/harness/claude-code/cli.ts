@@ -195,6 +195,9 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       prompt,
       options: {
         ...chatOptions(connection.path),
+        // Without it, each run also makes a small Haiku call of its own (about 1,200 tokens in) on
+        // your plan. Not for listModels: it also stops the CLI fetching its newest model list.
+        env: { ...claudeEnv(connection.path), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
         model: modelId,
         systemPrompt: system,
         ...(effort ? { effort } : {}),

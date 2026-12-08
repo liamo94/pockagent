@@ -61,12 +61,7 @@ the second review), and a review at the end. Trying group C's providers for real
     chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
     breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
     one if it's as good. Concept page: prompt caching.
-19. **Find where tokens go to waste.** An audit with the usage log and the inspector, not a
-    feature. For each kind of call, check what it sends and what it reads from the cache: the
-    second message in a chat, Claude Code's `<history>` block from one run to the next (it grows at
-    the end, so it should cache, but the CLI decides), titles and summaries, and whether opening
-    the app, switching chats or reopening an old one sends anything at all. Fix what turns up, and
-    put the numbers in the concept page. Concept page: prompt caching.
+
 20. **Coming back to a long chat.** Opening a chat sends nothing, so it costs nothing. The first
     message after a pause is the expensive one: the cache has expired, so the whole chat is written
     to it again at 1.25× the input price. When a big chat (over 20K tokens, say) has a cold cache,
@@ -81,6 +76,13 @@ the second review), and a review at the end. Trying group C's providers for real
     when it's added in Settings → Saved prompts, as audio is transcribed there (6.26): keep the
     description in `prompt_attachments.extracted_text`, and `promptFiles` hands it on as the
     image's `description`. Concept page: context.
+38. **Titles from the cheapest small model.** `pickSmallModel` takes the first small model in a
+    provider's list, word by word ("mini" before "nano"), so OpenAI titles go to gpt-5.4-mini when
+    gpt-5-nano costs a fifteenth as much. Pick the cheapest of a provider's small models that has
+    a price, newest first on a tie. Found by 6.19.
+39. **Off for Claude Code.** Try the CLI's `CLAUDE_CODE_DISABLE_THINKING` on each model (on your
+    plan, no money): which accept it, which refuse, which ignore it. If some honour it, offer Off
+    for those, set through the run's environment. Concept page: reasoning.
 
 ## Phase 7: Privacy
 
@@ -133,6 +135,7 @@ before 6, which needs local models that really work.
     (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
     would be faster and do all three. Weigh the build step against what 12 finds. Concept page:
     harnesses.
+
 
 ## Phase 8: Files and folders
 

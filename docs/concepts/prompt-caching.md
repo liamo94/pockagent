@@ -63,7 +63,7 @@ would add the markers after the recorder had seen the call, and the inspector wo
 
 Only Anthropic gets breakpoints. A provider definition says it needs them with `cacheBreakpoints`
 (`core/ai/models/definition.ts`), and `ProviderRegistry.languageModel` adds them. OpenAI caches
-without them, and Claude Code manages its own cache inside the CLI. Titles and summaries get none
+without them, and Claude Code manages its own cache inside the CLI (see [below](#claude-code)). Titles and summaries get none
 either: nothing sends their prompt again, so writing it to the cache would only make them dearer.
 
 ## What it costs
@@ -107,6 +107,58 @@ read or written. So a short chat shows no caching at all. The system prompt's br
 counts when the system prompt reaches the minimum on its own: the no-tools note is about 80
 tokens, so it takes your custom instructions, memory, pins or a summary. Until then, the chat's breakpoint does
 the work.
+
+## Claude Code
+
+Claude Code caches on its own, and we can't place its breakpoints. What we can do is send it
+something it can cache. It puts one at the end of the message it sends, and it uses the **1-hour**
+cache (its usage splits writes by TTL: `cache_creation.ephemeral_1h_input_tokens`).
+
+Each run is one message with the chat inside it as a transcript (see
+[context](context.md#claude-code-is-different)). The transcript used to put the earlier turns in a
+`<history>` block and then your message, all as one block of text. Each run's message then
+started like the last one's but differed before its end, so there was nothing to read back. A
+4-turn chat on Haiku 5.5 with a 2,000-word document, as measured in group E:
+
+| Turn | Read, `<history>` | Written, `<history>` | Read, transcript | Written, transcript |
+| ---- | ----------------: | -------------------: | ---------------: | ------------------: |
+| 1    |                 0 |                4,714 |                0 |               4,762 |
+| 2    |                 0 |                4,881 |            4,126 |                 728 |
+| 3    |                 0 |                4,923 |            4,222 |                 672 |
+| 4    |                 0 |                4,993 |            4,264 |                 709 |
+
+Now each turn is its own block, nothing closes the transcript, and the note about it is always in
+the system prompt, so a run's message is the last run's with blocks added at the end. From the
+second turn on, about 85% is read from the cache, and each run costs about half as much at API
+prices (Claude Code reports $0.0007 against $0.0015). On a plan you don't pay per token, but the
+plan's limits count them.
+
+The 1-hour cache shows: a fifth turn sent seven minutes after the fourth still read 4,338 tokens
+from it, and a sixth sent twenty minutes after that read 4,377.
+
+## Where tokens go
+
+An audit of every kind of call (6.19), with the usage log and a record of every request the app
+made:
+
+- **Opening the app, switching chats and reopening one send nothing.** Not even a token count:
+  the chat's size comes from the last reply's usage and an estimate.
+- **The second message reads the first from the cache.** On OpenAI, which caches by itself, a
+  4-turn chat on gpt-5-mini with a 2,000-word document read 2,304 of 2,474 tokens on turn 2 and
+  2,432 on turns 3 and 4 (93–97%). On Anthropic, through our two breakpoints, a 4-turn chat on
+  Haiku 5.5 read 3,942 of 4,041 on turn 2 and 99% after. Claude Code: see above.
+- **Titles and summaries are one-offs,** so they get no breakpoints and read nothing. A title
+  sends about 460 tokens. They go to the provider's first small model, which on OpenAI is
+  gpt-5.4-mini rather than the cheaper gpt-5-nano (6.38).
+- **Claude Code made a call of its own each run:** about 1,200 tokens to Haiku 5.5, on top of
+  the reply, whatever the chat's model. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` stops it, so
+  chat runs set it. Listing models doesn't, because it also stops the CLI fetching its newest model
+  list.
+- **Claude Code adds about 850 tokens of its own** to every run, its system prompt beside ours.
+  We can't remove that, but the cache covers it from the second turn.
+- **Claude Code caches titles too.** A title run writes its whole request, about 1,400 tokens, to
+  the 1-hour cache, and nothing reads it back. The CLI decides that, so it stays. In the app, the
+  chat itself then read 4,200 of 4,669 tokens on turn 2 and 4,304 of 4,700 on turn 3.
 
 ## Seeing it
 

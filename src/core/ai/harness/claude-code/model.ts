@@ -44,31 +44,28 @@ export function effortFor(reasoning: LanguageModelV4CallOptions['reasoning']): E
   return reasoning
 }
 
-const HISTORY_NOTE =
-  'Earlier turns of this conversation are included at the start of the latest message, inside <history>. ' +
-  'Continue the conversation naturally and reply to the latest message.'
+const TRANSCRIPT_NOTE =
+  'The conversation so far is in the latest message, as <user> and <assistant> turns, oldest first. ' +
+  'Continue it naturally and reply to the last <user> turn.'
 
 /**
- * Claude Code takes one new message per run, not a whole conversation. So earlier turns go in
- * front of your latest message as a transcript, images included. Each run stands alone, which
- * keeps regenerate and edit simple.
+ * Claude Code takes one new message per run, not a whole conversation. So the chat goes as a
+ * transcript inside that message, each turn wrapped in <user> or <assistant>, images included. Each
+ * run stands alone, which keeps regenerate and edit simple.
+ *
+ * Each turn is blocks of its own, and nothing closes the transcript, so the next run's message
+ * starts with this one's. Claude Code caches up to the end of its message, so the next run reads
+ * the chat so far from the cache instead of writing it again. The note is always there for the
+ * same reason: the system prompt comes first, and a change there would miss the whole cache.
  */
 export function toClaudeInput(prompt: LanguageModelV4Prompt): { system: string; content: ClaudeContent } {
   const system: string[] = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : []))
-  const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
-  const latest = turns.at(-1)
-  const content: Block[] = []
-
-  if (turns.length > 1) {
-    system.push(HISTORY_NOTE)
-    content.push(text('<history>'))
-    for (const turn of turns.slice(0, -1)) {
-      content.push(text(`<${turn.role}>`), ...toBlocks(turn.content), text(`</${turn.role}>`))
-    }
-    content.push(text('</history>'))
-  }
-  if (latest) content.push(...toBlocks(latest.content))
-  return { system: system.join('\n\n'), content: joinText(content) }
+  const content = prompt.flatMap((turn) =>
+    turn.role === 'user' || turn.role === 'assistant'
+      ? joinText([text(`<${turn.role}>`), ...toBlocks(turn.content), text(`</${turn.role}>`)])
+      : [],
+  )
+  return { system: [...system, TRANSCRIPT_NOTE].join('\n\n'), content }
 }
 
 const text = (value: string): Block => ({ type: 'text', text: value })
@@ -93,7 +90,7 @@ function toBlocks(parts: Extract<LanguageModelV4Prompt[number], { role: 'user' |
   })
 }
 
-/** Merges neighbouring text blocks so the transcript reads as one piece. */
+/** Merges a turn's neighbouring text blocks so it reads as one piece. */
 function joinText(blocks: Block[]): ClaudeContent {
   const joined: Block[] = []
   for (const block of blocks) {

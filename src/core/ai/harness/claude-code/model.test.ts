@@ -45,12 +45,13 @@ function fakeClaude(messages: SDKMessage[], applied?: EffortLevel | null) {
 }
 
 describe('toClaudeInput', () => {
-  it('sends a first message as is', () => {
+  it('sends a first message as the first turn of a transcript', () => {
     const input = toClaudeInput([
       { role: 'system', content: 'Be brief.' },
       { role: 'user', content: [{ type: 'text', text: 'hi' }] },
     ])
-    expect(input).toEqual({ system: 'Be brief.', content: [{ type: 'text', text: 'hi' }] })
+    expect(input.system).toMatch(/^Be brief\.\n\nThe conversation so far is in the latest message/)
+    expect(input.content).toEqual([{ type: 'text', text: '<user>\nhi\n</user>' }])
   })
 
   it('puts earlier turns, images included, in front of the latest message', () => {
@@ -65,12 +66,24 @@ describe('toClaudeInput', () => {
       { role: 'assistant', content: [{ type: 'text', text: 'A red square.' }] },
       { role: 'user', content: [{ type: 'text', text: 'and now?' }] },
     ])
-    expect(input.system).toContain('<history>')
     expect(input.content).toEqual([
-      { type: 'text', text: '<history>\n<user>' },
+      { type: 'text', text: '<user>' },
       { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AQID' } },
-      { type: 'text', text: 'what is this?\n</user>\n<assistant>\nA red square.\n</assistant>\n</history>\nand now?' },
+      { type: 'text', text: 'what is this?\n</user>' },
+      { type: 'text', text: '<assistant>\nA red square.\n</assistant>' },
+      { type: 'text', text: '<user>\nand now?\n</user>' },
     ])
+  })
+
+  it('only ever adds to the end, so the next run can read this one from the cache', () => {
+    const first = toClaudeInput([{ role: 'user', content: [{ type: 'text', text: 'hi' }] }])
+    const next = toClaudeInput([
+      { role: 'user', content: [{ type: 'text', text: 'hi' }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'Hello!' }] },
+      { role: 'user', content: [{ type: 'text', text: 'how are you?' }] },
+    ])
+    expect(next.system).toBe(first.system)
+    expect(next.content.slice(0, first.content.length)).toEqual(first.content)
   })
 
   it('sends a PDF as a document block', () => {
@@ -89,12 +102,13 @@ describe('toClaudeInput', () => {
       },
     ])
     expect(input.content).toEqual([
+      { type: 'text', text: '<user>' },
       {
         type: 'document',
         source: { type: 'base64', media_type: 'application/pdf', data: 'AQID' },
         title: 'report.pdf',
       },
-      { type: 'text', text: 'Summarise it.' },
+      { type: 'text', text: 'Summarise it.\n</user>' },
     ])
   })
 })
@@ -109,9 +123,9 @@ describe('ClaudeCodeModel', () => {
     expect((await result.usage).inputTokens).toBe(15)
     // What it would have cost at API prices, for the note on the reply.
     expect(await result.providerMetadata).toEqual({ plan: { apiCost: 0.04 } })
-    expect(calls[0]!.system).toBe('Be brief.')
+    expect(calls[0]!.system).toMatch(/^Be brief\./)
     // What Claude Code was handed stands in for the body on the wire, for the inspector.
-    expect((await result.request).body).toEqual({ system: 'Be brief.', content: [{ type: 'text', text: 'hi' }] })
+    expect((await result.request).body).toEqual({ system: calls[0]!.system, content: calls[0]!.content })
   })
 
   it('passes a thinking level as Claude Code’s effort, and says so in the body', async () => {

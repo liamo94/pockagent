@@ -82,8 +82,14 @@ something, and paste the answer back where you were.
   - It's plain chat: tools, MCP servers, skills and settings files are all off, and it runs in an empty
     folder. It only connects when you press Connect, and it requires a Claude plan login (not an API key).
   - API key variables are removed from its environment, so it can't bill an API account by surprise.
-  - Each run stands alone: earlier turns are sent in front of your latest message, so regenerate and edit
+  - Each run stands alone: the chat goes in the message as a transcript, so regenerate and edit
     work as usual. Each reply has a short startup delay (about 1.5 seconds to the first words).
+  - The transcript only grows at the end, a block per turn, so each run reads the chat so far from
+    Claude Code's cache (6.19). It used to end in a closing `</history>` and then your message, so
+    each run started differently from the last and wrote the whole chat to the cache again.
+  - Chat runs set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, which stops a small Haiku call the
+    CLI makes of its own each run (about 1,200 tokens on your plan). Listing models doesn't, since
+    it also stops the CLI fetching its newest model list.
   - We use your installed `claude`, not the copy bundled with the SDK (about 300 MB), which is left out of
     the app.
   - **For personal use.** Anthropic's Agent SDK docs say third-party apps shouldn't offer Claude.ai login

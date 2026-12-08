@@ -19,6 +19,16 @@ Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan.
   sent one message of about 250K tokens fails in about a second with "Prompt is too long · the
   request is ~389271 tokens (limit 200000) … A single-exchange conversation cannot be compacted".
   `classifyError` reads it as too long, so the error box and compaction work as for an API key.
+- **Claude Code caches for an hour, but our transcript never hit it** (6.19). The CLI marks the end
+  of its message with the 1-hour cache. Our `<history>` block ended with `</history>` and then the
+  latest message, all as one text block, so no run started with the last one's message and each
+  wrote the whole chat again (0 read on every turn). The transcript is now a block per turn and
+  only grows at the end, and from turn 2 about 85% is read back (core/ai/harness/claude-code/
+  model.ts). See concepts/prompt-caching.md#claude-code.
+- **Each Claude Code run made a Haiku call of its own,** about 1,200 tokens in, listed in the
+  result's `modelUsage`. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` stops it, and chat runs now
+  set it. It also stops the CLI fetching its model catalogue, which changes `supportedModels()`
+  (a newer model went missing), so listing models leaves it unset.
 
 ## 2026-12-08: group D (PDF text, transcription records, spending, image descriptions)
 
