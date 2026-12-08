@@ -82,6 +82,12 @@ describe('messagePieces', () => {
     expect(count(pieces, 'end')).toBe(1)
   })
 
+  it('leaves out HTML and SVG that start as previews, but reads a fragment’s code', () => {
+    const pieces = reply('```html\n<html><body>Hello page</body></html>\n```\n\n```html\n<button>Save</button>\n```')
+    expect(count(pieces, 'Hello page')).toBe(0)
+    expect(count(pieces, 'Save')).toBe(1)
+  })
+
   it('reads every text part of a reply, and skips its thinking', () => {
     const pieces = messagePieces({
       role: 'assistant',
@@ -96,9 +102,11 @@ describe('messagePieces', () => {
     expect(count(pieces, 'firstsecond')).toBe(0)
   })
 
-  it('reads your message as you wrote it, and no summary', () => {
-    const text = [{ type: 'text' as const, text: 'Is **this** bold?' }]
-    expect(count(messagePieces({ role: 'user', parts: text }), '**this**')).toBe(1)
+  it('reads your message as it renders, with its line breaks, and no summary', () => {
+    const text = [{ type: 'text' as const, text: 'Is **this** bold?\nNext line' }]
+    const pieces = messagePieces({ role: 'user', parts: text })
+    expect(count(pieces, '**this**')).toBe(0)
+    expect(count(pieces, 'this bold?\nNext')).toBe(1)
     expect(messagePieces({ role: 'summary', parts: text })).toEqual([])
   })
 })

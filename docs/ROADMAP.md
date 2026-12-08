@@ -33,27 +33,18 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed after the mid-phase review: 5.10, 5.7, 5.9, 5.12, 5.13 with 5.14, 5.11, and a
-review at the end.
+What's left: 5.18 and 5.19, together in one PR. The end-of-phase review (2026-12-08) agreed to do
+both before Phase 5 ends: they both change the preview's own script. 5.19 runs a preview's scripts
+only once you press Run scripts.
 
-7. **Images in replies:** enlarge, save, copy. Remote images load on click, so reading a reply doesn't
-   tell a server you're there.
-9. **Copy and paste as formatted text,** alongside Markdown and plain text (4.5 added Paste as
-   plain text to Paste back's menu; formatted goes in the same menu, and Copy gets one).
-10. **HTML and SVG preview** in a sandboxed frame.
-11. **Read PDFs and Office files off the main thread.** `core/ai/context/pdf.ts` runs PDF.js in
-    main, which waits while it reads: about half a second for 200 pages of text. `office.ts` unzips
-    and parses there too. Time a big, image-heavy PDF and a big spreadsheet, and move the reading
-    to a worker if it holds the window up.
-12. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
-    code.
-13. **Shrink images without waiting.** `shrinkImage` (`renderer/src/lib/attachments.ts`) waits on
-    `OffscreenCanvas.convertToBlob`, which only encodes when the window is idle, with a fallback of
-    about a second per encode; right after a quick answer, a ⌃⌥S shot took up to 14 seconds in a
-    test. Time it with a real Retina shot, and if it shows, encode in main with `nativeImage`
-    (`resize`, `toJPEG`) or in a worker.
-14. **The shot in a screenshot's quick answer.** The answer view shows a ⌃⌥S question without its
-    shot; a small thumbnail beside the question, as ⌃⌥A's answer shows the selected text.
+18. **Links in a preview.** A link in an HTML preview stays put (5.10), since the frame can't load
+    anything else. Send its address to the UI instead (the preview's script already talks to it),
+    and open it through `checkLink` and `window.openLink`, as a link in a reply does.
+19. **WebRTC in a preview.** A preview's policy keeps it off the network, but no policy covers
+    WebRTC: its script can still reach a STUN or TURN server (DECISIONS → HTML and SVG previews).
+    Electron can't turn WebRTC off for a frame, so a preview's scripts run only once you press Run
+    scripts (per block, for the session, like Load from the web). An SVG or a page without scripts
+    still shows at once, and the height script keeps running, allowed by a nonce.
 
 ## Phase 6: Model and context controls
 

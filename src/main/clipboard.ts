@@ -41,9 +41,13 @@ export class ClipboardOffers {
     this.handled = (await read())?.signature ?? null
   }
 
-  /** Puts text on the clipboard without offering it back to you. */
-  async writeText(text: string): Promise<void> {
-    await clipboard.writeText(text)
+  /**
+   * Puts text on the clipboard without offering it back to you. With `html`, the formatted version
+   * goes too (shared/formatted.ts), and the app it's pasted into picks.
+   */
+  async writeText(text: string, html?: string): Promise<void> {
+    if (html) await clipboard.write([new ClipboardItem({ 'text/plain': text, 'text/html': html })])
+    else await clipboard.writeText(text)
     this.handled = signature(text)
   }
 
