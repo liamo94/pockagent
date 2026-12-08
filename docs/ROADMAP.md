@@ -39,9 +39,9 @@ and Claude Code login, so they're best run together. Tasks 19 and 27 are the sam
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
 then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a
-second review; then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the
-end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13). The second review added
-37, not placed yet.
+second review (done); then the experiments together (14, 15, 16, 17, 19, 27), 20, then 37 (from
+the second review), and a review at the end. Trying group C's providers for real moved to Phase 7
+(7.8 to 7.13).
 
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
