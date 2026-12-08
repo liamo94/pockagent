@@ -355,7 +355,7 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay' | 'transcription' | 'description'
+  kind: 'reply' | 'continue' | 'title' | 'summary' | 'recap' | 'replay' | 'transcription' | 'description'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string

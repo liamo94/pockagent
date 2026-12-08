@@ -130,6 +130,26 @@ It has to be sent without streaming, which `max_tokens: 0` refuses. But it costs
 minutes for as long as you're away, so a pause of half an hour costs six of them, and the app
 has to be running to send them. The hour needs nothing.
 
+### Coming back to a chat
+
+Opening a chat sends nothing, so it costs nothing. The first message after the cache has expired
+is the expensive one: the whole chat goes again at full price, and for Anthropic it's written to
+the cache again at more than that. So when a chat of 20,000 tokens or more has gone cold, a note
+above the composer says so, with what the next message will cost and what it would while cached
+(`shared/cache-warmth.ts`): "Welcome back. The cache has expired, so your next message writes about
+35K tokens to it again: about $0.0069, where it'd be $0.00035 while cached."
+
+The cache is cold once its time has passed since the last reply on the chat's model (each model
+has its own): Anthropic's is the Prompt cache setting, OpenAI's we take as 10 minutes, since it
+keeps a prompt for 5 to 10 minutes of quiet and doesn't say which. Claude Code is left out: your
+plan pays, and it caches for an hour on its own. Chat info says "Warm for 42 more minutes" or
+"Cold".
+
+The note offers Compact and Move to a new chat, which make the next request smaller, and "where
+you left off": the latest compaction summary when there is one, or a button that has the small
+summary model write a recap (`recap.md`). The recap is shown, not saved or sent on, and it costs a
+little too, since writing it reads the whole chat.
+
 ## Too short to cache
 
 Anthropic caches nothing shorter than a minimum, which depends on the model:

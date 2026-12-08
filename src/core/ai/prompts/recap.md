@@ -1,0 +1,1 @@
+Someone is coming back to the conversation below after a break. In two to four sentences, remind them where they left off: what they were working on, where it got to, and what was about to happen next. Write to them directly ("You were…"), in the language of the conversation. If an earlier summary is given, it covers what came before the conversation. Reply with the recap only.

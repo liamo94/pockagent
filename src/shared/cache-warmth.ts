@@ -1,0 +1,72 @@
+import { sameModel } from './model-ref'
+import type { CacheTtl } from './settings'
+import type { Chat, Message, ModelPrice, ProviderId } from './types'
+
+/**
+ * Coming back to a long chat (6.20): opening a chat sends nothing, but the first message after a
+ * pause is the expensive one. The prompt cache has expired, so the whole chat is read at full price
+ * again, or for Anthropic written to the cache again at more than that. These say when a chat's
+ * cache has gone cold and what the next message will cost. See docs/concepts/prompt-caching.md.
+ */
+
+/** A chat this big (tokens) gets the note when its cache has gone cold. */
+export const COLD_NOTE_FROM = 20_000
+
+/** OpenAI caches by itself for 5 to 10 minutes of quiet, and doesn't say which. */
+const OPENAI_CACHE_MS = 10 * 60_000
+
+/**
+ * How long a provider keeps a chat cached after its last request, or null when we don't say:
+ * Claude Code (your plan pays, and it caches for an hour on its own), local models, and providers
+ * whose cache we don't know.
+ */
+export function cacheLasts(providerId: ProviderId, ttl: CacheTtl): number | null {
+  if (providerId === 'anthropic') return ttl === '1h' ? 60 * 60_000 : 5 * 60_000
+  if (providerId === 'openai') return OPENAI_CACHE_MS
+  return null
+}
+
+/**
+ * Whether the chat's cache is warm, and until when, from its last reply on the chat's model (the
+ * cache is per model). Cold with `since: null` when no reply on this model has been sent, such as
+ * after switching model. Null for a provider whose cache we don't follow.
+ */
+export type CacheWarmth = { warm: true; until: number } | { warm: false; since: number | null }
+
+export function cacheWarmth(chat: Chat, messages: Message[], ttl: CacheTtl, now = Date.now()): CacheWarmth | null {
+  const lasts = cacheLasts(chat.model.providerId, ttl)
+  if (lasts === null) return null
+  // The cache's clock starts with the request, which is when the reply was made.
+  const last = messages.findLast((m) => m.role === 'assistant' && sameModel(m.model, chat.model))
+  if (!last) return { warm: false, since: null }
+  const until = last.createdAt + lasts
+  return until > now ? { warm: true, until } : { warm: false, since: until }
+}
+
+/**
+ * What sending `tokens` again costs, cold and warm. Anthropic writes a cold chat to the cache at
+ * its write price (twice input for an hour); OpenAI reads it at the full input price. Warm, both
+ * read it from the cache. Null without a price.
+ */
+export function nextMessageCost(
+  providerId: ProviderId,
+  tokens: number,
+  price: ModelPrice | undefined,
+  ttl: CacheTtl,
+): { cold: number; warm: number } | null {
+  if (!price) return null
+  const write =
+    providerId === 'anthropic'
+      ? ttl === '1h'
+        ? (price.cacheWriteHour ?? price.input * 2)
+        : (price.cacheWrite ?? price.input)
+      : price.input
+  return { cold: (tokens * write) / 1_000_000, warm: (tokens * (price.cacheRead ?? price.input)) / 1_000_000 }
+}
+
+/** "Warm for 42 more minutes", "Cold: …", for Chat info. */
+export function warmthLabel(warmth: CacheWarmth, now = Date.now()): string {
+  if (!warmth.warm) return 'Cold'
+  const minutes = Math.max(1, Math.round((warmth.until - now) / 60_000))
+  return `Warm for ${minutes} more minute${minutes === 1 ? '' : 's'}`
+}

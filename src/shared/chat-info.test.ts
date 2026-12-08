@@ -213,3 +213,17 @@ describe('chatInfoGroups', () => {
     )
   })
 })
+
+describe('the prompt cache row', () => {
+  it('says whether the cache still has the chat, for providers whose cache we follow', () => {
+    const rows = (warmth: Parameters<typeof chatInfoGroups>[0]['warmth']) =>
+      read(chatInfoGroups({ chat, messages: [], modelName: 'Haiku', info, warmth, now }))['Chat']!
+    expect(rows({ warm: true, until: now + 30 * 60_000 })).toContain(
+      'Prompt cache: Warm for 30 more minutes (The next message reads the chat from the cache, for much less)',
+    )
+    expect(rows({ warm: false, since: now })).toContain(
+      'Prompt cache: Cold (The next message sends the whole chat again at full price, or writes it to the cache again)',
+    )
+    expect(rows(null).some((r) => r.startsWith('Prompt cache'))).toBe(false)
+  })
+})

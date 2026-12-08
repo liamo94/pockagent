@@ -31,13 +31,6 @@ _Idea_ line says what it is.
   gpt-5.4-mini at $0.75 a million tokens in, where gpt-5-nano is $0.05. Found by the 6.19 audit.
   _Idea: a title is a one-off job any small model does well, so its price is all that tells two
   apart._
-- **Coming back to a long chat** (Phase 6). Reopening a chat is free, but the first message after a
-  pause writes the whole chat to the cache again. For a big chat with a cold cache, say what the
-  next message will cost, recap where you left off, and offer Compact or Move to a new chat.
-  _Idea: the cache only lasts minutes, so a chat you left yesterday costs more to continue than one
-  you left a minute ago, even though nothing in it changed._
-
-## Models
 
 - **Off for Claude Code** (Phase 6). The CLI can't be told Off through `--effort`, but it has a
   `CLAUDE_CODE_DISABLE_THINKING` switch, so models that can stop thinking (Haiku 4.5, Sonnet 5,

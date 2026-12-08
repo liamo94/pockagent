@@ -513,8 +513,18 @@ export class ChatService {
     return (await this.summaryOf(chat)).text
   }
 
+  /**
+   * A few sentences on where you left off, for coming back to a long chat (6.20), written by a
+   * small model. Shown in the note, never saved or sent on.
+   */
+  async recap(chatId: string): Promise<string> {
+    const chat = await this.deps.store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    return (await this.summaryOf(chat, { recap: true })).text
+  }
+
   /** The chat on screen summed up, folding in a compaction summary if it has one. */
-  private async summaryOf(chat: Chat): Promise<Summary> {
+  private async summaryOf(chat: Chat, options: { recap?: boolean } = {}): Promise<Summary> {
     const { store } = this.deps
     const chatId = chat.id
     const saved = await store.listMessages(chatId)
@@ -528,7 +538,7 @@ export class ChatService {
     // In a compacted chat, buildContext starts after the summary, so fold the summary in.
     const summary = saved[latestSummary(saved)]
     const previous = summary ? messageText(summary) : undefined
-    return this.summariser.summarise({ chatId, chatModel: chat.model, messages, previous })
+    return this.summariser.summarise({ chatId, chatModel: chat.model, messages, previous, ...options })
   }
 
   /**

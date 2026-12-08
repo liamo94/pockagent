@@ -34,26 +34,11 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 6: Model and context controls
 
-Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
-and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
-
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a
-second review (done); then the experiments together (14, 15, 16, 17, 19, 27), 20, then 37 (from
-the second review), and a review at the end. Trying group C's providers for real moved to Phase 7
-(7.8 to 7.13).
-
-
-
-
-20. **Coming back to a long chat.** Opening a chat sends nothing, so it costs nothing. The first
-    message after a pause is the expensive one: the cache has expired, so the whole chat is written
-    to it again at 1.25× the input price. When a big chat (over 20K tokens, say) has a cold cache,
-    show a note above the composer with what the next message will cost, where you left off, and
-    Compact or Move to a new chat (6.7). "Where you left off" is the latest compaction summary
-    when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
-    Chat info says whether the cache is warm. 16 made the cache last an hour by default. Concept
-    page: prompt caching.
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a second
+review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27) and 20 (done); then
+37 (from the second review), and a review at the end. 38 and 39 came from the experiments, to be
+placed at that review. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
 
 37. **Describe a saved prompt's images.** 6.29 describes an image in a chat when you ask; a saved
     prompt's images still reach a model that can't see as a line naming them. Describe each once

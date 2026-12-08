@@ -10,6 +10,7 @@ export const REQUEST_KINDS: Record<RequestLabel['kind'], string> = {
   continue: 'Continue',
   title: 'Title',
   summary: 'Summary',
+  recap: 'Recap',
   replay: 'Replay',
   transcription: 'Transcription',
   description: 'Image description',

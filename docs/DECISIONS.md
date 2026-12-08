@@ -313,6 +313,15 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   caches by itself and Claude Code manages its own cache, so neither gets any; a provider opts in
   with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
   chats show no caching.
+- **Coming back to a long chat says what the next message will cost** (6.20). When an Anthropic or
+  OpenAI chat of 20K tokens or more has gone cold (past the Prompt cache setting's time since the
+  last reply on its model, or 10 minutes for OpenAI), a note above the composer says the next
+  message writes (or reads) the chat again, with its cost cold and warm. It offers "Where I left
+  off", Compact and Move to a new chat, and × hides it until the cache goes cold again. Where you
+  left off is the latest compaction summary, folded away, or a recap the small summary model writes
+  when you ask (logged as a Recap), shown in the note and never saved or sent. Claude Code isn't
+  followed: your plan pays and it caches for an hour itself. Chat info has a Prompt cache row,
+  "Warm for 42 more minutes" or "Cold".
 - **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
   tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
   from the cache. While recording, Anthropic replies opt in to cache diagnostics, so Prompt cache

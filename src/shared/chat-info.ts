@@ -1,3 +1,4 @@
+import { warmthLabel, type CacheWarmth } from './cache-warmth'
 import { latestSummary } from './compaction'
 import { formatTokens, listOf, timeAgo } from './format'
 import { messageText } from './message-parts'
@@ -52,6 +53,8 @@ export function chatInfoGroups(input: {
   exact?: number | null
   /** How many pages of PDFs the chat's model gets as files (pdfPageLimit). */
   pdfPages?: number
+  /** Whether the prompt cache still has the chat (shared/cache-warmth.ts). Null for a provider we don't follow. */
+  warmth?: CacheWarmth | null
   now?: number
 }): InfoGroup[] {
   const { chat, messages, info, exact = null, pdfPages = 0, now = Date.now() } = input
@@ -74,6 +77,16 @@ export function chatInfoGroups(input: {
         .join(' · '),
     },
   ]
+  if (input.warmth) {
+    about.push({
+      id: 'cache',
+      label: 'Prompt cache',
+      value: warmthLabel(input.warmth, now),
+      hint: input.warmth.warm
+        ? 'The next message reads the chat from the cache, for much less'
+        : 'The next message sends the whole chat again at full price, or writes it to the cache again',
+    })
+  }
 
   return [
     { heading: 'Chat', rows: about },
