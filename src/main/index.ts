@@ -15,7 +15,7 @@ import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { today } from '@shared/placeholders'
-import { resolveSettings } from '@shared/settings'
+import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
@@ -70,8 +70,11 @@ async function start(): Promise<void> {
     new SqliteChatStore(':memory:', Date.now, true),
   )
   await store.recoverInterrupted()
-  await store.purgeDeleted()
-  const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
+  // What you deleted, and with Keep chats set (7.3), chats unused for longer than that.
+  const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats))
+  let keeping = settings.settings.keepChats
+  await purge()
+  const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
   const previews = new PreviewPages()
   const documents = new DocumentReader(() => createOfficeWorker({}))
@@ -231,6 +234,11 @@ async function start(): Promise<void> {
     }
     applyShortcuts(next.shortcuts)
     recorder.setEnabled(recordsRequests(next))
+    // A shorter Keep chats applies at once: Settings asked first.
+    if (next.keepChats !== keeping) {
+      keeping = next.keepChats
+      void purge()
+    }
   }
 
   const ctx: AppContext = {

@@ -1582,6 +1582,20 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - Every record has created, updated and deleted timestamps.
   - Deletes are soft, and purged for good (attachments and search index included) 30 days later.
     The purge runs at launch and once a day.
+- **Keep chats for a set time** (7.3, Settings → Privacy → Keep chats): Forever (the default), 30
+  days, 90 days or 1 year, counted from a chat's last message, so a chat you still use is never
+  erased however old it is.
+  - **Past that, a chat is erased for good** at the next purge, archived ones too, with its
+    attachments, pins and search entry. Its usage log stays (no text), so what was spent still counts.
+  - **What you delete goes sooner too:** with a period set, deleted chats and messages are erased
+    at the first purge once they've been deleted an hour (`KEEP_DELETED_BRIEFLY_FOR`), rather than
+    30 days later, so nothing you deleted outlives the setting. The hour leaves Undo and "Reopen
+    deleted chat" their time. Deleted saved prompts keep the usual 30 days: they aren't chats.
+  - **A shorter time asks first** when it would erase chats now ("Erase 42 chats?", Cancel
+    focused), and is applied at once when you confirm. A longer one, or Forever, just applies.
+  - **Erased means unreadable from the file:** `secure_delete` overwrites deleted rows with zeros,
+    and after removing anything the purge optimizes the full-text index, which otherwise only marks
+    a row deleted and keeps its words until its segments merge. A test reads the file back to check.
 - **Temporary chats** (7.2) are kept in memory only: a second SQLite database opened as
   `:memory:` (with `temp_store = MEMORY`, so big sorts don't spill to temp files either).
   `WithTemporaryChats` (`core/storage/with-temporary-chats.ts`) puts it and `chats.sqlite` behind

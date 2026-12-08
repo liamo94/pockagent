@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -434,6 +434,59 @@ describe('SqliteChatStore', () => {
     expect([count('chats'), count('messages'), count('attachments')]).toEqual([1, 1, 1])
     expect(await store.search('old')).toEqual([])
     expect((await store.listMessages(kept.id)).map((m) => messageText(m))).toEqual(['keep'])
+  })
+
+  it('erases chats unused for longer than Keep chats, and what you delete within the hour', async () => {
+    const day = 24 * 60 * 60 * 1000
+    const count = (table: string): number =>
+      (rawDb(store).prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+    const attach = [{ kind: 'text' as const, name: 'a.txt', mediaType: 'text/plain', data: new Uint8Array([1]) }]
+    const old = await store.createChat(model)
+    await store.addMessage({ chatId: old.id, role: 'user', parts: textParts('ancient'), attachments: attach })
+    await store.addPin(old.id, { name: 'Note', text: 'pinned', messageId: null })
+    const archived = await store.createChat(model)
+    await store.setArchived(archived.id, true)
+    clock += 40 * day
+    // Started long ago, but used today: kept.
+    const used = await store.createChat(model)
+    clock -= 40 * day
+    await store.addMessage({ chatId: archived.id, role: 'user', parts: textParts('old too') })
+    clock += 40 * day
+    await store.addMessage({ chatId: used.id, role: 'user', parts: textParts('recent') })
+    const deleted = await store.createChat(model)
+    await store.addMessage({ chatId: deleted.id, role: 'user', parts: textParts('deleted today') })
+    await store.deleteChat(deleted.id)
+    const prompt = await store.createPrompt('gone')
+    await store.deletePrompt(prompt.id)
+
+    expect(await store.countUnusedChats(30 * day)).toBe(2)
+    expect(await store.countUnusedChats(90 * day)).toBe(0)
+
+    // Undo and "Reopen deleted chat" still have their hour.
+    await store.purgeDeleted(30 * day)
+    expect((await store.listChats()).map((c) => c.id)).toEqual([used.id])
+    expect([count('chats'), count('attachments'), count('pins')]).toEqual([2, 0, 0])
+    expect(await store.search('ancient')).toEqual([])
+
+    clock += 60 * 60 * 1000 + 1
+    await store.purgeDeleted(30 * day)
+    expect(count('chats')).toBe(1)
+    // A deleted prompt isn't a chat: it keeps the usual 30 days.
+    expect(count('prompts')).toBe(1)
+  })
+
+  it('leaves nothing of a purged chat in the file, search index included', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
+    let now = 1000
+    const onDisk = new SqliteChatStore(path, () => now)
+    const chat = await onDisk.createChat(model)
+    await onDisk.addMessage({ chatId: chat.id, role: 'user', parts: textParts('zebracorn plans') })
+    rawDb(onDisk).pragma('wal_checkpoint(TRUNCATE)')
+    now += 31 * 24 * 60 * 60 * 1000
+    await onDisk.purgeDeleted(30 * 24 * 60 * 60 * 1000)
+    rawDb(onDisk).pragma('wal_checkpoint(TRUNCATE)')
+    expect(readFileSync(path, 'latin1')).not.toContain('zebracorn')
+    onDisk.close()
   })
 
   it('saves prompts, lists them by name and changes only what a patch names', async () => {

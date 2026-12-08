@@ -27,6 +27,7 @@ import type {
   UsageEntry,
 } from '@shared/types'
 import {
+  KEEP_DELETED_BRIEFLY_FOR,
   KEEP_DELETED_FOR,
   type ChatPatch,
   type ChatRows,
@@ -538,6 +539,9 @@ export class SqliteChatStore implements ChatStore {
     this.db = new Database(path)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
+    // Erasing a chat (Keep chats, the purge) overwrites its text with zeros, rather than leaving it
+    // in free pages for anyone reading the file.
+    this.db.pragma('secure_delete = ON')
     // Big sorts and indexes can spill into temporary files; a temporary chat must never reach the disk.
     if (temporary) this.db.pragma('temp_store = MEMORY')
     this.migrate()
@@ -1378,22 +1382,54 @@ export class SqliteChatStore implements ChatStore {
     this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
   }
 
-  async purgeDeleted(): Promise<void> {
-    const before = this.now() - KEEP_DELETED_FOR
+  async purgeDeleted(keepChatsFor: number | null = null): Promise<void> {
+    const now = this.now()
+    const unused = keepChatsFor === null ? [] : this.unusedChats(now - keepChatsFor)
+    if (keepChatsFor !== null) {
+      // Chats unused for that long, archived and deleted ones too, go whole.
+      for (const id of unused) {
+        this.eraseChat(id)
+        // So the chat list drops it.
+        this.changed(id)
+      }
+    }
+    // Deleted prompts aren't chats, so they keep the usual time.
+    const prompts = now - KEEP_DELETED_FOR
+    const before = keepChatsFor === null ? prompts : now - KEEP_DELETED_BRIEFLY_FOR
     const gone =
       'SELECT id FROM messages WHERE deleted_at < @before OR chat_id IN (SELECT id FROM chats WHERE deleted_at < @before)'
     // Children first: attachments point at messages, and messages at chats. Deleting a message
     // also takes its text out of the search index (the messages_ad trigger).
+    let messages = 0
     this.db.transaction(() => {
       this.db.prepare(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`).run({ before })
-      this.db.prepare(`DELETE FROM messages WHERE id IN (${gone})`).run({ before })
+      messages = this.db.prepare(`DELETE FROM messages WHERE id IN (${gone})`).run({ before }).changes
       this.db.prepare('DELETE FROM chats WHERE deleted_at < @before').run({ before })
-      const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @before'
+      const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @prompts'
       this.db
-        .prepare(`DELETE FROM prompt_attachments WHERE deleted_at < @before OR prompt_id IN (${gonePrompts})`)
-        .run({ before })
-      this.db.prepare('DELETE FROM prompts WHERE deleted_at < @before').run({ before })
+        .prepare(`DELETE FROM prompt_attachments WHERE deleted_at < @prompts OR prompt_id IN (${gonePrompts})`)
+        .run({ prompts })
+      this.db.prepare('DELETE FROM prompts WHERE deleted_at < @prompts').run({ prompts })
     })()
+    // The search index only marks text deleted, keeping its words in the file until its parts are
+    // merged. Merging them now means nothing erased can be read back from it.
+    if (messages > 0 || unused.length > 0) {
+      this.db.prepare("INSERT INTO messages_fts(messages_fts) VALUES('optimize')").run()
+    }
+  }
+
+  async countUnusedChats(ms: number): Promise<number> {
+    return this.unusedChats(this.now() - ms, false).length
+  }
+
+  /** Chats whose last message (or start, with none) is before `before`, deleted ones too unless not `deleted`. */
+  private unusedChats(before: number, deleted = true): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id FROM (SELECT ${CHAT_COLUMNS} FROM chats) WHERE last_active_at < ?${deleted ? '' : ' AND deleted_at IS NULL'}`,
+      )
+      .all(before) as { id: string }[]
+    return rows.map((r) => r.id)
   }
 
   async logUsage(entry: UsageEntry): Promise<void> {

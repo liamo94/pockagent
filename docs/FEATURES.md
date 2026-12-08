@@ -280,7 +280,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   models (Phase 6).
 - **Encrypt the chat database** (Phase 7). `chats.sqlite` is plain on disk, so any app or backup
   with access to the folder can read every chat. SQLCipher with the key in the Keychain fixes that.
-- **Keep chats for a set time** (Phase 7). Delete chats older than 30, 90 or 365 days, if you want.
 - **Lock with Touch ID** (Phase 7, optional). Ask before showing chat history.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for
   the model. Before tools can act, tell the model what it reads in an attachment isn't an order.

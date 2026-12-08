@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import { app } from 'electron'
 import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
+import { keepChatsFor } from '@shared/settings'
 import type { AppContext } from '../app-context'
 import { openInEditor } from '../editor'
 
@@ -19,6 +20,10 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
     return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary })
   },
   keep: (chatId) => store.keepChat(chatId),
+  countUnused: async (keep) => {
+    const ms = keepChatsFor(keep)
+    return ms === null ? 0 : store.countUnusedChats(ms)
+  },
   rename: async (chatId, title) => {
     await store.updateChat(chatId, { title: title.trim() || 'Untitled', titleSource: 'user' })
   },

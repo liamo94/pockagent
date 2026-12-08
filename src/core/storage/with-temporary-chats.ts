@@ -125,7 +125,8 @@ export class WithTemporaryChats implements ChatStore {
 
   /** The in-memory store starts empty each launch, so only the saved one has anything to recover or purge. */
   recoverInterrupted: ChatStore['recoverInterrupted'] = () => this.saved.recoverInterrupted()
-  purgeDeleted: ChatStore['purgeDeleted'] = () => this.saved.purgeDeleted()
+  purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor) => this.saved.purgeDeleted(keepChatsFor)
+  countUnusedChats: ChatStore['countUnusedChats'] = (ms) => this.saved.countUnusedChats(ms)
   logUsage: ChatStore['logUsage'] = (entry) => this.saved.logUsage(entry)
   listUsage: ChatStore['listUsage'] = (since) => this.saved.listUsage(since)
 
