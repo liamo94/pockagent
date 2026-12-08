@@ -24,6 +24,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
+import { toast } from 'sonner'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { foldKey } from '@shared/open-folds'
@@ -323,6 +324,7 @@ const ACTION_LABELS: Record<ErrorAction['type'], string> = {
   'open-billing': 'Open billing page',
   'new-chat': 'New chat',
   'switch-model': 'Switch model',
+  'start-app': 'Start',
 }
 
 function runAction(action: ErrorAction): void {
@@ -331,7 +333,16 @@ function runAction(action: ErrorAction): void {
   if (action.type === 'open-settings') runCommand('open-settings')
   else if (action.type === 'open-billing') window.open(action.url)
   else if (action.type === 'new-chat') runCommand('new-chat')
-  else state.openPalette('model')
+  else if (action.type === 'start-app') {
+    // Opens the app and waits for it; Retry then sends again.
+    reportErrors(
+      api.providers.start(action.providerId).then((problem) => {
+        if (problem) toast.error(problem)
+        else
+          toast(`${state.providers.find((p) => p.id === action.providerId)?.name ?? 'It'} is running. Retry to send.`)
+      }),
+    )
+  } else state.openPalette('model')
 }
 
 /**

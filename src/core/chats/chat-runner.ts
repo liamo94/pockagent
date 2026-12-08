@@ -422,7 +422,7 @@ export class ChatRunner {
     }
     if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: brokeOff }
     if (!attempt.ok) {
-      const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId))
+      const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId), model.providerId)
       return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: brokeOff }
     }
     const usage = continuing?.usage ? continued(continuing.usage, attempt.usage) : attempt.usage

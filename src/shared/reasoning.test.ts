@@ -69,6 +69,11 @@ describe('sentReasoning', () => {
     expect(sentReasoning({ generationConfig: { temperature: 1 } })).toBeNull()
   })
 
+  it('reads Ollama’s on and off, on as Medium', () => {
+    expect(sentReasoning({ think: false })).toEqual({ level: 'none' })
+    expect(sentReasoning({ think: true })).toEqual({ level: 'medium' })
+  })
+
   it('reads OpenAI’s, Claude Code’s and Mock’s', () => {
     expect(sentReasoning({ reasoning: { effort: 'low' } })).toEqual({ level: 'low' })
     expect(sentReasoning({ reasoning_effort: 'medium' })).toEqual({ level: 'medium' })

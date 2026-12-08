@@ -33,6 +33,9 @@ Each model's limits come from models.dev and are stored as `ModelInfo.limits`:
 
 Roughly speaking, a token is about four characters of English, so 200K tokens is a long novel.
 
+A model on your Mac has no catalogue entry, and its window is whatever the app runs it with, so
+its provider sets `limits` itself: see [models on your Mac](models-and-providers.md#models-on-your-mac).
+
 ## Estimating
 
 To warn before a chat outgrows the window, we need its size before sending it. There are three

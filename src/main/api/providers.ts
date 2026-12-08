@@ -1,10 +1,12 @@
 import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
+import { platform } from '../platform'
 
 export const providersApi = ({ providers }: AppContext): ApiGroups['providers'] => ({
   list: () => providers.list(),
   addKey: (providerId, key) => providers.addKey(providerId, key),
-  connect: (providerId) => providers.connect(providerId),
+  connect: (providerId, address) => providers.connect(providerId, address),
+  start: (providerId) => providers.start(providerId, (name) => platform.openApp(name)),
   disconnect: (providerId) => providers.disconnect(providerId),
   refreshModels: () => providers.refreshModels(),
   defaultModel: () => providers.defaultModel(),

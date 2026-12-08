@@ -74,6 +74,7 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
  * - OpenRouter: `reasoning.effort`, which it passes on in each model's own terms.
  * - Gemini: `generationConfig.thinkingConfig`, with `thinkingLevel` for Gemini 3 and later, and
  *   `thinkingBudget` before that (0 is off).
+ * - Ollama: `think`, only on or off. On counts as Medium, the level its picker offers for it.
  * - Claude Code and Mock: `effort` and `reasoning_effort`, which we put in the bodies they report.
  *
  * Null when it says nothing: the provider's default.
@@ -89,9 +90,10 @@ export function sentReasoning(body: unknown): { level?: ReasoningLevel; budget?:
     sent.reasoning_effort ??
     sent.effort ??
     gemini?.thinkingLevel
-  if (thinking?.type === 'disabled' || gemini?.thinkingBudget === 0) return { level: 'none' }
+  if (thinking?.type === 'disabled' || gemini?.thinkingBudget === 0 || sent.think === false) return { level: 'none' }
   if (thinking?.type === 'between_tools') return { level: 'minimal' }
   if (isLevel(effort)) return { level: effort }
+  if (sent.think === true) return { level: 'medium' }
   if (typeof thinking?.budget_tokens === 'number') return { budget: thinking.budget_tokens }
   if (typeof gemini?.thinkingBudget === 'number' && gemini.thinkingBudget > 0) return { budget: gemini.thinkingBudget }
   return null

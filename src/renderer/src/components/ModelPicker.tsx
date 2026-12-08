@@ -26,8 +26,9 @@ import { personaSummary } from '@shared/personas'
 import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
-const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
+const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
   'Your plan': 'text-teal-text',
+  'On this Mac': 'text-teal-text',
   Cheap: 'text-teal-text',
   Mid: 'text-muted-foreground',
   Pricey: 'text-amber-600 dark:text-amber-400',
@@ -39,7 +40,12 @@ const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
  * it can't do with the open chat (modelFitNote), marked with ⚠ so you know to look.
  */
 export function ModelRow({ model, selected, note }: { model: ModelInfo; selected: boolean; note?: string | null }) {
-  const tier = model.billing === 'plan' ? 'Your plan' : model.price && costTier(model.price)
+  const tier =
+    model.billing === 'plan'
+      ? 'Your plan'
+      : model.billing === 'local'
+        ? 'On this Mac'
+        : model.price && costTier(model.price)
   return (
     <div
       className="flex min-w-0 flex-1 flex-col gap-0.5"
@@ -47,7 +53,9 @@ export function ModelRow({ model, selected, note }: { model: ModelInfo; selected
         note,
         model.billing === 'plan'
           ? 'Counts against your Claude plan’s usage limits'
-          : model.price && formatPrice(model.price),
+          : model.billing === 'local'
+            ? 'Runs on this Mac: free, and nothing leaves it'
+            : model.price && formatPrice(model.price),
         model.limits && formatLimits(model.limits),
       ]
         .filter(Boolean)

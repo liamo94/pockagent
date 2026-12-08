@@ -1,5 +1,5 @@
 import { APICallError, RetryError, StreamProviderError } from 'ai'
-import type { ErrorAction } from '@shared/types'
+import type { ErrorAction, ProviderId } from '@shared/types'
 
 /**
  * What went wrong with a request, sorted by what would fix it. Providers report the same problem
@@ -17,6 +17,7 @@ export type ErrorKind =
   | 'overloaded'
   | 'server-error'
   | 'offline'
+  | 'not-running'
   | 'dropped'
   | 'other'
 
@@ -26,7 +27,7 @@ export interface ErrorInfo {
   message: string
 }
 
-const KNOWN: Record<Exclude<ErrorKind, 'refused' | 'other'>, string> = {
+const KNOWN: Record<Exclude<ErrorKind, 'refused' | 'other' | 'not-running'>, string> = {
   stopped: 'Stopped.',
   'bad-key': 'The provider rejected this API key. Check it in Settings.',
   'model-unavailable': 'This model isn’t available for your key.',
@@ -164,8 +165,10 @@ const text = (value: unknown): string | undefined =>
  * The step most likely to fix a failed reply, shown as a button next to its error. Retry is
  * always there as well, so errors that only need another try get no action of their own.
  */
-export function errorAction(kind: ErrorKind, billingUrl: string | null): ErrorAction | null {
+export function errorAction(kind: ErrorKind, billingUrl: string | null, providerId?: ProviderId): ErrorAction | null {
   switch (kind) {
+    case 'not-running':
+      return providerId ? { type: 'start-app', providerId } : null
     case 'bad-key':
       return { type: 'open-settings' }
     case 'out-of-credit':

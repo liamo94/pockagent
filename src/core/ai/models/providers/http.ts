@@ -1,8 +1,18 @@
 import { APICallError } from 'ai'
 
 /** GET a provider's JSON endpoint; failures throw the same error type the AI SDK uses. */
-export async function getJson(url: string, headers: Record<string, string>): Promise<unknown> {
-  const response = await fetch(url, { headers })
+export const getJson = (url: string, headers: Record<string, string>): Promise<unknown> => requestJson(url, { headers })
+
+/** POST JSON to a provider's endpoint, as getJson. */
+export const postJson = (url: string, body: unknown, headers: Record<string, string> = {}): Promise<unknown> =>
+  requestJson(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  })
+
+async function requestJson(url: string, init: RequestInit): Promise<unknown> {
+  const response = await fetch(url, init)
   if (!response.ok) {
     throw new APICallError({
       message: `${response.status} ${response.statusText}`,

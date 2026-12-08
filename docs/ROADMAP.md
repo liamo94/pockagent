@@ -38,15 +38,11 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10 and 12 (done), 13, 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
+then 10, 12 and 13 (done), 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
 11. **Structured output,** used first by saved prompts that set a schema. Concept page: structured
     output (new).
-13. **Local models.** A third sign-in type (a local server) in `definition.ts` and `registry.ts`,
-    then Ollama and LM Studio. Concept page: models and providers. models.dev doesn't know local
-    models, so their capabilities are unknown and 6.10's checks treat them as able to see. Ollama
-    says per model (`/api/show`'s `capabilities` lists `vision`), so fill in `vision` from there.
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
     CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
@@ -127,6 +123,15 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
     for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
     caches implicitly, as OpenAI does. Concept page: prompt caching.
+32. **Try Ollama and LM Studio for real.** 6.13 is tested only against made-up responses. With a
+    small model pulled in each (free): connect, send a chat, an image to a vision model, Off and
+    on for a thinking model, a chat longer than its window (compaction before Ollama would drop
+    the start), quit the app and use Start, and LM Studio's model list (does `/api/v0/models` give
+    `loaded_context_length`?). Fix what differs.
+33. **LM Studio's window.** Its OpenAI-style API can't ask for a bigger window, so a model it
+    loads on demand gets its default (4K unless changed in LM Studio). Its own API (or `lms load
+    --context-length`) can load a model with one. Ask for the same as Ollama: the model's own, up
+    to 32K. Concept page: models and providers.
 
 ## Phase 7: Privacy
 

@@ -44,7 +44,10 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Local models** (Phase 6): Ollama and LM Studio.
+- **A bigger window for LM Studio models** (Phase 6). A model LM Studio loads for pockagent gets
+  its default window, often 4K, so chats compact early.
+  _Idea: a local model's window costs memory, so the app running it picks one; asking for a
+  bigger one trades memory for a longer chat._
 - **Prompt caching for Claude through OpenRouter** (Phase 6). Claude there doesn't use the prompt
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache

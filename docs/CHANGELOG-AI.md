@@ -4,6 +4,18 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: local models
+
+- **Ollama's OpenAI-style endpoint can't set the window** (`num_ctx`), so Ollama goes through its
+  own API with `ollama-ai-provider-v2` 4.1.0, the community AI SDK provider (it resolves to the
+  same `@ai-sdk/provider` 4.0.35 as the rest). It takes `providerOptions.ollama.options.num_ctx`
+  and `think`. It maps the AI SDK's `reasoning` to `think` itself, but sends `think: false` when
+  there's no level, which turns off a model that thinks by default, so Default sends `true`.
+- **LM Studio** speaks OpenAI's Chat Completions, so it uses `@ai-sdk/openai`'s `.chat()` with its
+  address as `baseURL` and any key. Its own `/api/v0/models` says which models read images and the
+  window a loaded one has; an older LM Studio without it falls back to `/v1/models`.
+- Neither is tested against the real app yet.
+
 ## 2026-12-08: Gemini and OpenRouter
 
 - **`@ai-sdk/google` is pinned to 4.0.110.** Its newest, 4.0.133, is built on

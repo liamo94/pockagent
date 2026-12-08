@@ -115,8 +115,11 @@ export interface ModelInfo extends ModelRef {
   price?: ModelPrice
   /** One line on what the model is good for. */
   about?: string
-  /** 'plan': covered by your subscription (Claude Code) rather than billed per token. */
-  billing?: 'plan'
+  /**
+   * 'plan': covered by your subscription (Claude Code) rather than billed per token. 'local': runs
+   * on this Mac (Ollama, LM Studio), so it costs nothing.
+   */
+  billing?: 'plan' | 'local'
   capabilities?: ModelCapabilities
   limits?: ModelLimits
 }
@@ -124,8 +127,8 @@ export interface ModelInfo extends ModelRef {
 interface ProviderBase {
   id: ProviderId
   name: string
-  billing: 'per-token' | 'plan'
-  /** Ready to chat with: a key is saved, or Claude Code is connected. */
+  billing: 'per-token' | 'plan' | 'local'
+  /** Ready to chat with: a key is saved, Claude Code is connected, or a local app was found. */
   connected: boolean
   /** One line for Settings, e.g. "Key ending 4f2a" or "Signed in · Pro plan". */
   status: string | null
@@ -152,9 +155,19 @@ export type ProviderInfo =
       /** One line for the Connect button. */
       about: string
     })
+  | (ProviderBase & {
+      /** An app serving models on this Mac or your network (Ollama, LM Studio). */
+      auth: 'local'
+      about: string
+      /** Where it's reached: the one it was found at, or its usual one before that. */
+      address: string
+      /** Its usual address, for Settings to go back to. */
+      defaultAddress: string
+    })
 
 export type KeyProviderInfo = Extract<ProviderInfo, { auth: 'api-key' }>
 export type CliProviderInfo = Extract<ProviderInfo, { auth: 'cli' }>
+export type LocalProviderInfo = Extract<ProviderInfo, { auth: 'local' }>
 
 /** Every record carries these so a future sync service can merge without a migration. */
 export interface Timestamps {
@@ -407,7 +420,12 @@ export type FinishReason = 'stop' | 'length' | 'content-filter' | 'tool-calls' |
 
 /** A button next to a failed reply's error, for the step most likely to fix it. */
 export type ErrorAction =
-  { type: 'open-settings' } | { type: 'open-billing'; url: string } | { type: 'new-chat' } | { type: 'switch-model' }
+  | { type: 'open-settings' }
+  | { type: 'open-billing'; url: string }
+  | { type: 'new-chat' }
+  | { type: 'switch-model' }
+  /** Opens a local app that wasn't running (Ollama, LM Studio). */
+  | { type: 'start-app'; providerId: ProviderId }
 
 export interface Message extends Timestamps {
   id: string

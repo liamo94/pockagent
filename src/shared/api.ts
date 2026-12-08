@@ -113,8 +113,13 @@ export interface PockagentApi {
     list(): Promise<ProviderInfo[]>
     /** Tests the key with a small request, then saves it. Resolves to an error message or null. */
     addKey(providerId: ProviderId, key: string): Promise<string | null>
-    /** Connects a command-line provider (Claude Code): finds it and checks you're signed in. Resolves to an error message or null. */
-    connect(providerId: ProviderId): Promise<string | null>
+    /**
+     * Connects a command-line provider (Claude Code): finds it and checks you're signed in. Or a
+     * local app (Ollama), at `address` if given, else its usual one. Resolves to an error message or null.
+     */
+    connect(providerId: ProviderId, address?: string): Promise<string | null>
+    /** Opens a local app that isn't running and waits for it to answer. Resolves to an error message or null. */
+    start(providerId: ProviderId): Promise<string | null>
     /** Removes a key, or disconnects a command-line provider. */
     disconnect(providerId: ProviderId): Promise<void>
     refreshModels(): Promise<void>
@@ -370,6 +375,7 @@ export const API_METHODS = {
     list: true,
     addKey: true,
     connect: true,
+    start: true,
     disconnect: true,
     refreshModels: true,
     defaultModel: true,

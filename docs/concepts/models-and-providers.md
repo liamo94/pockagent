@@ -10,6 +10,9 @@ A **provider** is who you send it to, and how you prove you may. pockagent has t
 - **CLI providers** (Claude Code). You've already signed in to a command-line app with your
   subscription. We run that app and it talks to the model, so we never see your login and usage
   counts against your plan. See `core/ai/models/providers/claude-code.ts`.
+- **Local providers** (Ollama, LM Studio). An app on your Mac runs an open model itself and serves
+  it over HTTP, like a provider's API but at `localhost`. No key and no bill. See
+  `core/ai/models/providers/ollama.ts`.
 
 API keys are encrypted with the macOS Keychain (`main/keys.ts`), behind the `SecretStore`
 interface so `core/` never touches Electron. Reading a key is async because the Keychain can be
@@ -73,6 +76,24 @@ Three things work differently (`core/ai/models/providers/openrouter.ts`):
 Gemini (`providers/gemini.ts`) is an ordinary provider, but its list has no dates, so the version
 in each name sorts it, and its free tier lets Google use what you send to improve its products,
 which the key form says.
+
+## Models on your Mac
+
+Open models (Llama, Qwen, Gemma, DeepSeek and others) publish their weights, so anyone can run
+them. Apps like Ollama and LM Studio download a model, usually **quantized** (its numbers stored
+in 4 bits rather than 16, so an 8B model fits in about 5 GB of memory, a little less accurate),
+and serve it at an address on your Mac. Nothing leaves the machine and nothing is billed, but even
+a good one is well behind the big hosted models, and slower on a laptop.
+
+The part that surprises people is the **window**. A model's window isn't free: the memory it needs
+grows with it (the KV cache, the model's notes on every token so far). So Ollama runs a model with
+a small window unless a request asks for more (`num_ctx`), and quietly drops the start of a prompt
+that doesn't fit: the model just forgets the beginning of the chat, with no error. pockagent asks
+for the model's own window, up to 32K, and treats that as its limit, so compaction summarises
+before anything is dropped. LM Studio picks the window when it loads a model instead.
+
+Because the server is an app you open and close, "can't connect" usually means it isn't running,
+not that you're offline, so the error says so and offers Start (`providers/local.ts`).
 
 ## Picking a model
 

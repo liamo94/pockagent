@@ -72,6 +72,12 @@ describe('pickDefaultModel', () => {
     expect(pickDefaultModel([pro])?.modelId).toBe('gpt-5.5-pro') // better than nothing
   })
 
+  it('picks a model on this Mac only when nothing else is connected', () => {
+    const local = { providerId: 'ollama', modelId: 'qwen3:8b', name: 'qwen3', billing: 'local' as const }
+    expect(pickDefaultModel([local, ...openai])?.modelId).toBe('gpt-5.1')
+    expect(pickDefaultModel([local])?.modelId).toBe('qwen3:8b')
+  })
+
   it('picks Gemini’s newest Flash, then Claude Sonnet through OpenRouter, after Sonnet and GPT', () => {
     const gemini = ['gemini-3.1-pro', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].map(
       (modelId) => ({ providerId: 'gemini', modelId, name: modelId }),

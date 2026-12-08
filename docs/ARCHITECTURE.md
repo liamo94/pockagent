@@ -130,8 +130,9 @@ Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your 
 prompt where the request marks it, as Anthropic does. Give it a `shortList` if it has more models
 than a picker can show, as OpenRouter does: the pickers list those until you choose in Settings.
 `keyNote` puts a line under its key field. Settings, the model picker and the Connect
-button pick it up from there. A provider with a new kind of sign-in (a local server like Ollama)
-needs a third type in `definition.ts` and a case in `registry.ts`.
+button pick it up from there. There are three kinds of sign-in: an API key, a CLI you've signed
+in to (Claude Code), and an app serving models at an address (`LocalProvider`: Ollama, LM
+Studio). A new kind needs a type in `definition.ts` and cases in `registry.ts`.
 
 **A tool.** Write it with `defineTool` and register it in the `ToolRegistry` that main passes to
 `ChatService`. Set `needsApproval` to true for anything that changes something or sends data out.

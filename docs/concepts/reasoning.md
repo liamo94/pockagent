@@ -24,6 +24,9 @@ it into each provider's own setting:
 - **OpenRouter** takes `reasoning.effort` and passes it on to each model in its own terms. Its AI SDK
   provider doesn't read the SDK's `reasoning` option, so a small middleware moves the level into
   OpenRouter's own provider option (`withReasoning`). Max goes as `xhigh`, its top.
+- **Ollama** takes `think`, only true or false, so its thinking models offer Off and Medium (on).
+  Its AI SDK provider sends `false` unless given a level, so for Default pockagent sends `true` to
+  a model that thinks (`ollamaParams`).
 - **Claude Code** takes `effort`, set on the run through the Agent SDK (`--effort` on the command
   line). It has no Off.
 
