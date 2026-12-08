@@ -50,9 +50,10 @@ ask before using one.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15, 14, 8 and 9; then
-the local ones, 10, 11 and 12, with 7 and 13 next to each other since both need a Swift helper,
-and 6 last, since it needs local models that really work; and a review at the end. 16 came from
-1, and 17 from 4; their places are for the first review to decide.
+17, since losing the Keychain entry loses every chat; then the local ones, 10, 11 and 12, with 7
+and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
+really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
+review.
 
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
    models.dev. Needs 6.13, and 7.7 for audio.
