@@ -215,7 +215,7 @@ const HTML_REPLY = `A page with a script, a link out and a picture from the web:
   <h1>Counter</h1>
   <p>Clicked <span id="count">0</span> times.</p>
   <button id="add">Add one</button>
-  <p><a id="away" href="https://example.com">A link that tries to leave</a></p>
+  <p><a id="away" href="https://example.com">A link out, which opens in your browser</a></p>
   <img id="remote" alt="A picture from the web" src="https://example.com/picture.png" width="80" height="40">
   <script>
     let count = 0

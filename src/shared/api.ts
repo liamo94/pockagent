@@ -244,9 +244,10 @@ export interface PockagentApi {
   previews: {
     /**
      * Makes a page that previews `code`, served by main on its own origin, and resolves to its
-     * address for a sandboxed frame. `web` lets it load from the internet.
+     * address for a sandboxed frame. `web` lets it load from the internet, and `scripts` runs its
+     * scripts.
      */
-    open(kind: PreviewKind, code: string, web: boolean): Promise<string>
+    open(kind: PreviewKind, code: string, web: boolean, scripts: boolean): Promise<string>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
   /** Where a file or folder you dropped is on disk. Runs in the preload script, without main. */

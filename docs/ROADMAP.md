@@ -22,29 +22,15 @@ to each other. "Concept page" means the change adds or updates a page in
    come early because every later phase adds commands, and every AI feature is easier to build and
    learn from when you can see the exact request.
 2. **Phases 4 to 6 improve the everyday loop.** Phase 4, done, made the quick loop faster:
-   selected text, screenshots, quick answers and every kind of attachment. Phases 5 and 6 cover
-   how replies look, and control over the model and its context.
+   selected text, screenshots, quick answers and every kind of attachment. Phase 5, done, made
+   replies render better and stay fast: diagrams, maths, previews, images and formatted copy.
+   Phase 6 covers control over the model and its context.
 3. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
    model act through tools.
 4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
-
-## Phase 5: Better replies
-
-What's left: 5.18 and 5.19, together in one PR. The end-of-phase review (2026-12-08) agreed to do
-both before Phase 5 ends: they both change the preview's own script. 5.19 runs a preview's scripts
-only once you press Run scripts.
-
-18. **Links in a preview.** A link in an HTML preview stays put (5.10), since the frame can't load
-    anything else. Send its address to the UI instead (the preview's script already talks to it),
-    and open it through `checkLink` and `window.openLink`, as a link in a reply does.
-19. **WebRTC in a preview.** A preview's policy keeps it off the network, but no policy covers
-    WebRTC: its script can still reach a STUN or TURN server (DECISIONS → HTML and SVG previews).
-    Electron can't turn WebRTC off for a frame, so a preview's scripts run only once you press Run
-    scripts (per block, for the session, like Load from the web). An SVG or a page without scripts
-    still shows at once, and the height script keeps running, allowed by a nonce.
 
 ## Phase 6: Model and context controls
 

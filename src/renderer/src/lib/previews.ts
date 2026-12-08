@@ -11,15 +11,15 @@ const heights = new Map<string, number>()
 /** Main keeps its last 100 pages; ask again for older ones. */
 const KEEP = 90
 
-export function previewUrl(kind: PreviewKind, code: string, web: boolean): Promise<string> {
-  const key = `${kind}:${web}\n${code}`
+export function previewUrl(kind: PreviewKind, code: string, web: boolean, scripts: boolean): Promise<string> {
+  const key = `${kind}:${web}:${scripts}\n${code}`
   const found = addresses.get(key)
   if (found) {
     addresses.delete(key)
     addresses.set(key, found)
     return found.url
   }
-  const entry: { url: Promise<string>; done?: string } = { url: api.previews.open(kind, code, web) }
+  const entry: { url: Promise<string>; done?: string } = { url: api.previews.open(kind, code, web, scripts) }
   void entry.url.then(
     (url) => (entry.done = url),
     () => addresses.delete(key),
@@ -30,8 +30,8 @@ export function previewUrl(kind: PreviewKind, code: string, web: boolean): Promi
 }
 
 /** The preview's address if main has already made it, straight away. */
-export const previewUrlNow = (kind: PreviewKind, code: string, web: boolean): string | undefined =>
-  addresses.get(`${kind}:${web}\n${code}`)?.done
+export const previewUrlNow = (kind: PreviewKind, code: string, web: boolean, scripts: boolean): string | undefined =>
+  addresses.get(`${kind}:${web}:${scripts}\n${code}`)?.done
 
 export const lastHeight = (url: string): number | undefined => heights.get(url)
 export const keepHeight = (url: string, height: number): void => void heights.set(url, height)

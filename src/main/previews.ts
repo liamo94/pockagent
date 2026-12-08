@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { protocol } from 'electron'
 import { PREVIEW_SCHEME, previewDocument, previewPolicy, type PreviewKind } from '@shared/html-preview'
 
@@ -13,18 +13,23 @@ const KEEP = 100
 /**
  * Serves previews of HTML and SVG code blocks (shared/html-preview.ts) as
  * `pockagent-preview://<id>/`, each a page of its own with a Content-Security-Policy. Being on
- * their own origin, they don't share the window's policy, which would stop their scripts, and in
- * the UI's sandboxed frame they can't reach it.
+ * their own origin, they don't share the window's policy, which would stop their scripts for good,
+ * and in the UI's sandboxed frame they can't reach it.
  */
 export class PreviewPages {
   private pages = new Map<string, { page: string; policy: string }>()
 
-  /** Stores a page to preview and returns its address. `web` lets it load from the internet. */
-  add(kind: PreviewKind, code: string, web: boolean): string {
+  /**
+   * Stores a page to preview and returns its address. `web` lets it load from the internet, and
+   * `scripts` runs its scripts.
+   */
+  add(kind: PreviewKind, code: string, web: boolean, scripts: boolean): string {
     if (kind !== 'html' && kind !== 'svg') throw new Error('Only HTML and SVG can be previewed.')
     if (typeof code !== 'string' || code.length > MAX_BYTES) throw new Error('This is too large to preview.')
     const id = randomUUID()
-    this.pages.set(id, { page: previewDocument(kind, code), policy: previewPolicy(web) })
+    // Lets the app's own script run while the page's don't. The page can't see it to copy it.
+    const nonce = randomBytes(16).toString('base64')
+    this.pages.set(id, { page: previewDocument(kind, code, nonce), policy: previewPolicy(web, scripts, nonce) })
     if (this.pages.size > KEEP) this.pages.delete(this.pages.keys().next().value!)
     return `${PREVIEW_SCHEME}://${id}/`
   }
