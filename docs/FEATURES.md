@@ -50,7 +50,6 @@ _Idea_ line says what it is.
   better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
   _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
   is billed, at the price of being much weaker than the big hosted ones._
-- **Side by side** (Phase 6): one prompt, two models.
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
   that extract something ("turn this email into a calendar event") and for anything that acts on
@@ -65,12 +64,6 @@ _Idea_ line says what it is.
   Claude Code can say the level it applied, so the note could say that instead.
   _Idea: a harness sits between you and the model and makes its own choices, so what you ask the
   harness for isn't always what the model gets._
-- **Rerun on another model** (Phase 6). One click to regenerate a reply with a different model,
-  without changing the chat's model. The quickest way to see whether a bigger model would do better.
-
-## Replies and errors
-
-- **Alternate reply branches** (Phase 6).
 - **Delete a branch** (Phase 6). Branches pile up as you edit, and there's no way to remove one you
   don't want, short of deleting the chat.
 
@@ -184,9 +177,6 @@ pages, and Backspace goes back.
 - **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
-- **Move to a new chat** (Phase 6). Start a fresh chat that carries this one over as a summary, or as
-  the last few turns. Handy when a chat drifts onto a new topic or gets long. Forking from a chosen
-  message is the same idea, and lands with it.
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
@@ -212,8 +202,6 @@ pages, and Backspace goes back.
 - **Refresh models** (shipped). For when a provider releases a model and you don't want to wait for
   the automatic refresh.
 - **Regenerate, Edit last message and Continue** (shipped).
-- **Rerun with model…** (Phase 6). Opens the model list and regenerates the last reply on the model
-  you pick, without changing the chat's model. The ⌘K side of "Rerun on another model" (Models).
 - **Copy last reply, last code block, or the whole chat as Markdown** (shipped). The last code
   block is often the thing you came to paste.
 - **Paste last reply as plain text, and Paste last code block** (shipped). Next to Paste last reply

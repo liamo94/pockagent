@@ -4,8 +4,8 @@ import type { Message } from './types'
 /**
  * What you can do to a message right now. Its buttons, the keys for a selected message (C, E, R,
  * P) and ⌘K all ask this, so they never disagree. Any of your messages can be edited, which starts
- * a branch beside it; only the last reply can be rerun; and neither while a reply or a summary is
- * running. Any reply with text can be pasted back once it has stopped coming, but not one that failed.
+ * a branch beside it, and any reply rerun, which keeps the old one as another version; neither
+ * while a reply or a summary is running. Any reply with text can be pasted back once it has stopped coming, but not one that failed.
  */
 export function messageActions(
   messages: Message[],
@@ -15,12 +15,24 @@ export function messageActions(
   const message = messages[index]
   return {
     canEdit: !busy && message?.role === 'user',
-    canRegenerate: !busy && message?.role === 'assistant' && index === messages.length - 1,
+    canRegenerate: !busy && message?.role === 'assistant',
     canPaste:
       message?.role === 'assistant' &&
       (message.status === 'complete' || message.status === 'stopped') &&
       messageText(message) !== '',
   }
+}
+
+/**
+ * The reply ⌘K's Rerun with model writes again: the selected one, else the last. Not a failed one,
+ * which Retry replaces.
+ */
+export function rerunTarget(messages: Message[], selectedId: string | null): Message | null {
+  const rerunnable = (m: Message | undefined): m is Message => m?.role === 'assistant' && m.status !== 'error'
+  const selected = messages.find((m) => m.id === selectedId)
+  if (rerunnable(selected)) return selected
+  const last = messages.findLast((m) => m.role === 'assistant')
+  return rerunnable(last) ? last : null
 }
 
 /**

@@ -90,7 +90,11 @@ export interface ChatStore {
   /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
   restoreChat(id: string): Promise<void>
 
-  listMessages(chatId: string): Promise<Message[]>
+  /**
+   * The branch on screen. With `compared`, for the screen only, a reply side by side with another
+   * has that other one right after it (Message.comparedWith); a request never sees it.
+   */
+  listMessages(chatId: string, options?: { compared?: boolean }): Promise<Message[]>
   addMessage(input: NewMessage): Promise<Message>
   updateMessage(id: string, patch: MessagePatch): Promise<Message>
   /**
@@ -102,6 +106,12 @@ export interface ChatStore {
   siblingsOf(messageId: string): Promise<string[]>
   /** Shows the branch through `messageId`, down to its newest message. */
   showBranch(chatId: string, messageId: string): Promise<void>
+  /** Two replies to one message, side by side, each naming the other until one is kept. */
+  compare(a: string, b: string): Promise<void>
+  /** Ends a side by side pair that `messageId` is in: both become plain versions of a reply. */
+  settleComparison(messageId: string): Promise<void>
+  /** Ends the branch on screen at `messageId`, so a new message follows it (Regenerate). */
+  setLeaf(chatId: string, messageId: string | null): Promise<void>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,

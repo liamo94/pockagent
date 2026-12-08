@@ -27,6 +27,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   setSystemPrompt: async (chatId, systemPrompt) => {
     await store.updateChat(chatId, { systemPrompt, personaId: null })
   },
+  fork: (chatId, messageId) => chats.fork(chatId, messageId),
+  moveToNewChat: (chatId) => chats.moveToNewChat(chatId),
   setUsesMemory: async (chatId, usesMemory) => {
     await store.updateChat(chatId, { usesMemory })
   },

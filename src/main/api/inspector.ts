@@ -12,4 +12,9 @@ export const inspectorApi = ({ recorder, chats }: AppContext): ApiGroups['inspec
     await chats.replay(request, options)
   },
   stopReplay: async (run) => chats.stopReplay(run),
+  keepReplay: async (id) => {
+    const request = recorder.get(id)
+    if (!request) throw new Error('That replay is no longer kept, so it can’t be saved.')
+    await chats.keepReplay(request)
+  },
 })
