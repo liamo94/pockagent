@@ -39,6 +39,11 @@ export interface ModelCapabilities {
   /** Can call tools. */
   tools?: boolean
   /**
+   * Can be held to a JSON Schema by its provider (structured output). Missing means it can, as
+   * far as the provider says (ProviderRegistry.holdsToSchema); OpenRouter lists the ones that can't.
+   */
+  structuredOutput?: boolean
+  /**
    * The thinking levels it takes, when the provider says (Claude Code does). Missing means any:
    * the AI SDK steps a level a model lacks down to one it has.
    */
@@ -135,7 +140,10 @@ interface ProviderBase {
   models: ModelInfo[]
 }
 
-/** How you sign in: paste an API key, or connect a command-line app you're signed in to. */
+/**
+ * How you sign in: paste an API key, connect a command-line app you're signed in to (or set up, like
+ * Apple Intelligence's shortcut), or point at an app serving models on this Mac.
+ */
 export type ProviderInfo =
   | (ProviderBase & {
       auth: 'api-key'
@@ -479,7 +487,6 @@ export interface Message extends Timestamps {
   seq?: number
 }
 
-/** A prompt you saved to run again (Settings → Saved prompts). */
 /** A JSON Schema: the shape a structured reply has to fit (shared/structured.ts). */
 export type JsonSchema = Record<string, unknown>
 
@@ -506,6 +513,7 @@ export interface ReplyFormat {
   fits?: boolean
 }
 
+/** A prompt you saved to run again (Settings → Saved prompts). */
 export interface SavedPrompt extends Timestamps {
   id: string
   name: string

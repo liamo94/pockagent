@@ -161,6 +161,20 @@ describe('SqliteChatStore', () => {
     await expect(store.deleteVersion(chat.id, a2.id)).rejects.toThrow('no other version')
   })
 
+  it('counts only what’s still there below a deleted version', async () => {
+    const chat = await store.createChat(model)
+    const say = (role: 'user' | 'assistant', text: string, parentId?: string | null) =>
+      store.addMessage({ chatId: chat.id, role, parts: [{ type: 'text', text }], parentId })
+    const q = await say('user', 'Q')
+    // A failed reply Retry replaced: deleted already.
+    const failed = await say('assistant', 'A1')
+    await store.deleteMessagesFrom(chat.id, failed.id)
+    const a2 = await say('assistant', 'A2')
+    await say('user', 'Q edited', null)
+    const deleted = await store.deleteVersion(chat.id, q.id)
+    expect(deleted.messageIds).toEqual([q.id, a2.id])
+  })
+
   it('keeps your memory, and whether each chat uses it', async () => {
     const pnpm = await store.addMemory('I use pnpm.')
     await store.addMemory('British spelling.')

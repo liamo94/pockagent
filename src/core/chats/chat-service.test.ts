@@ -86,6 +86,8 @@ function setup(
     blind?: boolean
     /** The provider can't hold the model to a schema, so structured replies are asked for in words. */
     asks?: boolean
+    /** The provider can, but says this model can't (OpenRouter's list does). */
+    unheld?: boolean
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -108,7 +110,12 @@ function setup(
         name: 'Test',
         price: options.price?.() ?? price,
         limits: options.readsPdf ? { context: 200_000, output: 64_000 } : { context: 1000 + NO_TOOLS, output: 200 },
-        capabilities: { pdf: !!options.readsPdf, reasoning: !!options.thinks, vision: !options.blind },
+        capabilities: {
+          pdf: !!options.readsPdf,
+          reasoning: !!options.thinks,
+          vision: !options.blind,
+          ...(options.unheld ? { structuredOutput: false } : {}),
+        },
       },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
@@ -765,6 +772,32 @@ describe('ChatService', () => {
       expect(system).toContain(PROMPTS.structured)
       expect(system).toContain('<schema name="Event">')
       expect((await lastMessage(store, chat.id)).format).toEqual({ ...format, fits: false })
+    })
+
+    it('continues a cut-off one as text, and checks the whole of it', async () => {
+      const replies = [streamOf(['{"title": "Lu'], { finish: 'length' }), streamOf(['nch"}'])]
+      const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Lunch', [], { format })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).format).toEqual({ ...format, fits: false })
+      await service.continueReply(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(chatModel.doStreamCalls.map((c) => c.responseFormat?.type)).toEqual(['json', undefined])
+      expect((await lastMessage(store, chat.id)).format).toEqual({ ...format, fits: true })
+    })
+
+    it('asks in words too for a model its provider says can’t be held to a schema', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['{"title": "Lunch"}']) })
+      const { store, service } = setup(chatModel, { unheld: true })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Lunch with Sam tomorrow', [], { format })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const call = chatModel.doStreamCalls[0]!
+      expect(call.responseFormat).toBeUndefined()
+      expect(call.prompt.find((m) => m.role === 'system')?.content).toContain('<schema name="Event">')
+      expect((await lastMessage(store, chat.id)).format).toEqual({ ...format, fits: true })
     })
 
     it('asks for the same shape when you edit the message or regenerate the reply, and only for that message', async () => {

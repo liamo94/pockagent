@@ -915,8 +915,10 @@ export class SqliteChatStore implements ChatStore {
     const messageIds = (
       this.db
         .prepare(
+          // Only what's still there: a reply Retry replaced earlier isn't one of "N messages below it".
           `WITH RECURSIVE below(id) AS (
-             SELECT @messageId UNION ALL SELECT m.id FROM messages m JOIN below ON m.parent_id = below.id
+             SELECT @messageId UNION ALL
+             SELECT m.id FROM messages m JOIN below ON m.parent_id = below.id WHERE m.deleted_at IS NULL
            ) SELECT id FROM below`,
         )
         .all({ messageId }) as { id: string }[]

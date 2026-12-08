@@ -4,6 +4,19 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: strict structured output, found at review
+
+- **`@ai-sdk/openai` (4.0.107) and `@openrouter/ai-sdk-provider` (3.1.0) ask for strict
+  structured output by default** (`strictJsonSchema`, `structuredOutputs.strict`). OpenAI's strict
+  mode refuses a schema with an optional field or without `additionalProperties: false`, so a
+  hand-written schema would fail the whole request. A middleware in each provider file sends such
+  a schema non-strict (`strictWhenItCan`). OpenRouter's is a model setting, not a call option, but
+  its provider spreads `providerOptions.openrouter` over the request body, so the middleware
+  replaces `response_format` there.
+- **OpenRouter's model list says which models take a schema** (`supported_parameters` has
+  `structured_outputs`). A host without it ignores the schema rather than refusing it, so those
+  models are asked for it in words, like Claude Code.
+
 ## 2026-12-08: Apple Intelligence through Shortcuts
 
 - **`shortcuts run` takes and gives files**, not stdin and stdout: `--input-path`, `--output-path`
