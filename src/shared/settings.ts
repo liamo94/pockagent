@@ -115,6 +115,8 @@ export const settingsSchema = z
     /** Shortcuts inside the window per command ID. */
     windowShortcuts: OWN_SHORTCUTS.windowShortcuts,
     notifications: z.boolean().default(true).catch(true),
+    /** Stop before sending keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
+    checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */
     clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('show').catch('show'),
     launchAtLogin: z.boolean().default(false).catch(false),

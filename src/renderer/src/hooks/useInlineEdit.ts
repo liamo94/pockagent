@@ -13,14 +13,24 @@ export interface InlineEditState {
   onKeyDown(e: KeyboardEvent<HTMLElement>): void
 }
 
-/** Editing something in place: a chat's name, or your last message. */
-export function useInlineEdit(value: string, onSave: (text: string) => void): InlineEditState {
+/**
+ * Editing something in place: a chat's name, or your last message. `check` can change what's
+ * saved, or return null to keep editing (a message's secrets, lib/secrets.ts).
+ */
+export function useInlineEdit(
+  value: string,
+  onSave: (text: string) => void,
+  check?: (draft: string) => string | null,
+): InlineEditState {
   const [draft, setDraft] = useState<string | null>(null)
 
   const save = (): void => {
     if (draft === null) return
+    const changed = draft.trim() !== '' && draft !== value
+    const saved = changed && check ? check(draft) : draft
+    if (saved === null) return
     setDraft(null)
-    if (draft.trim() && draft !== value) onSave(draft)
+    if (changed) onSave(saved)
   }
   const cancel = (): void => setDraft(null)
 

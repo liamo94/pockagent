@@ -473,6 +473,37 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   Keychain doesn't freeze the app.
 - All model calls run in the main process. The UI never sees a key.
 - First run shows an inline form to add a key, and the key is tested before it's saved.
+- **Secrets are found before they're sent** (7.1, Settings → Privacy → Check for secrets before
+  sending, on by default). Pasting a `.env`, a config or a log is the easiest way to send a key to
+  a provider by mistake.
+  - **What's checked:** the text you send. Your message (with what you pasted), a message you edit,
+    and every attachment that goes as text: text files, the clipboard, a folder's ticked files and
+    a saved prompt's text. Not images, audio, pages from links (public already), or PDFs and
+    Office files, whose text is only read in main as the message goes. Every chat and model,
+    local ones too: a chat can switch to a cloud model, or rerun on one, later.
+  - **What counts** (`shared/secrets.ts`): known formats (OpenAI, Anthropic, OpenRouter, GitHub,
+    GitLab, AWS, Google, Slack, Stripe, Hugging Face, npm, Groq, xAI, SendGrid, JWTs), private
+    key blocks, the token after `Bearer`, the password in a link like `postgres://user:pw@host`,
+    and the value of a `NAME=value`, `name: value` or `"name": "value"` whose name ends in
+    secret, token, password or a kind of key. Placeholders (`your-key-here`, `<token>`,
+    `${TOKEN}`) don't count, and nor does code: `password = userPassword`, `apiKey =
+config.apiKey`, `token = getToken()`. Nothing is guessed from how random a string looks,
+    since hashes, IDs and commit SHAs look random too. It's in `shared/` rather than `core/`
+    because the composer runs it before anything leaves the window.
+  - **↩ stops once,** as it does for an `@path` you pasted. A bar above the composer says what it
+    found and where ("an OpenAI key and a password in your message"). ↩ again, or Mask and send,
+    masks them; Send anyway sends them as they are; Edit goes back with the first secret
+    selected. Changing what you'd send hides the bar, and the next ↩ checks again. The quick
+    answer box and an edited message stop the same way.
+  - **⌃⌥A shows the bar as the picker opens,** since you see it before you pick: the action sends
+    the selection masked, or as it is after Send anyway.
+  - **A mask says what it stood for:** `[OpenAI key]`, then `[OpenAI key 2]` for a different one
+    in the same chat. It replaces the secret in the saved message and attachment too, so what you
+    see is what was sent and the secret never reaches the database.
+  - **Pasting a reply back puts the secrets back.** Each chat's masks are kept in memory while the
+    app is open (`renderer/src/lib/secrets.ts`), so a reply that says `OPENAI_API_KEY=[OpenAI
+key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces your
+    selection. Copy doesn't, since a copy can go anywhere. After a restart the masks stay masks.
 
 ## Opening and the window
 

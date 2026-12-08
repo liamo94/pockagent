@@ -87,7 +87,9 @@ core/
 
 ## What happens when you send a message
 
-1. The composer calls `api.messages.send`. The preload script turns that into one IPC call.
+1. The composer looks for keys and passwords in your message and its text attachments
+   (`shared/secrets.ts`), and stops once to offer masking them. Then it calls
+   `api.messages.send`. The preload script turns that into one IPC call.
 2. `main/api/messages.ts` checks the attachments and calls `ChatService.send`.
 3. `ChatService` saves your message and starts `ChatRunner` for the reply. The chat's status
    (`shared/chat-status.ts`) becomes `replying`; the UI, the chat list and the menu bar icon all

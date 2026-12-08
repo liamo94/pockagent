@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BookTextIcon,
   ChevronDownIcon,
@@ -14,7 +14,7 @@ import { seesImages } from '@shared/capabilities'
 import { quickModelFor } from '@shared/command-context'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
-import { SELECTION_ACTIONS, selectionPreview } from '@shared/selection-actions'
+import { SELECTION_ACTIONS, selectionPreview, type SelectionChoice } from '@shared/selection-actions'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
   DropdownMenu,
@@ -26,12 +26,14 @@ import {
 import { api, reportErrors } from '@/lib/api'
 import { replaceSelection, runCommand } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
+import { secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { showsQuickAnswer, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Mascot } from './Mascot'
 import { TypingDots } from './MessageList'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
+import { SecretsBar } from './SecretsBar'
 
 /** How long a finished answer stays before it fades, unless you hover it or press a key. */
 const FADE_AFTER = 5000
@@ -183,6 +185,16 @@ function QuickAsk({ shot }: { shot?: string }) {
   const setQuestion = useStore((s) => s.setQuickQuestion)
   const askQuick = useStore((s) => s.askQuick)
   const openQuickShot = useStore((s) => s.openQuickShot)
+  const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
+  const secrets = useSecretsStop()
+  const secretsShown = secrets.shownFor(sendSignature(question.trim()))
+  /** As the composer does: the first ↩ says what secrets it found, the next masks them. */
+  const ask = (anyway = false): void => {
+    const found = checkSecrets && !anyway ? secretsIn(question.trim()) : []
+    if (secrets.stops(sendSignature(question.trim()), found)) return
+    secrets.dismiss()
+    reportErrors(askQuick(question, found.length > 0))
+  }
   return (
     <QuickShell
       top={
@@ -207,13 +219,25 @@ function QuickAsk({ shot }: { shot?: string }) {
                 }
                 if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
                 e.preventDefault()
-                reportErrors(askQuick(question))
+                ask()
               }}
               className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
             />
             <QuickModel />
           </div>
           {shot && <UnseenNote />}
+          {secretsShown && (
+            <SecretsBar
+              found={secretsShown}
+              onMask={() => ask()}
+              onSendAnyway={() => ask(true)}
+              onEdit={() => {
+                secrets.dismiss()
+                document.querySelector<HTMLElement>('[aria-label="Quick question"]')?.focus()
+              }}
+              className="mx-4 mb-2"
+            />
+          )}
         </>
       }
       bottom={
@@ -313,7 +337,12 @@ function focusQuickInput(event: Event): void {
 /** What to do with the selected text: the built-in actions, then your saved prompts. */
 function SelectionPicker({ text }: { text: string }) {
   const [query, setQuery] = useState('')
-  const actOnSelection = useStore((s) => s.actOnSelection)
+  const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
+  // Found as the picker opens, so you see it before picking: what you pick sends it masked.
+  const found = useMemo(() => (checkSecrets ? secretsIn(text, [], 'your selection') : []), [checkSecrets, text])
+  const [anyway, setAnyway] = useState(false)
+  const act = useStore((s) => s.actOnSelection)
+  const actOnSelection = (choice: SelectionChoice): Promise<void> => act(choice, found.length > 0 && !anyway)
   const prompts = useStore((s) => s.prompts)
   const translateTo = useStore((s) => s.settings?.translateTo ?? 'English')
   const actions = fuzzySort(SELECTION_ACTIONS, query, (a) => a.title({ translateTo }))
@@ -329,6 +358,14 @@ function SelectionPicker({ text }: { text: string }) {
             </span>
             <QuickModel />
           </div>
+          {found.length > 0 && (
+            <SecretsBar
+              found={found}
+              sendingAnyway={anyway}
+              onSendAnyway={() => setAnyway(!anyway)}
+              className="mx-3 my-1"
+            />
+          )}
           <CommandList>
             <CommandEmpty>Nothing found.</CommandEmpty>
             {actions.length > 0 && (

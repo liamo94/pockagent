@@ -52,6 +52,7 @@ import { chatsToKeep, finishChatCycle, stepChatCycle, touchRecent, type ChatCycl
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
 import { shrinkImage } from './attachments'
+import { keepMasks, maskForNewChat, moveMasks } from './secrets'
 
 export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
@@ -321,7 +322,8 @@ interface Actions {
    * Asks a quick question in a new chat, for the answer view, and opens that chat. With ⌃⌥S's
    * screenshot waiting, the question is about it, and the shot goes with it.
    */
-  askQuick(question: string): Promise<void>
+  /** `mask`: send it with its secrets masked (lib/secrets.ts). */
+  askQuick(question: string, mask?: boolean): Promise<void>
   setQuickQuestion(question: string): void
   /** Picks the model for this one quick answer, or null for Settings'. */
   setQuickModel(model: ModelRef | null): void
@@ -334,7 +336,8 @@ interface Actions {
    * Sends the selection to a new chat with what you picked to do with it: a built-in action or a
    * saved prompt (with its model, system prompt and files). Main writes the message.
    */
-  actOnSelection(choice: SelectionChoice): Promise<void>
+  /** `mask`: send the selection with its secrets masked (lib/secrets.ts). */
+  actOnSelection(choice: SelectionChoice, mask?: boolean): Promise<void>
   /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
   setSystemPromptOpen(open: boolean): void
   /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
@@ -1000,7 +1003,8 @@ export const useStore = create<StoreState>()((set, get) => {
     setQuickQuestion: (quickQuestion) => set({ quickQuestion }),
     setQuickModel: (quickModel) => set({ quickModel }),
 
-    async askQuick(question) {
+    async askQuick(asked, mask = false) {
+      const { text: question, masks } = mask ? maskForNewChat(asked) : { text: asked, masks: null }
       rememberFrom(question)
       const quickShot = get().quickShot
       // The answer shows at once, so a second ↩ can't ask again while the shot is being shrunk.
@@ -1017,7 +1021,11 @@ export const useStore = create<StoreState>()((set, get) => {
         }
       }
       const start = quickStart(get(), get().quickModel, !!image)
-      const ask = async (): Promise<string> => api.quick.ask(question, start, image ? [image] : [])
+      const ask = async (): Promise<string> => {
+        const chatId = await api.quick.ask(question, start, image ? [image] : [])
+        if (masks) keepMasks(chatId, masks)
+        return chatId
+      }
       // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
       if (await startQuick(quickChat, ask)) {
         if (get().quickShot === quickShot) setQuickShot(null)
@@ -1041,7 +1049,7 @@ export const useStore = create<StoreState>()((set, get) => {
       get().focusComposer()
     },
 
-    async actOnSelection(choice) {
+    async actOnSelection(choice, mask = false) {
       const selection = get().selection
       if (!selection) return
       const translateTo = get().settings?.translateTo ?? 'English'
@@ -1053,7 +1061,12 @@ export const useStore = create<StoreState>()((set, get) => {
       const quickChat = { chatId: null, asked, replaces }
       set({ quickChat })
       const start = quickStart(get(), get().quickModel)
-      const chatId = await startQuick(quickChat, () => api.quick.act(selection.text, choice, start))
+      const { text, masks } = mask ? maskForNewChat(selection.text) : { text: selection.text, masks: null }
+      const chatId = await startQuick(quickChat, async () => {
+        const id = await api.quick.act(text, choice, start)
+        if (masks) keepMasks(id, masks)
+        return id
+      })
       // Unless you've selected something else since.
       if (chatId && get().selection === selection) set({ selection: { ...selection, chatId, replaces } })
     },
@@ -1118,6 +1131,7 @@ export const useStore = create<StoreState>()((set, get) => {
         // A new chat is only saved once you send something.
         const chat = await api.chats.create(newChatStart(get()))
         chatId = chat.id
+        moveMasks(null, chat.id)
         set((s) => ({
           // A second model picked for the new chat stays with it.
           alongside: moveKey(s.alongside, '', chat.id),

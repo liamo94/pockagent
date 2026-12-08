@@ -475,6 +475,15 @@ export function SettingsView() {
           </Row>
         </Section>
 
+        <Section title="Privacy">
+          <Row
+            label="Check for secrets before sending"
+            hint="API keys, tokens, passwords and private keys in what you send. Sending stops once to offer masking them"
+          >
+            <Switch checked={settings.checkSecrets} onCheckedChange={(checkSecrets) => update({ checkSecrets })} />
+          </Row>
+        </Section>
+
         <Section title="General">
           <Row label="Notifications" hint="When a reply finishes while pockagent is hidden">
             <Switch checked={settings.notifications} onCheckedChange={(notifications) => update({ notifications })} />

@@ -43,6 +43,7 @@ import { attachmentActions, type AttachmentActions } from '@/lib/attachment-acti
 import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage } from '@/lib/attach'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
+import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import {
   composerElement,
@@ -62,6 +63,7 @@ import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { ColdCacheNote } from './ColdCacheNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
+import { SecretsBar } from './SecretsBar'
 import { Markdown } from './Markdown'
 import { AlongsidePicker, ModelPicker, PersonaPicker, ProviderPicker, ThinkingPicker } from './ModelPicker'
 
@@ -109,6 +111,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const pastedMentions = useRef(new Map<string, Set<string>>())
   /** Sending is under way, so a second ↩ meanwhile doesn't send it twice. */
   const submitting = useRef(false)
+  const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
+  const secretsStop = useSecretsStop()
+  const secretsShown = secretsStop.shownFor(sendSignature(text.trim(), pending))
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
@@ -230,18 +235,30 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     focusComposer()
   }
 
-  const submit = async (): Promise<void> => {
+  /** `anyway`: send any secrets as they are, rather than stopping or masking them. */
+  const submit = async (anyway = false): Promise<void> => {
     if (submitting.current) return
     submitting.current = true
     try {
       setPreview(false)
-      await sendDraft()
+      await sendDraft(anyway)
     } finally {
       submitting.current = false
     }
   }
 
-  const sendDraft = async (): Promise<void> => {
+  /** Back to the text from the secrets bar, with the first secret in your message selected. */
+  const editSecrets = (): void => {
+    const first = secretsShown?.find((f) => f.where === 'your message')?.secrets[0]
+    secretsStop.dismiss()
+    focusComposer()
+    if (!first) return
+    // The bar is about the trimmed text, so its secrets start after any space it began with.
+    const offset = text.length - text.trimStart().length
+    requestAnimationFrame(() => composerElement()?.setSelectionRange(first.start + offset, first.end + offset))
+  }
+
+  const sendDraft = async (anyway: boolean): Promise<void> => {
     // An `@path` you haven't finished with a space is attached now, unless it may hold secrets:
     // pasted text could name one. Then the draft is read again.
     const tried = triedIn(chatId)
@@ -274,8 +291,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return
     }
     const draft = useStore.getState().drafts[chatId ?? ''] ?? { text: '', attachments: [] }
-    const message = draft.text.trim()
-    const pending = draft.attachments
+    let message = draft.text.trim()
+    let pending = draft.attachments
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
     if (!message && pending.length === 0 && replacing) return replaceSelection()
     if (!message && pending.length === 0) return
@@ -295,6 +312,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       toast.error(`Your pins are too long for ${modelInfo?.name ?? 'this model'}. Unpin something or switch model.`)
       return
     }
+    // Keys and passwords: the first ↩ says what it found, the next masks them (shared/secrets.ts).
+    if (checkSecrets && !anyway) {
+      const found = secretsIn(message, pending)
+      if (secretsStop.stops(sendSignature(message, pending), found)) return
+      if (found.length > 0) ({ text: message, attachments: pending } = maskDraft(chatId, message, pending))
+    }
+    secretsStop.dismiss()
     setLinkOffer(null)
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
@@ -320,7 +344,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       const to = chatId ?? useStore.getState().currentChatId
       updateDraft(to, (now) => ({
         text: now.text || draft.text,
-        attachments: [...now.attachments, ...copyDraftAttachments(pending)],
+        attachments: [...now.attachments, ...copyDraftAttachments(draft.attachments)],
         format: now.format ?? draft.format ?? null,
       }))
     })
@@ -408,6 +432,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     >
       <ContextWarning />
       <ColdCacheNote />
+      {secretsShown && (
+        <SecretsBar
+          found={secretsShown}
+          onMask={() => void submit()}
+          onSendAnyway={() => void submit(true)}
+          onEdit={editSecrets}
+          className="mx-auto mb-2 max-w-3xl"
+        />
+      )}
       {chatId && <PinnedStrip chatId={chatId} />}
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}

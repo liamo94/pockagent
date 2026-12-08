@@ -272,9 +272,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Privacy and security
 
-- **Redact secrets before sending** (Phase 7). Scan outgoing messages and attachments for API keys,
-  tokens and private keys, and offer to mask them. Pasting a `.env` or a log is the easiest way to
-  leak a key. (The clipboard chip already skips password-manager items.)
+- **Check the rest of what's sent for secrets** (Phase 7). Sending checks your messages and text
+  attachments for keys and passwords (shipped). Pins, memory, system prompts and personas go with
+  every message of a chat too, and aren't checked yet.
 - **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
   network call, including titles and models.dev. For work you can't send to a provider. Needs local
   models (Phase 6).
