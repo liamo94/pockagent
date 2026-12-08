@@ -157,6 +157,15 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Search filters** (Phase 11): by model, date and attachments.
 - **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
   for backups, and import ChatGPT and Claude exports so your history can live in one place.
+- **Export part of a chat** (Phase 11). ⌘K → Export… asks what: the last reply, the message
+  selected with ⌥↑, everything from a message on, or the whole chat (what Export chat does now).
+  Then where: copy it as Markdown, save it as a `.md` file, open it in another app (your editor, or
+  whatever opens Markdown, like Obsidian or Typora), or save it to your vault. Copy last reply as
+  Markdown is already in ⌘K; this is for more than one reply, and for keeping it somewhere.
+- **A vault for what's worth keeping** (Phase 11). A folder you pick, of plain Markdown files, one
+  for each reply or part of a chat you save, with its chat, model and date at the top and a way
+  back to the chat. Search it from ⌘K. Since it's only files, an Obsidian vault or a folder in
+  iCloud Drive works as one, and what you saved outlives the app.
 - **Backups and restore** (Phase 11). Copies of your chats, prompts and settings, made on their own
   to a folder you pick (iCloud Drive, say), and a Restore in Settings. After deleting the app, or
   on a new Mac, you get everything back. Deleting the app alone already leaves its data in
@@ -297,6 +306,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Redact secrets before sending** (Phase 7). Scan outgoing messages and attachments for API keys,
   tokens and private keys, and offer to mask them. Pasting a `.env` or a log is the easiest way to
   leak a key. (The clipboard chip already skips password-manager items.)
+- **Turn the clipboard chip off** (Phase 7). Each time the window opens, the chip shows the start
+  of whatever you last copied, which you may not want on screen, say while sharing it. Let you turn
+  it off, or show only what kind of thing it is (text, an image) without the text.
 - **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
   network call, including titles and models.dev. For work you can't send to a provider. Needs local
   models (Phase 6).
@@ -334,7 +346,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   you're working in.
 - **Empty states** (Ongoing), and suggestions of what to ask based on the clipboard or the app you
   came from (Phase 10).
-- **Release work** (Before a public release): signing, auto-update, crash reports.
+- **Release work** (Before a public release): builds and releases, signing, auto-update, crash
+  reports, a licence, a README for people installing it, and a guide for contributors.
 
 ## Developer and learning
 
