@@ -4,6 +4,32 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: the transcript note on one-off calls (6.40)
+
+- **Claude Code's one-off calls do their job under our chat note.** Every run's system prompt ends
+  "Continue it naturally and reply to the last <user> turn", titles and summaries too. Haiku 5.5
+  at Low (20 runs, this note and a neutral "Reply to the last <user> turn"): titles, summaries,
+  recaps, image descriptions and an Event reply shape's JSON came back right under both. The
+  note is unchanged (core/ai/harness/claude-code/model.ts). The recap sometimes says "for me" as
+  the assistant, under both notes (follow-up 7.15). See concepts/harnesses.md.
+
+## 2026-12-08: Off for Claude Code (6.39)
+
+Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan, each of its 13
+models three times at High.
+
+- **`CLAUDE_CODE_DISABLE_THINKING=1` stops only the older models** (Haiku 4.5, Sonnet 4.6, Opus
+  4.6 to 4.8). Sonnet 5 and Opus 5 think a little less, and the 5.5 and Fable models carry on.
+- **The Agent SDK's `thinking: { type: 'disabled' }`** (the CLI's `--thinking=disabled`) also
+  stops Sonnet 5 and Opus 5. The 5.5 and Fable models still think. None refuses either.
+- **`supportedModels()` says which models can stop,** as `supportsThinkingOff`, missing from
+  `sdk.d.ts` (like `getSettings`), and it matched every run. Off is now offered on those and
+  sent through the SDK option (core/ai/harness/claude-code). See
+  concepts/reasoning.md#turning-claude-codes-thinking-off.
+- **Haiku 4.5 thinks by default in Claude Code** (140 thinking tokens on the test question),
+  although it has no effort levels.
+- The SDK's result now reports `thinkingTokens` per model in `modelUsage`.
+
 ## 2026-12-08: titles from the cheapest small model (6.38)
 
 - **The cheapest small OpenAI model thinks unless told not to.** Titles moved from gpt-5.4-mini

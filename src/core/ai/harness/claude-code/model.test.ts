@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { generateText, streamText } from 'ai'
-import type { EffortLevel, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { EffortLevel, ModelInfo as CliModel, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { sentReasoning } from '@shared/reasoning'
 import { classifyError } from '../../errors'
-import { ClaudeCodeModel, effortFor, toClaudeInput, type RunClaude } from './model'
+import { ClaudeCodeModel, effortFor, thinkingOf, toClaudeInput, type RunClaude } from './model'
 
 const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 0 }
 
@@ -113,6 +114,32 @@ describe('toClaudeInput', () => {
   })
 })
 
+describe('thinkingOf', () => {
+  const cli = (fields: Partial<CliModel> & { supportsThinkingOff?: boolean }) =>
+    ({ value: 'm', displayName: 'M', description: '', ...fields }) as CliModel
+
+  it('offers Off before the effort levels where the CLI says the model can stop thinking', () => {
+    const levels = ['low', 'medium', 'high'] as const
+    expect(
+      thinkingOf(cli({ supportsEffort: true, supportedEffortLevels: [...levels], supportsThinkingOff: true })),
+    ).toEqual({
+      reasoning: true,
+      reasoningLevels: ['none', ...levels],
+    })
+    expect(
+      thinkingOf(cli({ supportsEffort: true, supportedEffortLevels: [...levels], supportsThinkingOff: false })),
+    ).toEqual({
+      reasoning: true,
+      reasoningLevels: [...levels],
+    })
+  })
+
+  it('gives a model with no effort just Off, like Haiku 4.5, or nothing to pick', () => {
+    expect(thinkingOf(cli({ supportsThinkingOff: true }))).toEqual({ reasoning: true, reasoningLevels: ['none'] })
+    expect(thinkingOf(cli({}))).toEqual({ reasoning: false })
+  })
+})
+
 describe('ClaudeCodeModel', () => {
   it('streams a reply through the AI SDK', async () => {
     const { model, calls } = fakeClaude(reply(['Hel', 'lo!']))
@@ -149,7 +176,19 @@ describe('ClaudeCodeModel', () => {
     expect((await send(null, 'xhigh')).effort).toBeUndefined()
   })
 
-  it('has no Off or Minimal: Minimal becomes Low, and Off leaves its own setting', () => {
+  it('turns thinking off for Off, with no effort, and says so in Anthropic’s words', async () => {
+    const { model, calls } = fakeClaude(reply(['Hi']), 'medium')
+    const result = streamText({ model, prompt: 'hello', reasoning: 'none', include: { requestBody: true } })
+    await result.consumeStream()
+    expect(calls[0]).toMatchObject({ thinkingOff: true, effort: undefined })
+    const body = (await result.request).body as { effort?: string; thinking?: unknown }
+    // The effort it would apply doesn't count once thinking is off.
+    expect(body.effort).toBeUndefined()
+    expect(body.thinking).toEqual({ type: 'disabled' })
+    expect(sentReasoning(body)).toEqual({ level: 'none' })
+  })
+
+  it('has no Off or Minimal effort: Minimal becomes Low, and Off sends none', () => {
     expect(effortFor('minimal')).toBe('low')
     expect(effortFor('none')).toBeUndefined()
     expect(effortFor('provider-default')).toBeUndefined()

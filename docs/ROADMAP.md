@@ -37,26 +37,16 @@ in a later phase turns out to be cheap, pull it forward.
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
 then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a second
 review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27), 20 and 37 (done);
-and a review at the end (done). 38 (done) and 39 came from the experiments and 40 from that
-review; they finish the phase, in that order, before Phase 7. Trying group C's providers for real
-moved to Phase 7 (7.8 to 7.13).
-
-39. **Off for Claude Code.** Try the CLI's `CLAUDE_CODE_DISABLE_THINKING` on each model (on your
-    plan, no money): which accept it, which refuse, which ignore it. If some honour it, offer Off
-    for those, set through the run's environment. Concept page: reasoning.
-40. **A transcript note for every Claude Code call.** Since 6.19 every Claude Code run's system
-    prompt ends with "Continue it naturally and reply to the last <user> turn", one-off calls
-    too: titles, summaries, recaps, image descriptions, and a reply shape's "reply with JSON
-    only". Try those on your plan (no money) and see whether any carries on the chat instead of
-    doing its job. If one does, make the note neutral ("Reply to the last <user> turn"), which
-    costs each chat one cache miss when it changes. Found by the end-of-phase review. Concept
-    page: harnesses.
+and a review at the end (done). 38 and 39 came from the experiments and 40 from that review;
+they finished the phase (done). Trying group C's providers for real moved to Phase 7 (7.8 to
+7.13), and two follow-ups went there too (7.14 and 7.15). Every Phase 6 task has shipped.
 
 ## Phase 7: Privacy
 
 Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
 Intelligence without trying them against the real thing: trying each for real, and what waits on
-that. All are free, but 8 needs keys, so ask before using one. The local ones (10 to 13) come
+that. Tasks 14 and 15 are follow-ups from Phase 6's last tasks, in an order still to be
+decided. All are free, but 8 needs keys, so ask before using one. The local ones (10 to 13) come
 before 6, which needs local models that really work.
 
 1. **Redact secrets before sending.** A tested detector in `core/` for API keys, tokens and private
@@ -103,6 +93,15 @@ before 6, which needs local models that really work.
     (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
     would be faster and do all three. Weigh the build step against what 12 finds. Concept page:
     harnesses.
+14. **Claude Code's thinking in the reply.** `toStreamParts` drops thinking blocks, and 6.39 saw
+    them arrive with no text. Ask for `thinking: { type: 'adaptive', display: 'summarized' }`
+    (not with Off) and stream `thinking_delta` as reasoning parts, so the reply shows its
+    thinking as an API key's does. Try it on your plan first (ask). Found by 6.39; order to be
+    decided. Concept page: reasoning.
+15. **A recap in the right voice.** The recap (6.20) sometimes says "the next step was for me to
+    write…", speaking as the assistant. Reword `recap.md` to call the two sides "you" and "the
+    assistant", then try it on an API key and Claude Code (ask first). Found by 6.40; order to be
+    decided. Concept page: prompts.
 
 ## Phase 8: Files and folders
 

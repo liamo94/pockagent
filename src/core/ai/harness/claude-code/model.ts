@@ -1,4 +1,10 @@
-import type { EffortLevel, SDKAssistantMessage, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type {
+  EffortLevel,
+  ModelInfo as CliModel,
+  SDKAssistantMessage,
+  SDKMessage,
+  SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk'
 import type {
   JSONObject,
   LanguageModelV4,
@@ -9,6 +15,7 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
+import type { ModelInfo } from '@shared/types'
 import { KnownError, type ErrorKind } from '../../errors'
 import { PLAN_METADATA } from '../../usage'
 
@@ -22,6 +29,8 @@ export type RunClaude = (input: {
   content: ClaudeContent
   /** How hard to think (`--effort`). Left out, Claude Code uses its own setting. */
   effort?: EffortLevel
+  /** Don't think at all (`--thinking=disabled`), for a model whose list entry says it can stop. */
+  thinkingOff?: boolean
   abortSignal?: AbortSignal
 }) => ClaudeRun
 
@@ -36,13 +45,27 @@ export interface ClaudeRun {
 }
 
 /**
- * The AI SDK's reasoning level as Claude Code's effort. It has no Off or Minimal: Minimal becomes
- * Low, and Off (which the picker doesn't offer for Claude Code) leaves the CLI's own setting.
+ * The AI SDK's reasoning level as Claude Code's effort. Its effort has no Off or Minimal: Minimal
+ * becomes Low, and Off goes as `thinkingOff` instead, with no effort.
  */
 export function effortFor(reasoning: LanguageModelV4CallOptions['reasoning']): EffortLevel | undefined {
   if (reasoning === 'minimal') return 'low'
   if (!reasoning || reasoning === 'provider-default' || reasoning === 'none') return undefined
   return reasoning
+}
+
+/**
+ * What we can set of a model's thinking: its effort levels (`--effort`), and Off where it can stop
+ * (`--thinking=disabled`), which Claude Code's list says as `supportsThinkingOff`, a field its
+ * types don't have yet. A model with neither doesn't count as thinking here, whatever the
+ * catalogue says, since there's nothing to pick. Haiku 4.5 has no effort but thinks unless
+ * turned off, so it offers just Off.
+ */
+export function thinkingOf(model: CliModel): NonNullable<ModelInfo['capabilities']> {
+  const off = (model as { supportsThinkingOff?: boolean }).supportsThinkingOff === true
+  if (!model.supportsEffort) return off ? { reasoning: true, reasoningLevels: ['none'] } : { reasoning: false }
+  const levels = model.supportedEffortLevels
+  return { reasoning: true, ...(levels ? { reasoningLevels: off ? ['none', ...levels] : levels } : {}) }
 }
 
 const TRANSCRIPT_NOTE =
@@ -220,9 +243,11 @@ export class ClaudeCodeModel implements LanguageModelV4 {
   async doStream(options: LanguageModelV4CallOptions) {
     const { system, content } = toClaudeInput(options.prompt)
     const asked = effortFor(options.reasoning)
-    const run = this.runClaude({ system, content, effort: asked, abortSignal: options.abortSignal })
+    const thinkingOff = options.reasoning === 'none'
+    const run = this.runClaude({ system, content, effort: asked, thinkingOff, abortSignal: options.abortSignal })
     // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
-    const applied = await run.effort
+    // With thinking off, the effort it would apply doesn't matter.
+    const applied = thinkingOff ? null : await run.effort
     const effort = applied === undefined ? asked : (applied ?? undefined)
     const parts = toStreamParts(run.messages)
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
@@ -241,8 +266,10 @@ export class ClaudeCodeModel implements LanguageModelV4 {
       },
     })
     // What Claude Code is handed, for the inspector's Wire tab: the system prompt and one message,
-    // with the earlier turns wrapped inside it, and the effort it applied when there is one.
-    return { stream, request: { body: { system, content, ...(effort ? { effort } : {}) } } }
+    // with the earlier turns wrapped inside it, and the effort it applied when there is one. Off
+    // goes in Anthropic's words, as the CLI passes it on.
+    const thinking = thinkingOff ? { thinking: { type: 'disabled' } } : {}
+    return { stream, request: { body: { system, content, ...(effort ? { effort } : {}), ...thinking } } }
   }
 
   async doGenerate(options: LanguageModelV4CallOptions) {
