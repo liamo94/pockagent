@@ -69,7 +69,9 @@ or another system prompt. It's the quickest way to see what each one does to the
 replay is recorded like any request, labelled Replay, and opens once it starts on its **Compare**
 tab: its reply beside the original's, with each one's thinking, time to first words, tokens and
 cost (`replyOf` in `shared/requests.ts` puts a reply back together from its stream parts). Stop
-ends a replay that's still running. It's saved nowhere else: the chat doesn't change.
+ends a replay that's still running. The chat doesn't change unless you press **Keep as reply**,
+which saves the replay's reply beside the original as another version of it (`keepReplay` in
+`core/chats/chat-service.ts`): a branch, so you can flip between the two in the chat.
 
 The record can't simply be sent again. It leaves attachments out, named by their size, so it isn't
 the whole request any more. So `ChatService.replay` rebuilds it the way the reply's was built: the

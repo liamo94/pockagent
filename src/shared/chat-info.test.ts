@@ -4,7 +4,12 @@ import type { Chat, ChatInfo, Message, TokenUsage } from './types'
 
 const HOUR = 3_600_000
 const now = 100 * HOUR
-const chat = { createdAt: now - 3 * HOUR, lastActiveAt: now - 5 * 60_000, systemPrompt: null } as Chat
+const chat = {
+  createdAt: now - 3 * HOUR,
+  lastActiveAt: now - 5 * 60_000,
+  systemPrompt: null,
+  usesMemory: true,
+} as Chat
 const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
 
 let nextId = 0
@@ -24,6 +29,7 @@ const info: ChatInfo = {
   canCount: true,
   biggest: [],
   noTools: false,
+  memory: null,
 }
 
 /** Each group's rows as `label: value (hint)`. */
@@ -51,6 +57,7 @@ describe('chatInfoGroups', () => {
       Chat: ['Model: Claude Test', 'Started: 3h ago', 'Last active: 5m ago', 'Messages: 2 yours · 2 replies'],
       'Next request': [
         'System prompt: None (Your custom instructions)',
+        'Memory: Nothing saved yet (Facts you asked it to keep, in the system prompt above. Settings → Memory lists them)',
         'Your messages: 3K · 30%',
         'Replies: 6K · 60% (Without their thinking, which isn’t sent again)',
         'Attachments: 1K · 10% (Images and text files)',
@@ -77,11 +84,13 @@ describe('chatInfoGroups', () => {
       canCount: false,
       biggest: [],
       noTools: true,
+      memory: null,
     }
     const groups = read(chatInfoGroups({ chat, messages, modelName: 'Claude Test', info: compacted, now }))
     expect(groups.Chat).toContain('Messages: 1 yours · 0 replies · 1 summary')
     expect(groups['Next request']).toEqual([
       'System prompt: 500 · 5% (Your custom instructions, the note that the chat has no tools, the summary)',
+      'Memory: Nothing saved yet (Facts you asked it to keep, in the system prompt above. Settings → Memory lists them)',
       'Your messages: 3K · 28%',
       'Replies: 6K · 56% (Without their thinking, which isn’t sent again)',
       'Tool calls: 200 · 2% (And their results)',
@@ -104,7 +113,7 @@ describe('chatInfoGroups', () => {
       'Counted exactly: 12,500 (The total is 4% low)',
     ])
     // The parts are shares of the estimate, which is all they're known by.
-    expect(rows['Next request']![1]).toBe('Your messages: 3K · 30%')
+    expect(rows['Next request']![2]).toBe('Your messages: 3K · 30%')
   })
 
   it('lists the messages that take the most of the next request, to go to', () => {

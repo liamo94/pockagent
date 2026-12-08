@@ -104,6 +104,67 @@ describe('SqliteChatStore', () => {
     })
   })
 
+  it('shows one branch at a time, counting versions past a summary, and deletes only below a message', async () => {
+    const chat = await store.createChat(model)
+    const say = (role: 'user' | 'assistant', text: string, parentId?: string | null) =>
+      store.addMessage({ chatId: chat.id, role, parts: [{ type: 'text', text }], parentId })
+    const texts = async () => (await store.listMessages(chat.id)).map((m) => messageText(m))
+    await say('user', 'Q1')
+    await say('assistant', 'A1')
+    const q2 = await say('user', 'Q2')
+    await say('assistant', 'A2')
+    // Compaction puts a summary before Q2; an edit of Q2 is still its sibling.
+    await store.addMessage({ chatId: chat.id, role: 'summary', parts: [{ type: 'text', text: 'S' }], before: q2.id })
+    const edit = await say('user', 'Q2 again', q2.parentId)
+    expect(await texts()).toEqual(['Q1', 'A1', 'Q2 again'])
+    expect((await store.listMessages(chat.id)).at(-1)!.branch).toEqual({ at: 2, of: 2 })
+    expect(await store.siblingsOf(q2.id)).toEqual([q2.id, edit.id])
+
+    await store.showBranch(chat.id, q2.id)
+    expect(await texts()).toEqual(['Q1', 'A1', 'S', 'Q2', 'A2'])
+    expect((await store.listMessages(chat.id))[3]!.branch).toEqual({ at: 1, of: 2 })
+
+    // Deleting from Q2 leaves the edit's branch, and the chat ends where Q2 began.
+    await store.deleteMessagesFrom(chat.id, q2.id)
+    expect(await texts()).toEqual(['Q1', 'A1', 'S'])
+    await store.showBranch(chat.id, edit.id)
+    expect(await texts()).toEqual(['Q1', 'A1', 'Q2 again'])
+    expect((await store.listMessages(chat.id)).at(-1)!.branch).toBeNull()
+  })
+
+  it('keeps your memory, and whether each chat uses it', async () => {
+    const pnpm = await store.addMemory('I use pnpm.')
+    await store.addMemory('British spelling.')
+    await store.updateMemory(pnpm.id, 'I use pnpm, not npm.')
+    expect((await store.listMemories()).map((m) => m.text)).toEqual(['I use pnpm, not npm.', 'British spelling.'])
+    await store.deleteMemory(pnpm.id)
+    expect((await store.listMemories()).map((m) => m.text)).toEqual(['British spelling.'])
+
+    const chat = await store.createChat(model)
+    expect(chat.usesMemory).toBe(true)
+    await store.updateChat(chat.id, { usesMemory: false })
+    await store.updateChat(chat.id, { title: 'Renamed' })
+    expect((await store.getChat(chat.id))!.usesMemory).toBe(false)
+  })
+
+  it('keeps what’s pinned to each chat, oldest first', async () => {
+    const chat = await store.createChat(model)
+    const other = await store.createChat(model)
+    const spec = await store.addPin(chat.id, { name: 'Spec', text: 'Build it.', messageId: 'm1' })
+    await store.addPin(chat.id, { name: 'Note', text: 'Be brief.', messageId: null })
+    await store.addPin(other.id, { name: 'Elsewhere', text: 'x', messageId: null })
+    expect((await store.listPins(chat.id)).map((p) => p.name)).toEqual(['Spec', 'Note'])
+
+    expect(await store.updatePin(spec.id, { text: 'Build it well.' })).toMatchObject({
+      name: 'Spec',
+      text: 'Build it well.',
+      messageId: 'm1',
+    })
+    expect((await store.deletePin(spec.id)).chatId).toBe(chat.id)
+    expect((await store.listPins(chat.id)).map((p) => p.name)).toEqual(['Note'])
+    await expect(store.updatePin(spec.id, { name: 'Back' })).rejects.toThrow('no longer exists')
+  })
+
   it('keeps personas by name, and a chat’s persona until it’s changed', async () => {
     const editor = await store.createPersona('Editor', '')
     await store.createPersona('analyst', 'You analyse.')

@@ -3,7 +3,7 @@ import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { messageText, textParts } from '@shared/message-parts'
-import type { AppEvent, ChatStatus, ModelPrice } from '@shared/types'
+import type { AppEvent, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
 import { ChatRunner } from './chat-runner'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
 import { PROMPTS } from '../ai/prompts'
@@ -255,6 +255,38 @@ describe('ChatService', () => {
     expect((await lastMessage(store, chat.id)).reasoning).toEqual({ asked: 'max', sent: 'high' })
   })
 
+  it('sends your memory with a chat that uses it, and not with one that’s turned it off', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+    const { store, service } = setup(chatModel)
+    await store.addMemory('I use pnpm.')
+    const on = await store.createChat(model)
+    const off = await store.createChat(model)
+    await store.updateChat(off.id, { usesMemory: false })
+
+    for (const chat of [on, off]) {
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+    }
+    const system = (call: number) => chatModel.doStreamCalls[call]!.prompt.find((m) => m.role === 'system')?.content
+    expect(system(0)).toContain('- I use pnpm.')
+    expect(system(1)).not.toContain('pnpm')
+    expect((await service.info(on.id))!.memory).toEqual({ facts: 1, tokens: expect.any(Number) })
+    expect((await service.info(off.id))!.memory).toBeNull()
+  })
+
+  it('sends what’s pinned to the chat with every reply, in the system prompt', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await store.addPin(chat.id, { name: 'Stack', text: 'Postgres 16.', messageId: null })
+
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+
+    const system = chatModel.doStreamCalls[0]!.prompt.find((m) => m.role === 'system')?.content
+    expect(system).toContain('<pinned name="Stack">\nPostgres 16.\n</pinned>')
+  })
+
   it('sends no thinking level to a model that can’t think, and keeps the chat’s for later', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
     const { store, service } = setup(chatModel)
@@ -334,7 +366,9 @@ describe('ChatService', () => {
   it('recovers when something fails before the reply starts', async () => {
     const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
     const chat = await store.createChat(model)
-    vi.spyOn(store, 'listMessages').mockRejectedValueOnce(new Error('disk full'))
+    // Sending reads the chat once itself; the reply's run is what fails.
+    const read = store.listMessages.bind(store)
+    vi.spyOn(store, 'listMessages').mockImplementationOnce(read).mockRejectedValueOnce(new Error('disk full'))
     await service.send(chat.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     expect(service.getStatuses()).toEqual({})
@@ -438,16 +472,40 @@ describe('ChatService', () => {
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
   })
 
-  it('edits your last message and asks again', async () => {
-    const chatModel = new MockLanguageModelV4({ doStream: [await streamOf(['one'])({}), await streamOf(['two'])({})] })
+  it('edits a message as a new branch beside it, keeping the old one and its attachments', async () => {
+    const replies = ['one', 'two', 'three', 'four'].map((text) => streamOf([text]))
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
     const { store, service } = setup(chatModel)
     const chat = await store.createChat(model)
-    await service.send(chat.id, 'first', [])
-    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('one'))
+    const file = { kind: 'text', name: 'a.txt', mediaType: 'text/plain', data: new TextEncoder().encode('A') } as const
+    const texts = async () => (await store.listMessages(chat.id)).map((m) => messageText(m))
+    await service.send(chat.id, 'first', [file])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'next', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [first] = await store.listMessages(chat.id)
 
-    await service.editLast(chat.id, 'second')
-    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('two'))
-    expect((await store.listMessages(chat.id)).map((m) => messageText(m))).toEqual(['second', 'two'])
+    // An earlier message: what came after it moves to the other branch.
+    await service.edit(chat.id, first!.id, 'first, better')
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(await texts()).toEqual(['first, better', 'three'])
+    const [edited] = await store.listMessages(chat.id)
+    expect(edited!.branch).toEqual({ at: 2, of: 2 })
+    expect(edited!.attachments.map((a) => a.name)).toEqual(['a.txt'])
+    expect(edited!.attachments[0]!.id).not.toBe(first!.attachments[0]!.id)
+    // The model is sent the new branch only.
+    expect(JSON.stringify(chatModel.doStreamCalls[2]!.prompt)).not.toContain('next')
+
+    await service.switchBranch(chat.id, edited!.id, -1)
+    expect(await texts()).toEqual(['first', 'one', 'next', 'two'])
+    await service.switchBranch(chat.id, first!.id, 1)
+    expect(await texts()).toEqual(['first, better', 'three'])
+
+    // A search hit on the old branch brings it back.
+    const old = (await store.search('next'))[0]!
+    expect(old.messageId).toBeTruthy()
+    await service.reveal(chat.id, old.messageId!)
+    expect(await texts()).toEqual(['first', 'one', 'next', 'two'])
   })
 
   it('continues a cut-off reply in the same message', async () => {
@@ -666,6 +724,7 @@ describe('ChatService', () => {
         { messageId: mine!.id, tokens: 14 + 107 },
         { messageId: reply!.id, tokens: 5 },
       ],
+      memory: { facts: 0, tokens: 0 },
     })
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
@@ -738,6 +797,247 @@ describe('ChatService', () => {
         },
       ),
     ).rejects.toThrow('no longer in the chat')
+  })
+
+  it('regenerates any reply as another version beside it, and replaces a failed one', async () => {
+    const replies = [
+      streamOf(['A1']),
+      streamOf(['A2']),
+      streamOf(['A1 again']),
+      streamOf([], { error: new Error('boom') }),
+      streamOf(['A1 third']),
+    ]
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    const texts = async () =>
+      (await store.listMessages(chat.id)).map(
+        (m) => `${messageText(m)}${m.branch ? ` ${m.branch.at}/${m.branch.of}` : ''}`,
+      )
+    const settle = () => vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'Q1', [])
+    await settle()
+    await service.send(chat.id, 'Q2', [])
+    await settle()
+    const [, a1] = await store.listMessages(chat.id)
+
+    // An earlier reply: the new one goes beside it, and Q2 stays on the old branch.
+    await service.regenerate(chat.id, a1!.id)
+    await settle()
+    expect(await texts()).toEqual(['Q1', 'A1 again 2/2'])
+
+    // A failed attempt is replaced by Retry rather than kept.
+    await service.regenerate(chat.id)
+    await settle()
+    const failed = await lastMessage(store, chat.id)
+    expect(failed.status).toBe('error')
+    expect(failed.branch).toEqual({ at: 3, of: 3 })
+    await service.regenerate(chat.id, failed.id)
+    await settle()
+    expect(await texts()).toEqual(['Q1', 'A1 third 3/3'])
+
+    // Back two versions to the first, with Q2 and its reply below it as they were.
+    const back = async () => service.switchBranch(chat.id, (await lastMessage(store, chat.id)).id, -1)
+    await back()
+    await back()
+    expect(await texts()).toEqual(['Q1', 'A1 1/3', 'Q2', 'A2'])
+  })
+
+  it('reruns a reply on another model as a new version, leaving the chat’s model alone', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service, languageModel } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const other = { providerId: 'anthropic', modelId: 'claude-other' }
+
+    await service.regenerate(chat.id, undefined, other)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const rerun = await lastMessage(store, chat.id)
+    expect(rerun).toMatchObject({ model: other, branch: { at: 2, of: 2 } })
+    expect(languageModel).toHaveBeenLastCalledWith(other, expect.objectContaining({ kind: 'reply' }))
+    expect((await store.getChat(chat.id))!.model).toEqual(model)
+  })
+
+  it('answers side by side with a second model, and keeps the one you pick', async () => {
+    const replies = ['From A', 'From B', 'C', 'D', 'Next'].map((text) => streamOf([text]))
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    const { store, service, languageModel } = setup(chatModel)
+    const chat = await store.createChat(model)
+    const other = { providerId: 'anthropic', modelId: 'claude-other' }
+    const shown = async () =>
+      (await service.listMessages(chat.id)).map((m) => `${messageText(m)}${m.comparedWith ? ' ⇄' : ''}`)
+
+    await service.send(chat.id, 'Q', [], { alongside: other })
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(languageModel).toHaveBeenCalledWith(other, expect.anything())
+    expect((await shown()).toSorted()).toEqual(['From A ⇄', 'From B ⇄', 'Q'])
+    // A request only sees the chat's model's reply, the one on the branch.
+    const path = await store.listMessages(chat.id)
+    expect(path.map((m) => m.model?.modelId ?? 'you')).toEqual(['you', 'claude-test'])
+
+    const second = (await service.listMessages(chat.id)).find((m) => m.model?.modelId === 'claude-other')!
+    await service.keep(chat.id, second.id)
+    const kept = await store.listMessages(chat.id)
+    // The chat's model's reply is saved first, so it's the first version.
+    expect(kept.at(-1)).toMatchObject({ id: second.id, comparedWith: null, branch: { at: 2, of: 2 } })
+    expect(await service.listMessages(chat.id)).toHaveLength(2)
+
+    // Carrying on without keeping settles a pair too: the one on screen stays.
+    await service.send(chat.id, 'Q2', [], { alongside: other })
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const onScreen = (await store.listMessages(chat.id)).at(-1)!
+    await service.send(chat.id, 'Again', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect((await service.listMessages(chat.id)).every((m) => !m.comparedWith)).toBe(true)
+    expect((await store.listMessages(chat.id)).at(-3)!.id).toBe(onScreen.id)
+  })
+
+  it('acts on the second of two replies side by side as on any reply', async () => {
+    const replies = ['A', 'B', 'replayed', 'Q2 reply', 'B again'].map((text) => streamOf([text]))
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    const other = { providerId: 'anthropic', modelId: 'claude-other' }
+    const settle = () => vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const texts = async (chatId = chat.id) => (await store.listMessages(chatId)).map((m) => messageText(m))
+    await service.send(chat.id, 'Q', [], { alongside: other })
+    await settle()
+    const [question, a, b] = await service.listMessages(chat.id)
+    expect([messageText(a!), messageText(b!)]).toEqual(['A', 'B'])
+
+    // Forking from it copies it alone, not the reply beside it.
+    const fork = await service.fork(chat.id, b!.id)
+    expect(await texts(fork.id)).toEqual(['Q', 'B'])
+
+    // Its request can be replayed: it had the messages before it.
+    const label = { kind: 'reply', chatId: chat.id, messageId: b!.id } as const
+    await service.replay(
+      { id: 'r', label, startedAt: Date.now() },
+      { model: other, reasoning: 'provider-default', instructions: '' },
+    )
+    expect(chatModel.doStreamCalls.at(-1)!.prompt).toMatchObject([
+      { role: 'user', content: [{ type: 'text', text: 'Q' }] },
+    ])
+
+    // Edited above it and flipped back, the chat's model's reply is still the one on the branch.
+    await service.edit(chat.id, question!.id, 'Q2')
+    await settle()
+    await service.switchBranch(chat.id, (await store.listMessages(chat.id))[0]!.id, -1)
+    expect(await texts()).toEqual(['Q', 'A'])
+
+    // Regenerating it settles the pair and adds a version beside both.
+    await service.regenerate(chat.id, b!.id)
+    await settle()
+    const after = await service.listMessages(chat.id)
+    expect(after.map((m) => messageText(m))).toEqual(['Q', 'B again'])
+    expect(after.at(-1)!.branch).toEqual({ at: 3, of: 3 })
+    expect(after.every((m) => !m.comparedWith)).toBe(true)
+  })
+
+  it('lets one reply side by side finish when the other fails outside the model call', async () => {
+    const replies = ['A', 'B'].map((text) => streamOf([text]))
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    const { store, service, events } = setup(chatModel)
+    const chat = await store.createChat(model)
+    const other = { providerId: 'anthropic', modelId: 'claude-other' }
+    const isSecond = (id: string) =>
+      events.some(
+        (e) => e.type === 'message-added' && e.message.id === id && e.message.model?.modelId === 'claude-other',
+      )
+    // Saving the second reply once it's written fails.
+    const update = store.updateMessage.bind(store)
+    vi.spyOn(store, 'updateMessage').mockImplementation(async (id, patch) =>
+      isSecond(id) && patch.status === 'complete' ? Promise.reject(new Error('disk full')) : update(id, patch),
+    )
+    await service.send(chat.id, 'Q', [], { alongside: other })
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+    const [, a, b] = await service.listMessages(chat.id)
+    expect(a).toMatchObject({ status: 'complete', parts: [{ type: 'text', text: 'A' }] })
+    expect(b).toMatchObject({ status: 'error', error: 'disk full' })
+    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full' })
+  })
+
+  it('keeps a finished replay as another version of the reply it replayed', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const original = await lastMessage(store, chat.id)
+    const replay = {
+      id: 'r2',
+      label: { kind: 'replay', chatId: chat.id, messageId: original.id, replays: 'r1', run: 'x' },
+      model: { providerId: 'openai', modelId: 'gpt-test' },
+      startedAt: 0,
+      duration: 100,
+      call: { reasoning: 'max' },
+      body: { reasoning: { effort: 'high' } },
+      usage: { inputTokens: 5, outputTokens: 2, contextTokens: 5 },
+      events: [
+        { at: 1, part: { type: 'reasoning-delta', delta: 'Hmm.' } },
+        { at: 2, part: { type: 'text-delta', delta: 'Better.' } },
+      ],
+    } as unknown as RecordedRequest
+
+    await service.keepReplay(replay)
+    const kept = await lastMessage(store, chat.id)
+    expect(kept).toMatchObject({
+      parentId: original.parentId,
+      model: { providerId: 'openai', modelId: 'gpt-test' },
+      usage: { inputTokens: 5 },
+      reasoning: { asked: 'max', sent: 'high' },
+      branch: { at: 2, of: 2 },
+      parts: [
+        { type: 'reasoning', text: 'Hmm.' },
+        { type: 'text', text: 'Better.' },
+      ],
+    })
+    await expect(service.keepReplay({ ...replay, error: 'Stopped' })).rejects.toThrow('finished')
+  })
+
+  it('forks the branch on screen up to a message into a new chat, with its settings and pins', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model, { systemPrompt: 'Be terse.', reasoning: 'high' })
+    await store.addPin(chat.id, { name: 'Stack', text: 'Postgres.', messageId: null })
+    const file = { kind: 'text', name: 'a.txt', mediaType: 'text/plain', data: new TextEncoder().encode('A') } as const
+    await service.send(chat.id, 'first', [file])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'second', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [, reply] = await store.listMessages(chat.id)
+
+    const fork = await service.fork(chat.id, reply!.id)
+    const { title } = (await store.getChat(chat.id))!
+    expect(fork).toMatchObject({ title: `Fork: ${title}`, systemPrompt: 'Be terse.', reasoning: 'high', model })
+    const copied = await store.listMessages(fork.id)
+    expect(copied.map((m) => [m.role, messageText(m)])).toEqual([
+      ['user', 'first'],
+      ['assistant', 'ok'],
+    ])
+    expect(copied[0]!.attachments.map((a) => a.name)).toEqual(['a.txt'])
+    expect(copied[1]!.usage).toBeNull()
+    expect((await store.listPins(fork.id)).map((p) => p.text)).toEqual(['Postgres.'])
+    expect(await store.listMessages(chat.id)).toHaveLength(4)
+  })
+
+  it('moves a chat to a new one that starts from its summary, and archives it', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service, titler } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'plan the trip', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await vi.waitFor(async () => expect((await store.getChat(chat.id))!.titleSource).toBe('auto'))
+
+    const moved = await service.moveToNewChat(chat.id)
+    const [summary, ...rest] = await store.listMessages(moved.id)
+    expect(summary).toMatchObject({ role: 'summary', model: { modelId: 'claude-haiku' } })
+    expect(rest).toEqual([])
+    expect(titler.doGenerateCalls.length).toBeGreaterThan(1) // the title, then the summary
+    expect((await store.getChat(chat.id))!.archivedAt).not.toBeNull()
+    expect(moved.title).toBe((await store.getChat(chat.id))!.title)
   })
 
   it('replays the chat as the request sent it, without a summary written since', async () => {

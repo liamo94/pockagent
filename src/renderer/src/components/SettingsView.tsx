@@ -31,8 +31,9 @@ import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
 import { ConnectCliProvider } from './ConnectCliProvider'
 import { ModelRow } from './ModelPicker'
-import { SavedPrompts } from './SavedPrompts'
-import { Personas } from './Personas'
+import { PromptModel, SavedPrompts } from './SavedPrompts'
+import { MemorySettings } from './Memory'
+import { Personas, ThinkingChoice } from './Personas'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 
@@ -226,6 +227,20 @@ export function SettingsView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </Row>
+          <Row label="Quick answers" hint="The model and thinking for ⌃⌥Q, ⌃⌥S and ⌃⌥A. Off keeps them quick.">
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <PromptModel
+                value={settings.quickModel}
+                onChange={(quickModel) => update({ quickModel })}
+                none="Same as new chats"
+              />
+              <ThinkingChoice
+                value={settings.quickThinking}
+                onChange={(quickThinking) => update({ quickThinking })}
+                none="Same as new chats"
+              />
+            </div>
+          </Row>
           <Row label="Translate into" hint="For Translate, when you act on selected text">
             <Input
               key={settings.translateTo}
@@ -242,6 +257,8 @@ export function SettingsView() {
             onSave={(systemPrompt) => update({ systemPrompt })}
           />
         </Section>
+
+        <MemorySettings />
 
         <Personas />
 

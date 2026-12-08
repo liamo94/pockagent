@@ -107,7 +107,7 @@ function PersonaEditor({ persona, close }: { persona: Persona; close: () => void
           <div>Thinking</div>
           <div className="text-xs text-muted-foreground">For models that can think</div>
         </div>
-        <PersonaThinking value={persona.reasoning} onChange={(reasoning) => update({ reasoning })} />
+        <ThinkingChoice value={persona.reasoning} onChange={(reasoning) => update({ reasoning })} />
       </div>
 
       <div className="flex items-center justify-between">
@@ -124,23 +124,25 @@ function PersonaEditor({ persona, close }: { persona: Persona; close: () => void
   )
 }
 
-/** The persona's thinking level, or the chat's own. */
-function PersonaThinking({
+/** A thinking level, or null for the chat's own (`none` names that choice). */
+export function ThinkingChoice({
   value,
   onChange,
+  none = 'The chat’s level',
 }: {
   value: ReasoningLevel | null
   onChange: (level: ReasoningLevel | null) => void
+  none?: string
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button size="sm" variant="outline">
-          {value ? thinkingName(value) : 'The chat’s level'}
+          {value ? thinkingName(value) : none}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onChange(null)}>The chat’s level</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onChange(null)}>{none}</DropdownMenuItem>
         <DropdownMenuSeparator />
         {THINKING_LEVELS.map((level) => (
           <DropdownMenuItem key={level} onSelect={() => onChange(level)}>

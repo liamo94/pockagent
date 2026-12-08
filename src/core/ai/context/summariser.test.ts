@@ -4,7 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import type { ModelInfo } from '@shared/types'
 import type { ProviderRegistry } from '../models/registry'
 import { PROMPTS } from '../prompts'
-import { pickSummaryModel, Summariser, transcript } from './summariser'
+import { chunkMessages, Summariser, transcript } from './summariser'
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -114,18 +114,28 @@ describe('transcript', () => {
   })
 })
 
-describe('pickSummaryModel', () => {
-  it('uses the small model when the transcript fits it', () => {
-    expect(pickSummaryModel(models, opus, 100)).toEqual({ model: haiku, room: 1000 })
+describe('chunkMessages', () => {
+  const turn = (n: number): ModelMessage => ({ role: 'user', content: `${n} ${'x'.repeat(990)}` })
+
+  it('keeps a chat that fits as one run', () => {
+    expect(chunkMessages(chat, 10_000)).toEqual([chat])
+    expect(chunkMessages([], 10_000)).toEqual([[]])
   })
 
-  it('uses the chat model when it has more room', () => {
-    expect(pickSummaryModel(models, opus, 5000)).toEqual({ model: opus, room: 100_000 })
+  it('splits a long chat into runs that each fit, in order', () => {
+    const runs = chunkMessages(
+      Array.from({ length: 10 }, (_, i) => turn(i)),
+      3500,
+    )
+    expect(runs.map((run) => run.length)).toEqual([3, 3, 3, 1])
+    expect(runs.flat().map((m) => (m.content as string).split(' ')[0])).toEqual(
+      Array.from({ length: 10 }, (_, i) => String(i)),
+    )
   })
 
-  it('treats a model with no known limit as having room', () => {
-    const bare = models.map((m) => ({ ...m, limits: undefined }))
-    expect(pickSummaryModel(bare, opus, 5000).model).toEqual(haiku)
+  it('gives a message too long on its own a run of its own', () => {
+    const long: ModelMessage = { role: 'user', content: 'y'.repeat(9000) }
+    expect(chunkMessages([turn(1), long, turn(2)], 3000).map((run) => run.length)).toEqual([1, 1, 1])
   })
 })
 
@@ -144,14 +154,23 @@ describe('Summariser', () => {
     expect(JSON.stringify(prompt[1])).toContain('User: Which port does the dev server use?')
   })
 
-  it('moves to the chat model when the chat is too long for the small one', async () => {
-    const { summariser, small } = setup()
-    const long: ModelMessage[] = [{ role: 'user', content: 'word '.repeat(2000) }]
-    expect(await summariser.summarise({ chatId: 'c', chatModel: opus, messages: long })).toMatchObject({
-      text: 'From the big model.',
-      model: opus,
-    })
-    expect(small.doGenerateCalls).toHaveLength(0)
+  it('reads a chat too long for the small model in chunks, each folding in the summary so far', async () => {
+    const { summariser, small, big } = setup()
+    const long: ModelMessage[] = Array.from({ length: 12 }, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user',
+      content: `Turn ${i}: ${'word '.repeat(150)}`,
+    }))
+    const summary = await summariser.summarise({ chatId: 'c', chatModel: opus, messages: long, previous: 'Before.' })
+    expect(summary.model).toEqual(haiku)
+    expect(big.doGenerateCalls).toHaveLength(0)
+    const calls = small.doGenerateCalls.map((c) => JSON.stringify(c.prompt))
+    expect(calls.length).toBeGreaterThan(1)
+    // The first chunk folds in the summary it was given; each later one, the summary so far.
+    expect(calls[0]).toContain('Before.')
+    expect(calls[1]).toContain('<earlier_summary>')
+    expect(calls[1]).toContain('dev server port')
+    expect(calls.join('')).toContain('Turn 11')
+    expect(summary.usage).toEqual({ inputTokens: calls.length, outputTokens: calls.length, contextTokens: 1 })
   })
 
   it('fails when the summary comes back empty', async () => {
