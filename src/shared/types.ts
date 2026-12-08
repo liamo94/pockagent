@@ -353,6 +353,8 @@ export interface RequestLabel {
   replays?: string
   /** For 'replay': which replay this is, so the inspector can stop it. */
   run?: string
+  /** For 'transcription': the audio file it transcribed. */
+  fileName?: string
 }
 
 /** How hard the model should think first. 'provider-default' leaves it to the provider. */

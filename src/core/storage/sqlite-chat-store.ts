@@ -219,6 +219,12 @@ export const MIGRATIONS = [
   ALTER TABLE prompts ADD COLUMN shape TEXT;
   ALTER TABLE messages ADD COLUMN format TEXT;
   `,
+  // Audio in a saved prompt, transcribed once when it's added: its length and words as JSON, and
+  // the transcript, copied into each message the prompt sends.
+  `
+  ALTER TABLE prompt_attachments ADD COLUMN audio TEXT;
+  ALTER TABLE prompt_attachments ADD COLUMN extracted_text TEXT;
+  `,
 ]
 
 /**
@@ -985,7 +991,7 @@ export class SqliteChatStore implements ChatStore {
     const row = this.db
       .prepare(
         `SELECT kind, media_type, data, extracted_text FROM attachments WHERE id = @id AND deleted_at IS NULL
-         UNION ALL SELECT kind, media_type, data, NULL FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
+         UNION ALL SELECT kind, media_type, data, extracted_text FROM prompt_attachments WHERE id = @id AND deleted_at IS NULL`,
       )
       .get({ id }) as
       { kind: AttachmentKind; media_type: string; data: Buffer; extracted_text: string | null } | undefined
@@ -1069,7 +1075,7 @@ export class SqliteChatStore implements ChatStore {
     if (rows.length === 0) return []
     const attachments = this.db
       .prepare(
-        `SELECT id, prompt_id, kind, name, media_type, size FROM prompt_attachments
+        `SELECT id, prompt_id, kind, name, media_type, size, audio FROM prompt_attachments
          WHERE deleted_at IS NULL AND prompt_id IN (${rows.map(() => '?').join(', ')}) ORDER BY created_at`,
       )
       .all(...rows.map((r) => r.id)) as (Omit<AttachmentRow, 'message_id'> & { prompt_id: string })[]
@@ -1248,10 +1254,23 @@ export class SqliteChatStore implements ChatStore {
     const now = this.now()
     this.db
       .prepare(
-        `INSERT INTO prompt_attachments (id, prompt_id, kind, name, media_type, size, data, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO prompt_attachments
+           (id, prompt_id, kind, name, media_type, size, data, audio, extracted_text, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(randomUUID(), promptId, a.kind, a.name, a.mediaType, a.data.byteLength, Buffer.from(a.data), now, now)
+      .run(
+        randomUUID(),
+        promptId,
+        a.kind,
+        a.name,
+        a.mediaType,
+        a.data.byteLength,
+        Buffer.from(a.data),
+        a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
+        a.audio?.transcript ?? null,
+        now,
+        now,
+      )
   }
 
   async removePromptAttachment(id: string): Promise<void> {

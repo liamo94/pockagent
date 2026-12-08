@@ -230,6 +230,7 @@ async function start(): Promise<void> {
       model: () => providers.transcriptionModel(),
       shrink: (data, name) => platform.shrinkAudio(data, name),
       measure: (data, name) => platform.audioSeconds(data, name),
+      record: (model, info) => recorder.wrapTranscription(model, info),
       log: logUsage,
     }),
     settings,

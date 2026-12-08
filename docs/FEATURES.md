@@ -115,8 +115,6 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
-- **Transcriptions in the inspector** (Phase 6). The inspector only records chat model calls.
-- **Audio in saved prompts** (Phase 6). Refused today, since it would be transcribed on every run.
 - **Ticked files as they are when you send** (Phase 8). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
 - **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model

@@ -1,7 +1,7 @@
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
 import { transcribe } from 'ai'
 import { audioType, canShrinkAudio, countWords, MAX_AUDIO_BYTES, MAX_TRANSCRIBE_BYTES } from '@shared/audio'
-import type { AudioInfo, ModelPrice, ModelRef } from '@shared/types'
+import type { AudioInfo, ModelPrice, ModelRef, RequestLabel } from '@shared/types'
 import { describeError } from './errors'
 import type { LogUsage } from './usage-meter'
 
@@ -38,6 +38,11 @@ export class Transcriber {
       shrink: (data: Uint8Array, name: string) => Promise<Uint8Array>
       /** How long audio is (macOS's afinfo), or null when it can't tell. Asked last, when no one else knows. */
       measure?: (data: Uint8Array, name: string) => Promise<number | null>
+      /** Wraps the model so the inspector records the call, when Record requests is on (RequestRecorder). */
+      record?: (
+        model: TranscriptionModelV4,
+        info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice; seconds?: number | null },
+      ) => TranscriptionModelV4
       log: LogUsage
       now?: () => number
     },
@@ -73,7 +78,11 @@ export class Transcriber {
     if (!choice) throw new Error('Add an OpenAI key in Settings to transcribe audio.')
     let result: Awaited<ReturnType<typeof transcribe>>
     try {
-      result = await transcribe({ model: choice.model, audio: sent.data })
+      const label: RequestLabel = { kind: 'transcription', chatId: input.chatId, fileName: name }
+      const model =
+        this.deps.record?.(choice.model, { ref: choice.ref, label, price: choice.price, seconds: input.seconds }) ??
+        choice.model
+      result = await transcribe({ model, audio: sent.data })
     } catch (error) {
       throw new Error(`${name} couldn’t be transcribed. ${describeError(error)}`, { cause: error })
     }

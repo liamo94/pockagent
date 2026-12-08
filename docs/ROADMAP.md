@@ -38,7 +38,7 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22 (done), 25 with 26, and 18; then 29 and 34; a
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, and 25 with 26 (done); then 18; then 29 and 34; a
 second review; then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the
 end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
 
@@ -78,10 +78,6 @@ end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
     when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
     Chat info says whether the cache is warm. Comes after 16, which decides how long the cache
     lasts. Concept page: prompt caching.
-25. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
-    isn't recorded. Showing its request and reply would make it as visible as a chat call.
-26. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and
-    transcribing again each time costs money. Saving the transcript with the prompt would fix it.
 27. **The effort Claude Code really used.** 6.1 passes Claude Code the chat's thinking level as
     `effort`, stepped down to the levels its model list says the model takes, and the reply saves
     that. The CLI can lower it again (an organisation's limit, say) without saying so in the

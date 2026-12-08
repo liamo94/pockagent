@@ -68,6 +68,50 @@ export function describeCall(call: unknown): SentCall {
   }
 }
 
+/** A transcription's request and reply (RequestRecorder.wrapTranscription), laid out for reading. */
+export interface SentTranscription {
+  audio: { name: string; mediaType: string; size: string }
+  /** Anything else it was sent: provider options. */
+  settings: [string, unknown][]
+  /** Null until it comes back. */
+  transcript: {
+    text: string
+    language: string | null
+    seconds: number | null
+    segments: { text: string; start: number; end: number }[]
+  } | null
+}
+
+export function describeTranscription(request: RecordedRequest): SentTranscription {
+  const { audio, mediaType, ...settings } = isObject(request.call) ? request.call : {}
+  const result = request.events.map(({ part }) => part).find((part) => isObject(part) && part.type === 'result')
+  const segments = isObject(result) && Array.isArray(result.segments) ? result.segments.filter(isObject) : []
+  return {
+    audio: {
+      name: request.label.fileName ?? 'Audio',
+      mediaType: typeof mediaType === 'string' ? mediaType : '',
+      // withoutFiles left a note of its size: "[1,234 bytes]".
+      size: typeof audio === 'string' ? audio.replace(/^\[(?:base64, )?|\]$/g, '') : '',
+    },
+    // The AI SDK always sends `providerOptions: {}`, which says nothing.
+    settings: Object.entries(settings).filter(
+      ([, value]) => value !== undefined && !(isObject(value) && Object.keys(value).length === 0),
+    ),
+    transcript: isObject(result)
+      ? {
+          text: typeof result.text === 'string' ? result.text : '',
+          language: typeof result.language === 'string' ? result.language : null,
+          seconds: typeof result.durationInSeconds === 'number' ? result.durationInSeconds : null,
+          segments: segments.map((s) => ({
+            text: String(s.text),
+            start: Number(s.startSecond),
+            end: Number(s.endSecond),
+          })),
+        }
+      : null,
+  }
+}
+
 /**
  * What a request got back, as text: the reply and its thinking, put together from the stream's
  * deltas (or a call that didn't stream's result). For comparing a replay with the original.

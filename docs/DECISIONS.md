@@ -684,8 +684,20 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     first). When the window can't, main asks macOS's `afinfo`; a copy that had to shrink is an
     M4A, which it always reads. When nothing can tell (an Ogg file), Usage counts the call as
     unpriced rather than free.
-  - **Not in saved prompts** or in a folder's ticked files: either would transcribe it again each
-    time. Attach audio on its own. Typed as `@path`, it gets the same "Transcribing…" chip.
+  - **In a saved prompt, transcribed once when you add it** (6.26), in Settings → Saved prompts:
+    its chip says "Transcribing…", then its length and words. The transcript is saved with the
+    prompt (`prompt_attachments.extracted_text`) and copied into each message the prompt sends, so
+    running it never transcribes again. Usage logs it with no chat. It's view-only, as in chats
+    (⋯ What the model reads). × while it's transcribing leaves it out, though it's paid for.
+  - **Not in a folder's ticked files:** it would be transcribed again each time. Attach audio on
+    its own. Typed as `@path`, it gets the same "Transcribing…" chip.
+  - **Recorded for the inspector** (6.25), with Record requests on, in a view of its own: the list
+    names the file; Sent shows the audio (name, type, size, never its bytes) and any options;
+    Transcript shows the text, the language heard and each segment's timing; the facts are its
+    time, the audio's length and its cost. No Diff, Replay or Stream: it sends a file, not the
+    chat, and comes back whole. The audio's chip doesn't link to it; the list is enough. The AI
+    SDK has no transcription middleware, so `RequestRecorder.wrapTranscription` wraps the model by
+    hand.
 - **A folder goes as its file tree plus the files you tick,** the way Repomix packs a repo and
   Claude.ai's GitHub import picks files (`core/ai/context/folder.ts`, `shared/folders.ts`). See
   [concepts/context.md](concepts/context.md#folders).
