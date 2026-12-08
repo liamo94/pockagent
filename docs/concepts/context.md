@@ -94,6 +94,10 @@ says how big each file is when unpacked, but nothing makes it tell the truth: a 
 a few bytes and unpacks to gigabytes. So the reader unpacks a slice at a time and counts what
 actually comes out, stopping at 64 MB.
 
+Reading a big spreadsheet takes most of a second of solid work, so it happens in a worker thread
+(`core/ai/context/document-reader.ts`): in main, where the app's own work happens, it would hold up
+everything else meanwhile, a reply streaming in included.
+
 ## Folders
 
 A whole folder is usually far too big to send, and most of it doesn't matter to the question. So

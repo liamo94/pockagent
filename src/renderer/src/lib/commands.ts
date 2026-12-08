@@ -108,6 +108,10 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'paste-last-reply-plain': (ctx) => pasteBack(markdownToPlainText(ctx.lastReply!)),
   'paste-last-code-block': (ctx) => pasteBack(lastCodeBlock(ctx.lastReply!)!),
   'copy-last-reply': (ctx) => copyReply(ctx.lastReply!),
+  'toggle-composer-preview': () => {
+    const { composerPreview, setComposerPreview } = useStore.getState()
+    setComposerPreview(!composerPreview)
+  },
   'copy-last-reply-markdown': (ctx) => copyText(ctx.lastReply!, 'Reply copied as Markdown.'),
   'copy-last-reply-plain': (ctx) => copyText(markdownToPlainText(ctx.lastReply!), 'Reply copied as plain text.'),
   'copy-last-code-block': (ctx) => copyText(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),

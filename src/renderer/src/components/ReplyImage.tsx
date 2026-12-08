@@ -81,6 +81,9 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
 
   const bytes = async (): Promise<{ mediaType: string; data: Uint8Array }> =>
     image.kind === 'web' ? loadImage(url) : decodeDataUrl(image.src)!
+  // Once a few dozen other web images have loaded, this one's address is let go
+  // (renderer/src/lib/reply-images.ts): load it again before using it.
+  const address = async (): Promise<string> => (image.kind === 'web' ? (await loadImage(url)).url : display)
   const stop = (event: MouseEvent): void => {
     // An image inside a link: these act on the image, not the link.
     event.preventDefault()
@@ -88,7 +91,8 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
   }
   const copy = (event: MouseEvent): void => {
     stop(event)
-    void imagePng(display)
+    void address()
+      .then(imagePng)
       .then((png) => api.clipboard.writeImage(png))
       .then(
         () => toast('Image copied.'),
@@ -114,6 +118,7 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
         title={alt || undefined}
         onClick={(event) => {
           stop(event)
+          void address().then(setShown, () => {})
           setEnlarged(true)
         }}
         className="block max-h-80 max-w-full cursor-zoom-in rounded-md object-contain"
