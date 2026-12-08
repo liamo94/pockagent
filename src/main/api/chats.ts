@@ -15,8 +15,10 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
     const chosen = start?.model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const reasoning = start?.reasoning ?? settings.settings.newChatThinking
-    return store.createChat(chosen, { systemPrompt: start?.systemPrompt, reasoning, personaId: start?.personaId })
+    const { systemPrompt, personaId, temporary } = start ?? {}
+    return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary })
   },
+  keep: (chatId) => store.keepChat(chatId),
   rename: async (chatId, title) => {
     await store.updateChat(chatId, { title: title.trim() || 'Untitled', titleSource: 'user' })
   },

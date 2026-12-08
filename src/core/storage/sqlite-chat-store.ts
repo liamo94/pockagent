@@ -6,7 +6,6 @@ import type {
   AttachmentMeta,
   Chat,
   DeletedVersion,
-  ChatSettings,
   ErrorAction,
   Message,
   MessagePart,
@@ -27,7 +26,15 @@ import type {
   TokenUsage,
   UsageEntry,
 } from '@shared/types'
-import { KEEP_DELETED_FOR, type ChatPatch, type ChatStore, type MessagePatch, type NewMessage } from './chat-store'
+import {
+  KEEP_DELETED_FOR,
+  type ChatPatch,
+  type ChatRows,
+  type ChatStore,
+  type MessagePatch,
+  type NewChatSettings,
+  type NewMessage,
+} from './chat-store'
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
 export const MIGRATIONS = [
@@ -427,7 +434,7 @@ interface AttachmentRow {
   has_text?: number | null
 }
 
-const toChat = (row: ChatRow): Chat => ({
+const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   id: row.id,
   title: row.title,
   titleSource: row.title_source,
@@ -519,16 +526,24 @@ export class SqliteChatStore implements ChatStore {
   private db: Database.Database
   private listeners = new Set<(chatId: string) => void>()
 
-  /** `path` is a file, or ':memory:' for tests. */
+  /**
+   * `path` is a file, or ':memory:' for tests and temporary chats. `temporary`: every chat in it is
+   * one (Chat.temporary), as with-temporary-chats.ts keeps them.
+   */
   constructor(
     path: string,
     private now: () => number = Date.now,
+    private temporary = false,
   ) {
     this.db = new Database(path)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
+    // Big sorts and indexes can spill into temporary files; a temporary chat must never reach the disk.
+    if (temporary) this.db.pragma('temp_store = MEMORY')
     this.migrate()
   }
+
+  private toChat = (row: ChatRow): Chat => ({ ...toChat(row), temporary: this.temporary })
 
   private migrate(): void {
     const version = this.db.pragma('user_version', { simple: true }) as number
@@ -553,16 +568,16 @@ export class SqliteChatStore implements ChatStore {
     const rows = this.db
       .prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL ORDER BY last_active_at DESC`)
       .all() as ChatRow[]
-    return rows.map(toChat)
+    return rows.map(this.toChat)
   }
 
   async getChat(id: string): Promise<Chat | null> {
     const row = this.db.prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE id = ? AND deleted_at IS NULL`).get(id) as
       ChatRow | undefined
-    return row ? toChat(row) : null
+    return row ? this.toChat(row) : null
   }
 
-  async createChat(model: ModelRef, settings: Omit<ChatSettings, 'model'> = {}): Promise<Chat> {
+  async createChat(model: ModelRef, settings: NewChatSettings = {}): Promise<Chat> {
     const now = this.now()
     const id = randomUUID()
     this.db
@@ -640,6 +655,53 @@ export class SqliteChatStore implements ChatStore {
         .run(now, now, id)
     })()
     this.changed(id)
+  }
+
+  /** Nothing to keep: a store holds only saved chats or only temporary ones. */
+  async keepChat(): Promise<void> {}
+
+  /** Whether this store holds a chat, message, attachment or pin, deleted or not. */
+  holds(kind: 'chat' | 'message' | 'attachment' | 'pin', id: string): boolean {
+    const table = { chat: 'chats', message: 'messages', attachment: 'attachments', pin: 'pins' }[kind]
+    return !!this.db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id)
+  }
+
+  /** Every row of a chat, deleted ones too, as they are: to copy it to another store (keepChat). */
+  chatRows(id: string): ChatRows {
+    const all = (sql: string): Record<string, unknown>[] => this.db.prepare(sql).all(id) as Record<string, unknown>[]
+    return {
+      chats: all('SELECT * FROM chats WHERE id = ?'),
+      messages: all('SELECT * FROM messages WHERE chat_id = ?'),
+      attachments: all('SELECT * FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE chat_id = ?)'),
+      pins: all('SELECT * FROM pins WHERE chat_id = ?'),
+    }
+  }
+
+  /** Adds a chat's rows from another store, parents first. The search index fills itself (triggers). */
+  addChatRows(rows: ChatRows): void {
+    this.db.transaction(() => {
+      for (const table of ['chats', 'messages', 'attachments', 'pins'] as const) {
+        for (const row of rows[table]) {
+          const columns = Object.keys(row)
+          this.db
+            .prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`)
+            .run(row)
+        }
+      }
+    })()
+    const chat = rows.chats[0]
+    if (chat) this.changed(chat.id as string)
+  }
+
+  /** Removes a chat and everything in it for good, now: a temporary chat you left, or one kept elsewhere. */
+  eraseChat(id: string): void {
+    const messages = 'SELECT id FROM messages WHERE chat_id = @id'
+    this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM attachments WHERE message_id IN (${messages})`).run({ id })
+      this.db.prepare('DELETE FROM pins WHERE chat_id = @id').run({ id })
+      this.db.prepare('DELETE FROM messages WHERE chat_id = @id').run({ id })
+      this.db.prepare('DELETE FROM chats WHERE id = @id').run({ id })
+    })()
   }
 
   async restoreChat(id: string): Promise<void> {

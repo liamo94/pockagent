@@ -193,7 +193,7 @@ pages, and Backspace goes back.
   into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
-- **New temporary chat** (Phase 7). See Privacy and security.
+- **New temporary chat and Keep this chat** (shipped). ⇧⌘N, kept in memory until you leave it.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
   folder…, side by side so "att" lists them all, and in the composer's attach button menu. Link
   code joins them in Phase 8.
@@ -280,7 +280,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   models (Phase 6).
 - **Encrypt the chat database** (Phase 7). `chats.sqlite` is plain on disk, so any app or backup
   with access to the folder can read every chat. SQLCipher with the key in the Keychain fixes that.
-- **Temporary chats** (Phase 7). A chat that's never saved, for one-off sensitive questions.
 - **Keep chats for a set time** (Phase 7). Delete chats older than 30, 90 or 365 days, if you want.
 - **Lock with Touch ID** (Phase 7, optional). Ask before showing chat history.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for

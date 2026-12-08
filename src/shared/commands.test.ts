@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMMANDS, commandApplies, findCommand, paletteCommands, type CommandContext } from './commands'
+import { COMMANDS, commandApplies, findCommand, listedChats, paletteCommands, type CommandContext } from './commands'
 import type { Chat, Message } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
@@ -44,6 +44,7 @@ describe('COMMANDS', () => {
   it('only offer what applies to a new chat', () => {
     expect(shown(base)).toEqual([
       'New chat',
+      'New temporary chat',
       'Open chat…',
       'Expand window',
       'Pin window',
@@ -87,6 +88,7 @@ describe('COMMANDS', () => {
       'Model: Claude Opus 5.5',
       'Side by side with…',
       'New chat',
+      'New temporary chat',
       'Open chat…',
       'Collapse window',
       'Hide sidebar',
@@ -132,6 +134,25 @@ describe('COMMANDS', () => {
       'Copy summary of chat',
       'Compact chat',
     ])
+  })
+
+  it('offer Keep, and not Archive, in a temporary chat', () => {
+    const ctx: CommandContext = { ...base, chat: { ...chat, temporary: true }, messages: [message('user')] }
+    expect(shown(ctx)).toContain('Keep this chat')
+    expect(shown(ctx)).not.toContain('Archive chat')
+    expect(shown({ ...ctx, chat })).not.toContain('Keep this chat')
+  })
+
+  it('leave temporary chats out of the list', () => {
+    expect(
+      listedChats({
+        ...base,
+        chats: [
+          { ...chat, temporary: true },
+          { ...chat, id: 'c2' },
+        ],
+      }),
+    ).toEqual([{ ...chat, id: 'c2' }])
   })
 
   it('swap Compact for Stop while a reply runs, and Archive for Unarchive', () => {

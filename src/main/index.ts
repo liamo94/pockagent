@@ -13,6 +13,7 @@ import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
+import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { today } from '@shared/placeholders'
 import { resolveSettings } from '@shared/settings'
 import { chipOffer } from '@shared/clipboard-chip'
@@ -63,7 +64,11 @@ async function start(): Promise<void> {
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
-  const store = new SqliteChatStore(join(dataDir, 'chats.sqlite'))
+  // Temporary chats (7.2) live in a second database in memory, never on disk.
+  const store = new WithTemporaryChats(
+    new SqliteChatStore(join(dataDir, 'chats.sqlite')),
+    new SqliteChatStore(':memory:', Date.now, true),
+  )
   await store.recoverInterrupted()
   await store.purgeDeleted()
   const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)

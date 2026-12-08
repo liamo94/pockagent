@@ -65,6 +65,17 @@ export interface MessagePatch {
 /** Deleted chats, messages and saved prompts are kept this long (for a future sync to pass on), then removed for good. */
 export const KEEP_DELETED_FOR = 30 * 24 * 60 * 60 * 1000
 
+/** A new chat's settings. `temporary`: it's kept in memory, never saved (with-temporary-chats.ts). */
+export type NewChatSettings = Omit<ChatSettings, 'model'> & { temporary?: boolean }
+
+/** Every row of one chat, as SQLite has them, to move it between stores. */
+export interface ChatRows {
+  chats: Record<string, unknown>[]
+  messages: Record<string, unknown>[]
+  attachments: Record<string, unknown>[]
+  pins: Record<string, unknown>[]
+}
+
 export interface ChatPatch {
   title?: string
   titleSource?: TitleSource
@@ -84,7 +95,7 @@ export interface ChatStore {
   listChats(): Promise<Chat[]>
   getChat(id: string): Promise<Chat | null>
   /** Settings left out are none: your custom instructions, the model's default level, no persona. */
-  createChat(model: ModelRef, settings?: Omit<ChatSettings, 'model'>): Promise<Chat>
+  createChat(model: ModelRef, settings?: NewChatSettings): Promise<Chat>
   updateChat(id: string, patch: ChatPatch): Promise<Chat>
   /**
    * Archived chats stay in listChats (with `archivedAt` set) and in search, so they can still be
@@ -94,6 +105,8 @@ export interface ChatStore {
   deleteChat(id: string): Promise<void>
   /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
   restoreChat(id: string): Promise<void>
+  /** Saves a temporary chat for good, as it is, under the same ID. A saved chat stays as it is. */
+  keepChat(id: string): Promise<void>
 
   /**
    * The branch on screen. With `compared`, for the screen only, a reply side by side with another

@@ -37,10 +37,16 @@ function useDarkMode(): boolean {
 
 function EmptyChat() {
   const paletteKeys = useStore((s) => s.settings?.windowShortcuts['open-palette'])
+  const temporary = useStore((s) => s.draftTemporary && !s.currentChatId)
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground">
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
+      {temporary && (
+        <p className="mb-1 text-xs text-teal">
+          A temporary chat: kept in memory only, never saved or searched, and gone once you leave it.
+        </p>
+      )}
       <p className="text-xs">
         Paste or drop images, PDFs, Office files, audio and text files, a folder or a link.
         {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}

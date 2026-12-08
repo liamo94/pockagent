@@ -5,13 +5,22 @@ import type { Chat, Message } from '@shared/types'
 
 const shown = new Set<Notification>() // held so they aren't garbage-collected
 
-/** "Your reply is ready", for replies that finish while the window is hidden. */
+/**
+ * "Your reply is ready", for replies that finish while the window is hidden. macOS keeps what a
+ * notification says in Notification Center, on disk, so a temporary chat's (7.2) says nothing of
+ * the chat.
+ */
 export function notifyReply(chat: Chat, message: Message, onClick: () => void): void {
   if (!Notification.isSupported()) return
-  const notification = new Notification({
-    title: chat.title,
-    body: message.status === 'error' ? (message.error ?? 'The reply failed.') : messageText(message).slice(0, 200),
-  })
+  const failed = message.status === 'error'
+  const notification = new Notification(
+    chat.temporary
+      ? { title: 'Temporary chat', body: failed ? 'The reply failed.' : 'Your reply is ready.' }
+      : {
+          title: chat.title,
+          body: failed ? (message.error ?? 'The reply failed.') : messageText(message).slice(0, 200),
+        },
+  )
   notification.on('click', onClick)
   notification.on('close', () => shown.delete(notification))
   shown.add(notification)

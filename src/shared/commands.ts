@@ -3,6 +3,7 @@ import { EDITORS, type EditorId } from './editors'
 import { fuzzySort } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
+import { isListed } from './recent-chats'
 import type { Appearance, Chat, Message, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
@@ -112,7 +113,7 @@ const canEditLast = (ctx: CommandContext): boolean =>
 const canPasteLastReply = (ctx: CommandContext): boolean => !!ctx.lastReply && !ctx.busy
 
 /** The chats in the sidebar, newest first. */
-export const listedChats = (ctx: CommandContext): Chat[] => ctx.chats.filter((c) => !c.archivedAt)
+export const listedChats = (ctx: CommandContext): Chat[] => ctx.chats.filter(isListed)
 /** Somewhere ⌃Tab can go: a chat in the sidebar other than this one. */
 const canSwitchChat = (ctx: CommandContext): boolean => listedChats(ctx).some((c) => c.id !== ctx.chat?.id)
 
@@ -186,6 +187,9 @@ export const COMMANDS = [
     shortcut: 'Command+N',
     globalShortcut: 'Control+Alt+N',
   },
+  // Kept in memory and gone once you leave it (7.2).
+  { id: 'new-temporary-chat', title: 'New temporary chat', runsIn: 'window', shortcut: 'Shift+Command+N' },
+  { id: 'keep-chat', title: 'Keep this chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.temporary },
   { id: 'open-chat', title: 'Open chat…', runsIn: 'window' },
   {
     id: 'cycle-chats',
@@ -499,7 +503,12 @@ export const COMMANDS = [
   { id: 'choose-shape', title: 'Reply shape…', runsIn: 'window' },
   { id: 'run-prompt', title: 'Run saved prompt…', runsIn: 'window', when: (ctx) => ctx.savedPrompts > 0 },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
-  { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },
+  {
+    id: 'archive-chat',
+    title: 'Archive chat',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt && !ctx.chat.temporary,
+  },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },
   {
     id: 'delete-chat',

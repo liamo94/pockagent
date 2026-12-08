@@ -46,6 +46,8 @@ export interface PockagentApi {
      * is the chat's own (see Chat); null uses your custom instructions.
      */
     create(start?: NewChat): Promise<Chat>
+    /** Saves a temporary chat for good, under the same ID (7.2). */
+    keep(chatId: string): Promise<void>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
     /**
@@ -369,6 +371,7 @@ export const API_METHODS = {
   chats: {
     list: true,
     create: true,
+    keep: true,
     rename: true,
     setModel: true,
     setSystemPrompt: true,

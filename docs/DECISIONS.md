@@ -1582,6 +1582,30 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - Every record has created, updated and deleted timestamps.
   - Deletes are soft, and purged for good (attachments and search index included) 30 days later.
     The purge runs at launch and once a day.
+- **Temporary chats** (7.2) are kept in memory only: a second SQLite database opened as
+  `:memory:` (with `temp_store = MEMORY`, so big sorts don't spill to temp files either).
+  `WithTemporaryChats` (`core/storage/with-temporary-chats.ts`) puts it and `chats.sqlite` behind
+  the one `ChatStore`, and sends each call to the store holding the chat, message, attachment or
+  pin it names. Nothing of the chat reaches the disk, and quitting (or a crash) takes it with it.
+  - **Starting one:** the "Temporary" switch in a new chat's header, before you send, or ⌘K "New
+    temporary chat" (⇧⌘N). The header and the empty chat say it's temporary. ⌘N starts an
+    ordinary chat again.
+  - **It ends when you leave it,** one at a time: opening another chat, ⌘N or ⇧⌘N deletes it, and
+    the toast's Undo opens it again. Main erases it for good 30 seconds later, once Undo has had
+    its time. Quick answers open a chat of their own, so they count as leaving it too.
+  - **No list shows it:** not the sidebar, ⌘K's chats, ⌃Tab or ⌘1–9 (`isListed` in
+    `shared/recent-chats.ts`), and search and ↑'s history only read saved chats. It can't be
+    archived.
+  - **Keep this chat** (the header's bookmark, or ⌘K) copies its rows to `chats.sqlite` as they are,
+    under the same ID, branches, attachments and pins included, and it's an ordinary chat from then on.
+  - **It still reads your memory,** and "remember …" still saves the fact, since you asked for
+    that. Prompts, personas and memory live in the saved store. Its usage is logged (tokens, model
+    and chat ID, no text), so the dashboard and spending limits count it. It gets a title as any
+    chat does.
+  - **A notification says nothing of it** ("Temporary chat: Your reply is ready."): macOS keeps
+    what notifications say in Notification Center, on disk.
+  - What you do on purpose still writes: Export, Open in editor, Fork and Move to new chat (both
+    make a saved chat), and an attachment you open (a copy in the temp folder, cleared at quit).
 - The chat list is sorted by each chat's newest message, not `updated_at`. Renaming or restoring a chat
   has to change `updated_at` for sync, and shouldn't move it to the top.
 

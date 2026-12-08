@@ -215,6 +215,11 @@ export interface Chat extends Timestamps {
   personaId: string | null
   /** It's sent your memory (shared/memory.ts). On unless you turn it off for this chat. */
   usesMemory: boolean
+  /**
+   * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
+   * leave it out.
+   */
+  temporary: boolean
 }
 
 /** What can be set about a chat in one go: by picking a persona, or undoing that. */
@@ -645,6 +650,8 @@ export interface NewChat {
   reasoning?: ReasoningLevel | null
   /** The persona the rest came from, if any. */
   personaId?: string | null
+  /** A temporary chat: in memory only, gone once you leave it (7.2). */
+  temporary?: boolean
 }
 
 /** Events the main process pushes to the UI. */
