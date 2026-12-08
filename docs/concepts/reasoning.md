@@ -11,10 +11,40 @@ times what the answer alone would.
 
 AI SDK v7 has one option for every provider, `reasoning`, with levels from `none` through
 `minimal`, `low`, `medium`, `high`, `xhigh` and `max`, plus `provider-default`. The SDK translates
-it into each provider's own setting. `AgentRun.reasoning` in `core/ai/loop/agent-loop.ts` passes it
-through. Nothing sets it yet: choosing it per chat or per saved prompt is in ROADMAP.md, Phase 6.
+it into each provider's own setting:
 
-Which models can reason comes from models.dev, as `capabilities.reasoning` on each model.
+- **Anthropic's newer models** pick their own thinking budget (adaptive thinking), so the level
+  becomes `output_config.effort`: low, medium, high, xhigh or max. Older ones take a token budget
+  instead, `thinking.budget_tokens`, worked out as a share of the longest reply. Off is
+  `thinking: { type: 'disabled' }`, except on models that can't stop thinking, which get the
+  lowest setting they have.
+- **OpenAI** takes `reasoning.effort` (or `reasoning_effort` on the older Chat Completions API).
+- **Claude Code** takes `effort`, set on the run through the Agent SDK (`--effort` on the command
+  line). It has no Off.
+
+A model that doesn't take a level gets the nearest one below it, or above if there's nothing
+below: Max on a model whose highest is High is sent High. The SDK warns, but the reply still
+comes.
+
+Each chat saves its level (`Chat.reasoning`), and the "Thinking: …" picker beside the model
+changes it. It's only there for models that can think, which models.dev says as
+`capabilities.reasoning`. Claude Code says itself, model by model, along with the levels each
+takes (`capabilities.reasoningLevels`), so its picker leaves out what it can't do and
+`levelToSend` steps a level down before it's sent. `shared/reasoning.ts` has the levels and
+these rules; `ChatRunner` passes the level to `AgentRun.reasoning` in
+`core/ai/loop/agent-loop.ts`.
+
+## What was actually sent
+
+The level you pick isn't always what goes out, so we read it back. The request body is the
+provider's own words, after the SDK has translated and maybe stepped down, and `sentReasoning`
+finds the setting in it for each provider. The agent loop reads it from the stream's
+`start-step` part, which carries the body. AI SDK v7 leaves the body out unless `streamText` is
+given `include: { requestBody: true }`, to save memory.
+
+The reply saves both (`Message.reasoning`: `{ asked, sent }`). When they differ, its notes say
+what was sent. The inspector shows the same for every request, with the budget when the
+provider was sent tokens rather than a level.
 
 ## Seeing it
 

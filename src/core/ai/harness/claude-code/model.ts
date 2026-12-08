@@ -1,4 +1,4 @@
-import type { SDKAssistantMessage, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { EffortLevel, SDKAssistantMessage, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
@@ -19,8 +19,20 @@ type Block = ClaudeContent[number]
 export type RunClaude = (input: {
   system: string
   content: ClaudeContent
+  /** How hard to think (`--effort`). Left out, Claude Code uses its own setting. */
+  effort?: EffortLevel
   abortSignal?: AbortSignal
 }) => AsyncIterable<SDKMessage>
+
+/**
+ * The AI SDK's reasoning level as Claude Code's effort. It has no Off or Minimal: Minimal becomes
+ * Low, and Off (which the picker doesn't offer for Claude Code) leaves the CLI's own setting.
+ */
+export function effortFor(reasoning: LanguageModelV4CallOptions['reasoning']): EffortLevel | undefined {
+  if (reasoning === 'minimal') return 'low'
+  if (!reasoning || reasoning === 'provider-default' || reasoning === 'none') return undefined
+  return reasoning
+}
 
 const HISTORY_NOTE =
   'Earlier turns of this conversation are included at the start of the latest message, inside <history>. ' +
@@ -197,7 +209,8 @@ export class ClaudeCodeModel implements LanguageModelV4 {
 
   async doStream(options: LanguageModelV4CallOptions) {
     const { system, content } = toClaudeInput(options.prompt)
-    const parts = toStreamParts(this.runClaude({ system, content, abortSignal: options.abortSignal }))
+    const effort = effortFor(options.reasoning)
+    const parts = toStreamParts(this.runClaude({ system, content, effort, abortSignal: options.abortSignal }))
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {
         try {
@@ -214,8 +227,8 @@ export class ClaudeCodeModel implements LanguageModelV4 {
       },
     })
     // What Claude Code is handed, for the inspector's Wire tab: the system prompt and one message,
-    // with the earlier turns wrapped inside it.
-    return { stream, request: { body: { system, content } } }
+    // with the earlier turns wrapped inside it, and the effort when there is one.
+    return { stream, request: { body: { system, content, ...(effort ? { effort } : {}) } } }
   }
 
   async doGenerate(options: LanguageModelV4CallOptions) {

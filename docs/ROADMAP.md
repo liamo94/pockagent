@@ -35,28 +35,16 @@ in a later phase turns out to be cheap, pull it forward.
 ## Phase 6: Model and context controls
 
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
-and Claude Code login, so they're best run together. Task 19 is the same kind.
+and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-1. **Reasoning controls.** A "Thinking: …" picker, saved per chat, shown only for models that can
-   reason. `AgentRun.reasoning` already takes the level. Concept page: reasoning.
-2. **Personas:** a system prompt, model and reasoning level saved together, with a "Persona: …"
-   page in ⌘K. Picking one sets the chat's own system prompt (4.1 added it). Concept page: prompts.
-3. **Pinned context.** A file, note or snippet pinned to a chat is sent every turn, kept through
-   compaction, and can be edited in place. Concept page: context.
-4. **Memory across chats.** Facts you ask it to keep, added to every chat, with a Settings page to
-   see, edit and delete them. Concept page: memory (new).
-5. **Edit any message,** which starts a branch from it (`parentId` is ready).
-6. **Alternate reply branches.** Keep every regenerated reply and flip between them. The context
-   follows the branch on screen.
-7. **Fork from a message, and Move to a new chat** (as a summary or the last few turns). Summarise
-   a chat too long for the summary model in chunks, each building on the last one's summary
-   (`Summariser` already takes an earlier summary), rather than leaving out its middle. Compaction
-   and Copy summary use it too. Not with the provider's biggest model: a surprise bill is worse
-   than a thinner summary.
-8. **Rerun with model,** as a button and in ⌘K. The new reply is a branch.
-9. **Side by side.** One prompt to two models, in two columns. Keep the better reply.
+The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
+then 10, 12, 13, 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review; then the
+experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
+
 10. **Capability checks** before sending: images to a model without vision, a long chat to a small
-    window.
+    window. A quick answer's model (6.24) is often a small one, so check ⌃⌥S's screenshot against
+    it too. And pins (6.3): they go in the system prompt, which compaction can't shrink, so warn
+    when they take a big share of the window, and say so when they alone don't fit.
 11. **Structured output,** used first by saved prompts that set a schema. Concept page: structured
     output (new).
 12. **Gemini and OpenRouter,** one provider file each.
@@ -115,13 +103,19 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
     its PDFs gets the whole page limit, and an older PDF that actually goes as text (`pdfsAsFiles`,
     newest first) is counted as the file. Work out which PDFs go as files across the chat once,
     then size each message from that.
-24. **A model for quick answers.** A setting for the model ⌃⌥Q asks, so quick questions can go to a
-    fast, cheap model while new chats keep the default. Today it's the new chat's model. Show it in
-    the answer box, with a way to switch for one question.
 25. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
     isn't recorded. Showing its request and reply would make it as visible as a chat call.
 26. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and
     transcribing again each time costs money. Saving the transcript with the prompt would fix it.
+27. **The effort Claude Code really used.** 6.1 passes Claude Code the chat's thinking level as
+    `effort`, stepped down to the levels its model list says the model takes, and the reply saves
+    that. The CLI can lower it again (an organisation's limit, say) without saying so in the
+    reply. The Agent SDK reports the level it applied (`get_settings`'s `applied.effort`, or the
+    init message's `effort` on some hosts): check what a real run reports, and save that as the
+    level sent. Concept page: reasoning.
+28. **Delete a branch.** Editing (6.5) and regenerating (6.6) keep every version, so a chat can fill
+    with branches you'll never go back to. Let ‹ › (or ⌘K) delete the version on screen and the
+    branch below it, with Undo, and show the one before it.
 
 ## Phase 7: Privacy
 
@@ -245,6 +239,10 @@ and recovery better than we would.
 20. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
     scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
     a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
+21. **A remember tool.** Memory (6.4) only grows when you add to it. With tools, give the model a
+    `remember` tool it can call when you say something worth keeping, shown as a chip you can undo,
+    and send memory by relevance once it's past a few dozen facts: embeddings of each fact, and
+    only the closest few with each request. Concept page: memory.
 
 ## Phase 10: Context from your Mac
 
@@ -323,6 +321,9 @@ screen.
     one-off sizes (`text-[11px]` and friends) onto them.
   - Give every button, row and menu item the same hover, pressed, focus and disabled states.
   - Use one spinner, one empty-state layout and one error box everywhere.
+  - The composer's row of pickers: with a persona it has four (persona, provider, model,
+    thinking), and long names squeeze the small window. Fold the provider into the model picker,
+    or the persona and thinking into one control.
   - Check every screen in light and dark, in the small and expanded window.
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
     title), so a change can be checked in one place. The Mock provider feeds it.

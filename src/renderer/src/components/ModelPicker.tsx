@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CheckIcon, ChevronDownIcon, KeyRoundIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, ColumnsIcon, KeyRoundIcon, XIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,10 +9,19 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
-import { useCurrentModel, useCurrentProvider, useStore } from '@/lib/store'
+import {
+  useCurrentModel,
+  useCurrentModelInfo,
+  useCurrentPersona,
+  useCurrentProvider,
+  useCurrentReasoning,
+  useStore,
+} from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
-import type { ModelInfo } from '@shared/types'
+import { personaSummary } from '@shared/personas'
+import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
+import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
   'Your plan': 'text-teal-text',
@@ -98,6 +107,98 @@ export function ProviderPicker() {
   )
 }
 
+/** A persona with what it sets, or None. */
+export function PersonaRow({ persona, selected }: { persona: Persona | null; selected: boolean }) {
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 truncate">{persona?.name ?? 'None'}</span>
+        {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+      </div>
+      <span className="line-clamp-2 text-[11px] text-muted-foreground">
+        {persona ? personaSummary(persona, models) : 'Your custom instructions, and the chat’s model and level'}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * The chat's persona, only when it has one: you pick one in ⌘K, or a new chat starts with
+ * Settings'. The list has None first.
+ */
+export function PersonaPicker() {
+  const personas = useStore((s) => s.personas)
+  const setPersona = useStore((s) => s.setPersona)
+  const current = useCurrentPersona()
+  if (!current) return null
+
+  return (
+    <DropdownMenu>
+      <PickerButton label="Persona">{current.name}</PickerButton>
+      <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-72 overflow-y-auto">
+        <DropdownMenuItem onSelect={() => void setPersona(null)}>
+          <PersonaRow persona={null} selected={false} />
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {personas.map((p) => (
+          <DropdownMenuItem key={p.id} onSelect={() => void setPersona(p.id)}>
+            <PersonaRow persona={p} selected={p.id === current.id} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** What each thinking level means, under its name in the picker. */
+const THINKING_ABOUT: Partial<Record<ReasoningLevel, string>> = {
+  'provider-default': 'Whatever the model does by default',
+  none: 'Answers straight away',
+  low: 'A little, for simple questions',
+  medium: 'For most questions',
+  high: 'For maths, code and anything with steps. Slower, and thinking is billed as output',
+  max: 'As much as the model can. Slowest and dearest',
+}
+
+/** A thinking level with what it means. */
+export function ThinkingRow({ level, selected }: { level: ReasoningLevel; selected: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 truncate">{thinkingName(level)}</span>
+        {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+      </div>
+      <span className="text-[11px] text-muted-foreground">{THINKING_ABOUT[level]}</span>
+    </div>
+  )
+}
+
+/**
+ * How hard the chat's model thinks before answering. Only for a model that can: the level stays
+ * saved while the chat uses one that can't, and applies again when it's back.
+ */
+export function ThinkingPicker() {
+  const setReasoning = useStore((s) => s.setReasoning)
+  const model = useCurrentModelInfo()
+  // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
+  const level = levelToSend(useCurrentReasoning(), model ?? undefined)
+  if (!canThink(model)) return null
+
+  return (
+    <DropdownMenu>
+      <PickerButton label="Thinking">Thinking: {thinkingName(level)}</PickerButton>
+      <DropdownMenuContent side="top" align="start" className="w-64">
+        {thinkingLevels(model).map((option) => (
+          <DropdownMenuItem key={option} onSelect={() => void setReasoning(option)}>
+            <ThinkingRow level={option} selected={option === level} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 /** The current provider's models, with cost labels. */
 export function ModelPicker() {
   const setModel = useStore((s) => s.setModel)
@@ -114,7 +215,44 @@ export function ModelPicker() {
             <ModelRow model={model} selected={sameModel(model, current)} />
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => runCommand('side-by-side')}>
+          <ColumnsIcon className="size-3.5" />
+          Side by side with…
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * The second model answering each message too, side by side (6.9), until × turns it off. Only
+ * there when one is picked (the model menu's Side by side with…, or ⌘K).
+ */
+export function AlongsidePicker() {
+  const alongside = useStore((s) => s.alongside[s.currentChatId ?? ''] ?? null)
+  const setAlongside = useStore((s) => s.setAlongside)
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  if (!alongside) return null
+  return (
+    <div className="flex min-w-0 shrink items-center text-xs text-muted-foreground">
+      <span className="text-muted-foreground/50">+</span>
+      <button
+        type="button"
+        title="Each message also goes to this model, side by side. Click to pick another."
+        onClick={() => runCommand('side-by-side')}
+        className="max-w-32 truncate rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground"
+      >
+        {modelName(models, alongside)}
+      </button>
+      <button
+        type="button"
+        aria-label="Stop answering side by side"
+        onClick={() => setAlongside(null)}
+        className="rounded-md p-1 hover:bg-muted hover:text-foreground"
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
   )
 }

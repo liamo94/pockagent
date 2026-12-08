@@ -1,17 +1,19 @@
 import { generateText, type ModelMessage, type ToolResultPart } from 'ai'
 import { sameModel } from '@shared/model-ref'
-import type { ModelInfo, ModelRef, TokenUsage } from '@shared/types'
+import type { ModelRef, TokenUsage } from '@shared/types'
 import { pickSmallModel } from '../models/model-lists'
 import type { ProviderRegistry } from '../models/registry'
 import { PROMPTS } from '../prompts'
-import { fromSdkUsage, withPrice } from '../usage'
+import { fromSdkUsage, NO_USAGE, sumUsage, withPrice } from '../usage'
 import { roomToSend } from './context-window'
 import { CHARS_PER_TOKEN } from './estimate-tokens'
 
 /**
  * Summarising: a small, cheap model reads a run of messages and writes down what matters, so a
  * few hundred words can stand in for the exact conversation. Compaction, Copy summary and Move to
- * a new chat use it. See docs/concepts/context.md#summarising.
+ * a new chat use it. A chat too long for the small model is read in chunks, each summary folding in
+ * the one before, rather than sent to a bigger model: a thinner summary beats a surprise bill.
+ * See docs/concepts/context.md#summarising.
  */
 
 /** Room for a few paragraphs. The prompt asks for less. */
@@ -39,7 +41,9 @@ export class Summariser {
 
   /**
    * Summarises `messages`, as buildContext makes them, with a small model from the chat's
-   * provider. `previous` is an earlier summary of what came before them, to fold in.
+   * provider. `previous` is an earlier summary of what came before them, to fold in. Messages that
+   * don't fit the model in one go are summarised a chunk at a time (chunkMessages), each chunk
+   * folding in the summary so far.
    */
   async summarise(input: {
     chatId: string
@@ -48,44 +52,54 @@ export class Summariser {
     previous?: string
     signal?: AbortSignal
   }): Promise<Summary> {
-    const full = transcript(input.messages, input.previous)
     const models = await this.providers.models()
-    const { model, room } = pickSummaryModel(models, input.chatModel, tokensIn(full))
+    const model = pickSmallModel(models, input.chatModel)
+    const info = models.find((m) => sameModel(m, model))
+    // A model with no known limit counts as having room for anything.
+    const room = info?.limits ? roomToSend(info.limits) : Infinity
     const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(PROMPTS.summary)) * CHARS_PER_TOKEN
-    const { text, usage } = await generateText({
-      model: await this.providers.languageModel(model, { kind: 'summary', chatId: input.chatId }),
-      instructions: PROMPTS.summary,
-      prompt: transcript(input.messages, input.previous, maxChars),
-      maxOutputTokens: SUMMARY_TOKENS,
-      abortSignal: input.signal,
-    })
-    const summary = text.trim()
-    if (!summary) throw new Error('The summary came back empty.')
-    const price = models.find((m) => sameModel(m, model))?.price
-    return { text: summary, model, usage: withPrice(fromSdkUsage(usage), price) }
+    const language = await this.providers.languageModel(model, { kind: 'summary', chatId: input.chatId })
+    let summary = input.previous
+    let usage = NO_USAGE
+    // Each chunk leaves room for the summary so far, which is at most SUMMARY_TOKENS long.
+    for (const chunk of chunkMessages(input.messages, maxChars - SUMMARY_TOKENS * CHARS_PER_TOKEN)) {
+      const result = await generateText({
+        model: language,
+        instructions: PROMPTS.summary,
+        prompt: transcript(chunk, summary, maxChars),
+        maxOutputTokens: SUMMARY_TOKENS,
+        abortSignal: input.signal,
+      })
+      summary = result.text.trim()
+      if (!summary) throw new Error('The summary came back empty.')
+      usage = sumUsage(usage, withPrice(fromSdkUsage(result.usage), info?.price))
+    }
+    return { text: summary!, model, usage }
   }
 }
 
 const tokensIn = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
 
 /**
- * The small model if the transcript fits in it, otherwise whichever of it and the chat's model
- * has more room. A model with no known limit counts as having room for anything.
+ * Messages in runs that each fit `maxChars` of transcript, oldest first, for summarising a chat
+ * too long to read in one go. A message too long on its own is a run by itself (transcript keeps
+ * its end). Never fewer than one run, so an empty chat still gets one call.
  */
-export function pickSummaryModel(
-  models: ModelInfo[],
-  chatModel: ModelRef,
-  tokens: number,
-): { model: ModelRef; room: number } {
-  const roomOf = (ref: ModelRef): number => {
-    const info = models.find((m) => sameModel(m, ref))
-    return info?.limits ? roomToSend(info.limits) : Infinity
+export function chunkMessages(messages: ModelMessage[], maxChars: number): ModelMessage[][] {
+  // A model with little room still gets a fair run each time.
+  const budget = Math.max(maxChars, 2000)
+  const runs: ModelMessage[][] = [[]]
+  let used = 0
+  for (const message of messages) {
+    const size = textOf(message).length + 12 // the label and the blank line after it
+    if (used + size > budget && runs.at(-1)!.length > 0) {
+      runs.push([])
+      used = 0
+    }
+    runs.at(-1)!.push(message)
+    used += size
   }
-  const smallModel = pickSmallModel(models, chatModel)
-  const small = { model: smallModel, room: roomOf(smallModel) }
-  if (tokens + tokensIn(PROMPTS.summary) <= small.room * SAFE_SHARE) return small
-  const chat = { model: chatModel, room: roomOf(chatModel) }
-  return chat.room > small.room ? chat : small
+  return runs
 }
 
 /**

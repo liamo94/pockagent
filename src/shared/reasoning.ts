@@ -1,0 +1,122 @@
+import type { ModelInfo, ReasoningLevel, ReplyReasoning } from './types'
+
+/**
+ * How hard a model thinks before it answers. A chat saves one of these levels; the AI SDK turns it
+ * into each provider's own setting, and the request says what that came to. See
+ * docs/concepts/reasoning.md.
+ */
+
+/** Every level, lowest first: the AI SDK's order, which it steps through when a model lacks one. */
+const ORDER: ReasoningLevel[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+
+/** Every level a chat can save, the provider's default first. */
+export const REASONING_LEVELS = ['provider-default', ...ORDER] as [ReasoningLevel, ...ReasoningLevel[]]
+
+const NAMES: Record<ReasoningLevel, string> = {
+  'provider-default': 'Default',
+  none: 'Off',
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra high',
+  max: 'Max',
+}
+
+/** The levels the "Thinking" picker offers. Minimal and Extra high barely differ from their neighbours. */
+export const THINKING_LEVELS: ReasoningLevel[] = ['provider-default', 'none', 'low', 'medium', 'high', 'max']
+
+export const thinkingName = (level: ReasoningLevel): string => NAMES[level]
+
+/** The model can think, as far as the catalogue (or Claude Code) knows. Unknown counts as no. */
+export const canThink = (model: Pick<ModelInfo, 'capabilities'> | null | undefined): boolean =>
+  model?.capabilities?.reasoning === true
+
+/**
+ * The levels to offer for a model: the picker's list, less any the provider says the model doesn't
+ * take. Claude Code says (it has no Off); for the rest, the SDK steps a missing level down itself.
+ */
+export function thinkingLevels(model: Pick<ModelInfo, 'capabilities'> | null | undefined): ReasoningLevel[] {
+  const takes = model?.capabilities?.reasoningLevels
+  return THINKING_LEVELS.filter((level) => level === 'provider-default' || !takes || takes.includes(level))
+}
+
+/**
+ * The level to send a model for a chat's level. Nothing for a model that can't think, since the
+ * picker is hidden then and the level waits for a model that can. Where the provider lists what a
+ * model takes, a missing level goes to the nearest one below it, or above if none is: the same
+ * rule the AI SDK uses for the providers it knows.
+ */
+export function levelToSend(level: ReasoningLevel, model: Pick<ModelInfo, 'capabilities'> | undefined): ReasoningLevel {
+  if (level === 'provider-default' || !canThink(model)) return 'provider-default'
+  const takes = model?.capabilities?.reasoningLevels
+  if (!takes || takes.includes(level)) return level
+  const at = ORDER.indexOf(level)
+  const below = ORDER.slice(0, at).reverse()
+  const above = ORDER.slice(at + 1)
+  return [...below, ...above].find((candidate) => takes.includes(candidate)) ?? 'provider-default'
+}
+
+const isLevel = (value: unknown): value is ReasoningLevel =>
+  typeof value === 'string' && (ORDER as string[]).includes(value)
+
+const record = (value: unknown): Record<string, unknown> | undefined =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined
+
+/**
+ * What a request body says about thinking, in each provider's own words. This is the setting after
+ * the SDK has translated (and maybe stepped down) the level it was given:
+ *
+ * - Anthropic: `output_config.effort` for models that pick their own budget (adaptive thinking),
+ *   `thinking.budget_tokens` for older ones, `thinking.type: 'disabled'` for off. A model that
+ *   can't stop thinking gets `between_tools` for Off, which we call Minimal.
+ * - OpenAI: `reasoning.effort` (Responses API) or `reasoning_effort` (Chat Completions).
+ * - Claude Code and Mock: `effort` and `reasoning_effort`, which we put in the bodies they report.
+ *
+ * Null when it says nothing: the provider's default.
+ */
+export function sentReasoning(body: unknown): { level?: ReasoningLevel; budget?: number } | null {
+  const sent = record(body)
+  if (!sent) return null
+  const thinking = record(sent.thinking)
+  const effort =
+    record(sent.output_config)?.effort ?? record(sent.reasoning)?.effort ?? sent.reasoning_effort ?? sent.effort
+  if (thinking?.type === 'disabled') return { level: 'none' }
+  if (thinking?.type === 'between_tools') return { level: 'minimal' }
+  if (isLevel(effort)) return { level: effort }
+  if (typeof thinking?.budget_tokens === 'number') return { budget: thinking.budget_tokens }
+  return null
+}
+
+/** What a reply's thinking was, for its notes: only said when it isn't what the chat asked for now. */
+export function thinkingNote(
+  reasoning: ReplyReasoning | null,
+  chatLevel: ReasoningLevel,
+): { text: string; hint: string } | null {
+  if (!reasoning || reasoning.asked === 'provider-default') return null
+  const { asked, sent } = reasoning
+  if (sent && sent !== asked) {
+    return {
+      text: `Thinking: ${thinkingName(sent)}`,
+      hint: `You asked for ${thinkingName(asked)}. The model doesn’t take that, so it was sent ${thinkingName(sent)}.`,
+    }
+  }
+  if (asked === chatLevel) return null
+  return { text: `Thinking: ${thinkingName(asked)}`, hint: 'Written at a different thinking level from the chat’s now' }
+}
+
+/** The level a recorded request asked the SDK for, or the provider's default when it asked none. */
+export function recordedReasoning(call: unknown): ReasoningLevel {
+  const asked = record(call)?.reasoning
+  return isLevel(asked) ? asked : 'provider-default'
+}
+
+/** The inspector's Thinking line: the level a request asked for, and what the provider was sent. */
+export function requestThinking(call: unknown, body: unknown): string | null {
+  const asked = recordedReasoning(call)
+  if (asked === 'provider-default') return null
+  const sent = sentReasoning(body)
+  const budget = sent?.budget ? `, as a ${sent.budget.toLocaleString('en-US')}-token budget` : ''
+  if (!sent?.level || sent.level === asked) return `${thinkingName(asked)}${budget}`
+  return `${thinkingName(asked)}, sent as ${thinkingName(sent.level)}`
+}

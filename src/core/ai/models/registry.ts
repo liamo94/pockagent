@@ -221,7 +221,9 @@ export class ProviderRegistry {
    */
   private fromCatalogue(model: ModelInfo): ModelInfo {
     const { limits, capabilities } = this.catalogue.get({ ...model, modelId: model.resolvesTo ?? model.modelId })
-    return { ...model, ...(limits ? { limits } : {}), ...(capabilities ? { capabilities } : {}) }
+    // What the CLI says itself (Claude Code's thinking levels) wins over the catalogue.
+    const both = capabilities || model.capabilities ? { capabilities: { ...capabilities, ...model.capabilities } } : {}
+    return { ...model, ...(limits ? { limits } : {}), ...both }
   }
 
   private find(providerId: ProviderId): ProviderDefinition {

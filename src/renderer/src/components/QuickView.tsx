@@ -1,18 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { BookTextIcon, InfoIcon, TriangleAlertIcon, WandSparklesIcon, XIcon } from 'lucide-react'
+import { BookTextIcon, ChevronDownIcon, InfoIcon, TriangleAlertIcon, WandSparklesIcon, XIcon } from 'lucide-react'
 import { toast, useSonner, type ToastT } from 'sonner'
+import { quickStart } from '@shared/command-context'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
 import { SELECTION_ACTIONS, selectionPreview } from '@shared/selection-actions'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
 import { replaceSelection, runCommand } from '@/lib/commands'
-import { modelName } from '@/lib/format'
+import { modelName, sameModel } from '@/lib/format'
 import { showsQuickAnswer, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Mascot } from './Mascot'
 import { TypingDots } from './MessageList'
 import { MessageParts } from './MessageParts'
+import { ModelRow } from './ModelPicker'
 
 /** How long a finished answer stays before it fades, unless you hover it or press a key. */
 const FADE_AFTER = 5000
@@ -164,8 +173,6 @@ function QuickAsk({ shot }: { shot?: string }) {
   const setQuestion = useStore((s) => s.setQuickQuestion)
   const askQuick = useStore((s) => s.askQuick)
   const openQuickShot = useStore((s) => s.openQuickShot)
-  const model = useStore((s) => s.draftModel ?? s.defaultModel)
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
   return (
     <QuickShell
       top={
@@ -193,7 +200,7 @@ function QuickAsk({ shot }: { shot?: string }) {
             }}
             className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
           />
-          {model && <span className="shrink-0 text-xs text-muted-foreground">{modelName(models, model)}</span>}
+          <QuickModel />
         </div>
       }
       bottom={
@@ -216,6 +223,56 @@ function QuickAsk({ shot }: { shot?: string }) {
   )
 }
 
+/**
+ * The model the quick answer goes to: Settings' quick-answer model, or the one you pick here for
+ * this question alone. A saved prompt's own model still wins over it.
+ */
+function QuickModel() {
+  const providers = useStore((s) => s.providers).filter((p) => p.connected)
+  const setQuickModel = useStore((s) => s.setQuickModel)
+  const model = useStore((s) => quickStart(s, s.quickModel).model ?? s.defaultModel)
+  const models = providers.flatMap((p) => p.models)
+  if (!model) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Model for this question"
+          className="flex max-w-40 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <span className="truncate">{modelName(models, model)}</span>
+          <ChevronDownIcon className="size-3 shrink-0" />
+        </button>
+      </DropdownMenuTrigger>
+      {/* Back to the question box once you've picked, so ↩ asks. */}
+      <DropdownMenuContent align="end" className="max-h-[50vh] w-72 overflow-y-auto" onCloseAutoFocus={focusQuickInput}>
+        {providers.map((p) => (
+          <div key={p.id}>
+            <DropdownMenuLabel className="text-xs text-muted-foreground">{p.name}</DropdownMenuLabel>
+            {p.models.map((m) => (
+              <DropdownMenuItem
+                key={m.modelId}
+                onSelect={() => setQuickModel({ providerId: m.providerId, modelId: m.modelId })}
+              >
+                <ModelRow model={m} selected={sameModel(m, model)} />
+              </DropdownMenuItem>
+            ))}
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** Puts the cursor back in the answer view's text box after a menu closes. */
+function focusQuickInput(event: Event): void {
+  const input = document.querySelector<HTMLElement>('[aria-label="Quick question"], [cmdk-input]')
+  if (!input) return
+  event.preventDefault()
+  input.focus()
+}
+
 /** What to do with the selected text: the built-in actions, then your saved prompts. */
 function SelectionPicker({ text }: { text: string }) {
   const [query, setQuery] = useState('')
@@ -229,8 +286,11 @@ function SelectionPicker({ text }: { text: string }) {
       top={
         <Command shouldFilter={false} className="bg-transparent">
           <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="What should I do with it?" />
-          <div className="truncate px-3 pt-2 pb-1 text-xs text-muted-foreground" title={text}>
-            “{selectionPreview(text)}”
+          <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-xs text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate" title={text}>
+              “{selectionPreview(text)}”
+            </span>
+            <QuickModel />
           </div>
           <CommandList>
             <CommandEmpty>Nothing found.</CommandEmpty>

@@ -38,6 +38,100 @@ something, and paste the answer back where you were.
   - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to
     five, named with their provider when more than one is connected. Picking one switches the
     chat's provider and model together.
+- **Each chat has a thinking level** (6.1): a "Thinking: …" picker in the composer, after the model
+  picker, and a ⌘K page ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low,
+  Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
+  since they barely differ from their neighbours. The AI SDK's `reasoning` option turns the level
+  into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
+  - It only shows for a model the catalogue says can think. A chat keeps its level while it uses
+    a model that can't, which is sent no level, and the level applies again on switching back.
+  - Max shows for every model that thinks, since we can't tell reliably which take it. A model
+    without it gets the nearest level below (the SDK steps it down). The level actually sent is
+    read back from the request body and saved with the reply: when it isn't what you asked, the
+    reply's notes say "Thinking: High", and hovering says Max was asked. The notes also name a
+    reply's level when the chat has since changed it, as they do a model. The inspector has a
+    Thinking line ("Max, sent as High", or the token budget older Anthropic models get).
+  - Claude Code takes the level as `effort`. Its model list says which levels each model takes,
+    so the picker offers only those, and a model without effort counts as not thinking: the CLI
+    has no Off, and nothing else to set. A level it lacks goes to the nearest one below before
+    it's sent.
+  - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
+    it. Quick answers start there too. Picking a level in a new chat before its first message
+    keeps it for that chat, as the model does.
+  - Saved prompts don't set a level; personas (6.2) will.
+  - Mock thinks for a moment at any level above Off ("Thinking at high effort…") and tops out at
+    High, to show a level being stepped down.
+- **Personas** (6.2): a system prompt saved with the model and thinking level it suits, in
+  Settings → Personas (name, system prompt, and a model and level that can each be left as the
+  chat's). `shared/personas.ts`, `docs/concepts/prompts.md`.
+  - Picking one (⌘K → "Persona: …", or the composer button) copies its system prompt, and its
+    model and level when it sets them, into the chat. A toast says what changed, with Undo. A model
+    whose provider isn't connected is skipped, with a toast, as a saved prompt's is.
+  - The chat remembers the persona for its name, shown as a button before the provider picker,
+    only when the chat has one; its list starts with None. Editing a persona later leaves chats
+    that used it alone. Setting the chat's system prompt yourself takes the persona's name off
+    (the dialog's Save with the text unchanged doesn't), and so does a saved prompt with its own.
+    Changing the model or level keeps it. A deleted persona's chats keep its settings and lose
+    its name.
+  - None takes the persona off and goes back to your custom instructions, keeping the model and
+    level.
+  - New chats can start with one: Settings → Chat → Persona (None by default). Its model and level
+    win over the default model and Settings' thinking level, and anything you pick for the new
+    chat wins over it. Quick answers and acting on selected text start with it too.
+- **Memory across chats** (6.4): short facts kept in Settings → Memory and sent with every chat.
+  `shared/memory.ts`, `docs/concepts/memory.md`.
+  - You add them: Settings → Memory and ⌘K → Remember…; Remember on a message, which opens its
+    text to trim; or a message starting "remember …", which keeps the rest (capitalised) and is
+    still sent as written, with a toast and Undo. A question ("remember when…?") isn't one. The
+    model never adds facts itself.
+  - In the system prompt after the chat's instructions and before pins, as a `<memory>` list
+    under one line saying what it is (`memory.md`, `memoryText` in
+    `core/ai/context/build-context.ts`).
+  - Every chat uses it, quick answers too, unless you leave it out for one (⌘K or Chat info:
+    "Leave memory out of this chat", `chats.uses_memory`). Chat info has a Memory row: how many
+    facts and roughly what they add, or "Off for this chat".
+  - Settings → Memory edits each fact in place, deletes it, and says roughly what they add to
+    every request. No chip in the composer.
+- **Pinned context** (6.3): a typed note, or a copy of a message's text (yours or a reply), pinned
+  to a chat and sent with every request. Files and images can't be pinned.
+  - It goes in the system prompt, after the chat's instructions and before a compaction summary,
+    as `<pinned name="…">` blocks under one line saying what they are (`pinned.md`), so compaction
+    never folds it away (`pinnedText` in `core/ai/context/build-context.ts`).
+  - A strip of chips above the composer, only when something is pinned. A chip's hover gives
+    roughly what it adds to every request; clicking opens it to read and edit (name and text),
+    and × unpins it with Undo. Messages have "Pin to chat" under ⋯ (6.7 moved it there from
+    beside Copy); ⌘K has "Pin a note…" (a chat that's been saved) and "Pinned (n)…", a page that
+    opens each.
+  - A pin is a copy: editing it never changes the message, and the dialog says so.
+  - A message's pin is named after its first line, as plain text, up to 40 characters.
+- **Side by side** (6.9): a second model answers each message too, until you turn it off.
+  - Turned on from the model menu's "Side by side with…" or ⌘K, which adds "+ Mock Mini ×" after
+    the model in the composer, per chat for the session. × turns it off.
+  - Both replies are written in one run (Stop stops both) as two replies to your message, each
+    naming the other (`messages.compared_with`). The chat's model's starts first and the other
+    once it's saved, a moment later, so a summary the first writes goes to both and the first is
+    always the older version. Only the chat's model's reply may summarise older messages, so the
+    two never compact at once. The chat's model's is on the branch, so a request only ever sees
+    it; the list for the screen puts the other one beside it. A failure outside the model call
+    (the database, say) fails only its own reply; the other finishes.
+  - Shown as two columns in the expanded window, and as tabs with each model's name in the small
+    one, with a dot on one still writing. Each has Keep.
+  - Keep carries on from that reply; the other stays a version of it (‹ ›). Sending again without
+    keeping keeps the one on the branch. Regenerating either (R, ⌘K's Rerun with model) settles
+    the pair first. Forking from one copies it alone, and the inspector can replay or keep either.
+  - Editing your message above an unsettled pair leaves the pair as it is. Flipping back to it
+    shows the pair again, with the chat's model's reply on the branch. ⌘K's Previous and Next
+    branch skip a pair: its two are columns, not versions to flip.
+- **Fork and Move to a new chat** (6.7).
+  - Fork from here (a message's ⋯, or ⌘K for the selected message, else the last) makes a new
+    chat with the messages on screen up to and including that one, their attachments, and the
+    chat's model, thinking level, system prompt, persona, memory switch and pins, titled "Fork: …",
+    and opens it. Their cost stays with the chat that paid for it. The old chat is untouched.
+  - Move to a new chat (⌘K, Chat info) summarises the chat, starts a new one with that summary
+    (shown as Summarised, as compaction's is) and the same settings and pins, opens it, and
+    archives the old one, which stays searchable. It's only as a summary: not the last few turns.
+  - Your messages and replies both keep their less used actions under ⋯: Pin to chat, Remember…
+    and Fork from here.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
   _(Default I chose; not discussed.)_ They're fetched at launch, and again when you open the window
   if they're more than 6 hours old, since the app can stay running for weeks. The same refresh
@@ -45,13 +139,13 @@ something, and paste the answer back where you were.
 - **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
   full-size GPT model.
 - **Chat titles** are written automatically by a cheap model (Haiku, or a GPT mini/nano model).
-- **Summaries come from the same cheap model,** or from the chat's own model when the chat is too
-  long for the cheap one. The model reads the chat as a transcript, with images and files named
-  but not sent, and your custom instructions left out. If the chat is too long for both, turns
-  from the middle are left out: the newest stay, and so does the first, which usually says what
-  the chat is for. A summary keeps the goal, decisions, open questions and exact names,
-  numbers and code, in a few sentences up to about 400 words (`summary.md`). Compaction and Copy
-  summary use it.
+- **Summaries come from the same cheap model,** always (6.7). A chat too long for it is read in
+  chunks, each summary folding in the one before (`chunkMessages`), rather than sent to the chat's
+  own model, which is often the provider's biggest: a thinner summary beats a surprise bill. The
+  model reads the chat as a transcript, with images and files named but not sent, and your custom
+  instructions left out. A single message too long for a chunk keeps its end. A summary keeps the
+  goal, decisions, open questions and exact names, numbers and code, in a few sentences up to about
+  400 words (`summary.md`). Compaction, Copy summary and Move to a new chat use it.
 - **Rough cost labels in the model picker:** Cheap, Mid, Pricey or Very expensive, plus a line on what
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
@@ -118,11 +212,14 @@ something, and paste the answer back where you were.
   messages: it moves every turn, and the cache matches what's said. Sent marks each message that
   ends with one.
 - **Replay sends a reply's request again from the inspector,** with another model, reasoning level
-  or system prompt. The form starts from the request's own model and system prompt, and the
-  model's default reasoning. Main rebuilds the request from the messages before the reply, since
+  or system prompt. The form starts from the request's own model, system prompt and reasoning
+  level, and lists all eight levels, Minimal and Extra high too. Main rebuilds the request from the messages before the reply, since
   the record leaves attachments out, leaving out any summary saved after the request. The replay
-  is recorded with its own label, opens as soon as it starts, and is never saved to the chat.
-  "Keep as reply" waits for branches (Phase 6).
+  is recorded with its own label, opens as soon as it starts, and isn't saved to the chat unless
+  you keep it.
+  - "Keep as reply" (6.6), on a replay that finished, saves its reply in the chat beside the reply
+    it replayed, as another version: its thinking and text, model, usage, and the level it asked
+    for and was sent. The chat shows it. Not while a reply runs.
   - A replay opens on Compare: its reply beside the original's, with thinking, timings, tokens
     and cost. Only replays have that tab. Stop ends one that's still running, like Stop on a
     reply.
@@ -262,8 +359,17 @@ something, and paste the answer back where you were.
   - Opening the window any other way while it's shrunk (⌃⌥Space, the menu bar icon) grows it
     back. Hiding it puts it back to the usual size for next time.
 - **Quick answer (⌃⌥Q):** a one-line box opens; type a question and press ↩. It's sent to a new
-  chat with the model and system prompt you'd set for a new chat, and the reply streams in below.
-  ⌃⌥Q again while it has the keyboard hides it.
+  chat with the system prompt you'd set for a new chat, and the reply streams in below. ⌃⌥Q again
+  while it has the keyboard hides it.
+  - **Its own model and thinking level** (6.24): Settings → Chat → Quick answers, a model ("Same
+    as new chats" unless you pick one) and a level (Off unless you change it, since thinking
+    makes a quick question slow; "Same as new chats" is a choice too). On a model that can't turn
+    thinking off (Claude Code), Off sends the model's default. They win over Settings' persona
+    for new chats, whose system prompt still applies. ⌃⌥S and ⌃⌥A use them too, and a saved
+    prompt's own model still wins (`quickStart` in `shared/command-context.ts`).
+  - The box shows the model ("Mock Mini ▾"), and so does ⌃⌥A's list, beside the selection.
+    Picking another there is for that question only: the next one goes back to the setting. The
+    cursor goes back to the box, so ↩ asks.
   - **It asks for a short answer.** `core/ai/prompts/quick-answer.md` goes at the end of the
     system prompt for that reply only, saying it's for a small view that fades: answer directly,
     with no preamble. Opened as a chat, later replies don't get it. Last, so everything before it
@@ -605,7 +711,30 @@ something, and paste the answer back where you were.
   can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
 - **Replies are stored as parts:** text, reasoning and tool calls, in order. Each message records the one
-  before it (`parentId`) so branching can come later.
+  before it (`parentId`), which is how chats branch.
+- **Chats branch** (6.5). Editing any of your messages, not just the last, adds the edit beside it
+  as a new message with the same parent and a copy of its attachments, and asks again. Nothing is
+  deleted: the old message and everything after it stay on their own branch.
+  - The chat shows one branch at a time, from its first message to `chats.leaf_id`; a new message
+    follows that leaf. The model is only sent the branch on screen.
+  - A message with other versions shows ‹ 2/3 › (beside your message, in a reply's row). Flipping
+    shows that version and the newest branch below it, and the keyboard goes back to the composer.
+    ⌘K has Previous branch and Next branch, for the selected message if it has others, else the
+    last on screen that does. Not while a reply runs.
+  - A summary from compaction sits between a message and its parent without being a version of its
+    own, so an edit made after compacting is still counted as the original's sibling.
+  - Regenerate (6.6) works on any reply, from its row (an icon on older replies), R on a selected
+    one, or ⌘R for the last. The new reply goes beside it as another version, so the old one and
+    anything after it stay a ‹ › away. Retry on a failed reply replaces it instead: an error has
+    nothing to go back to. Removing a message deletes only what's below it; other branches stay.
+  - Rerun with model (6.8): Regenerate's ▾ lists every connected provider's models, and ⌘K's
+    "Rerun with model…" page does the same for the selected reply, else the last. The reply is
+    written again with that model, as another version, sized and sent for it (its context limit,
+    PDFs and thinking level). The chat keeps its own model, so your next message goes there, and
+    the reply notes the model that wrote it.
+  - ⌘K search finds text on every branch. Opening a hit shows its branch, then selects the message.
+    Export, Copy chat, Chat info and ⌘F use the branch on screen.
+  - E on a selected message edits it; ⌘K's Edit last message edits your last one.
 - **System prompt:** your custom instructions (Settings), unless the chat has its own.
   - ⌘K → System prompt… gives the chat on screen its own, sent in place of your custom instructions.
     A new chat keeps it, as it keeps a model you picked for it, until its first message saves the
@@ -659,8 +788,8 @@ something, and paste the answer back where you were.
     prompt dialog, `/clear` empties the composer, attachments too.
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
-- **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, Retry on errors, and Continue on a
-  cut-off reply.
+- **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
+  Continue on a cut-off reply. Pin to chat, Remember… and Fork from here are under each message's ⋯.
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
   Open Settings for a rejected key, the provider's billing page when you're out of credit, New chat
   when a chat is too long for the model, and Switch model when the model is unavailable or overloaded.

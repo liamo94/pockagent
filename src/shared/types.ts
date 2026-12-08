@@ -38,6 +38,11 @@ export interface ModelCapabilities {
   pdf?: boolean
   /** Can call tools. */
   tools?: boolean
+  /**
+   * The thinking levels it takes, when the provider says (Claude Code does). Missing means any:
+   * the AI SDK steps a level a model lacks down to one it has.
+   */
+  reasoningLevels?: ReasoningLevel[]
 }
 
 /**
@@ -83,6 +88,8 @@ export interface ChatInfo {
   noTools: boolean
   /** The few messages that take the most of the next request, by estimate, biggest first. */
   biggest: { messageId: string; tokens: number }[]
+  /** What the chat sends from your memory, by estimate, or null when it's off for this chat. */
+  memory: { facts: number; tokens: number } | null
 }
 
 /** How full a chat is for its model, by estimate. */
@@ -158,7 +165,19 @@ export interface Chat extends Timestamps {
   lastActiveAt: number
   /** Its own system prompt, sent in place of your custom instructions. Null uses them; '' sends none. */
   systemPrompt: string | null
+  /** How hard its model thinks first, when the model can (shared/reasoning.ts). */
+  reasoning: ReasoningLevel
+  /**
+   * The persona its system prompt, model and level came from, for its name. Null once you change
+   * the system prompt yourself, or when it never had one.
+   */
+  personaId: string | null
+  /** It's sent your memory (shared/memory.ts). On unless you turn it off for this chat. */
+  usesMemory: boolean
 }
+
+/** What can be set about a chat in one go: by picking a persona, or undoing that. */
+export type ChatSettings = Partial<Pick<Chat, 'model' | 'systemPrompt' | 'reasoning' | 'personaId'>>
 
 /**
  * 'summary' stands in for every message before it: the model is sent the summary instead of them.
@@ -299,6 +318,13 @@ export interface RequestLabel {
 /** How hard the model should think first. 'provider-default' leaves it to the provider. */
 export type ReasoningLevel = 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
+/** The thinking level a reply asked for, and what the provider was sent once the SDK translated it. */
+export interface ReplyReasoning {
+  asked: ReasoningLevel
+  /** Read back from the request (shared/reasoning.ts). Null when it didn't say. */
+  sent: ReasoningLevel | null
+}
+
 /** What to change when a reply's request is sent again from the inspector. */
 export interface ReplayOptions {
   model: ModelRef
@@ -382,6 +408,18 @@ export interface Message extends Timestamps {
   finishReason: FinishReason | null
   attachments: AttachmentMeta[]
   usage: TokenUsage | null
+  /** A reply's thinking level, when it asked for one. */
+  reasoning: ReplyReasoning | null
+  /**
+   * Which of its versions this is, "2 of 3", when an edit (or a new reply) made others: the chat
+   * shows one branch at a time. Null when it's the only one.
+   */
+  branch: { at: number; of: number } | null
+  /**
+   * Side by side (6.9): the other reply written to the same message at the same time, until you
+   * keep one. The screen shows them as two columns; a request only ever sees the one on the branch.
+   */
+  comparedWith: string | null
   /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
@@ -404,6 +442,43 @@ export interface SavedPrompt extends Timestamps {
 }
 
 export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt'>>
+
+/**
+ * A system prompt saved with the model and thinking level it suits (Settings → Personas). Picking
+ * one copies them into a chat (shared/personas.ts); editing it later leaves those chats alone.
+ */
+export interface Persona extends Timestamps {
+  id: string
+  name: string
+  systemPrompt: string
+  /** Null keeps the chat's model. */
+  model: ModelRef | null
+  /** Null keeps the chat's level. */
+  reasoning: ReasoningLevel | null
+}
+
+export type PersonaPatch = Partial<Pick<Persona, 'name' | 'systemPrompt' | 'model' | 'reasoning'>>
+
+/**
+ * Text pinned to a chat: a note, or a copy of a message's text. It's sent with every request, in
+ * the system prompt, so compaction never folds it away (core/ai/context/build-context.ts).
+ */
+export interface Pin extends Timestamps {
+  id: string
+  chatId: string
+  name: string
+  text: string
+  /** The message it was copied from, if any. Editing the pin never changes the message. */
+  messageId: string | null
+}
+
+export type PinPatch = Partial<Pick<Pin, 'name' | 'text'>>
+
+/** A fact you asked pockagent to keep, sent with every chat that uses memory (shared/memory.ts). */
+export interface Memory extends Timestamps {
+  id: string
+  text: string
+}
 
 /** An attachment to open or save: a saved one by its ID, or one still in the composer by its bytes. */
 export type AttachmentFile =
@@ -432,6 +507,8 @@ export interface SearchResult {
   title: string
   /** A bit of matching message text with the match wrapped in [[ ]], or null for a title match. */
   snippet: string | null
+  /** The message the snippet is from, which may be on another branch (ChatService.reveal). */
+  messageId: string | null
   lastActiveAt: number
 }
 
@@ -448,6 +525,10 @@ export interface ClipboardOffer {
 export interface NewChat {
   model: ModelRef | null
   systemPrompt: string | null
+  /** Left out, it's Settings' level for new chats. */
+  reasoning?: ReasoningLevel | null
+  /** The persona the rest came from, if any. */
+  personaId?: string | null
 }
 
 /** Events the main process pushes to the UI. */
@@ -483,6 +564,9 @@ export type AppEvent =
   | { type: 'usage-changed' }
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
+  | { type: 'personas-changed' }
+  | { type: 'pins-changed'; chatId: string }
+  | { type: 'memory-changed' }
   /** The Quick answer shortcut: the compact answer view opens empty, for a question. */
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */

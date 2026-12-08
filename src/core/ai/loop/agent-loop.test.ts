@@ -4,7 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { z } from 'zod'
 import { defineTool, type Tool } from '../tools/tool'
-import type { TokenUsage } from '@shared/types'
+import type { ReasoningLevel, TokenUsage } from '@shared/types'
 import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
 
 const usage = {
@@ -44,10 +44,14 @@ const addTool = defineTool({
   execute: async ({ a, b }) => ({ sum: a + b }),
 })
 
-/** Runs the loop. Each finished call's usage is in `usages`, and every other event in `events`. */
+/**
+ * Runs the loop. Each finished call's usage is in `usages`, the thinking level each request was
+ * sent in `sent`, and every other event in `events`.
+ */
 function run(model: MockLanguageModelV4, tools: Tool[], overrides: Partial<AgentRun> = {}) {
   const events: AgentEvent[] = []
   const usages: TokenUsage[] = []
+  const sent: (ReasoningLevel | null)[] = []
   const result = runAgent(
     {
       chatId: 'chat',
@@ -59,9 +63,13 @@ function run(model: MockLanguageModelV4, tools: Tool[], overrides: Partial<Agent
       signal: new AbortController().signal,
       ...overrides,
     },
-    (event) => (event.type === 'step-usage' ? usages.push(event.usage) : events.push(event)),
+    (event) => {
+      if (event.type === 'step-usage') usages.push(event.usage)
+      else if (event.type === 'sent') sent.push(event.reasoning)
+      else events.push(event)
+    },
   )
-  return { result, events, usages }
+  return { result, events, usages, sent }
 }
 
 describe('runAgent', () => {
@@ -75,6 +83,27 @@ describe('runAgent', () => {
     })
     expect(events).toEqual([{ type: 'text', text: 'Hi!' }])
     expect(model.doStreamCalls[0]!.tools).toBeUndefined()
+  })
+
+  it('passes the thinking level on, and says what each request was sent', async () => {
+    const withBody = (body: unknown) => async () => ({ ...reply(say('Hi!')), request: { body } })
+    const model = new MockLanguageModelV4({ doStream: withBody({ output_config: { effort: 'high' } }) })
+    const { result, sent } = run(model, [], { reasoning: 'max' })
+    await result
+    expect(model.doStreamCalls[0]!.reasoning).toBe('max')
+    expect(sent).toEqual(['high'])
+  })
+
+  it('tries again when a call fails after its request went out but before any words', async () => {
+    const dropped = new TypeError('terminated', { cause: new Error('other side closed') })
+    let calls = 0
+    const model = new MockLanguageModelV4({
+      doStream: async () => (calls++ === 0 ? reply([{ type: 'error', error: dropped }]) : reply(say('Hi!'))),
+    })
+    const { result, sent } = run(model, [])
+    expect((await result).finishReason).toBe('stop')
+    expect(model.doStreamCalls).toHaveLength(2)
+    expect(sent).toEqual([null, null])
   })
 
   it('reports a reply cut off by the output limit', async () => {

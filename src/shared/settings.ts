@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defaultShortcuts, findCommand } from './commands'
 import { CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { EDITOR_IDS } from './editors'
+import { REASONING_LEVELS } from './reasoning'
 import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
 
@@ -81,6 +82,14 @@ const modelRef = z.object({
 export const settingsSchema = z
   .object({
     defaultModel: modelRef.nullable().default(null).catch(null),
+    /** How hard a new chat's model thinks first (shared/reasoning.ts). Each chat then keeps its own. */
+    newChatThinking: z.enum(REASONING_LEVELS).default('provider-default').catch('provider-default'),
+    /** The persona new chats start with (shared/personas.ts), or null for none. */
+    newChatPersona: z.string().nullable().default(null).catch(null),
+    /** The model quick answers and ⌃⌥A use, or null for the same as new chats. */
+    quickModel: modelRef.nullable().default(null).catch(null),
+    /** How hard quick answers think, or null for the same as new chats. Off keeps them quick. */
+    quickThinking: z.enum(REASONING_LEVELS).nullable().default('none').catch('none'),
     /** "Custom instructions": sent as the system prompt in every chat. */
     systemPrompt: z.string().default('').catch(''),
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),

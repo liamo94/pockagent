@@ -511,6 +511,21 @@ async function* play(
   yield { type: 'finish', usage: usageOf(inputTokens, output), finishReason }
 }
 
+/**
+ * The thinking level Mock reports sending, as a provider's request body would. Like a real model
+ * that tops out at High, it steps Extra high and Max down to High (shared/reasoning.ts reads it).
+ */
+export function mockEffort(reasoning: LanguageModelV4CallOptions['reasoning']): string | undefined {
+  if (!reasoning || reasoning === 'provider-default') return undefined
+  return reasoning === 'xhigh' || reasoning === 'max' ? 'high' : reasoning
+}
+
+/** With a thinking level set, Mock thinks first, saying how hard, unless its scenario has its own thinking. */
+const withThinking = (scenario: Scenario, effort: string | undefined): Scenario =>
+  !effort || effort === 'none' || scenario.reasoning || scenario.status
+    ? scenario
+    : { ...scenario, reasoning: `Thinking at ${effort} effort before answering. ` }
+
 export class MockModel implements LanguageModelV4 {
   readonly specificationVersion = 'v4'
   readonly provider = 'mock'
@@ -540,7 +555,9 @@ export class MockModel implements LanguageModelV4 {
         responseBody: scenario.body,
       })
     }
-    const parts = play(scenario, tokens(JSON.stringify(options.prompt)), this.speed, options.abortSignal)
+    const effort = mockEffort(options.reasoning)
+    const thinking = withThinking(scenario, effort)
+    const parts = play(thinking, tokens(JSON.stringify(options.prompt)), this.speed, options.abortSignal)
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {
         try {
@@ -556,7 +573,7 @@ export class MockModel implements LanguageModelV4 {
         await parts.return(undefined)
       },
     })
-    return { stream }
+    return { stream, ...(effort ? { request: { body: { reasoning_effort: effort } } } : {}) }
   }
 
   async doGenerate(options: LanguageModelV4CallOptions) {

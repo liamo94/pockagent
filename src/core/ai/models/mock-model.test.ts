@@ -3,7 +3,7 @@ import { APICallError, generateText, streamText, type ModelMessage } from 'ai'
 import { PROMPTS } from '../prompts'
 import { describeError } from '../errors'
 import { transcript } from '../context/summariser'
-import { MockModel, SCENARIOS } from './mock-model'
+import { MockModel, mockEffort, SCENARIOS } from './mock-model'
 
 const model = new MockModel('mock', 0)
 
@@ -37,6 +37,17 @@ describe('MockModel', () => {
     const { reasoning, text } = await stream('think about it')
     expect(reasoning).toContain('one step at a time')
     expect(text).toBe('Done thinking. Here is the answer.')
+  })
+
+  it('thinks at the level it’s sent, stepping Max down to High as a provider would', async () => {
+    const result = streamText({ model, prompt: 'hello', reasoning: 'max', include: { requestBody: true } })
+    let reasoning = ''
+    for await (const part of result.fullStream) if (part.type === 'reasoning-delta') reasoning += part.text
+    expect(reasoning).toContain('high effort')
+    expect((await result.request).body).toEqual({ reasoning_effort: 'high' })
+    expect(mockEffort('none')).toBe('none')
+    expect(mockEffort('provider-default')).toBeUndefined()
+    expect((await stream('hello')).reasoning).toBe('')
   })
 
   it('stops partway through a cut-off reply', async () => {

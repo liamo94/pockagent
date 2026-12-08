@@ -4,13 +4,20 @@ import type {
   AttachmentInput,
   Chat,
   ChatInfo,
+  ChatSettings,
   Message,
   ModelRef,
   DocumentInfo,
   NewChat,
   PdfInfo,
+  Memory,
+  Persona,
+  PersonaPatch,
+  Pin,
+  PinPatch,
   ProviderId,
   ProviderInfo,
+  ReasoningLevel,
   RecordedRequest,
   ReplayOptions,
   RequestSummary,
@@ -31,12 +38,31 @@ import type { SelectionChoice } from './selection-actions'
 export interface PockagentApi {
   chats: {
     list(): Promise<Chat[]>
-    /** `systemPrompt` is the chat's own (see Chat); left out, it uses your custom instructions. */
-    create(model?: ModelRef, systemPrompt?: string | null): Promise<Chat>
+    /**
+     * Left out, the model is the default and the level is Settings' for new chats. `systemPrompt`
+     * is the chat's own (see Chat); null uses your custom instructions.
+     */
+    create(start?: NewChat): Promise<Chat>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
-    /** Gives the chat its own system prompt, or null to go back to your custom instructions. */
+    /**
+     * Gives the chat its own system prompt, or null to go back to your custom instructions. It's
+     * no longer the persona's, so the chat stops showing one.
+     */
     setSystemPrompt(chatId: string, systemPrompt: string | null): Promise<void>
+    /**
+     * A new chat with the messages on screen up to and including `messageId`, and the chat's
+     * settings and pins. Resolves to it; the old chat stays as it was.
+     */
+    fork(chatId: string, messageId: string): Promise<Chat>
+    /** A new chat that starts from a summary of this one, which is archived. Resolves to the new chat. */
+    moveToNewChat(chatId: string): Promise<Chat>
+    /** Whether the chat is sent your memory (shared/memory.ts). */
+    setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
+    /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
+    configure(chatId: string, settings: ChatSettings): Promise<void>
+    /** How hard the chat's model thinks first (shared/reasoning.ts). */
+    setReasoning(chatId: string, reasoning: ReasoningLevel): Promise<void>
     delete(chatId: string): Promise<void>
     /** Undoes delete. */
     restore(chatId: string): Promise<void>
@@ -59,10 +85,22 @@ export interface PockagentApi {
     list(chatId: string): Promise<Message[]>
     /** What you've sent lately, across chats, newest first, for ↑ in the composer. */
     history(): Promise<string[]>
-    send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
+    /** `alongside`: a second model answers too, side by side (ChatService.send). */
+    send(chatId: string, text: string, attachments: AttachmentInput[], alongside?: ModelRef): Promise<void>
+    /** Keeps one of two replies side by side; the other stays as a version of it. */
+    keep(chatId: string, messageId: string): Promise<void>
     stop(chatId: string): Promise<void>
-    regenerate(chatId: string): Promise<void>
-    editLast(chatId: string, text: string): Promise<void>
+    /**
+     * Writes the last reply, or `messageId`, again as another version beside it, with `model` if
+     * given (the chat keeps its own). A failed reply is replaced instead (Retry).
+     */
+    regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void>
+    /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
+    edit(chatId: string, messageId: string, text: string): Promise<void>
+    /** Shows the version of a message before (-1) or after (1) it, with its branch. */
+    switchBranch(chatId: string, messageId: string, step: 1 | -1): Promise<void>
+    /** Shows the branch a message is on, when it isn't on screen (a search hit). */
+    reveal(chatId: string, messageId: string): Promise<void>
     /** Carries on with a cut-off last reply, adding to it. */
     continueReply(chatId: string): Promise<void>
     /** A short summary of the chat so far, written by a small model. */
@@ -215,6 +253,8 @@ export interface PockagentApi {
     replay(id: string, options: ReplayOptions): Promise<void>
     /** Stops a running replay, named by its label's `run`. */
     stopReplay(run: string): Promise<void>
+    /** Saves a finished replay's reply beside the reply it replayed, as another version. */
+    keepReplay(id: string): Promise<void>
   }
   usage: {
     /** Every model call's usage logged from `since` on, oldest first (core/ai/usage-meter.ts). */
@@ -231,6 +271,30 @@ export interface PockagentApi {
     removeAttachment(id: string): Promise<void>
     /** A prompt's files with their contents, to attach when it runs. */
     files(promptId: string): Promise<AttachmentInput[]>
+  }
+  /** Personas: a system prompt with the model and level it suits (shared/personas.ts). */
+  personas: {
+    /** Yours, by name. */
+    list(): Promise<Persona[]>
+    create(name: string): Promise<Persona>
+    update(id: string, patch: PersonaPatch): Promise<void>
+    delete(id: string): Promise<void>
+  }
+  /** Facts sent with every chat that uses memory (shared/memory.ts). */
+  memory: {
+    /** Oldest first. */
+    list(): Promise<Memory[]>
+    add(text: string): Promise<Memory>
+    update(id: string, text: string): Promise<void>
+    delete(id: string): Promise<void>
+  }
+  /** Text pinned to a chat, sent with every request (shared/pins.ts). */
+  pins: {
+    /** What's pinned to the chat, oldest first. */
+    list(chatId: string): Promise<Pin[]>
+    add(chatId: string, pin: Pick<Pin, 'name' | 'text' | 'messageId'>): Promise<Pin>
+    update(id: string, patch: PinPatch): Promise<void>
+    delete(id: string): Promise<void>
   }
   /** Images in replies (shared/reply-images.ts). */
   images: {
@@ -267,6 +331,11 @@ export const API_METHODS = {
     rename: true,
     setModel: true,
     setSystemPrompt: true,
+    setReasoning: true,
+    configure: true,
+    setUsesMemory: true,
+    fork: true,
+    moveToNewChat: true,
     delete: true,
     restore: true,
     archive: true,
@@ -284,7 +353,10 @@ export const API_METHODS = {
     send: true,
     stop: true,
     regenerate: true,
-    editLast: true,
+    edit: true,
+    keep: true,
+    switchBranch: true,
+    reveal: true,
     continueReply: true,
     summarise: true,
     compact: true,
@@ -316,8 +388,26 @@ export const API_METHODS = {
   },
   quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
-  inspector: { list: true, get: true, replay: true, stopReplay: true },
+  inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },
   usage: { list: true },
+  memory: {
+    list: true,
+    add: true,
+    update: true,
+    delete: true,
+  },
+  pins: {
+    list: true,
+    add: true,
+    update: true,
+    delete: true,
+  },
+  personas: {
+    list: true,
+    create: true,
+    update: true,
+    delete: true,
+  },
   prompts: {
     list: true,
     create: true,

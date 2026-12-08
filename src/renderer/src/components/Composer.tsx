@@ -56,8 +56,9 @@ import {
 import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { ContextWarning } from './ContextWarning'
+import { PinnedStrip } from './Pins'
 import { Markdown } from './Markdown'
-import { ModelPicker, ProviderPicker } from './ModelPicker'
+import { AlongsidePicker, ModelPicker, PersonaPicker, ProviderPicker, ThinkingPicker } from './ModelPicker'
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
   const { text, attachments: pending } = useDraft(chatId)
@@ -377,6 +378,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       onDrop={onDrop}
     >
       <ContextWarning />
+      {chatId && <PinnedStrip chatId={chatId} />}
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
       {linkOffer && text.includes(linkOffer) && (
@@ -573,9 +575,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         <div className="flex items-center justify-between px-2 pb-2">
           <AttachMenu />
           <div className="flex min-w-0 flex-1 items-center">
+            <PersonaPicker />
             <ProviderPicker />
             <span className="text-xs text-muted-foreground/50">/</span>
             <ModelPicker />
+            <AlongsidePicker />
+            <ThinkingPicker />
           </div>
           <TokenCounter chatId={chatId} />
           {(markdown || previewing) && (

@@ -58,6 +58,19 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-palette': () => useStore.getState().togglePalette(),
   'choose-provider': () => useStore.getState().openPalette('provider'),
   'choose-model': () => useStore.getState().openPalette('model'),
+  'choose-thinking': () => useStore.getState().openPalette('thinking'),
+  'choose-persona': () => useStore.getState().openPalette('persona'),
+  remember: () => useStore.getState().setRemembering(''),
+  'toggle-chat-memory': (ctx) => ctx.chat && reportErrors(useStore.getState().setUsesMemory(!ctx.chat.usesMemory)),
+  // The selected message, else the last.
+  'fork-chat': (ctx) => {
+    const { selectedMessageId } = useStore.getState()
+    const message = ctx.messages.find((m) => m.id === selectedMessageId) ?? ctx.messages.at(-1)
+    if (message) reportErrors(useStore.getState().forkFrom(message))
+  },
+  'move-to-new-chat': () => reportErrors(useStore.getState().moveToNewChat()),
+  'pin-note': (ctx) => ctx.chat && useStore.getState().setPinEditor({ chatId: ctx.chat.id, pinId: null }),
+  'show-pins': () => useStore.getState().openPalette('pins'),
   'new-chat': () => void useStore.getState().openChat(null),
   'open-chat': () => useStore.getState().openPalette('chat'),
   'cycle-chats': () => useStore.getState().cycleChats(1),
@@ -134,7 +147,12 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     ),
   'regenerate-reply': (ctx) => reportErrors(api.messages.regenerate(ctx.chat!.id)),
   'continue-reply': (ctx) => reportErrors(api.messages.continueReply(ctx.chat!.id)),
-  'edit-last-message': () => useStore.getState().setEditLastRequested(true),
+  'rerun-with-model': () => useStore.getState().openPalette('rerun'),
+  'side-by-side': () => useStore.getState().openPalette('alongside'),
+  'previous-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, -1)),
+  'next-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, 1)),
+  'edit-last-message': (ctx) =>
+    useStore.getState().setEditRequested(ctx.messages.findLast((m) => m.role === 'user')?.id ?? null),
   'select-previous-message': () => useStore.getState().selectMessage(-1),
   'select-next-message': () => useStore.getState().selectMessage(1),
   'find-in-chat': () => useStore.getState().openFind(),

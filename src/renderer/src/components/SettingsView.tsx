@@ -4,8 +4,10 @@ import { toast } from 'sonner'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
+import { findPersona } from '@shared/personas'
+import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
-import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings, UsageEntry } from '@shared/types'
+import type { Appearance, CliProviderInfo, KeyProviderInfo, ReasoningLevel, Settings, UsageEntry } from '@shared/types'
 import { formatCost } from '@shared/usage-display'
 import { rangeStart, usageReport } from '@shared/usage-report'
 import { Button } from '@/components/ui/button'
@@ -29,7 +31,9 @@ import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
 import { ConnectCliProvider } from './ConnectCliProvider'
 import { ModelRow } from './ModelPicker'
-import { SavedPrompts } from './SavedPrompts'
+import { PromptModel, SavedPrompts } from './SavedPrompts'
+import { MemorySettings } from './Memory'
+import { Personas, ThinkingChoice } from './Personas'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 
@@ -82,6 +86,7 @@ export function SettingsView() {
   const settings = useStore((s) => s.settings)
   const providers = useStore((s) => s.providers)
   const defaultModel = useStore((s) => s.defaultModel)
+  const personas = useStore((s) => s.personas)
   const setView = useStore((s) => s.setView)
   const adding = useStore((s) => s.addingKey)
   const setAdding = useStore((s) => s.setAddingKey)
@@ -179,6 +184,63 @@ export function SettingsView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </Row>
+          <Row label="Persona" hint="New chats start with its system prompt, model and thinking">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
+                  {findPersona(personas, settings.newChatPersona)?.name ?? 'None'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
+                <DropdownMenuRadioGroup
+                  value={findPersona(personas, settings.newChatPersona)?.id ?? ''}
+                  onValueChange={(id) => update({ newChatPersona: id || null })}
+                >
+                  <DropdownMenuRadioItem value="">None</DropdownMenuRadioItem>
+                  {personas.map((p) => (
+                    <DropdownMenuRadioItem key={p.id} value={p.id}>
+                      {p.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
+          <Row label="Thinking" hint="New chats start with this, for models that can think">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  {thinkingName(settings.newChatThinking)}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.newChatThinking}
+                  onValueChange={(level) => update({ newChatThinking: level as ReasoningLevel })}
+                >
+                  {THINKING_LEVELS.map((level) => (
+                    <DropdownMenuRadioItem key={level} value={level}>
+                      {thinkingName(level)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
+          <Row label="Quick answers" hint="The model and thinking for ⌃⌥Q, ⌃⌥S and ⌃⌥A. Off keeps them quick.">
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <PromptModel
+                value={settings.quickModel}
+                onChange={(quickModel) => update({ quickModel })}
+                none="Same as new chats"
+              />
+              <ThinkingChoice
+                value={settings.quickThinking}
+                onChange={(quickThinking) => update({ quickThinking })}
+                none="Same as new chats"
+              />
+            </div>
+          </Row>
           <Row label="Translate into" hint="For Translate, when you act on selected text">
             <Input
               key={settings.translateTo}
@@ -195,6 +257,10 @@ export function SettingsView() {
             onSave={(systemPrompt) => update({ systemPrompt })}
           />
         </Section>
+
+        <MemorySettings />
+
+        <Personas />
 
         <SavedPrompts />
 

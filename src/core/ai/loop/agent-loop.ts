@@ -9,6 +9,7 @@ import {
   type ProviderMetadata,
   type ToolResultPart,
 } from 'ai'
+import { sentReasoning } from '@shared/reasoning'
 import type { FinishReason, ReasoningLevel, TokenUsage, ToolState } from '@shared/types'
 import type { Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
@@ -40,6 +41,11 @@ export type AgentEvent =
    * later keeps these, and only has to estimate the call that broke off.
    */
   | { type: 'step-usage'; usage: TokenUsage }
+  /**
+   * A model call went out, and this is the thinking level its request carried once the SDK put
+   * `reasoning` into the provider's words (null when it carried none). See shared/reasoning.ts.
+   */
+  | { type: 'sent'; reasoning: ReasoningLevel | null }
 
 export interface AgentRun {
   chatId: string
@@ -117,7 +123,7 @@ async function callModel(
     let heard = false
     try {
       return await streamReply(run, messages, tools, (event) => {
-        heard = true
+        if (event.type !== 'sent') heard = true // the request going out says nothing yet
         onEvent(event)
       })
     } catch (error) {
@@ -142,13 +148,18 @@ async function streamReply(
     messages,
     tools,
     reasoning: run.reasoning,
+    // The body the provider was sent, on 'start-step', to read the thinking level back from.
+    // AI SDK v7 leaves it out unless asked.
+    include: { requestBody: true },
     abortSignal: run.signal,
     maxRetries: 0, // we retry ourselves, in callModel
     onError: () => {}, // errors arrive as stream parts below
   })
   const reply: ModelReply = { messages: [], calls: [], askedForTools: false, usage: null, finishReason: null }
   for await (const part of result.fullStream) {
-    if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
+    if (part.type === 'start-step')
+      onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
+    else if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
     else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
     else if (part.type === 'tool-call') {
       reply.askedForTools = true

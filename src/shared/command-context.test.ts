@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { commandContext, type CommandState } from './command-context'
-import type { Chat, Message, ProviderInfo } from './types'
+import { commandContext, currentPersona, newChatStart, quickStart, type CommandState } from './command-context'
+import { DEFAULT_SETTINGS } from './settings'
+import type { Chat, Message, Persona, ProviderInfo } from './types'
 
 const chat = (id: string, archivedAt: number | null = null): Chat =>
   ({ id, title: id, archivedAt, model: { providerId: 'anthropic', modelId: 'opus' } }) as Chat
@@ -22,6 +23,11 @@ const base: CommandState = {
   statuses: {},
   selectedMessageId: null,
   draftModel: null,
+  draftSystemPrompt: null,
+  draftReasoning: null,
+  draftPersonaId: undefined,
+  personas: [],
+  pins: {},
   defaultModel: null,
   providers: [anthropic],
   settings: null,
@@ -86,6 +92,22 @@ describe('commandContext', () => {
     expect(ctx.runningChats).toBe(1)
   })
 
+  it('moves between the selected message’s branches, else the last one’s that has them', () => {
+    const edited = { ...message('m1', 'user', 'hi'), branch: { at: 2, of: 2 } }
+    const regenerated = { ...message('m2', 'assistant', 'hello'), branch: { at: 1, of: 3 } }
+    const state = { ...base, messages: { c1: [edited, regenerated, message('m3', 'user', 'more')] } }
+    expect(commandContext(state).branched).toBe(regenerated)
+    expect(commandContext({ ...state, selectedMessageId: 'm1' }).branched).toBe(edited)
+    expect(commandContext(base).branched).toBeNull()
+
+    // Two replies side by side are columns, not versions to flip, until one is kept.
+    const a = { ...message('m4', 'assistant', 'A'), branch: { at: 1, of: 2 }, comparedWith: 'm5' }
+    const b = { ...message('m5', 'assistant', 'B'), branch: { at: 2, of: 2 }, comparedWith: 'm4' }
+    const pair = { ...base, messages: { c1: [edited, message('m3', 'user', 'more'), a, b] } }
+    expect(commandContext(pair).branched).toBe(edited)
+    expect(commandContext({ ...pair, selectedMessageId: 'm5' }).branched).toBe(edited)
+  })
+
   it('names the model picked for a new chat', () => {
     const ctx = commandContext({
       ...base,
@@ -94,5 +116,109 @@ describe('commandContext', () => {
     })
     expect(ctx.chat).toBeNull()
     expect(ctx.modelName).toBe('haiku')
+  })
+})
+
+describe('newChatStart', () => {
+  const editor = {
+    id: 'p1',
+    name: 'Editor',
+    systemPrompt: 'You edit.',
+    model: { providerId: 'anthropic', modelId: 'opus' },
+    reasoning: 'high',
+  } as Persona
+  const fresh: CommandState = {
+    ...base,
+    currentChatId: null,
+    personas: [editor],
+    settings: { ...DEFAULT_SETTINGS, newChatPersona: 'p1' },
+  }
+
+  it('starts from Settings’ persona until you pick', () => {
+    expect(newChatStart(fresh)).toEqual({
+      model: editor.model,
+      systemPrompt: 'You edit.',
+      reasoning: 'high',
+      personaId: 'p1',
+    })
+    expect(currentPersona(fresh)?.name).toBe('Editor')
+    expect(commandContext(fresh).personaName).toBe('Editor')
+  })
+
+  it('lets what you pick win, and keeps the persona for the rest', () => {
+    const picked = {
+      ...fresh,
+      draftModel: { providerId: 'anthropic', modelId: 'haiku' },
+      draftReasoning: 'low' as const,
+    }
+    expect(newChatStart(picked)).toMatchObject({ model: picked.draftModel, reasoning: 'low', personaId: 'p1' })
+  })
+
+  it('starts with none once you pick none, or Settings’ persona is gone', () => {
+    expect(newChatStart({ ...fresh, draftPersonaId: null })).toEqual({
+      model: null,
+      systemPrompt: null,
+      reasoning: null,
+      personaId: null,
+    })
+    expect(newChatStart({ ...fresh, personas: [] }).personaId).toBeNull()
+  })
+
+  it('shows the open chat’s persona, not the new chat’s', () => {
+    const chats = [{ ...chat('c1'), personaId: null }]
+    expect(currentPersona({ ...fresh, chats, currentChatId: 'c1' })).toBeNull()
+  })
+})
+
+describe('quickStart', () => {
+  const opus = { providerId: 'anthropic', modelId: 'opus' }
+  const haiku = { providerId: 'anthropic', modelId: 'haiku' }
+  const sonnetCode = { providerId: 'claude-code', modelId: 'sonnet' }
+  const providers = [
+    { ...anthropic, models: [...anthropic.models, { ...haiku, name: 'Haiku' }] },
+    {
+      id: 'claude-code',
+      name: 'Claude Code',
+      connected: true,
+      models: [{ ...sonnetCode, name: 'Sonnet', capabilities: { reasoning: true, reasoningLevels: ['low', 'high'] } }],
+    },
+  ] as ProviderInfo[]
+  const editor = { id: 'p1', name: 'Editor', systemPrompt: 'You edit.', model: opus, reasoning: 'high' } as Persona
+  const state: CommandState = {
+    ...base,
+    currentChatId: null,
+    providers,
+    personas: [editor],
+    settings: { ...DEFAULT_SETTINGS, newChatPersona: 'p1', quickModel: haiku },
+  }
+
+  it('uses the quick-answer model and Off, keeping the new chat’s persona prompt', () => {
+    expect(quickStart(state, null)).toEqual({
+      model: haiku,
+      systemPrompt: 'You edit.',
+      reasoning: 'none',
+      personaId: 'p1',
+    })
+  })
+
+  it('lets the model picked for this question win, and falls back when the setting’s isn’t there', () => {
+    expect(quickStart(state, opus).model).toBe(opus)
+    const gone = { ...state, settings: { ...state.settings!, quickModel: { providerId: 'openai', modelId: 'x' } } }
+    expect(quickStart(gone, null).model).toBe(opus)
+  })
+
+  it('follows new chats when the settings say the same', () => {
+    const same = { ...state, settings: { ...state.settings!, quickModel: null, quickThinking: null } }
+    expect(quickStart(same, null)).toMatchObject({ model: opus, reasoning: 'high' })
+  })
+
+  it('sends the model’s default for Off on a model that can’t turn thinking off', () => {
+    expect(quickStart(state, sonnetCode).reasoning).toBe('provider-default')
+  })
+
+  it('names the level a chat is sent at, when its model doesn’t list the chat’s own', () => {
+    const offOnCode = { ...chat('c1'), model: sonnetCode, reasoning: 'none' } as Chat
+    const ctx = commandContext({ ...state, chats: [offOnCode], currentChatId: 'c1', messages: {} })
+    expect(ctx.thinkingName).toBe('Low')
   })
 })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { generateText, streamText } from 'ai'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { classifyError } from '../../errors'
-import { ClaudeCodeModel, toClaudeInput, type RunClaude } from './model'
+import { ClaudeCodeModel, effortFor, toClaudeInput, type RunClaude } from './model'
 
 const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 0 }
 
@@ -106,6 +106,21 @@ describe('ClaudeCodeModel', () => {
     expect(calls[0]!.system).toBe('Be brief.')
     // What Claude Code was handed stands in for the body on the wire, for the inspector.
     expect((await result.request).body).toEqual({ system: 'Be brief.', content: [{ type: 'text', text: 'hi' }] })
+  })
+
+  it('passes a thinking level as Claude Code’s effort, and says so in the body', async () => {
+    const { model, calls } = fakeClaude(reply(['Hi']))
+    const result = streamText({ model, prompt: 'hello', reasoning: 'high', include: { requestBody: true } })
+    await result.consumeStream()
+    expect(calls[0]!.effort).toBe('high')
+    expect((await result.request).body).toMatchObject({ effort: 'high' })
+  })
+
+  it('has no Off or Minimal: Minimal becomes Low, and Off leaves its own setting', () => {
+    expect(effortFor('minimal')).toBe('low')
+    expect(effortFor('none')).toBeUndefined()
+    expect(effortFor('provider-default')).toBeUndefined()
+    expect(effortFor('max')).toBe('max')
   })
 
   it('answers generateText (used for chat titles)', async () => {

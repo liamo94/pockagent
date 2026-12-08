@@ -4,6 +4,22 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: thinking levels
+
+- **First use of the AI SDK's `reasoning` option** in chats: each chat saves a level and sends it.
+  The SDK puts it into Anthropic's `output_config.effort` (adaptive thinking) or
+  `thinking.budget_tokens` (older models), and OpenAI's `reasoning.effort`. A level a model
+  doesn't take is stepped to the nearest one below, with a warning. See
+  [concepts/reasoning.md](concepts/reasoning.md).
+- **AI SDK v7 leaves the request body out of `streamText`'s results** unless it's given
+  `include: { requestBody: true }`. The agent loop asks for it, to read back the thinking level
+  the provider was actually sent from the `start-step` part. The recorder didn't need it: as
+  middleware it sees the provider's result directly.
+- **Claude Code takes a thinking level as `effort`** (the Agent SDK's `Options.effort`, the CLI's
+  `--effort`): low, medium, high, xhigh or max, with no off. `supportedModels()` says which models
+  take it (`supportsEffort`) and which levels (`supportedEffortLevels`), so those set the
+  model's capabilities rather than models.dev.
+
 ## 2026-12-07: transcription
 
 - **First use of the AI SDK's `transcribe`** and `TranscriptionModelV4`, a model type of its own
