@@ -71,7 +71,11 @@ export function chatInfoGroups(input: {
     {
       heading: 'Next request',
       rows: info
-        ? nextRequest(info, { compacted: latestSummary(messages) >= 0, own: chat.systemPrompt !== null }, exact)
+        ? nextRequest(
+            info,
+            { compacted: latestSummary(messages) >= 0, own: chat.systemPrompt !== null, usesMemory: chat.usesMemory },
+            exact,
+          )
         : [],
     },
     { heading: 'Biggest messages', rows: info ? biggest(info, messages) : [] },
@@ -120,8 +124,8 @@ function preview(message: Message): string {
  * provider's count (core/ai/context/chat-size.ts).
  */
 function nextRequest(
-  { breakdown, size, noTools }: ChatInfo,
-  { compacted, own }: { compacted: boolean; own: boolean },
+  { breakdown, size, noTools, memory }: ChatInfo,
+  { compacted, own, usesMemory }: { compacted: boolean; own: boolean; usesMemory: boolean },
   exact: number | null,
 ): InfoRow[] {
   const estimated = Object.values(breakdown).reduce((a, b) => a + b, 0)
@@ -134,10 +138,23 @@ function nextRequest(
       hint: [
         own ? 'This chat’s own instructions' : 'Your custom instructions',
         noTools && 'the note that the chat has no tools',
+        memory && memory.facts > 0 && 'your memory',
         compacted && 'the summary',
       ]
         .filter(Boolean)
         .join(', '),
+    },
+    {
+      id: 'memory',
+      label: 'Memory',
+      value: !usesMemory
+        ? 'Off for this chat'
+        : memory && memory.facts > 0
+          ? `${counted(memory.facts, 'fact', 'facts')} · ${part(memory.tokens)}`
+          : 'Nothing saved yet',
+      hint: usesMemory
+        ? 'Facts you asked it to keep, in the system prompt above. Settings → Memory lists them'
+        : 'Your memory isn’t sent with this chat',
     },
     { id: 'user', label: 'Your messages', value: part(breakdown.user) },
     {

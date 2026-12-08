@@ -201,8 +201,16 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   )
 }
 
-/** The prompt's model, or the chat's own. */
-function PromptModel({ value, onChange }: { value: ModelRef | null; onChange: (model: ModelRef | null) => void }) {
+/** The prompt's (or persona's) model, or the chat's own (`none` names that choice). */
+export function PromptModel({
+  value,
+  onChange,
+  none = 'The chat’s model',
+}: {
+  value: ModelRef | null
+  onChange: (model: ModelRef | null) => void
+  none?: string
+}) {
   const connected = useStore((s) => s.providers).filter((p) => p.connected)
   return (
     <DropdownMenu>
@@ -213,11 +221,11 @@ function PromptModel({ value, onChange }: { value: ModelRef | null; onChange: (m
                 connected.flatMap((p) => p.models),
                 value,
               )
-            : 'The chat’s model'}
+            : none}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">
-        <DropdownMenuItem onSelect={() => onChange(null)}>The chat’s model</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onChange(null)}>{none}</DropdownMenuItem>
         <DropdownMenuSeparator />
         {connected.map((p) => (
           <div key={p.id}>

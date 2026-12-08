@@ -11,10 +11,11 @@ const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pock
 
 export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
-  create: async (model, systemPrompt, reasoning) => {
-    const chosen = model ?? (await providers.defaultModel())
+  create: async (start) => {
+    const chosen = start?.model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
-    return store.createChat(chosen, systemPrompt, reasoning ?? settings.settings.newChatThinking)
+    const reasoning = start?.reasoning ?? settings.settings.newChatThinking
+    return store.createChat(chosen, { systemPrompt: start?.systemPrompt, reasoning, personaId: start?.personaId })
   },
   rename: async (chatId, title) => {
     await store.updateChat(chatId, { title: title.trim() || 'Untitled', titleSource: 'user' })
@@ -22,8 +23,17 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   setModel: async (chatId, model) => {
     await store.updateChat(chatId, { model })
   },
+  // A system prompt you set yourself is no longer the persona's.
   setSystemPrompt: async (chatId, systemPrompt) => {
-    await store.updateChat(chatId, { systemPrompt })
+    await store.updateChat(chatId, { systemPrompt, personaId: null })
+  },
+  fork: (chatId, messageId) => chats.fork(chatId, messageId),
+  moveToNewChat: (chatId) => chats.moveToNewChat(chatId),
+  setUsesMemory: async (chatId, usesMemory) => {
+    await store.updateChat(chatId, { usesMemory })
+  },
+  configure: async (chatId, settings) => {
+    await store.updateChat(chatId, settings)
   },
   setReasoning: async (chatId, reasoning) => {
     await store.updateChat(chatId, { reasoning })

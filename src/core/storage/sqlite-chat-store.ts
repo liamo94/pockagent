@@ -5,11 +5,17 @@ import type {
   AttachmentKind,
   AttachmentMeta,
   Chat,
+  ChatSettings,
   ErrorAction,
   Message,
   MessagePart,
   AttachmentInput,
   ModelRef,
+  Memory,
+  Persona,
+  PersonaPatch,
+  Pin,
+  PinPatch,
   ReasoningLevel,
   ReplyReasoning,
   SavedPrompt,
@@ -159,7 +165,128 @@ export const MIGRATIONS = [
   ALTER TABLE chats ADD COLUMN reasoning TEXT NOT NULL DEFAULT 'provider-default';
   ALTER TABLE messages ADD COLUMN reasoning TEXT;
   `,
+  // Personas: a system prompt with the model and level it suits. NULL model or level keeps the
+  // chat's. A chat remembers the persona it took them from, for its name.
+  `
+  CREATE TABLE personas (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    system_prompt TEXT NOT NULL,
+    provider_id TEXT,
+    model_id TEXT,
+    reasoning TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  ALTER TABLE chats ADD COLUMN persona_id TEXT;
+  `,
+  // Text pinned to a chat, sent with every request: a note, or a copy of a message's text.
+  `
+  CREATE TABLE pins (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL REFERENCES chats(id),
+    name TEXT NOT NULL,
+    text TEXT NOT NULL,
+    message_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX pins_by_chat ON pins(chat_id);
+  `,
+  // Facts you asked it to keep, sent with every chat that uses memory; a chat can leave them out.
+  `
+  CREATE TABLE memories (
+    id TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  ALTER TABLE chats ADD COLUMN uses_memory INTEGER NOT NULL DEFAULT 1;
+  `,
+  // Chats branch: editing a message adds a sibling under the same parent, and the chat remembers
+  // the last message of the branch on screen. NULL is the newest message, as before branches.
+  `ALTER TABLE chats ADD COLUMN leaf_id TEXT;`,
+  // Side by side: two replies to one message, each naming the other until you keep one.
+  `ALTER TABLE messages ADD COLUMN compared_with TEXT;`,
 ]
+
+/**
+ * A chat's messages as the tree they are: each has a parent, and an edit adds a sibling beside the
+ * message it edits. A summary (compaction) sits between a message and its parent without being
+ * a branch of its own, so siblings are counted past it.
+ */
+class MessageTree {
+  private byId = new Map<string, MessageRow>()
+  private children = new Map<string | null, MessageRow[]>()
+
+  constructor(rows: MessageRow[]) {
+    for (const row of rows) this.byId.set(row.id, row)
+    // Rows come in position order, so each list of children does too.
+    for (const row of rows) {
+      const kids = this.children.get(row.parent_id) ?? []
+      kids.push(row)
+      this.children.set(row.parent_id, kids)
+    }
+  }
+
+  row = (id: string): MessageRow | undefined => this.byId.get(id)
+
+  /** `id` if it's still there, else null. */
+  live = (id: string | null): string | null => (id && this.byId.has(id) ? id : null)
+
+  /** From the first message down to `leaf`. */
+  path(leaf: string | null | undefined): string[] {
+    const ids: string[] = []
+    const seen = new Set<string>()
+    for (let id = leaf ?? null; id && this.byId.has(id) && !seen.has(id); id = this.byId.get(id)!.parent_id) {
+      seen.add(id)
+      ids.push(id)
+    }
+    return ids.reverse()
+  }
+
+  /** The parent a message branches from, past any summary in between. */
+  private branchParent(id: string): string | null {
+    let parent = this.byId.get(id)?.parent_id ?? null
+    while (parent && this.byId.get(parent)?.role === 'summary') parent = this.byId.get(parent)!.parent_id
+    return parent
+  }
+
+  /** The messages that are other versions of `id`, itself included, oldest first. Summaries aren't. */
+  siblings(id: string): string[] {
+    const row = this.byId.get(id)
+    if (!row || row.role === 'summary') return row ? [id] : []
+    const parent = this.branchParent(id)
+    const under = (p: string | null): MessageRow[] =>
+      (this.children.get(p) ?? []).flatMap((r) => (r.role === 'summary' ? under(r.id) : [r]))
+    return under(parent)
+      .sort((a, b) => a.position - b.position)
+      .map((r) => r.id)
+  }
+
+  /** Which of its siblings `id` is, when it has any. */
+  branch(id: string): Message['branch'] {
+    const siblings = this.siblings(id)
+    return siblings.length > 1 ? { at: siblings.indexOf(id) + 1, of: siblings.length } : null
+  }
+
+  /**
+   * The end of the newest branch below `id`: each step takes the latest message. Two replies side
+   * by side that haven't been settled are one step, and the chat's model's (the older) is the one
+   * on the branch.
+   */
+  latestUnder(id: string): string {
+    let leaf = id
+    for (let kids = this.children.get(leaf); kids?.length; kids = this.children.get(leaf)) {
+      const latest = kids.at(-1)!
+      leaf = kids.find((k) => k.id === latest.compared_with)?.id ?? latest.id
+    }
+    return leaf
+  }
+}
 
 /**
  * Chat columns plus `last_active_at`: when its newest message was added, or when it was made if it
@@ -183,13 +310,77 @@ interface ChatRow {
   archived_at: number | null
   system_prompt: string | null
   reasoning: ReasoningLevel
+  persona_id: string | null
+  uses_memory: number
   last_active_at: number
 }
+
+interface MemoryRow {
+  id: string
+  text: string
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+const toMemory = (row: MemoryRow): Memory => ({
+  id: row.id,
+  text: row.text,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
+
+interface PersonaRow {
+  id: string
+  name: string
+  system_prompt: string
+  provider_id: ModelRef['providerId'] | null
+  model_id: string | null
+  reasoning: ReasoningLevel | null
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+interface PinRow {
+  id: string
+  chat_id: string
+  name: string
+  text: string
+  message_id: string | null
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+const toPin = (row: PinRow): Pin => ({
+  id: row.id,
+  chatId: row.chat_id,
+  name: row.name,
+  text: row.text,
+  messageId: row.message_id,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
+
+const toPersona = (row: PersonaRow): Persona => ({
+  id: row.id,
+  name: row.name,
+  systemPrompt: row.system_prompt,
+  model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
+  reasoning: row.reasoning,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
 
 interface MessageRow {
   id: string
   chat_id: string
   parent_id: string | null
+  position: number
   role: Message['role']
   parts: string
   usage: string | null
@@ -200,6 +391,7 @@ interface MessageRow {
   error_action: string | null
   finish_reason: Message['finishReason']
   reasoning: string | null
+  compared_with: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -230,6 +422,8 @@ const toChat = (row: ChatRow): Chat => ({
   lastActiveAt: row.last_active_at,
   systemPrompt: row.system_prompt,
   reasoning: row.reasoning,
+  personaId: row.persona_id,
+  usesMemory: row.uses_memory === 1,
 })
 
 interface PromptRow {
@@ -282,6 +476,8 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   attachments,
   usage: row.usage ? (JSON.parse(row.usage) as TokenUsage) : null,
   reasoning: row.reasoning ? (JSON.parse(row.reasoning) as ReplyReasoning) : null,
+  branch: null,
+  comparedWith: row.compared_with,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -345,19 +541,25 @@ export class SqliteChatStore implements ChatStore {
     return row ? toChat(row) : null
   }
 
-  async createChat(
-    model: ModelRef,
-    systemPrompt: string | null = null,
-    reasoning: ReasoningLevel = 'provider-default',
-  ): Promise<Chat> {
+  async createChat(model: ModelRef, settings: Omit<ChatSettings, 'model'> = {}): Promise<Chat> {
     const now = this.now()
     const id = randomUUID()
     this.db
       .prepare(
-        `INSERT INTO chats (id, title, title_source, provider_id, model_id, system_prompt, reasoning, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO chats
+           (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, model.providerId, model.modelId, systemPrompt, reasoning, now, now)
+      .run(
+        id,
+        model.providerId,
+        model.modelId,
+        settings.systemPrompt ?? null,
+        settings.reasoning ?? 'provider-default',
+        settings.personaId ?? null,
+        now,
+        now,
+      )
     this.changed(id)
     return (await this.getChat(id))!
   }
@@ -371,11 +573,13 @@ export class SqliteChatStore implements ChatStore {
       model: patch.model ?? current.model,
       systemPrompt: patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
       reasoning: patch.reasoning ?? current.reasoning,
+      personaId: patch.personaId === undefined ? current.personaId : patch.personaId,
+      usesMemory: patch.usesMemory ?? current.usesMemory,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
-           updated_at = ?
+           persona_id = ?, uses_memory = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -385,6 +589,8 @@ export class SqliteChatStore implements ChatStore {
         next.model.modelId,
         next.systemPrompt,
         next.reasoning,
+        next.personaId,
+        next.usesMemory ? 1 : 0,
         this.now(),
         id,
       )
@@ -436,10 +642,24 @@ export class SqliteChatStore implements ChatStore {
     this.changed(id)
   }
 
-  async listMessages(chatId: string): Promise<Message[]> {
-    const rows = this.db
+  /**
+   * The branch on screen: from the first message to the chat's leaf, following each message's
+   * parent. A message with siblings (an edit of it, say) says which of them it is.
+   */
+  async listMessages(chatId: string, { compared = false }: { compared?: boolean } = {}): Promise<Message[]> {
+    const all = this.db
       .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
       .all(chatId) as MessageRow[]
+    const tree = new MessageTree(all)
+    const path = tree.path(tree.live(this.leafOf(chatId)) ?? all.at(-1)?.id)
+    // For the screen, a reply side by side with another has that one right after it.
+    const ids = compared
+      ? path.flatMap((id) => {
+          const other = tree.live(tree.row(id)!.compared_with)
+          return other && !path.includes(other) ? [id, other] : [id]
+        })
+      : path
+    const rows = ids.map((id) => tree.row(id)!)
     const attachments = this.db
       .prepare(
         `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page FROM attachments a
@@ -447,7 +667,62 @@ export class SqliteChatStore implements ChatStore {
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
       .all(chatId) as AttachmentRow[]
-    return rows.map((row) => toMessage(row, attachments.filter((a) => a.message_id === row.id).map(toAttachment)))
+    return rows.map((row) => ({
+      ...toMessage(row, attachments.filter((a) => a.message_id === row.id).map(toAttachment)),
+      branch: tree.branch(row.id),
+    }))
+  }
+
+  private leafOf(chatId: string): string | null {
+    const row = this.db.prepare('SELECT leaf_id FROM chats WHERE id = ?').get(chatId) as
+      { leaf_id: string | null } | undefined
+    return row?.leaf_id ?? null
+  }
+
+  /** The last message of the branch on screen, which a new message follows. */
+  private currentLeaf(chatId: string): string | null {
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chatId) as MessageRow[]
+    return new MessageTree(rows).live(this.leafOf(chatId)) ?? rows.at(-1)?.id ?? null
+  }
+
+  async siblingsOf(messageId: string): Promise<string[]> {
+    const { chat_id } = this.db.prepare('SELECT chat_id FROM messages WHERE id = ?').get(messageId) as {
+      chat_id: string
+    }
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chat_id) as MessageRow[]
+    return new MessageTree(rows).siblings(messageId)
+  }
+
+  async showBranch(chatId: string, messageId: string): Promise<void> {
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chatId) as MessageRow[]
+    const leaf = new MessageTree(rows).latestUnder(messageId)
+    this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(leaf, chatId)
+    this.changed(chatId)
+  }
+
+  async compare(a: string, b: string): Promise<void> {
+    this.db.transaction(() => {
+      const pair = this.db.prepare('UPDATE messages SET compared_with = ? WHERE id = ?')
+      pair.run(b, a)
+      pair.run(a, b)
+    })()
+  }
+
+  async settleComparison(messageId: string): Promise<void> {
+    this.db
+      .prepare('UPDATE messages SET compared_with = NULL WHERE id = @id OR compared_with = @id')
+      .run({ id: messageId })
+  }
+
+  async setLeaf(chatId: string, messageId: string | null): Promise<void> {
+    this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(messageId, chatId)
+    this.changed(chatId)
   }
 
   private getMessage(id: string): Message {
@@ -485,10 +760,9 @@ export class SqliteChatStore implements ChatStore {
             .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM messages WHERE chat_id = ?')
             .get(input.chatId) as { next: number }
         ).next
-        const parent = this.db
-          .prepare('SELECT id FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position DESC LIMIT 1')
-          .get(input.chatId) as { id: string } | undefined
-        parentId = parent?.id ?? null
+        // It follows the branch on screen, or starts a branch beside a message (an edit).
+        parentId = input.parentId !== undefined ? input.parentId : this.currentLeaf(input.chatId)
+        this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(id, input.chatId)
       }
       this.db
         .prepare(
@@ -533,6 +807,7 @@ export class SqliteChatStore implements ChatStore {
           now,
         )
       }
+      if (input.attachmentsFrom) this.copyAttachments(input.attachmentsFrom, id, now)
       this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
     })()
     this.changed(input.chatId)
@@ -565,19 +840,43 @@ export class SqliteChatStore implements ChatStore {
     return this.getMessage(id)
   }
 
+  /** A message's attachments, copied to another (an edit of it), so each has its own. */
+  private copyAttachments(fromId: string, toId: string, now: number): void {
+    const ids = this.db
+      .prepare('SELECT id FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid')
+      .all(fromId) as { id: string }[]
+    const copy = this.db.prepare(
+      `INSERT INTO attachments
+         (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, extracted_text, created_at, updated_at)
+       SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, extracted_text, ?, ?
+       FROM attachments WHERE id = ?`,
+    )
+    for (const { id } of ids) copy.run(randomUUID(), toId, now, now, id)
+  }
+
+  /** Removes `messageId` and everything after it on its branch. Other branches stay. */
   async deleteMessagesFrom(chatId: string, messageId: string): Promise<void> {
     const now = this.now()
-    const from = 'chat_id = @chatId AND position >= (SELECT position FROM messages WHERE id = @messageId)'
+    const subtree = `WITH RECURSIVE below(id) AS (
+        SELECT @messageId UNION ALL SELECT m.id FROM messages m JOIN below ON m.parent_id = below.id
+      ) SELECT id FROM below`
     const params = { now, chatId, messageId }
     this.db.transaction(() => {
       this.db
         .prepare(
           `UPDATE attachments SET deleted_at = @now, updated_at = @now
-           WHERE deleted_at IS NULL AND message_id IN (SELECT id FROM messages WHERE ${from})`,
+           WHERE deleted_at IS NULL AND message_id IN (${subtree})`,
         )
         .run(params)
       this.db
-        .prepare(`UPDATE messages SET deleted_at = @now, updated_at = @now WHERE deleted_at IS NULL AND ${from}`)
+        .prepare(
+          `UPDATE messages SET deleted_at = @now, updated_at = @now
+           WHERE deleted_at IS NULL AND chat_id = @chatId AND id IN (${subtree})`,
+        )
+        .run(params)
+      // The branch on screen now ends where the removed part began.
+      this.db
+        .prepare('UPDATE chats SET leaf_id = (SELECT parent_id FROM messages WHERE id = @messageId) WHERE id = @chatId')
         .run(params)
     })()
     this.changed(chatId)
@@ -609,19 +908,25 @@ export class SqliteChatStore implements ChatStore {
       .all(`%${query.trim().replace(/[\\%_]/g, '\\$&')}%`) as ChatRow[]
     const messageMatches = this.db
       .prepare(
-        `SELECT ${CHAT_COLUMNS}, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+        `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
          FROM messages_fts
          JOIN messages m ON m.rowid = messages_fts.rowid
          JOIN chats ON chats.id = m.chat_id
          WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
          ORDER BY rank LIMIT 50`,
       )
-      .all(fts) as (ChatRow & { snippet: string })[]
+      .all(fts) as (ChatRow & { snippet: string; message_id: string })[]
 
     // One result per chat; a title match wins over a message match.
     const results = new Map<string, SearchResult>()
     for (const row of titleMatches) {
-      results.set(row.id, { chatId: row.id, title: row.title, snippet: null, lastActiveAt: row.last_active_at })
+      results.set(row.id, {
+        chatId: row.id,
+        title: row.title,
+        snippet: null,
+        messageId: null,
+        lastActiveAt: row.last_active_at,
+      })
     }
     for (const row of messageMatches) {
       if (!results.has(row.id)) {
@@ -629,6 +934,7 @@ export class SqliteChatStore implements ChatStore {
           chatId: row.id,
           title: row.title,
           snippet: row.snippet,
+          messageId: row.message_id,
           lastActiveAt: row.last_active_at,
         })
       }
@@ -707,6 +1013,121 @@ export class SqliteChatStore implements ChatStore {
         id,
       )
     return this.livePrompt(id)
+  }
+
+  async listMemories(): Promise<Memory[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM memories WHERE deleted_at IS NULL ORDER BY created_at, rowid')
+      .all() as MemoryRow[]
+    return rows.map(toMemory)
+  }
+
+  async addMemory(text: string): Promise<Memory> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare('INSERT INTO memories (id, text, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(id, text, now, now)
+    return toMemory(this.db.prepare('SELECT * FROM memories WHERE id = ?').get(id) as MemoryRow)
+  }
+
+  async updateMemory(id: string, text: string): Promise<void> {
+    this.db
+      .prepare('UPDATE memories SET text = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
+      .run(text, this.now(), id)
+  }
+
+  async deleteMemory(id: string): Promise<void> {
+    const now = this.now()
+    this.db.prepare('UPDATE memories SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+  }
+
+  async listPins(chatId: string): Promise<Pin[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM pins WHERE chat_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid')
+      .all(chatId) as PinRow[]
+    return rows.map(toPin)
+  }
+
+  private livePin(id: string): Pin {
+    const row = this.db.prepare('SELECT * FROM pins WHERE id = ? AND deleted_at IS NULL').get(id) as PinRow | undefined
+    if (!row) throw new Error('That pin no longer exists.')
+    return toPin(row)
+  }
+
+  async addPin(chatId: string, pin: Pick<Pin, 'name' | 'text' | 'messageId'>): Promise<Pin> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare(
+        'INSERT INTO pins (id, chat_id, name, text, message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(id, chatId, pin.name, pin.text, pin.messageId, now, now)
+    return this.livePin(id)
+  }
+
+  async updatePin(id: string, patch: PinPatch): Promise<Pin> {
+    const current = this.livePin(id)
+    this.db
+      .prepare('UPDATE pins SET name = ?, text = ?, updated_at = ? WHERE id = ?')
+      .run(patch.name ?? current.name, patch.text ?? current.text, this.now(), id)
+    return this.livePin(id)
+  }
+
+  async deletePin(id: string): Promise<Pin> {
+    const pin = this.livePin(id)
+    const now = this.now()
+    this.db.prepare('UPDATE pins SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+    return pin
+  }
+
+  async listPersonas(): Promise<Persona[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM personas WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE, created_at')
+      .all() as PersonaRow[]
+    return rows.map(toPersona)
+  }
+
+  private livePersona(id: string): Persona {
+    const row = this.db.prepare('SELECT * FROM personas WHERE id = ? AND deleted_at IS NULL').get(id) as
+      PersonaRow | undefined
+    if (!row) throw new Error('That persona no longer exists.')
+    return toPersona(row)
+  }
+
+  async createPersona(name: string, systemPrompt: string): Promise<Persona> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare('INSERT INTO personas (id, name, system_prompt, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(id, name, systemPrompt, now, now)
+    return this.livePersona(id)
+  }
+
+  async updatePersona(id: string, patch: PersonaPatch): Promise<Persona> {
+    const current = this.livePersona(id)
+    const model = patch.model === undefined ? current.model : patch.model
+    this.db
+      .prepare(
+        `UPDATE personas SET name = ?, system_prompt = ?, provider_id = ?, model_id = ?, reasoning = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        patch.name ?? current.name,
+        patch.systemPrompt ?? current.systemPrompt,
+        model?.providerId ?? null,
+        model?.modelId ?? null,
+        patch.reasoning === undefined ? current.reasoning : patch.reasoning,
+        this.now(),
+        id,
+      )
+    return this.livePersona(id)
+  }
+
+  /** Chats that took their settings from it keep them; they just stop showing its name. */
+  async deletePersona(id: string): Promise<void> {
+    const now = this.now()
+    this.db.prepare('UPDATE personas SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
   }
 
   async deletePrompt(id: string): Promise<void> {

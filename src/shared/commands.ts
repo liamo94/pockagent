@@ -22,8 +22,20 @@ export interface CommandContext {
   /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null
+  /**
+   * The message whose branches ⌘K's Previous and Next branch move between: the selected one if it
+   * has others, else the last on screen that does. Null when the chat has no branches. The store's
+   * own message, so ⌘K's shallow comparison sees it unchanged.
+   */
+  branched: Message | null
   /** The chat's thinking level, or null when its model can't think (or Settings covers it). */
   thinkingName: string | null
+  /** The chat's persona, or null for none. */
+  personaName: string | null
+  /** How many personas you've made (Settings → Personas). */
+  personas: number
+  /** How many pins the chat on screen has. */
+  pinCount: number
   expanded: boolean
   pinned: boolean
   /** You hid the sidebar of the expanded window. */
@@ -139,6 +151,19 @@ export const COMMANDS = [
     id: 'choose-model',
     title: 'Choose model…',
     label: (ctx) => `Model: ${ctx.modelName}`,
+    runsIn: 'window',
+    when: (ctx) => !!ctx.providerName,
+  },
+  {
+    id: 'choose-persona',
+    title: 'Choose persona…',
+    label: (ctx) => `Persona: ${ctx.personaName ?? 'None'}`,
+    runsIn: 'window',
+    when: (ctx) => !!ctx.providerName && ctx.personas > 0,
+  },
+  {
+    id: 'side-by-side',
+    title: 'Side by side with…',
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
   },
@@ -358,6 +383,12 @@ export const COMMANDS = [
     when: (ctx) => !!rerunnableReply(ctx),
   },
   {
+    id: 'rerun-with-model',
+    title: 'Rerun with model…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && !ctx.busy && ctx.messages.some((m) => m.role === 'assistant' && m.status !== 'error'),
+  },
+  {
     id: 'continue-reply',
     title: 'Continue reply',
     runsIn: 'window',
@@ -399,6 +430,53 @@ export const COMMANDS = [
   },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'edit-system-prompt', title: 'System prompt…', runsIn: 'window' },
+  { id: 'remember', title: 'Remember…', runsIn: 'window' },
+  {
+    id: 'toggle-chat-memory',
+    title: 'Leave memory out of this chat',
+    label: (ctx) => (ctx.chat?.usesMemory === false ? 'Send memory with this chat' : 'Leave memory out of this chat'),
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat,
+  },
+  {
+    id: 'previous-branch',
+    title: 'Previous branch',
+    label: (ctx) => `Previous branch (${ctx.branched!.branch!.at - 1} of ${ctx.branched!.branch!.of})`,
+    runsIn: 'window',
+    when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at > 1,
+  },
+  {
+    id: 'next-branch',
+    title: 'Next branch',
+    label: (ctx) => `Next branch (${ctx.branched!.branch!.at + 1} of ${ctx.branched!.branch!.of})`,
+    runsIn: 'window',
+    when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at < ctx.branched.branch.of,
+  },
+  {
+    id: 'fork-chat',
+    title: 'Fork from here',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+  },
+  {
+    id: 'move-to-new-chat',
+    title: 'Move to a new chat',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && !ctx.busy && hasMessages(ctx),
+  },
+  {
+    id: 'pin-note',
+    title: 'Pin a note…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat,
+  },
+  {
+    id: 'show-pins',
+    title: 'Pinned…',
+    label: (ctx) => `Pinned (${ctx.pinCount})…`,
+    runsIn: 'window',
+    when: (ctx) => ctx.pinCount > 0,
+  },
   // Each way to attach something to the chat on screen, together so typing "attach" lists them all.
   { id: 'attach-clipboard', title: 'Attach clipboard', runsIn: 'window' },
   { id: 'attach-file', title: 'Attach file…', runsIn: 'window' },

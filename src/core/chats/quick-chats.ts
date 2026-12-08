@@ -59,11 +59,13 @@ export class QuickChats {
         this.deps.emit({ type: 'toast', kind: 'info', message })
       }
     }
-    const systemPrompt = prompt.systemPrompt ?? start.systemPrompt
+    // The prompt's own system prompt replaces the persona's, so the chat isn't that persona's.
+    const own = prompt.systemPrompt !== null
+    const systemPrompt = own ? prompt.systemPrompt : start.systemPrompt
     const files = await promptFiles(this.deps.store, prompt)
     const clipboard = await this.placeholderClipboard(prompt.text)
     const message = savedPromptMessage(prompt.text, text, { clipboard, date: this.deps.date() })
-    return this.send({ model, systemPrompt }, message, files)
+    return this.send({ ...start, model, systemPrompt, personaId: own ? null : start.personaId }, message, files)
   }
 
   /** What `{{clipboard}}` becomes: read only for a prompt that has it, and never a password. */
@@ -83,10 +85,10 @@ export class QuickChats {
     return chatId
   }
 
-  private async create({ model, systemPrompt, reasoning }: NewChat): Promise<string> {
+  private async create({ model, systemPrompt, reasoning, personaId }: NewChat): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const level = reasoning ?? this.deps.settings.settings.newChatThinking
-    return (await this.deps.store.createChat(chosen, systemPrompt, level)).id
+    return (await this.deps.store.createChat(chosen, { systemPrompt, reasoning: level, personaId })).id
   }
 }
