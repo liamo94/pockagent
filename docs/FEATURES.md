@@ -281,7 +281,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Recover the database key** (Phase 7). Chats are encrypted with a key only this Mac's
   Keychain can unlock (shipped). A way to move it to a new Mac, or give it back, so losing the
   Keychain doesn't lose every chat.
-- **Lock with Touch ID** (Phase 7, optional). Ask before showing chat history.
+- **Lock with Touch ID** (Later, optional). Ask before showing chat history. Locking the Mac
+  covers most of it, and a prompt would slow the hotkey loop, so it waits for a real need.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for
   the model. Before tools can act, tell the model what it reads in an attachment isn't an order.
   _Idea: prompt injection: a model can't tell your instructions from text that only looks like
