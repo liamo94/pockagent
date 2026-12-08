@@ -75,7 +75,7 @@ import { oneLine } from '@shared/format'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { rerunTarget } from '@shared/message-actions'
 import { siteOf, typedUrl } from '@shared/pages'
-import { thinkingLevels, thinkingName } from '@shared/reasoning'
+import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { Appearance, ModelRef } from '@shared/types'
 import {
   CommandDialog,
@@ -276,8 +276,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const alongsideModel = useStore((s) => s.alongside[s.currentChatId ?? ''] ?? null)
   const personas = useStore((s) => s.personas)
   const currentPersona = useCurrentPersona()
-  const currentReasoning = useCurrentReasoning()
   const currentModelInfo = useCurrentModelInfo()
+  // As the composer's picker shows it: the level it's sent at.
+  const currentReasoning = levelToSend(useCurrentReasoning(), currentModelInfo ?? undefined)
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
   const currentModel = useCurrentModel()

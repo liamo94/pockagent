@@ -99,21 +99,29 @@ something, and paste the answer back where you were.
     never folds it away (`pinnedText` in `core/ai/context/build-context.ts`).
   - A strip of chips above the composer, only when something is pinned. A chip's hover gives
     roughly what it adds to every request; clicking opens it to read and edit (name and text),
-    and × unpins it with Undo. Messages get a "Pin to chat" button beside Copy; ⌘K has "Pin a
-    note…" (a chat that's been saved) and "Pinned (n)…", a page that opens each.
+    and × unpins it with Undo. Messages have "Pin to chat" under ⋯ (6.7 moved it there from
+    beside Copy); ⌘K has "Pin a note…" (a chat that's been saved) and "Pinned (n)…", a page that
+    opens each.
   - A pin is a copy: editing it never changes the message, and the dialog says so.
   - A message's pin is named after its first line, as plain text, up to 40 characters.
 - **Side by side** (6.9): a second model answers each message too, until you turn it off.
   - Turned on from the model menu's "Side by side with…" or ⌘K, which adds "+ Mock Mini ×" after
     the model in the composer, per chat for the session. × turns it off.
-  - Both replies are written at once in one run (Stop stops both) as two replies to your message,
-    each naming the other (`messages.compared_with`). Only the chat's model's reply may summarise
-    older messages, so the two never compact at once. The chat's model's is on the branch, so a
-    request only ever sees it; the list for the screen puts the other one beside it.
+  - Both replies are written in one run (Stop stops both) as two replies to your message, each
+    naming the other (`messages.compared_with`). The chat's model's starts first and the other
+    once it's saved, a moment later, so a summary the first writes goes to both and the first is
+    always the older version. Only the chat's model's reply may summarise older messages, so the
+    two never compact at once. The chat's model's is on the branch, so a request only ever sees
+    it; the list for the screen puts the other one beside it. A failure outside the model call
+    (the database, say) fails only its own reply; the other finishes.
   - Shown as two columns in the expanded window, and as tabs with each model's name in the small
     one, with a dot on one still writing. Each has Keep.
   - Keep carries on from that reply; the other stays a version of it (‹ ›). Sending again without
-    keeping keeps the one on the branch. Regenerating one settles the pair first.
+    keeping keeps the one on the branch. Regenerating either (R, ⌘K's Rerun with model) settles
+    the pair first. Forking from one copies it alone, and the inspector can replay or keep either.
+  - Editing your message above an unsettled pair leaves the pair as it is. Flipping back to it
+    shows the pair again, with the chat's model's reply on the branch. ⌘K's Previous and Next
+    branch skip a pair: its two are columns, not versions to flip.
 - **Fork and Move to a new chat** (6.7).
   - Fork from here (a message's ⋯, or ⌘K for the selected message, else the last) makes a new
     chat with the messages on screen up to and including that one, their attachments, and the

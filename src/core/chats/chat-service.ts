@@ -192,8 +192,9 @@ export class ChatService {
   async regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void> {
     if (this.runner.isRunning(chatId)) return
     const { store, emit } = this.deps
-    const messages = await store.listMessages(chatId)
-    const reply = messageId ? messages.find((m) => m.id === messageId) : messages.findLast((m) => m.role !== 'summary')
+    const reply = messageId
+      ? (await this.upTo(chatId, messageId))?.at(-1)
+      : (await store.listMessages(chatId)).findLast((m) => m.role !== 'summary')
     if (!reply) return
     if (reply.comparedWith) await store.settleComparison(reply.id)
     if (reply.role === 'assistant' && reply.status === 'error') await store.deleteMessagesFrom(chatId, reply.id)
@@ -212,7 +213,7 @@ export class ChatService {
     if (replay.error || replay.duration === undefined) throw new Error('Only a replay that finished can be kept.')
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, first.')
     const { store, emit } = this.deps
-    const original = (await store.listMessages(chatId)).find((m) => m.id === messageId)
+    const original = (await this.upTo(chatId, messageId))?.at(-1)
     if (!original) throw new Error('That reply is no longer on screen in its chat.')
     const { text, reasoning } = replyOf(replay)
     const parts: MessagePart[] = [
@@ -277,7 +278,7 @@ export class ChatService {
   /** Shows the branch a message is on, if it isn't the one on screen: for a search hit. */
   async reveal(chatId: string, messageId: string): Promise<void> {
     if (this.runner.isRunning(chatId)) return
-    if ((await this.deps.store.listMessages(chatId)).some((m) => m.id === messageId)) return
+    if ((await this.deps.store.listMessages(chatId, { compared: true })).some((m) => m.id === messageId)) return
     await this.deps.store.showBranch(chatId, messageId)
     this.deps.emit({ type: 'messages-changed', chatId })
   }
@@ -288,6 +289,20 @@ export class ChatService {
    */
   async listMessages(chatId: string): Promise<Message[]> {
     return this.runner.withLiveParts(chatId, await this.deps.store.listMessages(chatId, { compared: true }))
+  }
+
+  /**
+   * The messages on screen up to and including `messageId`, as its own request had them: a reply
+   * side by side with the one on the branch takes that one's place. Null if it isn't on screen.
+   */
+  private async upTo(chatId: string, messageId: string): Promise<Message[] | null> {
+    const { store } = this.deps
+    const branch = await store.listMessages(chatId)
+    const at = branch.findIndex((m) => m.id === messageId)
+    if (at >= 0) return branch.slice(0, at + 1)
+    const beside = branch.findIndex((m) => m.comparedWith === messageId)
+    const other = (await store.listMessages(chatId, { compared: true })).find((m) => m.id === messageId)
+    return beside >= 0 && other ? [...branch.slice(0, beside), other] : null
   }
 
   /** How full the chat is for its model, or null when the model's limit isn't known. */
@@ -352,12 +367,11 @@ export class ChatService {
     if (!canReplay(of.label) || !messageId) throw new Error('Only a reply’s request can be sent again.')
     const chat = await this.deps.store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
-    const messages = await this.deps.store.listMessages(chatId)
-    const at = messages.findIndex((m) => m.id === messageId)
-    if (at < 0) throw new Error('That reply is no longer in the chat, so its request can’t be rebuilt.')
+    const messages = await this.upTo(chatId, messageId)
+    if (!messages) throw new Error('That reply is no longer in the chat, so its request can’t be rebuilt.')
     // Compact saves its summary above your latest message, so one written after the request can
     // sit before the reply. The request didn't have it.
-    const before = messages.slice(0, at).filter((m) => m.role !== 'summary' || m.createdAt <= of.startedAt)
+    const before = messages.slice(0, -1).filter((m) => m.role !== 'summary' || m.createdAt <= of.startedAt)
     const context = await this.runner.contextOf(chat, before)
     const run = randomUUID()
     const label: RequestLabel = { kind: 'replay', chatId, messageId, replays: of.id, run }
@@ -439,11 +453,10 @@ export class ChatService {
     const { store } = this.deps
     const chat = await store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
-    const messages = await this.listMessages(chatId)
-    const at = messages.findIndex((m) => m.id === messageId)
-    if (at < 0) throw new Error('That message is no longer on screen in its chat.')
+    const messages = await this.upTo(chatId, messageId)
+    if (!messages) throw new Error('That message is no longer on screen in its chat.')
     const fork = await this.copyChat(chat, `Fork: ${chat.title}`)
-    for (const m of messages.slice(0, at + 1)) {
+    for (const m of messages) {
       if (m.status === 'streaming') continue
       // What it cost stays with the chat that paid for it.
       const copy = await store.addMessage({

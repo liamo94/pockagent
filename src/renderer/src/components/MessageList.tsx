@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent } from 'react'
 import {
   ArrowDownIcon,
   AudioLinesIcon,
@@ -343,15 +343,22 @@ function runAction(action: ErrorAction): void {
  * the small one, with a dot on one still writing. Keep one and the chat carries on from it; the
  * other stays a version of it.
  */
-function ComparePair({ pair }: { pair: [Message, Message] }) {
+function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: Message) => MessageBox }) {
   const expanded = useStore((s) => s.expanded)
   const busy = useBusy(pair[0].chatId)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const [tab, setTab] = useState(0)
+  // The one you select (⌥↑) or find (⌘F) comes to the front, since only the front tab is on the page.
+  const wanted = useStore((s) => pair.findIndex((m) => m.id === s.selectedMessageId || m.id === s.foundMessageId))
+  const [seen, setSeen] = useState(wanted)
+  if (wanted !== seen) {
+    setSeen(wanted)
+    if (wanted !== -1) setTab(wanted)
+  }
   const keep = (m: Message): void =>
     reportErrors(api.messages.keep(m.chatId, m.id).then(() => useStore.getState().focusComposer()))
   const column = (m: Message) => (
-    <div key={m.id} className="min-w-0 flex-1 rounded-lg border px-3 pt-2 pb-1">
+    <div key={m.id} {...box(m)} className={cn(MESSAGE_BOX, 'min-w-0 flex-1 border px-3 pt-2 pb-1')}>
       <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
         <span className="flex-1 truncate font-medium">{modelName(models, m.model)}</span>
         <Button size="xs" variant="outline" disabled={busy} onClick={() => keep(m)} title="Carry on from this reply">
@@ -783,6 +790,16 @@ function settledIds(messages: Message[]): Set<string> {
 type Row =
   { key: string; message: Message; index: number; partner?: Message } | { key: 'summarising'; message?: undefined }
 
+/** What makes a message one you can select with ⌥↑ and act on with its keys, and ⌘F can find. */
+type MessageBox = Pick<HTMLAttributes<HTMLDivElement>, 'tabIndex' | 'onKeyDown' | 'onBlur'> & {
+  'data-message-id': string
+  'data-selected': true | undefined
+}
+
+/** A selected message's ring. */
+const MESSAGE_BOX =
+  'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background'
+
 /** A guess at a row's height before it's been on the page, from how much text it has. */
 function estimateHeight(row: Row): number {
   if (!row.message) return 24
@@ -830,7 +847,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
       rows.push({ key: message.id, message, index, ...(partner ? { partner } : {}) })
   })
   const kept = [selectedId, foundId, listing, messages[lastUserIndex]?.id].flatMap((id) => {
-    const index = id ? rows.findIndex((row) => row.key === id) : -1
+    const index = id ? rows.findIndex((row) => row.message && (row.key === id || row.partner?.id === id)) : -1
     return index === -1 ? [] : [index]
   })
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
@@ -918,32 +935,36 @@ export function MessageList({ messages }: { messages: Message[] }) {
     e.preventDefault()
   }
 
+  const box = (m: Message, i: number): MessageBox => ({
+    'data-message-id': m.id,
+    'data-selected': m.id === selectedId || undefined,
+    tabIndex: -1,
+    onKeyDown: (e) => onMessageKey(e, m, i),
+    // Clicking elsewhere, or editing it, lets go of the selection. Its list of
+    // attachments doesn't; the message gets the keyboard back when that closes.
+    onBlur: () => m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false),
+  })
+
   const renderRow = (row: Row) => {
     if (!row.message) return <SummaryDivider />
     const { message: m, index: i } = row
     if (m.role === 'summary') return <SummaryDivider message={m} />
     if (row.partner) {
+      // Each reply is a message of its own, next to the other: the partner is the next in the list.
       return (
-        <div data-message-id={m.id} className={cn(!shown.ids.has(m.id) && 'message-in')}>
-          <ComparePair pair={[m, row.partner]} />
+        <div
+          onAnimationEnd={(e) => e.target === e.currentTarget && eased(m.id)}
+          className={cn(!shown.ids.has(m.id) && 'message-in')}
+        >
+          <ComparePair pair={[m, row.partner]} box={(one) => box(one, one.id === m.id ? i : i + 1)} />
         </div>
       )
     }
     return (
       <div
-        data-message-id={m.id}
-        data-selected={m.id === selectedId || undefined}
-        tabIndex={-1}
-        onKeyDown={(e) => onMessageKey(e, m, i)}
-        // Clicking elsewhere, or editing it, lets go of the selection. Its list of
-        // attachments doesn't; the message gets the keyboard back when that closes.
-        onBlur={() => m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false)}
+        {...box(m, i)}
         onAnimationEnd={(e) => e.target === e.currentTarget && eased(m.id)}
-        className={cn(
-          'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background',
-          i < summaryIndex && 'opacity-60',
-          !shown.ids.has(m.id) && 'message-in',
-        )}
+        className={cn(MESSAGE_BOX, i < summaryIndex && 'opacity-60', !shown.ids.has(m.id) && 'message-in')}
       >
         {m.role === 'user' ? (
           <UserMessage
