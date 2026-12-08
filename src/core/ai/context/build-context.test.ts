@@ -18,6 +18,7 @@ const message = (role: Message['role'], parts: MessagePart[], extra: Partial<Mes
   reasoning: null,
   branch: null,
   comparedWith: null,
+  format: null,
   attachments: [],
   usage: null,
   createdAt: 0,
@@ -82,6 +83,35 @@ describe('buildContext', () => {
       )
       expect(sent.filter((p) => p.type === 'file').map((p) => p.filename)).toEqual(['b.pdf'])
       expect(sent).toContainEqual({ type: 'text', text: '<file name="a.pdf">\n[Page 1]\nAlpha\n</file>' })
+    })
+  })
+
+  describe('images', () => {
+    const data = new Uint8Array([137, 80, 78, 71])
+    const photo = { id: 'p', kind: 'image' as const, name: 'photo.png', mediaType: 'image/png', size: 4 }
+    const ask = message('user', [{ type: 'text', text: 'What is this?' }], { attachments: [photo] })
+    const sent = async (seesImages?: boolean) =>
+      (
+        await buildContext({
+          messages: [ask],
+          systemPrompt: '',
+          loadAttachment: async () => ({ mediaType: 'image/png', data }),
+          ...(seesImages === undefined ? {} : { seesImages }),
+        })
+      ).messages[0]!.content
+
+    it('sends an image as a file, unless the model is known not to see', async () => {
+      expect(await sent()).toEqual([
+        { type: 'file', data, mediaType: 'image/png' },
+        { type: 'text', text: 'What is this?' },
+      ])
+    })
+
+    it('names it instead to a model that can’t see, so the request still goes', async () => {
+      expect(await sent(false)).toEqual([
+        { type: 'text', text: "[photo.png: an image this model can't see]" },
+        { type: 'text', text: 'What is this?' },
+      ])
     })
   })
 

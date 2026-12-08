@@ -16,6 +16,7 @@ import type {
   ProviderId,
   ProviderInfo,
   ReasoningLevel,
+  ReplyFormat,
   RecordedRequest,
   RequestSummary,
   SavedPrompt,
@@ -40,6 +41,7 @@ import { pinName } from '@shared/pins'
 import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
+import { replyFormat } from '@shared/structured'
 import { applyDelta, messageText } from '@shared/message-parts'
 import { Batcher } from '@shared/batcher'
 import { availableModel } from '@shared/model-ref'
@@ -92,6 +94,8 @@ export interface DraftAttachment {
 export interface Draft {
   text: string
   attachments: DraftAttachment[]
+  /** The shape the reply has to fit, from a saved prompt (structured output): its chip's × clears it. */
+  format?: ReplyFormat | null
 }
 
 const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
@@ -339,7 +343,8 @@ interface Actions {
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */
-  send(text: string, attachments: AttachmentInput[], to?: string | null): Promise<void>
+  /** `format`: the shape the reply has to fit, from the draft's saved prompt. */
+  send(text: string, attachments: AttachmentInput[], to?: string | null, format?: ReplyFormat | null): Promise<void>
   /** Forgets the text selected in another app, once its reply has replaced it. */
   forgetSelection(): void
   updateDraft(chatId: string | null, change: (draft: Draft) => Draft): void
@@ -507,6 +512,8 @@ export const useStore = create<StoreState>()((set, get) => {
         chatId,
         queued.text,
         queued.attachments.map((a) => a.input),
+        undefined,
+        queued.format ?? null,
       )
       .then(() => revokeUrls(queued.attachments))
       .catch((error: Error) => {
@@ -1008,7 +1015,7 @@ export const useStore = create<StoreState>()((set, get) => {
           set({ quickChat })
         }
       }
-      const start = quickStart(get(), get().quickModel)
+      const start = quickStart(get(), get().quickModel, !!image)
       const ask = async (): Promise<string> => api.quick.ask(question, start, image ? [image] : [])
       // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
       if (await startQuick(quickChat, ask)) {
@@ -1064,7 +1071,13 @@ export const useStore = create<StoreState>()((set, get) => {
       get().updateDraft(chatId, (draft) => {
         const filled = fillInComposer(prompt.text, draft.text, { clipboard, date: today() })
         caret = filled.caret
-        return { text: filled.text, attachments: [...files.map(draftAttachment), ...draft.attachments] }
+        // A prompt with a reply shape gives the message its shape; one without keeps any it had.
+        const format = replyFormat(prompt) ?? draft.format ?? null
+        return {
+          text: filled.text,
+          attachments: [...files.map(draftAttachment), ...draft.attachments],
+          ...(format ? { format } : {}),
+        }
       })
       // Unless you've gone to another chat while its files loaded: its draft has the prompt, not this one.
       if (get().currentChatId !== chatId) return
@@ -1098,7 +1111,7 @@ export const useStore = create<StoreState>()((set, get) => {
       if (model) await get().setModel(model)
     },
 
-    async send(text, attachments, to = get().currentChatId) {
+    async send(text, attachments, to = get().currentChatId, format = null) {
       let chatId = to
       if (!chatId) {
         // A new chat is only saved once you send something.
@@ -1118,7 +1131,7 @@ export const useStore = create<StoreState>()((set, get) => {
         api.chats.viewing(chat.id)
       }
       rememberFrom(text)
-      await api.messages.send(chatId, text, attachments, get().alongside[chatId])
+      await api.messages.send(chatId, text, attachments, get().alongside[chatId], format)
     },
 
     updateDraft(chatId, change) {

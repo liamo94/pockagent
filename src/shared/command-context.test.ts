@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { commandContext, currentPersona, newChatStart, quickStart, type CommandState } from './command-context'
+import {
+  commandContext,
+  currentPersona,
+  newChatStart,
+  quickModelFor,
+  quickStart,
+  type CommandState,
+} from './command-context'
+import { availableModel } from './model-ref'
+import { levelToSend } from './reasoning'
 import { DEFAULT_SETTINGS } from './settings'
 import type { Chat, Message, Persona, ProviderInfo } from './types'
 
@@ -212,8 +221,48 @@ describe('quickStart', () => {
     expect(quickStart(same, null)).toMatchObject({ model: opus, reasoning: 'high' })
   })
 
-  it('sends the model’s default for Off on a model that can’t turn thinking off', () => {
-    expect(quickStart(state, sonnetCode).reasoning).toBe('provider-default')
+  it('sends Off as the lowest level on a model that can’t turn thinking off, as a chat does', () => {
+    const start = quickStart(state, sonnetCode)
+    expect(start.reasoning).toBe('none')
+    expect(levelToSend(start.reasoning!, availableModel(providers, sonnetCode))).toBe('low')
+  })
+
+  describe('with a screenshot', () => {
+    const mini = { providerId: 'anthropic', modelId: 'mini' }
+    const blind = {
+      ...state,
+      providers: [
+        {
+          ...anthropic,
+          models: [...anthropic.models, { ...mini, name: 'Mini', capabilities: { vision: false } }],
+        },
+      ] as ProviderInfo[],
+      settings: { ...state.settings!, newChatPersona: null, quickModel: mini },
+      defaultModel: opus,
+    }
+
+    it('asks a model that can see when the quick-answer one can’t, and says which it stands in for', () => {
+      const { model, insteadOf } = quickModelFor(blind, null, true)
+      expect(model).toMatchObject(opus)
+      expect(insteadOf).toMatchObject(mini)
+      expect(quickStart(blind, null, true).model).toEqual(opus)
+    })
+
+    it('keeps the quick-answer model without one, and a model you picked for the question', () => {
+      expect(quickModelFor(blind, null, false)).toEqual({ model: mini, insteadOf: null })
+      expect(quickModelFor(blind, mini, true)).toEqual({ model: mini, insteadOf: null })
+    })
+
+    it('keeps it when no connected model can see', () => {
+      const none = {
+        ...blind,
+        providers: [
+          { ...anthropic, models: [{ ...mini, name: 'Mini', capabilities: { vision: false } }] },
+        ] as ProviderInfo[],
+        defaultModel: mini,
+      }
+      expect(quickModelFor(none, null, true)).toEqual({ model: mini, insteadOf: null })
+    })
   })
 
   it('names the level a chat is sent at, when its model doesn’t list the chat’s own', () => {

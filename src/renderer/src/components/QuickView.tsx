@@ -1,7 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { BookTextIcon, ChevronDownIcon, InfoIcon, TriangleAlertIcon, WandSparklesIcon, XIcon } from 'lucide-react'
+import {
+  BookTextIcon,
+  ChevronDownIcon,
+  EyeOffIcon,
+  InfoIcon,
+  TriangleAlertIcon,
+  WandSparklesIcon,
+  XIcon,
+} from 'lucide-react'
 import { toast, useSonner, type ToastT } from 'sonner'
-import { quickStart } from '@shared/command-context'
+import { useShallow } from 'zustand/react/shallow'
+import { seesImages } from '@shared/capabilities'
+import { quickModelFor } from '@shared/command-context'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
 import { SELECTION_ACTIONS, selectionPreview } from '@shared/selection-actions'
@@ -176,32 +186,35 @@ function QuickAsk({ shot }: { shot?: string }) {
   return (
     <QuickShell
       top={
-        <div className="flex h-14 shrink-0 items-center gap-3 px-4">
-          {shot ? (
-            <img src={shot} alt="Your screenshot" className="size-9 shrink-0 rounded border object-cover" />
-          ) : (
-            <Mascot className="w-6 shrink-0" />
-          )}
-          <input
-            autoFocus
-            aria-label="Quick question"
-            placeholder={shot ? 'Ask about your screenshot…' : 'Ask a quick question…'}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => {
-              if (shot && e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
+        <>
+          <div className="flex h-14 shrink-0 items-center gap-3 px-4">
+            {shot ? (
+              <img src={shot} alt="Your screenshot" className="size-9 shrink-0 rounded border object-cover" />
+            ) : (
+              <Mascot className="w-6 shrink-0" />
+            )}
+            <input
+              autoFocus
+              aria-label="Quick question"
+              placeholder={shot ? 'Ask about your screenshot…' : 'Ask a quick question…'}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => {
+                if (shot && e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
+                  e.preventDefault()
+                  reportErrors(openQuickShot(question))
+                  return
+                }
+                if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
                 e.preventDefault()
-                reportErrors(openQuickShot(question))
-                return
-              }
-              if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
-              e.preventDefault()
-              reportErrors(askQuick(question))
-            }}
-            className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
-          />
-          <QuickModel />
-        </div>
+                reportErrors(askQuick(question))
+              }}
+              className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
+            />
+            <QuickModel />
+          </div>
+          {shot && <UnseenNote />}
+        </>
       }
       bottom={
         shot && (
@@ -230,7 +243,8 @@ function QuickAsk({ shot }: { shot?: string }) {
 function QuickModel() {
   const providers = useStore((s) => s.providers).filter((p) => p.connected)
   const setQuickModel = useStore((s) => s.setQuickModel)
-  const model = useStore((s) => quickStart(s, s.quickModel).model ?? s.defaultModel)
+  const shot = useStore((s) => !!s.quickShot)
+  const model = useStore((s) => quickModelFor(s, s.quickModel, shot).model ?? s.defaultModel)
   const models = providers.flatMap((p) => p.models)
   if (!model) return null
   return (
@@ -255,13 +269,36 @@ function QuickModel() {
                 key={m.modelId}
                 onSelect={() => setQuickModel({ providerId: m.providerId, modelId: m.modelId })}
               >
-                <ModelRow model={m} selected={sameModel(m, model)} />
+                <ModelRow
+                  model={m}
+                  selected={sameModel(m, model)}
+                  note={shot && !seesImages(m) ? 'Can’t see images: it’d only be told there’s a screenshot' : null}
+                />
               </DropdownMenuItem>
             ))}
           </div>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * Says when ⌃⌥S's screenshot goes to another model than Settings' quick-answer one, because that
+ * one can't see images (quickModelFor), or when the model picked here can't see it.
+ */
+function UnseenNote() {
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const { model, insteadOf } = useStore(useShallow((s) => quickModelFor(s, s.quickModel, true)))
+  const blind = !insteadOf && model && !seesImages(models.find((m) => sameModel(m, model)))
+  if (!insteadOf && !blind) return null
+  return (
+    <div className="flex items-center gap-1.5 px-4 pb-2 text-xs text-amber-700 dark:text-amber-400">
+      <EyeOffIcon className="size-3.5 shrink-0" />
+      {insteadOf
+        ? `${modelName(models, insteadOf)} can’t see images, so ${modelName(models, model)} answers this.`
+        : `${modelName(models, model)} can’t see images: it’ll only be told there’s a screenshot.`}
+    </div>
   )
 }
 
@@ -437,7 +474,7 @@ function QuickAnswer() {
             <span className="selectable">{reply.error}</span>
           </div>
         ) : reply && hasText ? (
-          <MessageParts messageId={reply.id} parts={reply.parts} streaming={streaming} />
+          <MessageParts messageId={reply.id} parts={reply.parts} streaming={streaming} format={reply.format} />
         ) : (
           <TypingDots />
         )

@@ -45,7 +45,8 @@ export function describeUsage(usage: TokenUsage): string {
     `${count(usage.outputTokens)} tokens out${usage.reasoningTokens ? `, ${count(usage.reasoningTokens)} of them thinking` : ''}`,
   ]
   const cost = costOf(usage)
-  if (cost !== null && usage.price) lines.push(`${formatCost(cost)} at ${formatPrice(usage.price)}`)
+  if (cost !== null && usage.billed !== undefined) lines.push(`${formatCost(cost)}, as the provider billed it`)
+  else if (cost !== null && usage.price) lines.push(`${formatCost(cost)} at ${formatPrice(usage.price)}`)
   else if (usage.apiCost) lines.push(`Your plan covers it. About ${formatCost(usage.apiCost)} at API prices.`)
   if (usage.estimated) lines.push('Estimated: it stopped before the provider counted it.')
   return lines.join('\n')

@@ -12,6 +12,7 @@ const base: CommandContext = {
   messageSelected: false,
   busy: false,
   lastReply: null,
+  lastReplyCard: null,
   providerName: null,
   modelName: null,
   thinkingName: null,

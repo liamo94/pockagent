@@ -1,4 +1,5 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
+import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import { noPdfText, pdfsAsFiles } from '@shared/pdf'
@@ -39,6 +40,12 @@ export async function buildContext(input: {
    * shared/pdf.ts). The rest go as their text, as all of them do by default.
    */
   pdfPages?: number
+  /**
+   * False for a model that can't see images: each goes as a line naming it, so the request still
+   * goes (a provider refuses the whole request for one image). Earlier images too, so switching to
+   * such a model doesn't break a chat that had one.
+   */
+  seesImages?: boolean
   /** Facts from your memory, when the chat uses it (memoryText). */
   memory?: Pick<Memory, 'text'>[]
   /** Text pinned to the chat, sent with every request (pinnedText). */
@@ -56,7 +63,8 @@ export async function buildContext(input: {
   const pdfFiles = new Set(pdfs.filter((_, i) => asFiles[i]).map((a) => a.id))
   const messages: ModelMessage[] = []
   for (const message of sent) {
-    if (message.role === 'user') messages.push(await userMessage(message, input.loadAttachment, pdfFiles))
+    if (message.role === 'user')
+      messages.push(await userMessage(message, input.loadAttachment, pdfFiles, input.seesImages ?? true))
     else if (message.role === 'assistant' && message.status !== 'error') messages.push(...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
@@ -112,17 +120,23 @@ export const isInlinedFile = (text: string): boolean =>
 
 /**
  * Text files are inlined as text, a folder as its file tree, audio as its transcript and a page as
- * its Markdown; images go as files, which vision models can read. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
+ * its Markdown; images go as files, which vision models can read, or as a line naming them for a
+ * model that can't (`seesImages`). PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
  */
 async function userMessage(
   message: Message,
   loadAttachment: LoadAttachment,
   pdfFiles: Set<string>,
+  seesImages: boolean,
 ): Promise<ModelMessage> {
   const text = messageText(message)
   if (message.attachments.length === 0) return { role: 'user', content: text }
   const content: Exclude<UserContent, string> = []
   for (const a of message.attachments) {
+    if (a.kind === 'image' && !seesImages) {
+      content.push({ type: 'text', text: unseenImageText(a.name) })
+      continue
+    }
     const stored = await loadAttachment(a.id)
     if (!stored) continue
     if (a.kind === 'image') content.push({ type: 'file', data: stored.data, mediaType: stored.mediaType })

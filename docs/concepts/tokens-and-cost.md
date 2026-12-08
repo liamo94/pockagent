@@ -33,6 +33,9 @@ Each model's limits come from models.dev and are stored as `ModelInfo.limits`:
 
 Roughly speaking, a token is about four characters of English, so 200K tokens is a long novel.
 
+A model on your Mac has no catalogue entry, and its window is whatever the app runs it with, so
+its provider sets `limits` itself: see [models on your Mac](models-and-providers.md#models-on-your-mac).
+
 ## Estimating
 
 To warn before a chat outgrows the window, we need its size before sending it. There are three
@@ -110,8 +113,10 @@ way it wraps the chat, so it isn't the chat's size. Its chats are estimated thro
 
 ## Counting exactly
 
-Anthropic's `POST /v1/messages/count_tokens` and OpenAI's `POST /v1/responses/input_tokens` take
-a request and say how many input tokens it would be, without running it. Both are free.
+Anthropic's `POST /v1/messages/count_tokens`, OpenAI's `POST /v1/responses/input_tokens` and
+Gemini's `POST /v1beta/models/{model}:countTokens` take a request and say how many input tokens it
+would be, without running it. All are free. Gemini wants the request wrapped, as
+`{ generateContentRequest: … }`, so its counter says how (`tokenCounter.body`).
 Anthropic's has a rate limit of its own (thousands of requests a minute), apart from replies.
 Anthropic calls its count an estimate too: the real request can differ by a few tokens.
 
@@ -123,7 +128,7 @@ only the fields that endpoint takes. `max_tokens` and `stream` don't count towar
 the endpoints refuse them. Each provider definition says where its endpoint is and which fields
 it takes (`tokenCounter`).
 
-⌘K → Chat info… has Count exactly for Anthropic and OpenAI chats. It counts the chat's next request
+⌘K → Chat info… has Count exactly for Anthropic, OpenAI and Gemini chats. It counts the chat's next request
 and says how far off the total was. `count-tokens.test.ts` shows the body each endpoint gets.
 
 ## Caching
@@ -148,6 +153,11 @@ your plan covers the cost.
   (`TokenUsage.price`, from models.dev) at the time, so its cost stays what you were charged when
   prices change later. `costOf` (`shared/pricing.ts`) works out the cost from the two. A reply on
   your plan has no price, so no cost. Summaries save theirs the same way.
+- **A router's replies say what they cost.** OpenRouter returns each call's cost, since the host it
+  sent the call to may charge more or less than its list price. It comes in `providerMetadata` too
+  and is saved as `TokenUsage.billed`, which `costOf` uses before the price. A sum of calls keeps it
+  only while every call has it: a call that broke off is estimated, so the total goes back to the
+  price.
 - **A plan's replies say what they'd have cost.** Claude Code reports a run's cost at API prices
   (`total_cost_usd`). The harness passes it through the AI SDK's `providerMetadata`, the place
   for anything a provider wants to add to a call, and it's saved as `TokenUsage.apiCost`. It's

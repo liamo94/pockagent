@@ -1,6 +1,12 @@
 /** Text on one line, for a preview: each run of spaces and line breaks becomes one space. */
 export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
+/** "Anthropic, OpenAI and Gemini" */
+export const listOf = (names: string[]): string => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names)
+
+/** "an OpenAI", "a Gemini": the article for a name, going by its first letter. */
+export const withArticle = (name: string): string => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
+
 /** "5m ago", "3h ago", "Mar 4". */
 export function timeAgo(time: number, now = Date.now()): string {
   const minutes = Math.floor((now - time) / 60_000)

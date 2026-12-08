@@ -1,5 +1,6 @@
 import { startTransition, useActionState, useState } from 'react'
 import { Loader2Icon } from 'lucide-react'
+import { withArticle } from '@shared/format'
 import type { KeyProviderInfo, ProviderId } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,6 +66,7 @@ export function AddKeyForm({ providers, onAdded }: { providers: KeyProviderInfo[
         className="font-mono text-xs"
       />
       {error && <p className="text-xs text-destructive">{error}</p>}
+      {provider.keyNote && <p className="text-xs text-amber-700 dark:text-amber-400">{provider.keyNote}</p>}
       <div className="flex items-center justify-between gap-2">
         <a
           href={provider.keyUrl}
@@ -72,7 +74,7 @@ export function AddKeyForm({ providers, onAdded }: { providers: KeyProviderInfo[
           rel="noreferrer"
           className="text-xs text-teal-text underline-offset-2 hover:underline"
         >
-          Get an {provider.name} key
+          Get {withArticle(provider.name)} key
         </a>
         <Button type="submit" size="sm" disabled={!key.trim() || testing}>
           {testing && <Loader2Icon className="animate-spin" />}

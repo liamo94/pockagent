@@ -90,6 +90,11 @@ export const settingsSchema = z
     quickModel: modelRef.nullable().default(null).catch(null),
     /** How hard quick answers think, or null for the same as new chats. Off keeps them quick. */
     quickThinking: z.enum(REASONING_LEVELS).nullable().default('none').catch('none'),
+    /**
+     * The models listed for a provider with more than a picker can show (OpenRouter), by ID. A
+     * provider missing here lists its short list (ApiKeyProvider.shortList).
+     */
+    shownModels: z.record(z.string(), z.array(z.string())).default({}).catch({}),
     /** "Custom instructions": sent as the system prompt in every chat. */
     systemPrompt: z.string().default('').catch(''),
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),

@@ -1,3 +1,5 @@
+import { seesImages } from './capabilities'
+import { structuredCopies } from './structured'
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
@@ -87,17 +89,42 @@ export function newChatStart(s: DraftState): NewChat {
 /**
  * What a quick answer (⌃⌥Q, ⌃⌥S) or acting on selected text (⌃⌥A) starts with: a new chat's
  * start, with Settings' quick-answer model and level in place of its own, and `chosen` (picked in
- * the answer box for this one question) over both. Off goes to the model's default on a model
- * that can't turn thinking off (Claude Code).
+ * the answer box for this one question) over both. Off on a model that can't turn thinking off
+ * (Claude Code) sends its lowest level, as a chat does (`levelToSend`).
  */
-export function quickStart(s: DraftState & Pick<CommandState, 'defaultModel'>, chosen: ModelRef | null): NewChat {
+export function quickStart(
+  s: DraftState & Pick<CommandState, 'defaultModel'>,
+  chosen: ModelRef | null,
+  images = false,
+): NewChat {
+  const start = newChatStart(s)
+  const { model, insteadOf } = quickModelFor(s, chosen, images)
+  // A model found in the list is its ModelInfo; the chat saves only which one it is.
+  const ref = model && insteadOf ? { providerId: model.providerId, modelId: model.modelId } : model
+  return { ...start, model: ref, reasoning: s.settings?.quickThinking ?? start.reasoning ?? null }
+}
+
+/**
+ * The model a quick answer goes to, and the one it stands in for. With an image to see (⌃⌥S's
+ * screenshot), Settings' quick-answer model is often a small one that can't, so the question goes
+ * to the new-chat model instead, or else the first connected model that can see. A model you
+ * picked for this question is kept: the screenshot goes as a line naming it. Both are references
+ * the UI's store already holds, so a selector can return them.
+ */
+export function quickModelFor(
+  s: DraftState & Pick<CommandState, 'defaultModel'>,
+  chosen: ModelRef | null,
+  images: boolean,
+): { model: ModelRef | null; insteadOf: ModelRef | null } {
   const start = newChatStart(s)
   const setting = s.settings?.quickModel
   const model = chosen ?? (availableModel(s.providers, setting) ? setting! : start.model)
   const info = availableModel(s.providers, model ?? s.defaultModel)
-  const level = s.settings?.quickThinking ?? start.reasoning ?? null
-  const takesOff = !info?.capabilities?.reasoningLevels || info.capabilities.reasoningLevels.includes('none')
-  return { ...start, model, reasoning: level === 'none' && !takesOff ? 'provider-default' : level }
+  if (!images || chosen || !info || seesImages(info)) return { model, insteadOf: null }
+  const connected = s.providers.filter((p) => p.connected).flatMap((p) => p.models)
+  const fallback = availableModel(s.providers, start.model ?? s.defaultModel)
+  const sees = [fallback, ...connected].find((m) => m && seesImages(m))
+  return sees ? { model: sees, insteadOf: info } : { model, insteadOf: null }
 }
 
 type CurrentState = Pick<CommandState, 'chats' | 'currentChatId' | 'defaultModel'> & DraftState
@@ -158,6 +185,7 @@ export function commandContext(s: CommandState): CommandContext {
   // none until that reply starts.
   const latest = messages.findLast((m) => m.role !== 'summary')
   const reply = latest?.role === 'assistant' ? latest : undefined
+  const structured = reply ? structuredCopies(reply) : null
   const provider = onScreen ? currentProvider(s) : null
   return {
     chat: onScreen ? currentChat(s) : null,
@@ -165,7 +193,8 @@ export function commandContext(s: CommandState): CommandContext {
     messageSelected: onScreen && !!s.selectedMessageId,
     busy: !!s.currentChatId && isBusy(s.statuses[s.currentChatId]),
     hasDraft: onScreen && !!s.drafts[s.currentChatId ?? '']?.text.trim(),
-    lastReply: (reply && messageText(reply)) || null,
+    lastReply: (reply && (structured?.json ?? messageText(reply))) || null,
+    lastReplyCard: structured?.card ?? null,
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(provider.models, currentModel(s)) : null,
     thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,

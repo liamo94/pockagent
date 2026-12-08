@@ -7,6 +7,7 @@ import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { recordedReasoning, sentReasoning } from '@shared/reasoning'
 import { canReplay, replyOf } from '@shared/requests'
+import { estimateTextTokens } from '@shared/token-estimate'
 import type {
   AppEvent,
   AttachmentInput,
@@ -14,15 +15,17 @@ import type {
   ChatInfo,
   ChatStatus,
   ContextSize,
+  DeletedVersion,
   Message,
   MessagePart,
   ModelLimits,
   ModelRef,
   RecordedRequest,
   ReplayOptions,
+  ReplyFormat,
   RequestLabel,
 } from '@shared/types'
-import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { buildContext, pinnedText, type ModelContext } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -42,7 +45,10 @@ import { firstLine, Titler } from './titler'
 
 interface Deps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'countTokens'>
+  providers: Pick<
+    ProviderRegistry,
+    'languageModel' | 'models' | 'billingUrl' | 'counting' | 'countTokens' | 'holdsToSchema'
+  >
   settings: SettingsStore
   emit: (event: AppEvent) => void
   /** Whether the window is on screen; a chat only counts as seen when it is. */
@@ -130,14 +136,19 @@ export class ChatService {
 
   /**
    * Saves your message and starts the reply. `quick` asks for a short one (a quick answer, ⌃⌥Q).
-   * `alongside` asks a second model too, side by side (6.9). Replies left side by side are settled
+   * `alongside` asks a second model too, side by side (6.9). `format` is the shape the reply has to
+   * fit, from a saved prompt (structured output, 6.11). Replies left side by side are settled
    * first: carrying on keeps the one on screen.
    */
   async send(
     chatId: string,
     text: string,
     attachments: AttachmentInput[],
-    { quick = false, alongside }: { quick?: boolean; alongside?: ModelRef } = {},
+    {
+      quick = false,
+      alongside,
+      format = null,
+    }: { quick?: boolean; alongside?: ModelRef; format?: ReplyFormat | null } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
@@ -160,7 +171,13 @@ export class ChatService {
     )
     const last = (await store.listMessages(chatId)).at(-1)
     if (last?.comparedWith) await store.settleComparison(last.id)
-    const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments: saved })
+    const message = await store.addMessage({
+      chatId,
+      role: 'user',
+      parts: textParts(text),
+      attachments: saved,
+      format: format && { name: format.name, schema: format.schema },
+    })
     emit({ type: 'message-added', message })
 
     // Until a model writes a title, the chat is named after its first message.
@@ -260,9 +277,32 @@ export class ChatService {
       parts: textParts(text),
       parentId: original.parentId,
       attachmentsFrom: original.id,
+      // An edit asks for the same shape of reply as the message it replaces.
+      format: original.format,
     })
     emit({ type: 'messages-changed', chatId })
     this.runner.start(chatId)
+  }
+
+  /**
+   * Deletes the version of a message on screen and everything below it on its branch (6.28), and
+   * shows the version before it. Resolves to what Undo needs, and how many messages went with it.
+   */
+  async deleteVersion(chatId: string, messageId: string): Promise<{ deleted: DeletedVersion; below: number }> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before deleting.')
+    const message = (await this.deps.store.listMessages(chatId)).find((m) => m.id === messageId)
+    if (!message) throw new Error('Only a version on screen can be deleted.')
+    if (message.comparedWith) throw new Error('Keep one of the two replies first.')
+    const deleted = await this.deps.store.deleteVersion(chatId, messageId)
+    this.deps.emit({ type: 'messages-changed', chatId })
+    return { deleted, below: deleted.messageIds.length - 1 }
+  }
+
+  /** Undo for deleteVersion: puts the version back and shows it. */
+  async restoreVersion(chatId: string, deleted: DeletedVersion): Promise<void> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before putting it back.')
+    await this.deps.store.restoreVersion(chatId, deleted)
+    this.deps.emit({ type: 'messages-changed', chatId })
   }
 
   /** Shows the version of `messageId` before it (`step` -1) or after it (1), and its branch. */
@@ -305,11 +345,18 @@ export class ChatService {
     return beside >= 0 && other ? [...branch.slice(0, beside), other] : null
   }
 
-  /** How full the chat is for its model, or null when the model's limit isn't known. */
+  /**
+   * How full the chat is for its model, or null when the model's limit isn't known. With pins, also
+   * how much of it they and the rest of the system prompt take, which compaction can't shrink.
+   */
   async contextSize(chatId: string): Promise<ContextSize | null> {
     const next = await this.nextRequest(chatId)
     if (!next?.limits) return null
-    return measureContext((await this.sizeOf(next)).tokens, next.limits)
+    const size = measureContext((await this.sizeOf(next)).tokens, next.limits)
+    const pins = await this.deps.store.listPins(chatId)
+    if (pins.length === 0) return size
+    const instructions = estimateTextTokens(next.context.instructions ?? '')
+    return { ...size, pins: { tokens: estimateTextTokens(pinnedText(pins)), instructions } }
   }
 
   /** What Chat info needs from main: where the tokens of the chat's next request would go. */
@@ -534,6 +581,11 @@ export class ChatService {
     this.viewing = chatId
     this.statuses.setViewing(chatId)
     if (chatId) this.measure(chatId)
+  }
+
+  /** Measures the open chat again, after a change outside it that every request carries: your memory. */
+  measureViewing(): void {
+    if (this.viewing) this.measure(this.viewing)
   }
 
   /** Call when the window appears. */

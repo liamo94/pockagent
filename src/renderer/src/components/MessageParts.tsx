@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { BrainIcon, ChevronRightIcon, LoaderCircleIcon, WrenchIcon } from 'lucide-react'
 import { foldKey } from '@shared/open-folds'
-import type { MessagePart, ReasoningPart, ToolPart, ToolState } from '@shared/types'
+import type { MessagePart, ReasoningPart, ReplyFormat, ToolPart, ToolState } from '@shared/types'
 import { useFold } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
+import { StructuredReply } from './StructuredReply'
 
 /**
  * A reply's parts in order: thinking, text, tool calls. See shared/message-parts.ts. Which thoughts
@@ -15,11 +16,29 @@ export function MessageParts({
   messageId,
   parts,
   streaming,
+  format,
 }: {
   messageId: string
   parts: MessagePart[]
   streaming: boolean
+  /** A structured reply's shape: its text shows as one card (StructuredReply), after any thinking. */
+  format?: ReplyFormat | null
 }) {
+  if (format) {
+    const text = parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('')
+    return (
+      <div className="flex flex-col gap-2">
+        {parts.map((part, i) =>
+          part.type === 'reasoning' ? (
+            <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && !text} />
+          ) : null,
+        )}
+        {(text || !streaming) && (
+          <StructuredReply messageId={messageId} text={text} format={format} streaming={streaming} />
+        )}
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-2">
       {parts.map((part, i) => {

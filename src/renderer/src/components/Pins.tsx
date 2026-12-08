@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { PinIcon, XIcon } from 'lucide-react'
+import { PinIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
+import { pinsLevel } from '@shared/capabilities'
 import { pinTokens } from '@shared/pins'
 import type { Pin } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -14,25 +15,43 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
-import { useStore } from '@/lib/store'
+import { useCurrentModelInfo, useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
 
 const NO_PINS: Pin[] = []
 
 /**
  * What's pinned to the chat, as chips above the composer: there only when something is, since
- * each goes with every message. Click one to read or edit it; × unpins it.
+ * each goes with every message. Click one to read or edit it; × unpins it. The chips turn amber
+ * when pins take a quarter of the model's room, and red when the system prompt with them doesn't
+ * fit at all, which stops sending (shared/capabilities.ts).
  */
 export function PinnedStrip({ chatId }: { chatId: string }) {
   const pins = useStore((s) => s.pins[chatId] ?? NO_PINS)
   const setPinEditor = useStore((s) => s.setPinEditor)
   const unpin = useStore((s) => s.unpin)
+  const size = useStore((s) => (s.contextSize?.chatId === chatId ? s.contextSize.size : null))
+  const model = useCurrentModelInfo()
   if (pins.length === 0) return null
+  const level = pinsLevel(size)
+  const name = model?.name ?? 'this model'
+  const share = size?.pins ? Math.round((size.pins.tokens / size.limit) * 100) : 0
+  const warning =
+    level === 'too-big'
+      ? `Too long for ${name}: your pins and instructions alone are more than it can read. Unpin something or switch model.`
+      : level === 'big'
+        ? `Pins take about ${share}% of what ${name} can read, in every message, and summarising the chat can’t shrink them.`
+        : null
   return (
     <div className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-1.5" aria-label="Pinned">
       {pins.map((pin) => (
         <div
           key={pin.id}
-          className="flex max-w-56 min-w-0 items-center rounded-full border bg-card text-xs text-muted-foreground"
+          className={cn(
+            'flex max-w-56 min-w-0 items-center rounded-full border bg-card text-xs text-muted-foreground',
+            level === 'big' && 'border-amber-500/40 text-amber-700 dark:text-amber-400',
+            level === 'too-big' && 'border-destructive/40 text-destructive',
+          )}
         >
           <button
             type="button"
@@ -53,6 +72,18 @@ export function PinnedStrip({ chatId }: { chatId: string }) {
           </button>
         </div>
       ))}
+      {warning && (
+        <span
+          title={warning}
+          className={cn(
+            'flex items-center gap-1 text-[11px]',
+            level === 'too-big' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400',
+          )}
+        >
+          <TriangleAlertIcon className="size-3 shrink-0" />
+          {level === 'too-big' ? `Too long for ${name}` : `${share}% of ${name}’s room`}
+        </span>
+      )}
     </div>
   )
 }

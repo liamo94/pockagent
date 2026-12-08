@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEve
 import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
+  BracesIcon,
   CameraIcon,
   ClipboardIcon,
   ClockIcon,
@@ -17,11 +18,13 @@ import {
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
 import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
+import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
@@ -48,6 +51,7 @@ import {
   revokeUrls,
   useCurrentChat,
   useCurrentModel,
+  useCurrentModelInfo,
   useDraft,
   useQueued,
   useStore,
@@ -61,7 +65,8 @@ import { Markdown } from './Markdown'
 import { AlongsidePicker, ModelPicker, PersonaPicker, ProviderPicker, ThinkingPicker } from './ModelPicker'
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
-  const { text, attachments: pending } = useDraft(chatId)
+  const { text, attachments: pending, format } = useDraft(chatId)
+  const modelInfo = useCurrentModelInfo()
   const updateDraft = useStore((s) => s.updateDraft)
   const previewing = useStore((s) => s.composerPreview) && text.trim() !== ''
   const setPreview = useStore((s) => s.setComposerPreview)
@@ -270,13 +275,24 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       toast(`Wait for ${waiting.input.name} to finish, or remove it.`)
       return
     }
+    // Pins too long for the model leave no room for anything, and compaction can't shrink them.
+    // A message that only saves a fact to memory sends nothing, so it can still go.
+    const { contextSize } = useStore.getState()
+    if (
+      contextSize?.chatId === chatId &&
+      pinsLevel(contextSize.size) === 'too-big' &&
+      rememberedFact(message) === null
+    ) {
+      toast.error(`Your pins are too long for ${modelInfo?.name ?? 'this model'}. Unpin something or switch model.`)
+      return
+    }
     setLinkOffer(null)
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
     pastedMentions.current.delete(chatId ?? '')
     if (busy && chatId) {
       // It goes when the reply finishes.
-      queueMessage(chatId, { text: message, attachments: pending })
+      queueMessage(chatId, { text: message, attachments: pending, format: draft.format ?? null })
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
       return
     }
@@ -286,6 +302,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     send(
       message,
       pending.map((p) => p.input),
+      undefined,
+      draft.format ?? null,
     ).catch((error: Error) => {
       toast.error(error.message)
       // Put back what you wrote so nothing is lost (unless you've started typing again). A new
@@ -294,6 +312,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       updateDraft(to, (now) => ({
         text: now.text || draft.text,
         attachments: [...now.attachments, ...copyDraftAttachments(pending)],
+        format: now.format ?? draft.format ?? null,
       }))
     })
   }
@@ -443,6 +462,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         {slashMenu.length > 0 && (
           <SlashMenu items={slashMenu} picked={slashPicked} onPick={pickSlash} onHover={setSlashIndex} />
         )}
+        {format && (
+          <div className="flex px-2.5 pt-2.5">
+            <ReplyFormatChip name={format.name} onRemove={() => updateDraft(chatId, (d) => ({ ...d, format: null }))} />
+          </div>
+        )}
         {pending.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-2.5 pt-2.5">
             {pending.map((p) =>
@@ -465,6 +489,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   audio={p.input.audio}
                   page={p.input.page}
                   waiting={p.waiting}
+                  unseen={
+                    p.input.kind === 'image' && !seesImages(modelInfo)
+                      ? { model: modelInfo!.name, onSwitch: () => useStore.getState().openPalette('model') }
+                      : undefined
+                  }
                   actions={actionsOf(p)}
                   onRemove={() => remove(p.key)}
                 />
@@ -862,4 +891,28 @@ function applyEdit(input: HTMLTextAreaElement, change: ComposerEdit): void {
   if (change.insert) document.execCommand('insertText', false, change.insert)
   else document.execCommand('delete')
   input.setSelectionRange(change.selectStart, change.selectEnd)
+}
+
+/**
+ * The shape the reply to this message has to fit, from the saved prompt that filled it in
+ * (structured output). For this message only; × sends it as an ordinary one.
+ */
+function ReplyFormatChip({ name, onRemove }: { name: string; onRemove: () => void }) {
+  return (
+    <div
+      className="flex max-w-full min-w-0 items-center gap-1 rounded-full border bg-muted py-0.5 pr-1 pl-2.5 text-xs"
+      title="The reply will be JSON that fits this prompt’s shape, shown as a card"
+    >
+      <BracesIcon className="size-3 shrink-0 text-teal" />
+      <span className="truncate">Reply as: {name}</span>
+      <button
+        type="button"
+        aria-label="Send as an ordinary message"
+        className="rounded-full p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+        onClick={onRemove}
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
+  )
 }

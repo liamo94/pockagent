@@ -32,6 +32,8 @@ export const mock: CliProvider<{ connectedAt: number }> = {
       modelId: 'mock-mini',
       name: 'Mock Mini',
       billing: 'plan',
+      // Can't see images, like many small models, so capability checks can be tried.
+      capabilities: { vision: false },
       limits: MOCK_LIMITS['mock-mini'],
     },
   ],

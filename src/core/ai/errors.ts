@@ -1,5 +1,5 @@
 import { APICallError, RetryError, StreamProviderError } from 'ai'
-import type { ErrorAction } from '@shared/types'
+import type { ErrorAction, ProviderId } from '@shared/types'
 
 /**
  * What went wrong with a request, sorted by what would fix it. Providers report the same problem
@@ -17,6 +17,7 @@ export type ErrorKind =
   | 'overloaded'
   | 'server-error'
   | 'offline'
+  | 'not-running'
   | 'dropped'
   | 'other'
 
@@ -26,7 +27,7 @@ export interface ErrorInfo {
   message: string
 }
 
-const KNOWN: Record<Exclude<ErrorKind, 'refused' | 'other'>, string> = {
+const KNOWN: Record<Exclude<ErrorKind, 'refused' | 'other' | 'not-running'>, string> = {
   stopped: 'Stopped.',
   'bad-key': 'The provider rejected this API key. Check it in Settings.',
   'model-unavailable': 'This model isn’t available for your key.',
@@ -90,12 +91,23 @@ export const describeError = (error: unknown): string => classifyError(error).me
 function classifyProblem({ status, code, type, message }: ProviderProblem): ErrorInfo {
   const said = `${code ?? ''} ${type ?? ''} ${message}`
   // Before rate limits: OpenAI sends this as a 429 too, but waiting won't help.
-  if (/insufficient_quota|credit balance is too low|exceeded your current quota/i.test(said)) {
+  // OpenRouter sends running out as a 402.
+  if (
+    status === 402 ||
+    /insufficient_quota|insufficient credits|credit balance is too low|exceeded your current quota/i.test(said)
+  ) {
     return known('out-of-credit')
   }
-  if (status === 413 || /context_length_exceeded|request_too_large|prompt is too long|context window/i.test(said)) {
+  if (
+    status === 413 ||
+    /context_length_exceeded|request_too_large|prompt is too long|context window|exceeds the maximum number of tokens/i.test(
+      said,
+    )
+  ) {
     return known('too-long')
   }
+  // Gemini sends a bad key as a 400.
+  if (/API_KEY_INVALID|API key not valid/i.test(said)) return known('bad-key')
   switch (status) {
     case 401:
       return known('bad-key')
@@ -118,12 +130,13 @@ function classifyProblem({ status, code, type, message }: ProviderProblem): Erro
 
 function readProblem(error: unknown): ProviderProblem | null {
   if (APICallError.isInstance(error)) {
-    // Anthropic sends { type: 'error', error: { type, message } }; OpenAI sends { error: { message, type, code } }.
+    // Anthropic sends { type: 'error', error: { type, message } }; OpenAI sends { error: { message, type, code } };
+    // Gemini sends { error: { code, message, status } }.
     const body = parseErrorBody(error.responseBody)
     return {
       status: error.statusCode,
       code: text(body?.code),
-      type: text(body?.type),
+      type: text(body?.type) ?? text(body?.status),
       message: text(body?.message) ?? error.message,
     }
   }
@@ -152,8 +165,10 @@ const text = (value: unknown): string | undefined =>
  * The step most likely to fix a failed reply, shown as a button next to its error. Retry is
  * always there as well, so errors that only need another try get no action of their own.
  */
-export function errorAction(kind: ErrorKind, billingUrl: string | null): ErrorAction | null {
+export function errorAction(kind: ErrorKind, billingUrl: string | null, providerId?: ProviderId): ErrorAction | null {
   switch (kind) {
+    case 'not-running':
+      return providerId ? { type: 'start-app', providerId } : null
     case 'bad-key':
       return { type: 'open-settings' }
     case 'out-of-credit':

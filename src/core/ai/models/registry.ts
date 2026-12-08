@@ -1,18 +1,19 @@
 import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
 import { pickDefaultModel } from '@shared/default-model'
+import { withArticle } from '@shared/format'
 import { sameModel } from '@shared/model-ref'
-import type { ModelInfo, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
+import type { ModelInfo, ModelPrice, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
 import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
 import type { TranscriptionChoice } from '../transcription'
-import { describeError } from '../errors'
+import { classifyError, describeError } from '../errors'
 import { withCacheBreakpoints } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
 import { meterUsage, type LogUsage } from '../usage-meter'
 import type { ModelCatalogue } from './catalogue'
-import type { ApiKeyProvider, CliProvider, ProviderDefinition } from './definition'
+import type { ApiKeyProvider, CliProvider, LocalConnection, LocalProvider, ProviderDefinition } from './definition'
 import type { SecretStore } from './secret-store'
 
 /**
@@ -50,9 +51,24 @@ export class ProviderRegistry {
             auth: 'api-key',
             keyUrl: d.keyUrl,
             keyPlaceholder: d.keyPlaceholder,
+            ...(d.keyNote ? { keyNote: d.keyNote } : {}),
+            ...(d.shortList ? { choosesModels: true } : {}),
             connected: !!hint,
             status: hint && `Key ending ${hint}`,
-            models: hint ? this.state.models(d.id).map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) })) : [],
+            models: hint ? this.shown(d, this.keyedModels(d)) : [],
+          }
+        }
+        if (d.auth === 'local') {
+          const connection = this.local(d)
+          return {
+            ...base,
+            auth: 'local',
+            about: d.about,
+            address: connection?.url ?? d.defaultUrl,
+            defaultAddress: d.defaultUrl,
+            connected: !!connection,
+            status: connection ? (this.problems.get(d.id) ?? `Running at ${connection.url}`) : null,
+            models: connection ? this.state.models(d.id) : [],
           }
         }
         const connection = this.state.connection(d.id)
@@ -60,6 +76,7 @@ export class ProviderRegistry {
           ...base,
           auth: 'cli',
           about: d.about,
+          ...(d.setup ? { setup: d.setup } : {}),
           connected: !!connection,
           status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
           models: connection ? this.state.models(d.id).map((m) => withPdf(d, this.fromCatalogue(m))) : [],
@@ -68,19 +85,39 @@ export class ProviderRegistry {
     )
   }
 
-  /** Models from every connected provider. */
+  /**
+   * Models from every connected provider, including the ones a provider with a short list doesn't
+   * show in the pickers, so a chat on one still finds its limits and price.
+   */
   async models(): Promise<ModelInfo[]> {
-    return (await this.list()).flatMap((p) => p.models)
+    const listed = await this.list()
+    return listed.flatMap((p) => {
+      const d = this.find(p.id)
+      return p.connected && d.auth === 'api-key' && d.shortList ? this.keyedModels(d) : p.models
+    })
   }
 
-  /** Your chosen default if it's still usable, otherwise a sensible pick. */
+  /** Every model a provider has, for Settings to choose from when it only lists some (OpenRouter). */
+  async allModels(providerId: ProviderId): Promise<ModelInfo[]> {
+    const d = this.find(providerId)
+    if (d.auth !== 'api-key' || !(await this.secrets.hint(d.id))) return []
+    return this.keyedModels(d)
+  }
+
+  /** Sets the models the pickers list for a provider with a short list; null goes back to it. */
+  showModels(providerId: ProviderId, modelIds: string[] | null): void {
+    const shownModels = { ...this.settings.settings.shownModels }
+    if (modelIds) shownModels[providerId] = modelIds
+    else delete shownModels[providerId]
+    this.settings.update({ shownModels })
+    this.onChange()
+  }
+
+  /** Your chosen default if it's still usable, otherwise a sensible pick from the models the pickers show. */
   async defaultModel(): Promise<ModelRef | null> {
     const chosen = this.settings.settings.defaultModel
-    const models = await this.models()
-    if (models.some((m) => sameModel(m, chosen))) {
-      return chosen
-    }
-    return pickDefaultModel(models)
+    if ((await this.models()).some((m) => sameModel(m, chosen))) return chosen
+    return pickDefaultModel((await this.list()).flatMap((p) => p.models))
   }
 
   /** Tests the key by listing models, then saves both. Returns an error message or null. */
@@ -101,9 +138,13 @@ export class ProviderRegistry {
     return null
   }
 
-  /** Connects a CLI provider: finds it, checks you're signed in, loads its models. */
-  async connect(providerId: ProviderId): Promise<string | null> {
+  /**
+   * Connects a CLI provider (finds it, checks you're signed in, loads its models), or a local app
+   * at `address`, else where it was last found, else its usual address.
+   */
+  async connect(providerId: ProviderId, address?: string): Promise<string | null> {
     const provider = this.find(providerId)
+    if (provider.auth === 'local') return this.connectLocal(provider, address)
     if (provider.auth !== 'cli') return `${provider.name} uses an API key.`
     try {
       const connection = await provider.connect()
@@ -117,6 +158,50 @@ export class ProviderRegistry {
     this.problems.delete(providerId)
     this.onChange()
     return null
+  }
+
+  private async connectLocal(provider: LocalProvider, address?: string): Promise<string | null> {
+    const url = (address?.trim() || this.local(provider)?.url || provider.defaultUrl).replace(/\/+$/, '')
+    if (!/^https?:\/\/[^/]+/.test(url)) return 'That isn’t an address, like http://localhost:11434.'
+    try {
+      const models = await provider.listModels(url)
+      if (models.length === 0) return `${provider.name} has no chat models yet. Download one in it first.`
+      this.state.setModels(provider.id, models)
+      this.state.setConnection(provider.id, { url } satisfies LocalConnection)
+    } catch (error) {
+      return describeError(error)
+    }
+    this.problems.delete(provider.id)
+    this.onChange()
+    return null
+  }
+
+  /**
+   * Opens a local app that isn't running (`open` opens it by name), then waits up to `wait` ms for
+   * it to answer, so its models and status are fresh. Resolves to a problem to show, or null.
+   */
+  async start(
+    providerId: ProviderId,
+    open: (appName: string) => Promise<void>,
+    wait = 10_000,
+    pause = (ms: number) => new Promise((done) => setTimeout(done, ms)),
+  ): Promise<string | null> {
+    const provider = this.find(providerId)
+    if (provider.auth !== 'local') return `${provider.name} isn’t an app on this Mac.`
+    try {
+      await open(provider.appName)
+    } catch {
+      return `Couldn’t open ${provider.appName}. Is it installed?`
+    }
+    for (let waited = 0; waited < wait; waited += 1000) {
+      await pause(1000)
+      if (await this.refreshLocal(provider)) {
+        this.onChange()
+        return null
+      }
+    }
+    this.onChange()
+    return `${provider.appName} opened, but isn’t answering yet. ${provider.startHint}`
   }
 
   async disconnect(providerId: ProviderId): Promise<void> {
@@ -145,6 +230,11 @@ export class ProviderRegistry {
     if (this.now() - this.refreshedAt >= maxAge) await this.refreshModels()
   }
 
+  /** Whether the provider can hold a model to a JSON Schema, or it has to be asked in words. */
+  holdsToSchema(providerId: ProviderId): boolean {
+    return this.find(providerId).holdsToSchema !== false
+  }
+
   billingUrl(providerId: ProviderId): string | null {
     return this.definitions.find((d) => d.id === providerId)?.billingUrl ?? null
   }
@@ -156,7 +246,7 @@ export class ProviderRegistry {
    */
   async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
-    const price = provider.billing === 'per-token' ? this.catalogue.get(ref).price : undefined
+    const price = provider.billing === 'plan' ? undefined : this.priceOf(provider, ref)
     const metered = meterUsage(await this.signedIn(provider, ref), { ref, label, price }, this.logUsage)
     const recorded = this.recorder.wrap(metered, { ref, label, price })
     return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label) : recorded
@@ -168,6 +258,7 @@ export class ProviderRegistry {
    */
   async transcriptionModel(): Promise<TranscriptionChoice | null> {
     for (const provider of this.definitions) {
+      if (provider.auth === 'local') continue
       let model: TranscriptionModelV4 | null = null
       if (provider.auth === 'api-key' && provider.transcription) {
         const key = await this.secrets.get(provider.id)
@@ -185,11 +276,13 @@ export class ProviderRegistry {
 
   /**
    * What a provider can say about a chat's size. `chatSize`: a reply's input count is the chat's
-   * size, so the bar can start from it; not for a harness, which adds its own prompt. `exact`: it
+   * size, so the bar can start from it; not for a harness, which adds its own prompt, or a local app. `exact`: it
    * can count a request's tokens before it's sent.
    */
   counting(providerId: ProviderId): { chatSize: boolean; exact: boolean } {
     const provider = this.find(providerId)
+    // A local app's count can leave out the start of the chat it kept from last time (Ollama's
+    // prompt_eval_count does), so its chats are estimated, like a harness's.
     return { chatSize: provider.auth === 'api-key', exact: provider.auth === 'api-key' && !!provider.tokenCounter }
   }
 
@@ -198,7 +291,7 @@ export class ProviderRegistry {
     const provider = this.find(ref.providerId)
     if (provider.auth !== 'api-key' || !provider.tokenCounter) return null
     const key = await this.secrets.get(provider.id)
-    if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
+    if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
     return countTokens((fetch) => provider.languageModel(key, ref.modelId, fetch), provider.tokenCounter, context)
   }
 
@@ -206,12 +299,23 @@ export class ProviderRegistry {
   private async signedIn(provider: ProviderDefinition, ref: ModelRef): Promise<LanguageModelV4> {
     if (provider.auth === 'api-key') {
       const key = await this.secrets.get(provider.id)
-      if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
+      if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
       return provider.languageModel(key, ref.modelId)
+    }
+    if (provider.auth === 'local') {
+      const connection = this.local(provider)
+      if (!connection) throw new Error(`Connect ${provider.name} in Settings to use this model.`)
+      const info = this.state.models(provider.id).find((m) => sameModel(m, ref))
+      return provider.languageModel(connection.url, ref.modelId, info)
     }
     const connection = this.state.connection(provider.id)
     if (!connection) throw new Error(`Connect ${provider.name} in Settings to use this model.`)
     return provider.languageModel(connection, ref.modelId)
+  }
+
+  /** Where a local app was found, or null before Connect. */
+  private local(provider: LocalProvider): LocalConnection | null {
+    return this.state.connection<LocalConnection>(provider.id)
   }
 
   /**
@@ -226,6 +330,28 @@ export class ProviderRegistry {
     return { ...model, ...(limits ? { limits } : {}), ...both }
   }
 
+  /** A keyed provider's models as saved, with what models.dev knows about each. */
+  private keyedModels(d: ApiKeyProvider): ModelInfo[] {
+    return this.state.models(d.id).map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) }))
+  }
+
+  /** The models the pickers list: all of them, or for a provider with a short list, the ones you chose. */
+  private shown(d: ApiKeyProvider, models: ModelInfo[]): ModelInfo[] {
+    if (!d.shortList) return models
+    const ids = new Set(this.settings.settings.shownModels[d.id] ?? d.shortList(models))
+    return models.filter((m) => ids.has(m.modelId))
+  }
+
+  /**
+   * A model's price: models.dev's, or the provider's own list's when models.dev doesn't have it
+   * (OpenRouter's, and a local app's $0).
+   */
+  private priceOf(provider: ProviderDefinition, ref: ModelRef): ModelPrice | undefined {
+    return (
+      this.catalogue.get(ref).price ?? this.state.models(provider.id).find((m) => sameModel(m, ref))?.price ?? undefined
+    )
+  }
+
   private find(providerId: ProviderId): ProviderDefinition {
     const provider = this.definitions.find((d) => d.id === providerId)
     if (!provider) throw new Error(`pockagent doesn’t know a provider called ${providerId}.`)
@@ -234,7 +360,25 @@ export class ProviderRegistry {
 
   private async refresh(provider: ProviderDefinition): Promise<void> {
     if (provider.auth === 'api-key') return this.refreshKeyed(provider)
+    if (provider.auth === 'local') return void (await this.refreshLocal(provider))
     return this.refreshCli(provider)
+  }
+
+  /**
+   * Lists a connected local app's models again. When it doesn't answer, it stays connected with
+   * the models it had, and says so: the app is often just closed. Resolves to whether it answered.
+   */
+  private async refreshLocal(provider: LocalProvider): Promise<boolean> {
+    const connection = this.local(provider)
+    if (!connection) return false
+    try {
+      this.state.setModels(provider.id, await provider.listModels(connection.url))
+      this.problems.delete(provider.id)
+      return true
+    } catch (error) {
+      this.problems.set(provider.id, classifyError(error).kind === 'not-running' ? 'Not running' : describeError(error))
+      return false
+    }
   }
 
   private async refreshKeyed(provider: ApiKeyProvider): Promise<void> {

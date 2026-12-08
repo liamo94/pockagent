@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppState } from '../../settings/app-state'
 import { SettingsStore } from '../../settings/settings-store'
 import type { CatalogueEntry, ModelCatalogue } from './catalogue'
-import type { ApiKeyProvider, CliProvider, ProviderDefinition } from './definition'
+import type { ApiKeyProvider, CliProvider, LocalProvider, ProviderDefinition } from './definition'
+import { notRunning } from './providers/local'
 import { RequestRecorder } from '../recorder'
 import { ProviderRegistry } from './registry'
 import type { SecretStore } from './secret-store'
@@ -49,9 +50,11 @@ function setup(
   now: () => number = Date.now,
   definitions: ProviderDefinition[] = [keyed, cli],
   capabilities?: CatalogueEntry['capabilities'],
+  known: (ref: ModelRef) => boolean = (ref) => ref.modelId !== 'alias',
 ) {
   const logged: UsageEntry[] = []
   const keys = new Map<string, string>()
+  const settings = new SettingsStore(null)
   const secrets: SecretStore = {
     get: async (id) => keys.get(id) ?? null,
     set: async (id, key) => void keys.set(id, key),
@@ -65,13 +68,13 @@ function setup(
     ...(capabilities ? { capabilities } : {}),
   }
   const catalogue = {
-    get: (ref: ModelRef) => (ref.modelId === 'alias' ? {} : entry),
+    get: (ref: ModelRef) => (known(ref) ? entry : {}),
     refresh: async () => false,
   } as unknown as ModelCatalogue
   const registry = new ProviderRegistry(
     definitions,
     secrets,
-    new SettingsStore(null),
+    settings,
     new AppState(null),
     catalogue,
     new RequestRecorder(false),
@@ -79,7 +82,7 @@ function setup(
     (entry) => logged.push(entry),
     now,
   )
-  return { registry, keys, logged }
+  return { registry, keys, logged, settings }
 }
 
 describe('ProviderRegistry', () => {
@@ -173,7 +176,7 @@ describe('ProviderRegistry', () => {
   it('explains what to do when a model can’t be used yet', async () => {
     const { registry } = setup()
     await expect(registry.languageModel({ providerId: 'keyed', modelId: 'k-1' }, label)).rejects.toThrow(
-      'Add an Keyed key',
+      'Add a Keyed key',
     )
     await expect(registry.languageModel({ providerId: 'cli', modelId: 'c-1' }, label)).rejects.toThrow(
       'Connect Some CLI',
@@ -263,5 +266,173 @@ describe('ProviderRegistry', () => {
         usage: expect.objectContaining({ inputTokens: 20, outputTokens: 3, price: { input: 1, output: 5 } }),
       }),
     ])
+  })
+
+  describe('a provider with more models than a picker can show', () => {
+    const priced = { input: 3, output: 15 }
+    const router: ApiKeyProvider = {
+      ...keyed,
+      id: 'router',
+      name: 'Router',
+      listModels: async () => [
+        { providerId: 'router', modelId: 'a/one', name: 'One', price: priced },
+        { providerId: 'router', modelId: 'b/two', name: 'Two' },
+        { providerId: 'router', modelId: 'c/three', name: 'Three' },
+      ],
+      shortList: () => ['a/one'],
+    }
+    const make = (provider = router) => {
+      const made = setup(Date.now, [provider], undefined, () => false)
+      made.keys.set('router', 'good')
+      return made
+    }
+
+    it('lists its short list until you choose, and Reset goes back to it', async () => {
+      const { registry } = make()
+      await registry.addKey('router', 'good')
+      const listed = async () => (await registry.list())[0]!.models.map((m) => m.modelId)
+      expect((await registry.list())[0]).toMatchObject({ choosesModels: true })
+      expect(await listed()).toEqual(['a/one'])
+      registry.showModels('router', ['b/two', 'c/three'])
+      expect(await listed()).toEqual(['b/two', 'c/three'])
+      expect((await registry.allModels('router')).map((m) => m.modelId)).toEqual(['a/one', 'b/two', 'c/three'])
+      registry.showModels('router', null)
+      expect(await listed()).toEqual(['a/one'])
+    })
+
+    it('still knows a model it doesn’t list, for a chat already on it, but never defaults to one', async () => {
+      const { registry } = make()
+      await registry.addKey('router', 'good')
+      expect((await registry.models()).map((m) => m.modelId)).toEqual(['a/one', 'b/two', 'c/three'])
+      expect(await registry.defaultModel()).toEqual({ providerId: 'router', modelId: 'a/one' })
+    })
+
+    it('prices a call from its own list when models.dev doesn’t know the model', async () => {
+      const titler = new MockLanguageModelV4({
+        doGenerate: async () => ({
+          content: [{ type: 'text', text: 'A title' }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 20, noCache: 20, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 3, text: 3, reasoning: 0 },
+          },
+          warnings: [],
+        }),
+      })
+      const { registry, logged } = make({ ...router, languageModel: () => titler })
+      await registry.addKey('router', 'good')
+      await generateText({
+        model: await registry.languageModel({ providerId: 'router', modelId: 'a/one' }, label),
+        prompt: 'hi',
+      })
+      expect(logged[0]?.usage.price).toEqual(priced)
+    })
+  })
+
+  describe('an app serving models on this Mac', () => {
+    const answering = { value: true }
+    const seen: { url: string; info?: unknown }[] = []
+    const replying = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'text', text: 'Hi' }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: {
+          inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+          outputTokens: { total: 1, text: 1, reasoning: 0 },
+        },
+        warnings: [],
+      }),
+    })
+    const local: LocalProvider = {
+      id: 'local',
+      name: 'Local',
+      auth: 'local',
+      billing: 'local',
+      about: 'On this Mac.',
+      defaultUrl: 'http://localhost:9',
+      appName: 'Local',
+      startHint: 'Open it.',
+      listModels: async () => {
+        if (!answering.value) throw notRunning(local)
+        return [
+          {
+            providerId: 'local',
+            modelId: 'l-1',
+            name: 'L1',
+            billing: 'local',
+            price: { input: 0, output: 0 },
+            limits: { context: 8192 },
+          },
+        ]
+      },
+      languageModel: (url, _id, info) => {
+        seen.push({ url, info })
+        return replying
+      },
+    }
+    const make = () => setup(Date.now, [local, keyed], undefined, () => false)
+
+    it('connects at its usual address, or one you give, and says why it can’t', async () => {
+      const { registry } = make()
+      answering.value = false
+      expect(await registry.connect('local')).toBe('Local isn’t running. Open it.')
+      answering.value = true
+      expect(await registry.connect('local', 'nope')).toBe('That isn’t an address, like http://localhost:11434.')
+      expect(await registry.connect('local', 'http://studio.lan:9/')).toBeNull()
+      expect((await registry.list())[0]).toMatchObject({
+        auth: 'local',
+        connected: true,
+        address: 'http://studio.lan:9',
+        defaultAddress: 'http://localhost:9',
+        status: 'Running at http://studio.lan:9',
+      })
+    })
+
+    it('stays connected with its models when it stops, says so, and Start waits for it', async () => {
+      const { registry } = make()
+      answering.value = true
+      await registry.connect('local')
+      answering.value = false
+      await registry.refreshModels()
+      expect((await registry.list())[0]).toMatchObject({
+        connected: true,
+        status: 'Not running',
+        models: [{ modelId: 'l-1' }],
+      })
+
+      const opened: string[] = []
+      let pauses = 0
+      const pause = async () => {
+        if (++pauses === 2) answering.value = true
+      }
+      expect(await registry.start('local', async (name) => void opened.push(name), 10_000, pause)).toBeNull()
+      expect(opened).toEqual(['Local'])
+      expect((await registry.list())[0]?.status).toBe('Running at http://localhost:9')
+      answering.value = false
+      expect(
+        await registry.start(
+          'local',
+          async () => {},
+          2000,
+          async () => {},
+        ),
+      ).toBe('Local opened, but isn’t answering yet. Open it.')
+    })
+
+    it('hands out its model with what it listed, prices its calls at $0, and isn’t the default when others are', async () => {
+      const { registry, keys, logged } = make()
+      answering.value = true
+      await registry.connect('local')
+      await generateText({
+        model: await registry.languageModel({ providerId: 'local', modelId: 'l-1' }, label),
+        prompt: 'hi',
+      })
+      expect(seen.at(-1)).toMatchObject({ url: 'http://localhost:9', info: { limits: { context: 8192 } } })
+      expect(logged.at(-1)?.usage.price).toEqual({ input: 0, output: 0 })
+      expect(await registry.defaultModel()).toEqual({ providerId: 'local', modelId: 'l-1' })
+      keys.set('keyed', 'good')
+      await registry.addKey('keyed', 'good')
+      expect(await registry.defaultModel()).toEqual({ providerId: 'keyed', modelId: 'k-1' })
+    })
   })
 })

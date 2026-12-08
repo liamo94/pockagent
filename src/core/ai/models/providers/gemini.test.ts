@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { geminiModels } from './gemini'
+
+const model = (id: string, extra: object = {}) => ({
+  name: `models/${id}`,
+  supportedGenerationMethods: ['generateContent', 'countTokens'],
+  ...extra,
+})
+
+describe('geminiModels', () => {
+  it('keeps chat models once each, newest version first', () => {
+    const models = geminiModels([
+      model('gemini-2.5-flash'),
+      model('gemini-3.1-pro', { displayName: 'Gemini 3.1 Pro' }),
+      model('gemini-2.5-flash-preview-05-20'),
+      model('gemini-1.5-flash-001'),
+      model('gemini-flash-latest'),
+      model('gemini-2.5-flash-image'),
+      model('gemini-2.5-flash-preview-tts'),
+      model('gemini-embedding-001', { supportedGenerationMethods: ['embedContent'] }),
+      model('gemma-3-27b-it'),
+      model('gemini-2.0-flash-exp'),
+    ])
+    expect(models.map((m) => m.modelId)).toEqual(['gemini-3.1-pro', 'gemini-2.5-flash'])
+    expect(models[0]!.name).toBe('Gemini 3.1 Pro')
+  })
+
+  it('takes its limits and thinking from the list, for models models.dev doesn’t have yet', () => {
+    const [m] = geminiModels([
+      model('gemini-3-flash', {
+        description: 'Fast.',
+        inputTokenLimit: 1_048_576,
+        outputTokenLimit: 65_536,
+        thinking: true,
+      }),
+    ])
+    expect(m).toMatchObject({
+      about: 'Fast.',
+      limits: { context: 1_048_576, input: 1_048_576, output: 65_536 },
+      capabilities: { vision: true, reasoning: true },
+    })
+  })
+})

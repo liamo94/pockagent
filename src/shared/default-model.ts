@@ -2,7 +2,8 @@ import { sameModel } from './model-ref'
 import { costTier } from './pricing'
 import type { ModelInfo, ModelRef } from './types'
 
-const isSmall = (id: string): boolean => /(haiku|mini|nano)/.test(id)
+/** A small model's name, as whole words: `gemini` isn't a `mini`. */
+const isSmall = (id: string): boolean => /(^|[-/.])(haiku|mini|nano|lite)([-.:]|$)/.test(id)
 
 /**
  * Pro-tier models cost many times more, so you only get one by picking it yourself. Goes by
@@ -13,16 +14,22 @@ const isVeryExpensive = (m: ModelInfo): boolean =>
 
 /**
  * A sensible default chat model: Sonnet through Claude Code if it's connected (your plan
- * already pays for it), then the newest full-size Claude Sonnet or GPT on an API key. Never a
- * Pro-tier model, unless that's all there is.
+ * already pays for it), then the newest full-size Claude Sonnet or GPT on an API key, then
+ * Gemini's newest Flash, then Claude Sonnet through OpenRouter. Never a Pro-tier model, unless
+ * that's all there is, and a model on this Mac (Ollama, LM Studio) only when nothing else is.
  */
 export function pickDefaultModel(all: ModelInfo[]): ModelRef | null {
+  // A model on this Mac only when nothing else is connected: they're smaller and slower.
+  const remote = all.filter((m) => m.billing !== 'local')
+  if (remote.length > 0 && remote.length < all.length) return pickDefaultModel(remote)
   const affordable = all.filter((m) => !isVeryExpensive(m))
   const models = affordable.length > 0 ? affordable : all
   const prefer = [
     (m: ModelInfo) => m.providerId === 'claude-code' && m.modelId === 'sonnet',
     (m: ModelInfo) => m.providerId === 'anthropic' && m.modelId.includes('sonnet'),
     (m: ModelInfo) => m.providerId === 'openai' && m.modelId.startsWith('gpt-') && !isSmall(m.modelId),
+    (m: ModelInfo) => m.providerId === 'gemini' && /-flash(-preview)?$/.test(m.modelId),
+    (m: ModelInfo) => m.providerId === 'openrouter' && /^anthropic\/claude-(.*-)?sonnet/.test(m.modelId),
     (m: ModelInfo) => !isSmall(m.modelId),
     () => true,
   ]

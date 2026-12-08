@@ -60,6 +60,20 @@ describe('sentReasoning', () => {
     expect(sentReasoning({ thinking: { type: 'between_tools' } })).toEqual({ level: 'minimal' })
   })
 
+  it('reads Gemini’s thinking level, budget and off', () => {
+    expect(sentReasoning({ generationConfig: { thinkingConfig: { thinkingLevel: 'high' } } })).toEqual({
+      level: 'high',
+    })
+    expect(sentReasoning({ generationConfig: { thinkingConfig: { thinkingBudget: 8192 } } })).toEqual({ budget: 8192 })
+    expect(sentReasoning({ generationConfig: { thinkingConfig: { thinkingBudget: 0 } } })).toEqual({ level: 'none' })
+    expect(sentReasoning({ generationConfig: { temperature: 1 } })).toBeNull()
+  })
+
+  it('reads Ollama’s on and off, on as Medium', () => {
+    expect(sentReasoning({ think: false })).toEqual({ level: 'none' })
+    expect(sentReasoning({ think: true })).toEqual({ level: 'medium' })
+  })
+
   it('reads OpenAI’s, Claude Code’s and Mock’s', () => {
     expect(sentReasoning({ reasoning: { effort: 'low' } })).toEqual({ level: 'low' })
     expect(sentReasoning({ reasoning_effort: 'medium' })).toEqual({ level: 'medium' })

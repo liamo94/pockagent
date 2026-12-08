@@ -102,7 +102,7 @@ import {
   type PalettePage,
 } from '@/lib/store'
 import { Highlight } from './Highlight'
-import { ModelRow, PersonaRow, ThinkingRow } from './ModelPicker'
+import { ModelRow, PersonaRow, ThinkingRow, useModelFit } from './ModelPicker'
 import { ChatInfoPage } from './ChatInfoPage'
 import { ShortcutsPage } from './ShortcutsPage'
 import { StatusDot } from './StatusDot'
@@ -119,6 +119,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'side-by-side': <ColumnsIcon />,
   'previous-branch': <ChevronLeftIcon />,
   'next-branch': <ChevronRightIcon />,
+  'delete-version': <Trash2Icon />,
   'fork-chat': <GitForkIcon />,
   'move-to-new-chat': <MessageSquarePlusIcon />,
   'pin-note': <PinIcon />,
@@ -282,6 +283,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
   const currentModel = useCurrentModel()
+  const fit = useModelFit()
   const currentProvider = useCurrentProvider()
   const ctx = useCommandContext()
   const shortcuts = useStore((s) => s.settings?.windowShortcuts)
@@ -384,7 +386,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
           <CommandGroup heading={currentProvider ? `${currentProvider.name} models` : 'Models'}>
             {pageModels.map((m) => (
               <CommandItem key={m.modelId} value={`model:${m.modelId}`} onSelect={() => close(() => void setModel(m))}>
-                <ModelRow model={m} selected={sameModel(m, currentModel)} />
+                <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} />
               </CommandItem>
             ))}
           </CommandGroup>
@@ -503,7 +505,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                 onSelect={() => close(() => void setModel(model))}
               >
                 <CpuIcon />
-                <ModelRow model={model} selected={sameModel(model, currentModel)} />
+                <ModelRow model={model} selected={sameModel(model, currentModel)} note={fit(model)} />
                 {connected.length > 1 && (
                   <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>
                 )}
