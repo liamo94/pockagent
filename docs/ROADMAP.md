@@ -37,12 +37,9 @@ in a later phase turns out to be cheap, pull it forward.
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-The order agreed at the start of the phase, one PR a task: 4; then branches, 5, 6, 8,
-7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
+The order agreed at the start of the phase, one PR a task: branches, 5, 6, 8, 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-4. **Memory across chats.** Facts you ask it to keep, added to every chat, with a Settings page to
-   see, edit and delete them. Concept page: memory (new).
 5. **Edit any message,** which starts a branch from it (`parentId` is ready).
 6. **Alternate reply branches.** Keep every regenerated reply and flip between them. The context
    follows the branch on screen.
@@ -248,6 +245,10 @@ and recovery better than we would.
 20. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
     scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
     a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
+21. **A remember tool.** Memory (6.4) only grows when you add to it. With tools, give the model a
+    `remember` tool it can call when you say something worth keeping, shown as a chip you can undo,
+    and send memory by relevance once it's past a few dozen facts: embeddings of each fact, and
+    only the closest few with each request. Concept page: memory.
 
 ## Phase 10: Context from your Mac
 

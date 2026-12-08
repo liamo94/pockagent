@@ -412,6 +412,14 @@ export const COMMANDS = [
   },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'edit-system-prompt', title: 'System prompt…', runsIn: 'window' },
+  { id: 'remember', title: 'Remember…', runsIn: 'window' },
+  {
+    id: 'toggle-chat-memory',
+    title: 'Leave memory out of this chat',
+    label: (ctx) => (ctx.chat?.usesMemory === false ? 'Send memory with this chat' : 'Leave memory out of this chat'),
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat,
+  },
   {
     id: 'pin-note',
     title: 'Pin a note…',

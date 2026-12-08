@@ -104,6 +104,21 @@ describe('SqliteChatStore', () => {
     })
   })
 
+  it('keeps your memory, and whether each chat uses it', async () => {
+    const pnpm = await store.addMemory('I use pnpm.')
+    await store.addMemory('British spelling.')
+    await store.updateMemory(pnpm.id, 'I use pnpm, not npm.')
+    expect((await store.listMemories()).map((m) => m.text)).toEqual(['I use pnpm, not npm.', 'British spelling.'])
+    await store.deleteMemory(pnpm.id)
+    expect((await store.listMemories()).map((m) => m.text)).toEqual(['British spelling.'])
+
+    const chat = await store.createChat(model)
+    expect(chat.usesMemory).toBe(true)
+    await store.updateChat(chat.id, { usesMemory: false })
+    await store.updateChat(chat.id, { title: 'Renamed' })
+    expect((await store.getChat(chat.id))!.usesMemory).toBe(false)
+  })
+
   it('keeps what’s pinned to each chat, oldest first', async () => {
     const chat = await store.createChat(model)
     const other = await store.createChat(model)

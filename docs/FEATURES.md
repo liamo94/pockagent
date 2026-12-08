@@ -27,11 +27,6 @@ _Idea_ line says what it is.
 - **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".
-- **Memory across chats** (Phase 6). Facts you ask it to keep ("I use pnpm", "British spelling") are
-  added to every chat, with a page in Settings to see, edit and delete them. Saves repeating
-  yourself in every chat.
-  _Idea: models remember nothing between requests; memory is text the app saves and adds to the
-  context for you._
 - **Per-app context** (Phase 10): where you came from, and a default persona per app.
 - **Projects** (Phase 8). A group of chats that share instructions, files and a folder, like
   Claude's Projects. It builds on Link folder, and should be designed alongside folders and tags
@@ -267,6 +262,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Agents, tools and extensions
 
+- **A remember tool, and memory by relevance** (Phase 9). The model saves a fact to memory itself
+  when you say something worth keeping, with a chip to undo it, and once memory grows, only the
+  facts close to your message are sent.
+  _Idea: retrieval. Embeddings turn each fact into numbers for what it means, so the app can send
+  the few that match the message instead of every fact every time._
 - **First tools: web search and fetch** (Phase 9).
   _Idea: with a fetch tool the model decides mid-reply to read a page; the app fetches it and hands
   the text back as a tool result, and the model carries on. Attaching a page (shipped) sends the

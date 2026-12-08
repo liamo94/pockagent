@@ -11,6 +11,7 @@ import type {
   MessagePart,
   AttachmentInput,
   ModelRef,
+  Memory,
   Persona,
   PersonaPatch,
   Pin,
@@ -194,6 +195,17 @@ export const MIGRATIONS = [
   );
   CREATE INDEX pins_by_chat ON pins(chat_id);
   `,
+  // Facts you asked it to keep, sent with every chat that uses memory; a chat can leave them out.
+  `
+  CREATE TABLE memories (
+    id TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  ALTER TABLE chats ADD COLUMN uses_memory INTEGER NOT NULL DEFAULT 1;
+  `,
 ]
 
 /**
@@ -219,8 +231,25 @@ interface ChatRow {
   system_prompt: string | null
   reasoning: ReasoningLevel
   persona_id: string | null
+  uses_memory: number
   last_active_at: number
 }
+
+interface MemoryRow {
+  id: string
+  text: string
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+const toMemory = (row: MemoryRow): Memory => ({
+  id: row.id,
+  text: row.text,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
 
 interface PersonaRow {
   id: string
@@ -312,6 +341,7 @@ const toChat = (row: ChatRow): Chat => ({
   systemPrompt: row.system_prompt,
   reasoning: row.reasoning,
   personaId: row.persona_id,
+  usesMemory: row.uses_memory === 1,
 })
 
 interface PromptRow {
@@ -460,11 +490,12 @@ export class SqliteChatStore implements ChatStore {
       systemPrompt: patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
       reasoning: patch.reasoning ?? current.reasoning,
       personaId: patch.personaId === undefined ? current.personaId : patch.personaId,
+      usesMemory: patch.usesMemory ?? current.usesMemory,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
-           persona_id = ?, updated_at = ?
+           persona_id = ?, uses_memory = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -475,6 +506,7 @@ export class SqliteChatStore implements ChatStore {
         next.systemPrompt,
         next.reasoning,
         next.personaId,
+        next.usesMemory ? 1 : 0,
         this.now(),
         id,
       )
@@ -797,6 +829,33 @@ export class SqliteChatStore implements ChatStore {
         id,
       )
     return this.livePrompt(id)
+  }
+
+  async listMemories(): Promise<Memory[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM memories WHERE deleted_at IS NULL ORDER BY created_at, rowid')
+      .all() as MemoryRow[]
+    return rows.map(toMemory)
+  }
+
+  async addMemory(text: string): Promise<Memory> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare('INSERT INTO memories (id, text, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(id, text, now, now)
+    return toMemory(this.db.prepare('SELECT * FROM memories WHERE id = ?').get(id) as MemoryRow)
+  }
+
+  async updateMemory(id: string, text: string): Promise<void> {
+    this.db
+      .prepare('UPDATE memories SET text = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
+      .run(text, this.now(), id)
+  }
+
+  async deleteMemory(id: string): Promise<void> {
+    const now = this.now()
+    this.db.prepare('UPDATE memories SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
   }
 
   async listPins(chatId: string): Promise<Pin[]> {

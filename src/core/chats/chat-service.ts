@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { documentFormat } from '@shared/documents'
+import { memoryTokens } from '@shared/memory'
 import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { canReplay } from '@shared/requests'
@@ -215,7 +216,14 @@ export class ChatService {
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
       noTools: this.runner.noTools,
       biggest: await this.biggestMessages(next.chat, next.messages),
+      memory: next.chat.usesMemory ? await this.memorySize() : null,
     }
+  }
+
+  /** How many facts your memory has, and roughly what they add to a request. */
+  private async memorySize(): Promise<{ facts: number; tokens: number }> {
+    const facts = await this.deps.store.listMemories()
+    return { facts: facts.length, tokens: memoryTokens(facts) }
   }
 
   /**

@@ -78,6 +78,20 @@ something, and paste the answer back where you were.
   - New chats can start with one: Settings → Chat → Persona (None by default). Its model and level
     win over the default model and Settings' thinking level, and anything you pick for the new
     chat wins over it. Quick answers and acting on selected text start with it too.
+- **Memory across chats** (6.4): short facts kept in Settings → Memory and sent with every chat.
+  `shared/memory.ts`, `docs/concepts/memory.md`.
+  - You add them: Settings → Memory and ⌘K → Remember…; Remember on a message, which opens its
+    text to trim; or a message starting "remember …", which keeps the rest (capitalised) and is
+    still sent as written, with a toast and Undo. A question ("remember when…?") isn't one. The
+    model never adds facts itself.
+  - In the system prompt after the chat's instructions and before pins, as a `<memory>` list
+    under one line saying what it is (`memory.md`, `memoryText` in
+    `core/ai/context/build-context.ts`).
+  - Every chat uses it, quick answers too, unless you leave it out for one (⌘K or Chat info:
+    "Leave memory out of this chat", `chats.uses_memory`). Chat info has a Memory row: how many
+    facts and roughly what they add, or "Off for this chat".
+  - Settings → Memory edits each fact in place, deletes it, and says roughly what they add to
+    every request. No chip in the composer.
 - **Pinned context** (6.3): a typed note, or a copy of a message's text (yours or a reply), pinned
   to a chat and sent with every request. Files and images can't be pinned.
   - It goes in the system prompt, after the chat's instructions and before a compaction summary,

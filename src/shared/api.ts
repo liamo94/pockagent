@@ -10,6 +10,7 @@ import type {
   DocumentInfo,
   NewChat,
   PdfInfo,
+  Memory,
   Persona,
   PersonaPatch,
   Pin,
@@ -49,6 +50,8 @@ export interface PockagentApi {
      * no longer the persona's, so the chat stops showing one.
      */
     setSystemPrompt(chatId: string, systemPrompt: string | null): Promise<void>
+    /** Whether the chat is sent your memory (shared/memory.ts). */
+    setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
     configure(chatId: string, settings: ChatSettings): Promise<void>
     /** How hard the chat's model thinks first (shared/reasoning.ts). */
@@ -256,6 +259,14 @@ export interface PockagentApi {
     update(id: string, patch: PersonaPatch): Promise<void>
     delete(id: string): Promise<void>
   }
+  /** Facts sent with every chat that uses memory (shared/memory.ts). */
+  memory: {
+    /** Oldest first. */
+    list(): Promise<Memory[]>
+    add(text: string): Promise<Memory>
+    update(id: string, text: string): Promise<void>
+    delete(id: string): Promise<void>
+  }
   /** Text pinned to a chat, sent with every request (shared/pins.ts). */
   pins: {
     /** What's pinned to the chat, oldest first. */
@@ -301,6 +312,7 @@ export const API_METHODS = {
     setSystemPrompt: true,
     setReasoning: true,
     configure: true,
+    setUsesMemory: true,
     delete: true,
     restore: true,
     archive: true,
@@ -352,6 +364,12 @@ export const API_METHODS = {
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },
   usage: { list: true },
+  memory: {
+    list: true,
+    add: true,
+    update: true,
+    delete: true,
+  },
   pins: {
     list: true,
     add: true,

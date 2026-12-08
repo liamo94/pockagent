@@ -60,6 +60,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-model': () => useStore.getState().openPalette('model'),
   'choose-thinking': () => useStore.getState().openPalette('thinking'),
   'choose-persona': () => useStore.getState().openPalette('persona'),
+  remember: () => useStore.getState().setRemembering(''),
+  'toggle-chat-memory': (ctx) => ctx.chat && reportErrors(useStore.getState().setUsesMemory(!ctx.chat.usesMemory)),
   'pin-note': (ctx) => ctx.chat && useStore.getState().setPinEditor({ chatId: ctx.chat.id, pinId: null }),
   'show-pins': () => useStore.getState().openPalette('pins'),
   'new-chat': () => void useStore.getState().openChat(null),

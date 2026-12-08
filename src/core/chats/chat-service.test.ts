@@ -255,6 +255,25 @@ describe('ChatService', () => {
     expect((await lastMessage(store, chat.id)).reasoning).toEqual({ asked: 'max', sent: 'high' })
   })
 
+  it('sends your memory with a chat that uses it, and not with one that’s turned it off', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+    const { store, service } = setup(chatModel)
+    await store.addMemory('I use pnpm.')
+    const on = await store.createChat(model)
+    const off = await store.createChat(model)
+    await store.updateChat(off.id, { usesMemory: false })
+
+    for (const chat of [on, off]) {
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+    }
+    const system = (call: number) => chatModel.doStreamCalls[call]!.prompt.find((m) => m.role === 'system')?.content
+    expect(system(0)).toContain('- I use pnpm.')
+    expect(system(1)).not.toContain('pnpm')
+    expect((await service.info(on.id))!.memory).toEqual({ facts: 1, tokens: expect.any(Number) })
+    expect((await service.info(off.id))!.memory).toBeNull()
+  })
+
   it('sends what’s pinned to the chat with every reply, in the system prompt', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
     const { store, service } = setup(chatModel)
@@ -679,6 +698,7 @@ describe('ChatService', () => {
         { messageId: mine!.id, tokens: 14 + 107 },
         { messageId: reply!.id, tokens: 5 },
       ],
+      memory: { facts: 0, tokens: 0 },
     })
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })

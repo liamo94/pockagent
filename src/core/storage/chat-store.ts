@@ -10,6 +10,7 @@ import type {
   MessageRole,
   MessageStatus,
   ModelRef,
+  Memory,
   Persona,
   PersonaPatch,
   Pin,
@@ -59,6 +60,7 @@ export interface ChatPatch {
   systemPrompt?: string | null
   reasoning?: ReasoningLevel
   personaId?: string | null
+  usesMemory?: boolean
 }
 
 /**
@@ -106,6 +108,12 @@ export interface ChatStore {
   createPrompt(name: string): Promise<SavedPrompt>
   updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt>
   deletePrompt(id: string): Promise<void>
+
+  /** Your memory: facts sent with every chat that uses it, oldest first. */
+  listMemories(): Promise<Memory[]>
+  addMemory(text: string): Promise<Memory>
+  updateMemory(id: string, text: string): Promise<void>
+  deleteMemory(id: string): Promise<void>
 
   /** What's pinned to a chat, oldest first. */
   listPins(chatId: string): Promise<Pin[]>

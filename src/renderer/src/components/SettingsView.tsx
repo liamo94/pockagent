@@ -32,6 +32,7 @@ import { AddKeyForm } from './AddKeyForm'
 import { ConnectCliProvider } from './ConnectCliProvider'
 import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
+import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
@@ -256,6 +257,8 @@ export function SettingsView() {
             onSave={(systemPrompt) => update({ systemPrompt })}
           />
         </Section>
+
+        <MemorySettings />
 
         <Personas />
 

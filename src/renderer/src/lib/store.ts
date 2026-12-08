@@ -7,6 +7,7 @@ import type {
   ChatStatus,
   ClipboardOffer,
   ContextSize,
+  Memory,
   Message,
   ModelInfo,
   ModelRef,
@@ -34,6 +35,7 @@ import {
   quickStart,
 } from '@shared/command-context'
 import { chatSettings, findPersona, personaSettings, settingsBefore } from '@shared/personas'
+import { rememberedFact } from '@shared/memory'
 import { pinName } from '@shared/pins'
 import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
@@ -182,6 +184,10 @@ interface State {
   prompts: SavedPrompt[]
   /** Your personas, by name. */
   personas: Persona[]
+  /** Your memory: facts sent with every chat that uses it, oldest first. */
+  memories: Memory[]
+  /** The "Remember" box is open, with this text to start from. */
+  remembering: { text: string } | null
   /** What's pinned to each chat that's been opened, oldest first. */
   pins: Record<string, Pin[]>
   /** The pin open to read and edit, or a new note being pinned (`pinId` null), in a chat. */
@@ -275,6 +281,10 @@ interface Actions {
    * its persona off (null). A toast says what changed, with Undo.
    */
   setPersona(personaId: string | null): Promise<void>
+  /** Opens the "Remember" box with `text` to trim into a fact, or closes it (null). */
+  setRemembering(text: string | null): void
+  /** Turns memory on or off for the chat on screen. */
+  setUsesMemory(usesMemory: boolean): Promise<void>
   /** Pins a copy of a message's text to its chat. */
   pinMessage(message: Message): Promise<void>
   /** Takes a pin off its chat, with Undo. */
@@ -377,6 +387,22 @@ export const useStore = create<StoreState>()((set, get) => {
   const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
   const loadPrompts = async (): Promise<void> => set({ prompts: await api.prompts.list() })
   const loadPersonas = async (): Promise<void> => set({ personas: await api.personas.list() })
+  const loadMemories = async (): Promise<void> => set({ memories: await api.memory.list() })
+
+  /**
+   * A message that starts "remember …" keeps the rest as a fact (rememberedFact), with Undo. The
+   * message is still sent as you wrote it.
+   */
+  const rememberFrom = (text: string): void => {
+    const fact = rememberedFact(text)
+    if (!fact) return
+    api.memory.add(fact).then((memory) => {
+      toast(`Remembered “${fact}”.`, {
+        action: { label: 'Undo', onClick: () => reportErrors(api.memory.delete(memory.id)) },
+      })
+    }, reportErrors)
+  }
+
   const loadPins = async (chatId: string): Promise<void> => {
     const pins = await api.pins.list(chatId)
     set((s) => ({ pins: { ...s.pins, [chatId]: pins } }))
@@ -707,6 +733,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'personas-changed':
         void loadPersonas()
         break
+      case 'memory-changed':
+        void loadMemories()
+        break
       case 'pins-changed':
         if (event.chatId in get().pins || event.chatId === get().currentChatId) void loadPins(event.chatId)
         break
@@ -750,6 +779,8 @@ export const useStore = create<StoreState>()((set, get) => {
     personas: [],
     pins: {},
     pinEditor: null,
+    memories: [],
+    remembering: null,
     selection: null,
     quick: false,
     quickChat: null,
@@ -781,6 +812,7 @@ export const useStore = create<StoreState>()((set, get) => {
         loadProviders(),
         loadPrompts(),
         loadPersonas(),
+        loadMemories(),
       ])
       set({ settings, recentCommands, ready: true })
     },
@@ -897,6 +929,11 @@ export const useStore = create<StoreState>()((set, get) => {
       })
     },
     setPinEditor: (pinEditor) => set({ pinEditor, palette: null }),
+    setRemembering: (text) => set({ remembering: text === null ? null : { text }, palette: null }),
+    async setUsesMemory(usesMemory) {
+      const chatId = get().currentChatId
+      if (chatId) await api.chats.setUsesMemory(chatId, usesMemory)
+    },
     async setReasoning(reasoning) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setReasoning(chatId, reasoning)
@@ -909,6 +946,7 @@ export const useStore = create<StoreState>()((set, get) => {
     setQuickModel: (quickModel) => set({ quickModel }),
 
     async askQuick(question) {
+      rememberFrom(question)
       const quickShot = get().quickShot
       // The answer shows at once, so a second ↩ can't ask again while the shot is being shrunk.
       let quickChat: NonNullable<State['quickChat']> = { chatId: null, asked: question.trim(), replaces: false }
@@ -1030,6 +1068,7 @@ export const useStore = create<StoreState>()((set, get) => {
         }))
         api.chats.viewing(chat.id)
       }
+      rememberFrom(text)
       await api.messages.send(chatId, text, attachments)
     },
 

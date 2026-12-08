@@ -32,6 +32,8 @@ This has consequences:
 - Failed replies are left out, even if some text arrived before the error, so the model never
   sees half an answer as something it said. Empty replies are left out too. Replies you stopped
   stay in: you saw them and carried on.
+- Your **memory**, facts kept across chats, goes in the system prompt after your instructions,
+  unless the chat leaves it out (see [memory](memory.md)).
 - What's **pinned** to the chat goes in the system prompt, after your instructions: a line saying
   what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
