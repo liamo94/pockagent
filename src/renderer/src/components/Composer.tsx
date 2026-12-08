@@ -353,6 +353,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (item.kind === 'prompt') return reportErrors(runPrompt(item.prompt))
     const store = useStore.getState()
     if (item.id === 'model') store.openPalette('model')
+    else if (item.id === 'shape') store.openPalette('shape')
     else if (item.id === 'new') runCommand('new-chat')
     else if (item.id === 'system') store.setSystemPromptOpen(true)
     else {
@@ -788,6 +789,8 @@ const ATTACH_ITEMS = [
   { id: 'attach-screenshot', label: 'Screenshot', icon: CameraIcon },
   { id: 'attach-page', label: 'Page…', icon: GlobeIcon },
   { id: 'attach-folder', label: 'Folder…', icon: FolderPlusIcon },
+  // Not an attachment, but it's what else goes with the message (6.34).
+  { id: 'choose-shape', label: 'Reply shape…', icon: BracesIcon },
 ] as const
 
 /**

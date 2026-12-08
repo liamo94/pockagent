@@ -153,6 +153,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'attach-screenshot': () => reportErrors(attachScreenshot()),
   'attach-page': () => useStore.getState().openPalette('link'),
   'attach-folder': () => reportErrors(chooseFolder()),
+  'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.getState().openSettings(true),

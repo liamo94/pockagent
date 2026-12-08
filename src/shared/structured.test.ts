@@ -8,6 +8,8 @@ import {
   partialReply,
   readSchema,
   replyFormat,
+  savedShapes,
+  shapeFieldNames,
   strictSchema,
   structuredCopies,
 } from './structured'
@@ -45,6 +47,19 @@ describe('fieldsSchema', () => {
     expect(replyFormat({ name: 'Event', shape: { fields: event, schema: null } })?.schema).toEqual(fieldsSchema(event))
     expect(replyFormat({ name: 'Event', shape: { fields: [], schema: null } })).toBeNull()
     expect(replyFormat({ name: 'Event', shape: null })).toBeNull()
+  })
+})
+
+describe('savedShapes', () => {
+  it('offers each saved prompt’s shape by its name, for any message', () => {
+    const prompts = [
+      { name: 'Event', shape: { fields: event, schema: null } },
+      { name: 'Plain', shape: null },
+      { name: 'Empty', shape: { fields: [{ name: '', type: 'text' as const, description: '' }], schema: null } },
+    ]
+    const shapes = savedShapes(prompts)
+    expect(shapes.map((s) => s.name)).toEqual(['Event'])
+    expect(shapeFieldNames(shapes[0]!.schema)).toBe('Title, Date, People, All day')
   })
 })
 

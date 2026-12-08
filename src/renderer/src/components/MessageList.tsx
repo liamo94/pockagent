@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type
 import {
   ArrowDownIcon,
   AudioLinesIcon,
+  BracesIcon,
   BrainIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -27,7 +28,7 @@ import {
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
-import { structuredCopies } from '@shared/structured'
+import { shapeFieldNames, structuredCopies } from '@shared/structured'
 import { currentMessages, currentModelInfo } from '@shared/command-context'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
@@ -352,6 +353,15 @@ function UserMessage({
               <Markdown text={text} messageId={message.id} />
             </div>
           )
+        )}
+        {message.format && !editing && (
+          // It asked for a reply shape (structured output): the reply below is a card of these fields.
+          <div
+            className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"
+            title={`Asked for a reply with: ${shapeFieldNames(message.format.schema) || 'its own JSON Schema'}`}
+          >
+            <BracesIcon className="size-3" /> Reply as {message.format.name}
+          </div>
         )}
       </div>
     </div>

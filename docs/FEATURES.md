@@ -55,8 +55,6 @@ _Idea_ line says what it is.
   _Idea: the same model behind two doors: an automation action that hands back finished text, or
   the framework that streams it token by token._
 - **Codex** on your ChatGPT plan (Phase 9).
-- **A reply shape for any message** (Phase 6). Pick a saved prompt's shape for the message you're
-  writing, without running the prompt.
 - **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step

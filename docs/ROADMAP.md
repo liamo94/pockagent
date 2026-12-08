@@ -38,7 +38,7 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18 and 29 (done); then 34; a
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a
 second review; then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the
 end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
 
@@ -82,10 +82,6 @@ end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
     reply. The Agent SDK reports the level it applied (`get_settings`'s `applied.effort`, or the
     init message's `effort` on some hosts): check what a real run reports, and save that as the
     level sent. Concept page: reasoning.
-34. **A reply shape for any message.** 6.11 gives a shape only to saved prompts. A `/shape` (or the
-    composer's +) could pick one for the message you're writing, from your saved prompts' shapes,
-    and your message could say it asked for one (today only the reply does). Concept page:
-    structured output.
 
 ## Phase 7: Privacy
 

@@ -76,6 +76,24 @@ export function replyFormat(prompt: { name: string; shape: ReplyShape | null }):
   return schema ? { name: prompt.name, schema } : null
 }
 
+/**
+ * The shapes any message can ask for (6.34): each saved prompt's that has one, named after it.
+ * Picking one asks for that shape without running the prompt.
+ */
+export function savedShapes(prompts: { name: string; shape: ReplyShape | null }[]): ReplyFormat[] {
+  return prompts.flatMap((prompt) => {
+    const format = replyFormat(prompt)
+    return format ? [format] : []
+  })
+}
+
+/** A shape's top-level fields as the card names them, for a hover: "Title, When, People". */
+export function shapeFieldNames(schema: JsonSchema): string {
+  return Object.keys((schema as { properties?: Record<string, unknown> }).properties ?? {})
+    .map(fieldLabel)
+    .join(', ')
+}
+
 /** A JSON Schema typed into Settings, or why it isn't one. */
 export function readSchema(text: string): { schema: JsonSchema } | { error: string } {
   let parsed: unknown

@@ -950,6 +950,11 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
       fit shows as written under "This doesn't match Event."
     - In dev, Mock answers with an example that fits, and Mock Mini ignores the shape, to show
       a reply that doesn't.
+    - **Any message can ask for a shape** (6.34), without running a prompt: `/shape`, Reply
+      shape… in the composer's attach menu, or ⌘K, which all open one list of your saved
+      prompts' shapes by name (no Settings section of their own). Picking adds the same chip and
+      leaves your text alone; None takes it off. It's for that message only, as above. Your
+      message shows "Reply as Event" under it, with its fields on hover.
 - **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a

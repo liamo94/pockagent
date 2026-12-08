@@ -61,6 +61,7 @@ export type PalettePage =
   | 'model'
   | 'thinking'
   | 'rerun'
+  | 'shape'
   | 'alongside'
   | 'persona'
   | 'pins'
