@@ -17,6 +17,16 @@ describe('settings schema', () => {
     expect(parseSettings('nonsense')).toEqual(DEFAULT_SETTINGS)
   })
 
+  it('keeps a spending limit only when it makes sense', () => {
+    expect(parseSettings({}).spendingLimit).toBeNull()
+    expect(parseSettings({ spendingLimit: { amount: 10, per: 'month' } }).spendingLimit).toEqual({
+      amount: 10,
+      per: 'month',
+    })
+    expect(parseSettings({ spendingLimit: { amount: -1, per: 'day' } }).spendingLimit).toBeNull()
+    expect(parseSettings({ spendingLimit: { amount: 5, per: 'week' } }).spendingLimit).toBeNull()
+  })
+
   it('renames v1 shortcut names and keeps defaults for the rest', () => {
     const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
     expect(settings.shortcuts).toEqual({
@@ -39,6 +49,13 @@ describe('AppState', () => {
     for (let i = 0; i < 20; i++) state.addRecentCommand(`command-${i}`)
     expect(new AppState(path).recentCommands()).toHaveLength(10)
     expect(new AppState(path).recentCommands()[0]).toBe('command-19')
+  })
+
+  it('remembers the last spending warning', () => {
+    const path = join(tempDir(), 'state.json')
+    expect(new AppState(path).spendingWarned()).toBeNull()
+    new AppState(path).setSpendingWarned({ key: 'month:10:2026-12', level: 'near' })
+    expect(new AppState(path).spendingWarned()).toEqual({ key: 'month:10:2026-12', level: 'near' })
   })
 
   it('starts recent commands over when state.json has something else there', () => {

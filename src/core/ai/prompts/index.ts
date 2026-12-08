@@ -4,6 +4,7 @@
  */
 import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
+import describeImage from './describe-image.md?raw'
 import explain from './explain.md?raw'
 import fixGrammar from './fix-grammar.md?raw'
 import memory from './memory.md?raw'
@@ -23,6 +24,11 @@ export const PROMPTS = {
   continue: continueReply.trim(),
   /** Sent to a small, cheap model with a run of messages, to sum them up. */
   summary: summary.trim(),
+  /**
+   * Sent with an image to a model that can see, when you ask, so a model that can't gets the
+   * description in its place (context/describe-image.ts).
+   */
+  describeImage: describeImage.trim(),
   /** Goes above a summary that stands in for the start of a chat, in the system prompt. */
   compacted: compacted.trim(),
   /** Goes above your memory's facts, in the system prompt (context/build-context.ts). */

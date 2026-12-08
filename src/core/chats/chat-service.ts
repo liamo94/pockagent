@@ -31,8 +31,10 @@ import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
 import { readDocument, type ReadDocument } from '../ai/context/office'
 import type { DocumentFormat } from '@shared/documents'
+import { describeImage } from '../ai/context/describe-image'
 import { readPdf } from '../ai/context/pdf'
 import { Summariser, type Summary } from '../ai/context/summariser'
+import { pickDescriber } from '../ai/models/model-lists'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import { ToolRegistry } from '../ai/tools/tool'
@@ -47,7 +49,7 @@ interface Deps {
   store: ChatStore
   providers: Pick<
     ProviderRegistry,
-    'languageModel' | 'models' | 'billingUrl' | 'counting' | 'countTokens' | 'holdsToSchema'
+    'languageModel' | 'models' | 'defaultModel' | 'billingUrl' | 'counting' | 'countTokens' | 'holdsToSchema'
   >
   settings: SettingsStore
   emit: (event: AppEvent) => void
@@ -157,6 +159,8 @@ export class ChatService {
     const saved = await Promise.all(
       attachments.map(async (a) => {
         if (a.kind === 'audio') return { ...a, text: a.audio?.transcript ?? '' }
+        // Described when you asked, for models that can't see (describeImage).
+        if (a.kind === 'image' && a.description) return { ...a, text: a.description }
         if (a.kind === 'pdf') {
           const { info, text } = await readPdf(a.name, a.data)
           return { ...a, pdf: info, text }
@@ -314,6 +318,34 @@ export class ChatService {
     const changed = await this.deps.store.setPdfAsText(attachmentId, asText)
     if (!changed) throw new Error('That PDF is no longer in the chat.')
     this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
+  }
+
+  /**
+   * Has a model that can see describe an image, for models that can't (6.29): the small model
+   * beside your model for new chats, or the chat's, if it sees (pickDescriber). Its cost goes under
+   * `chatId` ('' for a new chat). Resolves to the description.
+   */
+  async describeImage(chatId: string, image: { mediaType: string; data: Uint8Array }): Promise<string> {
+    const { store, providers } = this.deps
+    const chat = chatId ? await store.getChat(chatId) : null
+    const describer = pickDescriber(await providers.models(), [await providers.defaultModel(), chat?.model ?? null])
+    if (!describer) throw new Error('No connected model can see images, so none can describe this one.')
+    const description = await describeImage(
+      await providers.languageModel(describer, { kind: 'description', chatId }),
+      image,
+    )
+    if (!description) throw new Error('The model didn’t describe it. Try again.')
+    return description
+  }
+
+  /** Describes an image already in a chat (describeImage), and saves it to be sent in its place. */
+  async describeSentImage(attachmentId: string): Promise<void> {
+    const { store, emit } = this.deps
+    const owner = await store.attachmentOwner(attachmentId)
+    const image = owner?.kind === 'image' ? await store.getAttachmentData(attachmentId) : null
+    if (!owner || !image) throw new Error('That image is no longer in the chat.')
+    await store.setAttachmentText(attachmentId, await this.describeImage(owner.chatId, image))
+    emit({ type: 'messages-changed', chatId: owner.chatId })
   }
 
   /** Shows the version of `messageId` before it (`step` -1) or after it (1), and its branch. */

@@ -6,6 +6,7 @@ import {
   Building2Icon,
   CameraIcon,
   ChartColumnIcon,
+  BracesIcon,
   CheckIcon,
   ColumnsIcon,
   ChevronLeftIcon,
@@ -76,7 +77,8 @@ import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { rerunTarget } from '@shared/message-actions'
 import { siteOf, typedUrl } from '@shared/pages'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
-import type { Appearance, ModelRef } from '@shared/types'
+import { sameShape, savedShapes, shapeFieldNames } from '@shared/structured'
+import type { Appearance, ModelRef, ReplyFormat } from '@shared/types'
 import {
   CommandDialog,
   CommandEmpty,
@@ -167,6 +169,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'attach-screenshot': <CameraIcon />,
   'attach-page': <GlobeIcon />,
   'attach-folder': <FolderPlusIcon />,
+  'choose-shape': <BracesIcon />,
   'run-prompt': <BookTextIcon />,
   'rename-chat': <PencilLineIcon />,
   'archive-chat': <ArchiveIcon />,
@@ -193,6 +196,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   model: 'Choose a model…',
   thinking: 'Choose how hard it thinks…',
   rerun: 'Rerun the reply with…',
+  shape: 'Ask for a reply shaped as…',
   alongside: 'Answer side by side with…',
   persona: 'Choose a persona…',
   pins: 'Search what’s pinned…',
@@ -348,6 +352,12 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
   const pageLevels = fuzzySort(thinkingLevels(currentModelInfo), query, thinkingName)
   const pagePersonas = fuzzySort(personas, query, (p) => p.name)
+  // The shape the message you're writing asks for (6.34): from your saved prompts', for this message only.
+  const shapes = savedShapes(prompts)
+  const pageShapes = fuzzySort(shapes, query, (f) => f.name)
+  const draftFormat = useStore((s) => s.drafts[s.currentChatId ?? '']?.format ?? null)
+  const setDraftFormat = (format: ReplyFormat | null): void =>
+    useStore.getState().updateDraft(useStore.getState().currentChatId, (draft) => ({ ...draft, format }))
   const chatPins = useStore((s) => (s.currentChatId ? s.pins[s.currentChatId] : undefined))
   const pagePins = fuzzySort(chatPins ?? [], query, (p) => `${p.name} ${p.text}`)
   const setPinEditor = useStore((s) => s.setPinEditor)
@@ -443,6 +453,36 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                 <ModelRow model={m} selected={sameModel(m, alongsideModel)} />
               </CommandItem>
             ))}
+          </CommandGroup>
+        )}
+        {page === 'shape' && (
+          <CommandGroup heading="Reply shape, for this message">
+            {draftFormat && fuzzyScore(query, 'None') !== null && (
+              <CommandItem value="shape:none" onSelect={() => close(() => setDraftFormat(null))}>
+                <XIcon />
+                None: an ordinary reply
+              </CommandItem>
+            )}
+            {pageShapes.map((format) => (
+              // By its place in the list: two saved prompts can share a name.
+              <CommandItem
+                key={shapes.indexOf(format)}
+                value={`shape:${shapes.indexOf(format)}:${format.name}`}
+                onSelect={() => close(() => setDraftFormat(format))}
+              >
+                <BracesIcon />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate">{format.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">{shapeFieldNames(format.schema)}</div>
+                </div>
+                {sameShape(format, draftFormat) && <CheckIcon className="text-teal" />}
+              </CommandItem>
+            ))}
+            {shapes.length === 0 && (
+              <CommandItem value="shape:none-saved" disabled>
+                No saved prompt has a reply shape yet. Give one a shape in Settings → Saved prompts.
+              </CommandItem>
+            )}
           </CommandGroup>
         )}
         {page === 'rerun' && (

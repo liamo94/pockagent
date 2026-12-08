@@ -15,6 +15,7 @@ import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
 import { formatTokens, listOf } from '@shared/format'
+import { spendingWarning } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message } from '@shared/types'
 import { api, reportErrors } from './api'
@@ -80,12 +81,22 @@ export const sendPdfAsText = (pdf: Pick<AttachmentMeta, 'id' | 'name'>, asText: 
         : ''
       const tokens =
         change.saves > 0 ? ` About ${formatTokens(change.saves)} tokens ${asText ? 'less' : 'more'} a reply.` : ''
-      toast(`${pdf.name} goes as ${asText ? 'text' : 'the file'} from now on${others}.${tokens}`, {
+      const scan = asText && change.noText ? ' It has no text, so the model reads nothing of it.' : ''
+      toast(`${pdf.name} goes as ${asText ? 'text' : 'the file'} from now on${others}.${tokens}${scan}`, {
         description: 'The next reply writes the chat to the cache again.',
         action: { label: 'Undo', onClick: () => reportErrors(api.attachments.sendPdfAsText(pdf.id, !asText)) },
       })
     }),
   )
+
+/** Has an image already in the chat described for models that can't see (6.29), and says so. */
+export const describeSentImage = (image: Pick<AttachmentMeta, 'id' | 'name'>): void => {
+  const describing = toast.loading(`Describing ${image.name}…`)
+  api.attachments.describeSentImage(image.id).then(
+    () => toast(`Described ${image.name}. Models that can’t see read that in its place.`, { id: describing }),
+    (error: Error) => toast.error(error.message, { id: describing }),
+  )
+}
 
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
@@ -143,6 +154,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'attach-screenshot': () => reportErrors(attachScreenshot()),
   'attach-page': () => useStore.getState().openPalette('link'),
   'attach-folder': () => reportErrors(chooseFolder()),
+  'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.getState().openSettings(true),
@@ -247,8 +259,16 @@ export function inspect(messageId?: string): void {
   state.openInspector(messageId)
 }
 
-/** Runs the commands main sends, e.g. from a global shortcut. Call before the store's init. */
+/**
+ * Runs the commands main sends, e.g. from a global shortcut, and shows its spending warnings with a
+ * way to the usage dashboard. Call before the store's init.
+ */
 export const listenForCommands = (): (() => void) =>
   api.onEvent((event) => {
     if (event.type === 'run-command') runCommand(event.id)
+    else if (event.type === 'spending-warning')
+      toast.warning(spendingWarning(event.spending), {
+        description: 'It only warns: calls still go. Settings → Usage changes the limit.',
+        action: { label: 'Open usage', onClick: () => runCommand('open-usage') },
+      })
   })

@@ -119,6 +119,7 @@ function setup(
       },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
+    defaultModel: async () => null,
     billingUrl: () => 'https://example.com/billing',
     holdsToSchema: () => !options.asks,
     counting: () => ({ chatSize: options.counts !== undefined, exact: options.counts !== undefined }),
@@ -915,6 +916,57 @@ describe('ChatService', () => {
     ])
   })
 
+  it('describes an image when asked, with a small model that sees, and sends that to a model that can’t', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service, languageModel, events } = setup(chatModel, { blind: true })
+    const chat = await store.createChat(model)
+    const png = { kind: 'image' as const, name: 'shot.png', mediaType: 'image/png', data: new Uint8Array([1, 2, 3]) }
+    await service.send(chat.id, 'What’s this?', [png])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const shot = (await store.listMessages(chat.id))[0]!.attachments[0]!
+    expect(shot.described).toBeUndefined()
+
+    events.length = 0
+    await service.describeSentImage(shot.id)
+    // The chat's model can't see, so the small one beside it (Haiku, which can) describes it.
+    expect(languageModel).toHaveBeenCalledWith(
+      { providerId: 'anthropic', modelId: 'claude-haiku' },
+      { kind: 'description', chatId: chat.id },
+    )
+    expect(events).toContainEqual({ type: 'messages-changed', chatId: chat.id })
+    expect((await store.listMessages(chat.id))[0]!.attachments[0]!.described).toBe(true)
+
+    await service.send(chat.id, 'And now?', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const first = chatModel.doStreamCalls.at(-1)!.prompt.find((m) => m.role === 'user')
+    expect(first?.content).toEqual([
+      { type: 'text', text: '<image name="shot.png">\n"Greeting the user."\n</image>' },
+      { type: 'text', text: 'What’s this?' },
+    ])
+    await expect(service.describeSentImage('missing')).rejects.toThrow('no longer in the chat')
+  })
+
+  it('saves a description written in the composer with the image', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel, { blind: true })
+    const chat = await store.createChat(model)
+    const description = await service.describeImage(chat.id, { mediaType: 'image/png', data: new Uint8Array([1]) })
+    const png = {
+      kind: 'image' as const,
+      name: 'a.png',
+      mediaType: 'image/png',
+      data: new Uint8Array([1]),
+      description,
+    }
+    await service.send(chat.id, 'Look', [png])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect((await store.listMessages(chat.id))[0]!.attachments[0]!.described).toBe(true)
+    expect(chatModel.doStreamCalls[0]!.prompt.find((m) => m.role === 'user')?.content).toContainEqual({
+      type: 'text',
+      text: '<image name="a.png">\n"Greeting the user."\n</image>',
+    })
+  })
+
   it('says where the tokens of the chat’s next request go, for Chat info', async () => {
     const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
     const chat = await store.createChat(model)
@@ -1068,6 +1120,28 @@ describe('ChatService', () => {
     expect(rerun).toMatchObject({ model: other, branch: { at: 2, of: 2 } })
     expect(languageModel).toHaveBeenLastCalledWith(other, expect.objectContaining({ kind: 'reply' }))
     expect((await store.getChat(chat.id))!.model).toEqual(model)
+  })
+
+  it('continues a rerun’s cut-off reply with the context its own model takes', async () => {
+    const replies = [streamOf(['ok']), streamOf(['Once'], { finish: 'length' }), streamOf([' more.'])]
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    // The chat's model can't see; the model it's rerun on (not in the list) is taken to.
+    const { store, service } = setup(chatModel, { blind: true })
+    const chat = await store.createChat(model)
+    const png = { kind: 'image' as const, name: 'shot.png', mediaType: 'image/png', data: new Uint8Array([1, 2, 3]) }
+    await service.send(chat.id, 'What’s this?', [png])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.regenerate(chat.id, undefined, { providerId: 'anthropic', modelId: 'claude-other' })
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+    await service.continueReply(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const kinds = (call: number) =>
+      chatModel.doStreamCalls[call]!.prompt.find((m) => m.role === 'user')!.content.map((p) => p.type)
+    expect(kinds(0)).toEqual(['text', 'text'])
+    expect(kinds(1)).toEqual(['file', 'text'])
+    // Not the chat's model, which would get a line in the image's place.
+    expect(kinds(2)).toEqual(['file', 'text'])
   })
 
   it('answers side by side with a second model, and keeps the one you pick', async () => {
