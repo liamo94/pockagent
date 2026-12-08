@@ -103,8 +103,10 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
     nothing: add each key, check the model lists and short list, send a chat, an image and a PDF,
     try each thinking level and read the inspector's Thinking line, Count exactly on Gemini, a
-    bad key, and OpenRouter's billed cost against its dashboard. Fix what differs. Ask before
-    using a key.
+    bad key, and OpenRouter's billed cost against its dashboard. Send a reply shape (6.11) to a
+    model with `structured_outputs` and one without, and see whether OpenRouter picks a host that
+    ignores the schema; if it does, send `provider.require_parameters` with a schema. Fix what
+    differs. Ask before using a key.
 31. **Prompt caching for Claude through OpenRouter.** OpenRouter passes Anthropic's cache marks
     through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
     for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
@@ -125,7 +127,8 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
 35. **Try Apple Intelligence for real.** Make the "Ask pockagent" shortcut from 6.21's steps and
     check them: does Use Model take the input file as its request, what do `shortcuts run`'s
     errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
-    big the window really is on this macOS. Then export the shortcut, read the action's identifier,
+    big the window really is on this macOS. Its usage is estimated, so mark it as such (the
+    reply's "~"). Then export the shortcut, read the action's identifier,
     and ship a signed ready-made file (`shortcuts sign`) so the steps become one double-click.
 36. **A Swift helper for Apple Intelligence.** The Foundation Models framework streams, says its
     window (`contextSize`), and has guided generation, which holds the model to a schema

@@ -3,13 +3,14 @@
 A **model** is the thing that writes replies: Claude Sonnet, GPT-5.1, Haiku. You never run it
 yourself. You send it text over HTTP and it sends text back.
 
-A **provider** is who you send it to, and how you prove you may. pockagent has two kinds:
+A **provider** is who you send it to, and how you prove you may. pockagent has three kinds:
 
 - **API key providers** (Anthropic, OpenAI, Gemini, OpenRouter). You paste a key, we send it with
   every request, and the provider bills you per token. See `core/ai/models/providers/anthropic.ts`.
 - **CLI providers** (Claude Code). You've already signed in to a command-line app with your
   subscription. We run that app and it talks to the model, so we never see your login and usage
-  counts against your plan. See `core/ai/models/providers/claude-code.ts`.
+  counts against your plan. See `core/ai/models/providers/claude-code.ts`. Apple Intelligence is
+  one too, though free: the program is Shortcuts (`providers/apple.ts`).
 - **Local providers** (Ollama, LM Studio). An app on your Mac runs an open model itself and serves
   it over HTTP, like a provider's API but at `localhost`. No key and no bill. See
   `core/ai/models/providers/ollama.ts`.
@@ -105,4 +106,6 @@ Bigger models are smarter, slower and cost more. Most chats don't need the bigge
 defaults to a Sonnet-class model (`shared/default-model.ts`) and uses the smallest model from the
 same provider to write chat titles (`pickSmallModel`, which looks for Haiku, Flash-Lite, mini, nano
 or Flash as whole words: `gemini` has `mini` in it), because naming a chat is easy. Summaries use
-it too, reading a chat too long for it in chunks (see [context](context.md#summarising)).
+it too, reading a chat too long for it in chunks (see [context](context.md#summarising)). A model on
+your Mac is the exception: a second one would have to load into memory beside it, so the chat's
+own model names it.
