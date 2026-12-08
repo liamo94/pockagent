@@ -50,7 +50,6 @@ _Idea_ line says what it is.
   better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
   _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
   is billed, at the price of being much weaker than the big hosted ones._
-- **Side by side** (Phase 6): one prompt, two models.
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
   that extract something ("turn this email into a calendar event") and for anything that acts on

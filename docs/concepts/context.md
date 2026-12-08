@@ -38,6 +38,12 @@ This has consequences:
   what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
   goes in the system prompt (see [compaction](compaction.md)).
+- Only the branch on screen is sent: an edit or a regenerated reply starts a branch, and the
+  others stay saved but unseen (see [messages and parts](messages-and-parts.md#storage)).
+
+So the system prompt is, in order: the no-tools note, your instructions, memory, pins, then the
+summary. What changes least goes first, for the [prompt cache](prompt-caching.md). A quick answer
+adds its note at the very end, for that one reply.
 
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
 result is; see [tokens and cost](tokens-and-cost.md#estimating).

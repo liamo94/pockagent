@@ -162,6 +162,12 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.providerName && ctx.personas > 0,
   },
   {
+    id: 'side-by-side',
+    title: 'Side by side with…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.providerName,
+  },
+  {
     id: 'choose-thinking',
     title: 'Choose thinking level…',
     label: (ctx) => `Thinking: ${ctx.thinkingName}`,

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent } from 'react'
 import {
   ArrowDownIcon,
   AudioLinesIcon,
@@ -339,13 +339,70 @@ function runAction(action: ErrorAction): void {
  * pick (shared/formatted.ts), with a menu for either on its own.
  */
 /**
+ * Two replies to your message, side by side (6.9): columns in the expanded window, A | B tabs in
+ * the small one, with a dot on one still writing. Keep one and the chat carries on from it; the
+ * other stays a version of it.
+ */
+function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: Message) => MessageBox }) {
+  const expanded = useStore((s) => s.expanded)
+  const busy = useBusy(pair[0].chatId)
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const [tab, setTab] = useState(0)
+  // The one you select (⌥↑) or find (⌘F) comes to the front, since only the front tab is on the page.
+  const wanted = useStore((s) => pair.findIndex((m) => m.id === s.selectedMessageId || m.id === s.foundMessageId))
+  const [seen, setSeen] = useState(wanted)
+  if (wanted !== seen) {
+    setSeen(wanted)
+    if (wanted !== -1) setTab(wanted)
+  }
+  const keep = (m: Message): void =>
+    reportErrors(api.messages.keep(m.chatId, m.id).then(() => useStore.getState().focusComposer()))
+  const column = (m: Message) => (
+    <div key={m.id} {...box(m)} className={cn(MESSAGE_BOX, 'min-w-0 flex-1 border px-3 pt-2 pb-1')}>
+      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="flex-1 truncate font-medium">{modelName(models, m.model)}</span>
+        <Button size="xs" variant="outline" disabled={busy} onClick={() => keep(m)} title="Carry on from this reply">
+          Keep
+        </Button>
+      </div>
+      <AssistantMessage message={m} isLast canRerun={false} canPaste={!busy && m.status === 'complete'} />
+    </div>
+  )
+  if (expanded) return <div className="flex items-start gap-3">{pair.map(column)}</div>
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex gap-1 text-xs" role="tablist" aria-label="Side by side">
+        {pair.map((m, i) => (
+          <button
+            key={m.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === i}
+            onClick={() => setTab(i)}
+            className={cn(
+              'flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-muted-foreground hover:bg-muted',
+              tab === i && 'bg-muted text-foreground',
+            )}
+          >
+            <span className="truncate">{modelName(models, m.model)}</span>
+            {m.status === 'streaming' && <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-teal" />}
+          </button>
+        ))}
+      </div>
+      {column(pair[tab]!)}
+    </div>
+  )
+}
+
+/**
  * "‹ 2/3 ›": which version of a message this is, when an edit (or a new reply) made others, and
  * a way to the others. Each shows its own branch below it. Always visible, since it says the chat
  * has more than you can see.
  */
 function BranchSwitcher({ message }: { message: Message }) {
   const busy = useBusy(message.chatId)
-  if (!message.branch) return null
+  // Side by side, the two are columns, not versions to flip, until you keep one.
+  if (!message.branch || message.comparedWith) return null
   const { at, of } = message.branch
   // The button can end up disabled (the first or last branch), which would leave the keyboard
   // nowhere, so it goes back to the composer.
@@ -729,13 +786,28 @@ function settledIds(messages: Message[]): Set<string> {
 }
 
 /** A row in the list: a message, or the "Summarising…" line while a summary is written. */
-type Row = { key: string; message: Message; index: number } | { key: 'summarising'; message?: undefined }
+/** `partner`: a reply side by side with `message`, shown beside it (ComparePair). */
+type Row =
+  { key: string; message: Message; index: number; partner?: Message } | { key: 'summarising'; message?: undefined }
+
+/** What makes a message one you can select with ⌥↑ and act on with its keys, and ⌘F can find. */
+type MessageBox = Pick<HTMLAttributes<HTMLDivElement>, 'tabIndex' | 'onKeyDown' | 'onBlur'> & {
+  'data-message-id': string
+  'data-selected': true | undefined
+}
+
+/** A selected message's ring. */
+const MESSAGE_BOX =
+  'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background'
 
 /** A guess at a row's height before it's been on the page, from how much text it has. */
 function estimateHeight(row: Row): number {
   if (!row.message) return 24
   if (row.message.role === 'summary') return 24
-  const length = row.message.parts.reduce((n, p) => n + (p.type === 'text' ? p.text.length : 0), 0)
+  const length = [row.message, row.partner].reduce(
+    (most, m) => Math.max(most, m?.parts.reduce((n, p) => n + (p.type === 'text' ? p.text.length : 0), 0) ?? 0),
+    0,
+  )
   return 56 + Math.ceil(length / 70) * 24
 }
 
@@ -767,10 +839,15 @@ export function MessageList({ messages }: { messages: Message[] }) {
   messages.forEach((message, index) => {
     // A new summary lands just above your latest message.
     if (compacting && index === lastUserIndex) rows.push({ key: 'summarising' })
-    if (message.role !== 'summary' || message.status === 'complete') rows.push({ key: message.id, message, index })
+    // A reply side by side with the one before it is shown beside that one.
+    if (message.comparedWith && messages[index - 1]?.id === message.comparedWith) return
+    const next = messages[index + 1]
+    const partner = message.comparedWith && next?.id === message.comparedWith ? next : undefined
+    if (message.role !== 'summary' || message.status === 'complete')
+      rows.push({ key: message.id, message, index, ...(partner ? { partner } : {}) })
   })
   const kept = [selectedId, foundId, listing, messages[lastUserIndex]?.id].flatMap((id) => {
-    const index = id ? rows.findIndex((row) => row.key === id) : -1
+    const index = id ? rows.findIndex((row) => row.message && (row.key === id || row.partner?.id === id)) : -1
     return index === -1 ? [] : [index]
   })
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
@@ -858,25 +935,36 @@ export function MessageList({ messages }: { messages: Message[] }) {
     e.preventDefault()
   }
 
+  const box = (m: Message, i: number): MessageBox => ({
+    'data-message-id': m.id,
+    'data-selected': m.id === selectedId || undefined,
+    tabIndex: -1,
+    onKeyDown: (e) => onMessageKey(e, m, i),
+    // Clicking elsewhere, or editing it, lets go of the selection. Its list of
+    // attachments doesn't; the message gets the keyboard back when that closes.
+    onBlur: () => m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false),
+  })
+
   const renderRow = (row: Row) => {
     if (!row.message) return <SummaryDivider />
     const { message: m, index: i } = row
     if (m.role === 'summary') return <SummaryDivider message={m} />
+    if (row.partner) {
+      // Each reply is a message of its own, next to the other: the partner is the next in the list.
+      return (
+        <div
+          onAnimationEnd={(e) => e.target === e.currentTarget && eased(m.id)}
+          className={cn(!shown.ids.has(m.id) && 'message-in')}
+        >
+          <ComparePair pair={[m, row.partner]} box={(one) => box(one, one.id === m.id ? i : i + 1)} />
+        </div>
+      )
+    }
     return (
       <div
-        data-message-id={m.id}
-        data-selected={m.id === selectedId || undefined}
-        tabIndex={-1}
-        onKeyDown={(e) => onMessageKey(e, m, i)}
-        // Clicking elsewhere, or editing it, lets go of the selection. Its list of
-        // attachments doesn't; the message gets the keyboard back when that closes.
-        onBlur={() => m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false)}
+        {...box(m, i)}
         onAnimationEnd={(e) => e.target === e.currentTarget && eased(m.id)}
-        className={cn(
-          'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background',
-          i < summaryIndex && 'opacity-60',
-          !shown.ids.has(m.id) && 'message-in',
-        )}
+        className={cn(MESSAGE_BOX, i < summaryIndex && 'opacity-60', !shown.ids.has(m.id) && 'message-in')}
       >
         {m.role === 'user' ? (
           <UserMessage
