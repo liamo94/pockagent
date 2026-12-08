@@ -9,7 +9,15 @@ import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
-import type { Appearance, CliProviderInfo, KeyProviderInfo, ReasoningLevel, Settings, UsageEntry } from '@shared/types'
+import type {
+  Appearance,
+  CliProviderInfo,
+  LocalProviderInfo,
+  KeyProviderInfo,
+  ReasoningLevel,
+  Settings,
+  UsageEntry,
+} from '@shared/types'
 import { formatCost } from '@shared/usage-display'
 import { rangeStart, usageReport } from '@shared/usage-report'
 import { Button } from '@/components/ui/button'
@@ -28,16 +36,19 @@ import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { formatShortcut, formatTokens, modelName, sameModel } from '@/lib/format'
+import { listOf } from '@shared/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
 import { ConnectCliProvider } from './ConnectCliProvider'
+import { ConnectLocalProvider, LocalProviderRow } from './LocalProvider'
 import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
 import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
+import { ShownModels } from './ShownModels'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
@@ -127,6 +138,7 @@ export function SettingsView() {
   const withKeys = providers.filter((p) => p.connected)
   const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !p.connected)
   const cliToConnect = providers.filter((p): p is CliProviderInfo => p.auth === 'cli' && !p.connected)
+  const localToConnect = providers.filter((p): p is LocalProviderInfo => p.auth === 'local' && !p.connected)
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -140,19 +152,41 @@ export function SettingsView() {
         </button>
 
         <Section title="Providers">
-          {withKeys.map((p) => (
-            <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
-              <ConfirmButton
-                label={p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
-                confirm={p.auth === 'api-key' ? 'Remove key?' : 'Disconnect?'}
-                onConfirm={() => void api.providers.disconnect(p.id)}
-              />
-            </Row>
-          ))}
+          {withKeys.map((p) =>
+            p.auth === 'local' ? (
+              <LocalProviderRow key={p.id} provider={p} />
+            ) : (
+              <Row
+                key={p.id}
+                label={p.name}
+                hint={[
+                  `${p.status} · ${p.models.length} models${p.auth === 'api-key' && p.choosesModels ? ' listed' : ''}`,
+                  p.auth === 'api-key' && p.keyNote,
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+              >
+                <div className="flex items-center gap-1.5">
+                  {p.auth === 'api-key' && p.choosesModels && <ShownModels provider={p} />}
+                  <ConfirmButton
+                    label={p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
+                    confirm={p.auth === 'api-key' ? 'Remove key?' : 'Disconnect?'}
+                    onConfirm={() => void api.providers.disconnect(p.id)}
+                  />
+                </div>
+              </Row>
+            ),
+          )}
           {cliToConnect.map((p) => (
             <div key={p.id} className="px-3.5 py-3">
               <p className="mb-1 font-medium">{p.name}</p>
               <ConnectCliProvider provider={p} />
+            </div>
+          ))}
+          {localToConnect.map((p) => (
+            <div key={p.id} className="px-3.5 py-3">
+              <p className="mb-1 font-medium">{p.name}</p>
+              <ConnectLocalProvider provider={p} />
             </div>
           ))}
           {withoutKeys.length > 0 &&
@@ -161,7 +195,7 @@ export function SettingsView() {
                 <AddKeyForm providers={withoutKeys} onAdded={() => setAdding(false)} />
               </div>
             ) : (
-              <Row label="Add another key" hint={`Unlocks ${withoutKeys.map((p) => p.name).join(' and ')} models`}>
+              <Row label="Add another key" hint={`Unlocks ${listOf(withoutKeys.map((p) => p.name))} models`}>
                 <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
                   Add key
                 </Button>

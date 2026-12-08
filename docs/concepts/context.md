@@ -70,8 +70,9 @@ is pinned, and each one's hover says roughly how many tokens it adds (`shared/pi
 
 Models differ in what they accept, and a provider refuses the whole request for one thing its
 model can't take. An image sent to a text-only model is a 400 error, not a reply that ignores the
-image. So pockagent checks before sending (`shared/capabilities.ts`), using what models.dev says
-each model takes (`ModelInfo.capabilities`, see [models and providers](models-and-providers.md)).
+image. So pockagent checks before sending (`shared/capabilities.ts`), using what models.dev, or the
+provider's own model list, says each model takes (`ModelInfo.capabilities`, see
+[models and providers](models-and-providers.md)).
 
 - **Images.** For a model that can't see, buildContext sends `[photo.png: an image this model
 can't see]` in each image's place. Not just the new one: every request resends the whole chat,

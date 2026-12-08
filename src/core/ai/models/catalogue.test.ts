@@ -29,6 +29,8 @@ describe('extractEntries', () => {
       ids,
     )
     expect(entries).toEqual({
+      // Kept, though models.dev has none of its models, so it isn't fetched again at every start.
+      anthropic: {},
       openai: {
         'gpt-x': {
           price: { input: 1, output: 5, cacheRead: 0.1 },
@@ -60,8 +62,8 @@ describe('extractEntries', () => {
   })
 
   it('survives junk', () => {
-    expect(extractEntries(null, ids)).toEqual({})
-    expect(extractEntries({ anthropic: 'nope' }, ids)).toEqual({})
+    expect(extractEntries(null, ids)).toEqual({ anthropic: {}, openai: {} })
+    expect(extractEntries({ anthropic: 'nope' }, ids)).toEqual({ anthropic: {}, openai: {} })
   })
 })
 
@@ -84,6 +86,8 @@ describe('ModelCatalogue', () => {
     expect(catalogue.get(claude)).toEqual({ about: 'New', limits: { context: 200000 } })
     // Saved with the version, so the next start doesn't fetch again.
     expect(await new ModelCatalogue(file, ids).refresh()).toBe(false)
+    // Until a provider is added that it has nothing saved for.
+    expect(await new ModelCatalogue(file, { ...ids, gemini: 'google' }).refresh()).toBe(true)
   })
 })
 

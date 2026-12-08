@@ -1,6 +1,7 @@
 import { MockLanguageModelV4 } from 'ai/test'
 import { describe, expect, it } from 'vitest'
 import { anthropic } from './models/providers/anthropic'
+import { gemini } from './models/providers/gemini'
 import { openai } from './models/providers/openai'
 import { countTokens } from './count-tokens'
 
@@ -39,6 +40,26 @@ describe('countTokens', () => {
     expect(sent[0]!.headers.get('authorization')).toBe('Bearer sk-test')
     expect(Object.keys(sent[0]!.body).sort()).toEqual(['input', 'model'])
     expect(sent[0]!.body.model).toBe('gpt-test')
+  })
+
+  it('sends Gemini’s countTokens the reply’s request, wrapped as it asks', async () => {
+    const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = []
+    const fetch: typeof globalThis.fetch = async (url, init) => {
+      sent.push({ url: String(url), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) })
+      return new Response(JSON.stringify({ totalTokens: 7 }), { status: 200 })
+    }
+    const build = (capture: typeof globalThis.fetch) => gemini.languageModel('AIza-test', 'gemini-test', capture)
+    expect(await countTokens(build, gemini.tokenCounter!, context, fetch)).toBe(7)
+    expect(sent[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-test:countTokens')
+    expect(sent[0]!.headers.get('x-goog-api-key')).toBe('AIza-test')
+    expect(sent[0]!.body).toEqual({
+      generateContentRequest: {
+        model: 'models/gemini-test',
+        contents: [{ role: 'user', parts: [{ text: 'Hi' }] }],
+        systemInstruction: { parts: [{ text: 'Be brief.' }] },
+        generationConfig: expect.any(Object),
+      },
+    })
   })
 
   it('throws the provider’s error', async () => {

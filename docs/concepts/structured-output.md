@@ -1,0 +1,60 @@
+# Structured output
+
+A model writes text. When a program is going to read the reply (to make a calendar event, fill a
+form, or sort an email), prose is awkward: the date could be anywhere, written any way. Structured
+output asks for a reply in a fixed shape instead, as JSON that fits a **JSON Schema**: which
+fields there are, what type each is, which are required.
+
+```json
+{
+  "type": "object",
+  "properties": { "title": { "type": "string" }, "date": { "type": "string", "format": "date" } },
+  "required": ["title", "date"],
+  "additionalProperties": false
+}
+```
+
+## Two ways to get it
+
+**Held to it by the provider.** OpenAI, Anthropic, Gemini, OpenRouter, Ollama and LM Studio can
+take the schema with the request (the AI SDK's `responseFormat`) and only let the model write
+tokens that keep the JSON valid against it. This is **constrained decoding**: at each step, any
+token that would break the schema is ruled out before the model picks one, so the reply can't
+come out the wrong shape. Some providers do it another way under the hood: Anthropic's older
+models get the schema as a tool to call, and the tool call's input is the JSON. Either way the AI
+SDK hides it: `streamText` takes `output: Output.object({ schema })`, and the JSON streams in as
+text (`core/ai/loop/agent-loop.ts`).
+
+**Asked for in words.** Claude Code has no way to pass a schema through, and Apple Intelligence's
+shortcut takes only text. A router can't always either: OpenRouter forwards a request to whichever
+company hosts the model, and a host without structured outputs ignores the schema, so its list
+says which models have them (`structured_outputs`, saved as `capabilities.structuredOutput`). For
+these the schema goes at the end of the system prompt with an instruction to reply with only
+matching JSON (`structured.md`, `askForFormat` in `core/ai/loop/structured.ts`). Good models nearly always do, but nothing
+enforces it: one might wrap it in a code fence, add a sentence, or leave a field out.
+
+So every structured reply is **checked** when it finishes (`checked`, `fitsSchema` in
+`shared/structured.ts`). One that fits is saved with `format.fits: true` and shown as a card; one
+that doesn't is shown as written, with a warning. The check covers what schemas mostly use
+(types, required and extra fields, list items, allowed values); anything fancier is left to the
+provider. A reply that hit its length limit partway is continued without the schema, since held to
+it the model would start a new object rather than finish the old one; the check then reads the
+whole.
+
+## In pockagent
+
+A saved prompt can have a **reply shape**: a few fields (text, number, yes or no, date, list), or a
+JSON Schema of your own for nested shapes (`fieldsSchema`). Running it fills in the composer as
+usual and adds a "Reply as: Event" chip. The shape goes with that one message (`Message.format`),
+so Regenerate and Edit ask for it again, and the next message is ordinary.
+
+The reply is the JSON as text, so it streams like any other reply. The card reads what's there so
+far (`partialReply` closes the open strings and brackets of half-written JSON), so fields appear
+one by one. Copy and Paste back give the JSON; their plain-text versions give the card as text.
+
+Strict modes want every field required and no others (`additionalProperties: false`), which is
+why the fields always make a schema like that. OpenAI's refuses the whole request for a schema
+that isn't, and the AI SDK asks for strict by default, so a schema you wrote yourself that isn't
+strict goes non-strict (`strictSchema`, and `strictWhenItCan` in the OpenAI and OpenRouter
+providers): still held to JSON, but less tightly, and the check after catches what slips. A field that might not be known is still required,
+and the instructions say to leave it empty rather than make something up.

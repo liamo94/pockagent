@@ -5,6 +5,7 @@ import type {
   AttachmentKind,
   AttachmentMeta,
   Chat,
+  DeletedVersion,
   ChatSettings,
   ErrorAction,
   Message,
@@ -17,7 +18,9 @@ import type {
   Pin,
   PinPatch,
   ReasoningLevel,
+  ReplyFormat,
   ReplyReasoning,
+  ReplyShape,
   SavedPrompt,
   SavedPromptPatch,
   SearchResult,
@@ -211,6 +214,11 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN leaf_id TEXT;`,
   // Side by side: two replies to one message, each naming the other until you keep one.
   `ALTER TABLE messages ADD COLUMN compared_with TEXT;`,
+  // Structured output: the shape a saved prompt's reply fits, and the one a message asked for.
+  `
+  ALTER TABLE prompts ADD COLUMN shape TEXT;
+  ALTER TABLE messages ADD COLUMN format TEXT;
+  `,
 ]
 
 /**
@@ -392,6 +400,7 @@ interface MessageRow {
   finish_reason: Message['finishReason']
   reasoning: string | null
   compared_with: string | null
+  format: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -433,6 +442,7 @@ interface PromptRow {
   provider_id: ModelRef['providerId'] | null
   model_id: string | null
   system_prompt: string | null
+  shape: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -445,6 +455,7 @@ const toPrompt = (row: PromptRow, attachments: AttachmentMeta[]): SavedPrompt =>
   model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
   systemPrompt: row.system_prompt,
   attachments,
+  shape: row.shape ? (JSON.parse(row.shape) as ReplyShape) : null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -478,6 +489,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   reasoning: row.reasoning ? (JSON.parse(row.reasoning) as ReplyReasoning) : null,
   branch: null,
   comparedWith: row.compared_with,
+  format: row.format ? (JSON.parse(row.format) as ReplyFormat) : null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -733,7 +745,13 @@ export class SqliteChatStore implements ChatStore {
         'SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid',
       )
       .all(id) as AttachmentRow[]
-    return toMessage(row, attachments.map(toAttachment))
+    // With its versions counted, as listMessages has it: the UI swaps in the message an event
+    // carries, so without this a new reply's ‹ › would go until the chat reloaded.
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(row.chat_id) as MessageRow[]
+    const branch = row.deleted_at === null ? new MessageTree(rows).branch(id) : null
+    return { ...toMessage(row, attachments.map(toAttachment)), branch }
   }
 
   async addMessage(input: NewMessage): Promise<Message> {
@@ -766,8 +784,8 @@ export class SqliteChatStore implements ChatStore {
       }
       this.db
         .prepare(
-          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, usage, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, usage, format, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -781,6 +799,7 @@ export class SqliteChatStore implements ChatStore {
           input.model?.modelId ?? null,
           input.status ?? 'complete',
           input.usage ? JSON.stringify(input.usage) : null,
+          input.format ? JSON.stringify(input.format) : null,
           now,
           now,
         )
@@ -820,9 +839,10 @@ export class SqliteChatStore implements ChatStore {
     const usage = patch.usage === undefined ? current.usage : patch.usage
     const errorAction = patch.errorAction === undefined ? current.errorAction : patch.errorAction
     const reasoning = patch.reasoning === undefined ? current.reasoning : patch.reasoning
+    const format = patch.format === undefined ? current.format : patch.format
     this.db
       .prepare(
-        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, error_action = ?, usage = ?, finish_reason = ?, reasoning = ?, updated_at = ? WHERE id = ?',
+        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, error_action = ?, usage = ?, finish_reason = ?, reasoning = ?, format = ?, updated_at = ? WHERE id = ?',
       )
       .run(
         JSON.stringify(parts),
@@ -833,6 +853,7 @@ export class SqliteChatStore implements ChatStore {
         usage ? JSON.stringify(usage) : null,
         patch.finishReason === undefined ? current.finishReason : patch.finishReason,
         reasoning ? JSON.stringify(reasoning) : null,
+        format ? JSON.stringify(format) : null,
         this.now(),
         id,
       )
@@ -880,6 +901,66 @@ export class SqliteChatStore implements ChatStore {
         .run(params)
     })()
     this.changed(chatId)
+  }
+
+  async deleteVersion(chatId: string, messageId: string): Promise<DeletedVersion> {
+    const now = this.now()
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chatId) as MessageRow[]
+    const siblings = new MessageTree(rows).siblings(messageId)
+    const at = siblings.indexOf(messageId)
+    if (at < 0 || siblings.length < 2) throw new Error('That message has no other version to show instead.')
+    const next = siblings[at - 1] ?? siblings[at + 1]!
+    const messageIds = (
+      this.db
+        .prepare(
+          // Only what's still there: a reply Retry replaced earlier isn't one of "N messages below it".
+          `WITH RECURSIVE below(id) AS (
+             SELECT @messageId UNION ALL
+             SELECT m.id FROM messages m JOIN below ON m.parent_id = below.id WHERE m.deleted_at IS NULL
+           ) SELECT id FROM below`,
+        )
+        .all({ messageId }) as { id: string }[]
+    ).map((r) => r.id)
+    this.db.transaction(() => {
+      const ids = JSON.stringify(messageIds)
+      this.db
+        .prepare(
+          `UPDATE attachments SET deleted_at = ?, updated_at = ?
+           WHERE deleted_at IS NULL AND message_id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, now, ids)
+      this.db
+        .prepare(
+          `UPDATE messages SET deleted_at = ?, updated_at = ?
+           WHERE deleted_at IS NULL AND chat_id = ? AND id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, now, chatId, ids)
+    })()
+    await this.showBranch(chatId, next)
+    return { messageId, messageIds, deletedAt: now }
+  }
+
+  async restoreVersion(chatId: string, deleted: DeletedVersion): Promise<void> {
+    const ids = JSON.stringify(deleted.messageIds)
+    const now = this.now()
+    this.db.transaction(() => {
+      // Only what deleteVersion removed: anything deleted before it stays deleted.
+      this.db
+        .prepare(
+          `UPDATE attachments SET deleted_at = NULL, updated_at = ?
+           WHERE deleted_at = ? AND message_id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, deleted.deletedAt, ids)
+      this.db
+        .prepare(
+          `UPDATE messages SET deleted_at = NULL, updated_at = ?
+           WHERE deleted_at = ? AND chat_id = ? AND id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, deleted.deletedAt, chatId, ids)
+    })()
+    await this.showBranch(chatId, deleted.messageId)
   }
 
   async getAttachmentData(
@@ -1000,7 +1081,7 @@ export class SqliteChatStore implements ChatStore {
     const model = patch.model === undefined ? current.model : patch.model
     this.db
       .prepare(
-        `UPDATE prompts SET name = ?, text = ?, provider_id = ?, model_id = ?, system_prompt = ?, updated_at = ?
+        `UPDATE prompts SET name = ?, text = ?, provider_id = ?, model_id = ?, system_prompt = ?, shape = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -1009,6 +1090,7 @@ export class SqliteChatStore implements ChatStore {
         model?.providerId ?? null,
         model?.modelId ?? null,
         patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
+        JSON.stringify(patch.shape === undefined ? current.shape : patch.shape),
         this.now(),
         id,
       )

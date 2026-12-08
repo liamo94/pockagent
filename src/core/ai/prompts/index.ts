@@ -11,6 +11,7 @@ import noTools from './no-tools.md?raw'
 import pinned from './pinned.md?raw'
 import quickAnswer from './quick-answer.md?raw'
 import rewrite from './rewrite.md?raw'
+import structured from './structured.md?raw'
 import summary from './summary.md?raw'
 import title from './title.md?raw'
 import translate from './translate.md?raw'
@@ -38,6 +39,11 @@ export const PROMPTS = {
    * reply: opened as a chat, later replies are as long as they need to be.
    */
   quickAnswer: quickAnswer.trim(),
+  /**
+   * Ends the system prompt for a structured reply on a model the provider can't hold to a schema
+   * (Claude Code), followed by the schema (askForFormat in loop/structured.ts).
+   */
+  structured: structured.trim(),
   /**
    * What acting on selected text asks for, before the text (prompts/selection.ts). Ones that
    * replace the selection ask for the new text alone, so it can be pasted as it is. `{{language}}`

@@ -1,0 +1,105 @@
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import type { ModelInfo } from '@shared/types'
+import type { ApiKeyProvider } from '../definition'
+import { chatModels } from '../model-lists'
+import { getJson } from './http'
+
+/** What Gemini's model list says about each model. */
+interface GeminiModel {
+  /** `models/gemini-2.5-flash` */
+  name: string
+  displayName?: string
+  description?: string
+  inputTokenLimit?: number
+  outputTokenLimit?: number
+  supportedGenerationMethods?: string[]
+  thinking?: boolean
+}
+
+/**
+ * Gemini's list also has embedding, image, speech and live models, older snapshots (`-001`, dated
+ * previews) and aliases that repeat a model (`-latest`). Keep the chat models, once each.
+ */
+const SKIP = /(embedding|image|tts|live|audio|robotics|computer-use|aqa|learnlm|-exp|-latest$|-\d{3}$|-\d{2}-\d{2,4}$)/
+export const isGeminiChatModel = (model: GeminiModel): boolean => {
+  const id = model.name.replace(/^models\//, '')
+  return id.startsWith('gemini-') && !SKIP.test(id) && !!model.supportedGenerationMethods?.includes('generateContent')
+}
+
+/** The list has no dates, so the version in the name sorts it: gemini-3.1-pro before gemini-2.5-flash. */
+const versionOf = (id: string): number => Number(/^gemini-(\d+(?:\.\d+)?)/.exec(id)?.[1] ?? 0)
+
+/**
+ * A model as Gemini lists it. models.dev's price and limits win when it knows the model
+ * (ProviderRegistry), so these limits are for the ones it doesn't yet.
+ */
+export function geminiModels(listed: GeminiModel[]): ModelInfo[] {
+  const kept = listed.filter(isGeminiChatModel)
+  const raw = kept.map((m) => {
+    const id = m.name.replace(/^models\//, '')
+    return { id, name: m.displayName, created: versionOf(id) }
+  })
+  return chatModels('gemini', raw, () => true).map((model) => {
+    const m = kept.find((k) => k.name === `models/${model.modelId}`)!
+    return {
+      ...model,
+      ...(m.description ? { about: m.description } : {}),
+      ...(m.inputTokenLimit
+        ? {
+            limits: {
+              context: m.inputTokenLimit,
+              input: m.inputTokenLimit,
+              ...(m.outputTokenLimit ? { output: m.outputTokenLimit } : {}),
+            },
+          }
+        : {}),
+      // Every Gemini chat model reads images.
+      capabilities: { vision: true, ...(m.thinking !== undefined ? { reasoning: m.thinking } : {}) },
+    }
+  })
+}
+
+const API = 'https://generativelanguage.googleapis.com/v1beta'
+
+/**
+ * Google's Gemini models, with a key from Google AI Studio. Untested against the real API so far:
+ * see docs/DECISIONS.md.
+ */
+export const gemini: ApiKeyProvider = {
+  id: 'gemini',
+  name: 'Gemini',
+  auth: 'api-key',
+  billing: 'per-token',
+  keyUrl: 'https://aistudio.google.com/apikey',
+  billingUrl: 'https://aistudio.google.com/usage',
+  keyPlaceholder: 'AIza…',
+  keyNote:
+    'On the free tier, Google may use your prompts and replies to improve its products. A key on a billed project isn’t used that way.',
+  catalogueId: 'google',
+  readsPdf: true,
+  async listModels(key) {
+    const listed: GeminiModel[] = []
+    let page = ''
+    do {
+      const body = (await getJson(
+        `${API}/models?pageSize=1000${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`,
+        {
+          'x-goog-api-key': key,
+        },
+      )) as { models?: GeminiModel[]; nextPageToken?: string }
+      listed.push(...(body.models ?? []))
+      page = body.nextPageToken ?? ''
+    } while (page)
+    return geminiModels(listed)
+  },
+  languageModel: (key, modelId, fetch) => createGoogleGenerativeAI({ apiKey: key, fetch })(modelId),
+  // https://ai.google.dev/api/tokens: the reply's whole request, wrapped, at `:countTokens`.
+  tokenCounter: {
+    url: (replyUrl) => replyUrl.replace(/:\w+(\?.*)?$/, ':countTokens'),
+    fields: ['contents', 'systemInstruction', 'tools', 'toolConfig', 'generationConfig'],
+    body: (fields, replyUrl) => ({
+      generateContentRequest: { model: /\/(models\/[^:]+):/.exec(replyUrl)?.[1], ...fields },
+    }),
+    read: (response) => (response as { totalTokens: number }).totalTokens,
+  },
+}

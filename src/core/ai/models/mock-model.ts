@@ -388,6 +388,43 @@ const NO_IMAGES: Scenario = {
   body: errorBody('invalid_request_error', 'This model does not support image input.'),
 }
 
+/**
+ * An example that fits a schema, so Mock can answer a structured reply (6.11): each field filled
+ * in after its name. Mock Mini ignores schemas, like a weak model, so a reply that doesn't fit
+ * can be tried too.
+ */
+export function exampleOf(schema: Record<string, unknown>, key = 'value'): unknown {
+  const s = schema as {
+    type?: string | string[]
+    properties?: Record<string, Record<string, unknown>>
+    items?: Record<string, unknown>
+    enum?: unknown[]
+    anyOf?: Record<string, unknown>[]
+    format?: string
+  }
+  if (s.enum?.length) return s.enum[0]
+  if (s.anyOf?.length) return exampleOf(s.anyOf[0]!, key)
+  const type = Array.isArray(s.type) ? s.type[0] : s.type
+  switch (type) {
+    case 'object':
+      return Object.fromEntries(
+        Object.entries(s.properties ?? {}).map(([name, field]) => [name, exampleOf(field, name)]),
+      )
+    case 'array':
+      return s.items ? [exampleOf(s.items, `${key} 1`), exampleOf(s.items, `${key} 2`)] : []
+    case 'number':
+      return 42.5
+    case 'integer':
+      return 3
+    case 'boolean':
+      return true
+    case 'null':
+      return null
+    default:
+      return s.format === 'date' ? '2026-12-08' : `Example ${key.replace(/[_-]+/g, ' ')}`
+  }
+}
+
 const hasImage = (prompt: LanguageModelV4Prompt): boolean =>
   prompt.some((m) => m.role === 'user' && m.content.some((p) => p.type === 'file' && p.mediaType.startsWith('image/')))
 
@@ -554,11 +591,16 @@ export class MockModel implements LanguageModelV4 {
   async doStream(options: LanguageModelV4CallOptions) {
     const limits = MOCK_LIMITS[this.modelId]
     const fits = !limits || tokens(promptText(options.prompt)) <= roomToSend(limits)
-    const scenario = !fits
+    const picked = !fits
       ? SCENARIOS['too-long']!
       : BLIND.has(this.modelId) && hasImage(options.prompt)
         ? NO_IMAGES
         : pickScenario(options.prompt)
+    const format = options.responseFormat
+    const scenario =
+      format?.type === 'json' && format.schema && !picked.status && this.modelId !== 'mock-mini'
+        ? { about: '', pace: 15, text: JSON.stringify(exampleOf(format.schema as Record<string, unknown>), null, 2) }
+        : picked
     if (scenario.status && (scenario.failures === undefined || this.failed++ < scenario.failures)) {
       // A real request takes a moment to fail, and a failed request throws before any stream exists.
       await sleep(300 * this.speed, undefined, { signal: options.abortSignal })

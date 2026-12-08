@@ -75,6 +75,8 @@ export function extractEntries(catalogue: unknown, catalogueIds: Record<Provider
   for (const [providerId, catalogueId] of Object.entries(catalogueIds)) {
     const models = (catalogue as Record<string, { models?: Record<string, RawModel> } | undefined>)?.[catalogueId]
       ?.models
+    // Kept empty, so a provider models.dev doesn't have isn't fetched again at every launch.
+    entries[providerId] = {}
     if (!models || typeof models !== 'object') continue
     const kept: Record<string, CatalogueEntry> = {}
     for (const [id, model] of Object.entries(models)) {
@@ -101,8 +103,10 @@ export class ModelCatalogue {
     private catalogueIds: Record<ProviderId, string>,
   ) {
     const saved = readJson<Cache>(file, { fetchedAt: 0, entries: {} })
-    // An older cache is missing fields: use it until the fresh one arrives, but fetch now.
-    this.cache = saved.version === CACHE_VERSION ? saved : { ...saved, fetchedAt: 0 }
+    // An older cache is missing fields, or a provider added since: use it until the fresh one
+    // arrives, but fetch now.
+    const current = saved.version === CACHE_VERSION && Object.keys(catalogueIds).every((id) => id in saved.entries)
+    this.cache = current ? saved : { ...saved, fetchedAt: 0 }
   }
 
   /** What we know about a model, also matching dated IDs like claude-haiku-4-5-20251001. */
