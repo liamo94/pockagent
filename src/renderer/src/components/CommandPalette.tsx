@@ -104,6 +104,8 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-model': <CpuIcon />,
   'choose-thinking': <LightbulbIcon />,
   'choose-persona': <DramaIcon />,
+  'pin-note': <PinIcon />,
+  'show-pins': <PinIcon />,
   'new-chat': <SquarePenIcon />,
   'open-chat': <MessagesSquareIcon />,
   'next-unread-chat': <MailIcon />,
@@ -173,6 +175,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   model: 'Choose a model…',
   thinking: 'Choose how hard it thinks…',
   persona: 'Choose a persona…',
+  pins: 'Search what’s pinned…',
   chat: 'Search chats…',
   running: 'Search running chats…',
   rename: 'New name…',
@@ -296,6 +299,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
   const pageLevels = fuzzySort(thinkingLevels(currentModelInfo), query, thinkingName)
   const pagePersonas = fuzzySort(personas, query, (p) => p.name)
+  const chatPins = useStore((s) => (s.currentChatId ? s.pins[s.currentChatId] : undefined))
+  const pagePins = fuzzySort(chatPins ?? [], query, (p) => `${p.name} ${p.text}`)
+  const setPinEditor = useStore((s) => s.setPinEditor)
 
   return (
     <>
@@ -332,6 +338,23 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             {pageModels.map((m) => (
               <CommandItem key={m.modelId} value={`model:${m.modelId}`} onSelect={() => close(() => void setModel(m))}>
                 <ModelRow model={m} selected={sameModel(m, currentModel)} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'pins' && (
+          <CommandGroup heading="Pinned">
+            {pagePins.map((p) => (
+              <CommandItem
+                key={p.id}
+                value={`pin:${p.id}`}
+                onSelect={() => setPinEditor({ chatId: p.chatId, pinId: p.id })}
+              >
+                <PinIcon />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate">{p.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">{oneLine(p.text)}</div>
+                </div>
               </CommandItem>
             ))}
           </CommandGroup>

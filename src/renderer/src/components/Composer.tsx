@@ -56,6 +56,7 @@ import {
 import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { ContextWarning } from './ContextWarning'
+import { PinnedStrip } from './Pins'
 import { Markdown } from './Markdown'
 import { ModelPicker, PersonaPicker, ProviderPicker, ThinkingPicker } from './ModelPicker'
 
@@ -377,6 +378,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       onDrop={onDrop}
     >
       <ContextWarning />
+      {chatId && <PinnedStrip chatId={chatId} />}
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
       {linkOffer && text.includes(linkOffer) && (

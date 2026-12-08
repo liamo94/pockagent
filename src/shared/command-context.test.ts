@@ -27,6 +27,7 @@ const base: CommandState = {
   draftReasoning: null,
   draftPersonaId: undefined,
   personas: [],
+  pins: {},
   defaultModel: null,
   providers: [anthropic],
   settings: null,

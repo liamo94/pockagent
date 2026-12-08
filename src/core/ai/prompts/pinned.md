@@ -1,0 +1,1 @@
+The user pinned these to the chat, so they stay in front of you for every reply. Each is a note they wrote or a copy of something said earlier in the conversation. Keep them in mind without repeating them back.

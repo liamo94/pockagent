@@ -445,6 +445,21 @@ export interface Persona extends Timestamps {
 
 export type PersonaPatch = Partial<Pick<Persona, 'name' | 'systemPrompt' | 'model' | 'reasoning'>>
 
+/**
+ * Text pinned to a chat: a note, or a copy of a message's text. It's sent with every request, in
+ * the system prompt, so compaction never folds it away (core/ai/context/build-context.ts).
+ */
+export interface Pin extends Timestamps {
+  id: string
+  chatId: string
+  name: string
+  text: string
+  /** The message it was copied from, if any. Editing the pin never changes the message. */
+  messageId: string | null
+}
+
+export type PinPatch = Partial<Pick<Pin, 'name' | 'text'>>
+
 /** An attachment to open or save: a saved one by its ID, or one still in the composer by its bytes. */
 export type AttachmentFile =
   { id: string; name: string } | { kind: AttachmentKind; name: string; mediaType: string; data: Uint8Array }
@@ -528,6 +543,7 @@ export type AppEvent =
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
   | { type: 'personas-changed' }
+  | { type: 'pins-changed'; chatId: string }
   /** The Quick answer shortcut: the compact answer view opens empty, for a question. */
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */

@@ -27,8 +27,6 @@ _Idea_ line says what it is.
 - **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".
-- **Pinned context** (Phase 6). Pin a file, note or snippet to a chat so it's always sent, survives
-  compaction, and can be updated in place. Today an attachment is part of one old message.
 - **Memory across chats** (Phase 6). Facts you ask it to keep ("I use pnpm", "British spelling") are
   added to every chat, with a page in Settings to see, edit and delete them. Saves repeating
   yourself in every chat.

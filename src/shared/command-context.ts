@@ -12,6 +12,7 @@ import type {
   ModelRef,
   NewChat,
   Persona,
+  Pin,
   ProviderInfo,
   ReasoningLevel,
   SavedPrompt,
@@ -41,6 +42,8 @@ export interface CommandState {
    */
   draftPersonaId: string | null | undefined
   personas: Persona[]
+  /** What's pinned to each chat that's been opened. */
+  pins: Record<string, Pin[]>
   defaultModel: ModelRef | null
   providers: ProviderInfo[]
   settings: Settings | null
@@ -150,6 +153,7 @@ export function commandContext(s: CommandState): CommandContext {
     thinkingName: provider && canThink(currentModelInfo(s)) ? thinkingName(currentReasoning(s)) : null,
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,
     personas: s.personas.length,
+    pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,
     expanded: s.expanded,
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,

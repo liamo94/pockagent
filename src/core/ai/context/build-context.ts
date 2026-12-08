@@ -2,7 +2,7 @@ import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResult
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import { noPdfText, pdfsAsFiles } from '@shared/pdf'
-import type { AttachmentMeta, Message, PageInfo, ToolPart } from '@shared/types'
+import type { AttachmentMeta, Message, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -39,6 +39,8 @@ export async function buildContext(input: {
    * shared/pdf.ts). The rest go as their text, as all of them do by default.
    */
   pdfPages?: number
+  /** Text pinned to the chat, sent with every request (pinnedText). */
+  pinned?: Pick<Pin, 'name' | 'text'>[]
 }): Promise<ModelContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -57,9 +59,12 @@ export async function buildContext(input: {
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
+  // Pins come after your system prompt and before a summary: they change less often than the
+  // summary does, so the prompt cache keeps more of the start.
   const parts = [
     input.noTools ? PROMPTS.noTools : '',
     input.systemPrompt.trim(),
+    pinnedText(input.pinned ?? []),
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]
   return { instructions: parts.filter(Boolean).join('\n\n') || undefined, messages }
@@ -67,6 +72,18 @@ export async function buildContext(input: {
 
 /** A name or link inside `"…"`, so one with a quote in it can't end it early. */
 const attribute = (value: string): string => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+/**
+ * What's pinned to a chat, as it goes in the system prompt: a line saying what these are, then
+ * each pin in tags with its name. In the system prompt rather than the conversation, it's above
+ * every message, so compaction's summary never replaces it and every reply sees it.
+ */
+export function pinnedText(pins: Pick<Pin, 'name' | 'text'>[]): string {
+  const shown = pins.filter((p) => p.text.trim())
+  if (shown.length === 0) return ''
+  const blocks = shown.map((p) => `<pinned name="${attribute(p.name)}">\n${p.text.trim()}\n</pinned>`)
+  return [PROMPTS.pinned, ...blocks].join('\n\n')
+}
 const inlineFile = (name: string, body: string): string => `<file name="${attribute(name)}">\n${body}\n</file>`
 /** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */
 const inlineFolder = (name: string, tree: string): string => `<folder name="${attribute(name)}">\n${tree}\n</folder>`

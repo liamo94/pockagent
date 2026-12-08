@@ -13,6 +13,8 @@ import type {
   ModelRef,
   Persona,
   PersonaPatch,
+  Pin,
+  PinPatch,
   ReasoningLevel,
   ReplyReasoning,
   SavedPrompt,
@@ -178,6 +180,20 @@ export const MIGRATIONS = [
   );
   ALTER TABLE chats ADD COLUMN persona_id TEXT;
   `,
+  // Text pinned to a chat, sent with every request: a note, or a copy of a message's text.
+  `
+  CREATE TABLE pins (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL REFERENCES chats(id),
+    name TEXT NOT NULL,
+    text TEXT NOT NULL,
+    message_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX pins_by_chat ON pins(chat_id);
+  `,
 ]
 
 /**
@@ -217,6 +233,28 @@ interface PersonaRow {
   updated_at: number
   deleted_at: number | null
 }
+
+interface PinRow {
+  id: string
+  chat_id: string
+  name: string
+  text: string
+  message_id: string | null
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+const toPin = (row: PinRow): Pin => ({
+  id: row.id,
+  chatId: row.chat_id,
+  name: row.name,
+  text: row.text,
+  messageId: row.message_id,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
 
 const toPersona = (row: PersonaRow): Persona => ({
   id: row.id,
@@ -759,6 +797,45 @@ export class SqliteChatStore implements ChatStore {
         id,
       )
     return this.livePrompt(id)
+  }
+
+  async listPins(chatId: string): Promise<Pin[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM pins WHERE chat_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid')
+      .all(chatId) as PinRow[]
+    return rows.map(toPin)
+  }
+
+  private livePin(id: string): Pin {
+    const row = this.db.prepare('SELECT * FROM pins WHERE id = ? AND deleted_at IS NULL').get(id) as PinRow | undefined
+    if (!row) throw new Error('That pin no longer exists.')
+    return toPin(row)
+  }
+
+  async addPin(chatId: string, pin: Pick<Pin, 'name' | 'text' | 'messageId'>): Promise<Pin> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare(
+        'INSERT INTO pins (id, chat_id, name, text, message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(id, chatId, pin.name, pin.text, pin.messageId, now, now)
+    return this.livePin(id)
+  }
+
+  async updatePin(id: string, patch: PinPatch): Promise<Pin> {
+    const current = this.livePin(id)
+    this.db
+      .prepare('UPDATE pins SET name = ?, text = ?, updated_at = ? WHERE id = ?')
+      .run(patch.name ?? current.name, patch.text ?? current.text, this.now(), id)
+    return this.livePin(id)
+  }
+
+  async deletePin(id: string): Promise<Pin> {
+    const pin = this.livePin(id)
+    const now = this.now()
+    this.db.prepare('UPDATE pins SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+    return pin
   }
 
   async listPersonas(): Promise<Persona[]> {

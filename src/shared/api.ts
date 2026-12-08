@@ -12,6 +12,8 @@ import type {
   PdfInfo,
   Persona,
   PersonaPatch,
+  Pin,
+  PinPatch,
   ProviderId,
   ProviderInfo,
   ReasoningLevel,
@@ -254,6 +256,14 @@ export interface PockagentApi {
     update(id: string, patch: PersonaPatch): Promise<void>
     delete(id: string): Promise<void>
   }
+  /** Text pinned to a chat, sent with every request (shared/pins.ts). */
+  pins: {
+    /** What's pinned to the chat, oldest first. */
+    list(chatId: string): Promise<Pin[]>
+    add(chatId: string, pin: Pick<Pin, 'name' | 'text' | 'messageId'>): Promise<Pin>
+    update(id: string, patch: PinPatch): Promise<void>
+    delete(id: string): Promise<void>
+  }
   /** Images in replies (shared/reply-images.ts). */
   images: {
     /**
@@ -342,6 +352,12 @@ export const API_METHODS = {
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },
   usage: { list: true },
+  pins: {
+    list: true,
+    add: true,
+    update: true,
+    delete: true,
+  },
   personas: {
     list: true,
     create: true,

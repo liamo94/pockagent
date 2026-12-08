@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Message, MessagePart } from '@shared/types'
 import { PROMPTS } from '../prompts'
-import { buildContext } from './build-context'
+import { buildContext, pinnedText } from './build-context'
 
 let nextId = 0
 const message = (role: Message['role'], parts: MessagePart[], extra: Partial<Message> = {}): Message => ({
@@ -156,6 +156,30 @@ describe('buildContext', () => {
     // First, where it never changes, so the prompt cache still matches after a summary arrives.
     expect(toolless.instructions).toBe(`${PROMPTS.noTools}\n\nBe brief.`)
     expect((await build(messages, 'Be brief.')).instructions).toBe('Be brief.')
+  })
+
+  it('sends what’s pinned after the system prompt and before a summary, so compaction keeps it', async () => {
+    const context = await buildContext({
+      messages: [
+        message('summary', [{ type: 'text', text: 'They covered the old question.' }]),
+        message('user', [{ type: 'text', text: 'New question' }]),
+      ],
+      systemPrompt: 'Be brief.',
+      loadAttachment: async () => null,
+      pinned: [
+        { name: 'Stack "v2"', text: 'Postgres 16, Node 24.\n' },
+        { name: 'Empty', text: '  ' },
+      ],
+    })
+    expect(context.instructions).toBe(
+      [
+        'Be brief.',
+        PROMPTS.pinned,
+        '<pinned name="Stack &quot;v2&quot;">\nPostgres 16, Node 24.\n</pinned>',
+        `${PROMPTS.compacted}\n\n<summary>\nThey covered the old question.\n</summary>`,
+      ].join('\n\n'),
+    )
+    expect(pinnedText([])).toBe('')
   })
 
   it('sends the latest summary in place of the messages before it', async () => {

@@ -104,6 +104,24 @@ describe('SqliteChatStore', () => {
     })
   })
 
+  it('keeps what’s pinned to each chat, oldest first', async () => {
+    const chat = await store.createChat(model)
+    const other = await store.createChat(model)
+    const spec = await store.addPin(chat.id, { name: 'Spec', text: 'Build it.', messageId: 'm1' })
+    await store.addPin(chat.id, { name: 'Note', text: 'Be brief.', messageId: null })
+    await store.addPin(other.id, { name: 'Elsewhere', text: 'x', messageId: null })
+    expect((await store.listPins(chat.id)).map((p) => p.name)).toEqual(['Spec', 'Note'])
+
+    expect(await store.updatePin(spec.id, { text: 'Build it well.' })).toMatchObject({
+      name: 'Spec',
+      text: 'Build it well.',
+      messageId: 'm1',
+    })
+    expect((await store.deletePin(spec.id)).chatId).toBe(chat.id)
+    expect((await store.listPins(chat.id)).map((p) => p.name)).toEqual(['Note'])
+    await expect(store.updatePin(spec.id, { name: 'Back' })).rejects.toThrow('no longer exists')
+  })
+
   it('keeps personas by name, and a chat’s persona until it’s changed', async () => {
     const editor = await store.createPersona('Editor', '')
     await store.createPersona('analyst', 'You analyse.')

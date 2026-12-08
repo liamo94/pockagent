@@ -11,6 +11,7 @@ import type {
   ModelInfo,
   ModelRef,
   Persona,
+  Pin,
   ProviderId,
   ProviderInfo,
   ReasoningLevel,
@@ -33,10 +34,11 @@ import {
   quickStart,
 } from '@shared/command-context'
 import { chatSettings, findPersona, personaSettings, settingsBefore } from '@shared/personas'
+import { pinName } from '@shared/pins'
 import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
-import { applyDelta } from '@shared/message-parts'
+import { applyDelta, messageText } from '@shared/message-parts'
 import { Batcher } from '@shared/batcher'
 import { availableModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
@@ -55,6 +57,7 @@ export type PalettePage =
   | 'model'
   | 'thinking'
   | 'persona'
+  | 'pins'
   | 'chat'
   | 'running'
   | 'rename'
@@ -179,6 +182,10 @@ interface State {
   prompts: SavedPrompt[]
   /** Your personas, by name. */
   personas: Persona[]
+  /** What's pinned to each chat that's been opened, oldest first. */
+  pins: Record<string, Pin[]>
+  /** The pin open to read and edit, or a new note being pinned (`pinId` null), in a chat. */
+  pinEditor: { chatId: string; pinId: string | null } | null
   /**
    * Text selected in another app (the "Act on selected text" shortcut), and the chat its action
    * went to, once you've picked one. `replaces` when ↩ should paste the reply over the selection.
@@ -268,6 +275,12 @@ interface Actions {
    * its persona off (null). A toast says what changed, with Undo.
    */
   setPersona(personaId: string | null): Promise<void>
+  /** Pins a copy of a message's text to its chat. */
+  pinMessage(message: Message): Promise<void>
+  /** Takes a pin off its chat, with Undo. */
+  unpin(pin: Pin): Promise<void>
+  /** Opens a pin to read and edit (or a new note, with null) in the chat on screen, or closes it. */
+  setPinEditor(editor: State['pinEditor']): void
   /** Gives the chat on screen its own system prompt, or null to use your custom instructions. */
   setSystemPrompt(systemPrompt: string | null): Promise<void>
   /**
@@ -364,6 +377,10 @@ export const useStore = create<StoreState>()((set, get) => {
   const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
   const loadPrompts = async (): Promise<void> => set({ prompts: await api.prompts.list() })
   const loadPersonas = async (): Promise<void> => set({ personas: await api.personas.list() })
+  const loadPins = async (chatId: string): Promise<void> => {
+    const pins = await api.pins.list(chatId)
+    set((s) => ({ pins: { ...s.pins, [chatId]: pins } }))
+  }
   const loadProviders = async (): Promise<void> => {
     const [providers, defaultModel] = await Promise.all([api.providers.list(), api.providers.defaultModel()])
     set({ providers, defaultModel })
@@ -690,6 +707,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'personas-changed':
         void loadPersonas()
         break
+      case 'pins-changed':
+        if (event.chatId in get().pins || event.chatId === get().currentChatId) void loadPins(event.chatId)
+        break
       case 'prompts-changed':
         void loadPrompts()
         break
@@ -728,6 +748,8 @@ export const useStore = create<StoreState>()((set, get) => {
     recentCommands: [],
     prompts: [],
     personas: [],
+    pins: {},
+    pinEditor: null,
     selection: null,
     quick: false,
     quickChat: null,
@@ -777,7 +799,7 @@ export const useStore = create<StoreState>()((set, get) => {
       }))
       api.chats.viewing(chatId)
       forgetUnusedChats()
-      if (chatId) await loadMessages(chatId)
+      if (chatId) await Promise.all([loadMessages(chatId), loadPins(chatId)])
       get().focusComposer()
     },
 
@@ -862,6 +884,19 @@ export const useStore = create<StoreState>()((set, get) => {
 
     setModel: (model) => setModelOf(get().currentChatId, model),
     setPersona: (personaId) => setPersonaOf(get().currentChatId, personaId),
+    async pinMessage(message) {
+      const name = pinName(message)
+      await api.pins.add(message.chatId, { name, text: messageText(message), messageId: message.id })
+      toast(`Pinned “${name}”. It goes with every message in this chat.`)
+    },
+    async unpin(pin) {
+      await api.pins.delete(pin.id)
+      const { chatId, name, text, messageId } = pin
+      toast(`Unpinned “${name}”.`, {
+        action: { label: 'Undo', onClick: () => reportErrors(api.pins.add(chatId, { name, text, messageId })) },
+      })
+    },
+    setPinEditor: (pinEditor) => set({ pinEditor, palette: null }),
     async setReasoning(reasoning) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setReasoning(chatId, reasoning)

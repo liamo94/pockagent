@@ -28,6 +28,8 @@ export interface CommandContext {
   personaName: string | null
   /** How many personas you've made (Settings → Personas). */
   personas: number
+  /** How many pins the chat on screen has. */
+  pinCount: number
   expanded: boolean
   pinned: boolean
   /** You hid the sidebar of the expanded window. */
@@ -410,6 +412,19 @@ export const COMMANDS = [
   },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'edit-system-prompt', title: 'System prompt…', runsIn: 'window' },
+  {
+    id: 'pin-note',
+    title: 'Pin a note…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat,
+  },
+  {
+    id: 'show-pins',
+    title: 'Pinned…',
+    label: (ctx) => `Pinned (${ctx.pinCount})…`,
+    runsIn: 'window',
+    when: (ctx) => ctx.pinCount > 0,
+  },
   // Each way to attach something to the chat on screen, together so typing "attach" lists them all.
   { id: 'attach-clipboard', title: 'Attach clipboard', runsIn: 'window' },
   { id: 'attach-file', title: 'Attach file…', runsIn: 'window' },

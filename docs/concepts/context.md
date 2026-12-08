@@ -32,11 +32,31 @@ This has consequences:
 - Failed replies are left out, even if some text arrived before the error, so the model never
   sees half an answer as something it said. Empty replies are left out too. Replies you stopped
   stay in: you saw them and carried on.
+- What's **pinned** to the chat goes in the system prompt, after your instructions: a line saying
+  what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
   goes in the system prompt (see [compaction](compaction.md)).
 
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
 result is; see [tokens and cost](tokens-and-cost.md#estimating).
+
+## Pinned context
+
+A long chat loses its start: compaction replaces old messages with a summary, and a summary keeps
+the gist, not the exact spec you pasted or the plan the model wrote. Pinning keeps a piece of text
+in front of the model on every turn. You pin a note, or a copy of a message's text, and it shows as
+a chip above the composer.
+
+Where it goes is the interesting part. The conversation is the part compaction rewrites, so pins
+go in the system prompt instead, which compaction never touches. They sit after your instructions
+and before the summary: pins change less often than the summary does, and the
+[prompt cache](prompt-caching.md) only reads a request's start up to the first thing that
+changed. Editing a pin changes the system prompt, so the next request writes the chat to the cache
+again, the same as changing the system prompt does.
+
+A pin is a copy. Editing it leaves the message it came from alone, so the history stays as it was
+sent. It also costs its tokens on every request, which is why the chips only show when something
+is pinned, and each one's hover says roughly how many tokens it adds (`shared/pins.ts`).
 
 ## PDFs
 

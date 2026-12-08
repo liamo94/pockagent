@@ -13,6 +13,7 @@ import {
   ImageIcon,
   LoaderCircleIcon,
   PencilIcon,
+  PinIcon,
   RotateCcwIcon,
   ScanSearchIcon,
   TriangleAlertIcon,
@@ -250,6 +251,7 @@ function UserMessage({
   const actions = (text || canEdit) && !editing && (
     <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100">
       {text && <CopyButton text={text} iconOnly />}
+      {text && <PinButton message={message} />}
       {canEdit && (
         <Button variant="quiet" size="icon-action" aria-label="Edit" title="Edit" onClick={edit.start}>
           <PencilIcon className="size-3.5" />
@@ -330,6 +332,22 @@ function runAction(action: ErrorAction): void {
  * Copy for a reply: its Markdown and formatted text together, for the app it's pasted into to
  * pick (shared/formatted.ts), with a menu for either on its own.
  */
+/** Pins a copy of the message's text to the chat, to go with every message from now on. */
+function PinButton({ message }: { message: Message }) {
+  const pinMessage = useStore((s) => s.pinMessage)
+  return (
+    <Button
+      variant="quiet"
+      size="icon-action"
+      aria-label="Pin to chat"
+      title="Pin to chat: send a copy of this with every message, so it’s never summarised away"
+      onClick={() => reportErrors(pinMessage(message))}
+    >
+      <PinIcon className="size-3.5" />
+    </Button>
+  )
+}
+
 function ReplyCopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   return (
@@ -498,6 +516,7 @@ function AssistantMessage({
               </>
             )}
           {canPaste && <PasteButton text={text} isLast={isLast} />}
+          {text && !streaming && <PinButton message={message} />}
           {recording && (
             <Button
               title="Inspect: see the request behind this reply"

@@ -78,6 +78,17 @@ something, and paste the answer back where you were.
   - New chats can start with one: Settings → Chat → Persona (None by default). Its model and level
     win over the default model and Settings' thinking level, and anything you pick for the new
     chat wins over it. Quick answers and acting on selected text start with it too.
+- **Pinned context** (6.3): a typed note, or a copy of a message's text (yours or a reply), pinned
+  to a chat and sent with every request. Files and images can't be pinned.
+  - It goes in the system prompt, after the chat's instructions and before a compaction summary,
+    as `<pinned name="…">` blocks under one line saying what they are (`pinned.md`), so compaction
+    never folds it away (`pinnedText` in `core/ai/context/build-context.ts`).
+  - A strip of chips above the composer, only when something is pinned. A chip's hover gives
+    roughly what it adds to every request; clicking opens it to read and edit (name and text),
+    and × unpins it with Undo. Messages get a "Pin to chat" button beside Copy; ⌘K has "Pin a
+    note…" (a chat that's been saved) and "Pinned (n)…", a page that opens each.
+  - A pin is a copy: editing it never changes the message, and the dialog says so.
+  - A message's pin is named after its first line, as plain text, up to 40 characters.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
   _(Default I chose; not discussed.)_ They're fetched at launch, and again when you open the window
   if they're more than 6 hours old, since the app can stay running for weeks. The same refresh

@@ -255,6 +255,19 @@ describe('ChatService', () => {
     expect((await lastMessage(store, chat.id)).reasoning).toEqual({ asked: 'max', sent: 'high' })
   })
 
+  it('sends what’s pinned to the chat with every reply, in the system prompt', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await store.addPin(chat.id, { name: 'Stack', text: 'Postgres 16.', messageId: null })
+
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+
+    const system = chatModel.doStreamCalls[0]!.prompt.find((m) => m.role === 'system')?.content
+    expect(system).toContain('<pinned name="Stack">\nPostgres 16.\n</pinned>')
+  })
+
   it('sends no thinking level to a model that can’t think, and keeps the chat’s for later', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
     const { store, service } = setup(chatModel)

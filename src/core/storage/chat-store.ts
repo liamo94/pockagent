@@ -12,6 +12,8 @@ import type {
   ModelRef,
   Persona,
   PersonaPatch,
+  Pin,
+  PinPatch,
   ReasoningLevel,
   ReplyReasoning,
   SavedPrompt,
@@ -104,6 +106,13 @@ export interface ChatStore {
   createPrompt(name: string): Promise<SavedPrompt>
   updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt>
   deletePrompt(id: string): Promise<void>
+
+  /** What's pinned to a chat, oldest first. */
+  listPins(chatId: string): Promise<Pin[]>
+  addPin(chatId: string, pin: Pick<Pin, 'name' | 'text' | 'messageId'>): Promise<Pin>
+  updatePin(id: string, patch: PinPatch): Promise<Pin>
+  /** Resolves to the pin as it was, so its chat can be told. */
+  deletePin(id: string): Promise<Pin>
 
   /** Personas, by name. */
   listPersonas(): Promise<Persona[]>

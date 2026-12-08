@@ -17,6 +17,7 @@ import { MessageList } from './components/MessageList'
 import { QuickView } from './components/QuickView'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar } from './components/Sidebar'
+import { PinDialog } from './components/Pins'
 import { SystemPromptDialog } from './components/SystemPromptDialog'
 import { Welcome } from './components/Welcome'
 
@@ -120,6 +121,7 @@ export function App() {
       </div>
       <CommandPalette />
       <SystemPromptDialog />
+      <PinDialog />
       <FolderPicker />
       <AttachmentTextDialog />
       <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />

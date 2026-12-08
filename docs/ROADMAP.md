@@ -37,12 +37,10 @@ in a later phase turns out to be cheap, pull it forward.
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-The order agreed at the start of the phase, one PR a task: 3, 4; then branches, 5, 6, 8,
+The order agreed at the start of the phase, one PR a task: 4; then branches, 5, 6, 8,
 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-3. **Pinned context.** A file, note or snippet pinned to a chat is sent every turn, kept through
-   compaction, and can be edited in place. Concept page: context.
 4. **Memory across chats.** Facts you ask it to keep, added to every chat, with a Settings page to
    see, edit and delete them. Concept page: memory (new).
 5. **Edit any message,** which starts a branch from it (`parentId` is ready).
@@ -57,7 +55,8 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
 9. **Side by side.** One prompt to two models, in two columns. Keep the better reply.
 10. **Capability checks** before sending: images to a model without vision, a long chat to a small
     window. A quick answer's model (6.24) is often a small one, so check ⌃⌥S's screenshot against
-    it too.
+    it too. And pins (6.3): they go in the system prompt, which compaction can't shrink, so warn
+    when they take a big share of the window, and say so when they alone don't fit.
 11. **Structured output,** used first by saved prompts that set a schema. Concept page: structured
     output (new).
 12. **Gemini and OpenRouter,** one provider file each.
