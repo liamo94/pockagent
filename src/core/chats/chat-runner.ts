@@ -325,10 +325,17 @@ export class ChatRunner {
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
     const reasoning = levelToSend(chat.reasoning, await this.infoOf(model))
-    // A structured reply: the provider holds the model to the schema, or it's asked in words.
-    const held = !!format && this.deps.providers.holdsToSchema(model.providerId)
-    const shaped = (base: ModelContext): ModelContext => (format && !held ? askForFormat(base, format) : base)
-    const how = { model, reasoning, ...(format && held ? { output: format } : {}) }
+    // A structured reply: the provider holds the model to the schema, or it's asked in words (Claude
+    // Code, Apple Intelligence, and models OpenRouter says can't be held to one). Not a Continue: it
+    // carries on half-written JSON, which a fresh object held to the schema would start again. The
+    // finished reply is checked either way.
+    const asking = continuing ? null : format
+    const held =
+      !!asking &&
+      this.deps.providers.holdsToSchema(model.providerId) &&
+      (await this.infoOf(model))?.capabilities?.structuredOutput !== false
+    const shaped = (base: ModelContext): ModelContext => (asking && !held ? askForFormat(base, asking) : base)
+    const how = { model, reasoning, ...(asking && held ? { output: asking } : {}) }
     let sent = shaped(context)
     let attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once

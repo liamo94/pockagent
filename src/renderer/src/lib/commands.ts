@@ -14,6 +14,7 @@ import {
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
+import type { Message } from '@shared/types'
 import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { chooseFolder } from './folders'
@@ -43,6 +44,26 @@ export const copyReply = (markdown: string, done = 'Reply copied.'): void =>
 /** Pastes a reply into the app you came from, as Markdown and formatted text, for it to pick. */
 export const pasteReply = (markdown: string): void =>
   reportErrors(api.window.pasteBack(markdown, markdownToHtml(markdown)))
+
+/**
+ * Deletes the version of a message on screen and what's below it (6.28), showing the one before
+ * it, with Undo in the toast to put it back.
+ */
+export const deleteVersion = (message: Pick<Message, 'id' | 'chatId'>): void =>
+  reportErrors(
+    api.messages.deleteVersion(message.chatId, message.id).then(({ deleted, below }) => {
+      const said = below
+        ? `Deleted this version and ${below === 1 ? 'the message' : `${below} messages`} below it.`
+        : 'Deleted this version.'
+      toast(said, {
+        action: {
+          label: 'Undo',
+          onClick: () => reportErrors(api.messages.restoreVersion(message.chatId, deleted)),
+        },
+      })
+      useStore.getState().focusComposer()
+    }),
+  )
 
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
@@ -154,6 +175,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'side-by-side': () => useStore.getState().openPalette('alongside'),
   'previous-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, -1)),
   'next-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, 1)),
+  'delete-version': (ctx) => deleteVersion(ctx.branched!),
   'edit-last-message': (ctx) =>
     useStore.getState().setEditRequested(ctx.messages.findLast((m) => m.role === 'user')?.id ?? null),
   'select-previous-message': () => useStore.getState().selectMessage(-1),

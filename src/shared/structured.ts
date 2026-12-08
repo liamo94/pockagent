@@ -35,6 +35,34 @@ export function fieldsSchema(fields: ShapeField[]): JsonSchema {
   }
 }
 
+/**
+ * Whether a schema keeps to what strict modes take (OpenAI's, and OpenRouter's, which passes it on):
+ * every object lists all its properties as required and allows no others. The fields always make
+ * one; a schema of your own may not, and a strict mode refuses the whole request for it.
+ */
+export function strictSchema(schema: object): boolean {
+  const s = schema as {
+    type?: string | string[]
+    properties?: Record<string, JsonSchema>
+    required?: string[]
+    additionalProperties?: unknown
+    items?: JsonSchema
+    anyOf?: JsonSchema[]
+    $defs?: Record<string, JsonSchema>
+  }
+  if ([s.type].flat().includes('object') || s.properties) {
+    const keys = Object.keys(s.properties ?? {})
+    if (s.additionalProperties !== false || keys.some((key) => !s.required?.includes(key))) return false
+  }
+  const nested = [
+    ...Object.values(s.properties ?? {}),
+    ...(s.items ? [s.items] : []),
+    ...(s.anyOf ?? []),
+    ...Object.values(s.$defs ?? {}),
+  ]
+  return nested.every(strictSchema)
+}
+
 /** A shape's schema: your own when you wrote one, else the fields'. Null when it has neither. */
 export function shapeSchema(shape: ReplyShape | null): JsonSchema | null {
   if (!shape) return null

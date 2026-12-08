@@ -32,7 +32,9 @@ Parts are saved as JSON in the `messages.parts` column. The plain text also goes
   remembers which branch is on screen by its last message (`chats.leaf_id`), and `listMessages`
   walks up the parents from there. Everything that builds a request reads that list, so the model
   only ever sees one branch, as if the others never happened.
-- `branch`: which version of itself a message is ("2 of 3"), worked out when the list is read.
+- `branch`: which version of itself a message is ("2 of 3"), worked out whenever a message is read.
+  Deleting a version (`deleteVersion`) soft-deletes it and everything below it, then shows a
+  sibling; Undo clears `deleted_at` on just those rows.
 - `comparedWith`: side by side, two models answer one message at once, as two siblings that name
   each other. Only one is on the branch, so the model never sees the other; the screen shows both
   until you keep one, which turns them into ordinary versions.

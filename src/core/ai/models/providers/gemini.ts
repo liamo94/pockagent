@@ -81,9 +81,12 @@ export const gemini: ApiKeyProvider = {
     const listed: GeminiModel[] = []
     let page = ''
     do {
-      const body = (await getJson(`${API}/models?pageSize=1000${page ? `&pageToken=${page}` : ''}`, {
-        'x-goog-api-key': key,
-      })) as { models?: GeminiModel[]; nextPageToken?: string }
+      const body = (await getJson(
+        `${API}/models?pageSize=1000${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`,
+        {
+          'x-goog-api-key': key,
+        },
+      )) as { models?: GeminiModel[]; nextPageToken?: string }
       listed.push(...(body.models ?? []))
       page = body.nextPageToken ?? ''
     } while (page)

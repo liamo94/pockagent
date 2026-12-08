@@ -458,6 +458,13 @@ export const COMMANDS = [
     when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at < ctx.branched.branch.of,
   },
   {
+    id: 'delete-version',
+    title: 'Delete this version',
+    label: (ctx) => `Delete this version (${ctx.branched!.branch!.at} of ${ctx.branched!.branch!.of})`,
+    runsIn: 'window',
+    when: (ctx) => !ctx.busy && !!ctx.branched?.branch,
+  },
+  {
     id: 'fork-chat',
     title: 'Fork from here',
     runsIn: 'window',

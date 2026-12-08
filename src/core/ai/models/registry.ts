@@ -76,6 +76,7 @@ export class ProviderRegistry {
           ...base,
           auth: 'cli',
           about: d.about,
+          ...(d.setup ? { setup: d.setup } : {}),
           connected: !!connection,
           status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
           models: connection ? this.state.models(d.id).map((m) => withPdf(d, this.fromCatalogue(m))) : [],

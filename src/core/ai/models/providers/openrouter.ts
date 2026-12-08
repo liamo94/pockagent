@@ -1,6 +1,7 @@
-import type { LanguageModelV4, LanguageModelV4CallOptions } from '@ai-sdk/provider'
+import type { JSONValue, LanguageModelV4, LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { wrapLanguageModel } from 'ai'
+import { strictSchema } from '@shared/structured'
 import type { ModelInfo, ModelPrice } from '@shared/types'
 import type { ApiKeyProvider } from '../definition'
 import { getJson } from './http'
@@ -69,6 +70,8 @@ export function routerModels(listed: RouterModel[]): ModelInfo[] {
           pdf: inputs.includes('file'),
           reasoning: !!m.supported_parameters?.includes('reasoning'),
           tools: !!m.supported_parameters?.includes('tools'),
+          // A host without it ignores the schema, so the reply shape is asked for in words.
+          structuredOutput: !!m.supported_parameters?.includes('structured_outputs'),
         },
       }
     })
@@ -113,6 +116,26 @@ export function withReasoning(params: LanguageModelV4CallOptions): LanguageModel
   return { ...params, providerOptions: { ...params.providerOptions, openrouter: { ...own, reasoning: { effort } } } }
 }
 
+/**
+ * OpenRouter's provider asks for strict structured output, which OpenAI's models refuse for a
+ * schema that leaves a field optional (strictSchema). A schema you wrote yourself that isn't strict
+ * goes non-strict: `providerOptions.openrouter` is spread over the request body, so this replaces
+ * the provider's `response_format`.
+ */
+export function strictWhenItCan(params: LanguageModelV4CallOptions): LanguageModelV4CallOptions {
+  const format = params.responseFormat
+  if (format?.type !== 'json' || !format.schema || strictSchema(format.schema)) return params
+  const own = (params.providerOptions?.openrouter ?? {}) as Record<string, unknown>
+  const loose = { name: format.name ?? 'response', schema: format.schema as JSONValue, strict: false }
+  return {
+    ...params,
+    providerOptions: {
+      ...params.providerOptions,
+      openrouter: { ...own, response_format: { type: 'json_schema', json_schema: loose } },
+    },
+  }
+}
+
 const API = 'https://openrouter.ai/api/v1'
 
 /**
@@ -143,7 +166,7 @@ export const openrouter: ApiKeyProvider = {
       }),
       middleware: {
         specificationVersion: 'v4',
-        transformParams: async ({ params }) => withReasoning(params),
+        transformParams: async ({ params }) => strictWhenItCan(withReasoning(params)),
       },
     }),
 }

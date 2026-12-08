@@ -8,6 +8,7 @@ import {
   partialReply,
   readSchema,
   replyFormat,
+  strictSchema,
   structuredCopies,
 } from './structured'
 import type { ShapeField } from './types'
@@ -44,6 +45,32 @@ describe('fieldsSchema', () => {
     expect(replyFormat({ name: 'Event', shape: { fields: event, schema: null } })?.schema).toEqual(fieldsSchema(event))
     expect(replyFormat({ name: 'Event', shape: { fields: [], schema: null } })).toBeNull()
     expect(replyFormat({ name: 'Event', shape: null })).toBeNull()
+  })
+})
+
+describe('strictSchema', () => {
+  it('says whether every object requires all its fields and allows no others, nested ones too', () => {
+    expect(strictSchema(fieldsSchema(event))).toBe(true)
+    const loose = { type: 'object', properties: { title: { type: 'string' } } }
+    expect(strictSchema(loose)).toBe(false)
+    expect(strictSchema({ ...loose, required: ['title'], additionalProperties: false })).toBe(true)
+    const list = (item: object) => ({
+      type: 'object',
+      properties: { people: { type: 'array', items: item } },
+      required: ['people'],
+      additionalProperties: false,
+    })
+    expect(strictSchema(list({ type: 'object', properties: { name: { type: 'string' } } }))).toBe(false)
+    expect(
+      strictSchema(
+        list({
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          required: ['name'],
+          additionalProperties: false,
+        }),
+      ),
+    ).toBe(true)
   })
 })
 
