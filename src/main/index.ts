@@ -18,7 +18,10 @@ import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
-import { registerAttachmentScheme, serveAttachments } from './attachments'
+import { registerSchemes, serveAttachments } from './attachments'
+import { PreviewPages } from './previews'
+import { DocumentReader } from '@core/ai/context/document-reader'
+import createOfficeWorker from '@core/ai/context/office-worker?nodeWorker'
 import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
@@ -35,7 +38,7 @@ import { ChatWindow } from './window'
  * lives in core/ (Electron-free) and main/api/ (what the UI can ask for); this file only wires.
  */
 
-registerAttachmentScheme()
+registerSchemes()
 
 /** How old model lists can get before opening the window fetches them again. */
 const MODEL_REFRESH_INTERVAL = 6 * 60 * 60 * 1000
@@ -63,6 +66,8 @@ async function start(): Promise<void> {
   await store.purgeDeleted()
   const purgeTimer = setInterval(() => void store.purgeDeleted(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
+  const previews = new PreviewPages()
+  const documents = new DocumentReader(() => createOfficeWorker({}))
 
   const chatWindow = new ChatWindow(state)
   const emit = chatWindow.send.bind(chatWindow)
@@ -154,6 +159,7 @@ async function start(): Promise<void> {
     settings,
     emit,
     isWindowVisible: () => chatWindow.isVisible(),
+    readDocument: (name, format, data) => documents.read(name, format, data),
     onStatusesChanged: (statuses) => tray.setStatuses(statuses),
     onUnseenReply: (chat, message) => {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
@@ -228,6 +234,8 @@ async function start(): Promise<void> {
     state,
     commands,
     clipboard,
+    previews,
+    documents,
     chatWindow,
     recorder,
     dev,
@@ -235,6 +243,7 @@ async function start(): Promise<void> {
     applySettings,
   }
   serveAttachments(store)
+  previews.serve()
   // Copies opened before a crash or a forced quit.
   clearCopies()
   serveApi(createApi(ctx), chatWindow.win.webContents)

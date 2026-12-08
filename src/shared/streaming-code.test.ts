@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { codeChunks, fencedCode } from './streaming-code'
+import { codeChunks, fencedCode, streamingCode } from './streaming-code'
 
 /** The first block of `markdown` as the real parser reads it, if it's code. */
 function parsed(markdown: string): { lang?: string; value: string } | null {
@@ -9,6 +9,14 @@ function parsed(markdown: string): { lang?: string; value: string } | null {
 }
 
 const BLOCK = '````ts title="a.ts"\nconst a = 1\n\n  indented\n```\n````\n\nAfter\n'
+
+describe('streamingCode', () => {
+  it('streams a code block a run of lines at a time, but not a ```math one, which is maths', () => {
+    expect(streamingCode('```py\nx = 1\n')).toEqual({ language: 'py', code: 'x = 1\n', end: null })
+    expect(streamingCode('```math\nx^2 +\n')).toBeNull()
+    expect(streamingCode('Text')).toBeNull()
+  })
+})
 
 describe('fencedCode', () => {
   it('reads the language, the code and where the block ends', () => {

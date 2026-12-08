@@ -157,9 +157,15 @@ interface State {
   quick: boolean
   /**
    * What the answer view shows once you've asked or picked an action: what you asked for, and its
-   * chat, once main has started it. `replaces` when ↩ pastes the reply over the selection.
+   * chat, once main has started it. `replaces` when ↩ pastes the reply over the selection. `shot`:
+   * the ⌃⌥S screenshot it asks about, as sent, with a `data:` address for its thumbnail.
    */
-  quickChat: { chatId: string | null; asked: string; replaces: boolean } | null
+  quickChat: {
+    chatId: string | null
+    asked: string
+    replaces: boolean
+    shot?: { image: AttachmentInput; url: string }
+  } | null
   /**
    * ⌃⌥S's screenshot, for the answer view to ask about, until you ask, open it in the window or
    * leave the view. It shows at once (`shot`, from the original); `shrunk` is it scaled down to
@@ -178,6 +184,8 @@ interface State {
   selectedMessageId: string | null
   /** The thoughts, tool calls and summaries you opened, by `foldKey`. See shared/open-folds.ts. */
   openFolds: OpenFolds
+  /** The composer shows its draft rendered as Markdown (⌘⇧P) instead of the text box. */
+  composerPreview: boolean
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
   editLastRequested: boolean
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
@@ -280,6 +288,7 @@ interface Actions {
   closeFind(): void
   setFoundMessage(messageId: string | null): void
   setFoldOpen(key: string, open: boolean): void
+  setComposerPreview(on: boolean): void
   /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
@@ -632,6 +641,7 @@ export const useStore = create<StoreState>()((set, get) => {
     foundMessageId: null,
     selectedMessageId: null,
     openFolds: {},
+    composerPreview: false,
     editLastRequested: false,
     addingKey: false,
     requests: [],
@@ -663,6 +673,7 @@ export const useStore = create<StoreState>()((set, get) => {
         selectedMessageId: null,
         findOpen: false,
         foundMessageId: null,
+        composerPreview: false,
         recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
       }))
       api.chats.viewing(chatId)
@@ -708,6 +719,7 @@ export const useStore = create<StoreState>()((set, get) => {
 
     setFoundMessage: (messageId) => set({ foundMessageId: messageId }),
     setFoldOpen: (key, open) => set((s) => ({ openFolds: setFold(s.openFolds, key, open) })),
+    setComposerPreview: (on) => set({ composerPreview: on }),
 
     clearSelectedMessage(focus) {
       set({ selectedMessageId: null })
@@ -757,10 +769,20 @@ export const useStore = create<StoreState>()((set, get) => {
 
     async askQuick(question) {
       const quickShot = get().quickShot
-      const quickChat = { chatId: null, asked: question.trim(), replaces: false }
+      // The answer shows at once, so a second ↩ can't ask again while the shot is being shrunk.
+      let quickChat: NonNullable<State['quickChat']> = { chatId: null, asked: question.trim(), replaces: false }
       set({ quickChat })
-      const ask = async (): Promise<string> =>
-        api.quick.ask(question, newChat(), quickShot ? [await quickShot.shrunk] : [])
+      const image = quickShot ? await quickShot.shrunk : undefined
+      if (image) {
+        // Its thumbnail is the shrunk shot, the one the model gets. Unless you've moved on meanwhile.
+        const url = await dataUrl(image).catch(() => null)
+        if (get().quickChat !== quickChat) return
+        if (url) {
+          quickChat = { ...quickChat, shot: { image, url } }
+          set({ quickChat })
+        }
+      }
+      const ask = async (): Promise<string> => api.quick.ask(question, newChat(), image ? [image] : [])
       // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
       if (await startQuick(quickChat, ask)) {
         if (get().quickShot === quickShot) setQuickShot(null)
@@ -966,6 +988,17 @@ export const useQueued = (chatId: string | null): QueuedMessage | null =>
   useStore((s) => (chatId ? s.queued[chatId] : undefined) ?? null)
 
 export const hasAnyProvider = (providers: ProviderInfo[]): boolean => providers.some((p) => p.connected)
+
+/** An image as a `data:` address, which needs no revoking. */
+async function dataUrl(image: AttachmentInput): Promise<string> {
+  const reader = new FileReader()
+  const read = new Promise<string>((resolve, reject) => {
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('The screenshot couldn’t be read.'))
+  })
+  reader.readAsDataURL(new Blob([new Uint8Array(image.data)], { type: image.mediaType }))
+  return read
+}
 
 // Lets development tools poke at state (e.g. to preview the UI with sample chats).
 if (import.meta.env.DEV) Object.assign(window, { __store: useStore })

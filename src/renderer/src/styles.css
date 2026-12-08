@@ -262,3 +262,15 @@
 .typing-dot {
   animation: typing 1.2s infinite;
 }
+
+/* Mermaid diagrams (Markdown.tsx, DiagramView.tsx). Mermaid sizes them to fit; enlarged, they're drawn at the zoom. */
+.diagram-zoom svg {
+  width: 100%;
+  height: auto;
+  max-width: none !important;
+}
+
+/* Your messages (MessageList.tsx) render as Markdown but keep the line breaks you typed. */
+.user-message .markdown :is(p, li) {
+  white-space: pre-wrap;
+}

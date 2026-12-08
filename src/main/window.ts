@@ -14,6 +14,7 @@ import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
 import { clamp } from '@core/window/placement'
+import { PREVIEW_SCHEME } from '@shared/html-preview'
 import { platform } from './platform'
 
 type Mode = 'compact' | 'expanded'
@@ -97,9 +98,15 @@ export class ChatWindow {
       return { action: 'deny' }
     })
     this.win.webContents.on('will-navigate', (event) => event.preventDefault())
-    // A reload (e.g. in development) starts a new UI that isn't listening yet.
-    this.win.webContents.on('did-start-loading', () => {
-      this.listening = false
+    // A preview of a reply's HTML (main/previews.ts) runs its scripts, but can't take its frame
+    // anywhere else: not to a web page, and not to the app.
+    this.win.webContents.on('will-frame-navigate', (event) => {
+      if (!event.isMainFrame && !event.url.startsWith(`${PREVIEW_SCHEME}://`)) event.preventDefault()
+    })
+    // A reload (e.g. in development) starts a new UI that isn't listening yet. Only the window's
+    // own page: a preview loading in its frame (main/previews.ts) leaves the UI as it was.
+    this.win.webContents.on('did-start-navigation', (event) => {
+      if (event.isMainFrame && !event.isSameDocument) this.listening = false
     })
 
     this.win.on('blur', () => {

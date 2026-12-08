@@ -30,6 +30,7 @@ const base: CommandState = {
   sidebarHidden: false,
   deletedChat: null,
   prompts: [],
+  drafts: {},
 }
 
 describe('commandContext', () => {

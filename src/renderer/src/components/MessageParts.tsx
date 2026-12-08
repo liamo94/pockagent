@@ -26,7 +26,9 @@ export function MessageParts({
         const last = i === parts.length - 1
         switch (part.type) {
           case 'text':
-            return part.text ? <Markdown key={i} text={part.text} streaming={streaming && last} /> : null
+            return part.text ? (
+              <Markdown key={i} text={part.text} streaming={streaming && last} messageId={messageId} />
+            ) : null
           case 'reasoning':
             return <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
           case 'tool':

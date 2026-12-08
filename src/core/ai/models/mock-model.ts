@@ -161,6 +161,104 @@ ${Array.from({ length: 45 }, (_, i) => codeSection(i + 1)).join('\n')}\`\`\`
 
 That's all 500 lines.`
 
+const MERMAID_REPLY = `A flowchart:
+
+\`\`\`mermaid
+flowchart LR
+  You[You ask] --> Context[buildContext]
+  Context --> Model{Model}
+  Model -->|text| Reply[Reply streams in]
+  Model -->|tool call| Tools[Run the tool]
+  Tools --> Model
+\`\`\`
+
+A sequence diagram:
+
+\`\`\`mermaid
+sequenceDiagram
+  participant UI
+  participant Main
+  participant Model
+  UI->>Main: messages.send
+  Main->>Model: request
+  Model-->>Main: streamed parts
+  Main-->>UI: message-delta, once a frame
+\`\`\`
+
+One too wide for the window, to enlarge:
+
+\`\`\`mermaid
+flowchart LR
+  A[Read the request] --> B[Find the files] --> C[Plan the change] --> D[Write the code] --> E[Run the tests] --> F[Fix what failed] --> G[Write the summary] --> H[Open the pull request]
+\`\`\`
+
+And one that doesn't parse:
+
+\`\`\`mermaid
+flowchart LR
+  A -->
+\`\`\`
+`
+
+const HTML_REPLY = `A page with a script, a link out and a picture from the web:
+
+\`\`\`html
+<!doctype html>
+<html>
+<head>
+  <style>
+    body { font-family: -apple-system, sans-serif; margin: 16px; }
+    button { font-size: 15px; padding: 6px 12px; }
+  </style>
+</head>
+<body>
+  <h1>Counter</h1>
+  <p>Clicked <span id="count">0</span> times.</p>
+  <button id="add">Add one</button>
+  <p><a id="away" href="https://example.com">A link that tries to leave</a></p>
+  <img id="remote" alt="A picture from the web" src="https://example.com/picture.png" width="80" height="40">
+  <script>
+    let count = 0
+    document.getElementById('add').onclick = () => {
+      document.getElementById('count').textContent = ++count
+    }
+  </script>
+</body>
+</html>
+\`\`\`
+
+An SVG:
+
+\`\`\`svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" width="240" height="120">
+  <rect x="4" y="4" width="112" height="52" rx="10" fill="#33c799" />
+  <text x="60" y="36" font-size="16" text-anchor="middle" fill="#0a1914">pockagent</text>
+</svg>
+\`\`\`
+
+And a fragment, which starts as code:
+
+\`\`\`html
+<button class="primary" type="button">Save changes</button>
+\`\`\`
+`
+
+/** A small picture written into the reply itself, as an SVG `data:` address. */
+const INLINE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" rx="12" fill="#33c799"/><circle cx="50" cy="40" r="18" fill="#0a1914"/><circle cx="110" cy="40" r="18" fill="#0a1914"/></svg>',
+)}`
+
+const IMAGES_REPLY = `An image written into the reply, which shows straight away:
+
+![Mangle's eyes](${INLINE_IMAGE})
+
+One from the web, which waits until you load it:
+
+![A photo of a cat](https://images.example.com/photos/cat.jpg)
+
+And a file on your Mac, which never loads: ![Your hosts file](file:///etc/hosts.png)
+`
+
 /** Long enough for re-rendering the whole reply on every word to show. */
 const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
   LONG_REPLY.replace('## A longer reply', `## Part ${i + 1}`),
@@ -196,6 +294,20 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'a 500-line code file in one block, to see what a long code block costs while it streams',
     pace: 5,
     text: CODE_REPLY,
+  },
+  images: {
+    about: 'images in a reply: one written into it, one from the web (loads on click), one that never loads',
+    text: IMAGES_REPLY,
+  },
+  html: {
+    about: 'HTML and SVG previews: a page with a script, an SVG and a fragment',
+    pace: 10,
+    text: HTML_REPLY,
+  },
+  mermaid: {
+    about: 'Mermaid diagrams: a flowchart, a sequence diagram, a wide one and a broken one',
+    pace: 10,
+    text: MERMAID_REPLY,
   },
   think: {
     about: 'thinks first, then answers',
