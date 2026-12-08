@@ -229,6 +229,11 @@ export class ProviderRegistry {
     if (this.now() - this.refreshedAt >= maxAge) await this.refreshModels()
   }
 
+  /** Whether the provider can hold a model to a JSON Schema, or it has to be asked in words. */
+  holdsToSchema(providerId: ProviderId): boolean {
+    return this.find(providerId).holdsToSchema !== false
+  }
+
   billingUrl(providerId: ProviderId): string | null {
     return this.definitions.find((d) => d.id === providerId)?.billingUrl ?? null
   }

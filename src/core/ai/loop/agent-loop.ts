@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
+  jsonSchema,
+  Output,
   streamText,
   tool as sdkTool,
   type JSONValue,
@@ -10,7 +12,7 @@ import {
   type ToolResultPart,
 } from 'ai'
 import { sentReasoning } from '@shared/reasoning'
-import type { FinishReason, ReasoningLevel, TokenUsage, ToolState } from '@shared/types'
+import type { FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, ToolState } from '@shared/types'
 import type { Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
@@ -56,6 +58,11 @@ export interface AgentRun {
   approve: Approver
   signal: AbortSignal
   reasoning?: ReasoningLevel
+  /**
+   * The shape the reply has to fit (structured output). The provider holds the model to it: the
+   * request carries the schema, and the JSON streams in as text. See docs/concepts/structured-output.md.
+   */
+  output?: ReplyFormat
   /** A safety stop so a confused model can't loop forever. */
   maxSteps?: number
 }
@@ -148,6 +155,7 @@ async function streamReply(
     messages,
     tools,
     reasoning: run.reasoning,
+    ...(run.output ? { output: Output.object({ schema: jsonSchema(run.output.schema), name: run.output.name }) } : {}),
     // The body the provider was sent, on 'start-step', to read the thinking level back from.
     // AI SDK v7 leaves it out unless asked.
     include: { requestBody: true },

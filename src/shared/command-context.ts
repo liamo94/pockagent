@@ -1,4 +1,5 @@
 import { seesImages } from './capabilities'
+import { structuredCopies } from './structured'
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
@@ -184,6 +185,7 @@ export function commandContext(s: CommandState): CommandContext {
   // none until that reply starts.
   const latest = messages.findLast((m) => m.role !== 'summary')
   const reply = latest?.role === 'assistant' ? latest : undefined
+  const structured = reply ? structuredCopies(reply) : null
   const provider = onScreen ? currentProvider(s) : null
   return {
     chat: onScreen ? currentChat(s) : null,
@@ -191,7 +193,8 @@ export function commandContext(s: CommandState): CommandContext {
     messageSelected: onScreen && !!s.selectedMessageId,
     busy: !!s.currentChatId && isBusy(s.statuses[s.currentChatId]),
     hasDraft: onScreen && !!s.drafts[s.currentChatId ?? '']?.text.trim(),
-    lastReply: (reply && messageText(reply)) || null,
+    lastReply: (reply && (structured?.json ?? messageText(reply))) || null,
+    lastReplyCard: structured?.card ?? null,
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(provider.models, currentModel(s)) : null,
     thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,

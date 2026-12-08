@@ -13,10 +13,12 @@ import type {
   ModelInfo,
   ModelRef,
   ReasoningLevel,
+  ReplyFormat,
   RequestLabel,
   TokenUsage,
 } from '@shared/types'
 import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
 import { classifyError, describeError, errorAction, type ErrorKind } from '../ai/errors'
@@ -35,7 +37,7 @@ import type { Titler } from './titler'
 
 export interface RunnerDeps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting'>
+  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'holdsToSchema'>
   settings: SettingsStore
   tools: ToolRegistry
   approve: Approver
@@ -272,7 +274,10 @@ export class ChatRunner {
     // A rerun on another model is that model's reply, sized and sent for it.
     const rerun = options.model ?? run.model
     const chat = rerun && !continuing ? { ...saved, model: rerun } : saved
-    const question = (await store.listMessages(chatId)).find((m) => m.role === 'user')
+    const branch = await store.listMessages(chatId)
+    const question = branch.find((m) => m.role === 'user')
+    // The shape your latest message asks its reply to fit, if any. Continuing keeps the reply's own.
+    const format = continuing ? continuing.format : (branch.findLast((m) => m.role === 'user')?.format ?? null)
     // The model that wrote the reply finishes it.
     const model = continuing?.model ?? chat.model
     const context = await this.fitContext(chat, model, run, continuing, mayCompact)
@@ -305,6 +310,7 @@ export class ChatRunner {
         model,
         status: 'streaming',
         ...(parentId !== undefined ? { parentId } : {}),
+        ...(format ? { format: { name: format.name, schema: format.schema } } : {}),
       })
       emit({ type: 'message-added', message })
     }
@@ -319,8 +325,12 @@ export class ChatRunner {
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
     const reasoning = levelToSend(chat.reasoning, await this.infoOf(model))
-    let sent = context
-    let attempt = await this.attempt(chatId, { model, reasoning }, label, context, run, onEvent)
+    // A structured reply: the provider holds the model to the schema, or it's asked in words.
+    const held = !!format && this.deps.providers.holdsToSchema(model.providerId)
+    const shaped = (base: ModelContext): ModelContext => (format && !held ? askForFormat(base, format) : base)
+    const how = { model, reasoning, ...(format && held ? { output: format } : {}) }
+    let sent = shaped(context)
+    let attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
     // more, as long as nothing has streamed yet.
     if (
@@ -332,8 +342,8 @@ export class ChatRunner {
     ) {
       const smaller = await this.compacted(chat, run, continuing).catch(() => null)
       if (smaller) {
-        sent = smaller
-        attempt = await this.attempt(chatId, { model, reasoning }, label, smaller, run, onEvent)
+        sent = shaped(smaller)
+        attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
       }
     }
 
@@ -354,7 +364,16 @@ export class ChatRunner {
     const added = ending.usage !== continuing?.usage
     const usage = ending.usage && added ? withPrice(ending.usage, (await this.infoOf(model))?.price) : ending.usage
     const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: live.sent }
-    message = await store.updateMessage(message.id, { parts: parts.parts, ...ending, usage, reasoning: thinking })
+    // A finished structured reply is checked against its shape; one that stopped or failed isn't.
+    const shape =
+      format && ending.status === 'complete' ? { format: checked(format, messageText({ parts: parts.parts })) } : {}
+    message = await store.updateMessage(message.id, {
+      parts: parts.parts,
+      ...ending,
+      usage,
+      reasoning: thinking,
+      ...shape,
+    })
     emit({ type: 'message-updated', message })
     return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
   }
@@ -376,7 +395,7 @@ export class ChatRunner {
   /** One go at the agent loop. Never throws: a failure comes back as its kind and sentence. */
   private async attempt(
     chatId: string,
-    { model, reasoning }: { model: ModelRef; reasoning: ReasoningLevel },
+    { model, reasoning, output }: { model: ModelRef; reasoning: ReasoningLevel; output?: ReplyFormat },
     label: RequestLabel,
     context: ModelContext,
     run: Run,
@@ -392,6 +411,7 @@ export class ChatRunner {
           approve: this.deps.approve,
           signal: run.controller.signal,
           reasoning,
+          ...(output ? { output } : {}),
         },
         onEvent,
       )

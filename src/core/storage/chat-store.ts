@@ -16,6 +16,7 @@ import type {
   Pin,
   PinPatch,
   ReasoningLevel,
+  ReplyFormat,
   ReplyReasoning,
   SavedPrompt,
   SavedPromptPatch,
@@ -45,6 +46,8 @@ export interface NewMessage {
   parentId?: string | null
   /** Copy this message's attachments to it, as an edit keeps its original's. */
   attachmentsFrom?: string
+  /** The shape its reply has to fit (structured output). */
+  format?: ReplyFormat | null
 }
 
 export interface MessagePatch {
@@ -55,6 +58,7 @@ export interface MessagePatch {
   usage?: TokenUsage | null
   finishReason?: FinishReason | null
   reasoning?: ReplyReasoning | null
+  format?: ReplyFormat | null
 }
 
 /** Deleted chats, messages and saved prompts are kept this long (for a future sync to pass on), then removed for good. */

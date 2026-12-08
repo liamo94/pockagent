@@ -456,6 +456,11 @@ export interface Message extends Timestamps {
    */
   comparedWith: string | null
   /**
+   * Structured output (6.11): on your message, the shape its reply has to fit; on the reply, the
+   * same, with whether it did. Null for ordinary messages.
+   */
+  format: ReplyFormat | null
+  /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
    */
@@ -463,6 +468,32 @@ export interface Message extends Timestamps {
 }
 
 /** A prompt you saved to run again (Settings → Saved prompts). */
+/** A JSON Schema: the shape a structured reply has to fit (shared/structured.ts). */
+export type JsonSchema = Record<string, unknown>
+
+/** One field of a saved prompt's reply shape, as the field editor writes it. */
+export interface ShapeField {
+  name: string
+  type: 'text' | 'number' | 'yes-no' | 'date' | 'list'
+  description: string
+}
+
+/** The shape a saved prompt's reply fits: its fields, or your own JSON Schema, which wins. */
+export interface ReplyShape {
+  fields: ShapeField[]
+  schema: JsonSchema | null
+}
+
+/**
+ * What a message asks its reply to fit, named after the saved prompt it came from. On a reply,
+ * `fits` says whether it did, once it's finished.
+ */
+export interface ReplyFormat {
+  name: string
+  schema: JsonSchema
+  fits?: boolean
+}
+
 export interface SavedPrompt extends Timestamps {
   id: string
   name: string
@@ -474,9 +505,11 @@ export interface SavedPrompt extends Timestamps {
   systemPrompt: string | null
   /** Sent with it, as your message's attachments are. */
   attachments: AttachmentMeta[]
+  /** The shape its reply fits (structured output), or null for an ordinary reply. */
+  shape: ReplyShape | null
 }
 
-export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt'>>
+export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt' | 'shape'>>
 
 /**
  * A system prompt saved with the model and thinking level it suits (Settings → Personas). Picking

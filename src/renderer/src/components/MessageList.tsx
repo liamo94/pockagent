@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { toast } from 'sonner'
+import { structuredCopies } from '@shared/structured'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { foldKey } from '@shared/open-folds'
@@ -523,7 +524,8 @@ function MoreMenu({ message, text }: { message: Message; text: string }) {
   )
 }
 
-function ReplyCopyButton({ text }: { text: string }) {
+/** Copy, and its menu. A structured reply (`copies`) copies its JSON, or its card as plain text. */
+function ReplyCopyButton({ text, copies }: { text: string; copies: { json: string; card: string } | null }) {
   const [copied, setCopied] = useState(false)
   return (
     <>
@@ -532,7 +534,8 @@ function ReplyCopyButton({ text }: { text: string }) {
         variant="quiet"
         size="action"
         onClick={() => {
-          copyReply(text)
+          if (copies) copyText(copies.json, 'Reply copied as JSON.')
+          else copyReply(text)
           setCopied(true)
           setTimeout(() => setCopied(false), 1200)
         }}
@@ -547,10 +550,18 @@ function ReplyCopyButton({ text }: { text: string }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => copyText(text, 'Reply copied as Markdown.')}>
-            Copy as Markdown
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => copyText(markdownToPlainText(text), 'Reply copied as plain text.')}>
+          {copies ? (
+            <DropdownMenuItem onSelect={() => copyText(copies.json, 'Reply copied as JSON.')}>
+              Copy as JSON
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => copyText(text, 'Reply copied as Markdown.')}>
+              Copy as Markdown
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onSelect={() => copyText(copies?.card ?? markdownToPlainText(text), 'Reply copied as plain text.')}
+          >
             Copy as plain text
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -564,7 +575,15 @@ function ReplyCopyButton({ text }: { text: string }) {
  * plain text on its own. On the last reply the tooltip and menu show the shortcuts, which only
  * paste that one.
  */
-function PasteButton({ text, isLast }: { text: string; isLast: boolean }) {
+function PasteButton({
+  text,
+  isLast,
+  copies,
+}: {
+  text: string
+  isLast: boolean
+  copies: { json: string; card: string } | null
+}) {
   const pasteHint = useShortcutHint('paste-last-reply')
   const plainKeys = useStore((s) => s.settings?.windowShortcuts['paste-last-reply-plain'])
   return (
@@ -573,7 +592,7 @@ function PasteButton({ text, isLast }: { text: string; isLast: boolean }) {
         title={`Paste into the app you came from${isLast ? pasteHint : ''}`}
         variant="quiet"
         size="action"
-        onClick={() => pasteReply(text)}
+        onClick={() => (copies ? pasteBack(copies.json) : pasteReply(text))}
       >
         <ClipboardPasteIcon className="size-3.5" /> Paste back
       </Button>
@@ -584,8 +603,12 @@ function PasteButton({ text, isLast }: { text: string; isLast: boolean }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => pasteBack(text)}>Paste as Markdown</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => pasteBack(markdownToPlainText(text))}>
+          {copies ? (
+            <DropdownMenuItem onSelect={() => pasteBack(copies.json)}>Paste as JSON</DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => pasteBack(text)}>Paste as Markdown</DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => pasteBack(copies?.card ?? markdownToPlainText(text))}>
             Paste as plain text
             {isLast && plainKeys && <DropdownMenuShortcut>{formatShortcut(plainKeys)}</DropdownMenuShortcut>}
           </DropdownMenuItem>
@@ -615,6 +638,7 @@ function AssistantMessage({
   const retry = streaming && status?.type === 'replying' ? status.retry : undefined
   const models = providers.flatMap((p) => p.models)
   const text = messageText(message)
+  const copies = structuredCopies(message)
   const recording = useRecording()
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
   const usage = usageLabel(message.usage)
@@ -637,7 +661,7 @@ function AssistantMessage({
   return (
     <div className="group relative">
       {message.parts.length > 0 ? (
-        <MessageParts messageId={message.id} parts={message.parts} streaming={streaming} />
+        <MessageParts messageId={message.id} parts={message.parts} streaming={streaming} format={message.format} />
       ) : (
         streaming && <TypingDots />
       )}
@@ -670,7 +694,7 @@ function AssistantMessage({
           )}
         >
           <BranchSwitcher message={message} />
-          {text && <ReplyCopyButton text={text} />}
+          {text && <ReplyCopyButton text={text} copies={copies} />}
           {isLast && canRerun && message.status !== 'error' && message.finishReason === 'length' && (
             <Button
               title="Ask the model to carry on from where it stopped"
@@ -695,7 +719,7 @@ function AssistantMessage({
             </Button>
           )}
           {canRerun && message.status !== 'error' && <RerunMenu message={message} />}
-          {canPaste && <PasteButton text={text} isLast={isLast} />}
+          {canPaste && <PasteButton text={text} isLast={isLast} copies={copies} />}
           {!streaming && <MoreMenu message={message} text={text} />}
           {recording && (
             <Button

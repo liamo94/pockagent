@@ -11,9 +11,9 @@ export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages']
   // Messages written by acting on selected text are long and made for you, so they're left out.
   history: async () =>
     (await store.listSentTexts(HISTORY_SIZE * 2)).filter((text) => !isSelectionMessage(text)).slice(0, HISTORY_SIZE),
-  send: async (chatId, text, attachments, alongside) => {
+  send: async (chatId, text, attachments, alongside, format) => {
     checkAttachments(attachments)
-    await chats.send(chatId, text, attachments, { alongside })
+    await chats.send(chatId, text, attachments, { alongside, format })
   },
   keep: (chatId, messageId) => chats.keep(chatId, messageId),
   stop: async (chatId) => chats.stop(chatId),

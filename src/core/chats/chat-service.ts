@@ -21,6 +21,7 @@ import type {
   ModelRef,
   RecordedRequest,
   ReplayOptions,
+  ReplyFormat,
   RequestLabel,
 } from '@shared/types'
 import { buildContext, pinnedText, type ModelContext } from '../ai/context/build-context'
@@ -43,7 +44,10 @@ import { firstLine, Titler } from './titler'
 
 interface Deps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'countTokens'>
+  providers: Pick<
+    ProviderRegistry,
+    'languageModel' | 'models' | 'billingUrl' | 'counting' | 'countTokens' | 'holdsToSchema'
+  >
   settings: SettingsStore
   emit: (event: AppEvent) => void
   /** Whether the window is on screen; a chat only counts as seen when it is. */
@@ -131,14 +135,19 @@ export class ChatService {
 
   /**
    * Saves your message and starts the reply. `quick` asks for a short one (a quick answer, ⌃⌥Q).
-   * `alongside` asks a second model too, side by side (6.9). Replies left side by side are settled
+   * `alongside` asks a second model too, side by side (6.9). `format` is the shape the reply has to
+   * fit, from a saved prompt (structured output, 6.11). Replies left side by side are settled
    * first: carrying on keeps the one on screen.
    */
   async send(
     chatId: string,
     text: string,
     attachments: AttachmentInput[],
-    { quick = false, alongside }: { quick?: boolean; alongside?: ModelRef } = {},
+    {
+      quick = false,
+      alongside,
+      format = null,
+    }: { quick?: boolean; alongside?: ModelRef; format?: ReplyFormat | null } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
@@ -161,7 +170,13 @@ export class ChatService {
     )
     const last = (await store.listMessages(chatId)).at(-1)
     if (last?.comparedWith) await store.settleComparison(last.id)
-    const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments: saved })
+    const message = await store.addMessage({
+      chatId,
+      role: 'user',
+      parts: textParts(text),
+      attachments: saved,
+      format: format && { name: format.name, schema: format.schema },
+    })
     emit({ type: 'message-added', message })
 
     // Until a model writes a title, the chat is named after its first message.
@@ -261,6 +276,8 @@ export class ChatService {
       parts: textParts(text),
       parentId: original.parentId,
       attachmentsFrom: original.id,
+      // An edit asks for the same shape of reply as the message it replaces.
+      format: original.format,
     })
     emit({ type: 'messages-changed', chatId })
     this.runner.start(chatId)

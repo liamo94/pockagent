@@ -84,6 +84,8 @@ function setup(
     thinks?: boolean
     /** The chat model can't see images. */
     blind?: boolean
+    /** The provider can't hold the model to a schema, so structured replies are asked for in words. */
+    asks?: boolean
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -111,6 +113,7 @@ function setup(
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
     billingUrl: () => 'https://example.com/billing',
+    holdsToSchema: () => !options.asks,
     counting: () => ({ chatSize: options.counts !== undefined, exact: options.counts !== undefined }),
     countTokens: async () => options.counts ?? null,
   } as unknown as ProviderRegistry
@@ -728,6 +731,59 @@ describe('ChatService', () => {
     expect(pinsLevel(await service.contextSize(chat.id))).toBe('too-big')
   })
 
+  describe('a structured reply', () => {
+    const format = {
+      name: 'Event',
+      schema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] },
+    }
+
+    it('holds the model to the schema, and saves the reply with whether it fits', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['{"title": ', '"Lunch"}']) })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Lunch with Sam tomorrow', [], { format })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(chatModel.doStreamCalls[0]!.responseFormat).toMatchObject({
+        type: 'json',
+        schema: format.schema,
+        name: 'Event',
+      })
+      const [mine, reply] = await store.listMessages(chat.id)
+      expect(mine!.format).toEqual(format)
+      expect(reply!.format).toEqual({ ...format, fits: true })
+    })
+
+    it('asks in words where the provider can’t hold it, and says when the reply doesn’t fit', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['It is lunch.']) })
+      const { store, service } = setup(chatModel, { asks: true })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Lunch with Sam tomorrow', [], { format })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const call = chatModel.doStreamCalls[0]!
+      expect(call.responseFormat).toBeUndefined()
+      const system = call.prompt.find((m) => m.role === 'system')?.content
+      expect(system).toContain(PROMPTS.structured)
+      expect(system).toContain('<schema name="Event">')
+      expect((await lastMessage(store, chat.id)).format).toEqual({ ...format, fits: false })
+    })
+
+    it('asks for the same shape when you edit the message or regenerate the reply, and only for that message', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['{"title": "Lunch"}']) })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Lunch', [], { format })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const [mine] = await store.listMessages(chat.id)
+      await service.regenerate(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      await service.edit(chat.id, mine!.id, 'Dinner')
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      await service.send(chat.id, 'thanks', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(chatModel.doStreamCalls.map((c) => c.responseFormat?.type)).toEqual(['json', 'json', 'json', undefined])
+    })
+  })
+
   it('names an image in place of sending it to a model that can’t see', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
     const { store, service } = setup(chatModel, { blind: true })
@@ -918,7 +974,7 @@ describe('ChatService', () => {
     await service.keep(chat.id, second.id)
     const kept = await store.listMessages(chat.id)
     // The chat's model's reply is saved first, so it's the first version.
-    expect(kept.at(-1)).toMatchObject({ id: second.id, comparedWith: null, branch: { at: 2, of: 2 } })
+    expect(kept.at(-1)).toMatchObject({ id: second.id, comparedWith: null, format: null, branch: { at: 2, of: 2 } })
     expect(await service.listMessages(chat.id)).toHaveLength(2)
 
     // Carrying on without keeping settles a pair too: the one on screen stays.
@@ -1393,6 +1449,7 @@ describe('ChatRunner', () => {
         models: async () => [],
         billingUrl: () => null,
         counting: () => ({ chatSize: false, exact: false }),
+        holdsToSchema: () => true,
       },
       settings: new SettingsStore(null),
       tools: new ToolRegistry(),

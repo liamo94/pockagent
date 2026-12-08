@@ -62,11 +62,12 @@ _Idea_ line says what it is.
   _Idea: turning one kind of input into another a model can read, as transcription does for audio,
   so a cheap text model can still work with a picture._
 - **Codex** on your ChatGPT plan (Phase 9).
-- **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
-  that extract something ("turn this email into a calendar event") and for anything that acts on
-  the reply afterwards.
-  _Idea: the provider constrains the model so its output always matches the schema, rather than
-  hoping it does._
+- **A reply shape for any message** (Phase 6). Pick a saved prompt's shape for the message you're
+  writing, without running the prompt.
+- **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
+  "Add to Contacts": a structured reply is data, so a button can hand it to an app.
+  _Idea: structured output is how a model's reply becomes something a program can use, the step
+  between chatting and an agent doing things._
 - **The effort Claude Code really used** (Phase 6). A reply's notes say what pockagent passed
   Claude Code, but the CLI can lower it again: for the model, or for an organisation's limit.
   Claude Code can say the level it applied, so the note could say that instead.

@@ -27,6 +27,11 @@ interface Base {
    */
   cacheBreakpoints?: boolean
   /**
+   * False when the provider can't hold its models to a JSON Schema (Claude Code): a structured
+   * reply is asked for in the instructions instead, and checked after (loop/structured.ts).
+   */
+  holdsToSchema?: false
+  /**
    * The provider takes PDFs as files. Its models that read images get them whole, even where
    * models.dev doesn't list PDF input; the rest get a PDF's text (shared/pdf.ts).
    */

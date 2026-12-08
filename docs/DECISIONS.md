@@ -851,6 +851,24 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     - In the window, `{{clipboard}}` and `{{date}}` are filled in as the text lands in the
       composer, so you see what will be sent and can change it.
     - The caret only moves if you're still on the chat you ran it in.
+  - **A reply shape** (6.11, structured output, `shared/structured.ts`,
+    [concepts/structured-output.md](concepts/structured-output.md)): a saved prompt can say what
+    its reply must fit, as fields (name, type: text, number, yes or no, date or list of text, and
+    what goes in it), which make a strict JSON Schema. "JSON Schema" shows it, and editing it
+    makes your own, for shapes fields can't (a list of objects); "Use fields instead" goes back.
+    - Running the prompt adds a "Reply as: Event ×" chip to the composer. It's for that message
+      only: × sends it as an ordinary one, Regenerate and Edit ask for the same shape, and the
+      next message is ordinary. It's saved with your message (`messages.format`). ⌃⌥A's saved
+      prompts ask for it too.
+    - The provider holds the model to the schema where it can (all but Claude Code). Claude Code
+      is asked for it in the instructions (`structured.md`). Every reply is checked when it
+      finishes, and saved with whether it fits.
+    - A reply that fits is a card: each field's name over its value, lists as bullets, nested
+      objects indented, filling in as it streams, with a JSON toggle. Copy and Paste back give
+      the JSON, their plain-text versions (and ⇧ shortcuts) the card as text. One that doesn't
+      fit shows as written under "This doesn't match Event."
+    - In dev, Mock answers with an example that fits, and Mock Mini ignores the shape, to show
+      a reply that doesn't.
 - **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a

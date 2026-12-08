@@ -38,11 +38,9 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12 and 13 (done), 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
+then 10, 12, 13 and 11 (done), 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-11. **Structured output,** used first by saved prompts that set a schema. Concept page: structured
-    output (new).
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
     CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
@@ -132,6 +130,10 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     loads on demand gets its default (4K unless changed in LM Studio). Its own API (or `lms load
     --context-length`) can load a model with one. Ask for the same as Ollama: the model's own, up
     to 32K. Concept page: models and providers.
+34. **A reply shape for any message.** 6.11 gives a shape only to saved prompts. A `/shape` (or the
+    composer's +) could pick one for the message you're writing, from your saved prompts' shapes,
+    and your message could say it asked for one (today only the reply does). Concept page:
+    structured output.
 
 ## Phase 7: Privacy
 
@@ -259,6 +261,9 @@ and recovery better than we would.
     `remember` tool it can call when you say something worth keeping, shown as a chip you can undo,
     and send memory by relevance once it's past a few dozen facts: embeddings of each fact, and
     only the closest few with each request. Concept page: memory.
+22. **Act on a structured reply.** A reply shape (6.11) makes a reply data. Let a shape name an
+    action for its card: an Event adds to Calendar, a contact to Contacts, a list to Reminders,
+    through the same approvals as tools. Concept page: structured output.
 
 ## Phase 10: Context from your Mac
 

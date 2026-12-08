@@ -17,8 +17,13 @@ export interface CommandContext {
   busy: boolean
   /** The composer has something typed in it, so ⌘⇧P can preview it. */
   hasDraft: boolean
-  /** The text of the reply to your latest message, or null (none yet, or no text). */
+  /**
+   * The text of the reply to your latest message, or null (none yet, or no text). For a structured
+   * reply that fits, its JSON.
+   */
   lastReply: string | null
+  /** For a structured reply that fits, its card as text, which the plain-text versions use. Else null. */
+  lastReplyCard: string | null
   /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null

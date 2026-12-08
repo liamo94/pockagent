@@ -4,6 +4,17 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: structured output
+
+- **First use of the AI SDK's `output` option**: `streamText({ output: Output.object({ schema:
+jsonSchema(schema), name }) })`. The provider gets the schema as `responseFormat`, and the JSON
+  still streams as `text-delta` parts, so a structured reply is saved as text like any other.
+  `jsonSchema()` without a `validate` function checks nothing, so pockagent checks the finished
+  reply itself (`fitsSchema`).
+- **Anthropic** uses its native structured outputs where the model has them (`output_config`)
+  and a JSON tool otherwise; **Ollama** takes it as `format`. Our **Claude Code** harness has no way
+  to pass one, so its definition says `holdsToSchema: false` and the schema is asked for in words.
+
 ## 2026-12-08: local models
 
 - **Ollama's OpenAI-style endpoint can't set the window** (`num_ctx`), so Ollama goes through its

@@ -1,7 +1,8 @@
 import { sameModel } from '@shared/model-ref'
 import { placeholdersIn } from '@shared/placeholders'
 import type { SelectionChoice } from '@shared/selection-actions'
-import type { AppEvent, AttachmentInput, NewChat } from '@shared/types'
+import { replyFormat } from '@shared/structured'
+import type { AppEvent, AttachmentInput, NewChat, ReplyFormat } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SettingsStore } from '../settings/settings-store'
@@ -65,7 +66,8 @@ export class QuickChats {
     const files = await promptFiles(this.deps.store, prompt)
     const clipboard = await this.placeholderClipboard(prompt.text)
     const message = savedPromptMessage(prompt.text, text, { clipboard, date: this.deps.date() })
-    return this.send({ ...start, model, systemPrompt, personaId: own ? null : start.personaId }, message, files)
+    const chat = { ...start, model, systemPrompt, personaId: own ? null : start.personaId }
+    return this.send(chat, message, files, replyFormat(prompt))
   }
 
   /** What `{{clipboard}}` becomes: read only for a prompt that has it, and never a password. */
@@ -79,9 +81,14 @@ export class QuickChats {
     return text ?? ''
   }
 
-  private async send(start: NewChat, text: string, files: AttachmentInput[]): Promise<string> {
+  private async send(
+    start: NewChat,
+    text: string,
+    files: AttachmentInput[],
+    format: ReplyFormat | null = null,
+  ): Promise<string> {
     const chatId = await this.create(start)
-    await this.deps.chats.send(chatId, text, files)
+    await this.deps.chats.send(chatId, text, files, { format })
     return chatId
   }
 

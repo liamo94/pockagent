@@ -17,7 +17,9 @@ import type {
   Pin,
   PinPatch,
   ReasoningLevel,
+  ReplyFormat,
   ReplyReasoning,
+  ReplyShape,
   SavedPrompt,
   SavedPromptPatch,
   SearchResult,
@@ -211,6 +213,11 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN leaf_id TEXT;`,
   // Side by side: two replies to one message, each naming the other until you keep one.
   `ALTER TABLE messages ADD COLUMN compared_with TEXT;`,
+  // Structured output: the shape a saved prompt's reply fits, and the one a message asked for.
+  `
+  ALTER TABLE prompts ADD COLUMN shape TEXT;
+  ALTER TABLE messages ADD COLUMN format TEXT;
+  `,
 ]
 
 /**
@@ -392,6 +399,7 @@ interface MessageRow {
   finish_reason: Message['finishReason']
   reasoning: string | null
   compared_with: string | null
+  format: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -433,6 +441,7 @@ interface PromptRow {
   provider_id: ModelRef['providerId'] | null
   model_id: string | null
   system_prompt: string | null
+  shape: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -445,6 +454,7 @@ const toPrompt = (row: PromptRow, attachments: AttachmentMeta[]): SavedPrompt =>
   model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
   systemPrompt: row.system_prompt,
   attachments,
+  shape: row.shape ? (JSON.parse(row.shape) as ReplyShape) : null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -478,6 +488,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   reasoning: row.reasoning ? (JSON.parse(row.reasoning) as ReplyReasoning) : null,
   branch: null,
   comparedWith: row.compared_with,
+  format: row.format ? (JSON.parse(row.format) as ReplyFormat) : null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -766,8 +777,8 @@ export class SqliteChatStore implements ChatStore {
       }
       this.db
         .prepare(
-          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, usage, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, usage, format, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -781,6 +792,7 @@ export class SqliteChatStore implements ChatStore {
           input.model?.modelId ?? null,
           input.status ?? 'complete',
           input.usage ? JSON.stringify(input.usage) : null,
+          input.format ? JSON.stringify(input.format) : null,
           now,
           now,
         )
@@ -820,9 +832,10 @@ export class SqliteChatStore implements ChatStore {
     const usage = patch.usage === undefined ? current.usage : patch.usage
     const errorAction = patch.errorAction === undefined ? current.errorAction : patch.errorAction
     const reasoning = patch.reasoning === undefined ? current.reasoning : patch.reasoning
+    const format = patch.format === undefined ? current.format : patch.format
     this.db
       .prepare(
-        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, error_action = ?, usage = ?, finish_reason = ?, reasoning = ?, updated_at = ? WHERE id = ?',
+        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, error_action = ?, usage = ?, finish_reason = ?, reasoning = ?, format = ?, updated_at = ? WHERE id = ?',
       )
       .run(
         JSON.stringify(parts),
@@ -833,6 +846,7 @@ export class SqliteChatStore implements ChatStore {
         usage ? JSON.stringify(usage) : null,
         patch.finishReason === undefined ? current.finishReason : patch.finishReason,
         reasoning ? JSON.stringify(reasoning) : null,
+        format ? JSON.stringify(format) : null,
         this.now(),
         id,
       )
@@ -1000,7 +1014,7 @@ export class SqliteChatStore implements ChatStore {
     const model = patch.model === undefined ? current.model : patch.model
     this.db
       .prepare(
-        `UPDATE prompts SET name = ?, text = ?, provider_id = ?, model_id = ?, system_prompt = ?, updated_at = ?
+        `UPDATE prompts SET name = ?, text = ?, provider_id = ?, model_id = ?, system_prompt = ?, shape = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -1009,6 +1023,7 @@ export class SqliteChatStore implements ChatStore {
         model?.providerId ?? null,
         model?.modelId ?? null,
         patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
+        JSON.stringify(patch.shape === undefined ? current.shape : patch.shape),
         this.now(),
         id,
       )
