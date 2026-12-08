@@ -92,6 +92,10 @@ either alone.
 
 - **Open a preview's links** (Phase 5). A link in an HTML preview does nothing, since the frame
   can't load anything else. Open it in your browser through the same check as a link in a reply.
+- **Keep previews off the network for real** (Phase 5, from the end-of-Phase-5 review). An HTML
+  preview's policy blocks fetching, but not WebRTC: its script can still reach a STUN or TURN
+  server, which no Content-Security-Policy covers. Close that gap by running a preview's scripts
+  only once you ask.
 
 ## Composer and your messages
 
