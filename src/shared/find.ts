@@ -59,10 +59,8 @@ export function findMatches(pieces: TextPiece[], query: string): TextMatch[] {
  * and highlights them on the page once their message is there. Summaries aren't searched.
  */
 export function messagePieces(message: Pick<Message, 'role' | 'parts'>): TextPiece[] {
-  if (message.role === 'user') {
-    const text = messageText(message)
-    return text ? [{ text, block: 0 }] : []
-  }
+  // Your messages are rendered as Markdown too, keeping their line breaks.
+  if (message.role === 'user') return markdownPieces(messageText(message))
   if (message.role !== 'assistant') return []
   const pieces: TextPiece[] = []
   for (const part of message.parts) {

@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from './composer-code'
+
+/** Applies an edit to text with `|` for the cursor (or `[`…`]` for a selection), and marks the result the same way. */
+function apply(marked: string, edit: (text: string, start: number, end: number) => ComposerEdit | null): string | null {
+  const start = marked.includes('[') ? marked.indexOf('[') : marked.indexOf('|')
+  const text = marked.replace(/[|[\]]/g, '')
+  const end = marked.includes(']') ? marked.indexOf(']') - 1 : start
+  const change = edit(text, start, end)
+  if (!change) return null
+  const result = text.slice(0, change.from) + change.insert + text.slice(change.to)
+  if (change.selectStart === change.selectEnd)
+    return result.slice(0, change.selectStart) + '|' + result.slice(change.selectStart)
+  return (
+    result.slice(0, change.selectStart) +
+    '[' +
+    result.slice(change.selectStart, change.selectEnd) +
+    ']' +
+    result.slice(change.selectEnd)
+  )
+}
+
+const enter = (marked: string) => apply(marked, enterEdit)
+const tab = (marked: string) => apply(marked, (t, s, e) => indentEdit(t, s, e, false))
+const shiftTab = (marked: string) => apply(marked, (t, s, e) => indentEdit(t, s, e, true))
+
+describe('enterEdit', () => {
+  it('sends outside code', () => {
+    expect(enter('Hello|')).toBeNull()
+    expect(enter('```\ncode\n```\nAfter|')).toBeNull()
+  })
+
+  it('closes a fence you open, with the cursor inside', () => {
+    expect(enter('Look:\n```ts|')).toBe('Look:\n```ts\n|\n```')
+    expect(enter('~~~~|')).toBe('~~~~\n|\n~~~~')
+    expect(enter('  ```|')).toBe('  ```\n|\n  ```')
+  })
+
+  it('adds a line inside a code block, closed or not', () => {
+    expect(enter('```\nconst a = 1|')).toBe('```\nconst a = 1\n|')
+    expect(enter('```\na|\n```\n')).toBe('```\na\n|\n```\n')
+    // At the end of an opening line whose block is already closed.
+    expect(enter('```ts|\na\n```')).toBe('```ts\n|\na\n```')
+  })
+
+  it('doesn’t take a line of backticks with more after it for a fence', () => {
+    expect(enter('```a`b|')).toBeNull()
+  })
+})
+
+describe('indentEdit', () => {
+  it('leaves Tab alone outside code', () => {
+    expect(tab('Hello|')).toBeNull()
+    expect(shiftTab('Hello|')).toBeNull()
+  })
+
+  it('adds two spaces at the cursor', () => {
+    expect(tab('```\nif (a) {\n|\n```')).toBe('```\nif (a) {\n  |\n```')
+  })
+
+  it('takes up to two spaces off the cursor’s line', () => {
+    expect(shiftTab('```\n    deep|\n```')).toBe('```\n  deep|\n```')
+    expect(shiftTab('```\n x|\n```')).toBe('```\nx|\n```')
+  })
+
+  it('indents and outdents every selected line, skipping blank ones', () => {
+    expect(tab('```\n[a\n\nb]\n```')).toBe('```\n[  a\n\n  b]\n```')
+    expect(shiftTab('```\n[  a\n  b]\n```')).toBe('```\n[a\nb]\n```')
+  })
+})
+
+describe('hasMarkdown', () => {
+  it('knows text with Markdown from plain text', () => {
+    expect(hasMarkdown('Just a question?')).toBe(false)
+    expect(hasMarkdown('Two\nlines')).toBe(false)
+    expect(hasMarkdown('')).toBe(false)
+    expect(hasMarkdown('Some **bold**')).toBe(true)
+    expect(hasMarkdown('- a list')).toBe(true)
+    expect(hasMarkdown('```\ncode\n```')).toBe(true)
+    expect(hasMarkdown('# Title')).toBe(true)
+  })
+})

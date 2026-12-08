@@ -7,8 +7,8 @@ import { platform } from '../platform'
 
 export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroups['window'] => ({
   ready: () => chatWindow.uiReady(),
-  pasteBack: async (text) => {
-    await clipboard.writeText(text)
+  pasteBack: async (text, html) => {
+    await clipboard.writeText(text, typeof html === 'string' ? html : undefined)
     if (!platform.canPaste()) {
       // Asked for the first time you use it, never at launch.
       platform.requestPastePermission()

@@ -269,3 +269,8 @@
   height: auto;
   max-width: none !important;
 }
+
+/* Your messages (MessageList.tsx) render as Markdown but keep the line breaks you typed. */
+.user-message .markdown :is(p, li) {
+  white-space: pre-wrap;
+}
