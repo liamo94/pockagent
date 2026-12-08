@@ -5,11 +5,14 @@ import type {
   AttachmentKind,
   AttachmentMeta,
   Chat,
+  ChatSettings,
   ErrorAction,
   Message,
   MessagePart,
   AttachmentInput,
   ModelRef,
+  Persona,
+  PersonaPatch,
   ReasoningLevel,
   ReplyReasoning,
   SavedPrompt,
@@ -159,6 +162,22 @@ export const MIGRATIONS = [
   ALTER TABLE chats ADD COLUMN reasoning TEXT NOT NULL DEFAULT 'provider-default';
   ALTER TABLE messages ADD COLUMN reasoning TEXT;
   `,
+  // Personas: a system prompt with the model and level it suits. NULL model or level keeps the
+  // chat's. A chat remembers the persona it took them from, for its name.
+  `
+  CREATE TABLE personas (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    system_prompt TEXT NOT NULL,
+    provider_id TEXT,
+    model_id TEXT,
+    reasoning TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  ALTER TABLE chats ADD COLUMN persona_id TEXT;
+  `,
 ]
 
 /**
@@ -183,8 +202,32 @@ interface ChatRow {
   archived_at: number | null
   system_prompt: string | null
   reasoning: ReasoningLevel
+  persona_id: string | null
   last_active_at: number
 }
+
+interface PersonaRow {
+  id: string
+  name: string
+  system_prompt: string
+  provider_id: ModelRef['providerId'] | null
+  model_id: string | null
+  reasoning: ReasoningLevel | null
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
+const toPersona = (row: PersonaRow): Persona => ({
+  id: row.id,
+  name: row.name,
+  systemPrompt: row.system_prompt,
+  model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
+  reasoning: row.reasoning,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
 
 interface MessageRow {
   id: string
@@ -230,6 +273,7 @@ const toChat = (row: ChatRow): Chat => ({
   lastActiveAt: row.last_active_at,
   systemPrompt: row.system_prompt,
   reasoning: row.reasoning,
+  personaId: row.persona_id,
 })
 
 interface PromptRow {
@@ -345,19 +389,25 @@ export class SqliteChatStore implements ChatStore {
     return row ? toChat(row) : null
   }
 
-  async createChat(
-    model: ModelRef,
-    systemPrompt: string | null = null,
-    reasoning: ReasoningLevel = 'provider-default',
-  ): Promise<Chat> {
+  async createChat(model: ModelRef, settings: Omit<ChatSettings, 'model'> = {}): Promise<Chat> {
     const now = this.now()
     const id = randomUUID()
     this.db
       .prepare(
-        `INSERT INTO chats (id, title, title_source, provider_id, model_id, system_prompt, reasoning, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO chats
+           (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, model.providerId, model.modelId, systemPrompt, reasoning, now, now)
+      .run(
+        id,
+        model.providerId,
+        model.modelId,
+        settings.systemPrompt ?? null,
+        settings.reasoning ?? 'provider-default',
+        settings.personaId ?? null,
+        now,
+        now,
+      )
     this.changed(id)
     return (await this.getChat(id))!
   }
@@ -371,11 +421,12 @@ export class SqliteChatStore implements ChatStore {
       model: patch.model ?? current.model,
       systemPrompt: patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
       reasoning: patch.reasoning ?? current.reasoning,
+      personaId: patch.personaId === undefined ? current.personaId : patch.personaId,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
-           updated_at = ?
+           persona_id = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -385,6 +436,7 @@ export class SqliteChatStore implements ChatStore {
         next.model.modelId,
         next.systemPrompt,
         next.reasoning,
+        next.personaId,
         this.now(),
         id,
       )
@@ -707,6 +759,55 @@ export class SqliteChatStore implements ChatStore {
         id,
       )
     return this.livePrompt(id)
+  }
+
+  async listPersonas(): Promise<Persona[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM personas WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE, created_at')
+      .all() as PersonaRow[]
+    return rows.map(toPersona)
+  }
+
+  private livePersona(id: string): Persona {
+    const row = this.db.prepare('SELECT * FROM personas WHERE id = ? AND deleted_at IS NULL').get(id) as
+      PersonaRow | undefined
+    if (!row) throw new Error('That persona no longer exists.')
+    return toPersona(row)
+  }
+
+  async createPersona(name: string, systemPrompt: string): Promise<Persona> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare('INSERT INTO personas (id, name, system_prompt, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(id, name, systemPrompt, now, now)
+    return this.livePersona(id)
+  }
+
+  async updatePersona(id: string, patch: PersonaPatch): Promise<Persona> {
+    const current = this.livePersona(id)
+    const model = patch.model === undefined ? current.model : patch.model
+    this.db
+      .prepare(
+        `UPDATE personas SET name = ?, system_prompt = ?, provider_id = ?, model_id = ?, reasoning = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        patch.name ?? current.name,
+        patch.systemPrompt ?? current.systemPrompt,
+        model?.providerId ?? null,
+        model?.modelId ?? null,
+        patch.reasoning === undefined ? current.reasoning : patch.reasoning,
+        this.now(),
+        id,
+      )
+    return this.livePersona(id)
+  }
+
+  /** Chats that took their settings from it keep them; they just stop showing its name. */
+  async deletePersona(id: string): Promise<void> {
+    const now = this.now()
+    this.db.prepare('UPDATE personas SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
   }
 
   async deletePrompt(id: string): Promise<void> {

@@ -9,6 +9,7 @@ import { imagesApi } from './images'
 import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
 import { previewsApi } from './previews'
+import { personasApi } from './personas'
 import { promptsApi } from './prompts'
 import { providersApi } from './providers'
 import { quickApi } from './quick'
@@ -34,6 +35,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   inspector: inspectorApi(ctx),
   usage: usageApi(ctx),
   prompts: promptsApi(ctx),
+  personas: personasApi(ctx),
   images: imagesApi(),
   previews: previewsApi(ctx),
 })

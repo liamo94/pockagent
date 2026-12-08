@@ -11,6 +11,7 @@ import type {
   ModelInfo,
   ModelRef,
   NewChat,
+  Persona,
   ProviderId,
   ProviderInfo,
   ReasoningLevel,
@@ -26,9 +27,12 @@ import {
   currentMessages,
   currentModel,
   currentModelInfo,
+  currentPersona,
   currentProvider,
   currentReasoning,
+  newChatStart,
 } from '@shared/command-context'
+import { chatSettings, findPersona, personaSettings, settingsBefore } from '@shared/personas'
 import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
@@ -50,6 +54,7 @@ export type PalettePage =
   | 'provider'
   | 'model'
   | 'thinking'
+  | 'persona'
   | 'chat'
   | 'running'
   | 'rename'
@@ -135,6 +140,11 @@ interface State {
   draftSystemPrompt: string | null
   /** A new chat's thinking level, set before its first message, and kept like draftModel. Null is Settings' level. */
   draftReasoning: ReasoningLevel | null
+  /**
+   * A new chat's persona, picked before its first message, or null for none. Undefined until you
+   * pick, while Settings' persona for new chats fills in the rest (newChatStart).
+   */
+  draftPersonaId: string | null | undefined
   /** The "System prompt…" dialog is open, for the chat on screen. */
   systemPromptOpen: boolean
   /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
@@ -167,6 +177,8 @@ interface State {
   recentCommands: string[]
   /** Your saved prompts, by name. */
   prompts: SavedPrompt[]
+  /** Your personas, by name. */
+  personas: Persona[]
   /**
    * Text selected in another app (the "Act on selected text" shortcut), and the chat its action
    * went to, once you've picked one. `replaces` when ↩ should paste the reply over the selection.
@@ -249,6 +261,11 @@ interface Actions {
   setModel(model: ModelRef): Promise<void>
   /** Sets how hard the chat on screen's model thinks first, or a new chat's. */
   setReasoning(reasoning: ReasoningLevel): Promise<void>
+  /**
+   * Gives the chat on screen (or a new chat) a persona's system prompt, model and level, or takes
+   * its persona off (null). A toast says what changed, with Undo.
+   */
+  setPersona(personaId: string | null): Promise<void>
   /** Gives the chat on screen its own system prompt, or null to use your custom instructions. */
   setSystemPrompt(systemPrompt: string | null): Promise<void>
   /**
@@ -342,6 +359,7 @@ export type StoreState = State & Actions
 export const useStore = create<StoreState>()((set, get) => {
   const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
   const loadPrompts = async (): Promise<void> => set({ prompts: await api.prompts.list() })
+  const loadPersonas = async (): Promise<void> => set({ personas: await api.personas.list() })
   const loadProviders = async (): Promise<void> => {
     const [providers, defaultModel] = await Promise.all([api.providers.list(), api.providers.defaultModel()])
     set({ providers, defaultModel })
@@ -431,11 +449,21 @@ export const useStore = create<StoreState>()((set, get) => {
   }
 
   /** A new chat starts with the model and system prompt you'd set for one in the window, if any. */
-  const newChat = (): NewChat => ({
-    model: get().draftModel,
-    systemPrompt: get().draftSystemPrompt,
-    reasoning: get().draftReasoning,
-  })
+  const newChat = (): NewChat => newChatStart(get())
+
+  /**
+   * A new chat's draft with what Settings' persona fills in written into it, before you change
+   * part of it yourself, so the rest of the persona's settings stay.
+   */
+  const settledDraft = (): Pick<State, 'draftModel' | 'draftSystemPrompt' | 'draftReasoning' | 'draftPersonaId'> => {
+    const start = newChatStart(get())
+    return {
+      draftModel: start.model,
+      draftSystemPrompt: start.systemPrompt,
+      draftReasoning: start.reasoning ?? null,
+      draftPersonaId: start.personaId ?? null,
+    }
+  }
 
   /**
    * Starts the answer view's chat and opens it, so the chat commands (copy, paste, stop) act on
@@ -474,7 +502,38 @@ export const useStore = create<StoreState>()((set, get) => {
   /** Gives a chat its own system prompt, or null to use your custom instructions. */
   const setSystemPromptOf = async (chatId: string | null, systemPrompt: string | null): Promise<void> => {
     if (chatId) await api.chats.setSystemPrompt(chatId, systemPrompt)
-    else set({ draftSystemPrompt: systemPrompt })
+    // Your own system prompt isn't the persona's.
+    else set({ ...settledDraft(), draftSystemPrompt: systemPrompt, draftPersonaId: null })
+  }
+
+  /** What picking a persona (or none) changes, on `chatId` or the new chat, and Undo for it. */
+  const setPersonaOf = async (chatId: string | null, personaId: string | null): Promise<void> => {
+    const { personas, providers } = get()
+    const persona = findPersona(personas, personaId)
+    const { settings, missingModel } = personaSettings(persona, providers)
+    if (missingModel) toast.error(`${missingModel.modelId} isn’t available, so the chat keeps its model.`)
+    const chat = chatId ? get().chats.find((c) => c.id === chatId) : null
+    let undo: () => Promise<void> | void
+    if (chatId && chat) {
+      const before = settingsBefore(chatSettings(chat), settings)
+      await api.chats.configure(chatId, settings)
+      undo = () => api.chats.configure(chatId, before)
+    } else {
+      const before = settledDraft()
+      set({
+        ...before,
+        draftPersonaId: settings.personaId ?? null,
+        draftSystemPrompt: settings.systemPrompt ?? null,
+        ...(settings.model ? { draftModel: settings.model } : {}),
+        ...(settings.reasoning ? { draftReasoning: settings.reasoning } : {}),
+      })
+      // A new chat that has since been saved took the draft with it; there's nothing to put back.
+      undo = () => void (!get().currentChatId && set(before))
+    }
+    const said = persona
+      ? `“${persona.name}”: its system prompt${settings.model ? ', model' : ''}${settings.reasoning ? ', thinking level' : ''}.`
+      : 'No persona: back to your custom instructions.'
+    toast(said, { action: { label: 'Undo', onClick: () => reportErrors(Promise.resolve(undo())) } })
   }
 
   /**
@@ -488,9 +547,8 @@ export const useStore = create<StoreState>()((set, get) => {
       return []
     })
     const chat = chatId ? get().chats.find((c) => c.id === chatId) : null
-    const before = chat
-      ? { model: chat.model, systemPrompt: chat.systemPrompt }
-      : { model: get().draftModel, systemPrompt: get().draftSystemPrompt }
+    const before = chat ? { model: chat.model, systemPrompt: chat.systemPrompt } : null
+    const draftBefore = settledDraft()
     const changed: string[] = []
     let modelChanged = false
     if (prompt.model) {
@@ -511,8 +569,8 @@ export const useStore = create<StoreState>()((set, get) => {
     const undo = async (): Promise<void> => {
       // A new chat that has since been saved took the draft with it; there's nothing to put back.
       if (!chatId && get().currentChatId) return
-      if (!chatId) return set({ draftModel: before.model, draftSystemPrompt: before.systemPrompt })
-      if (modelChanged && before.model) await api.chats.setModel(chatId, before.model)
+      if (!chatId || !before) return set(draftBefore)
+      if (modelChanged) await api.chats.setModel(chatId, before.model)
       if (prompt.systemPrompt !== null) await api.chats.setSystemPrompt(chatId, before.systemPrompt)
     }
     toast(`“${prompt.name}”: ${changed.join(' and ')}.`, {
@@ -623,6 +681,9 @@ export const useStore = create<StoreState>()((set, get) => {
         setQuickShot({ shot: draftAttachment(event.image), shrunk: shrinkImage(event.image).catch(() => event.image) })
         set({ selection: null, quickChat: null, quickQuestion: '', palette: null })
         break
+      case 'personas-changed':
+        void loadPersonas()
+        break
       case 'prompts-changed':
         void loadPrompts()
         break
@@ -645,6 +706,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftModel: null,
     draftSystemPrompt: null,
     draftReasoning: null,
+    draftPersonaId: undefined,
     systemPromptOpen: false,
     folderPicker: null,
     attachmentText: null,
@@ -659,6 +721,7 @@ export const useStore = create<StoreState>()((set, get) => {
     clipboardOffer: null,
     recentCommands: [],
     prompts: [],
+    personas: [],
     selection: null,
     quick: false,
     quickChat: null,
@@ -688,6 +751,7 @@ export const useStore = create<StoreState>()((set, get) => {
         loadChats(),
         loadProviders(),
         loadPrompts(),
+        loadPersonas(),
       ])
       set({ settings, recentCommands, ready: true })
     },
@@ -790,6 +854,7 @@ export const useStore = create<StoreState>()((set, get) => {
     addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
 
     setModel: (model) => setModelOf(get().currentChatId, model),
+    setPersona: (personaId) => setPersonaOf(get().currentChatId, personaId),
     async setReasoning(reasoning) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setReasoning(chatId, reasoning)
@@ -907,14 +972,14 @@ export const useStore = create<StoreState>()((set, get) => {
       let chatId = to
       if (!chatId) {
         // A new chat is only saved once you send something.
-        const { draftModel, draftSystemPrompt, draftReasoning } = get()
-        const chat = await api.chats.create(draftModel ?? undefined, draftSystemPrompt, draftReasoning)
+        const chat = await api.chats.create(newChatStart(get()))
         chatId = chat.id
         set((s) => ({
           currentChatId: chat.id,
           draftModel: null,
           draftSystemPrompt: null,
           draftReasoning: null,
+          draftPersonaId: undefined,
           messages: { ...s.messages, [chat.id]: [] },
           recentChatIds: touchRecent(s.recentChatIds, chat.id),
         }))
@@ -1009,6 +1074,7 @@ export const useCurrentModel = (): ModelRef | null => useStore(currentModel)
 export const useCurrentProvider = (): ProviderInfo | null => useStore(currentProvider)
 export const useCurrentModelInfo = (): ModelInfo | null => useStore(currentModelInfo)
 export const useCurrentReasoning = (): ReasoningLevel => useStore(currentReasoning)
+export const useCurrentPersona = (): Persona | null => useStore(currentPersona)
 export const useCurrentMessages = (): Message[] => useStore(currentMessages)
 /** Whether requests are being recorded. Main decides the default (shared/settings.ts, resolveSettings). */
 export const useRecording = (): boolean => useStore((s) => !!s.settings?.recordRequests)

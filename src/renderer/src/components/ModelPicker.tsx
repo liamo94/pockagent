@@ -9,11 +9,19 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
-import { useCurrentModel, useCurrentModelInfo, useCurrentProvider, useCurrentReasoning, useStore } from '@/lib/store'
+import {
+  useCurrentModel,
+  useCurrentModelInfo,
+  useCurrentPersona,
+  useCurrentProvider,
+  useCurrentReasoning,
+  useStore,
+} from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
+import { personaSummary } from '@shared/personas'
 import { canThink, thinkingLevels, thinkingName } from '@shared/reasoning'
-import type { ModelInfo, ReasoningLevel } from '@shared/types'
+import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
   'Your plan': 'text-teal-text',
@@ -94,6 +102,50 @@ export function ProviderPicker() {
             </DropdownMenuItem>
           </>
         )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** A persona with what it sets, or None. */
+export function PersonaRow({ persona, selected }: { persona: Persona | null; selected: boolean }) {
+  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 truncate">{persona?.name ?? 'None'}</span>
+        {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+      </div>
+      <span className="line-clamp-2 text-[11px] text-muted-foreground">
+        {persona ? personaSummary(persona, models) : 'Your custom instructions, and the chat’s model and level'}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * The chat's persona, only when it has one: you pick one in ⌘K, or a new chat starts with
+ * Settings'. The list has None first.
+ */
+export function PersonaPicker() {
+  const personas = useStore((s) => s.personas)
+  const setPersona = useStore((s) => s.setPersona)
+  const current = useCurrentPersona()
+  if (!current) return null
+
+  return (
+    <DropdownMenu>
+      <PickerButton label="Persona">{current.name}</PickerButton>
+      <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-72 overflow-y-auto">
+        <DropdownMenuItem onSelect={() => void setPersona(null)}>
+          <PersonaRow persona={null} selected={false} />
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {personas.map((p) => (
+          <DropdownMenuItem key={p.id} onSelect={() => void setPersona(p.id)}>
+            <PersonaRow persona={p} selected={p.id === current.id} />
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )

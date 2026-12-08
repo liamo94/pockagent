@@ -2,6 +2,7 @@ import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
 import { modelName, sameModel } from './model-ref'
+import { findPersona, personaSettings } from './personas'
 import { canThink, thinkingName } from './reasoning'
 import type {
   Chat,
@@ -9,6 +10,8 @@ import type {
   Message,
   ModelInfo,
   ModelRef,
+  NewChat,
+  Persona,
   ProviderInfo,
   ReasoningLevel,
   SavedPrompt,
@@ -28,8 +31,16 @@ export interface CommandState {
   selectedMessageId: string | null
   /** The model picked for a new chat before its first message. */
   draftModel: ModelRef | null
+  /** A new chat's own system prompt, set before its first message. Null uses your custom instructions. */
+  draftSystemPrompt: string | null
   /** The thinking level picked for a new chat before its first message. Null is Settings' level. */
   draftReasoning: ReasoningLevel | null
+  /**
+   * The persona picked for a new chat before its first message, or null for none. Undefined until
+   * you pick, and Settings' persona for new chats fills in what you haven't set (newChatStart).
+   */
+  draftPersonaId: string | null | undefined
+  personas: Persona[]
   defaultModel: ModelRef | null
   providers: ProviderInfo[]
   settings: Settings | null
@@ -48,25 +59,51 @@ const NO_MESSAGES: Message[] = []
 export const currentChat = (s: Pick<CommandState, 'chats' | 'currentChatId'>): Chat | null =>
   s.chats.find((c) => c.id === s.currentChatId) ?? null
 
+/** What a new chat's settings are worked out from. */
+type DraftState = Pick<
+  CommandState,
+  'draftModel' | 'draftSystemPrompt' | 'draftReasoning' | 'draftPersonaId' | 'personas' | 'providers' | 'settings'
+>
+
+/**
+ * What a new chat starts with: what you've picked for it, then what Settings' persona for new chats
+ * sets, until you pick a persona (or none) yourself. A model or level left null here is filled in
+ * later: the default model, and Settings' level.
+ */
+export function newChatStart(s: DraftState): NewChat {
+  const fallback = s.draftPersonaId === undefined ? findPersona(s.personas, s.settings?.newChatPersona) : null
+  const from = fallback ? personaSettings(fallback, s.providers).settings : {}
+  return {
+    model: s.draftModel ?? from.model ?? null,
+    systemPrompt: fallback ? (from.systemPrompt ?? null) : s.draftSystemPrompt,
+    reasoning: s.draftReasoning ?? from.reasoning ?? null,
+    personaId: fallback ? fallback.id : (s.draftPersonaId ?? null),
+  }
+}
+
+type CurrentState = Pick<CommandState, 'chats' | 'currentChatId' | 'defaultModel'> & DraftState
+
 /** The model the header shows: the chat's, the one picked for a new chat, or the default. */
-export const currentModel = (
-  s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftModel' | 'defaultModel'>,
-): ModelRef | null => currentChat(s)?.model ?? s.draftModel ?? s.defaultModel
+export const currentModel = (s: CurrentState): ModelRef | null =>
+  currentChat(s)?.model ?? newChatStart(s).model ?? s.defaultModel
 
 /** The provider of the model the header shows. */
-export const currentProvider = (
-  s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftModel' | 'defaultModel' | 'providers'>,
-): ProviderInfo | null => s.providers.find((p) => p.id === currentModel(s)?.providerId) ?? null
+export const currentProvider = (s: CurrentState): ProviderInfo | null =>
+  s.providers.find((p) => p.id === currentModel(s)?.providerId) ?? null
 
 /** What's known about the model the header shows: its price, limits and whether it thinks. */
-export const currentModelInfo = (
-  s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftModel' | 'defaultModel' | 'providers'>,
-): ModelInfo | null => currentProvider(s)?.models.find((m) => sameModel(m, currentModel(s))) ?? null
+export const currentModelInfo = (s: CurrentState): ModelInfo | null =>
+  currentProvider(s)?.models.find((m) => sameModel(m, currentModel(s))) ?? null
 
 /** The thinking level the composer shows: the chat's, the one picked for a new chat, or Settings'. */
-export const currentReasoning = (
-  s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftReasoning' | 'settings'>,
-): ReasoningLevel => currentChat(s)?.reasoning ?? s.draftReasoning ?? s.settings?.newChatThinking ?? 'provider-default'
+export const currentReasoning = (s: CurrentState): ReasoningLevel =>
+  currentChat(s)?.reasoning ?? newChatStart(s).reasoning ?? s.settings?.newChatThinking ?? 'provider-default'
+
+/** The persona the composer shows: the chat's, or the one a new chat starts with. Null for none. */
+export const currentPersona = (s: CurrentState): Persona | null => {
+  const chat = currentChat(s)
+  return findPersona(s.personas, chat ? chat.personaId : newChatStart(s).personaId)
+}
 
 /** The open chat's messages; none for a new chat, or one that hasn't loaded. Always the same empty list. */
 export const currentMessages = (s: Pick<CommandState, 'currentChatId' | 'messages'>): Message[] =>
@@ -95,6 +132,8 @@ export function commandContext(s: CommandState): CommandContext {
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(provider.models, currentModel(s)) : null,
     thinkingName: provider && canThink(currentModelInfo(s)) ? thinkingName(currentReasoning(s)) : null,
+    personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,
+    personas: s.personas.length,
     expanded: s.expanded,
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,

@@ -34,8 +34,6 @@ _Idea_ line says what it is.
   yourself in every chat.
   _Idea: models remember nothing between requests; memory is text the app saves and adds to the
   context for you._
-- **Personas** (Phase 6). A system prompt, model and reasoning level saved together. Chats can
-  already have their own system prompt (⌘K → System prompt…).
 - **Per-app context** (Phase 10): where you came from, and a default persona per app.
 - **Projects** (Phase 8). A group of chats that share instructions, files and a folder, like
   Claude's Projects. It builds on Link folder, and should be designed alongside folders and tags
@@ -233,7 +231,6 @@ pages, and Backspace goes back.
   into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
-- **Persona: …** (Phase 6). Switch persona.
 - **New temporary chat** (Phase 7). See Privacy and security.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
   folder…, side by side so "att" lists them all, and in the composer's attach button menu. Link
@@ -341,6 +338,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Polish
 
+- **A crowded composer row** (Ongoing). A chat with a persona shows four pickers under the text
+  box: persona, provider, model and thinking. Each truncates, but long names (Claude Code /
+  Sonnet 5.5, a long persona name) squeeze the small window. Fold the provider into the model
+  picker, or the persona and thinking into one control.
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,

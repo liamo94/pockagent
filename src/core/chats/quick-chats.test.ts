@@ -87,6 +87,21 @@ describe('QuickChats', () => {
     expect(message!.attachments.map((a) => a.name)).toEqual(['style.md'])
   })
 
+  it('keeps the new chat’s level and persona for a saved prompt without a system prompt', async () => {
+    const { store, quick } = setup()
+    const plain = await store.createPrompt('Review')
+    await store.updatePrompt(plain.id, { text: 'Review this.' })
+    const start = { model: opus, systemPrompt: 'You edit.', reasoning: 'high' as const, personaId: 'p1' }
+    const kept = await quick.act('x', { kind: 'prompt', promptId: plain.id }, start)
+    expect(await store.getChat(kept)).toMatchObject({ systemPrompt: 'You edit.', reasoning: 'high', personaId: 'p1' })
+
+    // One with its own system prompt replaces the persona's, so the chat isn't that persona's.
+    const strict = await store.createPrompt('Strict')
+    await store.updatePrompt(strict.id, { text: 'Review this.', systemPrompt: 'Be strict.' })
+    const own = await quick.act('x', { kind: 'prompt', promptId: strict.id }, start)
+    expect(await store.getChat(own)).toMatchObject({ systemPrompt: 'Be strict.', reasoning: 'high', personaId: null })
+  })
+
   it('puts the selection where a saved prompt says, still in tags, and fills its placeholders', async () => {
     const { store, quick } = setup()
     const prompt = await store.createPrompt('Compare')

@@ -2,6 +2,7 @@ import type {
   AttachmentInput,
   AttachmentKind,
   Chat,
+  ChatSettings,
   ErrorAction,
   FinishReason,
   Message,
@@ -9,6 +10,8 @@ import type {
   MessageRole,
   MessageStatus,
   ModelRef,
+  Persona,
+  PersonaPatch,
   ReasoningLevel,
   ReplyReasoning,
   SavedPrompt,
@@ -53,6 +56,7 @@ export interface ChatPatch {
   model?: ModelRef
   systemPrompt?: string | null
   reasoning?: ReasoningLevel
+  personaId?: string | null
 }
 
 /**
@@ -63,7 +67,8 @@ export interface ChatPatch {
 export interface ChatStore {
   listChats(): Promise<Chat[]>
   getChat(id: string): Promise<Chat | null>
-  createChat(model: ModelRef, systemPrompt?: string | null, reasoning?: ReasoningLevel): Promise<Chat>
+  /** Settings left out are none: your custom instructions, the model's default level, no persona. */
+  createChat(model: ModelRef, settings?: Omit<ChatSettings, 'model'>): Promise<Chat>
   updateChat(id: string, patch: ChatPatch): Promise<Chat>
   /**
    * Archived chats stay in listChats (with `archivedAt` set) and in search, so they can still be
@@ -99,6 +104,12 @@ export interface ChatStore {
   createPrompt(name: string): Promise<SavedPrompt>
   updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt>
   deletePrompt(id: string): Promise<void>
+
+  /** Personas, by name. */
+  listPersonas(): Promise<Persona[]>
+  createPersona(name: string, systemPrompt: string): Promise<Persona>
+  updatePersona(id: string, patch: PersonaPatch): Promise<Persona>
+  deletePersona(id: string): Promise<void>
   /** Attachment data, served like a message's (getAttachmentData). Throws if the prompt is gone. */
   addPromptAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
   removePromptAttachment(id: string): Promise<void>

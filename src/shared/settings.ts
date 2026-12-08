@@ -84,6 +84,8 @@ export const settingsSchema = z
     defaultModel: modelRef.nullable().default(null).catch(null),
     /** How hard a new chat's model thinks first (shared/reasoning.ts). Each chat then keeps its own. */
     newChatThinking: z.enum(REASONING_LEVELS).default('provider-default').catch('provider-default'),
+    /** The persona new chats start with (shared/personas.ts), or null for none. */
+    newChatPersona: z.string().nullable().default(null).catch(null),
     /** "Custom instructions": sent as the system prompt in every chat. */
     systemPrompt: z.string().default('').catch(''),
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),

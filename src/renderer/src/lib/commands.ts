@@ -59,6 +59,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-provider': () => useStore.getState().openPalette('provider'),
   'choose-model': () => useStore.getState().openPalette('model'),
   'choose-thinking': () => useStore.getState().openPalette('thinking'),
+  'choose-persona': () => useStore.getState().openPalette('persona'),
   'new-chat': () => void useStore.getState().openChat(null),
   'open-chat': () => useStore.getState().openPalette('chat'),
   'cycle-chats': () => useStore.getState().cycleChats(1),

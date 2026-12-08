@@ -37,12 +37,10 @@ in a later phase turns out to be cheap, pull it forward.
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-The order agreed at the start of the phase, one PR a task: 2, 24, 3, 4; then branches, 5, 6, 8,
+The order agreed at the start of the phase, one PR a task: 24, 3, 4; then branches, 5, 6, 8,
 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-2. **Personas:** a system prompt, model and reasoning level saved together, with a "Persona: …"
-   page in ⌘K. Picking one sets the chat's own system prompt (4.1 added it). Concept page: prompts.
 3. **Pinned context.** A file, note or snippet pinned to a chat is sent every turn, kept through
    compaction, and can be edited in place. Concept page: context.
 4. **Memory across chats.** Facts you ask it to keep, added to every chat, with a Settings page to
@@ -332,6 +330,9 @@ screen.
     one-off sizes (`text-[11px]` and friends) onto them.
   - Give every button, row and menu item the same hover, pressed, focus and disabled states.
   - Use one spinner, one empty-state layout and one error box everywhere.
+  - The composer's row of pickers: with a persona it has four (persona, provider, model,
+    thinking), and long names squeeze the small window. Fold the provider into the model picker,
+    or the persona and thinking into one control.
   - Check every screen in light and dark, in the small and expanded window.
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
     title), so a change can be checked in one place. The Mock provider feeds it.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { commandContext, type CommandState } from './command-context'
-import type { Chat, Message, ProviderInfo } from './types'
+import { commandContext, currentPersona, newChatStart, type CommandState } from './command-context'
+import { DEFAULT_SETTINGS } from './settings'
+import type { Chat, Message, Persona, ProviderInfo } from './types'
 
 const chat = (id: string, archivedAt: number | null = null): Chat =>
   ({ id, title: id, archivedAt, model: { providerId: 'anthropic', modelId: 'opus' } }) as Chat
@@ -22,7 +23,10 @@ const base: CommandState = {
   statuses: {},
   selectedMessageId: null,
   draftModel: null,
+  draftSystemPrompt: null,
   draftReasoning: null,
+  draftPersonaId: undefined,
+  personas: [],
   defaultModel: null,
   providers: [anthropic],
   settings: null,
@@ -95,5 +99,56 @@ describe('commandContext', () => {
     })
     expect(ctx.chat).toBeNull()
     expect(ctx.modelName).toBe('haiku')
+  })
+})
+
+describe('newChatStart', () => {
+  const editor = {
+    id: 'p1',
+    name: 'Editor',
+    systemPrompt: 'You edit.',
+    model: { providerId: 'anthropic', modelId: 'opus' },
+    reasoning: 'high',
+  } as Persona
+  const fresh: CommandState = {
+    ...base,
+    currentChatId: null,
+    personas: [editor],
+    settings: { ...DEFAULT_SETTINGS, newChatPersona: 'p1' },
+  }
+
+  it('starts from Settings’ persona until you pick', () => {
+    expect(newChatStart(fresh)).toEqual({
+      model: editor.model,
+      systemPrompt: 'You edit.',
+      reasoning: 'high',
+      personaId: 'p1',
+    })
+    expect(currentPersona(fresh)?.name).toBe('Editor')
+    expect(commandContext(fresh).personaName).toBe('Editor')
+  })
+
+  it('lets what you pick win, and keeps the persona for the rest', () => {
+    const picked = {
+      ...fresh,
+      draftModel: { providerId: 'anthropic', modelId: 'haiku' },
+      draftReasoning: 'low' as const,
+    }
+    expect(newChatStart(picked)).toMatchObject({ model: picked.draftModel, reasoning: 'low', personaId: 'p1' })
+  })
+
+  it('starts with none once you pick none, or Settings’ persona is gone', () => {
+    expect(newChatStart({ ...fresh, draftPersonaId: null })).toEqual({
+      model: null,
+      systemPrompt: null,
+      reasoning: null,
+      personaId: null,
+    })
+    expect(newChatStart({ ...fresh, personas: [] }).personaId).toBeNull()
+  })
+
+  it('shows the open chat’s persona, not the new chat’s', () => {
+    const chats = [{ ...chat('c1'), personaId: null }]
+    expect(currentPersona({ ...fresh, chats, currentChatId: 'c1' })).toBeNull()
   })
 })

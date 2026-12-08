@@ -246,7 +246,7 @@ describe('ChatService', () => {
       doStream: async (options) => ({ ...(await stream(options)), request: { body: { reasoning_effort: 'high' } } }),
     })
     const { store, service } = setup(chatModel, { thinks: true })
-    const chat = await store.createChat(model, null, 'max')
+    const chat = await store.createChat(model, { reasoning: 'max' })
 
     await service.send(chat.id, 'hi', [])
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
@@ -258,7 +258,7 @@ describe('ChatService', () => {
   it('sends no thinking level to a model that can’t think, and keeps the chat’s for later', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
     const { store, service } = setup(chatModel)
-    const chat = await store.createChat(model, null, 'high')
+    const chat = await store.createChat(model, { reasoning: 'high' })
 
     await service.send(chat.id, 'hi', [])
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
@@ -834,8 +834,8 @@ describe('ChatService', () => {
   it('sends a chat’s own system prompt in place of your custom instructions', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Bonjour !']) })
     const { store, service } = setup(chatModel)
-    const own = await store.createChat(model, 'Answer in French.')
-    const none = await store.createChat(model, '')
+    const own = await store.createChat(model, { systemPrompt: 'Answer in French.' })
+    const none = await store.createChat(model, { systemPrompt: '' })
     const system = (call: number) => chatModel.doStreamCalls[call]!.prompt.find((m) => m.role === 'system')?.content
 
     await service.send(own.id, 'hi', [])

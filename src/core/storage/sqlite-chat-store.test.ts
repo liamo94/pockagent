@@ -88,7 +88,7 @@ describe('SqliteChatStore', () => {
   it('keeps a chat’s thinking level, and a reply’s level asked and sent', async () => {
     const chat = await store.createChat(model)
     expect(chat.reasoning).toBe('provider-default')
-    expect((await store.createChat(model, null, 'high')).reasoning).toBe('high')
+    expect((await store.createChat(model, { reasoning: 'high' })).reasoning).toBe('high')
     await store.updateChat(chat.id, { reasoning: 'max' })
     await store.updateChat(chat.id, { title: 'Renamed' })
     expect((await store.getChat(chat.id))!.reasoning).toBe('max')
@@ -104,10 +104,36 @@ describe('SqliteChatStore', () => {
     })
   })
 
+  it('keeps personas by name, and a chat’s persona until it’s changed', async () => {
+    const editor = await store.createPersona('Editor', '')
+    await store.createPersona('analyst', 'You analyse.')
+    await store.updatePersona(editor.id, { systemPrompt: 'You edit.', model, reasoning: 'high' })
+    expect((await store.listPersonas()).map((p) => [p.name, p.systemPrompt, p.reasoning])).toEqual([
+      ['analyst', 'You analyse.', null],
+      ['Editor', 'You edit.', 'high'],
+    ])
+    // Null keeps the chat's model or level.
+    await store.updatePersona(editor.id, { model: null, reasoning: null })
+    expect((await store.listPersonas())[1]).toMatchObject({ model: null, reasoning: null })
+
+    const chat = await store.createChat(model, { systemPrompt: 'You edit.', personaId: editor.id })
+    expect(chat.personaId).toBe(editor.id)
+    await store.updateChat(chat.id, { title: 'Renamed' })
+    expect((await store.getChat(chat.id))!.personaId).toBe(editor.id)
+    await store.updateChat(chat.id, { personaId: null })
+    expect((await store.getChat(chat.id))!.personaId).toBeNull()
+
+    await store.deletePersona(editor.id)
+    expect((await store.listPersonas()).map((p) => p.name)).toEqual(['analyst'])
+    await expect(store.updatePersona(editor.id, { name: 'Back' })).rejects.toThrow('no longer exists')
+  })
+
   it('keeps a chat’s own system prompt, and null to use your custom instructions', async () => {
     const chat = await store.createChat(model)
     expect(chat.systemPrompt).toBeNull()
-    expect((await store.createChat(model, 'Answer in French.')).systemPrompt).toBe('Answer in French.')
+    expect((await store.createChat(model, { systemPrompt: 'Answer in French.' })).systemPrompt).toBe(
+      'Answer in French.',
+    )
 
     await store.updateChat(chat.id, { systemPrompt: '' })
     expect((await store.getChat(chat.id))!.systemPrompt).toBe('')

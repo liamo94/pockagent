@@ -24,6 +24,10 @@ export interface CommandContext {
   modelName: string | null
   /** The chat's thinking level, or null when its model can't think (or Settings covers it). */
   thinkingName: string | null
+  /** The chat's persona, or null for none. */
+  personaName: string | null
+  /** How many personas you've made (Settings → Personas). */
+  personas: number
   expanded: boolean
   pinned: boolean
   /** You hid the sidebar of the expanded window. */
@@ -141,6 +145,13 @@ export const COMMANDS = [
     label: (ctx) => `Model: ${ctx.modelName}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
+  },
+  {
+    id: 'choose-persona',
+    title: 'Choose persona…',
+    label: (ctx) => `Persona: ${ctx.personaName ?? 'None'}`,
+    runsIn: 'window',
+    when: (ctx) => !!ctx.providerName && ctx.personas > 0,
   },
   {
     id: 'choose-thinking',

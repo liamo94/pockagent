@@ -6,8 +6,16 @@ A prompt is any text you send a model to steer it. pockagent sends three kinds.
 than what users say, so it's where you set tone, rules and role. Yours comes from Settings, under
 Custom instructions, unless the chat has its own (⌘K → System prompt…), and `buildContext` sends
 it as `instructions` on every request. While a chat has no tools, which is every chat for now, it
-starts with `no-tools.md` (below). Personas, a system prompt saved with a model and reasoning
-level, are on the roadmap (Phase 6).
+starts with `no-tools.md` (below).
+
+**Personas.** A system prompt is often a role ("you are a careful editor"), and a role usually
+suits one model and one amount of thinking: a quick rewriter wants a small, fast model, a code
+reviewer a big one thinking hard. A persona saves the three together (Settings → Personas), so
+switching role is one pick (⌘K → Persona). Picking one copies them into the chat rather than
+linking it: a chat's requests are read fresh each time, so if editing a persona changed old chats
+too, their replies would sit under instructions they weren't written to. To the model a persona
+is nothing more than its system prompt; the model and level only decide where and how the
+request goes (`shared/personas.ts`).
 
 Changing a chat's system prompt partway through is allowed, and it's sent with every request from
 then on. The model never sees that it changed: each request is read fresh, so earlier replies

@@ -201,8 +201,14 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   )
 }
 
-/** The prompt's model, or the chat's own. */
-function PromptModel({ value, onChange }: { value: ModelRef | null; onChange: (model: ModelRef | null) => void }) {
+/** The prompt's (or persona's) model, or the chat's own. */
+export function PromptModel({
+  value,
+  onChange,
+}: {
+  value: ModelRef | null
+  onChange: (model: ModelRef | null) => void
+}) {
   const connected = useStore((s) => s.providers).filter((p) => p.connected)
   return (
     <DropdownMenu>

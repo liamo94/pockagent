@@ -165,7 +165,15 @@ export interface Chat extends Timestamps {
   systemPrompt: string | null
   /** How hard its model thinks first, when the model can (shared/reasoning.ts). */
   reasoning: ReasoningLevel
+  /**
+   * The persona its system prompt, model and level came from, for its name. Null once you change
+   * the system prompt yourself, or when it never had one.
+   */
+  personaId: string | null
 }
+
+/** What can be set about a chat in one go: by picking a persona, or undoing that. */
+export type ChatSettings = Partial<Pick<Chat, 'model' | 'systemPrompt' | 'reasoning' | 'personaId'>>
 
 /**
  * 'summary' stands in for every message before it: the model is sent the summary instead of them.
@@ -421,6 +429,22 @@ export interface SavedPrompt extends Timestamps {
 
 export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt'>>
 
+/**
+ * A system prompt saved with the model and thinking level it suits (Settings → Personas). Picking
+ * one copies them into a chat (shared/personas.ts); editing it later leaves those chats alone.
+ */
+export interface Persona extends Timestamps {
+  id: string
+  name: string
+  systemPrompt: string
+  /** Null keeps the chat's model. */
+  model: ModelRef | null
+  /** Null keeps the chat's level. */
+  reasoning: ReasoningLevel | null
+}
+
+export type PersonaPatch = Partial<Pick<Persona, 'name' | 'systemPrompt' | 'model' | 'reasoning'>>
+
 /** An attachment to open or save: a saved one by its ID, or one still in the composer by its bytes. */
 export type AttachmentFile =
   { id: string; name: string } | { kind: AttachmentKind; name: string; mediaType: string; data: Uint8Array }
@@ -466,6 +490,8 @@ export interface NewChat {
   systemPrompt: string | null
   /** Left out, it's Settings' level for new chats. */
   reasoning?: ReasoningLevel | null
+  /** The persona the rest came from, if any. */
+  personaId?: string | null
 }
 
 /** Events the main process pushes to the UI. */
@@ -501,6 +527,7 @@ export type AppEvent =
   | { type: 'usage-changed' }
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
+  | { type: 'personas-changed' }
   /** The Quick answer shortcut: the compact answer view opens empty, for a question. */
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */

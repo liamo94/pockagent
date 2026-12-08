@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { newChatStart } from '@shared/command-context'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -31,7 +32,7 @@ export function SystemPromptDialog() {
 
 function Editor({ close }: { close: () => void }) {
   const chat = useCurrentChat()
-  const draft = useStore((s) => s.draftSystemPrompt)
+  const draft = useStore((s) => newChatStart(s).systemPrompt)
   const custom = useStore((s) => s.settings?.systemPrompt ?? '')
   const setSystemPrompt = useStore((s) => s.setSystemPrompt)
   const own = chat ? chat.systemPrompt : draft
@@ -42,8 +43,9 @@ function Editor({ close }: { close: () => void }) {
     reportErrors(setSystemPrompt(value))
     close()
   }
-  // Left as your custom instructions, it keeps following them when you change them in Settings.
-  const submit = (): void => save(own === null && text === custom ? null : text)
+  // Unchanged, it stays as it was: your custom instructions keep following Settings, and a
+  // persona's stays the persona's.
+  const submit = (): void => (text === (own ?? custom) ? close() : save(text))
 
   return (
     <>

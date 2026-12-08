@@ -4,11 +4,14 @@ import type {
   AttachmentInput,
   Chat,
   ChatInfo,
+  ChatSettings,
   Message,
   ModelRef,
   DocumentInfo,
   NewChat,
   PdfInfo,
+  Persona,
+  PersonaPatch,
   ProviderId,
   ProviderInfo,
   ReasoningLevel,
@@ -33,14 +36,19 @@ export interface PockagentApi {
   chats: {
     list(): Promise<Chat[]>
     /**
-     * `systemPrompt` is the chat's own (see Chat); left out, it uses your custom instructions.
-     * `reasoning` left out is Settings' level for new chats.
+     * Left out, the model is the default and the level is Settings' for new chats. `systemPrompt`
+     * is the chat's own (see Chat); null uses your custom instructions.
      */
-    create(model?: ModelRef, systemPrompt?: string | null, reasoning?: ReasoningLevel | null): Promise<Chat>
+    create(start?: NewChat): Promise<Chat>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
-    /** Gives the chat its own system prompt, or null to go back to your custom instructions. */
+    /**
+     * Gives the chat its own system prompt, or null to go back to your custom instructions. It's
+     * no longer the persona's, so the chat stops showing one.
+     */
     setSystemPrompt(chatId: string, systemPrompt: string | null): Promise<void>
+    /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
+    configure(chatId: string, settings: ChatSettings): Promise<void>
     /** How hard the chat's model thinks first (shared/reasoning.ts). */
     setReasoning(chatId: string, reasoning: ReasoningLevel): Promise<void>
     delete(chatId: string): Promise<void>
@@ -238,6 +246,14 @@ export interface PockagentApi {
     /** A prompt's files with their contents, to attach when it runs. */
     files(promptId: string): Promise<AttachmentInput[]>
   }
+  /** Personas: a system prompt with the model and level it suits (shared/personas.ts). */
+  personas: {
+    /** Yours, by name. */
+    list(): Promise<Persona[]>
+    create(name: string): Promise<Persona>
+    update(id: string, patch: PersonaPatch): Promise<void>
+    delete(id: string): Promise<void>
+  }
   /** Images in replies (shared/reply-images.ts). */
   images: {
     /**
@@ -274,6 +290,7 @@ export const API_METHODS = {
     setModel: true,
     setSystemPrompt: true,
     setReasoning: true,
+    configure: true,
     delete: true,
     restore: true,
     archive: true,
@@ -325,6 +342,12 @@ export const API_METHODS = {
   commands: { run: true, recent: true, addRecent: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true },
   usage: { list: true },
+  personas: {
+    list: true,
+    create: true,
+    update: true,
+    delete: true,
+  },
   prompts: {
     list: true,
     create: true,

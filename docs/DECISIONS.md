@@ -61,6 +61,23 @@ something, and paste the answer back where you were.
   - Saved prompts don't set a level; personas (6.2) will.
   - Mock thinks for a moment at any level above Off ("Thinking at high effort…") and tops out at
     High, to show a level being stepped down.
+- **Personas** (6.2): a system prompt saved with the model and thinking level it suits, in
+  Settings → Personas (name, system prompt, and a model and level that can each be left as the
+  chat's). `shared/personas.ts`, `docs/concepts/prompts.md`.
+  - Picking one (⌘K → "Persona: …", or the composer button) copies its system prompt, and its
+    model and level when it sets them, into the chat. A toast says what changed, with Undo. A model
+    whose provider isn't connected is skipped, with a toast, as a saved prompt's is.
+  - The chat remembers the persona for its name, shown as a button before the provider picker,
+    only when the chat has one; its list starts with None. Editing a persona later leaves chats
+    that used it alone. Setting the chat's system prompt yourself takes the persona's name off
+    (the dialog's Save with the text unchanged doesn't), and so does a saved prompt with its own.
+    Changing the model or level keeps it. A deleted persona's chats keep its settings and lose
+    its name.
+  - None takes the persona off and goes back to your custom instructions, keeping the model and
+    level.
+  - New chats can start with one: Settings → Chat → Persona (None by default). Its model and level
+    win over the default model and Settings' thinking level, and anything you pick for the new
+    chat wins over it. Quick answers and acting on selected text start with it too.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
   _(Default I chose; not discussed.)_ They're fetched at launch, and again when you open the window
   if they're more than 6 hours old, since the app can stay running for weeks. The same refresh

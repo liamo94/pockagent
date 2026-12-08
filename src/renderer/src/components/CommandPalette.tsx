@@ -25,6 +25,7 @@ import {
   GlobeIcon,
   InfoIcon,
   KeyRoundIcon,
+  DramaIcon,
   KeyboardIcon,
   LightbulbIcon,
   LoaderIcon,
@@ -63,7 +64,7 @@ import {
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCommandId } from '@shared/commands'
 import { oneLine } from '@shared/format'
-import { fuzzySort } from '@shared/fuzzy'
+import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
 import { thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { Appearance } from '@shared/types'
@@ -85,13 +86,14 @@ import {
   useChatStatus,
   useCurrentModel,
   useCurrentModelInfo,
+  useCurrentPersona,
   useCurrentProvider,
   useCurrentReasoning,
   useStore,
   type PalettePage,
 } from '@/lib/store'
 import { Highlight } from './Highlight'
-import { ModelRow, ThinkingRow } from './ModelPicker'
+import { ModelRow, PersonaRow, ThinkingRow } from './ModelPicker'
 import { ChatInfoPage } from './ChatInfoPage'
 import { ShortcutsPage } from './ShortcutsPage'
 import { StatusDot } from './StatusDot'
@@ -101,6 +103,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-provider': <Building2Icon />,
   'choose-model': <CpuIcon />,
   'choose-thinking': <LightbulbIcon />,
+  'choose-persona': <DramaIcon />,
   'new-chat': <SquarePenIcon />,
   'open-chat': <MessagesSquareIcon />,
   'next-unread-chat': <MailIcon />,
@@ -169,6 +172,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
   thinking: 'Choose how hard it thinks…',
+  persona: 'Choose a persona…',
   chat: 'Search chats…',
   running: 'Search running chats…',
   rename: 'New name…',
@@ -226,6 +230,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const setProvider = useStore((s) => s.setProvider)
   const setModel = useStore((s) => s.setModel)
   const setReasoning = useStore((s) => s.setReasoning)
+  const setPersona = useStore((s) => s.setPersona)
+  const personas = useStore((s) => s.personas)
+  const currentPersona = useCurrentPersona()
   const currentReasoning = useCurrentReasoning()
   const currentModelInfo = useCurrentModelInfo()
   const prompts = useStore((s) => s.prompts)
@@ -288,6 +295,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const pageProviders = fuzzySort(connected, query, (p) => p.name)
   const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
   const pageLevels = fuzzySort(thinkingLevels(currentModelInfo), query, thinkingName)
+  const pagePersonas = fuzzySort(personas, query, (p) => p.name)
 
   return (
     <>
@@ -324,6 +332,20 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             {pageModels.map((m) => (
               <CommandItem key={m.modelId} value={`model:${m.modelId}`} onSelect={() => close(() => void setModel(m))}>
                 <ModelRow model={m} selected={sameModel(m, currentModel)} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'persona' && (
+          <CommandGroup heading="Persona">
+            {fuzzyScore(query, 'None') !== null && (
+              <CommandItem value="persona:none" onSelect={() => close(() => void setPersona(null))}>
+                <PersonaRow persona={null} selected={!currentPersona} />
+              </CommandItem>
+            )}
+            {pagePersonas.map((p) => (
+              <CommandItem key={p.id} value={`persona:${p.id}`} onSelect={() => close(() => void setPersona(p.id))}>
+                <PersonaRow persona={p} selected={p.id === currentPersona?.id} />
               </CommandItem>
             ))}
           </CommandGroup>

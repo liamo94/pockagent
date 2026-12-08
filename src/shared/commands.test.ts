@@ -15,6 +15,8 @@ const base: CommandContext = {
   providerName: null,
   modelName: null,
   thinkingName: null,
+  personaName: null,
+  personas: 0,
   expanded: false,
   pinned: false,
   sidebarHidden: false,
