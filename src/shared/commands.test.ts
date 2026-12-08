@@ -14,6 +14,7 @@ const base: CommandContext = {
   lastReply: null,
   providerName: null,
   modelName: null,
+  thinkingName: null,
   expanded: false,
   pinned: false,
   sidebarHidden: false,

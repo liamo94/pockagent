@@ -78,6 +78,8 @@ function setup(
     counts?: number
     /** The chat model reads PDFs themselves. It gets a 200K window then, so a PDF fits as a file. */
     readsPdf?: boolean
+    /** The chat model can think first. */
+    thinks?: boolean
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -100,7 +102,7 @@ function setup(
         name: 'Test',
         price: options.price?.() ?? price,
         limits: options.readsPdf ? { context: 200_000, output: 64_000 } : { context: 1000 + NO_TOOLS, output: 200 },
-        capabilities: { pdf: !!options.readsPdf },
+        capabilities: { pdf: !!options.readsPdf, reasoning: !!options.thinks },
       },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
@@ -235,6 +237,35 @@ describe('ChatService', () => {
     expect(unseen).toHaveBeenCalledOnce()
 
     await vi.waitFor(async () => expect((await store.getChat(chat.id))!.title).toBe('Greeting the user'))
+  })
+
+  it('sends the chat’s thinking level and saves what the provider was sent', async () => {
+    const stream = streamOf(['Done.'])
+    // Like a provider whose model tops out at High: the body it reports says what was sent.
+    const chatModel = new MockLanguageModelV4({
+      doStream: async (options) => ({ ...(await stream(options)), request: { body: { reasoning_effort: 'high' } } }),
+    })
+    const { store, service } = setup(chatModel, { thinks: true })
+    const chat = await store.createChat(model, null, 'max')
+
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+
+    expect(chatModel.doStreamCalls[0]!.reasoning).toBe('max')
+    expect((await lastMessage(store, chat.id)).reasoning).toEqual({ asked: 'max', sent: 'high' })
+  })
+
+  it('sends no thinking level to a model that can’t think, and keeps the chat’s for later', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model, null, 'high')
+
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+
+    expect(chatModel.doStreamCalls[0]!.reasoning).toBe('provider-default')
+    expect((await lastMessage(store, chat.id)).reasoning).toBeNull()
+    expect((await store.getChat(chat.id))!.reasoning).toBe('high')
   })
 
   it('clears unread when you are looking at the chat', async () => {

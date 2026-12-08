@@ -9,6 +9,8 @@ import type {
   MessageRole,
   MessageStatus,
   ModelRef,
+  ReasoningLevel,
+  ReplyReasoning,
   SavedPrompt,
   SavedPromptPatch,
   SearchResult,
@@ -39,6 +41,7 @@ export interface MessagePatch {
   errorAction?: ErrorAction | null
   usage?: TokenUsage | null
   finishReason?: FinishReason | null
+  reasoning?: ReplyReasoning | null
 }
 
 /** Deleted chats, messages and saved prompts are kept this long (for a future sync to pass on), then removed for good. */
@@ -49,6 +52,7 @@ export interface ChatPatch {
   titleSource?: TitleSource
   model?: ModelRef
   systemPrompt?: string | null
+  reasoning?: ReasoningLevel
 }
 
 /**
@@ -59,7 +63,7 @@ export interface ChatPatch {
 export interface ChatStore {
   listChats(): Promise<Chat[]>
   getChat(id: string): Promise<Chat | null>
-  createChat(model: ModelRef, systemPrompt?: string | null): Promise<Chat>
+  createChat(model: ModelRef, systemPrompt?: string | null, reasoning?: ReasoningLevel): Promise<Chat>
   updateChat(id: string, patch: ChatPatch): Promise<Chat>
   /**
    * Archived chats stay in listChats (with `archivedAt` set) and in search, so they can still be

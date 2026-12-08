@@ -10,6 +10,8 @@ import type {
   MessagePart,
   AttachmentInput,
   ModelRef,
+  ReasoningLevel,
+  ReplyReasoning,
   SavedPrompt,
   SavedPromptPatch,
   SearchResult,
@@ -152,6 +154,11 @@ export const MIGRATIONS = [
   `ALTER TABLE attachments ADD COLUMN audio TEXT;`,
   // A page's link, title and words, as JSON. Its Markdown is the data.
   `ALTER TABLE attachments ADD COLUMN page TEXT;`,
+  // How hard a chat's model thinks first, and the level a reply asked for and was sent, as JSON.
+  `
+  ALTER TABLE chats ADD COLUMN reasoning TEXT NOT NULL DEFAULT 'provider-default';
+  ALTER TABLE messages ADD COLUMN reasoning TEXT;
+  `,
 ]
 
 /**
@@ -175,6 +182,7 @@ interface ChatRow {
   deleted_at: number | null
   archived_at: number | null
   system_prompt: string | null
+  reasoning: ReasoningLevel
   last_active_at: number
 }
 
@@ -191,6 +199,7 @@ interface MessageRow {
   error: string | null
   error_action: string | null
   finish_reason: Message['finishReason']
+  reasoning: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -220,6 +229,7 @@ const toChat = (row: ChatRow): Chat => ({
   archivedAt: row.archived_at,
   lastActiveAt: row.last_active_at,
   systemPrompt: row.system_prompt,
+  reasoning: row.reasoning,
 })
 
 interface PromptRow {
@@ -271,6 +281,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   finishReason: row.finish_reason,
   attachments,
   usage: row.usage ? (JSON.parse(row.usage) as TokenUsage) : null,
+  reasoning: row.reasoning ? (JSON.parse(row.reasoning) as ReplyReasoning) : null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -334,15 +345,19 @@ export class SqliteChatStore implements ChatStore {
     return row ? toChat(row) : null
   }
 
-  async createChat(model: ModelRef, systemPrompt: string | null = null): Promise<Chat> {
+  async createChat(
+    model: ModelRef,
+    systemPrompt: string | null = null,
+    reasoning: ReasoningLevel = 'provider-default',
+  ): Promise<Chat> {
     const now = this.now()
     const id = randomUUID()
     this.db
       .prepare(
-        `INSERT INTO chats (id, title, title_source, provider_id, model_id, system_prompt, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?)`,
+        `INSERT INTO chats (id, title, title_source, provider_id, model_id, system_prompt, reasoning, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, model.providerId, model.modelId, systemPrompt, now, now)
+      .run(id, model.providerId, model.modelId, systemPrompt, reasoning, now, now)
     this.changed(id)
     return (await this.getChat(id))!
   }
@@ -355,13 +370,24 @@ export class SqliteChatStore implements ChatStore {
       titleSource: patch.titleSource ?? current.titleSource,
       model: patch.model ?? current.model,
       systemPrompt: patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
+      reasoning: patch.reasoning ?? current.reasoning,
     }
     this.db
       .prepare(
-        `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, updated_at = ?
+        `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
+           updated_at = ?
          WHERE id = ?`,
       )
-      .run(next.title, next.titleSource, next.model.providerId, next.model.modelId, next.systemPrompt, this.now(), id)
+      .run(
+        next.title,
+        next.titleSource,
+        next.model.providerId,
+        next.model.modelId,
+        next.systemPrompt,
+        next.reasoning,
+        this.now(),
+        id,
+      )
     this.changed(id)
     return (await this.getChat(id))!
   }
@@ -518,9 +544,10 @@ export class SqliteChatStore implements ChatStore {
     const parts = patch.parts ?? current.parts
     const usage = patch.usage === undefined ? current.usage : patch.usage
     const errorAction = patch.errorAction === undefined ? current.errorAction : patch.errorAction
+    const reasoning = patch.reasoning === undefined ? current.reasoning : patch.reasoning
     this.db
       .prepare(
-        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, error_action = ?, usage = ?, finish_reason = ?, updated_at = ? WHERE id = ?',
+        'UPDATE messages SET parts = ?, content = ?, status = ?, error = ?, error_action = ?, usage = ?, finish_reason = ?, reasoning = ?, updated_at = ? WHERE id = ?',
       )
       .run(
         JSON.stringify(parts),
@@ -530,6 +557,7 @@ export class SqliteChatStore implements ChatStore {
         errorAction ? JSON.stringify(errorAction) : null,
         usage ? JSON.stringify(usage) : null,
         patch.finishReason === undefined ? current.finishReason : patch.finishReason,
+        reasoning ? JSON.stringify(reasoning) : null,
         this.now(),
         id,
       )

@@ -38,6 +38,29 @@ something, and paste the answer back where you were.
   - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to
     five, named with their provider when more than one is connected. Picking one switches the
     chat's provider and model together.
+- **Each chat has a thinking level** (6.1): a "Thinking: …" picker in the composer, after the model
+  picker, and a ⌘K page ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low,
+  Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
+  since they barely differ from their neighbours. The AI SDK's `reasoning` option turns the level
+  into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
+  - It only shows for a model the catalogue says can think. A chat keeps its level while it uses
+    a model that can't, which is sent no level, and the level applies again on switching back.
+  - Max shows for every model that thinks, since we can't tell reliably which take it. A model
+    without it gets the nearest level below (the SDK steps it down). The level actually sent is
+    read back from the request body and saved with the reply: when it isn't what you asked, the
+    reply's notes say "Thinking: High", and hovering says Max was asked. The notes also name a
+    reply's level when the chat has since changed it, as they do a model. The inspector has a
+    Thinking line ("Max, sent as High", or the token budget older Anthropic models get).
+  - Claude Code takes the level as `effort`. Its model list says which levels each model takes,
+    so the picker offers only those, and a model without effort counts as not thinking: the CLI
+    has no Off, and nothing else to set. A level it lacks goes to the nearest one below before
+    it's sent.
+  - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
+    it. Quick answers start there too. Picking a level in a new chat before its first message
+    keeps it for that chat, as the model does.
+  - Saved prompts don't set a level; personas (6.2) will.
+  - Mock thinks for a moment at any level above Off ("Thinking at high effort…") and tops out at
+    High, to show a level being stepped down.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
   _(Default I chose; not discussed.)_ They're fetched at launch, and again when you open the window
   if they're more than 6 hours old, since the app can stay running for weeks. The same refresh
@@ -118,8 +141,8 @@ something, and paste the answer back where you were.
   messages: it moves every turn, and the cache matches what's said. Sent marks each message that
   ends with one.
 - **Replay sends a reply's request again from the inspector,** with another model, reasoning level
-  or system prompt. The form starts from the request's own model and system prompt, and the
-  model's default reasoning. Main rebuilds the request from the messages before the reply, since
+  or system prompt. The form starts from the request's own model, system prompt and reasoning
+  level, and lists all eight levels, Minimal and Extra high too. Main rebuilds the request from the messages before the reply, since
   the record leaves attachments out, leaving out any summary saved after the request. The replay
   is recorded with its own label, opens as soon as it starts, and is never saved to the chat.
   "Keep as reply" waits for branches (Phase 6).

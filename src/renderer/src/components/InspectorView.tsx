@@ -13,6 +13,7 @@ import {
   type SentPart,
 } from '@shared/requests'
 import type { RecordedRequest, RequestSummary } from '@shared/types'
+import { requestThinking } from '@shared/reasoning'
 import { cacheHitLabel, cacheLabel, describeUsage, estimateLabel, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -415,6 +416,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
   const { usage } = request
   const cost = usageLabel(usage ?? null)
+  const thinking = requestThinking(request.call, request.body)
   const facts = [
     firstWords !== null && { label: 'First words', value: ms(firstWords), hint: 'How long until the reply started' },
     total !== null && { label: 'Total', value: ms(total) },
@@ -436,6 +438,11 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
       hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model.',
     },
     usage && { label: 'Tokens out', value: count(usage.outputTokens) },
+    thinking && {
+      label: 'Thinking',
+      value: thinking,
+      hint: 'The level this request asked for, and what the provider was sent once the AI SDK put it in its own words. A model without the level gets the nearest one below.',
+    },
     usage && cost && { label: 'Used', value: cost, hint: describeUsage(usage) },
   ].filter((fact): fact is { label: string; value: string; hint?: string } => !!fact)
 

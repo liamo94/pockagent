@@ -151,6 +151,11 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
         ...(m.resolvedModel ? { resolvesTo: m.resolvedModel } : {}),
         about: m.description,
         billing: 'plan',
+        // Thinking is only ours to set through `--effort`, so a model without it doesn't count as
+        // thinking here, whatever the catalogue says. Claude Code can't turn thinking off.
+        capabilities: m.supportsEffort
+          ? { reasoning: true, ...(m.supportedEffortLevels ? { reasoningLevels: m.supportedEffortLevels } : {}) }
+          : { reasoning: false },
       }))
   } finally {
     abortController.abort()
@@ -159,7 +164,7 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
 }
 
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
-  const runClaude: RunClaude = async function* ({ system, content, abortSignal }) {
+  const runClaude: RunClaude = async function* ({ system, content, effort, abortSignal }) {
     const abortController = new AbortController()
     abortSignal?.addEventListener('abort', () => abortController.abort(), { once: true })
     const prompt = (async function* () {
@@ -171,6 +176,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...chatOptions(connection.path),
         model: modelId,
         systemPrompt: system,
+        ...(effort ? { effort } : {}),
         includePartialMessages: true,
         abortController,
       },

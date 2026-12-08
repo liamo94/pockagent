@@ -53,7 +53,6 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Reasoning controls** (Phase 6).
 - **More providers and local models** (Phase 6): Gemini, OpenRouter, Ollama, LM Studio.
 - **Apple Intelligence** (Phase 6). Apple's on-device model, free and offline, as an option and as
   the model when you haven't added one. Its context window is small, so it suits quick questions
@@ -72,6 +71,13 @@ _Idea_ line says what it is.
   `capabilities` and input types.
 - **A model for quick answers** (Phase 6). Quick questions (⌃⌥Q) rarely need the biggest model.
   A setting for the one they use, shown in the answer box, would make them faster and cheaper.
+  Its thinking level too: quick answers start at the level for new chats, and High or Max makes a
+  quick question slow.
+- **The effort Claude Code really used** (Phase 6). A reply's notes say what pockagent passed
+  Claude Code, but the CLI can lower it again: for the model, or for an organisation's limit.
+  Claude Code can say the level it applied, so the note could say that instead.
+  _Idea: a harness sits between you and the model and makes its own choices, so what you ask the
+  harness for isn't always what the model gets._
 - **Rerun on another model** (Phase 6). One click to regenerate a reply with a different model,
   without changing the chat's model. The quickest way to see whether a bigger model would do better.
 
@@ -227,7 +233,6 @@ pages, and Backspace goes back.
   into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
-- **Thinking: …** (Phase 6). A page that sets this chat's reasoning level.
 - **Persona: …** (Phase 6). Switch persona.
 - **New temporary chat** (Phase 7). See Privacy and security.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach

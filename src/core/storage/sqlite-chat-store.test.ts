@@ -85,6 +85,25 @@ describe('SqliteChatStore', () => {
     expect((await store.search('renamed'))[0]!.lastActiveAt).toBe(chats[1]!.lastActiveAt)
   })
 
+  it('keeps a chat’s thinking level, and a reply’s level asked and sent', async () => {
+    const chat = await store.createChat(model)
+    expect(chat.reasoning).toBe('provider-default')
+    expect((await store.createChat(model, null, 'high')).reasoning).toBe('high')
+    await store.updateChat(chat.id, { reasoning: 'max' })
+    await store.updateChat(chat.id, { title: 'Renamed' })
+    expect((await store.getChat(chat.id))!.reasoning).toBe('max')
+
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: [] })
+    expect(reply.reasoning).toBeNull()
+    const updated = await store.updateMessage(reply.id, { reasoning: { asked: 'max', sent: 'high' } })
+    expect(updated.reasoning).toEqual({ asked: 'max', sent: 'high' })
+    // Other changes leave it alone.
+    expect((await store.updateMessage(reply.id, { status: 'complete' })).reasoning).toEqual({
+      asked: 'max',
+      sent: 'high',
+    })
+  })
+
   it('keeps a chat’s own system prompt, and null to use your custom instructions', async () => {
     const chat = await store.createChat(model)
     expect(chat.systemPrompt).toBeNull()

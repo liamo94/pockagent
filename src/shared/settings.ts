@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defaultShortcuts, findCommand } from './commands'
 import { CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { EDITOR_IDS } from './editors'
+import { REASONING_LEVELS } from './reasoning'
 import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
 
@@ -81,6 +82,8 @@ const modelRef = z.object({
 export const settingsSchema = z
   .object({
     defaultModel: modelRef.nullable().default(null).catch(null),
+    /** How hard a new chat's model thinks first (shared/reasoning.ts). Each chat then keeps its own. */
+    newChatThinking: z.enum(REASONING_LEVELS).default('provider-default').catch('provider-default'),
     /** "Custom instructions": sent as the system prompt in every chat. */
     systemPrompt: z.string().default('').catch(''),
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),

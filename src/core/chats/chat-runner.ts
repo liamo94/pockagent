@@ -2,14 +2,16 @@ import type { ChatStatus } from '@shared/chat-status'
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit } from '@shared/pdf'
+import { levelToSend } from '@shared/reasoning'
 import type {
   AppEvent,
   Chat,
   ErrorAction,
   FinishReason,
   Message,
-  ModelPrice,
+  ModelInfo,
   ModelRef,
+  ReasoningLevel,
   RequestLabel,
   TokenUsage,
 } from '@shared/types'
@@ -61,6 +63,8 @@ interface LiveReply {
   finished: TokenUsage | null
   /** The text and thinking since the last model call finished, to estimate usage from if it breaks off. */
   written: string
+  /** The thinking level the latest model call's request carried, as the provider was sent it. */
+  sent: ReasoningLevel | null
 }
 
 /** How one go at the agent loop turned out. Whether you stopped it is read from the run's signal. */
@@ -210,19 +214,21 @@ export class ChatRunner {
 
     const parts = new PartsBuilder(message.parts)
     const partsBefore = parts.parts.length
-    run.reply = { messageId: message.id, parts, seq: 0, finished: null, written: '' }
+    run.reply = { messageId: message.id, parts, seq: 0, finished: null, written: '', sent: null }
     const onEvent = this.streamTo(chatId, run.reply)
 
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
+    // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
+    const reasoning = levelToSend(chat.reasoning, await this.infoOf(model))
     let sent = context
-    let attempt = await this.attempt(chatId, model, label, context, run, onEvent)
+    let attempt = await this.attempt(chatId, { model, reasoning }, label, context, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
     // more, as long as nothing has streamed yet.
     if (!attempt.ok && attempt.kind === 'too-long' && !signal.aborted && parts.parts.length === partsBefore) {
       const smaller = await this.compacted(chat, run, continuing).catch(() => null)
       if (smaller) {
         sent = smaller
-        attempt = await this.attempt(chatId, model, label, smaller, run, onEvent)
+        attempt = await this.attempt(chatId, { model, reasoning }, label, smaller, run, onEvent)
       }
     }
 
@@ -241,8 +247,9 @@ export class ChatRunner {
     const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing)
     // A Continue that added nothing keeps the price the reply was written at.
     const added = ending.usage !== continuing?.usage
-    const usage = ending.usage && added ? withPrice(ending.usage, await this.priceOf(model)) : ending.usage
-    message = await store.updateMessage(message.id, { parts: parts.parts, ...ending, usage })
+    const usage = ending.usage && added ? withPrice(ending.usage, (await this.infoOf(model))?.price) : ending.usage
+    const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: run.reply.sent }
+    message = await store.updateMessage(message.id, { parts: parts.parts, ...ending, usage, reasoning: thinking })
     emit({ type: 'message-updated', message })
     return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
   }
@@ -264,7 +271,7 @@ export class ChatRunner {
   /** One go at the agent loop. Never throws: a failure comes back as its kind and sentence. */
   private async attempt(
     chatId: string,
-    model: ModelRef,
+    { model, reasoning }: { model: ModelRef; reasoning: ReasoningLevel },
     label: RequestLabel,
     context: ModelContext,
     run: Run,
@@ -279,6 +286,7 @@ export class ChatRunner {
           tools: this.deps.tools.list(),
           approve: this.deps.approve,
           signal: run.controller.signal,
+          reasoning,
         },
         onEvent,
       )
@@ -325,6 +333,10 @@ export class ChatRunner {
     }
     let retrying = false
     return (event) => {
+      if (event.type === 'sent') {
+        reply.sent = event.reasoning
+        return
+      }
       if (event.type === 'step-usage') {
         reply.finished = reply.finished ? sumUsage(reply.finished, event.usage) : event.usage
         reply.written = ''
@@ -352,9 +364,9 @@ export class ChatRunner {
     }
   }
 
-  /** The model's price now, saved with the reply's usage. */
-  private async priceOf(model: ModelRef): Promise<ModelPrice | undefined> {
-    return (await this.deps.providers.models()).find((m) => sameModel(m, model))?.price
+  /** What's known about the model now: its price, saved with the reply's usage, and whether it thinks. */
+  private async infoOf(model: ModelRef): Promise<ModelInfo | undefined> {
+    return (await this.deps.providers.models()).find((m) => sameModel(m, model))
   }
 
   /**

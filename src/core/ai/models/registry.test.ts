@@ -132,6 +132,19 @@ describe('ProviderRegistry', () => {
     ])
   })
 
+  it('lets what a CLI says about its model win over the catalogue', async () => {
+    // Claude Code says which models take a thinking level; one that doesn't, doesn't think for us.
+    const says: ProviderDefinition = {
+      ...cli,
+      listModels: async () => [
+        { providerId: 'cli', modelId: 'c-1', name: 'C1', billing: 'plan' as const, capabilities: { reasoning: false } },
+      ],
+    }
+    const { registry } = setup(Date.now, [keyed, says], { reasoning: true, vision: true })
+    await registry.connect('cli')
+    expect((await registry.models())[0]!.capabilities).toEqual({ reasoning: false, vision: true, pdf: false })
+  })
+
   it('connects a CLI provider and shows problems found later', async () => {
     const { registry } = setup()
     expect(await registry.connect('cli')).toBeNull()

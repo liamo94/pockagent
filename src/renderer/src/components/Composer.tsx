@@ -57,7 +57,7 @@ import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { ContextWarning } from './ContextWarning'
 import { Markdown } from './Markdown'
-import { ModelPicker, ProviderPicker } from './ModelPicker'
+import { ModelPicker, ProviderPicker, ThinkingPicker } from './ModelPicker'
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
   const { text, attachments: pending } = useDraft(chatId)
@@ -576,6 +576,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <ProviderPicker />
             <span className="text-xs text-muted-foreground/50">/</span>
             <ModelPicker />
+            <ThinkingPicker />
           </div>
           <TokenCounter chatId={chatId} />
           {(markdown || previewing) && (

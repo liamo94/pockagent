@@ -9,10 +9,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
-import { useCurrentModel, useCurrentProvider, useStore } from '@/lib/store'
+import { useCurrentModel, useCurrentModelInfo, useCurrentProvider, useCurrentReasoning, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
-import type { ModelInfo } from '@shared/types'
+import { canThink, thinkingLevels, thinkingName } from '@shared/reasoning'
+import type { ModelInfo, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
   'Your plan': 'text-teal-text',
@@ -93,6 +94,53 @@ export function ProviderPicker() {
             </DropdownMenuItem>
           </>
         )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** What each thinking level means, under its name in the picker. */
+const THINKING_ABOUT: Partial<Record<ReasoningLevel, string>> = {
+  'provider-default': 'Whatever the model does by default',
+  none: 'Answers straight away',
+  low: 'A little, for simple questions',
+  medium: 'For most questions',
+  high: 'For maths, code and anything with steps. Slower, and thinking is billed as output',
+  max: 'As much as the model can. Slowest and dearest',
+}
+
+/** A thinking level with what it means. */
+export function ThinkingRow({ level, selected }: { level: ReasoningLevel; selected: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 truncate">{thinkingName(level)}</span>
+        {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+      </div>
+      <span className="text-[11px] text-muted-foreground">{THINKING_ABOUT[level]}</span>
+    </div>
+  )
+}
+
+/**
+ * How hard the chat's model thinks before answering. Only for a model that can: the level stays
+ * saved while the chat uses one that can't, and applies again when it's back.
+ */
+export function ThinkingPicker() {
+  const setReasoning = useStore((s) => s.setReasoning)
+  const model = useCurrentModelInfo()
+  const level = useCurrentReasoning()
+  if (!canThink(model)) return null
+
+  return (
+    <DropdownMenu>
+      <PickerButton label="Thinking">Thinking: {thinkingName(level)}</PickerButton>
+      <DropdownMenuContent side="top" align="start" className="w-64">
+        {thinkingLevels(model).map((option) => (
+          <DropdownMenuItem key={option} onSelect={() => void setReasoning(option)}>
+            <ThinkingRow level={option} selected={option === level} />
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )

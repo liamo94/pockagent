@@ -22,6 +22,8 @@ export interface CommandContext {
   /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null
+  /** The chat's thinking level, or null when its model can't think (or Settings covers it). */
+  thinkingName: string | null
   expanded: boolean
   pinned: boolean
   /** You hid the sidebar of the expanded window. */
@@ -139,6 +141,13 @@ export const COMMANDS = [
     label: (ctx) => `Model: ${ctx.modelName}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
+  },
+  {
+    id: 'choose-thinking',
+    title: 'Choose thinking level…',
+    label: (ctx) => `Thinking: ${ctx.thinkingName}`,
+    runsIn: 'window',
+    when: (ctx) => !!ctx.thinkingName,
   },
   {
     id: 'new-chat',

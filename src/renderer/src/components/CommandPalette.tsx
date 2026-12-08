@@ -26,6 +26,7 @@ import {
   InfoIcon,
   KeyRoundIcon,
   KeyboardIcon,
+  LightbulbIcon,
   LoaderIcon,
   MailIcon,
   Maximize2Icon,
@@ -64,6 +65,7 @@ import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCom
 import { oneLine } from '@shared/format'
 import { fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
+import { thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { Appearance } from '@shared/types'
 import {
   CommandDialog,
@@ -79,9 +81,17 @@ import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { billingNote, formatShortcut, sameModel, timeAgo } from '@/lib/format'
-import { useChatStatus, useCurrentModel, useCurrentProvider, useStore, type PalettePage } from '@/lib/store'
+import {
+  useChatStatus,
+  useCurrentModel,
+  useCurrentModelInfo,
+  useCurrentProvider,
+  useCurrentReasoning,
+  useStore,
+  type PalettePage,
+} from '@/lib/store'
 import { Highlight } from './Highlight'
-import { ModelRow } from './ModelPicker'
+import { ModelRow, ThinkingRow } from './ModelPicker'
 import { ChatInfoPage } from './ChatInfoPage'
 import { ShortcutsPage } from './ShortcutsPage'
 import { StatusDot } from './StatusDot'
@@ -90,6 +100,7 @@ import { StatusDot } from './StatusDot'
 const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => ReactNode)> = {
   'choose-provider': <Building2Icon />,
   'choose-model': <CpuIcon />,
+  'choose-thinking': <LightbulbIcon />,
   'new-chat': <SquarePenIcon />,
   'open-chat': <MessagesSquareIcon />,
   'next-unread-chat': <MailIcon />,
@@ -157,6 +168,7 @@ const APPEARANCE_ICONS: Record<Appearance, ReactNode> = {
 const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
+  thinking: 'Choose how hard it thinks…',
   chat: 'Search chats…',
   running: 'Search running chats…',
   rename: 'New name…',
@@ -213,6 +225,9 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
   const setModel = useStore((s) => s.setModel)
+  const setReasoning = useStore((s) => s.setReasoning)
+  const currentReasoning = useCurrentReasoning()
+  const currentModelInfo = useCurrentModelInfo()
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
   const currentModel = useCurrentModel()
@@ -272,6 +287,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     page === 'prompt' ? pagePrompts : !page && query.trim().length >= 2 ? pagePrompts.slice(0, 3) : []
   const pageProviders = fuzzySort(connected, query, (p) => p.name)
   const pageModels = fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`)
+  const pageLevels = fuzzySort(thinkingLevels(currentModelInfo), query, thinkingName)
 
   return (
     <>
@@ -308,6 +324,19 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             {pageModels.map((m) => (
               <CommandItem key={m.modelId} value={`model:${m.modelId}`} onSelect={() => close(() => void setModel(m))}>
                 <ModelRow model={m} selected={sameModel(m, currentModel)} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'thinking' && (
+          <CommandGroup heading="Thinking">
+            {pageLevels.map((level) => (
+              <CommandItem
+                key={level}
+                value={`thinking:${level}`}
+                onSelect={() => close(() => void setReasoning(level))}
+              >
+                <ThinkingRow level={level} selected={level === currentReasoning} />
               </CommandItem>
             ))}
           </CommandGroup>

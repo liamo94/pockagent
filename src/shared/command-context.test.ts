@@ -22,6 +22,7 @@ const base: CommandState = {
   statuses: {},
   selectedMessageId: null,
   draftModel: null,
+  draftReasoning: null,
   defaultModel: null,
   providers: [anthropic],
   settings: null,

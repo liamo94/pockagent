@@ -38,6 +38,11 @@ export interface ModelCapabilities {
   pdf?: boolean
   /** Can call tools. */
   tools?: boolean
+  /**
+   * The thinking levels it takes, when the provider says (Claude Code does). Missing means any:
+   * the AI SDK steps a level a model lacks down to one it has.
+   */
+  reasoningLevels?: ReasoningLevel[]
 }
 
 /**
@@ -158,6 +163,8 @@ export interface Chat extends Timestamps {
   lastActiveAt: number
   /** Its own system prompt, sent in place of your custom instructions. Null uses them; '' sends none. */
   systemPrompt: string | null
+  /** How hard its model thinks first, when the model can (shared/reasoning.ts). */
+  reasoning: ReasoningLevel
 }
 
 /**
@@ -299,6 +306,13 @@ export interface RequestLabel {
 /** How hard the model should think first. 'provider-default' leaves it to the provider. */
 export type ReasoningLevel = 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
+/** The thinking level a reply asked for, and what the provider was sent once the SDK translated it. */
+export interface ReplyReasoning {
+  asked: ReasoningLevel
+  /** Read back from the request (shared/reasoning.ts). Null when it didn't say. */
+  sent: ReasoningLevel | null
+}
+
 /** What to change when a reply's request is sent again from the inspector. */
 export interface ReplayOptions {
   model: ModelRef
@@ -382,6 +396,8 @@ export interface Message extends Timestamps {
   finishReason: FinishReason | null
   attachments: AttachmentMeta[]
   usage: TokenUsage | null
+  /** A reply's thinking level, when it asked for one. */
+  reasoning: ReplyReasoning | null
   /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
@@ -448,6 +464,8 @@ export interface ClipboardOffer {
 export interface NewChat {
   model: ModelRef | null
   systemPrompt: string | null
+  /** Left out, it's Settings' level for new chats. */
+  reasoning?: ReasoningLevel | null
 }
 
 /** Events the main process pushes to the UI. */

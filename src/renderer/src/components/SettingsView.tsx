@@ -4,8 +4,9 @@ import { toast } from 'sonner'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
+import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
-import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings, UsageEntry } from '@shared/types'
+import type { Appearance, CliProviderInfo, KeyProviderInfo, ReasoningLevel, Settings, UsageEntry } from '@shared/types'
 import { formatCost } from '@shared/usage-display'
 import { rangeStart, usageReport } from '@shared/usage-report'
 import { Button } from '@/components/ui/button'
@@ -176,6 +177,27 @@ export function SettingsView() {
                     ))}
                   </div>
                 ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
+          <Row label="Thinking" hint="New chats start with this, for models that can think">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  {thinkingName(settings.newChatThinking)}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.newChatThinking}
+                  onValueChange={(level) => update({ newChatThinking: level as ReasoningLevel })}
+                >
+                  {THINKING_LEVELS.map((level) => (
+                    <DropdownMenuRadioItem key={level} value={level}>
+                      {thinkingName(level)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           </Row>

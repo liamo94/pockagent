@@ -87,8 +87,9 @@ core/
 4. `ChatRunner` loads the chat, and `buildContext` turns it into a system prompt plus model messages.
    If that's nearly too long for the model, `Compactor` summarises the older messages first, with
    the status `compacting` meanwhile.
-5. `runAgent` sends that to the model through the AI SDK. Text, thinking and tool calls stream back
-   as events. A call waiting to retry puts a `retry` note in the status. With Record requests on,
+5. `runAgent` sends that to the model through the AI SDK, with the chat's thinking level when its
+   model can think (`levelToSend` in `shared/reasoning.ts`). Text, thinking and tool calls stream
+   back as events, and so does the level the request was actually sent, which the reply saves. A call waiting to retry puts a `retry` note in the status. With Record requests on,
    the model is wrapped by `RequestRecorder`, which keeps the request for the inspector. For
    Anthropic, `withCacheBreakpoints` wraps that, marking where the prompt cache ends.
 6. `ChatRunner` adds each event to a `PartsBuilder`, which returns a `PartUpdate`. Main sends the

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { recordedReasoning } from '@shared/reasoning'
 import { recordedInstructions } from '@shared/requests'
 import type { ModelRef, ReasoningLevel, RecordedRequest } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -33,7 +34,7 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
   const providers = useStore((s) => s.providers).filter((p) => p.connected)
   const requests = useStore((s) => s.requests)
   const [model, setModel] = useState(key(request.model))
-  const [reasoning, setReasoning] = useState<ReasoningLevel>('provider-default')
+  const [reasoning, setReasoning] = useState<ReasoningLevel>(() => recordedReasoning(request.call))
   const [instructions, setInstructions] = useState(() => recordedInstructions(request.call))
   // The requests already listed when you pressed Replay, so the new one can be told apart.
   const [before, setBefore] = useState<Set<string> | null>(null)

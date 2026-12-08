@@ -83,9 +83,10 @@ export class QuickChats {
     return chatId
   }
 
-  private async create({ model, systemPrompt }: NewChat): Promise<string> {
+  private async create({ model, systemPrompt, reasoning }: NewChat): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
-    return (await this.deps.store.createChat(chosen, systemPrompt)).id
+    const level = reasoning ?? this.deps.settings.settings.newChatThinking
+    return (await this.deps.store.createChat(chosen, systemPrompt, level)).id
   }
 }

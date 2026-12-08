@@ -35,10 +35,12 @@ in a later phase turns out to be cheap, pull it forward.
 ## Phase 6: Model and context controls
 
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
-and Claude Code login, so they're best run together. Task 19 is the same kind.
+and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-1. **Reasoning controls.** A "Thinking: …" picker, saved per chat, shown only for models that can
-   reason. `AgentRun.reasoning` already takes the level. Concept page: reasoning.
+The order agreed at the start of the phase, one PR a task: 2, 24, 3, 4; then branches, 5, 6, 8,
+7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
+then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
+
 2. **Personas:** a system prompt, model and reasoning level saved together, with a "Persona: …"
    page in ⌘K. Picking one sets the chat's own system prompt (4.1 added it). Concept page: prompts.
 3. **Pinned context.** A file, note or snippet pinned to a chat is sent every turn, kept through
@@ -117,11 +119,18 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
     then size each message from that.
 24. **A model for quick answers.** A setting for the model ⌃⌥Q asks, so quick questions can go to a
     fast, cheap model while new chats keep the default. Today it's the new chat's model. Show it in
-    the answer box, with a way to switch for one question.
+    the answer box, with a way to switch for one question. A thinking level with it: quick answers
+    start at the level for new chats (6.1), and a quick question rarely wants High.
 25. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
     isn't recorded. Showing its request and reply would make it as visible as a chat call.
 26. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and
     transcribing again each time costs money. Saving the transcript with the prompt would fix it.
+27. **The effort Claude Code really used.** 6.1 passes Claude Code the chat's thinking level as
+    `effort`, stepped down to the levels its model list says the model takes, and the reply saves
+    that. The CLI can lower it again (an organisation's limit, say) without saying so in the
+    reply. The Agent SDK reports the level it applied (`get_settings`'s `applied.effort`, or the
+    init message's `effort` on some hosts): check what a real run reports, and save that as the
+    level sent. Concept page: reasoning.
 
 ## Phase 7: Privacy
 

@@ -26,6 +26,7 @@ import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import { pageSummary } from '@shared/pages'
 import { markdownToPlainText } from '@shared/plain-text'
+import { thinkingNote } from '@shared/reasoning'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, RetryNote } from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
@@ -413,7 +414,8 @@ function AssistantMessage({
   canPaste: boolean
 }) {
   const providers = useStore((s) => s.providers)
-  const chatModel = useCurrentChat()?.model
+  const chat = useCurrentChat()
+  const chatModel = chat?.model
   const action = message.errorAction
   const streaming = message.status === 'streaming'
   const status = useChatStatus(message.chatId)
@@ -432,6 +434,8 @@ function AssistantMessage({
         text: modelName(models, message.model),
         hint: 'Written by a different model from the one this chat uses now',
       },
+    // Said when the model was sent another level than asked, or the chat has moved on from it.
+    chat && thinkingNote(message.reasoning, chat.reasoning),
     // What it cost is there on hover; the rest say something's different about this reply.
     usage && message.usage ? { text: usage, hint: describeUsage(message.usage), quiet: true } : null,
   ]

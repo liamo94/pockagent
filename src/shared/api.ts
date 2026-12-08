@@ -11,6 +11,7 @@ import type {
   PdfInfo,
   ProviderId,
   ProviderInfo,
+  ReasoningLevel,
   RecordedRequest,
   ReplayOptions,
   RequestSummary,
@@ -31,12 +32,17 @@ import type { SelectionChoice } from './selection-actions'
 export interface PockagentApi {
   chats: {
     list(): Promise<Chat[]>
-    /** `systemPrompt` is the chat's own (see Chat); left out, it uses your custom instructions. */
-    create(model?: ModelRef, systemPrompt?: string | null): Promise<Chat>
+    /**
+     * `systemPrompt` is the chat's own (see Chat); left out, it uses your custom instructions.
+     * `reasoning` left out is Settings' level for new chats.
+     */
+    create(model?: ModelRef, systemPrompt?: string | null, reasoning?: ReasoningLevel | null): Promise<Chat>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
     /** Gives the chat its own system prompt, or null to go back to your custom instructions. */
     setSystemPrompt(chatId: string, systemPrompt: string | null): Promise<void>
+    /** How hard the chat's model thinks first (shared/reasoning.ts). */
+    setReasoning(chatId: string, reasoning: ReasoningLevel): Promise<void>
     delete(chatId: string): Promise<void>
     /** Undoes delete. */
     restore(chatId: string): Promise<void>
@@ -267,6 +273,7 @@ export const API_METHODS = {
     rename: true,
     setModel: true,
     setSystemPrompt: true,
+    setReasoning: true,
     delete: true,
     restore: true,
     archive: true,

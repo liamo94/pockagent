@@ -1,8 +1,19 @@
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
-import { modelName } from './model-ref'
-import type { Chat, ChatStatus, Message, ModelRef, ProviderInfo, SavedPrompt, Settings } from './types'
+import { modelName, sameModel } from './model-ref'
+import { canThink, thinkingName } from './reasoning'
+import type {
+  Chat,
+  ChatStatus,
+  Message,
+  ModelInfo,
+  ModelRef,
+  ProviderInfo,
+  ReasoningLevel,
+  SavedPrompt,
+  Settings,
+} from './types'
 
 /** The parts of the UI's state that commands read. The UI's store (renderer/src/lib/store.ts) has them all. */
 export interface CommandState {
@@ -17,6 +28,8 @@ export interface CommandState {
   selectedMessageId: string | null
   /** The model picked for a new chat before its first message. */
   draftModel: ModelRef | null
+  /** The thinking level picked for a new chat before its first message. Null is Settings' level. */
+  draftReasoning: ReasoningLevel | null
   defaultModel: ModelRef | null
   providers: ProviderInfo[]
   settings: Settings | null
@@ -45,6 +58,16 @@ export const currentProvider = (
   s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftModel' | 'defaultModel' | 'providers'>,
 ): ProviderInfo | null => s.providers.find((p) => p.id === currentModel(s)?.providerId) ?? null
 
+/** What's known about the model the header shows: its price, limits and whether it thinks. */
+export const currentModelInfo = (
+  s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftModel' | 'defaultModel' | 'providers'>,
+): ModelInfo | null => currentProvider(s)?.models.find((m) => sameModel(m, currentModel(s))) ?? null
+
+/** The thinking level the composer shows: the chat's, the one picked for a new chat, or Settings'. */
+export const currentReasoning = (
+  s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftReasoning' | 'settings'>,
+): ReasoningLevel => currentChat(s)?.reasoning ?? s.draftReasoning ?? s.settings?.newChatThinking ?? 'provider-default'
+
 /** The open chat's messages; none for a new chat, or one that hasn't loaded. Always the same empty list. */
 export const currentMessages = (s: Pick<CommandState, 'currentChatId' | 'messages'>): Message[] =>
   s.currentChatId ? (s.messages[s.currentChatId] ?? NO_MESSAGES) : NO_MESSAGES
@@ -71,6 +94,7 @@ export function commandContext(s: CommandState): CommandContext {
     lastReply: (reply && messageText(reply)) || null,
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(provider.models, currentModel(s)) : null,
+    thinkingName: provider && canThink(currentModelInfo(s)) ? thinkingName(currentReasoning(s)) : null,
     expanded: s.expanded,
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,

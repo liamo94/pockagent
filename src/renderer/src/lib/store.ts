@@ -8,10 +8,12 @@ import type {
   ClipboardOffer,
   ContextSize,
   Message,
+  ModelInfo,
   ModelRef,
   NewChat,
   ProviderId,
   ProviderInfo,
+  ReasoningLevel,
   RecordedRequest,
   RequestSummary,
   SavedPrompt,
@@ -19,7 +21,14 @@ import type {
 } from '@shared/types'
 import type { FolderListing } from '@shared/folders'
 import { isBusy } from '@shared/chat-status'
-import { currentChat, currentMessages, currentModel, currentProvider } from '@shared/command-context'
+import {
+  currentChat,
+  currentMessages,
+  currentModel,
+  currentModelInfo,
+  currentProvider,
+  currentReasoning,
+} from '@shared/command-context'
 import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
 import { joinDrafts, sendsQueued } from '@shared/message-queue'
@@ -38,7 +47,17 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
-  'provider' | 'model' | 'chat' | 'running' | 'rename' | 'appearance' | 'shortcuts' | 'info' | 'prompt' | 'link'
+  | 'provider'
+  | 'model'
+  | 'thinking'
+  | 'chat'
+  | 'running'
+  | 'rename'
+  | 'appearance'
+  | 'shortcuts'
+  | 'info'
+  | 'prompt'
+  | 'link'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -114,6 +133,8 @@ interface State {
   draftModel: ModelRef | null
   /** A new chat's own system prompt, set before its first message, and kept like draftModel. Null uses your custom instructions. */
   draftSystemPrompt: string | null
+  /** A new chat's thinking level, set before its first message, and kept like draftModel. Null is Settings' level. */
+  draftReasoning: ReasoningLevel | null
   /** The "System prompt…" dialog is open, for the chat on screen. */
   systemPromptOpen: boolean
   /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
@@ -226,6 +247,8 @@ interface Actions {
   closePalette(): void
   togglePalette(): void
   setModel(model: ModelRef): Promise<void>
+  /** Sets how hard the chat on screen's model thinks first, or a new chat's. */
+  setReasoning(reasoning: ReasoningLevel): Promise<void>
   /** Gives the chat on screen its own system prompt, or null to use your custom instructions. */
   setSystemPrompt(systemPrompt: string | null): Promise<void>
   /**
@@ -408,7 +431,11 @@ export const useStore = create<StoreState>()((set, get) => {
   }
 
   /** A new chat starts with the model and system prompt you'd set for one in the window, if any. */
-  const newChat = (): NewChat => ({ model: get().draftModel, systemPrompt: get().draftSystemPrompt })
+  const newChat = (): NewChat => ({
+    model: get().draftModel,
+    systemPrompt: get().draftSystemPrompt,
+    reasoning: get().draftReasoning,
+  })
 
   /**
    * Starts the answer view's chat and opens it, so the chat commands (copy, paste, stop) act on
@@ -617,6 +644,7 @@ export const useStore = create<StoreState>()((set, get) => {
     chatCycle: null,
     draftModel: null,
     draftSystemPrompt: null,
+    draftReasoning: null,
     systemPromptOpen: false,
     folderPicker: null,
     attachmentText: null,
@@ -762,6 +790,11 @@ export const useStore = create<StoreState>()((set, get) => {
     addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
 
     setModel: (model) => setModelOf(get().currentChatId, model),
+    async setReasoning(reasoning) {
+      const chatId = get().currentChatId
+      if (chatId) await api.chats.setReasoning(chatId, reasoning)
+      else set({ draftReasoning: reasoning })
+    },
 
     setSystemPrompt: (systemPrompt) => setSystemPromptOf(get().currentChatId, systemPrompt),
 
@@ -874,12 +907,14 @@ export const useStore = create<StoreState>()((set, get) => {
       let chatId = to
       if (!chatId) {
         // A new chat is only saved once you send something.
-        const chat = await api.chats.create(get().draftModel ?? undefined, get().draftSystemPrompt)
+        const { draftModel, draftSystemPrompt, draftReasoning } = get()
+        const chat = await api.chats.create(draftModel ?? undefined, draftSystemPrompt, draftReasoning)
         chatId = chat.id
         set((s) => ({
           currentChatId: chat.id,
           draftModel: null,
           draftSystemPrompt: null,
+          draftReasoning: null,
           messages: { ...s.messages, [chat.id]: [] },
           recentChatIds: touchRecent(s.recentChatIds, chat.id),
         }))
@@ -972,6 +1007,8 @@ export const showsQuickAnswer = (s: StoreState): boolean =>
 export const useCurrentChat = (): Chat | null => useStore(currentChat)
 export const useCurrentModel = (): ModelRef | null => useStore(currentModel)
 export const useCurrentProvider = (): ProviderInfo | null => useStore(currentProvider)
+export const useCurrentModelInfo = (): ModelInfo | null => useStore(currentModelInfo)
+export const useCurrentReasoning = (): ReasoningLevel => useStore(currentReasoning)
 export const useCurrentMessages = (): Message[] => useStore(currentMessages)
 /** Whether requests are being recorded. Main decides the default (shared/settings.ts, resolveSettings). */
 export const useRecording = (): boolean => useStore((s) => !!s.settings?.recordRequests)

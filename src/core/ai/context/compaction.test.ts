@@ -16,6 +16,7 @@ const message = (role: Message['role'], text: string, extra: Partial<Message> = 
   error: null,
   errorAction: null,
   finishReason: null,
+  reasoning: null,
   attachments: [],
   usage: null,
   createdAt: 0,
