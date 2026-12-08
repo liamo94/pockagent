@@ -1,5 +1,6 @@
 import { generateText, type ModelMessage, type ToolResultPart } from 'ai'
 import { sameModel } from '@shared/model-ref'
+import { leastThinking } from '@shared/reasoning'
 import type { ModelRef, TokenUsage } from '@shared/types'
 import { pickSmallModel } from '../models/model-lists'
 import type { ProviderRegistry } from '../models/registry'
@@ -71,6 +72,7 @@ export class Summariser {
         model: language,
         instructions,
         prompt: transcript(chunk, summary, maxChars),
+        reasoning: leastThinking(info),
         maxOutputTokens: SUMMARY_TOKENS,
         abortSignal: input.signal,
       })

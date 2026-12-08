@@ -161,6 +161,29 @@ describe('pickSmallModel', () => {
     )
   })
 
+  it('picks the cheapest small model with a price, not the first by name', () => {
+    const gpt = (modelId: string, input?: number, output?: number) => ({
+      providerId: 'openai',
+      modelId,
+      name: modelId,
+      ...(input === undefined ? {} : { price: { input, output: output! } }),
+    })
+    // Newest first, as the list comes. A Mini sorts before a Nano by name, but costs fifteen times more.
+    const listed = [
+      gpt('gpt-5.5'),
+      gpt('gpt-5.4-mini', 0.75, 4.5),
+      gpt('gpt-5.4-nano', 0.2, 1.25),
+      gpt('gpt-5-nano', 0.05, 0.4),
+    ]
+    const chat = { providerId: 'openai', modelId: 'gpt-5.5' } as const
+    expect(pickSmallModel(listed, chat).modelId).toBe('gpt-5-nano')
+    // A tie goes to the newer one, and a model with no price never counts as cheap.
+    const tied = [gpt('gpt-6-mini'), gpt('gpt-5.6-nano', 0.05, 0.4), gpt('gpt-5-nano', 0.05, 0.4)]
+    expect(pickSmallModel(tied, chat).modelId).toBe('gpt-5.6-nano')
+    // With no prices at all, the best name first, as before.
+    expect(pickSmallModel([gpt('gpt-5.4-nano'), gpt('gpt-5.4-mini')], chat).modelId).toBe('gpt-5.4-mini')
+  })
+
   it('keeps a model on this Mac, rather than load a second one beside it', () => {
     const local = ['qwen3:8b', 'phi4-mini:latest'].map((modelId) => ({
       providerId: 'ollama',

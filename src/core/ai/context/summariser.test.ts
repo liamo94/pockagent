@@ -154,6 +154,14 @@ describe('Summariser', () => {
     expect(JSON.stringify(prompt[1])).toContain('User: Which port does the dev server use?')
   })
 
+  it('asks a small model that thinks for the least thinking', async () => {
+    const small = replying('A summary.')
+    const thinking = models.map((m) => (m.modelId === haiku.modelId ? { ...m, capabilities: { reasoning: true } } : m))
+    const providers = { models: async () => thinking, languageModel: async () => small } as unknown as ProviderRegistry
+    await new Summariser(providers).summarise({ chatId: 'c', chatModel: opus, messages: chat })
+    expect(small.doGenerateCalls[0]!.reasoning).toBe('none')
+  })
+
   it('reads a chat too long for the small model in chunks, each folding in the summary so far', async () => {
     const { summariser, small, big } = setup()
     const long: ModelMessage[] = Array.from({ length: 12 }, (_, i) => ({

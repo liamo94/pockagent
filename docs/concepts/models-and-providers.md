@@ -103,9 +103,14 @@ not that you're offline, so the error says so and offers Start (`providers/local
 ## Picking a model
 
 Bigger models are smarter, slower and cost more. Most chats don't need the biggest one. pockagent
-defaults to a Sonnet-class model (`shared/default-model.ts`) and uses the smallest model from the
-same provider to write chat titles (`pickSmallModel`, which looks for Haiku, Flash-Lite, mini, nano
-or Flash as whole words: `gemini` has `mini` in it), because naming a chat is easy. Summaries use
-it too, reading a chat too long for it in chunks (see [context](context.md#summarising)). A model on
-your Mac is the exception: a second one would have to load into memory beside it, so the chat's
-own model names it.
+defaults to a Sonnet-class model (`shared/default-model.ts`) and uses the cheapest small model from
+the same provider to write chat titles, because naming a chat is easy. `pickSmallModel` finds the
+small ones by name (Haiku, Flash-Lite, mini, nano or Flash, as whole words: `gemini` has `mini` in
+it), then takes the one with the lowest price, input and output added up, and the newest on a tie.
+Any small model names a chat well, so price is all that tells them apart: on OpenAI that's
+gpt-5-nano at $0.05 a million tokens in, not gpt-5.4-mini at $0.75. With no prices (Claude Code's
+plan), it takes the first by name. Summaries, recaps and image descriptions use it too, reading a
+chat too long for it in chunks (see [context](context.md#summarising)), and all of them ask it to
+think as little as it can (see [reasoning](reasoning.md#side-jobs-think-as-little-as-they-can)). A
+model on your Mac is the exception: a second one would have to load into memory beside it, so the
+chat's own model names it.

@@ -5,7 +5,7 @@ import { documentFormat } from '@shared/documents'
 import { memoryTokens } from '@shared/memory'
 import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
-import { recordedReasoning, sentReasoning } from '@shared/reasoning'
+import { leastThinking, recordedReasoning, sentReasoning } from '@shared/reasoning'
 import { canReplay, replyOf } from '@shared/requests'
 import { estimateTextTokens } from '@shared/token-estimate'
 import type {
@@ -328,11 +328,13 @@ export class ChatService {
   async describeImage(chatId: string, image: { mediaType: string; data: Uint8Array }): Promise<string> {
     const { store, providers } = this.deps
     const chat = chatId ? await store.getChat(chatId) : null
-    const describer = pickDescriber(await providers.models(), [await providers.defaultModel(), chat?.model ?? null])
+    const models = await providers.models()
+    const describer = pickDescriber(models, [await providers.defaultModel(), chat?.model ?? null])
     if (!describer) throw new Error('No connected model can see images, so none can describe this one.')
     const description = await describeImage(
       await providers.languageModel(describer, { kind: 'description', chatId }),
       image,
+      leastThinking(models.find((m) => sameModel(m, describer))),
     )
     if (!description) throw new Error('The model didn’t describe it. Try again.')
     return description
