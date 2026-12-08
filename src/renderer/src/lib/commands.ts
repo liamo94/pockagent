@@ -148,6 +148,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'regenerate-reply': (ctx) => reportErrors(api.messages.regenerate(ctx.chat!.id)),
   'continue-reply': (ctx) => reportErrors(api.messages.continueReply(ctx.chat!.id)),
   'rerun-with-model': () => useStore.getState().openPalette('rerun'),
+  'side-by-side': () => useStore.getState().openPalette('alongside'),
   'previous-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, -1)),
   'next-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, 1)),
   'edit-last-message': (ctx) =>

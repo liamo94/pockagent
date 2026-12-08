@@ -103,6 +103,17 @@ something, and paste the answer back where you were.
     note…" (a chat that's been saved) and "Pinned (n)…", a page that opens each.
   - A pin is a copy: editing it never changes the message, and the dialog says so.
   - A message's pin is named after its first line, as plain text, up to 40 characters.
+- **Side by side** (6.9): a second model answers each message too, until you turn it off.
+  - Turned on from the model menu's "Side by side with…" or ⌘K, which adds "+ Mock Mini ×" after
+    the model in the composer, per chat for the session. × turns it off.
+  - Both replies are written at once in one run (Stop stops both) as two replies to your message,
+    each naming the other (`messages.compared_with`). Only the chat's model's reply may summarise
+    older messages, so the two never compact at once. The chat's model's is on the branch, so a
+    request only ever sees it; the list for the screen puts the other one beside it.
+  - Shown as two columns in the expanded window, and as tabs with each model's name in the small
+    one, with a dot on one still writing. Each has Keep.
+  - Keep carries on from that reply; the other stays a version of it (‹ ›). Sending again without
+    keeping keeps the one on the branch. Regenerating one settles the pair first.
 - **Fork and Move to a new chat** (6.7).
   - Fork from here (a message's ⋯, or ⌘K for the selected message, else the last) makes a new
     chat with the messages on screen up to and including that one, their attachments, and the

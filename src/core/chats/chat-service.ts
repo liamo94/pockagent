@@ -128,8 +128,17 @@ export class ChatService {
       })
   }
 
-  /** Saves your message and starts the reply. `quick` asks for a short one (a quick answer, ⌃⌥Q). */
-  async send(chatId: string, text: string, attachments: AttachmentInput[], { quick = false } = {}): Promise<void> {
+  /**
+   * Saves your message and starts the reply. `quick` asks for a short one (a quick answer, ⌃⌥Q).
+   * `alongside` asks a second model too, side by side (6.9). Replies left side by side are settled
+   * first: carrying on keeps the one on screen.
+   */
+  async send(
+    chatId: string,
+    text: string,
+    attachments: AttachmentInput[],
+    { quick = false, alongside }: { quick?: boolean; alongside?: ModelRef } = {},
+  ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
     // A PDF's or Office file's text is read once, here, and saved with it, for the model. Audio
@@ -149,6 +158,8 @@ export class ChatService {
         return { ...a, document: info, text }
       }),
     )
+    const last = (await store.listMessages(chatId)).at(-1)
+    if (last?.comparedWith) await store.settleComparison(last.id)
     const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments: saved })
     emit({ type: 'message-added', message })
 
@@ -160,7 +171,15 @@ export class ChatService {
     }
     // Carrying on in an archived chat brings it back to the list, where you can find it again.
     if (chat?.archivedAt) await store.setArchived(chatId, false)
-    this.runner.start(chatId, { quick })
+    this.runner.start(chatId, { quick, alongside })
+  }
+
+  /** Keeps one of two replies side by side: the chat carries on from it, and the other is a version. */
+  async keep(chatId: string, messageId: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for both replies, or stop them, first.')
+    await this.deps.store.settleComparison(messageId)
+    await this.deps.store.setLeaf(chatId, messageId)
+    this.deps.emit({ type: 'messages-changed', chatId })
   }
 
   /**
@@ -176,6 +195,7 @@ export class ChatService {
     const messages = await store.listMessages(chatId)
     const reply = messageId ? messages.find((m) => m.id === messageId) : messages.findLast((m) => m.role !== 'summary')
     if (!reply) return
+    if (reply.comparedWith) await store.settleComparison(reply.id)
     if (reply.role === 'assistant' && reply.status === 'error') await store.deleteMessagesFrom(chatId, reply.id)
     else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
     emit({ type: 'messages-changed', chatId })
@@ -262,9 +282,12 @@ export class ChatService {
     this.deps.emit({ type: 'messages-changed', chatId })
   }
 
-  /** The saved messages, plus the reply streaming in this chat so far. */
+  /**
+   * The messages on screen, plus the replies streaming in this chat so far, and a reply side by
+   * side with another followed by that one.
+   */
   async listMessages(chatId: string): Promise<Message[]> {
-    return this.runner.withLiveParts(chatId, await this.deps.store.listMessages(chatId))
+    return this.runner.withLiveParts(chatId, await this.deps.store.listMessages(chatId, { compared: true }))
   }
 
   /** How full the chat is for its model, or null when the model's limit isn't known. */

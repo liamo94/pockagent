@@ -85,7 +85,10 @@ export interface PockagentApi {
     list(chatId: string): Promise<Message[]>
     /** What you've sent lately, across chats, newest first, for ↑ in the composer. */
     history(): Promise<string[]>
-    send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
+    /** `alongside`: a second model answers too, side by side (ChatService.send). */
+    send(chatId: string, text: string, attachments: AttachmentInput[], alongside?: ModelRef): Promise<void>
+    /** Keeps one of two replies side by side; the other stays as a version of it. */
+    keep(chatId: string, messageId: string): Promise<void>
     stop(chatId: string): Promise<void>
     /**
      * Writes the last reply, or `messageId`, again as another version beside it, with `model` if
@@ -351,6 +354,7 @@ export const API_METHODS = {
     stop: true,
     regenerate: true,
     edit: true,
+    keep: true,
     switchBranch: true,
     reveal: true,
     continueReply: true,

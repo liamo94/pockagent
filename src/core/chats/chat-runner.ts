@@ -50,10 +50,24 @@ interface Run {
   controller: AbortController
   /** A quick answer (⌃⌥Q), so the system prompt asks for a short reply. */
   quick?: boolean
-  /** The reply so far. Its parts are only saved when it finishes. */
-  reply?: LiveReply
+  /** The replies so far: one, or two side by side. Their parts are only saved when they finish. */
+  replies: LiveReply[]
   /** Rerun with model (6.8): this one reply is written by it. The chat keeps its own model. */
   model?: ModelRef
+}
+
+/** How one reply of a run goes. */
+interface ReplyOptions {
+  /** A reply that was cut off, to add to. */
+  continuing?: Message
+  /** Written by this model rather than the chat's (or the run's rerun model). */
+  model?: ModelRef
+  /** The message it answers, when that isn't simply the end of the chat (side by side). */
+  parentId?: string | null
+  /** Side by side's second reply leaves summarising to the first, so they don't both compact. */
+  mayCompact?: boolean
+  /** Told the reply's ID once it's saved and about to stream, and waited for. */
+  onStarted?: (messageId: string) => Promise<void>
 }
 
 interface LiveReply {
@@ -136,11 +150,14 @@ export class ChatRunner {
     }
   }
 
-  /** Fills in the reply that's still streaming, so a chat opened mid-reply shows it so far. */
+  /** Fills in the replies still streaming, so a chat opened mid-reply shows them so far. */
   withLiveParts(chatId: string, messages: Message[]): Message[] {
-    const reply = this.runs.get(chatId)?.reply
-    if (!reply) return messages
-    return messages.map((m) => (m.id === reply.messageId ? { ...m, parts: [...reply.parts.parts], seq: reply.seq } : m))
+    const replies = this.runs.get(chatId)?.replies ?? []
+    if (replies.length === 0) return messages
+    return messages.map((m) => {
+      const reply = replies.find((r) => r.messageId === m.id)
+      return reply ? { ...m, parts: [...reply.parts.parts], seq: reply.seq } : m
+    })
   }
 
   /**
@@ -149,12 +166,18 @@ export class ChatRunner {
    */
   start(
     chatId: string,
-    { continuing, quick, model }: { continuing?: Message; quick?: boolean; model?: ModelRef } = {},
+    {
+      continuing,
+      quick,
+      model,
+      alongside,
+    }: { continuing?: Message; quick?: boolean; model?: ModelRef; alongside?: ModelRef } = {},
   ): void {
     const run = this.begin(chatId, { type: 'replying' })
     run.quick = quick
     run.model = model
-    void this.reply(chatId, run, continuing)
+    const replying = alongside ? this.sideBySide(chatId, run, alongside) : this.reply(chatId, run, { continuing })
+    void replying
       .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
         this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
@@ -165,16 +188,40 @@ export class ChatRunner {
   }
 
   /**
+   * Side by side (6.9): the chat's model and `alongside` answer your message at once, as two
+   * replies to it that know of each other (`comparedWith`), until you keep one. The chat's model's
+   * is the one on screen until then, and the only one that may summarise older messages.
+   */
+  private async sideBySide(chatId: string, run: Run, alongside: ModelRef): Promise<Ended | null> {
+    const { store, emit } = this.deps
+    const parentId = (await store.listMessages(chatId)).at(-1)?.id ?? null
+    // They're paired as soon as both have started, so they stream in as two columns.
+    const ids: string[] = []
+    const onStarted = (index: number) => async (id: string) => {
+      ids[index] = id
+      if (!ids[0] || !ids[1]) return
+      await store.compare(ids[0], ids[1])
+      await store.setLeaf(chatId, ids[0])
+      emit({ type: 'messages-changed', chatId })
+    }
+    const [first, second] = await Promise.all([
+      this.reply(chatId, run, { parentId, onStarted: onStarted(0) }),
+      this.reply(chatId, run, { parentId, model: alongside, mayCompact: false, onStarted: onStarted(1) }),
+    ])
+    return first ?? second
+  }
+
+  /**
    * Marks a reply that broke off outside the model call as failed, rather than leaving it
    * streaming until the next launch. A message queued behind it then goes back to the composer.
    */
   private async abandon(run: Run, error: string): Promise<void> {
-    if (!run.reply) return
-    const { messageId, parts } = run.reply
-    const message = await this.deps.store
-      .updateMessage(messageId, { parts: parts.parts, status: 'error', error })
-      .catch(() => null)
-    if (message) this.deps.emit({ type: 'message-updated', message })
+    for (const { messageId, parts } of run.replies) {
+      const message = await this.deps.store
+        .updateMessage(messageId, { parts: parts.parts, status: 'error', error })
+        .catch(() => null)
+      if (message) this.deps.emit({ type: 'message-updated', message })
+    }
   }
 
   /**
@@ -183,29 +230,38 @@ export class ChatRunner {
    */
   private begin(chatId: string, status: ChatStatus): Run {
     if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const run: Run = { controller: new AbortController() }
+    const run: Run = { controller: new AbortController(), replies: [] }
     this.runs.set(chatId, run)
     this.deps.statuses.set(chatId, status)
     return run
   }
 
   /** Writes the reply and saves it. Null when there's no reply to report on. */
-  private async reply(chatId: string, run: Run, continuing?: Message): Promise<Ended | null> {
+  private async reply(chatId: string, run: Run, options: ReplyOptions = {}): Promise<Ended | null> {
+    const { continuing, parentId, mayCompact = true } = options
     const { store, emit } = this.deps
     const { signal } = run.controller
     const saved = await store.getChat(chatId)
     if (!saved) return null
     // A rerun on another model is that model's reply, sized and sent for it.
-    const chat = run.model && !continuing ? { ...saved, model: run.model } : saved
+    const rerun = options.model ?? run.model
+    const chat = rerun && !continuing ? { ...saved, model: rerun } : saved
     const question = (await store.listMessages(chatId)).find((m) => m.role === 'user')
     // The model that wrote the reply finishes it.
     const model = continuing?.model ?? chat.model
-    const context = await this.fitContext(chat, model, run, continuing)
+    const context = await this.fitContext(chat, model, run, continuing, mayCompact)
     if (!context) {
       // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
       // anywhere else is, so Regenerate is there. A cut-off reply being continued stays as it was.
       if (!continuing) {
-        const stopped = await store.addMessage({ chatId, role: 'assistant', parts: [], model, status: 'stopped' })
+        const stopped = await store.addMessage({
+          chatId,
+          role: 'assistant',
+          parts: [],
+          model,
+          status: 'stopped',
+          ...(parentId !== undefined ? { parentId } : {}),
+        })
         emit({ type: 'message-added', message: stopped })
       }
       return null
@@ -216,14 +272,23 @@ export class ChatRunner {
       message = await store.updateMessage(continuing.id, { status: 'streaming', finishReason: null })
       emit({ type: 'message-updated', message })
     } else {
-      message = await store.addMessage({ chatId, role: 'assistant', parts: [], model, status: 'streaming' })
+      message = await store.addMessage({
+        chatId,
+        role: 'assistant',
+        parts: [],
+        model,
+        status: 'streaming',
+        ...(parentId !== undefined ? { parentId } : {}),
+      })
       emit({ type: 'message-added', message })
     }
 
     const parts = new PartsBuilder(message.parts)
     const partsBefore = parts.parts.length
-    run.reply = { messageId: message.id, parts, seq: 0, finished: null, written: '', sent: null }
-    const onEvent = this.streamTo(chatId, run.reply)
+    const live: LiveReply = { messageId: message.id, parts, seq: 0, finished: null, written: '', sent: null }
+    run.replies.push(live)
+    await options.onStarted?.(message.id)
+    const onEvent = this.streamTo(chatId, live)
 
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
@@ -232,7 +297,13 @@ export class ChatRunner {
     let attempt = await this.attempt(chatId, { model, reasoning }, label, context, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
     // more, as long as nothing has streamed yet.
-    if (!attempt.ok && attempt.kind === 'too-long' && !signal.aborted && parts.parts.length === partsBefore) {
+    if (
+      mayCompact &&
+      !attempt.ok &&
+      attempt.kind === 'too-long' &&
+      !signal.aborted &&
+      parts.parts.length === partsBefore
+    ) {
       const smaller = await this.compacted(chat, run, continuing).catch(() => null)
       if (smaller) {
         sent = smaller
@@ -249,14 +320,14 @@ export class ChatRunner {
     // A run that stopped or failed keeps what its finished calls used, plus an estimate of the one
     // that broke off after words arrived: the provider charged for it but never counted it. Tool
     // definitions aren't in `sent` (Phase 9 adds them), so with tools this runs below the log's.
-    const { finished, written } = run.reply
+    const { finished, written } = live
     const partial = written ? estimateUsage(estimateTokens(sent), written) : null
     const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
     const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing)
     // A Continue that added nothing keeps the price the reply was written at.
     const added = ending.usage !== continuing?.usage
     const usage = ending.usage && added ? withPrice(ending.usage, (await this.infoOf(model))?.price) : ending.usage
-    const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: run.reply.sent }
+    const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: live.sent }
     message = await store.updateMessage(message.id, { parts: parts.parts, ...ending, usage, reasoning: thinking })
     emit({ type: 'message-updated', message })
     return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
@@ -440,7 +511,13 @@ export class ChatRunner {
    * messages, then, if that fails or isn't enough, by leaving out the oldest. Null if you stopped
    * the run while it was summarising.
    */
-  private async fitContext(chat: Chat, model: ModelRef, run: Run, continuing?: Message): Promise<ModelContext | null> {
+  private async fitContext(
+    chat: Chat,
+    model: ModelRef,
+    run: Run,
+    continuing: Message | undefined,
+    mayCompact: boolean,
+  ): Promise<ModelContext | null> {
     let context = await this.contextFor(chat, run, continuing)
     const info = (await this.deps.providers.models()).find((m) => sameModel(m, model))
     const limits = info?.limits
@@ -448,7 +525,7 @@ export class ChatRunner {
 
     let failure: unknown = null
     try {
-      context = (await this.compacted(chat, run, continuing)) ?? context
+      if (mayCompact) context = (await this.compacted(chat, run, continuing)) ?? context
     } catch (error) {
       if (run.controller.signal.aborted) return null
       failure = error

@@ -83,6 +83,7 @@ describe('COMMANDS', () => {
     expect(shown(ctx)).toEqual([
       'Provider: Anthropic',
       'Model: Claude Opus 5.5',
+      'Side by side with…',
       'New chat',
       'Open chat…',
       'Collapse window',

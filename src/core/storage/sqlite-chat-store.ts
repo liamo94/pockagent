@@ -209,6 +209,8 @@ export const MIGRATIONS = [
   // Chats branch: editing a message adds a sibling under the same parent, and the chat remembers
   // the last message of the branch on screen. NULL is the newest message, as before branches.
   `ALTER TABLE chats ADD COLUMN leaf_id TEXT;`,
+  // Side by side: two replies to one message, each naming the other until you keep one.
+  `ALTER TABLE messages ADD COLUMN compared_with TEXT;`,
 ]
 
 /**
@@ -382,6 +384,7 @@ interface MessageRow {
   error_action: string | null
   finish_reason: Message['finishReason']
   reasoning: string | null
+  compared_with: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -467,6 +470,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   usage: row.usage ? (JSON.parse(row.usage) as TokenUsage) : null,
   reasoning: row.reasoning ? (JSON.parse(row.reasoning) as ReplyReasoning) : null,
   branch: null,
+  comparedWith: row.compared_with,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -635,13 +639,20 @@ export class SqliteChatStore implements ChatStore {
    * The branch on screen: from the first message to the chat's leaf, following each message's
    * parent. A message with siblings (an edit of it, say) says which of them it is.
    */
-  async listMessages(chatId: string): Promise<Message[]> {
+  async listMessages(chatId: string, { compared = false }: { compared?: boolean } = {}): Promise<Message[]> {
     const all = this.db
       .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
       .all(chatId) as MessageRow[]
     const tree = new MessageTree(all)
     const path = tree.path(tree.live(this.leafOf(chatId)) ?? all.at(-1)?.id)
-    const rows = path.map((id) => tree.row(id)!)
+    // For the screen, a reply side by side with another has that one right after it.
+    const ids = compared
+      ? path.flatMap((id) => {
+          const other = tree.live(tree.row(id)!.compared_with)
+          return other && !path.includes(other) ? [id, other] : [id]
+        })
+      : path
+    const rows = ids.map((id) => tree.row(id)!)
     const attachments = this.db
       .prepare(
         `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page FROM attachments a
@@ -686,6 +697,20 @@ export class SqliteChatStore implements ChatStore {
     const leaf = new MessageTree(rows).latestUnder(messageId)
     this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(leaf, chatId)
     this.changed(chatId)
+  }
+
+  async compare(a: string, b: string): Promise<void> {
+    this.db.transaction(() => {
+      const pair = this.db.prepare('UPDATE messages SET compared_with = ? WHERE id = ?')
+      pair.run(b, a)
+      pair.run(a, b)
+    })()
+  }
+
+  async settleComparison(messageId: string): Promise<void> {
+    this.db
+      .prepare('UPDATE messages SET compared_with = NULL WHERE id = @id OR compared_with = @id')
+      .run({ id: messageId })
   }
 
   async setLeaf(chatId: string, messageId: string | null): Promise<void> {

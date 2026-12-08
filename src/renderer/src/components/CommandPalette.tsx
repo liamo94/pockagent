@@ -7,6 +7,7 @@ import {
   CameraIcon,
   ChartColumnIcon,
   CheckIcon,
+  ColumnsIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsRightIcon,
@@ -65,6 +66,7 @@ import {
   SunMoonIcon,
   Trash2Icon,
   Undo2Icon,
+  XIcon,
 } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { currentMessages } from '@shared/command-context'
@@ -114,6 +116,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   remember: <BrainIcon />,
   'toggle-chat-memory': <BrainIcon />,
   'rerun-with-model': <RotateCcwIcon />,
+  'side-by-side': <ColumnsIcon />,
   'previous-branch': <ChevronLeftIcon />,
   'next-branch': <ChevronRightIcon />,
   'fork-chat': <GitForkIcon />,
@@ -189,6 +192,7 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   model: 'Choose a model…',
   thinking: 'Choose how hard it thinks…',
   rerun: 'Rerun the reply with…',
+  alongside: 'Answer side by side with…',
   persona: 'Choose a persona…',
   pins: 'Search what’s pinned…',
   chat: 'Search chats…',
@@ -268,6 +272,8 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const setModel = useStore((s) => s.setModel)
   const setReasoning = useStore((s) => s.setReasoning)
   const setPersona = useStore((s) => s.setPersona)
+  const setAlongside = useStore((s) => s.setAlongside)
+  const alongsideModel = useStore((s) => s.alongside[s.currentChatId ?? ''] ?? null)
   const personas = useStore((s) => s.personas)
   const currentPersona = useCurrentPersona()
   const currentReasoning = useCurrentReasoning()
@@ -409,6 +415,29 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             {pagePersonas.map((p) => (
               <CommandItem key={p.id} value={`persona:${p.id}`} onSelect={() => close(() => void setPersona(p.id))}>
                 <PersonaRow persona={p} selected={p.id === currentPersona?.id} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'alongside' && (
+          <CommandGroup heading="Side by side with">
+            {alongsideModel && fuzzyScore(query, 'Off') !== null && (
+              <CommandItem value="alongside:off" onSelect={() => close(() => setAlongside(null))}>
+                <XIcon />
+                Off: one reply at a time
+              </CommandItem>
+            )}
+            {fuzzySort(
+              connected.flatMap((p) => p.models).filter((m) => !sameModel(m, currentModel)),
+              query,
+              (m) => `${m.name} ${m.modelId}`,
+            ).map((m) => (
+              <CommandItem
+                key={`${m.providerId}/${m.modelId}`}
+                value={`alongside:${m.providerId}/${m.modelId}`}
+                onSelect={() => close(() => setAlongside({ providerId: m.providerId, modelId: m.modelId }))}
+              >
+                <ModelRow model={m} selected={sameModel(m, alongsideModel)} />
               </CommandItem>
             ))}
           </CommandGroup>
