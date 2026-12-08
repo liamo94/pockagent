@@ -87,7 +87,9 @@ can't see]` in each image's place. Not just the new one: every request resends t
   keeps its transcript, and goes as `<image name="photo.png">…</image>` in the image's place, to
   models that can't see only. It's the same move as transcription: turn an input the model can't
   take into text it can. It costs one call, to a small model that sees (the cheapest that does,
-  when the models you use can't), so it's never automatic.
+  when the models you use can't), so in a chat it's never automatic. A saved prompt's image is
+  the exception: it's described when you add it, once, since it goes with every run and any
+  model might run it.
   What it loses is what a description leaves out: the model can't look again for something it
   didn't mention.
 
@@ -285,6 +287,8 @@ a new chat (a new chat that starts from one, while the old chat is archived), an
 
 ## Claude Code is different
 
-Claude Code takes one new message per run, not a conversation. So for Claude Code we put the
-earlier turns inside a `<history>` block at the top of your latest message
-(`core/ai/harness/claude-code/model.ts`, `toClaudeInput`). Same idea, different packaging.
+Claude Code takes one new message per run, not a conversation. So for Claude Code the whole chat
+goes inside that message as a transcript, each turn wrapped in `<user>` or `<assistant>`
+(`core/ai/harness/claude-code/model.ts`, `toClaudeInput`). Same idea, different packaging. The
+transcript only ever grows at the end, so the CLI can read it back from its cache (see
+[prompt caching](prompt-caching.md#claude-code)).

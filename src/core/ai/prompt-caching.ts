@@ -1,5 +1,6 @@
 import type { LanguageModelV4, LanguageModelV4Message, LanguageModelV4Prompt } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
+import type { CacheTtl } from '@shared/settings'
 import type { RequestLabel } from '@shared/types'
 
 /**
@@ -14,10 +15,13 @@ import type { RequestLabel } from '@shared/types'
  */
 
 /**
- * The 5-minute cache, written out so the Wire tab shows it. A write costs 1.25× the input price,
- * the cache-write price models.dev gives. The 1-hour cache costs 2×, so costOf would come out low.
+ * How long the cache keeps a chat, written out so the Wire tab shows it: 5 minutes, or an hour
+ * (Settings → Chat). A 5-minute write costs 1.25× the input price, an hour's 2×; reads cost the
+ * same either way.
  */
-export const CACHE_CONTROL = { type: 'ephemeral', ttl: '5m' } as const
+export const cacheControl = (ttl: CacheTtl) => ({ type: 'ephemeral', ttl }) as const
+
+export const CACHE_CONTROL = cacheControl('5m')
 
 /**
  * Only calls whose beginning another call sends again. A title or summary is a one-off, and
@@ -26,14 +30,21 @@ export const CACHE_CONTROL = { type: 'ephemeral', ttl: '5m' } as const
  */
 const REPEATS: RequestLabel['kind'][] = ['reply', 'continue', 'replay']
 
+/** Whether another call will send this call's beginning again, so it's worth caching. */
+export const repeats = (label: RequestLabel): boolean => REPEATS.includes(label.kind)
+
 /** The model, with cache breakpoints on each call made for `label`. Unchanged for one-off calls. */
-export function withCacheBreakpoints(model: LanguageModelV4, label: RequestLabel): LanguageModelV4 {
-  if (!REPEATS.includes(label.kind)) return model
+export function withCacheBreakpoints(
+  model: LanguageModelV4,
+  label: RequestLabel,
+  ttl: CacheTtl = '5m',
+): LanguageModelV4 {
+  if (!repeats(label)) return model
   return wrapLanguageModel({
     model,
     middleware: {
       specificationVersion: 'v4',
-      transformParams: async ({ params }) => ({ ...params, prompt: markBreakpoints(params.prompt) }),
+      transformParams: async ({ params }) => ({ ...params, prompt: markBreakpoints(params.prompt, ttl) }),
     },
   })
 }
@@ -42,17 +53,16 @@ export function withCacheBreakpoints(model: LanguageModelV4, label: RequestLabel
  * The prompt with a breakpoint on the system prompt and on the last message. Each call in the agent
  * loop gets its own, so after a round of tools the breakpoint moves to the tool results.
  */
-export function markBreakpoints(prompt: LanguageModelV4Prompt): LanguageModelV4Prompt {
+export function markBreakpoints(prompt: LanguageModelV4Prompt, ttl: CacheTtl = '5m'): LanguageModelV4Prompt {
   // The system prompt is the system messages the prompt starts with: -1 when there's none.
   const firstMessage = prompt.findIndex((message) => message.role !== 'system')
   const systemEnd = (firstMessage === -1 ? prompt.length : firstMessage) - 1
-  return prompt.map((message, i) => (i === systemEnd || i === prompt.length - 1 ? marked(message) : message))
-}
-
-function marked(message: LanguageModelV4Message): LanguageModelV4Message {
-  const options = message.providerOptions
-  return {
-    ...message,
-    providerOptions: { ...options, anthropic: { ...options?.anthropic, cacheControl: CACHE_CONTROL } },
+  const mark = (message: LanguageModelV4Message): LanguageModelV4Message => {
+    const options = message.providerOptions
+    return {
+      ...message,
+      providerOptions: { ...options, anthropic: { ...options?.anthropic, cacheControl: cacheControl(ttl) } },
+    }
   }
+  return prompt.map((message, i) => (i === systemEnd || i === prompt.length - 1 ? mark(message) : message))
 }

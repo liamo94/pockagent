@@ -11,6 +11,7 @@ import memory from './memory.md?raw'
 import noTools from './no-tools.md?raw'
 import pinned from './pinned.md?raw'
 import quickAnswer from './quick-answer.md?raw'
+import recap from './recap.md?raw'
 import rewrite from './rewrite.md?raw'
 import structured from './structured.md?raw'
 import summary from './summary.md?raw'
@@ -24,6 +25,11 @@ export const PROMPTS = {
   continue: continueReply.trim(),
   /** Sent to a small, cheap model with a run of messages, to sum them up. */
   summary: summary.trim(),
+  /**
+   * Sent to a small, cheap model with a chat you're coming back to, for a few sentences on where
+   * you left off (6.20). Shown, never sent on.
+   */
+  recap: recap.trim(),
   /**
    * Sent with an image to a model that can see, when you ask, so a model that can't gets the
    * description in its place (context/describe-image.ts).

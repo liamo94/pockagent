@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { BrainIcon, HashIcon, MessageSquarePlusIcon, ScanSearchIcon, ScrollTextIcon, ShrinkIcon } from 'lucide-react'
+import { cacheWarmth } from '@shared/cache-warmth'
 import { chatInfoGroups } from '@shared/chat-info'
 import { commandApplies, findCommand } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
@@ -23,6 +24,7 @@ const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
 export function ChatInfoPage({ query, close }: { query: string; close: (then: () => void) => void }) {
   const ctx = useCommandContext()
   const messages = useCurrentMessages()
+  const ttl = useStore((s) => s.settings?.cacheTtl ?? '1h')
   const modelInfo = useCurrentModelInfo()
   const chat = ctx.chat
   const [info, setInfo] = useState<{ chatId: string; info: ChatInfo | null } | null>(null)
@@ -57,6 +59,7 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
     info: info?.chatId === chat.id ? info.info : null,
     exact: exact?.key === key ? exact.tokens : null,
     pdfPages: pdfPageLimit(modelInfo ?? undefined),
+    warmth: cacheWarmth(chat, messages, ttl),
   })
   const canCount = info?.chatId === chat.id && info.info?.canCount && exact?.key !== key
   const count = (): void => {

@@ -9,7 +9,9 @@ import type {
 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, RequestSummary } from '@shared/types'
+import type { CacheDiagnoser } from './cache-diagnosis'
 import { estimateRequest } from './context/estimate-tokens'
+import { repeats } from './prompt-caching'
 import { fromProviderUsage, withPrice } from './usage'
 
 /**
@@ -76,8 +78,31 @@ export class RequestRecorder {
     return this.requests.find((r) => r.id === id) ?? null
   }
 
-  /** The model, recording each call made through it. Unchanged while recording is off. */
-  wrap(model: LanguageModelV4, info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice }): LanguageModelV4 {
+  /**
+   * The provider's id for the last reply in a chat on this model, for cache diagnostics to compare
+   * the next request with. Null when none was recorded with one. A replay is left out: it changes
+   * the request on purpose, and the chat's next reply follows the reply before it. So is a request
+   * that failed before the provider gave it an id, which nothing can be compared with.
+   */
+  lastMessageId(chatId: string, model: ModelRef): string | null {
+    const last = this.requests.findLast(
+      (r) =>
+        r.label.chatId === chatId &&
+        r.label.kind !== 'replay' &&
+        repeats(r.label) &&
+        r.messageId !== undefined &&
+        r.model.providerId === model.providerId &&
+        r.model.modelId === model.modelId,
+    )
+    return last?.messageId ?? null
+  }
+
+  /**
+   * The model, recording each call made through it. Unchanged while recording is off, and a call
+   * made after it's turned off (a later step of the same reply) isn't kept. A `diagnoser` says,
+   * call by call, why each missed the cache.
+   */
+  wrap(model: LanguageModelV4, info: RecordingInfo): LanguageModelV4 {
     if (!this.enabled) return model
     return wrapLanguageModel({ model, middleware: this.middleware(info) })
   }
@@ -97,6 +122,7 @@ export class RequestRecorder {
       provider: model.provider,
       modelId: model.modelId,
       doGenerate: async (options) => {
+        if (!this.enabled) return model.doGenerate(options)
         const call: Partial<TranscriptionModelV4CallOptions> = { ...options }
         delete call.abortSignal
         delete call.headers
@@ -131,10 +157,11 @@ export class RequestRecorder {
     }
   }
 
-  private middleware(info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice }): LanguageModelV4Middleware {
+  private middleware(info: RecordingInfo): LanguageModelV4Middleware {
     return {
       specificationVersion: 'v4',
       wrapStream: async ({ doStream, params }) => {
+        if (!this.enabled) return doStream()
         const request = this.start(info, params)
         try {
           const result = await doStream()
@@ -155,6 +182,7 @@ export class RequestRecorder {
         }
       },
       wrapGenerate: async ({ doGenerate, params }) => {
+        if (!this.enabled) return doGenerate()
         const request = this.start(info, params)
         try {
           const result = await doGenerate()
@@ -172,12 +200,13 @@ export class RequestRecorder {
     }
   }
 
-  private start(info: { ref: ModelRef; label: RequestLabel }, params: LanguageModelV4CallOptions): RecordedRequest {
+  private start(info: RecordingInfo, params: LanguageModelV4CallOptions): RecordedRequest {
     // The signal and headers are plumbing, not part of what the model is asked.
     const call: Partial<LanguageModelV4CallOptions> = { ...params }
     delete call.abortSignal
     delete call.headers
-    return this.track({
+    const diagnosis = info.diagnoser?.next()
+    const request = this.track({
       id: randomUUID(),
       label: info.label,
       model: info.ref,
@@ -187,6 +216,12 @@ export class RequestRecorder {
       estimate: estimateRequest(params.prompt, params.tools),
       events: [],
     })
+    void diagnosis?.then(({ messageId, diagnosis }) => {
+      if (messageId) request.messageId = messageId
+      request.cacheDiagnosis = diagnosis
+      this.onChange()
+    })
+    return request
   }
 
   /** Keeps a request that's starting, dropping the oldest past KEEP. */
@@ -213,6 +248,13 @@ export class RequestRecorder {
     if (error) request.error ??= error
     this.onChange()
   }
+}
+
+interface RecordingInfo {
+  ref: ModelRef
+  label: RequestLabel
+  price?: ModelPrice
+  diagnoser?: CacheDiagnoser
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))

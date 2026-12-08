@@ -34,53 +34,27 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 6: Model and context controls
 
-Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
-and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
-
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a
-second review (done); then the experiments together (14, 15, 16, 17, 19, 27), 20, then 37 (from
-the second review), and a review at the end. Trying group C's providers for real moved to Phase 7
-(7.8 to 7.13).
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a second
+review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27), 20 and 37 (done);
+and a review at the end (done). 38 and 39 came from the experiments and 40 from that review;
+they finish the phase, in that order, before Phase 7. Trying group C's providers for real moved
+to Phase 7 (7.8 to 7.13).
 
-
-15. **Why a request missed the cache.** Anthropic's cache diagnostics (beta
-    `cache-diagnosis-2026-04-07`): send the previous reply's message id, and the response says
-    where this request stopped matching it. Show that in the inspector next to Prompt cache, so
-    "None" comes with a reason. `@ai-sdk/anthropic` 4.0.95 has no option for it, so check a newer
-    version first. Concept page: prompt caching.
-16. **Keep the cache across a pause.** The cache lasts 5 minutes, so a reply after a longer pause
-    writes the whole chat again. Try both ways and compare the cost in the inspector: re-send the
-    last request with `max_tokens: 0` shortly before the 5 minutes run out, which Anthropic bills
-    as a cache read (not streamed: it refuses `max_tokens: 0` with `stream: true`), or the 1-hour
-    cache. A 1-hour write costs 2× input, and models.dev's `cache_write` is the 5-minute price, so
-    `ModelPrice` needs a second write price, and usage needs Anthropic's split of writes by TTL
-    (`cache_creation.ephemeral_1h_input_tokens`), which `@ai-sdk/anthropic` doesn't pass on yet.
-    Only for the chat you're in, and a few times at most. Concept page: prompt caching.
-17. **Automatic caching, to compare.** Anthropic can place the breakpoint itself and move it as the
-    chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
-    breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
-    one if it's as good. Concept page: prompt caching.
-19. **Find where tokens go to waste.** An audit with the usage log and the inspector, not a
-    feature. For each kind of call, check what it sends and what it reads from the cache: the
-    second message in a chat, Claude Code's `<history>` block from one run to the next (it grows at
-    the end, so it should cache, but the CLI decides), titles and summaries, and whether opening
-    the app, switching chats or reopening an old one sends anything at all. Fix what turns up, and
-    put the numbers in the concept page. Concept page: prompt caching.
-20. **Coming back to a long chat.** Opening a chat sends nothing, so it costs nothing. The first
-    message after a pause is the expensive one: the cache has expired, so the whole chat is written
-    to it again at 1.25× the input price. When a big chat (over 20K tokens, say) has a cold cache,
-    show a note above the composer with what the next message will cost, where you left off, and
-    Compact or Move to a new chat (6.7). "Where you left off" is the latest compaction summary
-    when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
-    Chat info says whether the cache is warm. Comes after 16, which decides how long the cache
-    lasts. Concept page: prompt caching.
-
-37. **Describe a saved prompt's images.** 6.29 describes an image in a chat when you ask; a saved
-    prompt's images still reach a model that can't see as a line naming them. Describe each once
-    when it's added in Settings → Saved prompts, as audio is transcribed there (6.26): keep the
-    description in `prompt_attachments.extracted_text`, and `promptFiles` hands it on as the
-    image's `description`. Concept page: context.
+38. **Titles from the cheapest small model.** `pickSmallModel` takes the first small model in a
+    provider's list, word by word ("mini" before "nano"), so OpenAI titles go to gpt-5.4-mini when
+    gpt-5-nano costs a fifteenth as much. Pick the cheapest of a provider's small models that has
+    a price, newest first on a tie. Found by 6.19.
+39. **Off for Claude Code.** Try the CLI's `CLAUDE_CODE_DISABLE_THINKING` on each model (on your
+    plan, no money): which accept it, which refuse, which ignore it. If some honour it, offer Off
+    for those, set through the run's environment. Concept page: reasoning.
+40. **A transcript note for every Claude Code call.** Since 6.19 every Claude Code run's system
+    prompt ends with "Continue it naturally and reply to the last <user> turn", one-off calls
+    too: titles, summaries, recaps, image descriptions, and a reply shape's "reply with JSON
+    only". Try those on your plan (no money) and see whether any carries on the chat instead of
+    doing its job. If one does, make the note neutral ("Reply to the last <user> turn"), which
+    costs each chat one cache miss when it changes. Found by the end-of-phase review. Concept
+    page: harnesses.
 
 ## Phase 7: Privacy
 
@@ -356,7 +330,8 @@ screen.
   - A sent PDF's chip and Chat info count the composer's PDFs too, which go first: once sent, they
     can push an older PDF past the page limit to text, though its chip said the file (6.22).
   - Hide Describe (the composer chip's button and the ⋯ item) when no connected model can see.
-    That needs `pickDescriber` in `shared/` so the UI can ask it (6.29).
+    That needs `pickDescriber` in `shared/` so the UI can ask it (6.29). Then a saved prompt's
+    new image (6.37) can skip describing, rather than toast for each image.
 - **Animations:** short (under 200 ms), on purpose, and off when Reduce Motion is on.
   - The window fades and scales in when it opens and out when it hides, like Spotlight.
   - A calmer waiting state before the first words than a bare spinner, with "Thinking" while the

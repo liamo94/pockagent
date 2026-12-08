@@ -51,21 +51,25 @@ export class Summariser {
     messages: ModelMessage[]
     previous?: string
     signal?: AbortSignal
+    /** A recap of where you left off (6.20) rather than a summary to stand in for the chat. */
+    recap?: boolean
   }): Promise<Summary> {
+    const kind = input.recap ? 'recap' : 'summary'
+    const instructions = PROMPTS[kind]
     const models = await this.providers.models()
     const model = pickSmallModel(models, input.chatModel)
     const info = models.find((m) => sameModel(m, model))
     // A model with no known limit counts as having room for anything.
     const room = info?.limits ? roomToSend(info.limits) : Infinity
-    const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(PROMPTS.summary)) * CHARS_PER_TOKEN
-    const language = await this.providers.languageModel(model, { kind: 'summary', chatId: input.chatId })
+    const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(instructions)) * CHARS_PER_TOKEN
+    const language = await this.providers.languageModel(model, { kind, chatId: input.chatId })
     let summary = input.previous
     let usage = NO_USAGE
     // Each chunk leaves room for the summary so far, which is at most SUMMARY_TOKENS long.
     for (const chunk of chunkMessages(input.messages, maxChars - SUMMARY_TOKENS * CHARS_PER_TOKEN)) {
       const result = await generateText({
         model: language,
-        instructions: PROMPTS.summary,
+        instructions,
         prompt: transcript(chunk, summary, maxChars),
         maxOutputTokens: SUMMARY_TOKENS,
         abortSignal: input.signal,
