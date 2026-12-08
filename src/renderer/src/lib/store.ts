@@ -58,6 +58,8 @@ export type PalettePage =
   | 'provider'
   | 'model'
   | 'thinking'
+  | 'rerun'
+  | 'alongside'
   | 'persona'
   | 'pins'
   | 'chat'
@@ -184,6 +186,11 @@ interface State {
   prompts: SavedPrompt[]
   /** Your personas, by name. */
   personas: Persona[]
+  /**
+   * A second model that answers each message too, side by side (6.9), per chat ('' for a new
+   * one), until you turn it off. Only for this session.
+   */
+  alongside: Record<string, ModelRef>
   /** Your memory: facts sent with every chat that uses it, oldest first. */
   memories: Memory[]
   /** The "Remember" box is open, with this text to start from. */
@@ -234,8 +241,8 @@ interface State {
   openFolds: OpenFolds
   /** The composer shows its draft rendered as Markdown (⌘⇧P) instead of the text box. */
   composerPreview: boolean
-  /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
-  editLastRequested: boolean
+  /** Asks one of your messages in the open chat to start editing: ⌘K's Edit last message, or E. */
+  editRequested: string | null
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
   /** The recorded requests (core/ai/recorder.ts), without their contents, loaded while the inspector is open. */
@@ -281,10 +288,16 @@ interface Actions {
    * its persona off (null). A toast says what changed, with Undo.
    */
   setPersona(personaId: string | null): Promise<void>
+  /** Has a second model answer the chat on screen's messages too, side by side, or stops (null). */
+  setAlongside(model: ModelRef | null): void
   /** Opens the "Remember" box with `text` to trim into a fact, or closes it (null). */
   setRemembering(text: string | null): void
   /** Turns memory on or off for the chat on screen. */
   setUsesMemory(usesMemory: boolean): Promise<void>
+  /** A new chat with the messages up to and including `message`, opened. */
+  forkFrom(message: Message): Promise<void>
+  /** A new chat from a summary of the chat on screen, which is archived; opened. */
+  moveToNewChat(): Promise<void>
   /** Pins a copy of a message's text to its chat. */
   pinMessage(message: Message): Promise<void>
   /** Takes a pin off its chat, with Undo. */
@@ -359,7 +372,7 @@ interface Actions {
   /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
-  setEditLastRequested(requested: boolean): void
+  setEditRequested(messageId: string | null): void
   dismissClipboardOffer(): void
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
@@ -382,6 +395,13 @@ export const findInputRef = (element: HTMLInputElement | null): void => {
 }
 
 export type StoreState = State & Actions
+
+/** `record` with what was under `from` moved to `to`. */
+function moveKey<T>(record: Record<string, T>, from: string, to: string): Record<string, T> {
+  if (!(from in record)) return record
+  const { [from]: value, ...rest } = record
+  return { ...rest, [to]: value! }
+}
 
 export const useStore = create<StoreState>()((set, get) => {
   const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
@@ -781,6 +801,7 @@ export const useStore = create<StoreState>()((set, get) => {
     pinEditor: null,
     memories: [],
     remembering: null,
+    alongside: {},
     selection: null,
     quick: false,
     quickChat: null,
@@ -793,7 +814,7 @@ export const useStore = create<StoreState>()((set, get) => {
     selectedMessageId: null,
     openFolds: {},
     composerPreview: false,
-    editLastRequested: false,
+    editRequested: null,
     addingKey: false,
     requests: [],
     inspectedRequestId: null,
@@ -911,11 +932,28 @@ export const useStore = create<StoreState>()((set, get) => {
     dismissClipboardOffer: () => set({ clipboardOffer: null }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
-    setEditLastRequested: (requested) => set({ editLastRequested: requested }),
+    setEditRequested: (editRequested) => set({ editRequested }),
     addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
 
     setModel: (model) => setModelOf(get().currentChatId, model),
     setPersona: (personaId) => setPersonaOf(get().currentChatId, personaId),
+    async forkFrom(message) {
+      const fork = await api.chats.fork(message.chatId, message.id)
+      await get().openChat(fork.id)
+      toast(`Forked into “${fork.title}”. The old chat is as it was.`)
+    },
+    async moveToNewChat() {
+      const chatId = get().currentChatId
+      if (!chatId) return
+      const moving = api.chats.moveToNewChat(chatId)
+      toast.promise(moving, {
+        loading: 'Summarising the chat for a new one…',
+        success: 'Moved to a new chat that starts from a summary. The old one is archived.',
+        error: (error: Error) => error.message,
+      })
+      const moved = await moving
+      await get().openChat(moved.id)
+    },
     async pinMessage(message) {
       const name = pinName(message)
       await api.pins.add(message.chatId, { name, text: messageText(message), messageId: message.id })
@@ -929,6 +967,15 @@ export const useStore = create<StoreState>()((set, get) => {
       })
     },
     setPinEditor: (pinEditor) => set({ pinEditor, palette: null }),
+    setAlongside(model) {
+      const key = get().currentChatId ?? ''
+      set((s) => {
+        const alongside = { ...s.alongside }
+        if (model) alongside[key] = model
+        else delete alongside[key]
+        return { alongside }
+      })
+    },
     setRemembering: (text) => set({ remembering: text === null ? null : { text }, palette: null }),
     async setUsesMemory(usesMemory) {
       const chatId = get().currentChatId
@@ -1058,6 +1105,8 @@ export const useStore = create<StoreState>()((set, get) => {
         const chat = await api.chats.create(newChatStart(get()))
         chatId = chat.id
         set((s) => ({
+          // A second model picked for the new chat stays with it.
+          alongside: moveKey(s.alongside, '', chat.id),
           currentChatId: chat.id,
           draftModel: null,
           draftSystemPrompt: null,
@@ -1069,7 +1118,7 @@ export const useStore = create<StoreState>()((set, get) => {
         api.chats.viewing(chat.id)
       }
       rememberFrom(text)
-      await api.messages.send(chatId, text, attachments)
+      await api.messages.send(chatId, text, attachments, get().alongside[chatId])
     },
 
     updateDraft(chatId, change) {

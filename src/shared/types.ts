@@ -411,6 +411,16 @@ export interface Message extends Timestamps {
   /** A reply's thinking level, when it asked for one. */
   reasoning: ReplyReasoning | null
   /**
+   * Which of its versions this is, "2 of 3", when an edit (or a new reply) made others: the chat
+   * shows one branch at a time. Null when it's the only one.
+   */
+  branch: { at: number; of: number } | null
+  /**
+   * Side by side (6.9): the other reply written to the same message at the same time, until you
+   * keep one. The screen shows them as two columns; a request only ever sees the one on the branch.
+   */
+  comparedWith: string | null
+  /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
    */
@@ -497,6 +507,8 @@ export interface SearchResult {
   title: string
   /** A bit of matching message text with the match wrapped in [[ ]], or null for a title match. */
   snippet: string | null
+  /** The message the snippet is from, which may be on another branch (ChatService.reveal). */
+  messageId: string | null
   lastActiveAt: number
 }
 

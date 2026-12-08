@@ -37,19 +37,10 @@ in a later phase turns out to be cheap, pull it forward.
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-The order agreed at the start of the phase, one PR a task: branches, 5, 6, 8, 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
-then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
+The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
+then 10, 12, 13, 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review; then the
+experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-5. **Edit any message,** which starts a branch from it (`parentId` is ready).
-6. **Alternate reply branches.** Keep every regenerated reply and flip between them. The context
-   follows the branch on screen.
-7. **Fork from a message, and Move to a new chat** (as a summary or the last few turns). Summarise
-   a chat too long for the summary model in chunks, each building on the last one's summary
-   (`Summariser` already takes an earlier summary), rather than leaving out its middle. Compaction
-   and Copy summary use it too. Not with the provider's biggest model: a surprise bill is worse
-   than a thinner summary.
-8. **Rerun with model,** as a button and in ⌘K. The new reply is a branch.
-9. **Side by side.** One prompt to two models, in two columns. Keep the better reply.
 10. **Capability checks** before sending: images to a model without vision, a long chat to a small
     window. A quick answer's model (6.24) is often a small one, so check ⌃⌥S's screenshot against
     it too. And pins (6.3): they go in the system prompt, which compaction can't shrink, so warn
@@ -122,6 +113,9 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     reply. The Agent SDK reports the level it applied (`get_settings`'s `applied.effort`, or the
     init message's `effort` on some hosts): check what a real run reports, and save that as the
     level sent. Concept page: reasoning.
+28. **Delete a branch.** Editing (6.5) and regenerating (6.6) keep every version, so a chat can fill
+    with branches you'll never go back to. Let ‹ › (or ⌘K) delete the version on screen and the
+    branch below it, with Undo, and show the one before it.
 
 ## Phase 7: Privacy
 
