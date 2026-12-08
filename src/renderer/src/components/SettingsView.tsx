@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
+import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import type { Appearance, CliProviderInfo, KeyProviderInfo, Settings, UsageEntry } from '@shared/types'
@@ -266,6 +267,27 @@ export function SettingsView() {
         <Section title="General">
           <Row label="Notifications" hint="When a reply finishes while pockagent is hidden">
             <Switch checked={settings.notifications} onCheckedChange={(notifications) => update({ notifications })} />
+          </Row>
+          <Row label="Clipboard chip" hint="What the composer offers from your clipboard when the window opens">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  {CLIPBOARD_CHIP[settings.clipboardChip]}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.clipboardChip}
+                  onValueChange={(clipboardChip) => update({ clipboardChip: clipboardChip as ClipboardChip })}
+                >
+                  {CLIPBOARD_CHIP_IDS.map((id) => (
+                    <DropdownMenuRadioItem key={id} value={id}>
+                      {CLIPBOARD_CHIP[id]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </Row>
           <Row label="Launch at login" hint="Only applies to the installed app">
             <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />

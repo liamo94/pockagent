@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defaultShortcuts, findCommand } from './commands'
+import { CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { EDITOR_IDS } from './editors'
 import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
@@ -93,6 +94,8 @@ export const settingsSchema = z
     /** Shortcuts inside the window per command ID. */
     windowShortcuts: OWN_SHORTCUTS.windowShortcuts,
     notifications: z.boolean().default(true).catch(true),
+    /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */
+    clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('show').catch('show'),
     launchAtLogin: z.boolean().default(false).catch(false),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
     editor: z.enum(EDITOR_IDS).default('default').catch('default'),

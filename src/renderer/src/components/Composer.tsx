@@ -17,6 +17,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { chipLabel, chipOffer } from '@shared/clipboard-chip'
 import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
@@ -72,7 +73,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     else if (document.activeElement === document.body) composerElement()?.focus()
   }, [previewing])
   const [dragging, setDragging] = useState(false)
-  const clipboardOffer = useStore((s) => s.clipboardOffer)
+  // As the clipboard chip setting says, right away when you change it (main applies it on the next open).
+  const clipboardOffer = chipOffer(
+    useStore((s) => s.clipboardOffer),
+    useStore((s) => s.settings?.clipboardChip ?? 'show'),
+  )
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
   const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
@@ -410,9 +415,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
           >
             <ClipboardIcon className="size-3.5 shrink-0 text-teal" />
-            <span className="truncate text-muted-foreground">
-              {clipboardOffer.kind === 'image' ? `Clipboard image ${clipboardOffer.preview}` : clipboardOffer.preview}
-            </span>
+            <span className="truncate text-muted-foreground">{chipLabel(clipboardOffer)}</span>
             <PlusIcon className="size-3.5 shrink-0" />
           </button>
           <button

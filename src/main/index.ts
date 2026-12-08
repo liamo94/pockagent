@@ -14,6 +14,7 @@ import { SettingsStore } from '@core/settings/settings-store'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { today } from '@shared/placeholders'
 import { resolveSettings } from '@shared/settings'
+import { chipOffer } from '@shared/clipboard-chip'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
 import type { AppContext } from './app-context'
@@ -171,10 +172,11 @@ async function start(): Promise<void> {
     warnAboutShortcuts()
     void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
     // The UI focuses the composer on this event, so it goes out even if the clipboard can't be read.
-    void clipboard
-      .offer()
+    // With the chip off, the clipboard isn't read at all.
+    const chip = settings.settings.clipboardChip
+    void (chip === 'off' ? Promise.resolve(null) : clipboard.offer())
       .catch(() => null)
-      .then((offer) => emit({ type: 'window-shown', clipboard: offer, back }))
+      .then((offer) => emit({ type: 'window-shown', clipboard: chipOffer(offer, chip), back }))
   })
 
   function openChat(chatId: string): void {
