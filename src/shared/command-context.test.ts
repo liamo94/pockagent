@@ -99,6 +99,13 @@ describe('commandContext', () => {
     expect(commandContext(state).branched).toBe(regenerated)
     expect(commandContext({ ...state, selectedMessageId: 'm1' }).branched).toBe(edited)
     expect(commandContext(base).branched).toBeNull()
+
+    // Two replies side by side are columns, not versions to flip, until one is kept.
+    const a = { ...message('m4', 'assistant', 'A'), branch: { at: 1, of: 2 }, comparedWith: 'm5' }
+    const b = { ...message('m5', 'assistant', 'B'), branch: { at: 2, of: 2 }, comparedWith: 'm4' }
+    const pair = { ...base, messages: { c1: [edited, message('m3', 'user', 'more'), a, b] } }
+    expect(commandContext(pair).branched).toBe(edited)
+    expect(commandContext({ ...pair, selectedMessageId: 'm5' }).branched).toBe(edited)
   })
 
   it('names the model picked for a new chat', () => {
@@ -207,5 +214,11 @@ describe('quickStart', () => {
 
   it('sends the model’s default for Off on a model that can’t turn thinking off', () => {
     expect(quickStart(state, sonnetCode).reasoning).toBe('provider-default')
+  })
+
+  it('names the level a chat is sent at, when its model doesn’t list the chat’s own', () => {
+    const offOnCode = { ...chat('c1'), model: sonnetCode, reasoning: 'none' } as Chat
+    const ctx = commandContext({ ...state, chats: [offOnCode], currentChatId: 'c1', messages: {} })
+    expect(ctx.thinkingName).toBe('Low')
   })
 })

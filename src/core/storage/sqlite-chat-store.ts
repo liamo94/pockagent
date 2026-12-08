@@ -273,10 +273,17 @@ class MessageTree {
     return siblings.length > 1 ? { at: siblings.indexOf(id) + 1, of: siblings.length } : null
   }
 
-  /** The end of the newest branch below `id`: each step takes the latest message. */
+  /**
+   * The end of the newest branch below `id`: each step takes the latest message. Two replies side
+   * by side that haven't been settled are one step, and the chat's model's (the older) is the one
+   * on the branch.
+   */
   latestUnder(id: string): string {
     let leaf = id
-    for (let kids = this.children.get(leaf); kids?.length; kids = this.children.get(leaf)) leaf = kids.at(-1)!.id
+    for (let kids = this.children.get(leaf); kids?.length; kids = this.children.get(leaf)) {
+      const latest = kids.at(-1)!
+      leaf = kids.find((k) => k.id === latest.compared_with)?.id ?? latest.id
+    }
     return leaf
   }
 }

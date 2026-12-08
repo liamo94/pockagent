@@ -181,7 +181,7 @@ export class ChatRunner {
       .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
         this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
-        await this.abandon(run, describeError(error))
+        await this.abandon(run.replies, describeError(error))
         return null
       })
       .then((ended) => this.finish(chatId, ended))
@@ -195,28 +195,53 @@ export class ChatRunner {
   private async sideBySide(chatId: string, run: Run, alongside: ModelRef): Promise<Ended | null> {
     const { store, emit } = this.deps
     const parentId = (await store.listMessages(chatId)).at(-1)?.id ?? null
-    // They're paired as soon as both have started, so they stream in as two columns.
-    const ids: string[] = []
-    const onStarted = (index: number) => async (id: string) => {
-      ids[index] = id
-      if (!ids[0] || !ids[1]) return
-      await store.compare(ids[0], ids[1])
-      await store.setLeaf(chatId, ids[0])
+    // A failure outside the model call fails only its own reply, so the other one can finish.
+    const alone = (replying: Promise<Ended | null>, id: () => string | null): Promise<Ended | null> =>
+      replying.catch(async (error) => {
+        emit({ type: 'toast', kind: 'error', message: describeError(error) })
+        await this.abandon(
+          run.replies.filter((r) => r.messageId === id()),
+          describeError(error),
+        )
+        return null
+      })
+    // The second starts once the first is saved, so the first is the older version (the one a
+    // branch shows when you flip back to it) and any summary the first writes goes to both.
+    let firstId = null as string | null
+    let saved = (): void => {}
+    const firstSaved = new Promise<void>((resolve) => (saved = resolve))
+    const onFirst = async (id: string): Promise<void> => {
+      firstId = id
+      saved()
+    }
+    const first = alone(this.reply(chatId, run, { parentId, onStarted: onFirst }), () => firstId)
+    void first.then(saved)
+    await firstSaved
+    // Stopped before the first had begun: there's nothing to answer beside.
+    if (!firstId) return first
+    const paired = firstId
+    // Paired as soon as the second starts, so they stream in as two columns.
+    let secondId = null as string | null
+    const onSecond = async (id: string): Promise<void> => {
+      secondId = id
+      await store.compare(paired, id)
+      await store.setLeaf(chatId, paired)
       emit({ type: 'messages-changed', chatId })
     }
-    const [first, second] = await Promise.all([
-      this.reply(chatId, run, { parentId, onStarted: onStarted(0) }),
-      this.reply(chatId, run, { parentId, model: alongside, mayCompact: false, onStarted: onStarted(1) }),
-    ])
-    return first ?? second
+    const second = alone(
+      this.reply(chatId, run, { parentId, model: alongside, mayCompact: false, onStarted: onSecond }),
+      () => secondId,
+    )
+    const [a, b] = await Promise.all([first, second])
+    return a ?? b
   }
 
   /**
-   * Marks a reply that broke off outside the model call as failed, rather than leaving it
-   * streaming until the next launch. A message queued behind it then goes back to the composer.
+   * Marks replies that broke off outside the model call as failed, rather than leaving them
+   * streaming until the next launch. A message queued behind one then goes back to the composer.
    */
-  private async abandon(run: Run, error: string): Promise<void> {
-    for (const { messageId, parts } of run.replies) {
+  private async abandon(replies: LiveReply[], error: string): Promise<void> {
+    for (const { messageId, parts } of replies) {
       const message = await this.deps.store
         .updateMessage(messageId, { parts: parts.parts, status: 'error', error })
         .catch(() => null)

@@ -20,7 +20,7 @@ import {
 import { cn } from '@/lib/utils'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
 import { personaSummary } from '@shared/personas'
-import { canThink, thinkingLevels, thinkingName } from '@shared/reasoning'
+import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
@@ -181,7 +181,8 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
 export function ThinkingPicker() {
   const setReasoning = useStore((s) => s.setReasoning)
   const model = useCurrentModelInfo()
-  const level = useCurrentReasoning()
+  // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
+  const level = levelToSend(useCurrentReasoning(), model ?? undefined)
   if (!canThink(model)) return null
 
   return (
