@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickDefaultModel, pickModelForProvider } from '@shared/default-model'
-import { chatModels, pickSmallModel, prettyName } from './model-lists'
+import { chatModels, pickDescriber, pickSmallModel, prettyName } from './model-lists'
 import { isOpenAIChatModel } from './providers/openai'
 
 const isClaude = (id: string): boolean => id.startsWith('claude-')
@@ -90,6 +90,45 @@ describe('pickDefaultModel', () => {
     expect(pickDefaultModel(gemini)?.modelId).toBe('gemini-3-flash-preview')
     expect(pickDefaultModel(router)?.modelId).toBe('anthropic/claude-sonnet-5.5')
     expect(pickDefaultModel([...router, ...gemini, ...openai])?.modelId).toBe('gpt-5.1')
+  })
+})
+
+describe('pickDescriber', () => {
+  const ref = (providerId: string, modelId: string) => ({ providerId, modelId }) as const
+  const models = [
+    { ...ref('mock', 'mock'), name: 'Mock', capabilities: { vision: true } },
+    { ...ref('mock', 'mock-mini'), name: 'Mock Mini', capabilities: { vision: false } },
+    { ...ref('openai', 'gpt-5.5'), name: 'GPT-5.5', capabilities: { vision: true } },
+    { ...ref('openai', 'gpt-5.5-mini'), name: 'GPT-5.5 Mini', capabilities: { vision: true } },
+    { ...ref('ollama', 'llava'), name: 'LLaVA', billing: 'local' as const, capabilities: { vision: true } },
+  ]
+  it('takes the small model beside your new-chat model, or that model, when it sees', () => {
+    expect(pickDescriber(models, [ref('openai', 'gpt-5.5'), null])).toEqual(ref('openai', 'gpt-5.5-mini'))
+    // Mock's small model is Mock Mini, which can't see, so Mock itself.
+    expect(pickDescriber(models, [ref('mock', 'mock')])).toEqual(ref('mock', 'mock'))
+  })
+
+  it('falls back to any small model that sees, never a local one, and none when nothing sees', () => {
+    // Mock Mini is its own small model and can't see, so any small model that can.
+    expect(pickDescriber(models, [null, ref('mock', 'mock-mini')])).toEqual(ref('openai', 'gpt-5.5-mini'))
+    expect(pickDescriber([models[1]!, models[2]!], [ref('mock', 'mock-mini')])).toEqual(ref('openai', 'gpt-5.5'))
+    expect(pickDescriber([models[1]!, models[4]!], [null])).toBeNull()
+  })
+
+  it('falls back to the cheapest that sees, not the first listed, nor a free one', () => {
+    const priced = (modelId: string, input: number, output: number) => ({
+      ...ref('openrouter', modelId),
+      name: modelId,
+      price: { input, output },
+    })
+    const big = [
+      priced('openai/gpt-5.5-pro', 15, 120),
+      { ...ref('openrouter', 'vendor/unpriced'), name: 'Unpriced' },
+      priced('google/gemma:free', 0, 0),
+      priced('anthropic/claude-sonnet-5-5', 3, 15),
+      models[1]!,
+    ]
+    expect(pickDescriber(big, [ref('mock', 'mock-mini')])).toEqual(ref('openrouter', 'anthropic/claude-sonnet-5-5'))
   })
 })
 

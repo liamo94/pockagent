@@ -81,6 +81,9 @@ and `compacted.md` introduces that summary when it stands in for the start of a 
 [compaction](compaction.md)).
 `continue.md` follows a cut-off reply when you press Continue (see
 [streaming](streaming.md#continuing-a-cut-off-reply)).
+`describe-image.md` goes with an image to a model that can see, when you ask, so a model that can't
+gets the description in its place (see [context](context.md)). It asks for text in the image word
+for word and the numbers in a chart, since those are what a text-only model can't guess.
 
 `no-tools.md` starts the system prompt while a chat has no tools. It says the model can only
 reply with text: it can't run commands, touch files or browse, so it gives you the commands to

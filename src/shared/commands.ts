@@ -495,6 +495,8 @@ export const COMMANDS = [
   { id: 'attach-screenshot', title: 'Attach screenshot', runsIn: 'window' },
   { id: 'attach-page', title: 'Attach page…', runsIn: 'window' },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
+  // The shape the reply to the message you're writing has to fit, from your saved prompts' (6.34).
+  { id: 'choose-shape', title: 'Reply shape…', runsIn: 'window' },
   { id: 'run-prompt', title: 'Run saved prompt…', runsIn: 'window', when: (ctx) => ctx.savedPrompts > 0 },
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   { id: 'archive-chat', title: 'Archive chat', runsIn: 'window', when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt },

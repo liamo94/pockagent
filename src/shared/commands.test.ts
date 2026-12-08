@@ -63,6 +63,7 @@ describe('COMMANDS', () => {
       'Attach screenshot',
       'Attach page…',
       'Attach folder…',
+      'Reply shape…',
     ])
   })
 
@@ -124,6 +125,7 @@ describe('COMMANDS', () => {
       'Attach screenshot',
       'Attach page…',
       'Attach folder…',
+      'Reply shape…',
       'Rename chat…',
       'Archive chat',
       'Delete chat',

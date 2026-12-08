@@ -125,16 +125,21 @@ const inlineFolder = (name: string, tree: string): string => `<folder name="${at
 const inlinePage = (page: PageInfo, text: string): string =>
   `<page url="${attribute(page.url)}" title="${attribute(page.title)}">\n${text}\n</page>`
 
+/** An image's description, for a model that can't see it (describe-image.ts). */
+const inlineImage = (name: string, description: string): string =>
+  `<image name="${attribute(name)}">\n${description}\n</image>`
+
 /** Whether a text part is an attached file or folder, inlined by buildContext. */
 export const isInlinedFile = (text: string): boolean =>
   (text.startsWith('<file name="') && text.endsWith('</file>')) ||
+  (text.startsWith('<image name="') && text.endsWith('</image>')) ||
   (text.startsWith('<folder name="') && text.endsWith('</folder>')) ||
   (text.startsWith('<page url="') && text.endsWith('</page>'))
 
 /**
  * Text files are inlined as text, a folder as its file tree, audio as its transcript and a page as
- * its Markdown; images go as files, which vision models can read, or as a line naming them for a
- * model that can't (`seesImages`). PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
+ * its Markdown; images go as files, which vision models can read, or for a model that can't
+ * (`seesImages`) as their description if you asked for one, else a line naming them. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
  */
 async function userMessage(
   message: Message,
@@ -146,11 +151,12 @@ async function userMessage(
   if (message.attachments.length === 0) return { role: 'user', content: text }
   const content: Exclude<UserContent, string> = []
   for (const a of message.attachments) {
+    const stored = await loadAttachment(a.id)
     if (a.kind === 'image' && !seesImages) {
-      content.push({ type: 'text', text: unseenImageText(a.name) })
+      // Described when you asked (describe-image.ts); otherwise a line saying there was one.
+      content.push({ type: 'text', text: stored?.text ? inlineImage(a.name, stored.text) : unseenImageText(a.name) })
       continue
     }
-    const stored = await loadAttachment(a.id)
     if (!stored) continue
     if (a.kind === 'image') content.push({ type: 'file', data: stored.data, mediaType: stored.mediaType })
     else if (a.kind === 'pdf' && pdfFiles.has(a.id)) content.push(pdfFile(a, stored.data))

@@ -31,7 +31,7 @@ const TEXT_KINDS: Partial<Record<AttachmentKind, AttachmentTextKind>> = {
 }
 
 export function attachmentActions(
-  a: { kind: AttachmentKind; name: string; mediaType: string; page?: PageInfo },
+  a: { kind: AttachmentKind; name: string; mediaType: string; page?: PageInfo; described?: boolean },
   /** A saved attachment's ID, or one in the composer with its bytes, and its text if it has some. */
   from: { id: string } | { data: Uint8Array; text?: string },
 ): AttachmentActions {
@@ -39,7 +39,8 @@ export function attachmentActions(
     'id' in from
       ? { id: from.id, name: a.name }
       : { kind: a.kind, name: a.name, mediaType: a.mediaType, data: from.data }
-  const textKind = TEXT_KINDS[a.kind]
+  // An image has text of its own once it's described (6.29).
+  const textKind = TEXT_KINDS[a.kind] ?? (a.kind === 'image' && (a.described || 'text' in from) ? 'image' : undefined)
   const draftText = 'id' in from ? undefined : from.text
   const read: AttachmentMenuItem | null =
     textKind && ('id' in from || draftText !== undefined)

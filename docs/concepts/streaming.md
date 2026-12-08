@@ -128,9 +128,11 @@ apart. `runAgent` returns the last one, `ChatRunner` saves it on the message, an
 A cut-off reply gets a Continue button. The model has no memory of writing it, so continuing is
 just another request: the conversation so far, ending with the half-finished reply, then one more
 user message, `continue.md`, asking it to carry on from exactly where it stopped. That message is
-never saved or shown. The new text streams onto the end of the same reply, joining its last text
-part, so a sentence or code block that was cut in half reads as one piece. Its tokens are added to
-the reply's usage, and if it gets cut off again, Continue appears again.
+never saved or shown. It goes to the model that wrote the reply, which may not be the chat's (a
+rerun on another model), and the conversation is built for that model: its images, PDFs and
+window. The new text streams onto the end of the same reply, joining its last text part, so a
+sentence or code block that was cut in half reads as one piece. Its tokens are added to the
+reply's usage, and if it gets cut off again, Continue appears again.
 
 A Continue that you stop, or that fails, never makes the reply worse. The reply keeps the text it
 had plus whatever arrived, and stays cut off, so you can press Continue again; an error shows as a

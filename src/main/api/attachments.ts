@@ -60,6 +60,8 @@ export const attachmentsApi = ({
       return found.text ?? (found.mediaType.startsWith('text/') ? new TextDecoder().decode(found.data) : null)
     },
     sendPdfAsText: (id, asText) => chats.sendPdfAsText(id, asText),
+    describeImage: (mediaType, data, chatId) => chats.describeImage(chatId, { mediaType, data }),
+    describeSentImage: (id) => chats.describeSentImage(id),
     open: async (file, how) => {
       const { fileName, data } = await bytesOf(file)
       const path = await writeCopy(fileName, data)
