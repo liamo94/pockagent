@@ -50,8 +50,10 @@ const FORMATS: Format[] = [
   { label: 'JWT', pattern: new RegExp(`${B}eyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}`, 'g') },
   // The token after "Bearer", as in an Authorization header copied from a request.
   { label: 'token', pattern: /\bBearer\s+(?<secret>[A-Za-z0-9._~+/-]{20,}=*)/g },
-  // The password in a link like postgres://user:password@host.
-  { label: 'password', pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:(?<secret>[^\s:/@]+)@/gi },
+  // A Basic Authorization header is a name and password, only base64'd.
+  { label: 'password', pattern: /\bAuthorization:\s*Basic\s+(?<secret>[A-Za-z0-9+/]{8,}={0,2})/gi },
+  // The password in a link like postgres://user:password@host, or redis://:password@host.
+  { label: 'password', pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]*:(?<secret>[^\s:/@]+)@/gi },
 ]
 
 /**
@@ -60,7 +62,8 @@ const FORMATS: Format[] = [
  */
 const ASSIGNMENT =
   /(?<![\w])(["']?)([A-Za-z_][\w.-]*)\1[ \t]*(?::=|=|:)[ \t]*(?:(["'`])([^"'`\n]*)\3|([^\s"'`,;(){}[\]<>]+))/dg
-const SECRET_NAME = /(?:secret|token|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key)$/i
+const SECRET_NAME =
+  /(?:secret|token|passw(?:or)?d|passphrase|pwd|(?:api|access|private|secret|encryption|master|signing|auth|client|session|license)[_-]?key|secret[_-]?key[_-]?base)$/i
 /** Values that stand in for a secret rather than being one: `your-key-here`, `<token>`, `${TOKEN}`. */
 const PLACEHOLDER =
   /^(?:x{3,}.*|\*+|\.{3,}|-+|_+|<.*|\$.*|%.*|\{\{.*|your[_-].*|.*[_-]here|changeme|change[_-]me|example|placeholder|redacted|dummy|fake|sample|test|todo|none|null|nil|undefined|true|false|string|number|required|optional|secret|password|token)$/i
@@ -69,22 +72,41 @@ const DOTTED_NAME = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/
 
 function assignments(text: string): Secret[] {
   const found: Secret[] = []
-  for (const match of text.matchAll(ASSIGNMENT)) {
-    const [, , name = '', , quoted, bare] = match
-    const value = quoted ?? bare ?? ''
-    if (!SECRET_NAME.test(name) || value.length < 6 || PLACEHOLDER.test(value) || DOTTED_NAME.test(value)) continue
-    const [start, end] = match.indices![quoted === undefined ? 5 : 4]!
-    if (bare !== undefined) {
-      // `password = hashPassword(…)` calls something.
-      if (text[end] === '(') continue
-      // In code, an unquoted word is a variable: `password = userPassword`. An env file's names
-      // are in capitals, and its values aren't quoted, so there any value counts.
-      const envStyle = /^[A-Z0-9_.-]+$/.test(name)
-      if (!envStyle && /^[A-Za-z_$]+$/.test(bare)) continue
-    }
-    found.push({ label: assignmentLabel(name), start, end })
+  ASSIGNMENT.lastIndex = 0
+  for (let match = ASSIGNMENT.exec(text); match; match = ASSIGNMENT.exec(text)) {
+    const secret = assignment(text, match)
+    if (secret) found.push(secret)
+    // Look in the value too: `url: https://…?api_key=…` holds one, and `jdbc:mysql://…&password=…`.
+    else ASSIGNMENT.lastIndex = match.indices![2]![1]
   }
   return found
+}
+
+function assignment(text: string, match: RegExpExecArray): Secret | null {
+  const [, , name = '', , quoted] = match
+  let bare = match[5]
+  // In a link's query, `?token=…&next=…`, the value ends at the next `&`.
+  if (bare !== undefined && /[?&]/.test(text[match.index - 1] ?? '')) bare = bare.split('&')[0]!
+  const value = quoted ?? bare ?? ''
+  if (!SECRET_NAME.test(name) || value.length < 6 || PLACEHOLDER.test(value)) return null
+  // `config.apiKey`, and `process.env.API_KEY!` in TypeScript.
+  if (DOTTED_NAME.test(value.replace(/!$/, ''))) return null
+  // A count, as in `max_token: 128000`. A password can still be digits.
+  if (/token$/i.test(name) && /^\d+$/.test(value)) return null
+  const [start] = match.indices![quoted === undefined ? 5 : 4]!
+  const end = start + value.length
+  if (quoted !== undefined) {
+    // A template filled in by code: `token = \`Bearer ${accessToken}\``.
+    if (/\$\{|\{\{/.test(quoted)) return null
+  } else {
+    // `password = hashPassword(…)` calls something.
+    if (text[end] === '(') return null
+    // In code, an unquoted word is a variable: `password = userPassword`. An env file's names
+    // are in capitals, and its values aren't quoted, so there any value counts.
+    const envStyle = /^[A-Z0-9_.-]+$/.test(name)
+    if (!envStyle && /^[A-Za-z_$]+$/.test(value)) return null
+  }
+  return { label: assignmentLabel(name), start, end }
 }
 
 function assignmentLabel(name: string): string {
@@ -93,8 +115,12 @@ function assignmentLabel(name: string): string {
   if (/api[_-]?key$/i.test(name)) return 'API key'
   if (/token$/i.test(name)) return 'token'
   if (/private[_-]?key$/i.test(name)) return 'private key'
+  if (/passphrase$/i.test(name)) return 'password'
   return 'secret'
 }
+
+/** What maskFor makes: `[OpenAI key]`, `[password 2]`. */
+const MASK = /^\[[A-Za-z][\w .-]*\]$/
 
 /** The secrets in `text`, in order, none overlapping. */
 export function findSecrets(text: string): Secret[] {
@@ -110,6 +136,8 @@ export function findSecrets(text: string): Secret[] {
   candidates.push(...assignments(text))
   const kept: Secret[] = []
   for (const candidate of candidates) {
+    // A mask from before (`"password": "[password]"`) isn't a secret, so masked text stays clean.
+    if (MASK.test(text.slice(candidate.start, candidate.end))) continue
     if (!kept.some((k) => candidate.start < k.end && k.start < candidate.end)) kept.push(candidate)
   }
   return kept.sort((a, b) => a.start - b.start)

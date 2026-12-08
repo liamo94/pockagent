@@ -473,6 +473,13 @@ describe('SqliteChatStore', () => {
     expect(count('chats')).toBe(1)
     // A deleted prompt isn't a chat: it keeps the usual 30 days.
     expect(count('prompts')).toBe(1)
+
+    // The chat on screen, or one replying, waits for the purge after.
+    clock += 40 * day
+    await store.purgeDeleted(30 * day, [used.id])
+    expect((await store.listChats()).map((c) => c.id)).toEqual([used.id])
+    await store.purgeDeleted(30 * day)
+    expect(await store.listChats()).toEqual([])
   })
 
   it('leaves nothing of a purged chat in the file, search index included', async () => {
@@ -484,8 +491,9 @@ describe('SqliteChatStore', () => {
     rawDb(onDisk).pragma('wal_checkpoint(TRUNCATE)')
     now += 31 * 24 * 60 * 60 * 1000
     await onDisk.purgeDeleted(30 * 24 * 60 * 60 * 1000)
-    rawDb(onDisk).pragma('wal_checkpoint(TRUNCATE)')
+    // The purge empties the write-ahead log itself, so neither file has it.
     expect(readFileSync(path, 'latin1')).not.toContain('zebracorn')
+    expect(readFileSync(`${path}-wal`, 'latin1')).toBe('')
     onDisk.close()
   })
 

@@ -133,6 +133,11 @@ export class ChatRunner {
     return this.runs.has(chatId)
   }
 
+  /** The chats with a run going. */
+  running(): string[] {
+    return [...this.runs.keys()]
+  }
+
   stop(chatId: string): void {
     this.runs.get(chatId)?.controller.abort()
   }

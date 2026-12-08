@@ -77,7 +77,8 @@ core/
                   reports every write, so ChatService can tell the UI the chat list changed.
                   WithTemporaryChats puts a second, in-memory SqliteChatStore for temporary
                   chats beside the saved one, behind the same interface. encryption.ts opens
-                  the database with its key, and encrypts a plain one once.
+                  the database with its key, and encrypts a plain one once (finishing a run
+                  that was cut off first).
                   prompt-files.ts reads a saved prompt's files to attach.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.

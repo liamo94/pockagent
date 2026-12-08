@@ -69,23 +69,29 @@ async function start(): Promise<void> {
   // Chats are encrypted (7.4), with a key the Keychain keeps. A plain file from before is
   // encrypted once, here. If either fails, the chats are left as they are and the app says why.
   const chatsPath = join(dataDir, 'chats.sqlite')
-  let key: string
+  let saved: SqliteChatStore
   try {
-    key = await databaseKey(dataDir)
+    const key = await databaseKey(dataDir)
     encryptInPlace(chatsPath, key)
+    saved = new SqliteChatStore(chatsPath, Date.now, { key })
   } catch (error) {
-    dialog.showErrorBox('pockagent can’t open your chats', (error as Error).message)
+    const wrongKey = (error as { code?: string }).code === 'SQLITE_NOTADB'
+    dialog.showErrorBox(
+      'pockagent can’t open your chats',
+      wrongKey
+        ? `The key in database.key doesn’t open them. They’re still there, encrypted, in ${chatsPath}.`
+        : (error as Error).message,
+    )
     app.quit()
     return
   }
   // Temporary chats (7.2) live in a second database in memory, never on disk.
-  const store = new WithTemporaryChats(
-    new SqliteChatStore(chatsPath, Date.now, { key }),
-    new SqliteChatStore(':memory:', Date.now, { temporary: true }),
-  )
+  const store = new WithTemporaryChats(saved, new SqliteChatStore(':memory:', Date.now, { temporary: true }))
   await store.recoverInterrupted()
-  // What you deleted, and with Keep chats set (7.3), chats unused for longer than that.
-  const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats))
+  // What you deleted, and with Keep chats set (7.3), chats unused for longer than that: apart from
+  // the one on screen and any with a reply running (ChatService says, once it's made).
+  let inUse = (): string[] => []
+  const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats), inUse())
   let keeping = settings.settings.keepChats
   await purge()
   const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
@@ -203,6 +209,7 @@ async function start(): Promise<void> {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
     },
   })
+  inUse = () => chats.inUse()
 
   chatWindow.onShown((back) => {
     chats.markSeen()

@@ -483,13 +483,18 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     local ones too: a chat can switch to a cloud model, or rerun on one, later.
   - **What counts** (`shared/secrets.ts`): known formats (OpenAI, Anthropic, OpenRouter, GitHub,
     GitLab, AWS, Google, Slack, Stripe, Hugging Face, npm, Groq, xAI, SendGrid, JWTs), private
-    key blocks, the token after `Bearer`, the password in a link like `postgres://user:pw@host`,
-    and the value of a `NAME=value`, `name: value` or `"name": "value"` whose name ends in
-    secret, token, password or a kind of key. Placeholders (`your-key-here`, `<token>`,
-    `${TOKEN}`) don't count, and nor does code: `password = userPassword`, `apiKey =
-config.apiKey`, `token = getToken()`. Nothing is guessed from how random a string looks,
-    since hashes, IDs and commit SHAs look random too. It's in `shared/` rather than `core/`
-    because the composer runs it before anything leaves the window.
+    key blocks, the token after `Bearer` or `Authorization: Basic`, the password in a link like
+    `postgres://user:pw@host` or `redis://:pw@host`, and the value of a `NAME=value`, `name:
+value` or `"name": "value"` whose name ends in secret, token, password, passphrase or a kind
+    of key (API, access, private, encryption, master, signing…). Placeholders (`your-key-here`,
+    `<token>`, `${TOKEN}`) don't count, and nor does code: `password = userPassword`, `apiKey =
+config.apiKey`, `apiKey: process.env.KEY!`, `token = getToken()`, a template like
+    `` `Bearer ${token}` ``, or a count like `max_token: 128000`. A value is looked in too, so
+    `jdbc:…?user=root&password=…` finds the password (up to the next `&`), and a mask (`[password]`)
+    is never found again, so masked text stays clean. Nothing is guessed from how random a string
+    looks, since hashes, IDs and commit SHAs look random too. It's in `shared/` rather than `core/`
+    because the composer runs it before anything leaves the window. Review 1 found the mask, value
+    and code cases.
   - **↩ stops once,** as it does for an `@path` you pasted. A bar above the composer says what it
     found and where ("an OpenAI key and a password in your message"). ↩ again, or Mask and send,
     masks them; Send anyway sends them as they are; Edit goes back with the first secret
@@ -1597,9 +1602,17 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     copy is overwritten with zeros and deleted, so no plain copy is left behind (as far as a
     copy-on-write disk allows: FileVault covers the rest). The app has never been released, so
     this only matters for our own data.
+  - **A run cut off partway** (a crash, a power cut) leaves its copy, `chats.sqlite.encrypting`,
+    and the next launch finishes the job first (Review 1): if the file opens whole, plain or with
+    the key, with the copy's row counts, the copy is erased; if not, the copy goes back (any
+    journal or log beside the file is removed first, since SQLite would apply it to the copy) and
+    it's encrypted again. A copy cut short means it stopped before touching the file.
   - **Without the key, it stops rather than starting over:** if the Keychain can't decrypt
-    `database.key`, or the key is gone but the database is encrypted, the app says so and quits,
-    and the chats stay as they are. It never makes a new key over an encrypted file.
+    `database.key`, or the key is gone, while the database is encrypted, or the key doesn't open
+    it, the app says so and quits, and the chats stay as they are. It never makes a new key over
+    an encrypted file. When nothing is encrypted yet (the file is plain, empty or missing, with no
+    copy mid-encryption), a key it can't read is replaced with a new one: nothing used it. The key
+    file is written through a temporary file, so a crash can't leave half of it (Review 1).
   - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
     before 7.4 sees "file is not a database". Run older branches with `POCKAGENT_DATA_DIR`.
   - To look inside with another tool (DB Browser for SQLite's SQLCipher mode, the `sqlcipher`
@@ -1618,7 +1631,15 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     focused), and is applied at once when you confirm. A longer one, or Forever, just applies.
   - **Erased means unreadable from the file:** `secure_delete` overwrites deleted rows with zeros,
     and after removing anything the purge optimizes the full-text index, which otherwise only marks
-    a row deleted and keeps its words until its segments merge. A test reads the file back to check.
+    a row deleted and keeps its words until its segments merge. Then it checkpoints the write-ahead
+    log and empties it (`wal_checkpoint(TRUNCATE)`): the zeroed pages only reach the file at a
+    checkpoint, and the log keeps older copies of them until then (Review 1). Tests read the file
+    back to check, the encrypted one too, decrypting its pages with the key: encryption doesn't
+    change what `secure_delete` leaves, it just encrypts the zeros.
+  - **Not the chat on screen, or one replying:** the purge (daily, or when you shorten Keep chats)
+    leaves those, and the count in "Erase 42 chats?" doesn't include them. They go at the first
+    purge after, if still unused. Before Review 1, a chat you were reading could vanish under you,
+    and your next message failed.
 - **Temporary chats** (7.2) are kept in memory only: a second SQLite database opened as
   `:memory:` (with `temp_store = MEMORY`, so big sorts don't spill to temp files either).
   `WithTemporaryChats` (`core/storage/with-temporary-chats.ts`) puts it and `chats.sqlite` behind
@@ -1643,6 +1664,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     what notifications say in Notification Center, on disk.
   - What you do on purpose still writes: Export, Open in editor, Fork and Move to new chat (both
     make a saved chat), and an attachment you open (a copy in the temp folder, cleared at quit).
+    Apple Intelligence takes the chat through a file in the temp folder while it answers (all
+    `shortcuts run` takes), deleted after. Claude Code runs with `persistSession: false`, so it
+    keeps no transcript. Images and previews come over the app's own schemes, which Chromium
+    doesn't cache on disk (Review 1 checked the data folder).
+  - **Undo after the erase** says the chat is gone rather than opening an empty one: hovering the
+    toast keeps it up past its 30 seconds. Keep changes the chat list at once, so leaving right
+    after can't delete it as temporary (Review 1).
 - The chat list is sorted by each chat's newest message, not `updated_at`. Renaming or restoring a chat
   has to change `updated_at` for sync, and shouldn't move it to the top.
 
@@ -1670,7 +1698,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 ## Tech
 
 - **App:** Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, pnpm.
-- **Libraries:** Vercel AI SDK, better-sqlite3, zustand.
+- **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand.
 - **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.

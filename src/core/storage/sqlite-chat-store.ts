@@ -1388,9 +1388,10 @@ export class SqliteChatStore implements ChatStore {
     this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
   }
 
-  async purgeDeleted(keepChatsFor: number | null = null): Promise<void> {
+  async purgeDeleted(keepChatsFor: number | null = null, spare: string[] = []): Promise<void> {
     const now = this.now()
-    const unused = keepChatsFor === null ? [] : this.unusedChats(now - keepChatsFor)
+    // Not one you're reading or that's replying: it goes at the first purge after.
+    const unused = keepChatsFor === null ? [] : this.unusedChats(now - keepChatsFor).filter((id) => !spare.includes(id))
     if (keepChatsFor !== null) {
       // Chats unused for that long, archived and deleted ones too, go whole.
       for (const id of unused) {
@@ -1407,25 +1408,33 @@ export class SqliteChatStore implements ChatStore {
     // Children first: attachments point at messages, and messages at chats. Deleting a message
     // also takes its text out of the search index (the messages_ad trigger).
     let messages = 0
+    let removed = unused.length
     this.db.transaction(() => {
-      this.db.prepare(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`).run({ before })
-      messages = this.db.prepare(`DELETE FROM messages WHERE id IN (${gone})`).run({ before }).changes
-      this.db.prepare('DELETE FROM chats WHERE deleted_at < @before').run({ before })
+      const run = (sql: string, params: Record<string, number>): number => {
+        const { changes } = this.db.prepare(sql).run(params)
+        removed += changes
+        return changes
+      }
+      run(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`, { before })
+      messages = run(`DELETE FROM messages WHERE id IN (${gone})`, { before })
+      run('DELETE FROM chats WHERE deleted_at < @before', { before })
       const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @prompts'
-      this.db
-        .prepare(`DELETE FROM prompt_attachments WHERE deleted_at < @prompts OR prompt_id IN (${gonePrompts})`)
-        .run({ prompts })
-      this.db.prepare('DELETE FROM prompts WHERE deleted_at < @prompts').run({ prompts })
+      run(`DELETE FROM prompt_attachments WHERE deleted_at < @prompts OR prompt_id IN (${gonePrompts})`, { prompts })
+      run('DELETE FROM prompts WHERE deleted_at < @prompts', { prompts })
     })()
+    if (removed === 0) return
     // The search index only marks text deleted, keeping its words in the file until its parts are
     // merged. Merging them now means nothing erased can be read back from it.
     if (messages > 0 || unused.length > 0) {
       this.db.prepare("INSERT INTO messages_fts(messages_fts) VALUES('optimize')").run()
     }
+    // The zeroed pages are in the write-ahead log until a checkpoint copies them over the file, and
+    // the log keeps older copies of them too. Copying now and emptying the log leaves neither.
+    this.db.pragma('wal_checkpoint(TRUNCATE)')
   }
 
-  async countUnusedChats(ms: number): Promise<number> {
-    return this.unusedChats(this.now() - ms, false).length
+  async countUnusedChats(ms: number, spare: string[] = []): Promise<number> {
+    return this.unusedChats(this.now() - ms, false).filter((id) => !spare.includes(id)).length
   }
 
   /** Chats whose last message (or start, with none) is before `before`, deleted ones too unless not `deleted`. */

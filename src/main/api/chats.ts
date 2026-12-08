@@ -22,7 +22,7 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   keep: (chatId) => store.keepChat(chatId),
   countUnused: async (keep) => {
     const ms = keepChatsFor(keep)
-    return ms === null ? 0 : store.countUnusedChats(ms)
+    return ms === null ? 0 : store.countUnusedChats(ms, chats.inUse())
   },
   rename: async (chatId, title) => {
     await store.updateChat(chatId, { title: title.trim() || 'Untitled', titleSource: 'user' })
