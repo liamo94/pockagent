@@ -24,6 +24,9 @@ In pockagent, these change the start of a chat's request and so start the cache 
   at once, or a pin, which changes its chat's (see [context](context.md#pinned-context)).
 - [Compaction](compaction.md), which puts a new summary in the system prompt.
 - Editing an earlier message. Everything before it still matches; everything after doesn't.
+- Switching a PDF already in the chat to its text, or back (see [context](context.md#pdfs)). Like
+  an edit, the cache still matches up to that message. So can a new PDF, when an older one has to
+  go as text to make room.
 - Switching model. Each model has its own cache, so a rerun on another model, or the second
   model side by side, starts its own.
 - Changing the thinking level. Anthropic keeps the system prompt's cache but not the messages'.

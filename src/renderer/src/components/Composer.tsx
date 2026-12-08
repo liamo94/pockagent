@@ -26,7 +26,7 @@ import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@sh
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
-import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
+import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { PdfInfo } from '@shared/types'
@@ -857,30 +857,16 @@ function usePdfSending(attachments: DraftAttachment[]): {
   const limit = useStore((s) => pdfPageLimit(s.providers.flatMap((p) => p.models).find((m) => sameModel(m, model))))
   const pdfs = attachments.filter((a) => a.input.kind === 'pdf')
   const info = (a: DraftAttachment): PdfInfo => a.input.pdf ?? { pages: 1, chars: 0 }
-  const asFiles = (sendAsFile?: DraftAttachment): boolean[] =>
-    pdfsAsFiles(
-      pdfs.map((a) => ({ ...info(a), asText: a !== sendAsFile && a.input.asText })),
-      limit,
-    )
-  const sent = asFiles()
+  const going = pdfsGoing(
+    pdfs.map((a) => ({ ...info(a), asText: a.input.asText })),
+    limit,
+  )
   return {
     sending: (attachment, onToggle) => {
       const i = pdfs.indexOf(attachment)
       if (i === -1) return undefined
-      const pdf = info(attachment)
-      const asFile = sent[i]!
-      const why: PdfSending['why'] = asFile
-        ? 'file'
-        : limit === 0
-          ? 'model'
-          : attachment.input.asText
-            ? 'chosen'
-            : pdf.pages > limit
-              ? 'too-long'
-              : 'with-others'
-      // Back to the file only if it would fit with the others.
-      const canToggle = asFile || (why === 'chosen' && asFiles(attachment)[i]!)
-      return { ...pdf, asFile, why, limit, onToggle: canToggle ? onToggle : undefined }
+      const { asFile, why, canSwitch } = going[i]!
+      return { ...info(attachment), asFile, why, limit, onToggle: canSwitch ? onToggle : undefined }
     },
   }
 }

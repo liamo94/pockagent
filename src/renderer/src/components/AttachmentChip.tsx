@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { audioSummary } from '@shared/audio'
 import { pageSummary } from '@shared/pages'
+import type { PdfWhy } from '@shared/pdf'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
 import type { AudioInfo, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -21,11 +22,7 @@ import { cn } from '@/lib/utils'
 /** How a PDF in the composer will go: as the file, or as its text, and whether you can switch. */
 export interface PdfSending extends PdfInfo {
   asFile: boolean
-  /**
-   * Why it goes as it does: as the file, or as text because the model can't read PDFs, you chose
-   * text, it's longer than the model's page limit, or it is with the newer PDFs.
-   */
-  why: 'file' | 'model' | 'chosen' | 'too-long' | 'with-others'
+  why: PdfWhy
   /** How many pages of PDFs the model gets as files (pdfPageLimit in shared/pdf.ts). */
   limit: number
   /** Switches between the file and its text, where that changes how it goes. */
@@ -263,16 +260,21 @@ export function FolderChip({
   )
 }
 
-/** "12 pages · PDF · Send as text", or a warning when a scan would go as text it doesn't have. */
-function PdfLine({ pdf }: { pdf: PdfSending }) {
-  const pages = `${pdf.pages} ${pdf.pages === 1 ? 'page' : 'pages'}`
-  const why = {
+/** Why a PDF goes as the file or as its text, for a chip's tooltip, in the composer or sent. */
+export function pdfWhyText(why: PdfWhy, limit: number): string {
+  return {
     file: 'The model reads the PDF itself: each page’s text and an image of it, so charts and scans count. About 2,500 tokens a page, sent again with every message.',
     chosen: 'Its text only: far fewer tokens, but charts and scans are lost.',
     model: 'This model can’t read PDFs, so it gets the text.',
-    'too-long': `This model gets up to ${pdf.limit} pages of PDFs as files, so this one goes as its text.`,
-    'with-others': `With the PDFs after it, this one is past the ${pdf.limit} pages this model gets as files, so it goes as its text.`,
-  }[pdf.why]
+    'too-long': `This model gets up to ${limit} pages of PDFs as files, so this one goes as its text.`,
+    'with-others': `With the PDFs after it, this one is past the ${limit} pages this model gets as files, so it goes as its text.`,
+  }[why]
+}
+
+/** "12 pages · PDF · Send as text", or a warning when a scan would go as text it doesn't have. */
+function PdfLine({ pdf }: { pdf: PdfSending }) {
+  const pages = `${pdf.pages} ${pdf.pages === 1 ? 'page' : 'pages'}`
+  const why = pdfWhyText(pdf.why, pdf.limit)
   if (!pdf.asFile && pdf.chars === 0) {
     return (
       <div

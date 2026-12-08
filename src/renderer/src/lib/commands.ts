@@ -14,7 +14,9 @@ import {
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
-import type { Message } from '@shared/types'
+import { formatTokens, listOf } from '@shared/format'
+import type { TextSwitch } from '@shared/pdf'
+import type { AttachmentMeta, Message } from '@shared/types'
 import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { chooseFolder } from './folders'
@@ -62,6 +64,26 @@ export const deleteVersion = (message: Pick<Message, 'id' | 'chatId'>): void =>
         },
       })
       useStore.getState().focusComposer()
+    }),
+  )
+
+/**
+ * Sends a PDF already in the chat as its text from now on, or as the file again (6.22), saying
+ * what that does to each request (`change`, worked out for text: textSwitch in shared/pdf.ts), with
+ * Undo in the toast to switch it back.
+ */
+export const sendPdfAsText = (pdf: Pick<AttachmentMeta, 'id' | 'name'>, asText: boolean, change: TextSwitch): void =>
+  reportErrors(
+    api.attachments.sendPdfAsText(pdf.id, asText).then(() => {
+      const others = change.inPlace.length
+        ? `, and ${listOf(change.inPlace)} ${asText ? 'as the file in its place' : 'as text again'}`
+        : ''
+      const tokens =
+        change.saves > 0 ? ` About ${formatTokens(change.saves)} tokens ${asText ? 'less' : 'more'} a reply.` : ''
+      toast(`${pdf.name} goes as ${asText ? 'text' : 'the file'} from now on${others}.${tokens}`, {
+        description: 'The next reply writes the chat to the cache again.',
+        action: { label: 'Undo', onClick: () => reportErrors(api.attachments.sendPdfAsText(pdf.id, !asText)) },
+      })
     }),
   )
 

@@ -963,6 +963,22 @@ export class SqliteChatStore implements ChatStore {
     await this.showBranch(chatId, deleted.messageId)
   }
 
+  async setPdfAsText(attachmentId: string, asText: boolean): Promise<{ chatId: string; messageId: string } | null> {
+    const row = this.db
+      .prepare(
+        `SELECT a.pdf, a.message_id, m.chat_id FROM attachments a JOIN messages m ON m.id = a.message_id
+         WHERE a.id = ? AND a.kind = 'pdf' AND a.deleted_at IS NULL`,
+      )
+      .get(attachmentId) as { pdf: string | null; message_id: string; chat_id: string } | undefined
+    if (!row?.pdf) return null
+    const pdf = { ...(JSON.parse(row.pdf) as NonNullable<AttachmentMeta['pdf']>), asText }
+    this.db
+      .prepare('UPDATE attachments SET pdf = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(pdf), this.now(), attachmentId)
+    this.changed(row.chat_id)
+    return { chatId: row.chat_id, messageId: row.message_id }
+  }
+
   async getAttachmentData(
     id: string,
   ): Promise<{ kind: AttachmentKind; mediaType: string; data: Uint8Array; text: string | null } | null> {

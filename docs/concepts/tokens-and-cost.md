@@ -77,7 +77,12 @@ replies, tool calls and their results, and attachments (images, and text files i
 chat, as `ChatService.info` works it out. It's a breakdown of the next request, not of what the
 chat has cost, but every request sends all of it again, so the biggest part of it is what makes
 each reply expensive. Often that's one pasted file or screenshot, so Chat info also lists the
-three biggest messages, each estimated on its own, and picking one takes you to it.
+three biggest messages, and picking one takes you to it. Each is measured inside the whole request,
+not on its own: `buildContext` returns which saved message each model message came from
+(`messageIds`), and its share is added up from those. On its own, a message can be sent
+differently. PDFs share one page limit across the chat, so an older PDF that goes as text would
+count as the whole file. A PDF that goes as the file gets a row to send its text instead (see
+[context](context.md#pdfs)).
 
 ## How full a chat is
 

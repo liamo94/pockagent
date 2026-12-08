@@ -3,11 +3,12 @@ import { BrainIcon, HashIcon, MessageSquarePlusIcon, ScanSearchIcon, ScrollTextI
 import { chatInfoGroups } from '@shared/chat-info'
 import { commandApplies, findCommand } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
+import { pdfPageLimit } from '@shared/pdf'
 import type { ChatInfo } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
-import { runCommand, useCommandContext } from '@/lib/commands'
-import { useCurrentMessages, useStore } from '@/lib/store'
+import { runCommand, sendPdfAsText, useCommandContext } from '@/lib/commands'
+import { useCurrentMessages, useCurrentModelInfo, useStore } from '@/lib/store'
 
 /** Things to do about what Chat info shows. */
 const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
@@ -22,6 +23,7 @@ const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
 export function ChatInfoPage({ query, close }: { query: string; close: (then: () => void) => void }) {
   const ctx = useCommandContext()
   const messages = useCurrentMessages()
+  const modelInfo = useCurrentModelInfo()
   const chat = ctx.chat
   const [info, setInfo] = useState<{ chatId: string; info: ChatInfo | null } | null>(null)
   // Asked again when a message is added, or a reply finishes, not on every word of one.
@@ -54,6 +56,7 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
     modelName: ctx.modelName ?? chat.model.modelId,
     info: info?.chatId === chat.id ? info.info : null,
     exact: exact?.key === key ? exact.tokens : null,
+    pdfPages: pdfPageLimit(modelInfo ?? undefined),
   })
   const canCount = info?.chatId === chat.id && info.info?.canCount && exact?.key !== key
   const count = (): void => {
@@ -86,9 +89,13 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
                 <CommandItem
                   key={row.id}
                   value={`${heading}:${row.id}`}
-                  // A message's row goes to it.
+                  // A message's row goes to it; a PDF's switches it to its text.
                   onSelect={
-                    row.messageId ? () => close(() => useStore.getState().showMessage(row.messageId!)) : undefined
+                    row.messageId
+                      ? () => close(() => useStore.getState().showMessage(row.messageId!))
+                      : row.pdf
+                        ? () => close(() => sendPdfAsText(row.pdf!, true, row.change!))
+                        : undefined
                   }
                 >
                   <div className="min-w-0 flex-1">

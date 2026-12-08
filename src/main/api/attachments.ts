@@ -14,7 +14,13 @@ import { exclusive } from '../exclusive'
 import { platform } from '../platform'
 import { pickScreenshot } from '../screenshot'
 
-export const attachmentsApi = ({ transcriber, store, chatWindow, documents }: AppContext): ApiGroups['attachments'] => {
+export const attachmentsApi = ({
+  transcriber,
+  store,
+  chats,
+  chatWindow,
+  documents,
+}: AppContext): ApiGroups['attachments'] => {
   /**
    * An attachment's bytes, and the name to write them under (attachmentFileName): from the database
    * for a saved one, as they are for one in the composer.
@@ -53,6 +59,7 @@ export const attachmentsApi = ({ transcriber, store, chatWindow, documents }: Ap
       // tree is the attachment itself.
       return found.text ?? (found.mediaType.startsWith('text/') ? new TextDecoder().decode(found.data) : null)
     },
+    sendPdfAsText: (id, asText) => chats.sendPdfAsText(id, asText),
     open: async (file, how) => {
       const { fileName, data } = await bytesOf(file)
       const path = await writeCopy(fileName, data)

@@ -25,7 +25,7 @@ import type {
   ReplyFormat,
   RequestLabel,
 } from '@shared/types'
-import { buildContext, pinnedText, type ModelContext } from '../ai/context/build-context'
+import { buildContext, pinnedText, type BuiltContext } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -65,7 +65,7 @@ interface Deps {
 interface NextRequest {
   chat: Chat
   messages: Message[]
-  context: ModelContext
+  context: BuiltContext
   limits?: ModelLimits
 }
 
@@ -305,6 +305,17 @@ export class ChatService {
     this.deps.emit({ type: 'messages-changed', chatId })
   }
 
+  /**
+   * Sends a PDF already in a chat as its text from now on, or as the file again (6.22). Its text was
+   * saved when it was sent, so nothing is read again. Every later request is smaller, but the first
+   * one changes from that message on, so it misses the prompt cache there.
+   */
+  async sendPdfAsText(attachmentId: string, asText: boolean): Promise<void> {
+    const changed = await this.deps.store.setPdfAsText(attachmentId, asText)
+    if (!changed) throw new Error('That PDF is no longer in the chat.')
+    this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
+  }
+
   /** Shows the version of `messageId` before it (`step` -1) or after it (1), and its branch. */
   async switchBranch(chatId: string, messageId: string, step: 1 | -1): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before switching.')
@@ -369,7 +380,7 @@ export class ChatService {
       size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
       noTools: this.runner.noTools,
-      biggest: await this.biggestMessages(next.chat, next.messages),
+      biggest: this.biggestMessages(next),
       memory: next.chat.usesMemory ? await this.memorySize() : null,
     }
   }
@@ -381,22 +392,19 @@ export class ChatService {
   }
 
   /**
-   * The messages that take the most of the next request, each estimated on its own as it's sent:
-   * a reply as its text and tool calls, your message with its attachments. Only those after the
+   * The messages that take the most of the next request, each measured as that request sends it: a
+   * reply as its text and tool calls, your message with its attachments, each PDF as the file or
+   * its text the way the whole chat's PDFs share the model's page limit (6.23). Only those after the
    * latest summary are sent.
    */
-  private async biggestMessages(chat: Chat, messages: Message[], count = 3): Promise<ChatInfo['biggest']> {
-    const sent = messages.slice(latestSummary(messages) + 1).filter((m) => m.role !== 'summary')
-    const sizes = await Promise.all(
-      sent.map(async (m) => ({
-        messageId: m.id,
-        tokens: estimateTokens({
-          instructions: undefined,
-          messages: (await this.runner.contextOf(chat, [m])).messages,
-        }),
-      })),
-    )
-    return sizes
+  private biggestMessages({ context }: NextRequest, count = 3): ChatInfo['biggest'] {
+    const sizes = new Map<string, number>()
+    context.messages.forEach((message, i) => {
+      const id = context.messageIds[i]!
+      sizes.set(id, (sizes.get(id) ?? 0) + estimateTokens({ instructions: undefined, messages: [message] }))
+    })
+    return [...sizes]
+      .map(([messageId, tokens]) => ({ messageId, tokens }))
       .filter((s) => s.tokens > 0)
       .sort((a, b) => b.tokens - a.tokens)
       .slice(0, count)

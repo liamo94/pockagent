@@ -188,6 +188,64 @@ describe('ChatService', () => {
     expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual(['user', 'assistant'])
   })
 
+  describe('PDFs already in the chat', () => {
+    // A 200K model gets 27 pages as files, so of two 20-page PDFs only the newer goes as the file.
+    const book = (name: string) => ({
+      kind: 'pdf' as const,
+      name,
+      mediaType: 'application/pdf',
+      data: makePdf(Array.from({ length: 20 }, (_, i) => `Page ${i + 1}.`)),
+    })
+    const twoPdfs = async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+      const { store, service, events, unseen } = setup(chatModel, { readsPdf: true })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'First', [book('old.pdf')])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(1))
+      await service.send(chat.id, 'Second', [book('new.pdf')])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+      const [first, , second] = await store.listMessages(chat.id)
+      return { chatModel, store, service, events, unseen, chat, first: first!, second: second! }
+    }
+    const size = (biggest: { messageId: string; tokens: number }[], id: string) =>
+      biggest.find((b) => b.messageId === id)?.tokens ?? 0
+
+    it('sizes Chat info’s biggest messages as the request sends them, an older PDF as its text', async () => {
+      const { service, chat, first, second } = await twoPdfs()
+      const { biggest } = (await service.info(chat.id))!
+      expect(biggest[0]!.messageId).toBe(second.id)
+      expect(size(biggest, second.id)).toBeGreaterThan(20 * 2500)
+      // Alone, it would fit as the file too; with the newer one, it goes as its text.
+      expect(size(biggest, first.id)).toBeLessThan(500)
+    })
+
+    it('switches one to its text from now on, and back', async () => {
+      const { chatModel, store, service, events, unseen, chat, first, second } = await twoPdfs()
+      const newer = second.attachments[0]!.id
+      events.length = 0
+      await service.sendPdfAsText(newer, true)
+      expect(events).toContainEqual({ type: 'messages-changed', chatId: chat.id })
+      expect((await store.listMessages(chat.id))[2]!.attachments[0]!.pdf).toMatchObject({ asText: true })
+      // The room it leaves goes to the older one.
+      const { biggest } = (await service.info(chat.id))!
+      expect(size(biggest, first.id)).toBeGreaterThan(20 * 2500)
+      expect(size(biggest, second.id)).toBeLessThan(500)
+
+      await service.send(chat.id, 'Third', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(3))
+      const files = chatModel.doStreamCalls
+        .at(-1)!
+        .prompt.flatMap((m) =>
+          typeof m.content === 'string' ? [] : m.content.flatMap((p) => (p.type === 'file' ? [p.filename] : [])),
+        )
+      expect(files).toEqual(['old.pdf'])
+
+      await service.sendPdfAsText(newer, false)
+      expect((await store.listMessages(chat.id))[2]!.attachments[0]!.pdf).toMatchObject({ asText: false })
+      await expect(service.sendPdfAsText('missing', true)).rejects.toThrow('no longer in the chat')
+    })
+  })
+
   it('sends an Office file as its text, read once and saved with it', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
     const { store, service, unseen } = setup(chatModel, { readsPdf: true })

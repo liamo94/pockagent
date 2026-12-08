@@ -17,7 +17,7 @@ import type {
   RequestLabel,
   TokenUsage,
 } from '@shared/types'
-import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { buildContext, type BuiltContext, type ModelContext } from '../ai/context/build-context'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
@@ -527,7 +527,7 @@ export class ChatRunner {
   async contextOf(
     chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory'>,
     messages: Message[],
-  ): Promise<ModelContext> {
+  ): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps
     const model = (await providers.models()).find((m) => sameModel(m, chat.model))
     return buildContext({

@@ -335,9 +335,13 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     and how far off the total was. Main works it out (`chats.info`), since it needs the
     attachments' contents.
   - **Biggest messages:** the three messages that take the most of the next request, each
-    estimated on its own as it's sent (with its attachments), and their share. Picking one closes
+    measured as that request sends it (with its attachments), and their share. Picking one closes
     ⌘K and selects it in the chat, as ⌥↑ would. Only messages after the latest summary are sent,
-    so only those are listed.
+    so only those are listed. PDFs share the model's page limit across the chat, so each is sized
+    as the file or its text the way the whole request sends it (6.23): `buildContext` notes which
+    saved message each model message came from. Sized alone, an older PDF that goes as text
+    counted as the file. A message's hint names its PDFs that go as the file, and below the
+    messages is a "Send report.pdf as text" row for each, biggest saving first (6.22).
   - **Spent so far:** the chat's total, as the header adds it up, with cache reads and writes and
     thinking as their share of tokens in and out. Thinking only shows here, since it isn't sent
     again.
@@ -566,6 +570,17 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     request in the chat sends it again, so it adds up. The choice is saved with the message, and
     the message says "sent as text". The chip shows the pages and how it'll go, and why on hover.
     It offers the switch only where it changes how the PDF goes.
+  - **A PDF already in the chat switches too** (6.22): "Send as text from now on" in its chip's ⋯
+    or right-click menu, and "Send as the file" back when it would fit, again only where it changes
+    how it goes. Chat info offers it for each PDF that goes as the file (below). It switches at once,
+    with a toast saying about how many tokens each reply saves and that the next reply writes the
+    chat to the cache again, since the request changes from that message on, and Undo. Its text
+    was saved when it was sent, so nothing is read again. Switching a newer PDF to text can let an
+    older one go as the file in its place, so the saving is worked out across the chat
+    (`textSwitch`), and the toast and Chat info name the PDF that takes its place.
+  - **A sent PDF's chip says how it goes in the next request** ("20 pages · as text", "as the
+    file"), and why on hover, like the composer's, since a newer PDF or another model changes it.
+    One before the latest summary isn't sent, and says so.
   - **A scan has no text.** Sent as text, the model is told
     `[report.pdf has no text to read; it may be a scan]`, and the chip warns before you send.
     Turning pages into images for those models is a follow-up.

@@ -26,7 +26,9 @@ import {
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { toast } from 'sonner'
+import { useShallow } from 'zustand/react/shallow'
 import { structuredCopies } from '@shared/structured'
+import { currentMessages, currentModelInfo } from '@shared/command-context'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { foldKey } from '@shared/open-folds'
@@ -34,6 +36,7 @@ import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import { pageSummary } from '@shared/pages'
+import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, ModelRef, RetryNote } from '@shared/types'
@@ -60,12 +63,13 @@ import {
   pasteBack,
   pasteReply,
   runCommand,
+  sendPdfAsText,
   useShortcutHint,
 } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { attachmentMenu } from './AttachmentChip'
+import { attachmentMenu, pdfWhyText } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
@@ -139,7 +143,14 @@ function Attachments({
 
 /** One sent attachment. Clicking opens it (lib/attachment-actions.ts); ⋯ or a right-click has the rest. */
 function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; files: AttachmentMeta[] }) {
+  const pdf = useSentPdf(a)
   const actions = attachmentActions(a, { id: a.id })
+  // A PDF already in the chat can switch between the file and its text too (6.22).
+  if (pdf?.canSwitch)
+    actions.menu.push({
+      label: pdf.asFile ? 'Send as text from now on' : 'Send as the file',
+      run: () => sendPdfAsText(a, pdf.asFile, textSwitch(currentMessages(useStore.getState()), pdf.limit, a.id)),
+    })
   const menu = attachmentMenu(a.name, actions, 'absolute -top-1.5 -right-1.5')
   const label = `${actions.openLabel}: ${a.name}`
   if (a.kind === 'image') {
@@ -162,7 +173,7 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
       </div>,
     )
   }
-  const { icon: Icon, detail, title } = describeSent(a, files)
+  const { icon: Icon, detail, title } = describeSent(a, files, pdf)
   return menu.wrap(
     <div className="group relative max-w-full">
       <button
@@ -181,10 +192,32 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
   )
 }
 
-/** A sent attachment's icon, what's in it, and a tooltip when there's more to say than what clicking does. */
+type SentPdf = PdfGoing & { limit: number }
+
+/**
+ * How a sent PDF goes in the chat's next request (shared/pdf.ts), and the model's page limit.
+ * Undefined for one before the latest summary, which isn't sent, or for anything else. It changes
+ * only when that does, not with every word of a reply.
+ */
+function useSentPdf(a: AttachmentMeta): SentPdf | undefined {
+  return useStore(
+    useShallow((s) => {
+      if (!a.pdf) return undefined
+      const limit = pdfPageLimit(currentModelInfo(s) ?? undefined)
+      const going = chatPdfs(currentMessages(s), limit).get(a.id)
+      return going && { ...going, limit }
+    }),
+  )
+}
+
+/**
+ * A sent attachment's icon, what's in it, and a tooltip when there's more to say than what clicking
+ * does. A PDF says how it goes in the next request, and why on hover.
+ */
 function describeSent(
   a: AttachmentMeta,
   files: AttachmentMeta[],
+  pdf?: SentPdf,
 ): { icon: typeof FileTextIcon; detail: string; title?: string } {
   if (a.kind === 'folder') {
     const detail = files.length ? `tree + ${files.length} ${files.length === 1 ? 'file' : 'files'}` : 'tree only'
@@ -192,12 +225,17 @@ function describeSent(
   }
   if (a.kind === 'audio') return { icon: AudioLinesIcon, detail: a.audio ? audioSummary(a.audio) : '' }
   if (a.kind === 'page') return { icon: GlobeIcon, detail: a.page ? pageSummary(a.page) : '', title: a.page?.url }
-  const detail = a.pdf
-    ? `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}${a.pdf.asText ? ' · sent as text' : ''}`
-    : a.document
-      ? documentSummary(a.document)
-      : formatBytes(a.size)
-  return { icon: FileTextIcon, detail }
+  if (a.pdf) {
+    const pages = `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}`
+    if (!pdf) return { icon: FileTextIcon, detail: pages, title: 'Before the summary, so it isn’t sent.' }
+    const scan = !pdf.asFile && a.pdf.chars === 0 ? ' This one has no text: it may be a scan.' : ''
+    return {
+      icon: FileTextIcon,
+      detail: `${pages} · ${pdf.asFile ? 'as the file' : 'as text'}`,
+      title: pdfWhyText(pdf.why, pdf.limit) + scan,
+    }
+  }
+  return { icon: FileTextIcon, detail: a.document ? documentSummary(a.document) : formatBytes(a.size) }
 }
 
 export function TypingDots() {

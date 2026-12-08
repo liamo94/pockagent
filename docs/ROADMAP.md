@@ -38,7 +38,7 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, and 18; then 29 and 34; a
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22 (done), 25 with 26, and 18; then 29 and 34; a
 second review; then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the
 end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
 
@@ -78,14 +78,6 @@ end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
     when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
     Chat info says whether the cache is warm. Comes after 16, which decides how long the cache
     lasts. Concept page: prompt caching.
-22. **Switch a sent PDF to text.** "Send as text" only works in the composer. A long chat about a
-    long PDF sends the whole file with every message, so let a PDF already in the chat switch to its
-    text (it's saved already) from the message or Chat info, which lists what's biggest. Concept
-    page: context.
-23. **Chat info's biggest messages, as they're sent.** It estimates each message alone, so each of
-    its PDFs gets the whole page limit, and an older PDF that actually goes as text (`pdfsAsFiles`,
-    newest first) is counted as the file. Work out which PDFs go as files across the chat once,
-    then size each message from that.
 25. **Transcriptions in the inspector.** The recorder only wraps chat models, so a transcription
     isn't recorded. Showing its request and reply would make it as visible as a chat call.
 26. **Audio in saved prompts.** Refused today: a prompt's files are read each time it runs, and

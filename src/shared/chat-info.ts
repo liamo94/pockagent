@@ -1,7 +1,8 @@
 import { latestSummary } from './compaction'
-import { formatTokens, timeAgo } from './format'
+import { formatTokens, listOf, timeAgo } from './format'
 import { messageText } from './message-parts'
-import type { Chat, ChatInfo, Message } from './types'
+import { chatPdfs, textSwitch, type TextSwitch } from './pdf'
+import type { AttachmentMeta, Chat, ChatInfo, Message } from './types'
 import { formatCost, totalUsage } from './usage-display'
 
 /**
@@ -17,6 +18,12 @@ export interface InfoRow {
   hint?: string
   /** A message in the chat: picking the row goes to it. */
   messageId?: string
+  /**
+   * A PDF that goes as the file: picking the row sends it as its text from now on (6.22), with
+   * `change` to each request.
+   */
+  pdf?: Pick<AttachmentMeta, 'id' | 'name'>
+  change?: TextSwitch
 }
 
 export interface InfoGroup {
@@ -43,9 +50,11 @@ export function chatInfoGroups(input: {
   info: ChatInfo | null
   /** The provider's exact count of the next request, once you've asked for it. */
   exact?: number | null
+  /** How many pages of PDFs the chat's model gets as files (pdfPageLimit). */
+  pdfPages?: number
   now?: number
 }): InfoGroup[] {
-  const { chat, messages, info, exact = null, now = Date.now() } = input
+  const { chat, messages, info, exact = null, pdfPages = 0, now = Date.now() } = input
   const kinds = (role: Message['role']): number => messages.filter((m) => m.role === role).length
   const summaries = kinds('summary')
 
@@ -78,33 +87,57 @@ export function chatInfoGroups(input: {
           )
         : [],
     },
-    { heading: 'Biggest messages', rows: info ? biggest(info, messages) : [] },
+    { heading: 'Biggest messages', rows: info ? biggest(info, messages, pdfPages) : [] },
     { heading: 'Spent so far', rows: spent(messages) },
   ]
 }
 
 /**
  * The messages that take the most of the next request: often one pasted file or screenshot, sent
- * again with every reply. Shares are of the estimate, like the parts above.
+ * again with every reply. Shares are of the estimate, like the parts above. Then a row for each PDF
+ * that goes as the file, biggest saving first, to send its text instead (6.22). An older PDF can
+ * take its place, so a row can save little, and says so.
  */
-function biggest({ breakdown, biggest }: ChatInfo, messages: Message[]): InfoRow[] {
+function biggest({ breakdown, biggest }: ChatInfo, messages: Message[], pdfPages: number): InfoRow[] {
   const estimated = Object.values(breakdown).reduce((a, b) => a + b, 0)
-  return biggest.flatMap(({ messageId, tokens }) => {
+  const going = chatPdfs(messages, pdfPages)
+  const asFiles = (message: Message): AttachmentMeta[] => message.attachments.filter((a) => going.get(a.id)?.asFile)
+  const rows = biggest.flatMap(({ messageId, tokens }): InfoRow[] => {
     const message = messages.find((m) => m.id === messageId)
     if (!message) return []
     const files = message.attachments.length
+    const pdfs = asFiles(message).map((a) => `${a.name} as the file`)
     return [
       {
         id: `message:${messageId}`,
         label: preview(message),
         value: share(tokens, estimated),
-        hint: [message.role === 'user' ? 'Yours' : 'A reply', files > 0 && counted(files, 'attachment', 'attachments')]
+        hint: [
+          message.role === 'user' ? 'Yours' : 'A reply',
+          files > 0 && counted(files, 'attachment', 'attachments'),
+          ...pdfs,
+        ]
           .filter(Boolean)
           .join(' · '),
         messageId,
       },
     ]
   })
+  const switches = messages
+    .flatMap(asFiles)
+    .map((pdf) => ({ pdf, change: textSwitch(messages, pdfPages, pdf.id) }))
+    .sort((a, b) => b.change.saves - a.change.saves)
+    .map(({ pdf, change }): InfoRow => ({
+      id: `pdf:${pdf.id}`,
+      label: `Send ${pdf.name} as text`,
+      value: change.saves > 0 ? `−${formatTokens(change.saves)} a reply` : 'Saves nothing',
+      hint: change.inPlace.length
+        ? `From now on. ${listOf(change.inPlace)} would go as the file in its place`
+        : 'From now on. Far fewer tokens, but charts and scans are lost',
+      pdf,
+      change,
+    }))
+  return [...rows, ...switches]
 }
 
 /** A message's first line without its Markdown marker, or its attachments' names when it has no text. */
@@ -171,7 +204,7 @@ function nextRequest(
       id: 'attachments',
       label: 'Attachments',
       value: part(breakdown.attachments),
-      hint: 'Images and text files',
+      hint: 'Images, PDFs and other files',
     })
   rows.push({
     id: 'size',

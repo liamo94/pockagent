@@ -121,10 +121,6 @@ code (closing fences, ↩ and Tab inside a code block).
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
 - **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
-- **Switch a sent PDF to text** (Phase 6). "Send as text" is only in the composer. Switching a PDF
-  already in a long chat would make every message after it cheaper.
-- **Chat info's biggest messages, as sent** (Phase 6). It sizes each message alone, so an older PDF
-  that goes as text counts as the file there.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
   sending only the passages that match each question would keep the context small.
   _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,

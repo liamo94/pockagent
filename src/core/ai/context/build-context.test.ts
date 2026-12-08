@@ -84,6 +84,14 @@ describe('buildContext', () => {
       expect(sent.filter((p) => p.type === 'file').map((p) => p.filename)).toEqual(['b.pdf'])
       expect(sent).toContainEqual({ type: 'text', text: '<file name="a.pdf">\n[Page 1]\nAlpha\n</file>' })
     })
+
+    it('says which saved message each model message came from', async () => {
+      const question = ask(pdf('a', 3))
+      const reply = message('assistant', [{ type: 'text', text: 'Done.' }])
+      const failed = { ...message('assistant', [{ type: 'text', text: 'Half' }]), status: 'error' } as Message
+      const built = await buildContext({ messages: [question, reply, failed], systemPrompt: '', loadAttachment: load })
+      expect(built.messageIds).toEqual([question.id, reply.id])
+    })
   })
 
   describe('images', () => {
