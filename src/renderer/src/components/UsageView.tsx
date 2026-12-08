@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { formatTokens } from '@shared/format'
+import { spendingLabel } from '@shared/spending'
 import type { UsageEntry } from '@shared/types'
 import { formatCost, type UsageTotal } from '@shared/usage-display'
 import { rangeStart, USAGE_RANGES, usageReport, type UsageBucket, type UsageRange } from '@shared/usage-report'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
+import { useSpending } from '@/hooks/useSpending'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { BackToChat } from './InspectorView'
@@ -32,11 +34,30 @@ function spent(total: UsageTotal): string {
   return `${formatTokens(total.inputTokens + total.outputTokens)} tokens`
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+/** `tone`: amber nearing a spending limit, red past it. */
+function Stat({
+  label,
+  value,
+  hint,
+  tone = 'ok',
+}: {
+  label: string
+  value: string
+  hint?: string
+  tone?: 'ok' | 'near' | 'over'
+}) {
   return (
     <div title={hint}>
       <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="text-lg tabular-nums">{value}</div>
+      <div
+        className={cn(
+          'text-lg tabular-nums',
+          tone === 'near' && 'text-amber-700 dark:text-amber-400',
+          tone === 'over' && 'text-destructive',
+        )}
+      >
+        {value}
+      </div>
     </div>
   )
 }
@@ -45,9 +66,22 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
  * One bar per day (or month). Bars are a single series, so one color and no legend; each says
  * what it is on hover.
  */
-function Bars({ buckets, measure, monthly }: { buckets: UsageBucket[]; measure: 'cost' | 'tokens'; monthly: boolean }) {
+function Bars({
+  buckets,
+  measure,
+  monthly,
+  limit,
+}: {
+  buckets: UsageBucket[]
+  measure: 'cost' | 'tokens'
+  monthly: boolean
+  /** A spending limit for each bar (a daily one on days, a monthly one on months), drawn as a line. */
+  limit: number | null
+}) {
   const value = (b: UsageBucket): number => (measure === 'cost' ? b.cost : b.tokens)
   const max = Math.max(...buckets.map(value), 0)
+  // Only within the bars' scale: stretched to a limit far above them, they'd all be slivers.
+  const line = limit !== null && max > 0 && limit <= max ? limit : null
   const date = (time: number): string =>
     new Date(time).toLocaleDateString(undefined, monthly ? { month: 'short' } : { month: 'short', day: 'numeric' })
   const amount = (n: number): string => (measure === 'cost' ? formatCost(n) : `${formatTokens(n)} tokens`)
@@ -57,9 +91,19 @@ function Bars({ buckets, measure, monthly }: { buckets: UsageBucket[]; measure: 
         <span>
           {measure === 'cost' ? 'Spent' : 'Tokens'} each {monthly ? 'month' : 'day'}
         </span>
-        {max > 0 && <span className="tabular-nums">Most: {amount(max)}</span>}
+        <span className="tabular-nums">
+          {max > 0 && `Most: ${amount(max)}`}
+          {limit !== null && ` · Limit: ${formatCost(limit)}${line === null ? ', above every bar' : ''}`}
+        </span>
       </figcaption>
-      <div className="flex h-32 items-end gap-0.5 border-b border-border">
+      <div className="relative flex h-32 items-end gap-0.5 border-b border-border">
+        {line !== null && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 border-t border-dashed border-destructive/70"
+            style={{ bottom: `${(line / max) * 100}%` }}
+          />
+        )}
         {buckets.map((b) => (
           // The hover target is the whole column, so a short bar is still easy to point at.
           <div
@@ -128,6 +172,8 @@ export function UsageView() {
   // Kept with the range they were loaded for, so a slow load for the last range can't stand in.
   const [loaded, setLoaded] = useState<{ range: UsageRange; entries: UsageEntry[] } | null>(null)
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const limit = useStore((s) => s.settings?.spendingLimit ?? null)
+  const spending = useSpending()
 
   useEffect(() => {
     let current = true
@@ -193,13 +239,30 @@ export function UsageView() {
                 )}
                 <Stat label="Tokens in" value={formatTokens(report.total.inputTokens)} />
                 <Stat label="Tokens out" value={formatTokens(report.total.outputTokens)} />
+                {spending && (
+                  <Stat
+                    label={spending.limit.per === 'day' ? 'Limit today' : 'Limit this month'}
+                    value={`${Math.floor(spending.share * 100)}%`}
+                    hint={`${spendingLabel(spending)}. It warns at 80% and past it; calls still go.`}
+                    tone={spending.level}
+                  />
+                )}
                 <Stat
                   label="Calls"
                   value={count(report.calls)}
                   hint="Every model call: replies, each step of the agent loop, titles, summaries and replays"
                 />
               </div>
-              <Bars buckets={report.buckets} measure={report.measure} monthly={range === '12-months'} />
+              <Bars
+                buckets={report.buckets}
+                measure={report.measure}
+                monthly={range === '12-months'}
+                limit={
+                  report.measure === 'cost' && limit && (limit.per === 'month') === (range === '12-months')
+                    ? limit.amount
+                    : null
+                }
+              />
               <Table
                 heading="Model"
                 rows={report.byModel.map((m) => ({

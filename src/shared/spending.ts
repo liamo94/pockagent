@@ -1,0 +1,70 @@
+import type { UsageEntry } from './types'
+import { formatCost, totalUsage } from './usage-display'
+
+/**
+ * A spending limit: a daily or monthly amount, added up from the usage log (core/ai/usage-meter.ts),
+ * that warns as you near it and when you pass it. It never blocks a call. Only money actually
+ * charged counts: calls on a plan (Claude Code) and local models cost nothing extra. See
+ * docs/concepts/tokens-and-cost.md.
+ */
+
+export type SpendingPeriod = 'day' | 'month'
+
+export interface SpendingLimit {
+  /** In USD. */
+  amount: number
+  per: SpendingPeriod
+}
+
+/** The share of the limit that warns you're nearing it. */
+export const NEAR_SPENDING = 0.8
+
+export interface Spending {
+  limit: SpendingLimit
+  /** What the priced calls in this day or month cost, in USD. */
+  spent: number
+  /** `spent` as a share of the limit. */
+  share: number
+  level: 'ok' | 'near' | 'over'
+}
+
+/** When this day or month started, in local time. */
+export function periodStart(per: SpendingPeriod, now = Date.now()): number {
+  const date = new Date(now)
+  return per === 'day'
+    ? new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+    : new Date(date.getFullYear(), date.getMonth(), 1).getTime()
+}
+
+/**
+ * Names this day or month under this limit, so each warning goes once a period: "month:10:2026-12".
+ * Changing the amount starts over, so a new limit warns again.
+ */
+export function periodKey(limit: SpendingLimit, now = Date.now()): string {
+  const date = new Date(now)
+  const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+  const period = limit.per === 'day' ? `${month}-${String(date.getDate()).padStart(2, '0')}` : month
+  return `${limit.per}:${limit.amount}:${period}`
+}
+
+/** What this day or month has spent against the limit, from the usage log's entries. */
+export function spendingOf(entries: UsageEntry[], limit: SpendingLimit, now = Date.now()): Spending {
+  const since = periodStart(limit.per, now)
+  const spent = totalUsage(entries.filter((e) => e.at >= since).map((e) => e.usage)).cost ?? 0
+  const share = spent / limit.amount
+  return { limit, spent, share, level: share >= 1 ? 'over' : share >= NEAR_SPENDING ? 'near' : 'ok' }
+}
+
+const period = (per: SpendingPeriod): string => (per === 'day' ? 'today' : 'this month')
+
+/** "$3.20 of $10.00 this month". */
+export const spendingLabel = ({ spent, limit }: Spending): string =>
+  `${formatCost(spent)} of ${formatCost(limit.amount)} ${period(limit.per)}`
+
+/** The warning, as a toast or a notification says it. */
+export function spendingWarning(spending: Spending): string {
+  const { spent, limit, share } = spending
+  return spending.level === 'over'
+    ? `You’ve passed your ${formatCost(limit.amount)} limit ${period(limit.per)}: ${formatCost(spent)} so far.`
+    : `You’ve spent ${formatCost(spent)} of your ${formatCost(limit.amount)} limit ${period(limit.per)} (${Math.floor(share * 100)}%).`
+}

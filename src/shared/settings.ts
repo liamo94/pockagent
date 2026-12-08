@@ -118,6 +118,12 @@ export const settingsSchema = z
      * choose, which means on in dev builds and off in the installed app.
      */
     recordRequests: z.boolean().nullable().default(null).catch(null),
+    /** A daily or monthly amount to be warned about as you near it (shared/spending.ts). Null for none. */
+    spendingLimit: z
+      .object({ amount: z.number().positive(), per: z.enum(['day', 'month']) })
+      .nullable()
+      .default(null)
+      .catch(null),
   })
   // The two kinds of shortcut are filled in together, so each can see what the other has taken.
   .transform((settings) => ({ ...settings, ...withDefaults(settings) }))

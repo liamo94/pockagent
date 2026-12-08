@@ -371,6 +371,14 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     12 months) and tables by model and by what each call was for. Bars show money when anything
     was priced, and tokens when everything was on a plan.
   - Settings shows this month's spend under Usage, with a button to the dashboard.
+  - **A spending limit** (6.18): one amount, per day or per month in local time, in Settings →
+    Usage. Off by default. Only money actually charged counts: priced calls, OpenRouter's billed
+    cost and transcriptions, not calls on a plan or local models. It warns once at 80% and once
+    past it, each period (`SpendingWatcher`, the last warning kept in state.json; a new amount
+    starts over): a toast with Open usage when the window shows, a macOS notification when it's
+    hidden. It never blocks a call. Settings says "$3.20 of $10.00 this month", amber from 80%
+    and red past it, and the dashboard has a Limit stat and draws a daily limit on the daily bars
+    (a monthly one on the 12 months' bars) when it's within their scale. Nothing in the chat.
   - The chat's total in the header still adds up only the replies and summaries in the chat, so
     it can be less than the dashboard: titles and replies you regenerated away aren't in it.
 - **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header

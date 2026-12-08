@@ -38,7 +38,7 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, and 25 with 26 (done); then 18; then 29 and 34; a
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, and 18 (done); then 29 and 34; a
 second review; then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the
 end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
 
@@ -62,8 +62,6 @@ end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
     chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
     breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
     one if it's as good. Concept page: prompt caching.
-18. **A spending limit.** A daily or monthly amount in Settings → Usage, from the usage log, with a
-    toast as you near it (80%) and when you pass it. It warns, it doesn't block.
 19. **Find where tokens go to waste.** An audit with the usage log and the inspector, not a
     feature. For each kind of call, check what it sends and what it reads from the cache: the
     second message in a chat, Claude Code's `<history>` block from one run to the next (it grows at

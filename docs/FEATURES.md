@@ -21,9 +21,6 @@ _Idea_ line says what it is.
   use the 1-hour cache, whichever costs less.
   _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
   (`max_tokens: 0`) costs only that read._
-- **A spending limit** (Phase 6). Set a daily or monthly amount, and get a warning as you near it
-  and when you pass it. The usage log already counts every call, so this only adds up what's
-  there.
 - **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".

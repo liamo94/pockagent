@@ -1,6 +1,7 @@
 // Types shared by the main process and the UI.
 import type { ChatStatus } from './chat-status'
 import type { DocumentFormat } from './documents'
+import type { Spending } from './spending'
 import type { WindowCommandId } from './commands'
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
@@ -652,6 +653,8 @@ export type AppEvent =
   | { type: 'requests-changed' }
   /** A model call's usage was logged (core/ai/usage-meter.ts); the usage dashboard reloads. */
   | { type: 'usage-changed' }
+  /** Spending neared or passed your limit (core/ai/spending-limit.ts), with the window showing: a toast says so. */
+  | { type: 'spending-warning'; spending: Spending }
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
   | { type: 'personas-changed' }

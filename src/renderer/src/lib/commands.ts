@@ -15,6 +15,7 @@ import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
 import { formatTokens, listOf } from '@shared/format'
+import { spendingWarning } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message } from '@shared/types'
 import { api, reportErrors } from './api'
@@ -247,8 +248,16 @@ export function inspect(messageId?: string): void {
   state.openInspector(messageId)
 }
 
-/** Runs the commands main sends, e.g. from a global shortcut. Call before the store's init. */
+/**
+ * Runs the commands main sends, e.g. from a global shortcut, and shows its spending warnings with a
+ * way to the usage dashboard. Call before the store's init.
+ */
 export const listenForCommands = (): (() => void) =>
   api.onEvent((event) => {
     if (event.type === 'run-command') runCommand(event.id)
+    else if (event.type === 'spending-warning')
+      toast.warning(spendingWarning(event.spending), {
+        description: 'It only warns: calls still go. Settings → Usage changes the limit.',
+        action: { label: 'Open usage', onClick: () => runCommand('open-usage') },
+      })
   })
