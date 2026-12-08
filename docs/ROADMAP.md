@@ -36,15 +36,11 @@ in a later phase turns out to be cheap, pull it forward.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
 then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a second
-review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27) and 20 (done); then
-37 (from the second review), and a review at the end. 38 and 39 came from the experiments, to be
-placed at that review. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
+review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27), 20 and 37 (done);
+and a review at the end (done). 38 and 39 came from the experiments and 40 from that review;
+they finish the phase, in that order, before Phase 7. Trying group C's providers for real moved
+to Phase 7 (7.8 to 7.13).
 
-37. **Describe a saved prompt's images.** 6.29 describes an image in a chat when you ask; a saved
-    prompt's images still reach a model that can't see as a line naming them. Describe each once
-    when it's added in Settings → Saved prompts, as audio is transcribed there (6.26): keep the
-    description in `prompt_attachments.extracted_text`, and `promptFiles` hands it on as the
-    image's `description`. Concept page: context.
 38. **Titles from the cheapest small model.** `pickSmallModel` takes the first small model in a
     provider's list, word by word ("mini" before "nano"), so OpenAI titles go to gpt-5.4-mini when
     gpt-5-nano costs a fifteenth as much. Pick the cheapest of a provider's small models that has
@@ -52,6 +48,13 @@ placed at that review. Trying group C's providers for real moved to Phase 7 (7.8
 39. **Off for Claude Code.** Try the CLI's `CLAUDE_CODE_DISABLE_THINKING` on each model (on your
     plan, no money): which accept it, which refuse, which ignore it. If some honour it, offer Off
     for those, set through the run's environment. Concept page: reasoning.
+40. **A transcript note for every Claude Code call.** Since 6.19 every Claude Code run's system
+    prompt ends with "Continue it naturally and reply to the last <user> turn", one-off calls
+    too: titles, summaries, recaps, image descriptions, and a reply shape's "reply with JSON
+    only". Try those on your plan (no money) and see whether any carries on the chat instead of
+    doing its job. If one does, make the note neutral ("Reply to the last <user> turn"), which
+    costs each chat one cache miss when it changes. Found by the end-of-phase review. Concept
+    page: harnesses.
 
 ## Phase 7: Privacy
 
@@ -104,7 +107,6 @@ before 6, which needs local models that really work.
     (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
     would be faster and do all three. Weigh the build step against what 12 finds. Concept page:
     harnesses.
-
 
 ## Phase 8: Files and folders
 
@@ -328,7 +330,8 @@ screen.
   - A sent PDF's chip and Chat info count the composer's PDFs too, which go first: once sent, they
     can push an older PDF past the page limit to text, though its chip said the file (6.22).
   - Hide Describe (the composer chip's button and the ⋯ item) when no connected model can see.
-    That needs `pickDescriber` in `shared/` so the UI can ask it (6.29).
+    That needs `pickDescriber` in `shared/` so the UI can ask it (6.29). Then a saved prompt's
+    new image (6.37) can skip describing, rather than toast for each image.
 - **Animations:** short (under 200 ms), on purpose, and off when Reduce Motion is on.
   - The window fades and scales in when it opens and out when it hides, like Spotlight.
   - A calmer waiting state before the first words than a bare spinner, with "Thinking" while the

@@ -21,6 +21,12 @@ describe('cacheWarmth', () => {
     expect(cacheWarmth(chat(other), [reply(30)], '1h', now)).toEqual({ warm: false, since: null })
   })
 
+  it('is cold after compacting, since the summary changes the start of the request', () => {
+    const summary = { role: 'summary', createdAt: now } as Message
+    expect(cacheWarmth(chat(), [reply(1), summary], '1h', now)).toEqual({ warm: false, since: now })
+    expect(cacheWarmth(chat(), [summary, reply(1)], '1h', now)).toMatchObject({ warm: true })
+  })
+
   it('follows only Anthropic and OpenAI, whose caches we know', () => {
     expect(cacheLasts('openai', '1h')).toBe(10 * MINUTE)
     expect(cacheWarmth(chat({ providerId: 'claude-code', modelId: 'haiku' }), [], '1h', now)).toBeNull()

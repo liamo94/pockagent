@@ -28,8 +28,9 @@ export function cacheLasts(providerId: ProviderId, ttl: CacheTtl): number | null
 
 /**
  * Whether the chat's cache is warm, and until when, from its last reply on the chat's model (the
- * cache is per model). Cold with `since: null` when no reply on this model has been sent, such as
- * after switching model. Null for a provider whose cache we don't follow.
+ * cache is per model). A summary since that reply changes the start of the request, so the chat is
+ * cold from then. Cold with `since: null` when no reply on this model has been sent, such as after
+ * switching model. Null for a provider whose cache we don't follow.
  */
 export type CacheWarmth = { warm: true; until: number } | { warm: false; since: number | null }
 
@@ -37,8 +38,11 @@ export function cacheWarmth(chat: Chat, messages: Message[], ttl: CacheTtl, now 
   const lasts = cacheLasts(chat.model.providerId, ttl)
   if (lasts === null) return null
   // The cache's clock starts with the request, which is when the reply was made.
-  const last = messages.findLast((m) => m.role === 'assistant' && sameModel(m.model, chat.model))
+  const at = messages.findLastIndex((m) => m.role === 'assistant' && sameModel(m.model, chat.model))
+  const last = messages[at]
   if (!last) return { warm: false, since: null }
+  const compacted = messages.slice(at).findLast((m) => m.role === 'summary')
+  if (compacted) return { warm: false, since: compacted.createdAt }
   const until = last.createdAt + lasts
   return until > now ? { warm: true, until } : { warm: false, since: until }
 }

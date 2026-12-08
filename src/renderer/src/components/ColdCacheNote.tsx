@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { useBusy, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
+import { useContextWarning } from './ContextWarning'
 
 /**
  * Coming back to a long chat (6.20): when a big chat's prompt cache has gone cold, a note above the
  * composer says what the next message will cost, where you left off, and offers Compact or Move to
- * a new chat. Anthropic and OpenAI only: the providers whose cache we follow. See
- * docs/concepts/prompt-caching.md.
+ * a new chat. Anthropic and OpenAI only: the providers whose cache we follow. It waits while the
+ * chat's nearly-full warning shows, which offers Compact too, so the two never stack, and leaves a
+ * chat too long to send to that warning. See docs/concepts/prompt-caching.md.
  */
 export function ColdCacheNote() {
   const chat = useCurrentChat()
@@ -24,6 +26,7 @@ export function ColdCacheNote() {
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chat?.id ? s.contextSize.size : null))
   const busy = useBusy(chat?.id)
+  const warned = useContextWarning() !== null
   const [now, setNow] = useState(Date.now)
   const [dismissed, setDismissed] = useState<Record<string, number>>({})
   const [recap, setRecap] = useState<{ chatId: string; text: string | null } | null>(null)
@@ -38,8 +41,10 @@ export function ColdCacheNote() {
   }, [until])
 
   // Only after a pause: a chat that has never had a reply on this model isn't coming back to anything.
-  if (!chat || !warmth || warmth.warm || warmth.since === null || busy) return null
+  if (!chat || !warmth || warmth.warm || warmth.since === null || busy || warned) return null
   if (!size || size.tokens < COLD_NOTE_FROM || dismissed[chat.id] === warmth.since) return null
+  // Too long to send as it is: the next message compacts first, or doesn't go, so its cost isn't this.
+  if (size.level === 'over') return null
 
   const price = models.find((m) => sameModel(m, chat.model))?.price
   const cost = nextMessageCost(chat.model.providerId, size.tokens, price, ttl)

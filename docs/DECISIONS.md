@@ -256,8 +256,13 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     The description is saved with the image (`attachments.extracted_text`, as a transcript is)
     and goes as `<image name="photo.png">…</image>` in place of the line, to models that can't
     see only; those that can still get the image. The chip shows a badge, its ⋯ menu shows the
-    description (What the model reads), and Describe again replaces it. Not for a saved
-    prompt's images.
+    description (What the model reads), and Describe again replaces it.
+  - **A saved prompt's images are described when you add them** (6.37), in Settings → Saved
+    prompts, as audio is transcribed there: the chip says "Describing…", and the description is
+    saved with the prompt (`prompt_attachments.extracted_text`) and goes with each run, so a run
+    on a model that can't see reads it. Usage logs it with no chat. If no model can describe it,
+    it's saved without, with a toast. Images saved before this get "Describe for models that can't
+    see" in their ⋯, and Describe again once described. They show the same badge as in chats.
   - **⌃⌥S's screenshot** goes to the new-chat model when the quick-answer model can't see it (or
     else the first connected model that can), for that question. The answer box shows that model
     in Model ▾ and says why under the question ("Mock Mini can't see images, so Mock answers
@@ -309,15 +314,19 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   twice the input price. A keep-alive request was cheaper for one short pause but costs a read
   every five minutes away, so it wasn't built. Automatic caching (Anthropic placing the
   breakpoint) did no better than ours, and alone lost the system prompt's cache after an edit,
-  so we kept ours (6.17). Titles and summaries get no breakpoints, since nothing reads them back. OpenAI
-  caches by itself and Claude Code manages its own cache, so neither gets any; a provider opts in
-  with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
+  so we kept ours (6.17). Titles, summaries and recaps get no breakpoints, since nothing reads
+  them back. OpenAI caches by itself and Claude Code manages its own cache, so neither gets any;
+  a provider opts in with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
   chats show no caching.
 - **Coming back to a long chat says what the next message will cost** (6.20). When an Anthropic or
   OpenAI chat of 20K tokens or more has gone cold (past the Prompt cache setting's time since the
-  last reply on its model, or 10 minutes for OpenAI), a note above the composer says the next
+  last reply on its model, or 10 minutes for OpenAI, or compacted since, which changes the start
+  of the request), a note above the composer says the next
   message writes (or reads) the chat again, with its cost cold and warm. It offers "Where I left
-  off", Compact and Move to a new chat, and × hides it until the cache goes cold again. Where you
+  off", Compact and Move to a new chat, and × hides it until the cache goes cold again. It waits
+  while the chat's nearly-full warning shows, which offers Compact too, so the two bars never
+  stack above the composer, and never shows for a chat too long to send as it is, since that
+  message compacts first or doesn't go. Where you
   left off is the latest compaction summary, folded away, or a recap the small summary model writes
   when you ask (logged as a Recap), shown in the note and never saved or sent. Claude Code isn't
   followed: your plan pays and it caches for an hour itself. Chat info has a Prompt cache row,
@@ -326,8 +335,10 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
   from the cache. While recording, Anthropic replies opt in to cache diagnostics, so Prompt cache
   also says what changed since the chat's last reply ("None · The system prompt changed", "Matched
-  the last request") (6.15). Only while recording: everyday requests carry no beta flag. A reply's hover and the chat's total say what was read from it too. Our
-  estimate of the same request sits beside tokens in, with how far off it was, to show where
+  the last request") (6.15). Only while recording: everyday requests carry no beta flag, and
+  neither do a reply's later calls once you turn recording off. A replay is compared with the
+  chat's last reply, but the next reply isn't compared with a replay. A reply's hover and the
+  chat's total say what was read from it too. Our estimate of the same request sits beside tokens in, with how far off it was, to show where
   four characters a token holds and where it doesn't.
 - **The inspector's Diff tab compares a request with the last one in the same chat** that sent the
   whole chat (a reply or Continue, not a title or summary). It lists both requests' messages lined

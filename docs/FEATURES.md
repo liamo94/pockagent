@@ -25,19 +25,24 @@ _Idea_ line says what it is.
   (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
   path, or a group that may have one. Liam leans to the first: folders you link are remembered as
   projects, to pick again in a few keys.
-
 - **Titles from the cheapest small model** (Phase 6). Titles and summaries go to the first of a
   provider's small models in its list ("mini" before "nano"), not the cheapest: on OpenAI that's
   gpt-5.4-mini at $0.75 a million tokens in, where gpt-5-nano is $0.05. Found by the 6.19 audit.
   _Idea: a title is a one-off job any small model does well, so its price is all that tells two
   apart._
 
+## Models
+
+- **One note for every Claude Code call** (Phase 6). Claude Code gets the chat as a transcript,
+  and its system prompt says to carry the conversation on, even for a title or a summary, where
+  the job is something else. Check those still do their job, and make the note neutral if not.
+  _Idea: a harness's own instructions go with every call made through it, so they have to suit
+  calls that aren't chat as well._
 - **Off for Claude Code** (Phase 6). The CLI can't be told Off through `--effort`, but it has a
   `CLAUDE_CODE_DISABLE_THINKING` switch, so models that can stop thinking (Haiku 4.5, Sonnet 5,
   Opus 4.8) could offer Off there too. Which models honour it needs trying.
   _Idea: a harness exposes some of the model's settings and not others; an environment variable
   can be the only way in._
-
 - **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
   its default window, often 4K, so chats compact early.
   _Idea: a local model's window costs memory, so the app running it picks one; asking for a
@@ -100,11 +105,6 @@ code (closing fences, ↩ and Tab inside a code block).
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
 - **Ticked files as they are when you send** (Phase 8). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
-- **Describe a saved prompt's images** (Phase 6). A saved prompt's images go with every run, and a
-  model that can't see gets a line naming each. Describe them once when you add them, as a
-  prompt's audio is transcribed once (6.26), and copy the description into each message it sends.
-  _Idea: turn an input into text where it's saved, once, so every run reuses the text instead of
-  paying for it again._
 - **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
@@ -317,7 +317,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   the next request, but leave out PDFs in the composer. Those go first, so once you send, an older
   PDF they push past the page limit goes as text though its chip said the file.
 - **Describe only when a model can** (Ongoing). The Describe button and menu item show even when
-  no connected model can see an image; clicking says so in a toast. Hide them then.
+  no connected model can see an image; clicking says so in a toast. Hide them then. Adding an
+  image to a saved prompt (6.37) tries too, and says so in a toast for each image: skip it then.
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
