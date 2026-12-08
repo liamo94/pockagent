@@ -4,6 +4,14 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: Apple Intelligence through Shortcuts
+
+- **`shortcuts run` takes and gives files**, not stdin and stdout: `--input-path`, `--output-path`
+  and `--output-type public.plain-text`. A shortcut's output is what its "Stop and Output" gives.
+  So a reply comes all at once. macOS 27.2 here has the CLI and `FoundationModels.framework`.
+- The shortcut's "Use Model" action is how Apple's on-device model (and Private Cloud Compute) is
+  reached without Swift. Its error wording on stderr is guessed until it's tried.
+
 ## 2026-12-08: structured output
 
 - **First use of the AI SDK's `output` option**: `streamText({ output: Output.object({ schema:

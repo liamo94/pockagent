@@ -60,6 +60,22 @@ something, and paste the answer back where you were.
   - Ollama's own API (through `ollama-ai-provider-v2`), since its OpenAI-style one can't set the
     window. LM Studio through `@ai-sdk/openai`'s Chat Completions, pointed at its server.
   - Embedding models are left out. Pulling or loading models happens in the apps, not here.
+- **Apple Intelligence** (6.21), the on-device model, through Shortcuts' "Use Model" action rather
+  than a Swift helper (`core/ai/harness/shortcuts/model.ts`, `providers/apple.ts`). **Untested
+  against the real action**: Liam hasn't made the shortcut yet.
+  - Settings → Apple Intelligence shows four steps to make a shortcut called "Ask pockagent"
+    (Use Model, On-Device, its request the shortcut's input, Stop and Output its response), with
+    Open Shortcuts (`shortcuts://create-shortcut`). Connect checks `shortcuts list` for it.
+  - On-device only, not Private Cloud Compute. One model, "Apple Intelligence", in the pickers
+    like any other, labelled "On this Mac", $0. Its window is taken as 4K (1K for the reply),
+    what it was at launch; no images, no thinking.
+  - Each reply runs `shortcuts run "Ask pockagent"` with the chat as one text file (instructions,
+    `<history>`, your message) and reads its output file. It arrives all at once, after a few
+    seconds; usage is estimated. Structured replies are asked for in words.
+  - Errors from stderr: no such shortcut (Model unavailable, saying how to make it), too long, or
+    Apple Intelligence off. Stop kills the run.
+  - Not the default with nothing else connected, and not used for titles specially: both were
+    offered and left out.
 - **Claude Code (your Claude subscription):**
   - pockagent runs the `claude` CLI you've installed and signed in to, through Anthropic's Claude Agent SDK.
     It never sees or copies your Claude login, and usage counts against your plan instead of an API bill.

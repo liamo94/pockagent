@@ -38,7 +38,7 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13 and 11 (done), 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
+then 10, 12, 13, 11 and 21 (done), and 28; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
@@ -77,15 +77,6 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
     Chat info says whether the cache is warm. Comes after 16, which decides how long the cache
     lasts. Concept page: prompt caching.
-21. **Apple Intelligence.** Apple's on-device model, through the Foundation Models framework (macOS
-    26 or later, Apple Silicon, Apple Intelligence turned on). It's free, private and works offline,
-    so it can be the model when you haven't added one, and it suits local-only mode (7.6). The
-    framework is Swift only, so main needs a small native helper that streams text back. Check the
-    context window first: it was 4,096 tokens at launch, small enough that compaction would run
-    every few turns, so it fits quick questions, titles and rewrites better than long chats. Try a
-    cheaper route before the helper: Shortcuts' "Use Model" action reaches the on-device model and
-    Private Cloud Compute, and `shortcuts run` can call it with no Swift, though slowly and without
-    streaming. Concept page: models and providers.
 22. **Switch a sent PDF to text.** "Send as text" only works in the composer. A long chat about a
     long PDF sends the whole file with every message, so let a PDF already in the chat switch to its
     text (it's saved already) from the message or Chat info, which lists what's biggest. Concept
@@ -134,6 +125,16 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     composer's +) could pick one for the message you're writing, from your saved prompts' shapes,
     and your message could say it asked for one (today only the reply does). Concept page:
     structured output.
+35. **Try Apple Intelligence for real.** Make the "Ask pockagent" shortcut from 6.21's steps and
+    check them: does Use Model take the input file as its request, what do `shortcuts run`'s
+    errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
+    big the window really is on this macOS. Then export the shortcut, read the action's identifier,
+    and ship a signed ready-made file (`shortcuts sign`) so the steps become one double-click.
+36. **A Swift helper for Apple Intelligence.** The Foundation Models framework streams, says its
+    window (`contextSize`), and has guided generation, which holds the model to a schema
+    (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
+    would be faster and do all three. Weigh the build step against what 35 finds. Concept page:
+    harnesses.
 
 ## Phase 7: Privacy
 

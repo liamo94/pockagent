@@ -30,7 +30,8 @@ core/
   ai/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
-    harness/      Running outside agents as models. claude-code/ wraps the Claude Code CLI.
+    harness/      Running outside programs as models. claude-code/ wraps the Claude Code CLI;
+                  shortcuts/ runs a Shortcuts shortcut (Apple Intelligence's Use Model).
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;

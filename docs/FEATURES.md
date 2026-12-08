@@ -52,11 +52,11 @@ _Idea_ line says what it is.
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
   marks, work only when the router passes them through._
-- **Apple Intelligence** (Phase 6). Apple's on-device model, free and offline, as an option and as
-  the model when you haven't added one. Its context window is small, so it suits quick questions
-  better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
-  _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
-  is billed, at the price of being much weaker than the big hosted ones._
+- **Apple Intelligence that streams** (Phase 6). Through Shortcuts it answers all at once, after a
+  few seconds. A small Swift helper with the Foundation Models framework would stream, know its real
+  window, and hold the model to a schema.
+  _Idea: the same model behind two doors: an automation action that hands back finished text, or
+  the framework that streams it token by token._
 - **Describe images for text-only models** (Phase 6). A model that can't see gets a line naming each
   image today. A model that can could describe the image once, and the text-only model gets that.
   _Idea: turning one kind of input into another a model can read, as transcription does for audio,

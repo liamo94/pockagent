@@ -154,6 +154,8 @@ export type ProviderInfo =
       auth: 'cli'
       /** One line for the Connect button. */
       about: string
+      /** Steps to set it up before Connect works, and a link to where you do it. */
+      setup?: { steps: string[]; link?: { label: string; url: string } }
     })
   | (ProviderBase & {
       /** An app serving models on this Mac or your network (Ollama, LM Studio). */

@@ -92,6 +92,10 @@ that doesn't fit: the model just forgets the beginning of the chat, with no erro
 for the model's own window, up to 32K, and treats that as its limit, so compaction summarises
 before anything is dropped. LM Studio picks the window when it loads a model instead.
 
+Apple Intelligence runs a small model (about 3B parameters, a 4K window at launch) built into
+macOS, with nothing to download. pockagent reaches it through a shortcut (see
+[harnesses](harnesses.md#a-shortcut-as-a-model)).
+
 Because the server is an app you open and close, "can't connect" usually means it isn't running,
 not that you're offline, so the error says so and offers Start (`providers/local.ts`).
 
