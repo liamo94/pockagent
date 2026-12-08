@@ -85,17 +85,11 @@ _Idea_ line says what it is.
 
 Shipped: GitHub-flavoured Markdown, maths, Mermaid diagrams and images (from the web only once you
 click). Links show where they go and warn when that could mislead. Code blocks are highlighted, with
-a language label, Copy and Paste, and a toggle to wrap long lines; HTML and SVG show a live preview.
+a language label, Copy and Paste, and a toggle to wrap long lines; HTML and SVG show a live preview,
+whose scripts run once you ask and whose links open as a reply's do.
 Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a spreadsheet or as
 CSV. Copy and Paste back give a reply formatted and as Markdown at once, for the app to pick, or
 either alone.
-
-- **Open a preview's links** (Phase 5). A link in an HTML preview does nothing, since the frame
-  can't load anything else. Open it in your browser through the same check as a link in a reply.
-- **Keep previews off the network for real** (Phase 5, from the end-of-Phase-5 review). An HTML
-  preview's policy blocks fetching, but not WebRTC: its script can still reach a STUN or TURN
-  server, which no Content-Security-Policy covers. Close that gap by running a preview's scripts
-  only once you ask.
 
 ## Composer and your messages
 

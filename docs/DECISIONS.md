@@ -862,23 +862,36 @@ something, and paste the answer back where you were.
   whole page (`<!doctype>`, `<html>` or `<body>`) starts as its preview; a fragment, like a lone
   `<button>`, starts as code, since the markup is usually the point. Switching is kept per block
   in the store, like a diagram's.
-  - **Scripts run, sandboxed.** Main serves each preview as a page of its own at
+  - **Sandboxed, on its own origin.** Main serves each preview as a page of its own at
     `pockagent-preview://<id>/` (`main/previews.ts`): a page in a `srcdoc` frame would share the
-    window's Content-Security-Policy, which stops scripts. The frame's `sandbox` allows scripts
-    and forms only, so the page has an origin of its own: it can't reach the app, its storage or
-    `window.pockagent`, open windows, or leave the frame. Forms send nothing, and links stay on
-    the page; a page's script that sends itself elsewhere only reaches an error page, as the
-    window lets its frames load previews and nothing else.
-  - **Off the network until you say:** a preview's policy only lets it use what's in its code, so
-    drawing a reply contacts no server. The globe in the header (Load from the web) lets that
-    block fetch the scripts, styles, fonts and images it links to, as pages built on a CDN expect,
-    for the rest of the session.
-    - **Except WebRTC,** which no Content-Security-Policy covers: a preview's script can open a
-      peer connection, which contacts the STUN or TURN server it names. The end-of-phase review
-      checked this against a server on the Mac itself: both UDP and TCP got through, and Chromium
-      ignores the `webrtc 'block'` policy. Electron's WebRTC policy (`disable_non_proxied_udp`) only
-      stops UDP. A page from a model could use it to say you're reading it, or to send what's in
-      its code. Follow-up 5.19.
+    window's Content-Security-Policy, which stops scripts for good. The frame's `sandbox` allows
+    scripts and forms only, so the page has an origin of its own: it can't reach the app, its
+    storage or `window.pockagent`, open windows, or leave the frame. Forms send nothing, and a
+    page's script that sends itself elsewhere only reaches an error page, as the window lets its
+    frames load previews and nothing else.
+  - **Scripts run once you ask.** A block with scripts in it (a `<script>`, an `on…=` handler or a
+    `javascript:` link: `hasScripts`) says its scripts are off, with Run scripts beside it, and a ▷
+    in the header turns them on and off again. Kept per block in the store for the session, like
+    the globe. Until then the page's policy only lets the app's own script run, by its nonce,
+    which measures the page and hands on its links. An SVG or a page without scripts shows the
+    same either way. This is because no Content-Security-Policy covers WebRTC: a running script
+    can open a peer connection, which contacts the STUN or TURN server it names. The end-of-phase
+    review checked this against a server on the Mac itself: both UDP and TCP got through, Chromium
+    ignores the `webrtc 'block'` policy, and Electron's WebRTC policy (`disable_non_proxied_udp`)
+    only stops UDP. A page from a model could use it to say you're reading it, or to send what's
+    in its code.
+  - **Off the network until you say:** a preview's policy only lets it use what's in its code, and
+    with its scripts off, drawing a reply contacts no server. The globe in the header (Load from
+    the web) lets that block fetch the styles, fonts and images it links to, and scripts too once
+    they run, as pages built on a CDN expect, for the rest of the session.
+  - **Links open as a reply's do** (5.18): http(s) and mail in your browser and mail app, another
+    app's after asking, and one that could mislead after a warning (`checkLink`). The app's script
+    in the page hands a clicked link to the UI, since the frame can't load it; a link within the
+    page (`#…`) or one the page's own script handled stays put, and a relative one goes nowhere.
+    The UI only takes one just after you've clicked or pressed a key in the frame (the window's
+    user activation, with the focus in the frame), and one a second, so a page's script can't open
+    links by itself. Once its scripts run, a page can still turn your click on it into a link of its
+    choosing, as any web page can.
   - **As tall as the page,** up to two-thirds of the window, then it scrolls inside; the page's
     script reports its height to the UI. Enlarge opens it nearly as big as the window. A page
     without a doctype gets one, or it would render in quirks mode and fill its frame. Previews are

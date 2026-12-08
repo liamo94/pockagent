@@ -37,6 +37,7 @@ import {
   CopyIcon,
   GlobeIcon,
   Maximize2Icon,
+  PlayIcon,
   TriangleAlertIcon,
   WrapTextIcon,
 } from 'lucide-react'
@@ -64,7 +65,15 @@ import { rehypeCodeLines } from '@shared/code-lines'
 import { checkLink, linkKind, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
-import { previewFirst, previewKey, previewKind, webKey, type PreviewKind } from '@shared/html-preview'
+import {
+  hasScripts,
+  previewFirst,
+  previewKey,
+  previewKind,
+  scriptsKey,
+  webKey,
+  type PreviewKind,
+} from '@shared/html-preview'
 import { diagramError, diagramKey, isMermaid, standaloneSvg } from '@shared/mermaid'
 import { codeChunks, streamingCode } from '@shared/streaming-code'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
@@ -409,29 +418,34 @@ function MermaidBlock({ source, children }: { source: string; children: ReactNod
  * A finished HTML or SVG block, with Preview and Code in its header. An SVG or a whole page shows
  * its preview first, a fragment its code (shared/html-preview.ts); switching is kept per message
  * in the store. The preview is a page main serves on its own origin, in a sandboxed frame
- * (Preview.tsx), kept off the network until you press Load from the web.
+ * (Preview.tsx), kept off the network until you press Load from the web. Its scripts run once you
+ * press Run scripts, and a link you click in it opens as a reply's link does.
  */
 function PreviewBlock({ kind, source, children }: { kind: PreviewKind; source: string; children: ReactNode }) {
   const messageId = useContext(MessageId)
   const first = previewFirst(kind, source)
   const [switched, setSwitched] = useFold(previewKey(messageId, source))
   const [web, setWeb] = useFold(webKey(messageId, source))
+  const scriptable = hasScripts(source)
+  const [ran, setRan] = useFold(scriptsKey(messageId, source))
+  const scripts = scriptable && ran
   const showPreview = first !== switched
-  const [made, setMade] = useState(() => ({ web, url: previewUrlNow(kind, source, web) }))
+  const [url, setUrl] = useState(() => previewUrlNow(kind, source, web, scripts))
   const [enlarged, setEnlarged] = useState(false)
+  const { follow, dialog } = useOpenLink('preview')
+  const openLink = (href: string, text: string): void => follow(href, checkLink(href, text))
   useEffect(() => {
     if (!showPreview) return
     let current = true
-    void previewUrl(kind, source, web).then(
-      (url) => current && setMade({ web, url }),
+    void previewUrl(kind, source, web, scripts).then(
+      (made) => current && setUrl(made),
       (failed: Error) => toast.error(failed.message),
     )
     return () => {
       current = false
     }
-  }, [kind, source, web, showPreview])
-  // Until the page for the new setting is ready, keep showing the old one.
-  const url = made.url
+  }, [kind, source, web, scripts, showPreview])
+  // Until the page for the new setting is ready, the old one stays.
 
   const toggle = (
     <span className="flex rounded-md bg-muted p-0.5" role="group" aria-label="Show as">
@@ -456,11 +470,28 @@ function PreviewBlock({ kind, source, children }: { kind: PreviewKind; source: s
   )
   const previewActions = showPreview && (
     <>
+      {scriptable && (
+        <Button
+          title={
+            scripts
+              ? 'Stop its scripts: show the page without running its code'
+              : 'Run scripts: run this preview’s code, which can then reach the network'
+          }
+          aria-label="Run scripts"
+          aria-pressed={scripts}
+          variant="quiet"
+          size="icon-action"
+          className={cn(scripts && 'bg-muted text-foreground')}
+          onClick={() => setRan(!scripts)}
+        >
+          <PlayIcon className="size-3.5" />
+        </Button>
+      )}
       <Button
         title={
           web
             ? 'Stop loading from the web: only what’s in the code'
-            : 'Load from the web: let this preview fetch scripts, styles, fonts and images it links to'
+            : 'Load from the web: let this preview fetch the styles, fonts and images it links to, and scripts once they run'
         }
         aria-label="Load from the web"
         aria-pressed={web}
@@ -492,10 +523,22 @@ function PreviewBlock({ kind, source, children }: { kind: PreviewKind; source: s
         streaming={false}
         controls={toggle}
         actions={previewActions}
+        note={
+          showPreview &&
+          scriptable &&
+          !scripts && (
+            <div className="flex items-center justify-between gap-2 border-b px-3 py-1 text-xs text-muted-foreground">
+              {web ? 'Its scripts are off.' : 'Its scripts are off, so it stays offline.'}
+              <Button size="xs" variant="outline" onClick={() => setRan(true)}>
+                Run scripts
+              </Button>
+            </div>
+          )
+        }
         drawing={
           showPreview ? (
             url ? (
-              <PreviewFrame url={url} title={`Preview of the ${kind.toUpperCase()}`} fit />
+              <PreviewFrame url={url} title={`Preview of the ${kind.toUpperCase()}`} fit onLink={openLink} />
             ) : (
               <div className="h-[150px] bg-white" />
             )
@@ -504,7 +547,8 @@ function PreviewBlock({ kind, source, children }: { kind: PreviewKind; source: s
       >
         {children}
       </CodeFrame>
-      {url && <PreviewDialog url={url} open={enlarged} onOpenChange={setEnlarged} />}
+      {url && <PreviewDialog url={url} open={enlarged} onOpenChange={setEnlarged} onLink={openLink} />}
+      {dialog}
     </div>
   )
 }
@@ -697,23 +741,83 @@ const DOES: Partial<Record<LinkCheck['kind'], string>> = {
 }
 
 /**
+ * Opening a link as a reply's links open: a web page or a mail straight away, through main; one
+ * that could mislead (shared/links.ts), or that opens another app, after asking in `dialog`.
+ * `where` names what the link is in, for that question.
+ */
+function useOpenLink(where: 'reply' | 'preview'): {
+  follow: (href: string, check: LinkCheck) => void
+  dialog: ReactNode
+} {
+  // Set while asking: the link, and the app that would open it ('' for a web page, or when macOS doesn't say).
+  const [asking, setAsking] = useState<{ href: string; check: LinkCheck; app: string } | null>(null)
+  const open = (href: string): void => reportErrors(api.window.openLink(href))
+  const follow = (href: string, check: LinkCheck): void => {
+    if (check.kind === 'blocked') return
+    if (check.kind === 'app')
+      void api.window.linkApp(href).then(
+        (app) => setAsking({ href, check, app }),
+        () => setAsking({ href, check, app: '' }),
+      )
+    else if (check.warning) setAsking({ href, check, app: '' })
+    else open(href)
+  }
+  const check = asking?.check
+  const dialog = (
+    <Dialog open={asking !== null} onOpenChange={(isOpen) => !isOpen && setAsking(null)}>
+      {asking && check && (
+        <DialogContent className="gap-3 bg-popover p-4 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {check.kind === 'app' ? `Open in ${asking.app || 'another app'}?` : `Open ${check.destination}?`}
+            </DialogTitle>
+            <DialogDescription>
+              {check.warning ?? `A link in this ${where} wants to open another app.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs break-all">{check.address}</div>
+          {/* For a link that could mislead, Cancel is the button to press, and has focus. */}
+          <DialogFooter>
+            <Button
+              variant={check.warning ? 'default' : 'outline'}
+              size="sm"
+              autoFocus={!!check.warning}
+              onClick={() => setAsking(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={check.warning ? 'outline' : 'default'}
+              size="sm"
+              className={cn(check.warning && 'order-first')}
+              onClick={() => {
+                setAsking(null)
+                open(asking.href)
+              }}
+            >
+              Open
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
+  )
+  return { follow, dialog }
+}
+
+/**
  * A link in a reply. Hovering shows where it really goes. One that could mislead (shared/links.ts)
- * is marked ⚠, and it asks before opening, as does a link to another app.
+ * is marked ⚠, and it asks before opening, as does a link to another app (`useOpenLink`).
  */
 function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   const text = textOf(children)
   const check = useMemo(() => checkLink(href, text), [href, text])
-  // Set while asking: the app that would open it ('' for a web page, or when macOS doesn't say).
-  const [asking, setAsking] = useState<string | null>(null)
+  const { follow, dialog } = useOpenLink('reply')
   // A footnote's link, and its way back, move within the reply.
   if (href.startsWith('#')) return <a href={href}>{children}</a>
-  const open = (): void => reportErrors(api.window.openLink(href))
   const click = (event: MouseEvent): void => {
     event.preventDefault()
-    if (check.kind === 'blocked') return
-    if (check.kind === 'app') void api.window.linkApp(href).then(setAsking, () => setAsking(''))
-    else if (check.warning) setAsking('')
-    else open()
+    follow(href, check)
   }
   return (
     <>
@@ -734,39 +838,7 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
           {check.warning && <div className="mt-1 font-medium text-amber-300 dark:text-amber-700">{check.warning}</div>}
         </TooltipContent>
       </Tooltip>
-      <Dialog open={asking !== null} onOpenChange={(isOpen) => !isOpen && setAsking(null)}>
-        <DialogContent className="gap-3 bg-popover p-4 sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {check.kind === 'app' ? `Open in ${asking || 'another app'}?` : `Open ${check.destination}?`}
-            </DialogTitle>
-            <DialogDescription>{check.warning ?? 'A link in this reply wants to open another app.'}</DialogDescription>
-          </DialogHeader>
-          <div className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs break-all">{check.address}</div>
-          {/* For a link that could mislead, Cancel is the button to press, and has focus. */}
-          <DialogFooter>
-            <Button
-              variant={check.warning ? 'default' : 'outline'}
-              size="sm"
-              autoFocus={!!check.warning}
-              onClick={() => setAsking(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant={check.warning ? 'outline' : 'default'}
-              size="sm"
-              className={cn(check.warning && 'order-first')}
-              onClick={() => {
-                setAsking(null)
-                open()
-              }}
-            >
-              Open
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {dialog}
     </>
   )
 }
