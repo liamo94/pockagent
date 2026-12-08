@@ -4,6 +4,50 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: strict structured output, found at review
+
+- **`@ai-sdk/openai` (4.0.107) and `@openrouter/ai-sdk-provider` (3.1.0) ask for strict
+  structured output by default** (`strictJsonSchema`, `structuredOutputs.strict`). OpenAI's strict
+  mode refuses a schema with an optional field or without `additionalProperties: false`, so a
+  hand-written schema would fail the whole request. A middleware in each provider file sends such
+  a schema non-strict (`strictWhenItCan`). OpenRouter's is a model setting, not a call option, but
+  its provider spreads `providerOptions.openrouter` over the request body, so the middleware
+  replaces `response_format` there.
+- **OpenRouter's model list says which models take a schema** (`supported_parameters` has
+  `structured_outputs`). A host without it ignores the schema rather than refusing it, so those
+  models are asked for it in words, like Claude Code.
+
+## 2026-12-08: Apple Intelligence through Shortcuts
+
+- **`shortcuts run` takes and gives files**, not stdin and stdout: `--input-path`, `--output-path`
+  and `--output-type public.plain-text`. A shortcut's output is what its "Stop and Output" gives.
+  So a reply comes all at once. macOS 27.2 here has the CLI and `FoundationModels.framework`.
+- The shortcut's "Use Model" action is how Apple's on-device model (and Private Cloud Compute) is
+  reached without Swift. Its error wording on stderr is guessed until it's tried.
+
+## 2026-12-08: structured output
+
+- **First use of the AI SDK's `output` option**: `streamText({ output: Output.object({ schema:
+jsonSchema(schema), name }) })`. The provider gets the schema as `responseFormat`, and the JSON
+  still streams as `text-delta` parts, so a structured reply is saved as text like any other.
+  `jsonSchema()` without a `validate` function checks nothing, so pockagent checks the finished
+  reply itself (`fitsSchema`).
+- **Anthropic** uses its native structured outputs where the model has them (`output_config`)
+  and a JSON tool otherwise; **Ollama** takes it as `format`. Our **Claude Code** harness has no way
+  to pass one, so its definition says `holdsToSchema: false` and the schema is asked for in words.
+
+## 2026-12-08: local models
+
+- **Ollama's OpenAI-style endpoint can't set the window** (`num_ctx`), so Ollama goes through its
+  own API with `ollama-ai-provider-v2` 4.1.0, the community AI SDK provider (it resolves to the
+  same `@ai-sdk/provider` 4.0.35 as the rest). It takes `providerOptions.ollama.options.num_ctx`
+  and `think`. It maps the AI SDK's `reasoning` to `think` itself, but sends `think: false` when
+  there's no level, which turns off a model that thinks by default, so Default sends `true`.
+- **LM Studio** speaks OpenAI's Chat Completions, so it uses `@ai-sdk/openai`'s `.chat()` with its
+  address as `baseURL` and any key. Its own `/api/v0/models` says which models read images and the
+  window a loaded one has; an older LM Studio without it falls back to `/v1/models`.
+- Neither is tested against the real app yet.
+
 ## 2026-12-08: Gemini and OpenRouter
 
 - **`@ai-sdk/google` is pinned to 4.0.110.** Its newest, 4.0.133, is built on

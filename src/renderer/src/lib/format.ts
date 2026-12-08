@@ -32,7 +32,11 @@ export function formatShortcut(accelerator: string): string {
 
 /** How a provider is paid for, in a few words. */
 export const billingNote = (provider: ProviderInfo): string =>
-  provider.billing === 'plan' ? 'Uses your subscription' : 'Your API key · pay per use'
+  provider.billing === 'plan'
+    ? 'Uses your subscription'
+    : provider.billing === 'local'
+      ? 'On this Mac · free'
+      : 'Your API key · pay per use'
 
 /** "1M-token context, replies up to 128K", or "Reads 272K tokens, …" when sending has its own limit. */
 export function formatLimits({ context, input, output }: ModelLimits): string {

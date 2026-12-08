@@ -32,6 +32,27 @@ really is to the SDK.
 Anthropic's terms limit using Claude.ai sign-in from third-party apps, so this is for personal use
 until we check (DECISIONS.md).
 
+## A shortcut as a model
+
+Apple Intelligence's on-device model has no HTTP API: apps reach it through Swift (the Foundation
+Models framework) or through Shortcuts' "Use Model" action. pockagent takes the second route for
+now (`core/ai/harness/shortcuts/model.ts`). You make a shortcut called "Ask pockagent" once (text in,
+Use Model, its response out), and each reply runs `shortcuts run "Ask pockagent"` with the chat
+written to a file:
+
+- Like Claude Code, it takes one text, so the system prompt, earlier turns (`<history>`) and your
+  latest message go as one piece (`shortcutPrompt`). Images and PDFs can't go; they're named.
+- It gives one text back when it's done, so the reply arrives all at once: no streaming, and no
+  token counts, so usage is estimated.
+- A schema can only be asked for in words (`holdsToSchema: false`, see
+  [structured output](structured-output.md)).
+- What went wrong comes as text on stderr, so `shortcutError` sorts it into pockagent's kinds:
+  a missing shortcut, a chat too long for the 4K window, Apple Intelligence turned off.
+
+It's the same trick as the Claude Code wrapper, a few lines of `LanguageModelV4` around a program
+that isn't an API, and the slowest way to reach the model. A small Swift helper would stream and
+know the real window; that's on the roadmap.
+
 ## Later
 
 Codex works the same way with a ChatGPT subscription, and is a planned `CliProvider`. Turning

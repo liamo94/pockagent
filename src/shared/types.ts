@@ -39,6 +39,11 @@ export interface ModelCapabilities {
   /** Can call tools. */
   tools?: boolean
   /**
+   * Can be held to a JSON Schema by its provider (structured output). Missing means it can, as
+   * far as the provider says (ProviderRegistry.holdsToSchema); OpenRouter lists the ones that can't.
+   */
+  structuredOutput?: boolean
+  /**
    * The thinking levels it takes, when the provider says (Claude Code does). Missing means any:
    * the AI SDK steps a level a model lacks down to one it has.
    */
@@ -115,8 +120,11 @@ export interface ModelInfo extends ModelRef {
   price?: ModelPrice
   /** One line on what the model is good for. */
   about?: string
-  /** 'plan': covered by your subscription (Claude Code) rather than billed per token. */
-  billing?: 'plan'
+  /**
+   * 'plan': covered by your subscription (Claude Code) rather than billed per token. 'local': runs
+   * on this Mac (Ollama, LM Studio), so it costs nothing.
+   */
+  billing?: 'plan' | 'local'
   capabilities?: ModelCapabilities
   limits?: ModelLimits
 }
@@ -124,15 +132,18 @@ export interface ModelInfo extends ModelRef {
 interface ProviderBase {
   id: ProviderId
   name: string
-  billing: 'per-token' | 'plan'
-  /** Ready to chat with: a key is saved, or Claude Code is connected. */
+  billing: 'per-token' | 'plan' | 'local'
+  /** Ready to chat with: a key is saved, Claude Code is connected, or a local app was found. */
   connected: boolean
   /** One line for Settings, e.g. "Key ending 4f2a" or "Signed in · Pro plan". */
   status: string | null
   models: ModelInfo[]
 }
 
-/** How you sign in: paste an API key, or connect a command-line app you're signed in to. */
+/**
+ * How you sign in: paste an API key, connect a command-line app you're signed in to (or set up, like
+ * Apple Intelligence's shortcut), or point at an app serving models on this Mac.
+ */
 export type ProviderInfo =
   | (ProviderBase & {
       auth: 'api-key'
@@ -151,10 +162,22 @@ export type ProviderInfo =
       auth: 'cli'
       /** One line for the Connect button. */
       about: string
+      /** Steps to set it up before Connect works, and a link to where you do it. */
+      setup?: { steps: string[]; link?: { label: string; url: string } }
+    })
+  | (ProviderBase & {
+      /** An app serving models on this Mac or your network (Ollama, LM Studio). */
+      auth: 'local'
+      about: string
+      /** Where it's reached: the one it was found at, or its usual one before that. */
+      address: string
+      /** Its usual address, for Settings to go back to. */
+      defaultAddress: string
     })
 
 export type KeyProviderInfo = Extract<ProviderInfo, { auth: 'api-key' }>
 export type CliProviderInfo = Extract<ProviderInfo, { auth: 'cli' }>
+export type LocalProviderInfo = Extract<ProviderInfo, { auth: 'local' }>
 
 /** Every record carries these so a future sync service can merge without a migration. */
 export interface Timestamps {
@@ -407,7 +430,22 @@ export type FinishReason = 'stop' | 'length' | 'content-filter' | 'tool-calls' |
 
 /** A button next to a failed reply's error, for the step most likely to fix it. */
 export type ErrorAction =
-  { type: 'open-settings' } | { type: 'open-billing'; url: string } | { type: 'new-chat' } | { type: 'switch-model' }
+  | { type: 'open-settings' }
+  | { type: 'open-billing'; url: string }
+  | { type: 'new-chat' }
+  | { type: 'switch-model' }
+  /** Opens a local app that wasn't running (Ollama, LM Studio). */
+  | { type: 'start-app'; providerId: ProviderId }
+
+/**
+ * A version of a message that was deleted with everything below it (6.28), for Undo: what went, and
+ * when, so only that comes back.
+ */
+export interface DeletedVersion {
+  messageId: string
+  messageIds: string[]
+  deletedAt: number
+}
 
 export interface Message extends Timestamps {
   id: string
@@ -438,10 +476,41 @@ export interface Message extends Timestamps {
    */
   comparedWith: string | null
   /**
+   * Structured output (6.11): on your message, the shape its reply has to fit; on the reply, the
+   * same, with whether it did. Null for ordinary messages.
+   */
+  format: ReplyFormat | null
+  /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
    */
   seq?: number
+}
+
+/** A JSON Schema: the shape a structured reply has to fit (shared/structured.ts). */
+export type JsonSchema = Record<string, unknown>
+
+/** One field of a saved prompt's reply shape, as the field editor writes it. */
+export interface ShapeField {
+  name: string
+  type: 'text' | 'number' | 'yes-no' | 'date' | 'list'
+  description: string
+}
+
+/** The shape a saved prompt's reply fits: its fields, or your own JSON Schema, which wins. */
+export interface ReplyShape {
+  fields: ShapeField[]
+  schema: JsonSchema | null
+}
+
+/**
+ * What a message asks its reply to fit, named after the saved prompt it came from. On a reply,
+ * `fits` says whether it did, once it's finished.
+ */
+export interface ReplyFormat {
+  name: string
+  schema: JsonSchema
+  fits?: boolean
 }
 
 /** A prompt you saved to run again (Settings → Saved prompts). */
@@ -456,9 +525,11 @@ export interface SavedPrompt extends Timestamps {
   systemPrompt: string | null
   /** Sent with it, as your message's attachments are. */
   attachments: AttachmentMeta[]
+  /** The shape its reply fits (structured output), or null for an ordinary reply. */
+  shape: ReplyShape | null
 }
 
-export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt'>>
+export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt' | 'shape'>>
 
 /**
  * A system prompt saved with the model and thinking level it suits (Settings → Personas). Picking

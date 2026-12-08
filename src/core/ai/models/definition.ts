@@ -4,8 +4,8 @@ import type { TokenCounter } from '../count-tokens'
 
 /**
  * A provider is somewhere models live, plus how you sign in to it. Each one is a plain object
- * in providers/, and ProviderRegistry treats them all the same way. Adding a provider (Gemini,
- * OpenRouter, Ollama, Codex) means adding a file there and listing it in providers/index.ts.
+ * in providers/, and ProviderRegistry treats them all the same way. Adding a provider (Codex, say)
+ * means adding a file there and listing it in providers/index.ts.
  * See docs/concepts/models-and-providers.md.
  *
  * Whatever the sign-in, a provider hands back an AI SDK model (LanguageModelV4), so chats, titles and
@@ -14,8 +14,8 @@ import type { TokenCounter } from '../count-tokens'
 interface Base {
   id: ProviderId
   name: string
-  /** How it's paid for: per token on your API account, or covered by a subscription. */
-  billing: 'per-token' | 'plan'
+  /** How it's paid for: per token on your API account, covered by a subscription, or free on this Mac. */
+  billing: 'per-token' | 'plan' | 'local'
   /** Where to add credit, offered when a request fails for lack of it. */
   billingUrl?: string
   /** This provider's name on models.dev, where prices, capabilities and context limits come from. */
@@ -26,6 +26,11 @@ interface Base {
    * like Claude Code manages its own cache.
    */
   cacheBreakpoints?: boolean
+  /**
+   * False when the provider can't hold its models to a JSON Schema (Claude Code): a structured
+   * reply is asked for in the instructions instead, and checked after (loop/structured.ts).
+   */
+  holdsToSchema?: false
   /**
    * The provider takes PDFs as files. Its models that read images get them whole, even where
    * models.dev doesn't list PDF input; the rest get a PDF's text (shared/pdf.ts).
@@ -55,6 +60,12 @@ export interface ApiKeyProvider extends Base {
   transcription?: Transcription<string>
 }
 
+/** Steps to set a CLI provider up, and a link to where you do it. */
+export interface CliSetup {
+  steps: string[]
+  link?: { label: string; url: string }
+}
+
 /** A provider's transcription model: which one, its price, and how to make it from a sign-in. */
 export interface Transcription<SignIn> {
   modelId: string
@@ -70,6 +81,8 @@ export interface CliProvider<Connection = unknown> extends Base {
   auth: 'cli'
   /** One line for the Connect button. */
   about: string
+  /** Steps to set it up before Connect works, shown above it (Apple Intelligence's shortcut). */
+  setup?: CliSetup
   /** Finds the app and checks you're signed in. Throws a readable error if not. */
   connect(): Promise<Connection>
   /** Re-checks a saved connection (still installed, still signed in) and returns it updated. */
@@ -81,5 +94,34 @@ export interface CliProvider<Connection = unknown> extends Base {
   transcription?: Transcription<Connection>
 }
 
+/** Where a local app was found. */
+export interface LocalConnection {
+  url: string
+}
+
+/**
+ * An app that serves models over HTTP on this Mac, or another on your network (Ollama, LM Studio).
+ * No key: Connect looks for it at its usual address, and Settings can change that. It's free, so
+ * its models are `billing: 'local'`.
+ */
+export interface LocalProvider extends Base {
+  auth: 'local'
+  billing: 'local'
+  /** One line for the Connect button. */
+  about: string
+  defaultUrl: string
+  /** The app's name, for Start (`open -a`) and for saying it isn't running. */
+  appName: string
+  /** What to do when it isn't answering, after "Ollama isn't running." */
+  startHint: string
+  /** Lists its chat models. Throws when nothing answers at `url`. */
+  listModels(url: string): Promise<ModelInfo[]>
+  /**
+   * `info` is the model as listed: a provider that must ask for its window (Ollama) asks for its
+   * limits, and one that would turn thinking off by default leaves it on where the model thinks.
+   */
+  languageModel(url: string, modelId: string, info?: ModelInfo): LanguageModelV4
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each CLI provider has its own Connection type
-export type ProviderDefinition = ApiKeyProvider | CliProvider<any>
+export type ProviderDefinition = ApiKeyProvider | CliProvider<any> | LocalProvider

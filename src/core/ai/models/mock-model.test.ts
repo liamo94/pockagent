@@ -1,9 +1,10 @@
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { describe, expect, it } from 'vitest'
 import { APICallError, generateText, streamText, type ModelMessage } from 'ai'
 import { PROMPTS } from '../prompts'
 import { describeError } from '../errors'
 import { transcript } from '../context/summariser'
-import { MockModel, mockEffort, SCENARIOS } from './mock-model'
+import { exampleOf, MockModel, mockEffort, SCENARIOS } from './mock-model'
 
 const model = new MockModel('mock', 0)
 
@@ -138,6 +139,34 @@ describe('MockModel', () => {
     expect((error as APICallError).statusCode).toBe(400)
     expect((error as Error).message).toContain('does not support image input')
     expect((await stream('', model, withImage)).error).toBeUndefined()
+  })
+
+  it('answers a structured request with an example that fits, except Mock Mini', async () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        when: { type: 'string', format: 'date' },
+        people: { type: 'array', items: { type: 'string' } },
+      },
+    }
+    expect(exampleOf(schema)).toEqual({
+      title: 'Example title',
+      when: '2026-12-08',
+      people: ['Example people 1', 'Example people 2'],
+    })
+    const options = {
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+      responseFormat: { type: 'json', schema },
+    } as LanguageModelV4CallOptions
+    const read = async (m: MockModel) => {
+      const { stream } = await m.doStream(options)
+      let text = ''
+      for await (const part of stream) if (part.type === 'text-delta') text += part.delta
+      return text
+    }
+    expect(JSON.parse(await read(model))).toEqual(exampleOf(schema))
+    expect(await read(new MockModel('mock-mini', 0))).toContain('This is the mock model')
   })
 
   it('says why a request was too long', async () => {

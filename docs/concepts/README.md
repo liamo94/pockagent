@@ -15,6 +15,7 @@ it. Read them in order the first time; each one builds on the last.
 8. [Prompt caching](prompt-caching.md): paying less to resend the same start
 9. [Messages and parts](messages-and-parts.md): how we store a reply that's more than text
 10. [Reasoning](reasoning.md): models that think before they answer
+    - [Structured output](structured-output.md): replies as JSON that fits a schema
 11. [Tools](tools.md): letting a model ask us to do things
 12. [The agent loop](agent-loop.md): tools in a loop is all an agent is
 13. [MCP](mcp.md): tools from other programs, through one standard

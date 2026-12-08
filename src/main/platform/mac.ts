@@ -110,6 +110,10 @@ export const mac: Platform = {
   openWith: async (path, bundleId) => {
     await run('open', ['-b', bundleId, path])
   },
+  // In the background (-g), so pockagent keeps the keyboard.
+  openApp: async (name) => {
+    await run('open', ['-g', '-a', name])
+  },
   selectedText: async () => {
     const text = await jxa(AX_SELECTION).catch(() => '')
     if (text.trim()) return text

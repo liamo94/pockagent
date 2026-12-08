@@ -1,0 +1,98 @@
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describeError } from '../../errors'
+import { ollama, ollamaLimits, ollamaModel, ollamaParams, OLLAMA_WINDOW } from './ollama'
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('ollamaModel', () => {
+  const tag = { name: 'qwen3:8b', details: { parameter_size: '8.2B', quantization_level: 'Q4_K_M' } }
+
+  it('lists a chat model with what it can do, and a window it can be asked for', () => {
+    const shown = {
+      capabilities: ['completion', 'tools', 'thinking'],
+      model_info: { 'general.architecture': 'qwen3', 'qwen3.context_length': 40_960 },
+    }
+    expect(ollamaModel(tag, shown)).toEqual({
+      providerId: 'ollama',
+      modelId: 'qwen3:8b',
+      name: 'qwen3:8b',
+      billing: 'local',
+      price: { input: 0, output: 0 },
+      about: '8.2B · Q4_K_M',
+      limits: { context: OLLAMA_WINDOW, output: 8192 },
+      capabilities: { vision: false, tools: true, reasoning: true, reasoningLevels: ['none', 'medium'] },
+    })
+  })
+
+  it('names `:latest` without it, and leaves out embedding models', () => {
+    expect(ollamaModel({ name: 'llama3.2:latest' }, null)?.name).toBe('llama3.2')
+    expect(ollamaModel({ name: 'nomic-embed-text:latest' }, { capabilities: ['embedding'] })).toBeNull()
+  })
+})
+
+describe('ollamaLimits', () => {
+  it('asks for the model’s own window, up to 32K, keeping a quarter for the reply', () => {
+    expect(ollamaLimits(8192)).toEqual({ context: 8192, output: 2048 })
+    expect(ollamaLimits(131_072)).toEqual({ context: 32_768, output: 8192 })
+    expect(ollamaLimits(undefined)).toEqual({ context: 32_768, output: 8192 })
+  })
+})
+
+describe('ollamaParams', () => {
+  const params = (reasoning?: LanguageModelV4CallOptions['reasoning']) =>
+    ({ prompt: [], ...(reasoning ? { reasoning } : {}) }) as LanguageModelV4CallOptions
+  const thinker = {
+    providerId: 'ollama',
+    modelId: 'qwen3',
+    name: 'qwen3',
+    limits: { context: 16_384 },
+    capabilities: { reasoning: true },
+  }
+
+  it('asks for the model’s window, and keeps a thinking model thinking by default', () => {
+    expect(ollamaParams(params(), thinker).providerOptions).toEqual({
+      ollama: { think: true, options: { num_ctx: 16_384 } },
+    })
+  })
+
+  it('leaves thinking to the level you picked', () => {
+    expect(ollamaParams(params('none'), thinker).providerOptions?.ollama).toEqual({ options: { num_ctx: 16_384 } })
+    expect(ollamaParams(params(), undefined).providerOptions?.ollama).toEqual({ options: { num_ctx: OLLAMA_WINDOW } })
+  })
+})
+
+describe('ollama.listModels', () => {
+  it('lists pulled models newest first, from /api/tags and each one’s /api/show', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/api/tags'))
+          return Response.json({
+            models: [
+              { name: 'old:latest', modified_at: '2026-01-01T00:00:00Z' },
+              { name: 'new:latest', modified_at: '2026-06-01T00:00:00Z' },
+              { name: 'embed:latest', modified_at: '2026-07-01T00:00:00Z' },
+            ],
+          })
+        const { model } = JSON.parse(String(init?.body)) as { model: string }
+        return Response.json({ capabilities: model.startsWith('embed') ? ['embedding'] : ['completion'] })
+      }),
+    )
+    expect((await ollama.listModels('http://localhost:11434')).map((m) => m.modelId)).toEqual([
+      'new:latest',
+      'old:latest',
+    ])
+  })
+
+  it('says Ollama isn’t running when nothing answers', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:11434') })
+      }),
+    )
+    const error = await ollama.listModels('http://localhost:11434').catch((e: unknown) => e)
+    expect(describeError(error)).toBe('Ollama isn’t running. Open it, then try again.')
+  })
+})

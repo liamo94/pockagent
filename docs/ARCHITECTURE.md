@@ -30,7 +30,8 @@ core/
   ai/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
-    harness/      Running outside agents as models. claude-code/ wraps the Claude Code CLI.
+    harness/      Running outside programs as models. claude-code/ wraps the Claude Code CLI;
+                  shortcuts/ runs a Shortcuts shortcut (Apple Intelligence's Use Model).
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;
@@ -41,6 +42,8 @@ core/
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
                   link and keeps its article as Markdown.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
+                  structured.ts asks for a reply shape in words where the provider can't hold
+                  the model to it, and checks the finished reply against it.
     tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
     prompts/      Every prompt we write, as .md files. selection.ts puts an action's
                   instruction and the selected text together.
@@ -125,13 +128,17 @@ Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your 
 
 ## Adding things
 
-**A provider.** Add a file to `core/ai/models/providers/` that exports an `ApiKeyProvider` or a
-`CliProvider`, and list it in `providers/index.ts`. Set `cacheBreakpoints` if it only caches a
-prompt where the request marks it, as Anthropic does. Give it a `shortList` if it has more models
-than a picker can show, as OpenRouter does: the pickers list those until you choose in Settings.
-`keyNote` puts a line under its key field. Settings, the model picker and the Connect
-button pick it up from there. A provider with a new kind of sign-in (a local server like Ollama)
-needs a third type in `definition.ts` and a case in `registry.ts`.
+**A provider.** Add a file to `core/ai/models/providers/` that exports an `ApiKeyProvider`, a
+`CliProvider` or a `LocalProvider`, and list it in `providers/index.ts`. Set `cacheBreakpoints` if
+it only caches a prompt where the request marks it, as Anthropic does, and `holdsToSchema: false`
+if it can't take a JSON Schema, so structured replies are asked for in words. Give it a
+`shortList` if it has more models than a picker can show, as OpenRouter does: the pickers list
+those until you choose in Settings. `keyNote` puts a line under its key field, and a CLI
+provider's `setup` puts steps above its Connect button (Apple Intelligence's shortcut). Settings,
+the model picker and the Connect button pick it up from there. There are three kinds of sign-in:
+an API key, a program on this Mac you've signed in to or set up (Claude Code, Shortcuts), and an
+app serving models at an address (`LocalProvider`: Ollama, LM Studio). A new kind needs a type in
+`definition.ts` and cases in `registry.ts`.
 
 **A tool.** Write it with `defineTool` and register it in the `ToolRegistry` that main passes to
 `ChatService`. Set `needsApproval` to true for anything that changes something or sends data out.

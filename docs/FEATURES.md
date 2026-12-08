@@ -44,33 +44,35 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Local models** (Phase 6): Ollama and LM Studio.
-- **Prompt caching for Claude through OpenRouter** (Phase 6). Claude there doesn't use the prompt
+- **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
+  its default window, often 4K, so chats compact early.
+  _Idea: a local model's window costs memory, so the app running it picks one; asking for a
+  bigger one trades memory for a longer chat._
+- **Prompt caching for Claude through OpenRouter** (Phase 7). Claude there doesn't use the prompt
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
   marks, work only when the router passes them through._
-- **Apple Intelligence** (Phase 6). Apple's on-device model, free and offline, as an option and as
-  the model when you haven't added one. Its context window is small, so it suits quick questions
-  better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
-  _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
-  is billed, at the price of being much weaker than the big hosted ones._
+- **Apple Intelligence that streams** (Phase 7). Through Shortcuts it answers all at once, after a
+  few seconds. A small Swift helper with the Foundation Models framework would stream, know its real
+  window, and hold the model to a schema.
+  _Idea: the same model behind two doors: an automation action that hands back finished text, or
+  the framework that streams it token by token._
 - **Describe images for text-only models** (Phase 6). A model that can't see gets a line naming each
   image today. A model that can could describe the image once, and the text-only model gets that.
   _Idea: turning one kind of input into another a model can read, as transcription does for audio,
   so a cheap text model can still work with a picture._
 - **Codex** on your ChatGPT plan (Phase 9).
-- **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
-  that extract something ("turn this email into a calendar event") and for anything that acts on
-  the reply afterwards.
-  _Idea: the provider constrains the model so its output always matches the schema, rather than
-  hoping it does._
+- **A reply shape for any message** (Phase 6). Pick a saved prompt's shape for the message you're
+  writing, without running the prompt.
+- **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
+  "Add to Contacts": a structured reply is data, so a button can hand it to an app.
+  _Idea: structured output is how a model's reply becomes something a program can use, the step
+  between chatting and an agent doing things._
 - **The effort Claude Code really used** (Phase 6). A reply's notes say what pockagent passed
   Claude Code, but the CLI can lower it again: for the model, or for an organisation's limit.
   Claude Code can say the level it applied, so the note could say that instead.
   _Idea: a harness sits between you and the model and makes its own choices, so what you ask the
   harness for isn't always what the model gets._
-- **Delete a branch** (Phase 6). Branches pile up as you edit, and there's no way to remove one you
-  don't want, short of deleting the chat.
 
 ## Rendering replies
 

@@ -174,6 +174,7 @@ describe('classifyError', () => {
 describe('errorAction', () => {
   it('offers the step most likely to help', () => {
     expect(errorAction('bad-key', null)).toEqual({ type: 'open-settings' })
+    expect(errorAction('not-running', null, 'ollama')).toEqual({ type: 'start-app', providerId: 'ollama' })
     expect(errorAction('out-of-credit', 'https://example.com/billing')).toEqual({
       type: 'open-billing',
       url: 'https://example.com/billing',
