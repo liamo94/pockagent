@@ -100,6 +100,11 @@ export interface ContextSize {
   limit: number
   /** 'near' from 80% of the limit, 'over' past it. */
   level: 'ok' | 'near' | 'over'
+  /**
+   * When the chat has pins: what they add to every request, and the whole system prompt with them
+   * (your instructions, memory and pins), which compaction can't shrink.
+   */
+  pins?: { tokens: number; instructions: number }
 }
 
 export interface ModelInfo extends ModelRef {

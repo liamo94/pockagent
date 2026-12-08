@@ -104,6 +104,13 @@ something, and paste the answer back where you were.
     opens each.
   - A pin is a copy: editing it never changes the message, and the dialog says so.
   - A message's pin is named after its first line, as plain text, up to 40 characters.
+  - Pins can't be summarised away, so the strip warns when they're big (6.10): its chips turn
+    amber, with "30% of Mock Mini's room" after them, from a quarter of what the model can read.
+    When the system prompt with them (your instructions, memory and pins) alone is more than the
+    model can read, they turn red ("Too long for Mock Mini") and Send is refused with a toast:
+    unpin something or switch model. A "remember …" message still goes, since it sends nothing.
+    Main measures pins with the chat's size (`ContextSize.pins`), again whenever a pin or your
+    memory changes (`pinsLevel` in `shared/capabilities.ts`).
 - **Side by side** (6.9): a second model answers each message too, until you turn it off.
   - Turned on from the model menu's "Side by side with…" or ⌘K, which adds "+ Mock Mini ×" after
     the model in the composer, per chat for the session. × turns it off.
@@ -159,6 +166,24 @@ something, and paste the answer back where you were.
 - **Context size is estimated, not counted by the provider:** about four characters a token, and
   1,600 per image (`estimateTokens`). It's free, instant and works the same for every provider, and
   a warning only needs to be roughly right.
+- **Capability checks before sending** (6.10, `shared/capabilities.ts`). What a model can't take
+  is caught before the request goes, rather than from the provider's error after.
+  - **An image to a model that can't see** goes as a line in its place, `[photo.png: an image this
+model can't see]`, and so does every earlier image in the chat, so switching to such a model
+    doesn't break a chat that had one (a provider refuses the whole request for one image). Only a
+    model models.dev says takes no images counts: unknown means it can. The composer's image chip
+    is dimmed with a warning badge, which opens the model list. In dev, Mock Mini can't see, and
+    refuses an image that reaches it anyway, as a real model does.
+  - **⌃⌥S's screenshot** goes to the new-chat model when the quick-answer model can't see it (or
+    else the first connected model that can), for that question. The answer box shows that model
+    in Model ▾ and says why under the question ("Mock Mini can't see images, so Mock answers
+    this."), and Settings → Chat → Quick answers says so too. A model you pick in Model ▾ for the
+    question is kept, with a warning; the list marks the ones that can't see.
+  - **The model lists** (the composer's, and ⌘K's) mark a model with ⚠ when switching to it would
+    be a problem for the open chat, and say why on hover: it can't see the chat's images (sent
+    since the latest summary, or in the composer), or the chat is too long for it, so it'd be
+    summarised. It can still be picked. Rerun ▾ and Side by side don't mark them.
+  - Pins that take a big share of the window: see Pinned context.
 - **A bar above the composer warns when a chat is nearly too long for its model:** from 80% of the
   room it has (the window, less room for the longest reply), with Compact and New chat. Past 100%
   it turns red and adds Switch model. Compact only shows when there's something older than your
@@ -364,7 +389,7 @@ something, and paste the answer back where you were.
   - **Its own model and thinking level** (6.24): Settings → Chat → Quick answers, a model ("Same
     as new chats" unless you pick one) and a level (Off unless you change it, since thinking
     makes a quick question slow; "Same as new chats" is a choice too). On a model that can't turn
-    thinking off (Claude Code), Off sends the model's default. They win over Settings' persona
+    thinking off (Claude Code), Off sends its lowest level, as a chat does (`levelToSend`). They win over Settings' persona
     for new chats, whose system prompt still applies. ⌃⌥S and ⌃⌥A use them too, and a saved
     prompt's own model still wins (`quickStart` in `shared/command-context.ts`).
   - The box shows the model ("Mock Mini ▾"), and so does ⌃⌥A's list, beside the selection.

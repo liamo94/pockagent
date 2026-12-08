@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CheckIcon, ChevronDownIcon, ColumnsIcon, KeyRoundIcon, XIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, ColumnsIcon, KeyRoundIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,14 +10,17 @@ import {
 import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import {
+  useCurrentMessages,
   useCurrentModel,
   useCurrentModelInfo,
   useCurrentPersona,
   useCurrentProvider,
   useCurrentReasoning,
+  useDraft,
   useStore,
 } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { modelFitNote, sendsImages } from '@shared/capabilities'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
 import { personaSummary } from '@shared/personas'
 import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
@@ -31,13 +34,17 @@ const TIER_STYLE: Record<CostTier | 'Your plan', string> = {
   'Very expensive': 'text-destructive',
 }
 
-/** A model with its cost label and what it's good for. Hover shows the exact price. */
-export function ModelRow({ model, selected }: { model: ModelInfo; selected: boolean }) {
+/**
+ * A model with its cost label and what it's good for. Hover shows the exact price, and `note` what
+ * it can't do with the open chat (modelFitNote), marked with ⚠ so you know to look.
+ */
+export function ModelRow({ model, selected, note }: { model: ModelInfo; selected: boolean; note?: string | null }) {
   const tier = model.billing === 'plan' ? 'Your plan' : model.price && costTier(model.price)
   return (
     <div
       className="flex min-w-0 flex-1 flex-col gap-0.5"
       title={[
+        note,
         model.billing === 'plan'
           ? 'Counts against your Claude plan’s usage limits'
           : model.price && formatPrice(model.price),
@@ -48,6 +55,7 @@ export function ModelRow({ model, selected }: { model: ModelInfo; selected: bool
     >
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{model.name}</span>
+        {note && <TriangleAlertIcon aria-label={note} className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}
         {tier && <span className={cn('shrink-0 text-[11px]', TIER_STYLE[tier])}>{tier}</span>}
         {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
       </div>
@@ -199,12 +207,28 @@ export function ThinkingPicker() {
   )
 }
 
+/**
+ * What each model can't do with the open chat, for the model lists that switch it: can't see its
+ * images (sent or in the composer), or too small for it, so it'd be summarised.
+ */
+export function useModelFit(): (model: ModelInfo) => string | null {
+  const chatId = useStore((s) => s.currentChatId)
+  const tokens = useStore((s) =>
+    s.contextSize && s.contextSize.chatId === chatId ? (s.contextSize.size?.tokens ?? null) : null,
+  )
+  const messages = useCurrentMessages()
+  const { attachments } = useDraft(chatId)
+  const images = sendsImages(messages) || attachments.some((a) => a.input.kind === 'image')
+  return (model) => modelFitNote(model, { tokens, images })
+}
+
 /** The current provider's models, with cost labels. */
 export function ModelPicker() {
   const setModel = useStore((s) => s.setModel)
   const current = useCurrentModel()
   const provider = useCurrentProvider()
   const models = provider?.models ?? []
+  const fit = useModelFit()
 
   return (
     <DropdownMenu>
@@ -212,7 +236,7 @@ export function ModelPicker() {
       <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-80 overflow-y-auto">
         {models.map((model) => (
           <DropdownMenuItem key={model.modelId} onSelect={() => void setModel(model)}>
-            <ModelRow model={model} selected={sameModel(model, current)} />
+            <ModelRow model={model} selected={sameModel(model, current)} note={fit(model)} />
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

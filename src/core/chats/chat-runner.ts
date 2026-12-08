@@ -1,3 +1,4 @@
+import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
 import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
@@ -493,7 +494,8 @@ export class ChatRunner {
 
   /**
    * What `messages` would send to the model, with the chat's system prompt as it is now (its own,
-   * or your custom instructions), and its PDFs as files if its model reads them and they fit.
+   * or your custom instructions), its PDFs as files if its model reads them and they fit, and its
+   * images as a line naming them if the model can't see.
    */
   async contextOf(
     chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory'>,
@@ -507,6 +509,7 @@ export class ChatRunner {
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools,
       pdfPages: pdfPageLimit(model),
+      seesImages: seesImages(model),
       memory: chat.usesMemory ? await store.listMemories() : [],
       pinned: await store.listPins(chat.id),
     })

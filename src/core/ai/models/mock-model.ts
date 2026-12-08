@@ -379,6 +379,18 @@ export const MOCK_LIMITS: Record<string, ModelLimits> = {
   'mock-mini': { context: 4000, output: 1000 },
 }
 
+/** Mock Mini can't see, and like a real model it refuses a request with an image in it. */
+const BLIND = new Set(['mock-mini'])
+
+const NO_IMAGES: Scenario = {
+  about: 'the model can’t take images',
+  status: 400,
+  body: errorBody('invalid_request_error', 'This model does not support image input.'),
+}
+
+const hasImage = (prompt: LanguageModelV4Prompt): boolean =>
+  prompt.some((m) => m.role === 'user' && m.content.some((p) => p.type === 'file' && p.mediaType.startsWith('image/')))
+
 const textOf = (message: LanguageModelV4Prompt[number] | undefined): string =>
   message?.role === 'user' ? message.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('') : ''
 
@@ -542,7 +554,11 @@ export class MockModel implements LanguageModelV4 {
   async doStream(options: LanguageModelV4CallOptions) {
     const limits = MOCK_LIMITS[this.modelId]
     const fits = !limits || tokens(promptText(options.prompt)) <= roomToSend(limits)
-    const scenario = fits ? pickScenario(options.prompt) : SCENARIOS['too-long']!
+    const scenario = !fits
+      ? SCENARIOS['too-long']!
+      : BLIND.has(this.modelId) && hasImage(options.prompt)
+        ? NO_IMAGES
+        : pickScenario(options.prompt)
     if (scenario.status && (scenario.failures === undefined || this.failed++ < scenario.failures)) {
       // A real request takes a moment to fail, and a failed request throws before any stream exists.
       await sleep(300 * this.speed, undefined, { signal: options.abortSignal })

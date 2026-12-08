@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 import {
   AudioLinesIcon,
   EllipsisIcon,
+  EyeOffIcon,
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
@@ -96,6 +97,7 @@ export function AttachmentChip({
   audio,
   page,
   waiting,
+  unseen,
   actions,
   onRemove,
   size = 'md',
@@ -103,6 +105,11 @@ export function AttachmentChip({
   name: string
   /** Shown as a thumbnail when it's an image. */
   imageUrl?: string
+  /**
+   * An image the model can't see: it gets a line naming it instead (shared/capabilities.ts). The
+   * chip says so, and clicking the warning switches model.
+   */
+  unseen?: { model: string; onSwitch: () => void }
   pdf?: PdfSending
   document?: DocumentInfo
   /** Audio's length and words. */
@@ -131,7 +138,7 @@ export function AttachmentChip({
           aria-label={`${actions?.openLabel ?? 'Image'}: ${name}`}
           className="block rounded-lg"
         >
-          <img src={imageUrl} alt="" className={cn(box, 'rounded-lg border object-cover')} />
+          <img src={imageUrl} alt="" className={cn(box, 'rounded-lg border object-cover', unseen && 'opacity-50')} />
         </button>
       ) : (
         <div
@@ -185,6 +192,17 @@ export function AttachmentChip({
             )}
           </div>
         </div>
+      )}
+      {imageUrl && unseen && (
+        <button
+          type="button"
+          onClick={unseen.onSwitch}
+          title={`${unseen.model} can’t see images, so it’s only told there’s one called ${name}. Click to switch model.`}
+          aria-label={`${unseen.model} can’t see images. Switch model`}
+          className="absolute bottom-1 left-1 rounded-full border border-amber-500/40 bg-popover p-0.5 text-amber-600 dark:text-amber-400"
+        >
+          <EyeOffIcon className="size-3" />
+        </button>
       )}
       {menu.button}
       <button

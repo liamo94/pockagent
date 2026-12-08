@@ -1008,7 +1008,7 @@ export const useStore = create<StoreState>()((set, get) => {
           set({ quickChat })
         }
       }
-      const start = quickStart(get(), get().quickModel)
+      const start = quickStart(get(), get().quickModel, !!image)
       const ask = async (): Promise<string> => api.quick.ask(question, start, image ? [image] : [])
       // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
       if (await startQuick(quickChat, ask)) {

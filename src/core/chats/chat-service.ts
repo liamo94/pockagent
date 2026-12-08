@@ -7,6 +7,7 @@ import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { recordedReasoning, sentReasoning } from '@shared/reasoning'
 import { canReplay, replyOf } from '@shared/requests'
+import { estimateTextTokens } from '@shared/token-estimate'
 import type {
   AppEvent,
   AttachmentInput,
@@ -22,7 +23,7 @@ import type {
   ReplayOptions,
   RequestLabel,
 } from '@shared/types'
-import { buildContext, type ModelContext } from '../ai/context/build-context'
+import { buildContext, pinnedText, type ModelContext } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -305,11 +306,18 @@ export class ChatService {
     return beside >= 0 && other ? [...branch.slice(0, beside), other] : null
   }
 
-  /** How full the chat is for its model, or null when the model's limit isn't known. */
+  /**
+   * How full the chat is for its model, or null when the model's limit isn't known. With pins, also
+   * how much of it they and the rest of the system prompt take, which compaction can't shrink.
+   */
   async contextSize(chatId: string): Promise<ContextSize | null> {
     const next = await this.nextRequest(chatId)
     if (!next?.limits) return null
-    return measureContext((await this.sizeOf(next)).tokens, next.limits)
+    const size = measureContext((await this.sizeOf(next)).tokens, next.limits)
+    const pins = await this.deps.store.listPins(chatId)
+    if (pins.length === 0) return size
+    const instructions = estimateTextTokens(next.context.instructions ?? '')
+    return { ...size, pins: { tokens: estimateTextTokens(pinnedText(pins)), instructions } }
   }
 
   /** What Chat info needs from main: where the tokens of the chat's next request would go. */
@@ -534,6 +542,11 @@ export class ChatService {
     this.viewing = chatId
     this.statuses.setViewing(chatId)
     if (chatId) this.measure(chatId)
+  }
+
+  /** Measures the open chat again, after a change outside it that every request carries: your memory. */
+  measureViewing(): void {
+    if (this.viewing) this.measure(this.viewing)
   }
 
   /** Call when the window appears. */

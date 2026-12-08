@@ -50,15 +50,16 @@ _Idea_ line says what it is.
   better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
   _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
   is billed, at the price of being much weaker than the big hosted ones._
+- **Describe images for text-only models** (Phase 6). A model that can't see gets a line naming each
+  image today. A model that can could describe the image once, and the text-only model gets that.
+  _Idea: turning one kind of input into another a model can read, as transcription does for audio,
+  so a cheap text model can still work with a picture._
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
   that extract something ("turn this email into a calendar event") and for anything that acts on
   the reply afterwards.
   _Idea: the provider constrains the model so its output always matches the schema, rather than
   hoping it does._
-- **Capability checks before sending** (Phase 6). Warn before sending an image to a model that can't
-  read images, or a long chat to a model with a small window. models.dev already gives us
-  `capabilities` and input types.
 - **The effort Claude Code really used** (Phase 6). A reply's notes say what pockagent passed
   Claude Code, but the CLI can lower it again: for the model, or for an organisation's limit.
   Claude Code can say the level it applied, so the note could say that instead.

@@ -38,18 +38,16 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review; then the
-experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
+then 10 (done), 12, 13, 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
+then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-10. **Capability checks** before sending: images to a model without vision, a long chat to a small
-    window. A quick answer's model (6.24) is often a small one, so check ⌃⌥S's screenshot against
-    it too. And pins (6.3): they go in the system prompt, which compaction can't shrink, so warn
-    when they take a big share of the window, and say so when they alone don't fit.
 11. **Structured output,** used first by saved prompts that set a schema. Concept page: structured
     output (new).
 12. **Gemini and OpenRouter,** one provider file each.
 13. **Local models.** A third sign-in type (a local server) in `definition.ts` and `registry.ts`,
-    then Ollama and LM Studio. Concept page: models and providers.
+    then Ollama and LM Studio. Concept page: models and providers. models.dev doesn't know local
+    models, so their capabilities are unknown and 6.10's checks treat them as able to see. Ollama
+    says per model (`/api/show`'s `capabilities` lists `vision`), so fill in `vision` from there.
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
     CLI: send Haiku 4.5 (200K) a chat that's too long and see what `classifyError` gets.
@@ -116,6 +114,10 @@ experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 28. **Delete a branch.** Editing (6.5) and regenerating (6.6) keep every version, so a chat can fill
     with branches you'll never go back to. Let ‹ › (or ⌘K) delete the version on screen and the
     branch below it, with Undo, and show the one before it.
+29. **Describe images for models that can't see.** 6.10 sends a text-only model a line naming each
+    image. A model that can see could describe it once instead, saved with the attachment the way
+    audio saves its transcript, and that description sent in its place. Costs a call per image, so
+    only when you ask (the chip's ⋯, or a setting). Concept page: context.
 
 ## Phase 7: Privacy
 

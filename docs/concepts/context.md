@@ -23,8 +23,8 @@ This has consequences:
   `<file name="...">` tags, a folder as its file tree in `<folder name="...">` tags (below), and
   audio as its transcript (see [transcription](transcription.md)), and a page from a link as its
   article in `<page url="..." title="...">` tags (below).
-  Images go as image files, which vision models can read. PDFs go as files or as their text
-  (below).
+  Images go as image files, which vision models can read, or as a line naming them for a model
+  that can't (below). PDFs go as files or as their text (below).
 - Replies become `assistant` messages. A reply that used tools becomes several messages, because
   models expect tool use as a back-and-forth (see [Tools](tools.md)).
 - Thinking from earlier turns is left out. Providers don't need it once the turn is over, and it
@@ -65,6 +65,25 @@ again, the same as changing the system prompt does.
 A pin is a copy. Editing it leaves the message it came from alone, so the history stays as it was
 sent. It also costs its tokens on every request, which is why the chips only show when something
 is pinned, and each one's hover says roughly how many tokens it adds (`shared/pins.ts`).
+
+## What a model can't take
+
+Models differ in what they accept, and a provider refuses the whole request for one thing its
+model can't take. An image sent to a text-only model is a 400 error, not a reply that ignores the
+image. So pockagent checks before sending (`shared/capabilities.ts`), using what models.dev says
+each model takes (`ModelInfo.capabilities`, see [models and providers](models-and-providers.md)).
+
+- **Images.** For a model that can't see, buildContext sends `[photo.png: an image this model
+can't see]` in each image's place. Not just the new one: every request resends the whole chat,
+  so one image early in a chat would otherwise break every message after switching to a
+  text-only model. Missing capabilities mean unknown, and unknown is treated as "can see": a
+  wrong guess there fails loudly, while treating it as blind would quietly hide images from
+  models that read them.
+- **Size.** A smaller window isn't refused up front, since compaction can summarise the chat to
+  fit. The model lists just say so before you switch.
+- **Pins.** They're the exception to "compaction makes it fit": they live in the system prompt,
+  which compaction never touches. If the system prompt alone is bigger than the window, nothing
+  can fit, so the composer refuses to send.
 
 ## PDFs
 

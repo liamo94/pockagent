@@ -17,11 +17,13 @@ import {
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
 import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
+import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsAsFiles } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
@@ -48,6 +50,7 @@ import {
   revokeUrls,
   useCurrentChat,
   useCurrentModel,
+  useCurrentModelInfo,
   useDraft,
   useQueued,
   useStore,
@@ -62,6 +65,7 @@ import { AlongsidePicker, ModelPicker, PersonaPicker, ProviderPicker, ThinkingPi
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
   const { text, attachments: pending } = useDraft(chatId)
+  const modelInfo = useCurrentModelInfo()
   const updateDraft = useStore((s) => s.updateDraft)
   const previewing = useStore((s) => s.composerPreview) && text.trim() !== ''
   const setPreview = useStore((s) => s.setComposerPreview)
@@ -270,6 +274,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       toast(`Wait for ${waiting.input.name} to finish, or remove it.`)
       return
     }
+    // Pins too long for the model leave no room for anything, and compaction can't shrink them.
+    // A message that only saves a fact to memory sends nothing, so it can still go.
+    const { contextSize } = useStore.getState()
+    if (
+      contextSize?.chatId === chatId &&
+      pinsLevel(contextSize.size) === 'too-big' &&
+      rememberedFact(message) === null
+    ) {
+      toast.error(`Your pins are too long for ${modelInfo?.name ?? 'this model'}. Unpin something or switch model.`)
+      return
+    }
     setLinkOffer(null)
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
@@ -465,6 +480,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   audio={p.input.audio}
                   page={p.input.page}
                   waiting={p.waiting}
+                  unseen={
+                    p.input.kind === 'image' && !seesImages(modelInfo)
+                      ? { model: modelInfo!.name, onSwitch: () => useStore.getState().openPalette('model') }
+                      : undefined
+                  }
                   actions={actionsOf(p)}
                   onRemove={() => remove(p.key)}
                 />

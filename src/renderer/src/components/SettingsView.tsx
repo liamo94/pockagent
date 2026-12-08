@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { useShallow } from 'zustand/react/shallow'
+import { quickModelFor } from '@shared/command-context'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
@@ -91,7 +93,18 @@ export function SettingsView() {
   const adding = useStore((s) => s.addingKey)
   const setAdding = useStore((s) => s.setAddingKey)
   const recording = useRecording()
+  // ⌃⌥S's screenshot goes to a model that can see it, when the quick-answer one can't.
+  const swap = useStore(useShallow((s) => quickModelFor(s, null, true)))
   if (!settings) return null
+  const screenshotSwap = swap.insteadOf
+    ? ` ${modelName(
+        providers.flatMap((p) => p.models),
+        swap.insteadOf,
+      )} can’t see images, so ⌃⌥S uses ${modelName(
+        providers.flatMap((p) => p.models),
+        swap.model,
+      )}.`
+    : ''
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
   const setShortcut = (kind: 'shortcuts' | 'windowShortcuts', commandId: string, keys: string): void => {
@@ -227,7 +240,10 @@ export function SettingsView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </Row>
-          <Row label="Quick answers" hint="The model and thinking for ⌃⌥Q, ⌃⌥S and ⌃⌥A. Off keeps them quick.">
+          <Row
+            label="Quick answers"
+            hint={`The model and thinking for ⌃⌥Q, ⌃⌥S and ⌃⌥A. Off keeps them quick.${screenshotSwap}`}
+          >
             <div className="flex flex-wrap justify-end gap-1.5">
               <PromptModel
                 value={settings.quickModel}

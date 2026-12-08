@@ -38,7 +38,10 @@ mixes in audio, image and embedding models, so `providers/openai.ts` filters the
 Prices, one-line descriptions, capabilities (can it reason, read images, call tools) and context
 limits (see [tokens and cost](tokens-and-cost.md#the-context-window)) come from
 [models.dev](https://models.dev), a community catalogue. `core/ai/models/catalogue.ts` downloads it
-once a day. Treat it as a guide: it can lag behind a launch.
+once a day. Treat it as a guide: it can lag behind a launch. The app checks a request against
+them before sending it, so an image doesn't go to a model that can't see (see
+[context](context.md#what-a-model-cant-take)). A capability models.dev doesn't list is unknown, not
+missing.
 
 Claude Code's models take only their limits from it: their descriptions come from Claude Code, and
 a plan has no price per token. Claude Code names some models by an alias, like `opus`, and says
@@ -52,4 +55,4 @@ the 5.x models and 200K for Haiku 4.5.
 Bigger models are smarter, slower and cost more. Most chats don't need the biggest one. pockagent
 defaults to a Sonnet-class model (`shared/default-model.ts`) and uses the smallest model from the
 same provider to write chat titles (`pickSmallModel`), because naming a chat is easy. Summaries use
-it too, unless the chat is too long for it (see [context](context.md#summarising)).
+it too, reading a chat too long for it in chunks (see [context](context.md#summarising)).

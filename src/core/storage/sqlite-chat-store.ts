@@ -1063,6 +1063,7 @@ export class SqliteChatStore implements ChatStore {
         'INSERT INTO pins (id, chat_id, name, text, message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       )
       .run(id, chatId, pin.name, pin.text, pin.messageId, now, now)
+    this.changed(chatId)
     return this.livePin(id)
   }
 
@@ -1071,6 +1072,7 @@ export class SqliteChatStore implements ChatStore {
     this.db
       .prepare('UPDATE pins SET name = ?, text = ?, updated_at = ? WHERE id = ?')
       .run(patch.name ?? current.name, patch.text ?? current.text, this.now(), id)
+    this.changed(current.chatId)
     return this.livePin(id)
   }
 
@@ -1078,6 +1080,7 @@ export class SqliteChatStore implements ChatStore {
     const pin = this.livePin(id)
     const now = this.now()
     this.db.prepare('UPDATE pins SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+    this.changed(pin.chatId)
     return pin
   }
 

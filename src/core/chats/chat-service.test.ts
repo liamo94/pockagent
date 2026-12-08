@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import { pinsLevel } from '@shared/capabilities'
 import { messageText, textParts } from '@shared/message-parts'
 import type { AppEvent, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
 import { ChatRunner } from './chat-runner'
+import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
 import { PROMPTS } from '../ai/prompts'
 import { ChatService } from './chat-service'
@@ -80,6 +82,8 @@ function setup(
     readsPdf?: boolean
     /** The chat model can think first. */
     thinks?: boolean
+    /** The chat model can't see images. */
+    blind?: boolean
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -102,7 +106,7 @@ function setup(
         name: 'Test',
         price: options.price?.() ?? price,
         limits: options.readsPdf ? { context: 200_000, output: 64_000 } : { context: 1000 + NO_TOOLS, output: 200 },
-        capabilities: { pdf: !!options.readsPdf, reasoning: !!options.thinks },
+        capabilities: { pdf: !!options.readsPdf, reasoning: !!options.thinks, vision: !options.blind },
       },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
@@ -702,6 +706,40 @@ describe('ChatService', () => {
 
     const unknown = await store.createChat({ providerId: 'anthropic', modelId: 'claude-haiku' })
     expect(await service.contextSize(unknown.id)).toBeNull()
+  })
+
+  it('says what pins take of the model’s room, and measures the open chat again when one changes', async () => {
+    const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    expect(await service.contextSize(chat.id)).not.toHaveProperty('pins')
+    service.setViewing(chat.id)
+    await new Promise((r) => setTimeout(r, 10))
+    const measured = events.filter((e) => e.type === 'context-size').length
+
+    const pin = await store.addPin(chat.id, { name: 'Spec', text: 'y'.repeat(1000), messageId: null })
+    const size = await service.contextSize(chat.id)
+    const tokens = estimateTextTokens(pinnedText([pin]))
+    expect(size?.pins).toEqual({ tokens, instructions: expect.any(Number) })
+    expect(size!.pins!.instructions).toBeGreaterThan(tokens)
+    expect(pinsLevel(size)).toBe('big')
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'context-size').length).toBe(measured + 1))
+
+    await store.updatePin(pin.id, { text: 'y'.repeat(4000) })
+    expect(pinsLevel(await service.contextSize(chat.id))).toBe('too-big')
+  })
+
+  it('names an image in place of sending it to a model that can’t see', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel, { blind: true })
+    const chat = await store.createChat(model)
+    const png = { kind: 'image' as const, name: 'shot.png', mediaType: 'image/png', data: new Uint8Array([1, 2, 3]) }
+    await service.send(chat.id, 'What’s this?', [png])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const user = chatModel.doStreamCalls[0]!.prompt.find((m) => m.role === 'user')
+    expect(user?.content).toEqual([
+      { type: 'text', text: "[shot.png: an image this model can't see]" },
+      { type: 'text', text: 'What’s this?' },
+    ])
   })
 
   it('says where the tokens of the chat’s next request go, for Chat info', async () => {

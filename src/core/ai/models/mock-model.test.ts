@@ -124,6 +124,22 @@ describe('MockModel', () => {
     expect(text).toBe('Done thinking. Here is the answer.')
   })
 
+  it('refuses an image sent to Mock Mini, which can’t see, as a real model would', async () => {
+    const withImage: ModelMessage[] = [
+      {
+        role: 'user',
+        content: [
+          { type: 'file', data: new Uint8Array([1, 2, 3]), mediaType: 'image/png' },
+          { type: 'text', text: 'hi' },
+        ],
+      },
+    ]
+    const { error } = await stream('', new MockModel('mock-mini', 0), withImage)
+    expect((error as APICallError).statusCode).toBe(400)
+    expect((error as Error).message).toContain('does not support image input')
+    expect((await stream('', model, withImage)).error).toBeUndefined()
+  })
+
   it('says why a request was too long', async () => {
     const { error } = await stream('too-long')
     expect((error as APICallError).statusCode).toBe(400)
