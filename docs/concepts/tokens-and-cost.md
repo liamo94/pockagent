@@ -202,3 +202,17 @@ reply's usage does.
 ⌘K → Usage adds the log up (`shared/usage-report.ts`): by day, by model and by what each call was
 for. It's where the "every reply resends the chat" idea shows as money: replies dwarf titles,
 and a long chat's later replies cost more than its first ones.
+
+## A spending limit
+
+Providers bill you after the fact, and an agent loop or a long chat can spend more than you'd
+guess. A spending limit is a daily or monthly amount in Settings → Usage. It only adds up what the
+usage log already has (`shared/spending.ts`), so it costs nothing to keep. Only money actually
+charged counts: calls on a plan (Claude Code) and local models cost nothing extra.
+
+After every logged call, `SpendingWatcher` (`core/ai/spending-limit.ts`) adds up this day's or
+month's spend and warns once as it passes 80%, and once as it passes the limit: a toast with the
+window open, or a macOS notification when it's hidden, since a quick answer can spend while it
+is. It saves what it last warned about, so a restart doesn't warn again, and a new amount starts
+over. It warns and never blocks: a reply cut off halfway would still have cost money, and a limit
+reached in the middle of something is better as a warning than an error.

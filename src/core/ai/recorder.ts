@@ -4,6 +4,8 @@ import type {
   LanguageModelV4CallOptions,
   LanguageModelV4Middleware,
   LanguageModelV4StreamPart,
+  TranscriptionModelV4,
+  TranscriptionModelV4CallOptions,
 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, RequestSummary } from '@shared/types'
@@ -80,6 +82,55 @@ export class RequestRecorder {
     return wrapLanguageModel({ model, middleware: this.middleware(info) })
   }
 
+  /**
+   * A transcription model, recording each call: what it was sent (the audio's size, not its bytes)
+   * and the transcript it sent back. The AI SDK has no middleware for these, so it's wrapped by
+   * hand. `seconds` is how long the audio is, when the UI could tell, for its price.
+   */
+  wrapTranscription(
+    model: TranscriptionModelV4,
+    info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice; seconds?: number | null },
+  ): TranscriptionModelV4 {
+    if (!this.enabled) return model
+    return {
+      specificationVersion: model.specificationVersion,
+      provider: model.provider,
+      modelId: model.modelId,
+      doGenerate: async (options) => {
+        const call: Partial<TranscriptionModelV4CallOptions> = { ...options }
+        delete call.abortSignal
+        delete call.headers
+        const request = this.track({
+          id: randomUUID(),
+          label: info.label,
+          model: info.ref,
+          startedAt: Date.now(),
+          call: withoutFiles(call),
+          events: [],
+        })
+        try {
+          const result = await model.doGenerate(options)
+          request.body = withoutFiles(result.request?.body)
+          const { text, segments, language, durationInSeconds, warnings } = result
+          const part = { type: 'result', text, segments, language, durationInSeconds, warnings }
+          request.events.push({ at: Date.now() - request.startedAt, part: withoutFiles(part) })
+          const audioSeconds = info.seconds ?? durationInSeconds
+          request.usage = {
+            inputTokens: 0,
+            outputTokens: 0,
+            ...(audioSeconds ? { audioSeconds } : {}),
+            ...(info.price ? { price: info.price } : {}),
+          }
+          this.end(request)
+          return result
+        } catch (error) {
+          this.end(request, errorText(error))
+          throw error
+        }
+      },
+    }
+  }
+
   private middleware(info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice }): LanguageModelV4Middleware {
     return {
       specificationVersion: 'v4',
@@ -126,7 +177,7 @@ export class RequestRecorder {
     const call: Partial<LanguageModelV4CallOptions> = { ...params }
     delete call.abortSignal
     delete call.headers
-    const request: RecordedRequest = {
+    return this.track({
       id: randomUUID(),
       label: info.label,
       model: info.ref,
@@ -135,7 +186,11 @@ export class RequestRecorder {
       // Before the files are left out, which the estimate counts.
       estimate: estimateRequest(params.prompt, params.tools),
       events: [],
-    }
+    })
+  }
+
+  /** Keeps a request that's starting, dropping the oldest past KEEP. */
+  private track(request: RecordedRequest): RecordedRequest {
     this.requests.push(request)
     if (this.requests.length > KEEP) this.requests.shift()
     this.onChange()

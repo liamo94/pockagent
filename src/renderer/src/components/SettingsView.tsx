@@ -9,6 +9,7 @@ import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
+import { parseSpendingAmount, spendingLabel, type SpendingPeriod } from '@shared/spending'
 import type {
   Appearance,
   CliProviderInfo,
@@ -33,6 +34,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { useSpending } from '@/hooks/useSpending'
 import { api } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { formatShortcut, formatTokens, modelName, sameModel } from '@/lib/format'
@@ -75,6 +77,73 @@ function MonthUsage() {
         Open usage
       </Button>
     </Row>
+  )
+}
+
+/**
+ * A daily or monthly amount that warns as you near it and pass it (shared/spending.ts). Empty is
+ * none. It says where this day or month stands, amber from 80% and red past it.
+ */
+function SpendingLimitRow() {
+  const limit = useStore((s) => s.settings?.spendingLimit ?? null)
+  const spending = useSpending()
+  const [amount, setAmount] = useState(limit ? String(limit.amount) : '')
+  // Kept here too, so "a day" picked before an amount is typed isn't lost.
+  const [chosenPer, setChosenPer] = useState<SpendingPeriod>(limit?.per ?? 'month')
+  const per = limit?.per ?? chosenPer
+  const save = (next: { amount: string; per: SpendingPeriod }): void => {
+    setChosenPer(next.per)
+    const value = parseSpendingAmount(next.amount)
+    // A typo goes back to the limit you had, rather than turning it off.
+    if (value === undefined) return setAmount(limit ? String(limit.amount) : '')
+    setAmount(value === null ? '' : String(value))
+    void api.settings.update({ spendingLimit: value === null ? null : { amount: value, per: next.per } })
+  }
+  return (
+    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+      <div className="min-w-0">
+        <div>Spending limit</div>
+        <div
+          className={cn(
+            'text-xs text-muted-foreground',
+            spending?.level === 'near' && 'text-amber-700 dark:text-amber-400',
+            spending?.level === 'over' && 'text-destructive',
+          )}
+        >
+          {spending
+            ? `${spendingLabel(spending)}. It warns at 80% and past it; calls still go.`
+            : 'None. Set one to be warned as you near it; it never stops a call.'}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <span className="text-muted-foreground">$</span>
+        <Input
+          aria-label="Spending limit in dollars"
+          inputMode="decimal"
+          placeholder="None"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          onBlur={() => save({ amount, per })}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className="h-7 w-20 text-right tabular-nums"
+        />
+        <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+          {(['day', 'month'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => save({ amount, per: p })}
+              className={cn(
+                'rounded-md px-2.5 py-0.5 text-xs text-muted-foreground',
+                per === p && 'bg-card text-foreground shadow-sm',
+              )}
+            >
+              a {p}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -316,6 +385,7 @@ export function SettingsView() {
 
         <Section title="Usage">
           <MonthUsage />
+          <SpendingLimitRow />
         </Section>
 
         <Section title="Shortcuts anywhere">

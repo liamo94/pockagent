@@ -3,6 +3,7 @@ import { app, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
 import { Transcriber } from '@core/ai/transcription'
+import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, PROVIDERS } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
@@ -28,7 +29,7 @@ import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
-import { notifyReply } from './notifications'
+import { notifyReply, notifySpending } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
@@ -126,10 +127,24 @@ async function start(): Promise<void> {
     (error) => emit({ type: 'toast', kind: 'error', message: error.message }),
   )
 
+  // Warns as spending nears or passes your limit: a toast with the window showing, else a notification.
+  const spending = new SpendingWatcher({
+    limit: () => settings.settings.spendingLimit,
+    listUsage: (since) => store.listUsage(since),
+    warned: () => state.spendingWarned(),
+    setWarned: (warned) => state.setSpendingWarned(warned),
+    warn: (now) => {
+      if (chatWindow.isVisible()) emit({ type: 'spending-warning', spending: now })
+      else notifySpending(now, () => commands.runAndReport('open-usage'))
+    },
+  })
   // Every call's usage, kept for the usage dashboard. A failed write loses one entry, not the reply.
   const logUsage = (entry: UsageEntry): void =>
     void store.logUsage(entry).then(
-      () => emit({ type: 'usage-changed' }),
+      () => {
+        emit({ type: 'usage-changed' })
+        void spending.check().catch(() => {})
+      },
       () => {},
     )
   const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
@@ -230,6 +245,7 @@ async function start(): Promise<void> {
       model: () => providers.transcriptionModel(),
       shrink: (data, name) => platform.shrinkAudio(data, name),
       measure: (data, name) => platform.audioSeconds(data, name),
+      record: (model, info) => recorder.wrapTranscription(model, info),
       log: logUsage,
     }),
     settings,

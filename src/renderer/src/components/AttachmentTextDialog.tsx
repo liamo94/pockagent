@@ -1,4 +1,4 @@
-import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon } from 'lucide-react'
+import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, ImageIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useStore, type AttachmentTextKind } from '@/lib/store'
 
@@ -22,6 +22,11 @@ const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: stri
     icon: FileTextIcon,
     about: 'The model reads this text in place of the file. Pictures and formatting are left out.',
     empty: 'It has no text.',
+  },
+  image: {
+    icon: ImageIcon,
+    about: 'Models that can’t see images read this description in its place. Those that can get the image.',
+    empty: 'It has no description.',
   },
   folder: {
     icon: FolderIcon,

@@ -26,13 +26,21 @@ carries the usage the provider counted (see [tokens and cost](tokens-and-cost.md
 With Record requests on (Settings → Developer; on by default in dev builds), pockagent keeps the
 last 50 requests in memory: layers 2 and 3, every stream part with how many milliseconds after the
 start it arrived, the usage, and any error. Each says what it was for (a reply, a Continue, a title,
-a summary or a replay) and which chat and reply it belongs to. Images and files are left out, named
-by their size. Turning it off, or quitting, forgets them.
+a summary, a replay or a transcription) and which chat and reply it belongs to. Images and files are
+left out, named by their size. Turning it off, or quitting, forgets them.
+
+A chat model is recorded with AI SDK middleware (`wrapLanguageModel`). A
+[transcription](transcription.md) model is a different kind of model with its own call, and the AI
+SDK has no middleware for those, so `RequestRecorder.wrapTranscription` wraps its one method,
+`doGenerate`, by hand: it records the audio it was sent (by its size), the transcript, the language
+it heard and each segment's timing, and the seconds it's priced by.
 
 ## Inspecting them
 
 ⌘K → Open inspector, or the Inspect button on a reply, shows them (`InspectorView.tsx`, laid out by
-`shared/requests.ts`). It has five tabs:
+`shared/requests.ts`). A transcription has its own three tabs: Sent (the audio file, its type and
+size), Transcript (the text, the language and the segments with their times) and Wire, with its
+time, the audio's length and its cost above them. A chat request has five tabs:
 
 - **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
   reply.

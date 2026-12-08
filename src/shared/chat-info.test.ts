@@ -170,7 +170,7 @@ describe('chatInfoGroups', () => {
     ])
     expect(groups.find((g) => g.heading === 'Biggest messages')!.rows[1]).toMatchObject({
       pdf: { id: 'big' },
-      change: { saves: 24_000, inPlace: [] },
+      change: { saves: 24_000, inPlace: [], noText: false },
     })
     // An older PDF that would take its place is named, even when that saves nothing.
     const [older, newer] = [withPdfs('older', 20), withPdfs('newer', 20)]
@@ -182,6 +182,16 @@ describe('chatInfoGroups', () => {
     // A model that can't read PDFs gets them all as text already.
     const text = chatInfoGroups({ chat, messages, modelName: 'C', info: { ...info, biggest }, pdfPages: 0, now })
     expect(read(text)['Biggest messages']).toEqual(['big.pdf: 25K · 250% (Yours · 1 attachment)'])
+    // A scan's text is nothing, which the saving alone wouldn't say.
+    const scan = {
+      ...withPdfs('scan', 4),
+      attachments: [{ ...withPdfs('scan', 4).attachments[0]!, pdf: { pages: 4, chars: 0, asText: false } }],
+    }
+    expect(
+      read(chatInfoGroups({ chat, messages: [scan], modelName: 'C', info, pdfPages: 27, now }))['Biggest messages'],
+    ).toEqual([
+      'Send scan.pdf as text: −10K a reply (From now on. It has no text, so the model would read nothing of it: it may be a scan)',
+    ])
   })
 
   it('waits for the estimate, and says when nothing has been spent', () => {

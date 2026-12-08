@@ -21,9 +21,6 @@ _Idea_ line says what it is.
   use the 1-hour cache, whichever costs less.
   _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
   (`max_tokens: 0`) costs only that read._
-- **A spending limit** (Phase 6). Set a daily or monthly amount, and get a warning as you near it
-  and when you pass it. The usage log already counts every call, so this only adds up what's
-  there.
 - **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".
@@ -57,13 +54,7 @@ _Idea_ line says what it is.
   window, and hold the model to a schema.
   _Idea: the same model behind two doors: an automation action that hands back finished text, or
   the framework that streams it token by token._
-- **Describe images for text-only models** (Phase 6). A model that can't see gets a line naming each
-  image today. A model that can could describe the image once, and the text-only model gets that.
-  _Idea: turning one kind of input into another a model can read, as transcription does for audio,
-  so a cheap text model can still work with a picture._
 - **Codex** on your ChatGPT plan (Phase 9).
-- **A reply shape for any message** (Phase 6). Pick a saved prompt's shape for the message you're
-  writing, without running the prompt.
 - **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step
@@ -115,10 +106,13 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
-- **Transcriptions in the inspector** (Phase 6). The inspector only records chat model calls.
-- **Audio in saved prompts** (Phase 6). Refused today, since it would be transcribed on every run.
 - **Ticked files as they are when you send** (Phase 8). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
+- **Describe a saved prompt's images** (Phase 6). A saved prompt's images go with every run, and a
+  model that can't see gets a line naming each. Describe them once when you add them, as a
+  prompt's audio is transcribed once (6.26), and copy the description into each message it sends.
+  _Idea: turn an input into text where it's saved, once, so every run reuses the text instead of
+  paying for it again._
 - **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
@@ -327,6 +321,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   box: persona, provider, model and thinking. Each truncates, but long names (Claude Code /
   Sonnet 5.5, a long persona name) squeeze the small window. Fold the provider into the model
   picker, or the persona and thinking into one control.
+- **Sent PDFs beside the draft's** (Ongoing). A sent PDF's chip and Chat info say how it goes in
+  the next request, but leave out PDFs in the composer. Those go first, so once you send, an older
+  PDF they push past the page limit goes as text though its chip said the file.
+- **Describe only when a model can** (Ongoing). The Describe button and menu item show even when
+  no connected model can see an image; clicking says so in a toast. Hide them then.
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,

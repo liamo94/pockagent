@@ -1,6 +1,7 @@
 // Types shared by the main process and the UI.
 import type { ChatStatus } from './chat-status'
 import type { DocumentFormat } from './documents'
+import type { Spending } from './spending'
 import type { WindowCommandId } from './commands'
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
@@ -272,6 +273,8 @@ export interface AttachmentMeta {
   audio?: AudioInfo
   /** A page's link and title. */
   page?: PageInfo
+  /** An image described for models that can't see (6.29): they read the description in its place. */
+  described?: boolean
 }
 
 /**
@@ -345,7 +348,7 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay' | 'transcription'
+  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay' | 'transcription' | 'description'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string
@@ -353,6 +356,8 @@ export interface RequestLabel {
   replays?: string
   /** For 'replay': which replay this is, so the inspector can stop it. */
   run?: string
+  /** For 'transcription': the audio file it transcribed. */
+  fileName?: string
 }
 
 /** How hard the model should think first. 'provider-default' leaves it to the provider. */
@@ -588,6 +593,8 @@ export interface AttachmentInput {
   audio?: AudioInfo & { transcript: string }
   /** A page's link and title. Its Markdown is the data. */
   page?: PageInfo
+  /** An image's description, written when you asked, for models that can't see (6.29). */
+  description?: string
 }
 
 export interface SearchResult {
@@ -650,6 +657,8 @@ export type AppEvent =
   | { type: 'requests-changed' }
   /** A model call's usage was logged (core/ai/usage-meter.ts); the usage dashboard reloads. */
   | { type: 'usage-changed' }
+  /** Spending neared or passed your limit (core/ai/spending-limit.ts), with the window showing: a toast says so. */
+  | { type: 'spending-warning'; spending: Spending }
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
   | { type: 'personas-changed' }

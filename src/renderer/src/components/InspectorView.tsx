@@ -5,6 +5,7 @@ import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
   canReplay,
   describeCall,
+  describeTranscription,
   previousRequest,
   replyOf,
   REQUEST_KINDS,
@@ -14,6 +15,7 @@ import {
   type SentPart,
 } from '@shared/requests'
 import type { RecordedRequest, RequestSummary } from '@shared/types'
+import { formatDuration } from '@shared/audio'
 import { requestThinking } from '@shared/reasoning'
 import { cacheHitLabel, cacheLabel, describeUsage, estimateLabel, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
@@ -30,7 +32,7 @@ import { ReplayForm } from './ReplayForm'
  * them exactly what was sent and what came back. See docs/concepts/requests.md.
  */
 
-type Tab = 'sent' | 'diff' | 'compare' | 'wire' | 'stream'
+type Tab = 'sent' | 'diff' | 'compare' | 'transcript' | 'wire' | 'stream'
 
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: 'sent', label: 'Sent', hint: 'What the AI SDK handed the provider: the prompt, tools and settings' },
@@ -40,9 +42,13 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
     hint: 'What changed since the last request in this chat (or the one a replay replays), and how far its start matches',
   },
   { id: 'compare', label: 'Compare', hint: 'This replay’s reply beside the original’s' },
+  { id: 'transcript', label: 'Transcript', hint: 'The text the transcription model sent back, and its timings' },
   { id: 'wire', label: 'Wire', hint: 'The body the provider sent over the network, in its own format' },
   { id: 'stream', label: 'Stream', hint: 'Every part of the reply as it arrived, with its time' },
 ]
+
+/** A transcription sends a file, not a chat, and comes back whole: what it sent, and its transcript. */
+const TRANSCRIPTION_TABS: Tab[] = ['sent', 'transcript', 'wire']
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2)
 const count = (n: number): string => n.toLocaleString('en-US')
@@ -74,9 +80,14 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
     >
       <span className="flex items-center gap-1.5">
         <span className="font-medium">{REQUEST_KINDS[request.label.kind]}</span>
-        <span className="truncate text-muted-foreground">{modelName(models, request.model)}</span>
+        <span className="truncate text-muted-foreground">
+          {request.label.fileName ?? modelName(models, request.model)}
+        </span>
       </span>
-      <span className="truncate text-xs text-muted-foreground">{chat?.title ?? 'A chat'}</span>
+      <span className="truncate text-xs text-muted-foreground">
+        {/* Audio is transcribed as you attach it, before a new chat exists, or for a saved prompt. */}
+        {chat?.title ?? (request.label.chatId ? 'A chat' : 'No chat yet')}
+      </span>
       <span className="flex flex-wrap gap-x-1.5 text-[11px] text-muted-foreground tabular-nums">
         <span>{clock(request.startedAt)}</span>
         {running ? <span>· running</span> : <span>· {ms(request.duration!)}</span>}
@@ -163,6 +174,81 @@ function SentTab({ request }: { request: RecordedRequest }) {
           </details>
         ))}
       </section>
+    </div>
+  )
+}
+
+/** What a transcription was sent: the audio, by its size, and any options. */
+function TranscriptionSentTab({ request }: { request: RecordedRequest }) {
+  const { audio, settings } = describeTranscription(request)
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Audio</h3>
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-xs">
+          {[
+            ['File', audio.name],
+            ['Type', audio.mediaType],
+            ['Size', audio.size],
+          ].map(([key, value]) => (
+            <div key={key} className="contents">
+              <dt className="text-muted-foreground">{key}</dt>
+              <dd className="selectable font-mono break-all">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-muted-foreground">
+          The file itself, not a prompt: a transcription model hears the audio and writes down the words.
+        </p>
+      </section>
+      <section className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Settings</h3>
+        {settings.length === 0 ? (
+          <p className="text-muted-foreground">The provider’s defaults.</p>
+        ) : (
+          <Code>{json(Object.fromEntries(settings))}</Code>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** What a transcription sent back: the text, the language it heard, and each segment's timing. */
+function TranscriptTab({ request }: { request: RecordedRequest }) {
+  const { transcript } = describeTranscription(request)
+  if (!transcript) return <p className="text-muted-foreground">Nothing has come back yet.</p>
+  const facts = [
+    transcript.language && `Heard ${transcript.language}`,
+    transcript.seconds !== null && `${formatDuration(transcript.seconds)} of audio`,
+    transcript.segments.length > 0 &&
+      `${transcript.segments.length} ${transcript.segments.length === 1 ? 'segment' : 'segments'}`,
+  ].filter(Boolean)
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-muted-foreground">{facts.join(' · ')}</p>
+      <div className="selectable rounded-lg border px-3 py-2 whitespace-pre-wrap">
+        {transcript.text || <span className="text-muted-foreground">No words.</span>}
+      </div>
+      {transcript.segments.length > 0 && (
+        <table className="w-full text-xs">
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="w-28 pr-3 font-normal">When</th>
+              <th className="font-normal">Said</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transcript.segments.map((segment, i) => (
+              <tr key={i} className="align-top">
+                <td className="pr-3 text-muted-foreground tabular-nums">
+                  {formatDuration(segment.start)}–{formatDuration(segment.end)}
+                </td>
+                <td className="selectable">{segment.text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }
@@ -408,9 +494,12 @@ function StreamTab({ request }: { request: RecordedRequest }) {
 
 function RequestDetail({ request }: { request: RecordedRequest }) {
   const isReplay = request.label.kind === 'replay'
+  const transcription = request.label.kind === 'transcription'
   // A replay opens on how its reply compares; only a replay has that tab.
   const [tab, setTab] = useState<Tab>(isReplay ? 'compare' : 'sent')
-  const tabs = TABS.filter((t) => t.id !== 'compare' || isReplay)
+  const tabs = TABS.filter((t) =>
+    transcription ? TRANSCRIPTION_TABS.includes(t.id) : t.id !== 'transcript' && (t.id !== 'compare' || isReplay),
+  )
   const { run } = request.label
   const [replaying, setReplaying] = useState(false)
   const [kept, setKept] = useState(false)
@@ -429,34 +518,50 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   const { usage } = request
   const cost = usageLabel(usage ?? null)
   const thinking = requestThinking(request.call, request.body)
-  const facts = [
-    firstWords !== null && { label: 'First words', value: ms(firstWords), hint: 'How long until the reply started' },
-    total !== null && { label: 'Total', value: ms(total) },
-    tokensPerSecond !== null && {
-      label: 'Speed',
-      value: `${Math.round(tokensPerSecond)} tokens/s`,
-      hint: 'Output tokens a second, once words were arriving',
-    },
-    usage && { label: 'Tokens in', value: count(usage.inputTokens), hint: 'Everything sent, cached or not' },
-    usage?.inputTokens &&
-      request.estimate !== undefined && {
-        label: 'Our estimate',
-        value: estimateLabel(request.estimate, usage.inputTokens),
-        hint: 'What pockagent guessed for the same request, at about four characters a token. It runs low on code and other languages. Claude Code counts its own prompt too, so its requests come out higher than the guess.',
-      },
-    usage && {
-      label: 'Prompt cache',
-      value: cacheLabel(usage),
-      hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model.',
-    },
-    usage && { label: 'Tokens out', value: count(usage.outputTokens) },
-    thinking && {
-      label: 'Thinking',
-      value: thinking,
-      hint: 'The level this request asked for, and what the provider was sent once the AI SDK put it in its own words. A model without the level gets the nearest one below.',
-    },
-    usage && cost && { label: 'Used', value: cost, hint: describeUsage(usage) },
-  ].filter((fact): fact is { label: string; value: string; hint?: string } => !!fact)
+  const audioSeconds = usage?.audioSeconds
+  const facts = transcription
+    ? [
+        total !== null && { label: 'Total', value: ms(total) },
+        {
+          label: 'Audio',
+          value: audioSeconds ? formatDuration(audioSeconds) : 'Unknown',
+          hint: 'How long the audio is',
+        },
+        usage && cost && { label: 'Used', value: cost, hint: describeUsage(usage) },
+      ]
+    : [
+        firstWords !== null && {
+          label: 'First words',
+          value: ms(firstWords),
+          hint: 'How long until the reply started',
+        },
+        total !== null && { label: 'Total', value: ms(total) },
+        tokensPerSecond !== null && {
+          label: 'Speed',
+          value: `${Math.round(tokensPerSecond)} tokens/s`,
+          hint: 'Output tokens a second, once words were arriving',
+        },
+        usage && { label: 'Tokens in', value: count(usage.inputTokens), hint: 'Everything sent, cached or not' },
+        usage?.inputTokens &&
+          request.estimate !== undefined && {
+            label: 'Our estimate',
+            value: estimateLabel(request.estimate, usage.inputTokens),
+            hint: 'What pockagent guessed for the same request, at about four characters a token. It runs low on code and other languages. Claude Code counts its own prompt too, so its requests come out higher than the guess.',
+          },
+        usage && {
+          label: 'Prompt cache',
+          value: cacheLabel(usage),
+          hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model.',
+        },
+        usage && { label: 'Tokens out', value: count(usage.outputTokens) },
+        thinking && {
+          label: 'Thinking',
+          value: thinking,
+          hint: 'The level this request asked for, and what the provider was sent once the AI SDK put it in its own words. A model without the level gets the nearest one below.',
+        },
+        usage && cost && { label: 'Used', value: cost, hint: describeUsage(usage) },
+      ]
+  const shown = facts.filter((fact): fact is { label: string; value: string; hint?: string } => !!fact)
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
@@ -500,9 +605,9 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
         </div>
       </div>
       {replaying && <ReplayForm request={request} onClose={() => setReplaying(false)} />}
-      {facts.length > 0 && (
+      {shown.length > 0 && (
         <div className="flex flex-wrap gap-x-5 gap-y-1">
-          {facts.map((fact) => (
+          {shown.map((fact) => (
             <div key={fact.label} title={fact.hint}>
               <div className="text-[11px] text-muted-foreground">{fact.label}</div>
               <div className="tabular-nums">{fact.value}</div>
@@ -532,7 +637,8 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           </button>
         ))}
       </div>
-      {tab === 'sent' && <SentTab request={request} />}
+      {tab === 'sent' && (transcription ? <TranscriptionSentTab request={request} /> : <SentTab request={request} />)}
+      {tab === 'transcript' && <TranscriptTab request={request} />}
       {tab === 'diff' && <DiffTab request={request} />}
       {tab === 'compare' && <CompareTab request={request} />}
       {tab === 'wire' && <WireTab request={request} />}

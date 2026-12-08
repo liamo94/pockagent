@@ -7,6 +7,7 @@ import {
   FolderIcon,
   GlobeIcon,
   LoaderCircleIcon,
+  ScanTextIcon,
   XIcon,
 } from 'lucide-react'
 import { audioSummary } from '@shared/audio'
@@ -95,6 +96,7 @@ export function AttachmentChip({
   page,
   waiting,
   unseen,
+  described,
   actions,
   onRemove,
   size = 'md',
@@ -104,9 +106,11 @@ export function AttachmentChip({
   imageUrl?: string
   /**
    * An image the model can't see: it gets a line naming it instead (shared/capabilities.ts). The
-   * chip says so, and clicking the warning switches model.
+   * chip says so; clicking the warning switches model, and the button beside it has it described.
    */
-  unseen?: { model: string; onSwitch: () => void }
+  unseen?: { model: string; onSwitch: () => void; onDescribe: () => void }
+  /** An image described for models that can't see (6.29): they read that in its place. */
+  described?: boolean
   pdf?: PdfSending
   document?: DocumentInfo
   /** Audio's length and words. */
@@ -190,17 +194,37 @@ export function AttachmentChip({
           </div>
         </div>
       )}
-      {imageUrl && unseen && (
-        <button
-          type="button"
-          onClick={unseen.onSwitch}
-          title={`${unseen.model} can’t see images, so it’s only told there’s one called ${name}. Click to switch model.`}
-          aria-label={`${unseen.model} can’t see images. Switch model`}
-          className="absolute bottom-1 left-1 rounded-full border border-amber-500/40 bg-popover p-0.5 text-amber-600 dark:text-amber-400"
+      {imageUrl && waiting && (
+        <div
+          title={waiting}
+          className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/60 text-muted-foreground"
         >
-          <EyeOffIcon className="size-3" />
-        </button>
+          <LoaderCircleIcon className="size-4 animate-spin" />
+        </div>
       )}
+      {imageUrl && unseen && !waiting && (
+        <>
+          <button
+            type="button"
+            onClick={unseen.onSwitch}
+            title={`${unseen.model} can’t see images, so it’s only told there’s one called ${name}. Click to switch model.`}
+            aria-label={`${unseen.model} can’t see images. Switch model`}
+            className="absolute bottom-1 left-1 rounded-full border border-amber-500/40 bg-popover p-0.5 text-amber-600 dark:text-amber-400"
+          >
+            <EyeOffIcon className="size-3" />
+          </button>
+          <button
+            type="button"
+            onClick={unseen.onDescribe}
+            title={`Describe it with a model that can see, so ${unseen.model} reads the description instead. One small call.`}
+            aria-label={`Describe ${name} for ${unseen.model}`}
+            className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <ScanTextIcon className="size-3" />
+          </button>
+        </>
+      )}
+      {imageUrl && described && !waiting && <DescribedBadge />}
       {menu.button}
       <button
         type="button"
@@ -257,6 +281,18 @@ export function FolderChip({
         <XIcon className="size-3" />
       </button>
     </div>
+  )
+}
+
+/** On an image described for models that can't see (6.29), in the composer or sent. */
+export function DescribedBadge() {
+  return (
+    <span
+      title="Described: models that can’t see images read its description in its place"
+      className="absolute bottom-1 left-1 rounded-full border bg-popover p-0.5 text-teal"
+    >
+      <ScanTextIcon className="size-3" />
+    </span>
   )
 }
 
