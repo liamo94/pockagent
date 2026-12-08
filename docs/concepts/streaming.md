@@ -33,6 +33,8 @@ things keep the work small and the same size all the way through:
   change, so `MarkdownBlocks` (`shared/markdown-blocks.ts`) remembers where the last block starts
   and only parses from there. The UI renders each finished block once and keeps it. Two things
   reach across blocks, link definitions and footnotes, so a reply with either renders whole.
+  A code block is one block however long it gets, so while one is open the UI cuts its code into
+  runs of lines and highlights each run once, redoing only the last (`shared/streaming-code.ts`).
 - **Draw at most once a frame.** The screen redraws 60 to 120 times a second. Updates that arrive
   between two frames are applied together in one store update (`Batcher` in `shared/batcher.ts`),
   so React renders once for all of them.

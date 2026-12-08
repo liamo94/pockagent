@@ -15,6 +15,8 @@ export interface CommandContext {
   messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean
+  /** The composer has something typed in it, so ⌘⇧P can preview it. */
+  hasDraft: boolean
   /** The text of the reply to your latest message, or null (none yet, or no text). */
   lastReply: string | null
   /** The header's provider and model, or null while Settings covers the chat. */
@@ -269,6 +271,12 @@ export const COMMANDS = [
     when: canPasteLastReply,
   },
   {
+    id: 'paste-last-reply-markdown',
+    title: 'Paste last reply as Markdown',
+    runsIn: 'window',
+    when: canPasteLastReply,
+  },
+  {
     id: 'paste-last-reply-plain',
     title: 'Paste last reply as plain text',
     runsIn: 'window',
@@ -286,6 +294,25 @@ export const COMMANDS = [
     title: 'Copy last reply',
     runsIn: 'window',
     shortcut: 'Shift+Command+C',
+    when: (ctx) => !!ctx.lastReply,
+  },
+  {
+    id: 'toggle-composer-preview',
+    title: 'Preview message',
+    runsIn: 'window',
+    shortcut: 'Shift+Command+P',
+    when: (ctx) => ctx.hasDraft,
+  },
+  {
+    id: 'copy-last-reply-markdown',
+    title: 'Copy last reply as Markdown',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.lastReply,
+  },
+  {
+    id: 'copy-last-reply-plain',
+    title: 'Copy last reply as plain text',
+    runsIn: 'window',
     when: (ctx) => !!ctx.lastReply,
   },
   {

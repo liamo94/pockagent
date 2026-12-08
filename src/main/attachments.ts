@@ -2,6 +2,7 @@ import { protocol } from 'electron'
 import type { ChatStore } from '@core/storage/chat-store'
 import { audioType, MAX_TRANSCRIBE_BYTES } from '@shared/audio'
 import { documentFormat } from '@shared/documents'
+import { PREVIEW_SCHEME } from '@shared/html-preview'
 import { isWebUrl } from '@shared/pages'
 import type { AttachmentInput } from '@shared/types'
 
@@ -25,10 +26,14 @@ const LIMITS = {
   page: MAX_TEXT_BYTES,
 }
 
-/** Must run before the app is ready. */
-export function registerAttachmentScheme(): void {
+/**
+ * The app's own schemes: attachments, and previews of HTML and SVG (main/previews.ts). Must run
+ * before the app is ready, and only once: Electron keeps the last list it's given.
+ */
+export function registerSchemes(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true } },
   ])
 }
 

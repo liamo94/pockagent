@@ -1,7 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app, shell } from 'electron'
-import { readDocument } from '@core/ai/context/office'
 import { readPdf } from '@core/ai/context/pdf'
 import { fetchLink } from '@core/ai/context/web-page'
 import { attachmentFileName } from '@core/lib/file-name'
@@ -15,7 +14,7 @@ import { exclusive } from '../exclusive'
 import { platform } from '../platform'
 import { pickScreenshot } from '../screenshot'
 
-export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): ApiGroups['attachments'] => {
+export const attachmentsApi = ({ transcriber, store, chatWindow, documents }: AppContext): ApiGroups['attachments'] => {
   /**
    * An attachment's bytes, and the name to write them under (attachmentFileName): from the database
    * for a saved one, as they are for one in the composer.
@@ -35,7 +34,7 @@ export const attachmentsApi = ({ transcriber, store, chatWindow }: AppContext): 
       const format = documentFormat(name)
       if (!format) throw new Error(`${name} isn’t a Word, Excel or PowerPoint file.`)
       checkAttachments([{ kind: 'document', name, mediaType: DOCUMENT_FORMATS[format].mediaType, data }])
-      return readDocument(name, format, data).info
+      return (await documents.read(name, format, data)).info
     },
     transcribe: async (name, data, seconds, chatId) => {
       const done = await transcriber.transcribe({ name, data, seconds, chatId })

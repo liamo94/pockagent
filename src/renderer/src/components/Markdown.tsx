@@ -4,6 +4,7 @@ import {
   Fragment,
   memo,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -22,13 +23,23 @@ import ReactMarkdown, {
   type UrlTransform,
 } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { toast } from 'sonner'
 import remarkMath from 'remark-math'
 import rehypeHighlight from 'rehype-highlight'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 // Copying a selection with maths in it gives the maths' LaTeX, not KaTeX's pieces of text.
 import 'katex/contrib/copy-tex'
-import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, TriangleAlertIcon, WrapTextIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ClipboardPasteIcon,
+  CopyIcon,
+  GlobeIcon,
+  Maximize2Icon,
+  TriangleAlertIcon,
+  WrapTextIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -40,15 +51,22 @@ import {
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { DiagramView } from './DiagramView'
+import { PreviewDialog, PreviewFrame } from './Preview'
+import { ReplyImage } from './ReplyImage'
 import { api, reportErrors } from '@/lib/api'
 import { copyText, pasteBack } from '@/lib/commands'
-import { useStore } from '@/lib/store'
+import { diagramBackground, diagramPng, drawDiagram, drawnAlready, useDiagramTheme } from '@/lib/mermaid'
+import { previewUrl, previewUrlNow } from '@/lib/previews'
+import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
 import { checkLink, linkKind, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
-import { codeChunks, fencedCode } from '@shared/streaming-code'
+import { previewFirst, previewKey, previewKind, webKey, type PreviewKind } from '@shared/html-preview'
+import { diagramError, diagramKey, isMermaid, standaloneSvg } from '@shared/mermaid'
+import { codeChunks, streamingCode } from '@shared/streaming-code'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
 import type { Element, ElementContent, Root } from 'hast'
 
@@ -56,6 +74,8 @@ import type { Element, ElementContent, Root } from 'hast'
 const Streaming = createContext(false)
 /** The Markdown being rendered, which react-markdown's node positions point into. */
 const Source = createContext('')
+/** The message the Markdown is in, so what you switch in it is kept (shared/open-folds.ts). */
+const MessageId = createContext('')
 
 /** Pulls plain text back out of rendered children: highlighted code for Copy and Paste, a link's text. */
 function textOf(node: ReactNode): string {
@@ -99,11 +119,16 @@ export function CopyButton({
   )
 }
 
-/** Whether a line of the code in `pre` is too long for it: wider than the block, or wrapped. */
-function useTooLong(pre: RefObject<HTMLPreElement | null>, wrap: boolean, text: string): boolean {
+/**
+ * Whether a line of the code in `pre` is too long for it: wider than the block, or wrapped.
+ * `shown`: the code is on the page, not a diagram drawn from it; checked again when it comes back.
+ */
+function useTooLong(pre: RefObject<HTMLPreElement | null>, wrap: boolean, text: string, shown: boolean): boolean {
   const [tooLong, setTooLong] = useState(false)
   useLayoutEffect(() => {
-    const element = pre.current!
+    const element = pre.current
+    // A diagram is showing instead of the code.
+    if (!element) return
     const measure = (): void => {
       if (!wrap) return setTooLong(element.scrollWidth > element.clientWidth)
       // Wrapped, the code is taller than one line per line.
@@ -116,7 +141,7 @@ function useTooLong(pre: RefObject<HTMLPreElement | null>, wrap: boolean, text: 
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [pre, wrap, text])
+  }, [pre, wrap, text, shown])
   return tooLong
 }
 
@@ -145,12 +170,23 @@ function holdInPlace(block: HTMLElement, top: number): void {
   correct()
 }
 
-/** A code block as react-markdown gives it: `<pre>` with a highlighted `<code>` in it. */
+/**
+ * A code block as react-markdown gives it: `<pre>` with a highlighted `<code>` in it. A finished
+ * Mermaid block is drawn (`MermaidBlock`), and HTML and SVG can be previewed (`PreviewBlock`).
+ */
 function CodeBlock({ children }: ComponentProps<'pre'>) {
   const streaming = useContext(Streaming)
   const code = children as { props?: { className?: string; children?: ReactNode } } | undefined
   const language = /language-([\w-]+)/.exec(code?.props?.className ?? '')?.[1]
   const text = textOf(code?.props?.children).replace(/\n$/, '')
+  if (isMermaid(language) && !streaming) return <MermaidBlock source={text}>{children}</MermaidBlock>
+  const preview = previewKind(language, text)
+  if (preview && !streaming)
+    return (
+      <PreviewBlock kind={preview} source={text}>
+        {children}
+      </PreviewBlock>
+    )
   return (
     <CodeFrame language={language} text={text} streaming={streaming}>
       {children}
@@ -158,22 +194,34 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
   )
 }
 
-/** A code block's header (its language, Wrap, Copy and Paste) and `<pre>`, around its `<code>`. */
+/**
+ * A code block's header (its language, Wrap, Copy and Paste) and `<pre>`, around its `<code>`.
+ * A diagram puts its toggle in `controls`, its image menu in `actions`, an error in `note`, and
+ * itself in `drawing`, which shows instead of the code.
+ */
 function CodeFrame({
   language,
   text,
   streaming,
   children,
+  controls,
+  actions,
+  note,
+  drawing,
 }: {
   language?: string
   text: string
   streaming: boolean
   children: ReactNode
+  controls?: ReactNode
+  actions?: ReactNode
+  note?: ReactNode
+  drawing?: ReactNode
 }) {
   const wrap = useStore((s) => s.settings?.wrapCode ?? false)
   const block = useRef<HTMLDivElement>(null)
   const pre = useRef<HTMLPreElement>(null)
-  const tooLong = useTooLong(pre, wrap, text)
+  const tooLong = useTooLong(pre, wrap, text, !drawing)
 
   // Wrapping reflows every code block above this one too: keep the one you pressed Wrap on where it was.
   useLayoutEffect(() => {
@@ -185,9 +233,12 @@ function CodeFrame({
   return (
     <div ref={block} className="overflow-hidden rounded-lg border bg-code-bg">
       <div data-no-find className="flex items-center justify-between border-b px-3 py-1">
-        <span className="text-xs text-muted-foreground">{language ?? 'code'}</span>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          {language ?? 'code'}
+          {controls}
+        </span>
         <span className="flex items-center gap-0.5">
-          {tooLong && (
+          {tooLong && !drawing && (
             <Button
               title={wrap ? 'Scroll long lines sideways, in every code block' : 'Wrap long lines, in every code block'}
               aria-label="Wrap long lines"
@@ -204,6 +255,7 @@ function CodeFrame({
             </Button>
           )}
           <CopyButton text={text} />
+          {actions}
           {!streaming && (
             <Button
               title="Paste this code into the app you came from"
@@ -216,12 +268,243 @@ function CodeFrame({
           )}
         </span>
       </div>
-      <pre
-        ref={pre}
-        className={cn('overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed', wrap && 'code-wrap')}
+      {note}
+      {drawing ?? (
+        <pre
+          ref={pre}
+          className={cn('overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed', wrap && 'code-wrap')}
+        >
+          {children}
+        </pre>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A finished ```` ```mermaid ```` block, drawn as a diagram (renderer/src/lib/mermaid.ts), with
+ * Diagram and Code to switch to its source, kept per message in the store (shared/mermaid.ts).
+ * Until it's drawn, and if it can't be, it shows as code; one that can't be says why. Click the
+ * diagram to enlarge it. Copy and Paste give its source; the menu by Copy gives it as an image.
+ */
+function MermaidBlock({ source, children }: { source: string; children: ReactNode }) {
+  const messageId = useContext(MessageId)
+  const [showSource, setShowSource] = useFold(diagramKey(messageId, source))
+  const theme = useDiagramTheme()
+  const [drawn, setDrawn] = useState(() => drawnAlready(source, theme))
+  const [enlarged, setEnlarged] = useState(false)
+  useEffect(() => {
+    let current = true
+    void drawDiagram(source, theme).then((result) => current && setDrawn(result))
+    return () => {
+      current = false
+    }
+  }, [source, theme])
+  const svg = drawn && 'svg' in drawn ? drawn.svg : null
+  const error = drawn && 'error' in drawn ? drawn.error : null
+
+  const saveAs = (name: string, mediaType: string, data: Uint8Array): void =>
+    void api.attachments.saveAs({ kind: 'image', name, mediaType, data }).then(
+      (saved) => saved && toast(`Saved ${saved}.`),
+      (failed: Error) => toast.error(failed.message),
+    )
+  const png = (): Promise<Uint8Array> => diagramPng(svg!, diagramBackground())
+  const toggle = (
+    <span className="flex rounded-md bg-muted p-0.5" role="group" aria-label="Show as">
+      {(['Diagram', 'Code'] as const).map((view) => {
+        const on = (view === 'Code') === (showSource || !svg)
+        return (
+          <button
+            key={view}
+            type="button"
+            aria-pressed={on}
+            disabled={!svg}
+            title={!svg && error ? 'This diagram couldn’t be drawn' : undefined}
+            onClick={() => setShowSource(view === 'Code')}
+            className={cn(
+              'rounded px-1.5 leading-5 disabled:opacity-50',
+              on ? 'bg-background text-foreground shadow-xs' : 'hover:text-foreground',
+            )}
+          >
+            {view}
+          </button>
+        )
+      })}
+    </span>
+  )
+  const imageMenu = svg && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          title="More ways to copy and save"
+          aria-label="More ways to copy and save"
+          variant="quiet"
+          size="icon-action"
+        >
+          <ChevronDownIcon className="size-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          onSelect={() =>
+            void png()
+              .then((image) => api.clipboard.writeImage(image))
+              .then(
+                () => toast('Diagram copied as an image.'),
+                (failed: Error) => toast.error(failed.message),
+              )
+          }
+        >
+          Copy as image
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => saveAs('Diagram.svg', 'image/svg+xml', new TextEncoder().encode(standaloneSvg(svg)))}
+        >
+          Save as SVG…
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void png().then((image) => saveAs('Diagram.png', 'image/png', image))}>
+          Save as PNG…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  return (
+    <div data-no-find>
+      <CodeFrame
+        language="mermaid"
+        text={source}
+        streaming={false}
+        controls={toggle}
+        actions={imageMenu}
+        note={
+          error && (
+            <div title={error} className="border-b px-3 py-1.5 text-xs text-destructive">
+              Couldn’t draw this diagram: {diagramError(error)}
+            </div>
+          )
+        }
+        drawing={
+          svg && !showSource ? (
+            <button
+              type="button"
+              title="Enlarge"
+              aria-label="Enlarge the diagram"
+              onClick={() => setEnlarged(true)}
+              className="block w-full cursor-zoom-in bg-card px-3 py-3"
+            >
+              {/* Mermaid's own SVG, drawn with securityLevel 'strict', which sanitises it. */}
+              <span className="diagram flex justify-center" dangerouslySetInnerHTML={{ __html: svg }} />
+            </button>
+          ) : undefined
+        }
       >
         {children}
-      </pre>
+      </CodeFrame>
+      {svg && <DiagramView svg={svg} open={enlarged} onOpenChange={setEnlarged} />}
+    </div>
+  )
+}
+
+/**
+ * A finished HTML or SVG block, with Preview and Code in its header. An SVG or a whole page shows
+ * its preview first, a fragment its code (shared/html-preview.ts); switching is kept per message
+ * in the store. The preview is a page main serves on its own origin, in a sandboxed frame
+ * (Preview.tsx), kept off the network until you press Load from the web.
+ */
+function PreviewBlock({ kind, source, children }: { kind: PreviewKind; source: string; children: ReactNode }) {
+  const messageId = useContext(MessageId)
+  const first = previewFirst(kind, source)
+  const [switched, setSwitched] = useFold(previewKey(messageId, source))
+  const [web, setWeb] = useFold(webKey(messageId, source))
+  const showPreview = first !== switched
+  const [made, setMade] = useState(() => ({ web, url: previewUrlNow(kind, source, web) }))
+  const [enlarged, setEnlarged] = useState(false)
+  useEffect(() => {
+    if (!showPreview) return
+    let current = true
+    void previewUrl(kind, source, web).then(
+      (url) => current && setMade({ web, url }),
+      (failed: Error) => toast.error(failed.message),
+    )
+    return () => {
+      current = false
+    }
+  }, [kind, source, web, showPreview])
+  // Until the page for the new setting is ready, keep showing the old one.
+  const url = made.url
+
+  const toggle = (
+    <span className="flex rounded-md bg-muted p-0.5" role="group" aria-label="Show as">
+      {(['Preview', 'Code'] as const).map((view) => {
+        const on = (view === 'Preview') === showPreview
+        return (
+          <button
+            key={view}
+            type="button"
+            aria-pressed={on}
+            onClick={() => setSwitched((view === 'Preview') !== first)}
+            className={cn(
+              'rounded px-1.5 leading-5',
+              on ? 'bg-background text-foreground shadow-xs' : 'hover:text-foreground',
+            )}
+          >
+            {view}
+          </button>
+        )
+      })}
+    </span>
+  )
+  const previewActions = showPreview && (
+    <>
+      <Button
+        title={
+          web
+            ? 'Stop loading from the web: only what’s in the code'
+            : 'Load from the web: let this preview fetch scripts, styles, fonts and images it links to'
+        }
+        aria-label="Load from the web"
+        aria-pressed={web}
+        variant="quiet"
+        size="icon-action"
+        className={cn(web && 'bg-muted text-foreground')}
+        onClick={() => setWeb(!web)}
+      >
+        <GlobeIcon className="size-3.5" />
+      </Button>
+      <Button
+        title="Enlarge"
+        aria-label="Enlarge the preview"
+        variant="quiet"
+        size="icon-action"
+        disabled={!url}
+        onClick={() => setEnlarged(true)}
+      >
+        <Maximize2Icon className="size-3.5" />
+      </Button>
+    </>
+  )
+  return (
+    // ⌘F goes by how a block starts: it skips the code of one that starts as a preview (shared/find.ts).
+    <div data-no-find={first || undefined}>
+      <CodeFrame
+        language={kind}
+        text={source}
+        streaming={false}
+        controls={toggle}
+        actions={previewActions}
+        drawing={
+          showPreview ? (
+            url ? (
+              <PreviewFrame url={url} title={`Preview of the ${kind.toUpperCase()}`} fit />
+            ) : (
+              <div className="h-[150px] bg-white" />
+            )
+          ) : undefined
+        }
+      >
+        {children}
+      </CodeFrame>
+      {url && <PreviewDialog url={url} open={enlarged} onOpenChange={setEnlarged} />}
     </div>
   )
 }
@@ -488,6 +771,12 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   )
 }
 
+/** An image in a reply: shown, or loaded on click if it's from the web (`ReplyImage`). */
+function Image({ src, alt }: ComponentProps<'img'> & ExtraProps) {
+  const messageId = useContext(MessageId)
+  return <ReplyImage src={typeof src === 'string' ? src : ''} alt={alt ?? ''} messageId={messageId} />
+}
+
 /** Display maths, with a Copy LaTeX button while the pointer is over it. */
 function MathBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
   const tex = String(node?.properties.dataTex ?? '')
@@ -507,9 +796,18 @@ function MathBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
   )
 }
 
-/** Links keep any scheme, so another app's can ask before opening; script and data links go. */
+/**
+ * Links keep any scheme, so another app's can ask before opening; script and data links go.
+ * Images keep a `data:` address, which `ReplyImage` shows if it's an image.
+ */
 const urlTransform: UrlTransform = (url, key) =>
-  key === 'href' ? (url.startsWith('#') || linkKind(url) !== 'blocked' ? url : '') : defaultUrlTransform(url)
+  key === 'href'
+    ? url.startsWith('#') || linkKind(url) !== 'blocked'
+      ? url
+      : ''
+    : key === 'src' && /^data:image\//i.test(url)
+      ? url
+      : defaultUrlTransform(url)
 
 const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSettleMath]
 // Maths that doesn't parse shows as its source: quietly while its block streams in (it may only
@@ -536,6 +834,7 @@ const components = {
   pre: CodeBlock,
   table: TableBlock,
   a: Link,
+  img: Image,
   // rehypeMathBlocks' own element; react-markdown's types only list HTML's.
   'math-block': MathBlock,
 } as Components
@@ -561,13 +860,30 @@ const Block = memo(function Block({ text: written, streaming }: { text: string; 
 })
 
 /**
- * Reply text: GitHub-flavoured Markdown with maths and highlighted code. Links say where they go
- * and open through main (`Link`). It's rendered block by block (shared/markdown-blocks.ts), so
- * as a reply streams in, finished blocks stay as they are and only the last one is parsed again.
- * A finished code block gets its language guessed and its Paste button straight away; the last
- * one waits until `streaming` ends.
+ * Reply text: GitHub-flavoured Markdown with maths, highlighted code and Mermaid diagrams. Links
+ * say where they go and open through main (`Link`). It's rendered block by block
+ * (shared/markdown-blocks.ts), so as a reply streams in, finished blocks stay as they are and only
+ * the last one is parsed again. A finished code block gets its language guessed and its Paste
+ * button straight away, and a diagram is drawn; the last one waits until `streaming` ends.
+ * `messageId` keeps which diagrams show their source when the message is drawn again.
  */
-export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+export const Markdown = memo(function Markdown({
+  text,
+  streaming = false,
+  messageId = '',
+}: {
+  text: string
+  streaming?: boolean
+  messageId?: string
+}) {
+  return (
+    <MessageId value={messageId}>
+      <Blocks text={text} streaming={streaming} />
+    </MessageId>
+  )
+})
+
+function Blocks({ text, streaming }: { text: string; streaming: boolean }) {
   const [blocks] = useState(() => new MarkdownBlocks())
   if (crossesBlocks(text)) {
     return (
@@ -579,7 +895,7 @@ export const Markdown = memo(function Markdown({ text, streaming = false }: { te
   const { done, last } = blocks.split(text)
   // A code block streaming in is rendered a run of lines at a time, rather than whole every frame.
   // Once its closing fence is in, it's finished: render it as one, and what's after it on its own.
-  const code = streaming ? fencedCode(last) : null
+  const code = streaming ? streamingCode(last) : null
   return (
     <div data-find className="markdown selectable">
       {done.map((block, i) => (
@@ -597,4 +913,4 @@ export const Markdown = memo(function Markdown({ text, streaming = false }: { te
       )}
     </div>
   )
-})
+}
