@@ -114,6 +114,8 @@ export interface TextSwitch {
   saves: number
   /** The older PDFs that go as the file in its place, having gone as text with it. */
   inPlace: string[]
+  /** It has no text (a scan, likely), so as text the model reads nothing of it. */
+  noText: boolean
 }
 
 export function textSwitch(messages: Message[], maxPages: number, attachmentId: string): TextSwitch {
@@ -131,5 +133,6 @@ export function textSwitch(messages: Message[], maxPages: number, attachmentId: 
   return {
     saves: file.tokens - text.tokens,
     inPlace: pdfs.filter((_, i) => text.asFiles[i] && !file.asFiles[i]).map((a) => a.name),
+    noText: pdfs.find((a) => a.id === attachmentId)?.pdf?.chars === 0,
   }
 }

@@ -1122,6 +1122,28 @@ describe('ChatService', () => {
     expect((await store.getChat(chat.id))!.model).toEqual(model)
   })
 
+  it('continues a rerun’s cut-off reply with the context its own model takes', async () => {
+    const replies = [streamOf(['ok']), streamOf(['Once'], { finish: 'length' }), streamOf([' more.'])]
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    // The chat's model can't see; the model it's rerun on (not in the list) is taken to.
+    const { store, service } = setup(chatModel, { blind: true })
+    const chat = await store.createChat(model)
+    const png = { kind: 'image' as const, name: 'shot.png', mediaType: 'image/png', data: new Uint8Array([1, 2, 3]) }
+    await service.send(chat.id, 'What’s this?', [png])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.regenerate(chat.id, undefined, { providerId: 'anthropic', modelId: 'claude-other' })
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+    await service.continueReply(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const kinds = (call: number) =>
+      chatModel.doStreamCalls[call]!.prompt.find((m) => m.role === 'user')!.content.map((p) => p.type)
+    expect(kinds(0)).toEqual(['text', 'text'])
+    expect(kinds(1)).toEqual(['file', 'text'])
+    // Not the chat's model, which would get a line in the image's place.
+    expect(kinds(2)).toEqual(['file', 'text'])
+  })
+
   it('answers side by side with a second model, and keeps the one you pick', async () => {
     const replies = ['From A', 'From B', 'C', 'D', 'Next'].map((text) => streamOf([text]))
     const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })

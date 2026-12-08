@@ -87,6 +87,10 @@ export function savedShapes(prompts: { name: string; shape: ReplyShape | null }[
   })
 }
 
+/** Whether `format` is the shape `picked` asks for: by name and schema, as two prompts can share a name. */
+export const sameShape = (format: ReplyFormat, picked: ReplyFormat | null): boolean =>
+  !!picked && format.name === picked.name && JSON.stringify(format.schema) === JSON.stringify(picked.schema)
+
 /** A shape's top-level fields as the card names them, for a hover: "Title, When, People". */
 export function shapeFieldNames(schema: JsonSchema): string {
   return Object.keys((schema as { properties?: Record<string, unknown> }).properties ?? {})

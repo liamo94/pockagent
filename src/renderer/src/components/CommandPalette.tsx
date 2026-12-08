@@ -77,7 +77,7 @@ import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { rerunTarget } from '@shared/message-actions'
 import { siteOf, typedUrl } from '@shared/pages'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
-import { savedShapes, shapeFieldNames } from '@shared/structured'
+import { sameShape, savedShapes, shapeFieldNames } from '@shared/structured'
 import type { Appearance, ModelRef, ReplyFormat } from '@shared/types'
 import {
   CommandDialog,
@@ -464,9 +464,10 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
               </CommandItem>
             )}
             {pageShapes.map((format) => (
+              // By its place in the list: two saved prompts can share a name.
               <CommandItem
-                key={format.name}
-                value={`shape:${format.name}`}
+                key={shapes.indexOf(format)}
+                value={`shape:${shapes.indexOf(format)}:${format.name}`}
                 onSelect={() => close(() => setDraftFormat(format))}
               >
                 <BracesIcon />
@@ -474,7 +475,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
                   <div className="truncate">{format.name}</div>
                   <div className="truncate text-xs text-muted-foreground">{shapeFieldNames(format.schema)}</div>
                 </div>
-                {format.name === draftFormat?.name && <CheckIcon className="text-teal" />}
+                {sameShape(format, draftFormat) && <CheckIcon className="text-teal" />}
               </CommandItem>
             ))}
             {shapes.length === 0 && (

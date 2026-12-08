@@ -40,7 +40,8 @@ and Claude Code login, so they're best run together. Tasks 19 and 27 are the sam
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
 then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a
 second review; then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the
-end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
+end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13). The second review added
+37, not placed yet.
 
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
@@ -82,6 +83,12 @@ end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
     reply. The Agent SDK reports the level it applied (`get_settings`'s `applied.effort`, or the
     init message's `effort` on some hosts): check what a real run reports, and save that as the
     level sent. Concept page: reasoning.
+
+37. **Describe a saved prompt's images.** 6.29 describes an image in a chat when you ask; a saved
+    prompt's images still reach a model that can't see as a line naming them. Describe each once
+    when it's added in Settings → Saved prompts, as audio is transcribed there (6.26): keep the
+    description in `prompt_attachments.extracted_text`, and `promptFiles` hands it on as the
+    image's `description`. Concept page: context.
 
 ## Phase 7: Privacy
 
@@ -354,6 +361,10 @@ screen.
   - Every icon button has a tooltip with its shortcut.
   - Search snippets highlight the "…" at their end as if it matched.
   - Long chat titles, model names and error messages truncate or wrap cleanly in the small window.
+  - A sent PDF's chip and Chat info count the composer's PDFs too, which go first: once sent, they
+    can push an older PDF past the page limit to text, though its chip said the file (6.22).
+  - Hide Describe (the composer chip's button and the ⋯ item) when no connected model can see.
+    That needs `pickDescriber` in `shared/` so the UI can ask it (6.29).
 - **Animations:** short (under 200 ms), on purpose, and off when Reduce Motion is on.
   - The window fades and scales in when it opens and out when it hides, like Spotlight.
   - A calmer waiting state before the first words than a bare spinner, with "Thinking" while the

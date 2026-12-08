@@ -86,7 +86,8 @@ can't see]` in each image's place. Not just the new one: every request resends t
   word, and the numbers in a chart. The description is saved with the image, the way audio
   keeps its transcript, and goes as `<image name="photo.png">…</image>` in the image's place, to
   models that can't see only. It's the same move as transcription: turn an input the model can't
-  take into text it can. It costs one call, to a small model that sees, so it's never automatic.
+  take into text it can. It costs one call, to a small model that sees (the cheapest that does,
+  when the models you use can't), so it's never automatic.
   What it loses is what a description leaves out: the model can't look again for something it
   didn't mention.
 

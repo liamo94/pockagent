@@ -131,9 +131,11 @@ function biggest({ breakdown, biggest }: ChatInfo, messages: Message[], pdfPages
       id: `pdf:${pdf.id}`,
       label: `Send ${pdf.name} as text`,
       value: change.saves > 0 ? `−${formatTokens(change.saves)} a reply` : 'Saves nothing',
-      hint: change.inPlace.length
-        ? `From now on. ${listOf(change.inPlace)} would go as the file in its place`
-        : 'From now on. Far fewer tokens, but charts and scans are lost',
+      hint: change.noText
+        ? 'From now on. It has no text, so the model would read nothing of it: it may be a scan'
+        : change.inPlace.length
+          ? `From now on. ${listOf(change.inPlace)} would go as the file in its place`
+          : 'From now on. Far fewer tokens, but charts and scans are lost',
       pdf,
       change,
     }))

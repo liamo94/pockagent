@@ -8,6 +8,7 @@ import {
   partialReply,
   readSchema,
   replyFormat,
+  sameShape,
   savedShapes,
   shapeFieldNames,
   strictSchema,
@@ -60,6 +61,16 @@ describe('savedShapes', () => {
     const shapes = savedShapes(prompts)
     expect(shapes.map((s) => s.name)).toEqual(['Event'])
     expect(shapeFieldNames(shapes[0]!.schema)).toBe('Title, Date, People, All day')
+  })
+
+  it('tells two prompts’ shapes with the same name apart', () => {
+    const [full, short] = savedShapes([
+      { name: 'Event', shape: { fields: event, schema: null } },
+      { name: 'Event', shape: { fields: [event[0]!], schema: null } },
+    ])
+    expect(sameShape(full!, savedShapes([{ name: 'Event', shape: { fields: event, schema: null } }])[0]!)).toBe(true)
+    expect(sameShape(short!, full!)).toBe(false)
+    expect(sameShape(full!, null)).toBe(false)
   })
 })
 
