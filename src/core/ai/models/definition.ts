@@ -27,6 +27,11 @@ interface Base {
    */
   cacheBreakpoints?: boolean
   /**
+   * The provider can say why a request missed the cache (core/ai/cache-diagnosis.ts), so recorded
+   * replies ask it. Anthropic can.
+   */
+  cacheDiagnostics?: boolean
+  /**
    * False when the provider can't hold its models to a JSON Schema (Claude Code): a structured
    * reply is asked for in the instructions instead, and checked after (loop/structured.ts).
    */

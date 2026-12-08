@@ -342,11 +342,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Developer and learning
 
-- **Why a request missed the cache** (Phase 6). Anthropic's cache diagnostics say where a request
-  stopped matching the one before. In the inspector, it turns a "None" under Prompt cache into a
-  reason: the system prompt changed, an earlier message was edited, a different model.
-  _Idea: the cache is a prefix match, so one changed token early on means everything after it is
-  read at full price._
 - **Automatic caching, to compare** (Phase 6). Let Anthropic place the cache breakpoint and move it
   as the chat grows, and compare it with the two pockagent places.
 - **A Mock that bills per token** (Ongoing). Mock acts like a plan, so costs, the prompt cache, the

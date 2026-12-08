@@ -1,4 +1,4 @@
-import type { RecordedRequest, RequestLabel, RequestSummary } from './types'
+import type { CacheDiagnosis, RecordedRequest, RequestLabel, RequestSummary } from './types'
 
 /**
  * How the inspector reads a recorded request (core/ai/recorder.ts): what was sent, laid out by
@@ -220,4 +220,38 @@ export function recordedInstructions(call: unknown): string {
     .messages.filter((m) => m.role === 'system')
     .flatMap((m) => m.parts.map((p) => ('text' in p ? p.text : '')))
     .join('\n\n')
+}
+
+const REASONS: Record<string, string> = {
+  model_changed: 'the model changed',
+  system_changed: 'the system prompt changed',
+  tools_changed: 'the tools changed',
+  messages_changed: 'an earlier message changed',
+  previous_message_not_found: 'Anthropic no longer has the last request to compare',
+  unavailable: 'Anthropic couldn’t compare (a setting like thinking changed, or the chat is very long)',
+}
+
+/**
+ * What Anthropic's cache diagnostics said about a request (core/ai/cache-diagnosis.ts), in a few
+ * words for the inspector beside Prompt cache. Null when there's nothing to say.
+ */
+export function cacheDiagnosisText(diagnosis: CacheDiagnosis | undefined): string | null {
+  if (!diagnosis) return null
+  switch (diagnosis.state) {
+    case 'first':
+      return null
+    case 'matched':
+      return 'Matched the last request'
+    case 'pending':
+      return 'Still comparing when the reply started'
+    case 'failed':
+      return null
+    case 'changed': {
+      const why = REASONS[diagnosis.reason] ?? diagnosis.reason.replaceAll('_', ' ')
+      const missed = diagnosis.missedTokens
+        ? ` (about ${diagnosis.missedTokens.toLocaleString('en-US')} tokens after it)`
+        : ''
+      return `${why.charAt(0).toUpperCase()}${why.slice(1)}${missed}`
+    }
+  }
 }

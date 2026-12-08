@@ -44,11 +44,7 @@ the second review), and a review at the end. Trying group C's providers for real
 (7.8 to 7.13).
 
 
-15. **Why a request missed the cache.** Anthropic's cache diagnostics (beta
-    `cache-diagnosis-2026-04-07`): send the previous reply's message id, and the response says
-    where this request stopped matching it. Show that in the inspector next to Prompt cache, so
-    "None" comes with a reason. `@ai-sdk/anthropic` 4.0.95 has no option for it, so check a newer
-    version first. Concept page: prompt caching.
+
 16. **Keep the cache across a pause.** The cache lasts 5 minutes, so a reply after a longer pause
     writes the whole chat again. Try both ways and compare the cost in the inspector: re-send the
     last request with `max_tokens: 0` shortly before the 5 minutes run out, which Anthropic bills

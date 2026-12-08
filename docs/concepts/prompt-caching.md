@@ -29,7 +29,9 @@ In pockagent, these change the start of a chat's request and so start the cache 
   go as text to make room.
 - Switching model. Each model has its own cache, so a rerun on another model, or the second
   model side by side, starts its own.
-- Changing the thinking level. Anthropic keeps the system prompt's cache but not the messages'.
+- Changing the thinking level, says Anthropic: it keeps the system prompt's cache but not the
+  messages'. In group E, though, Haiku 5.5 changed from Low to High effort still read the whole
+  chat, so it depends on the model.
 
 Regenerate is the cheap case. It sends the same chat as the reply it replaces, so the whole thing
 can be read from the cache.
@@ -108,6 +110,34 @@ counts when the system prompt reaches the minimum on its own: the no-tools note 
 tokens, so it takes your custom instructions, memory, pins or a summary. Until then, the chat's breakpoint does
 the work.
 
+## Why a request missed
+
+Usage says _that_ the cache missed, as a zero, but not why. Anthropic's **cache diagnostics** say
+why. A request sends the message id of the reply before it (`diagnostics.previous_message_id`, with
+the `cache-diagnosis-2026-04-07` beta). Anthropic keeps a fingerprint of each request that opted in,
+and compares: the response's `diagnostics` is null when nothing changed before the last
+breakpoint, or names what changed first, with roughly how many tokens came after it:
+
+```json
+{ "cache_miss_reason": { "type": "system_changed", "cache_missed_input_tokens": 4404 } }
+```
+
+The types are `model_changed`, `system_changed`, `tools_changed`, `messages_changed`, and two that
+compare nothing: `previous_message_not_found` (the last request didn't opt in, or it's too old)
+and `unavailable` (a setting like thinking changed, or the chat is very long). In a stream it
+arrives on the first event, `message_start`. It's a comparison of the requests, not of the
+cache: a null diagnosis with nothing read means the cache had simply expired.
+
+`@ai-sdk/anthropic` has no option for it, so `core/ai/cache-diagnosis.ts` is a `fetch` the provider
+is made with. It adds the field and the beta header on the way out, and reads the id and diagnosis
+from a clone of the response on the way back. The recorder keeps both with the request, and the
+next reply in the chat sends that id. Only while requests are recorded, since only the inspector
+shows it.
+
+In group E on Haiku 5.5: the next turn came back null and read the chat; a changed system prompt
+came back `system_changed` and read nothing; in the app, editing the first message came back
+`messages_changed`.
+
 ## Claude Code
 
 Claude Code caches on its own, and we can't place its breakpoints. What we can do is send it
@@ -174,7 +204,8 @@ past the minimum. Paste in a long file if you need to.
 - **Prompt cache**, above the tabs, says how many tokens in were read and written. The first reply
   writes the whole chat ("11,000 written"). The next reads that back and writes only the new turn
   ("11,000 read · 1,200 written"). "None" means nothing was cached: too short, a provider that
-  didn't cache, or more than five minutes since the last request.
+  didn't cache, or more than five minutes since the last request. For Anthropic it then says why,
+  from cache diagnostics (below): "None · The system prompt changed".
 - **Diff** compares the request with the last one in the chat. A divider says how far the start
   matches and where the last request's breakpoint was: that's as far as this one can read from
   the cache. Each message that ends with a breakpoint says so.

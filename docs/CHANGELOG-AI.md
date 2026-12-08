@@ -25,6 +25,13 @@ Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan.
   wrote the whole chat again (0 read on every turn). The transcript is now a block per turn and
   only grows at the end, and from turn 2 about 85% is read back (core/ai/harness/claude-code/
   model.ts). See concepts/prompt-caching.md#claude-code.
+- **Anthropic's cache diagnostics work through `@ai-sdk/anthropic` 4.0.95** (6.15), which has no
+  option for them, by a `fetch` that adds `diagnostics.previous_message_id` and the
+  `cache-diagnosis-2026-04-07` beta header, and reads `diagnostics` from the response or the
+  stream's `message_start` (core/ai/cache-diagnosis.ts). The provider's API version (2023-06-01)
+  takes it with the beta header. Anthropic's docs now call the feature stable, without the header,
+  on API version 2026-10-21. A changed effort (Low to High) on Haiku 5.5 still read the whole
+  chat from the cache, which the docs say it shouldn't.
 - **Each Claude Code run made a Haiku call of its own,** about 1,200 tokens in, listed in the
   result's `modelUsage`. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` stops it, and chat runs now
   set it. It also stops the CLI fetching its model catalogue, which changes `supportedModels()`

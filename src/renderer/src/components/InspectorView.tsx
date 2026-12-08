@@ -3,6 +3,7 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
+  cacheDiagnosisText,
   canReplay,
   describeCall,
   describeTranscription,
@@ -550,8 +551,8 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           },
         usage && {
           label: 'Prompt cache',
-          value: cacheLabel(usage),
-          hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model.',
+          value: [cacheLabel(usage), cacheDiagnosisText(request.cacheDiagnosis)].filter(Boolean).join(' · '),
+          hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model. While recording, Anthropic also compares each reply’s request with the last one in the chat and says what changed first, which is why it missed.',
         },
         usage && { label: 'Tokens out', value: count(usage.outputTokens) },
         thinking && {

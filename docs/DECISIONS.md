@@ -309,7 +309,9 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   chats show no caching.
 - **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
   tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
-  from the cache. A reply's hover and the chat's total say what was read from it too. Our
+  from the cache. While recording, Anthropic replies opt in to cache diagnostics, so Prompt cache
+  also says what changed since the chat's last reply ("None · The system prompt changed", "Matched
+  the last request") (6.15). Only while recording: everyday requests carry no beta flag. A reply's hover and the chat's total say what was read from it too. Our
   estimate of the same request sits beside tokens in, with how far off it was, to show where
   four characters a token holds and where it doesn't.
 - **The inspector's Diff tab compares a request with the last one in the same chat** that sent the

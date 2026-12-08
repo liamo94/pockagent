@@ -9,7 +9,8 @@ import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
 import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError } from '../errors'
-import { withCacheBreakpoints } from '../prompt-caching'
+import { CacheDiagnoser } from '../cache-diagnosis'
+import { repeats, withCacheBreakpoints } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
 import { meterUsage, type LogUsage } from '../usage-meter'
 import type { ModelCatalogue } from './catalogue'
@@ -247,8 +248,17 @@ export class ProviderRegistry {
   async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
     const price = provider.billing === 'plan' ? undefined : this.priceOf(provider, ref)
-    const metered = meterUsage(await this.signedIn(provider, ref), { ref, label, price }, this.logUsage)
-    const recorded = this.recorder.wrap(metered, { ref, label, price })
+    // While recording, ask why each reply missed the cache, for the inspector.
+    const diagnoser =
+      this.recorder.on && provider.cacheDiagnostics && repeats(label)
+        ? new CacheDiagnoser(this.recorder.lastMessageId(label.chatId, ref))
+        : undefined
+    const metered = meterUsage(
+      await this.signedIn(provider, ref, diagnoser?.fetch),
+      { ref, label, price },
+      this.logUsage,
+    )
+    const recorded = this.recorder.wrap(metered, { ref, label, price, ...(diagnoser ? { diagnoser } : {}) })
     return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label) : recorded
   }
 
@@ -296,11 +306,15 @@ export class ProviderRegistry {
   }
 
   /** The provider's model, signed in with your key or connection. */
-  private async signedIn(provider: ProviderDefinition, ref: ModelRef): Promise<LanguageModelV4> {
+  private async signedIn(
+    provider: ProviderDefinition,
+    ref: ModelRef,
+    fetch?: typeof globalThis.fetch,
+  ): Promise<LanguageModelV4> {
     if (provider.auth === 'api-key') {
       const key = await this.secrets.get(provider.id)
       if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
-      return provider.languageModel(key, ref.modelId)
+      return provider.languageModel(key, ref.modelId, fetch)
     }
     if (provider.auth === 'local') {
       const connection = this.local(provider)

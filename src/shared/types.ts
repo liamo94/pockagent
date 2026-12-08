@@ -408,7 +408,21 @@ export interface RecordedRequest {
   duration?: number
   usage?: TokenUsage
   error?: string
+  /** The provider's id for its reply, when it says: Anthropic's message id. */
+  messageId?: string
+  /** Why it missed the prompt cache, as Anthropic's cache diagnostics said (core/ai/cache-diagnosis.ts). */
+  cacheDiagnosis?: CacheDiagnosis
 }
+
+/**
+ * What Anthropic's cache diagnostics said about a request, compared with `previousId`, the last
+ * reply in the chat: there was nothing to compare with (`first`), nothing changed before the last
+ * breakpoint (`matched`), it was still comparing (`pending`), no answer came (`failed`), or
+ * `reason` changed first, such as `system_changed`.
+ */
+export type CacheDiagnosis =
+  | { previousId: string | null; state: 'first' | 'matched' | 'pending' | 'failed' }
+  | { previousId: string | null; state: 'changed'; reason: string; missedTokens?: number }
 
 /**
  * One model call's usage, kept for good in the usage log (core/ai/usage-meter.ts), whatever it was

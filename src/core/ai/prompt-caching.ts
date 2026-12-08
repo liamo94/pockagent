@@ -26,9 +26,12 @@ export const CACHE_CONTROL = { type: 'ephemeral', ttl: '5m' } as const
  */
 const REPEATS: RequestLabel['kind'][] = ['reply', 'continue', 'replay']
 
+/** Whether another call will send this call's beginning again, so it's worth caching. */
+export const repeats = (label: RequestLabel): boolean => REPEATS.includes(label.kind)
+
 /** The model, with cache breakpoints on each call made for `label`. Unchanged for one-off calls. */
 export function withCacheBreakpoints(model: LanguageModelV4, label: RequestLabel): LanguageModelV4 {
-  if (!REPEATS.includes(label.kind)) return model
+  if (!repeats(label)) return model
   return wrapLanguageModel({
     model,
     middleware: {
