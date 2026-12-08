@@ -25,6 +25,14 @@ Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan.
   wrote the whole chat again (0 read on every turn). The transcript is now a block per turn and
   only grows at the end, and from turn 2 about 85% is read back (core/ai/harness/claude-code/
   model.ts). See concepts/prompt-caching.md#claude-code.
+- **The 1-hour cache, and what it costs** (6.16, 6.17). `@ai-sdk/anthropic` takes
+  `cacheControl: { type: 'ephemeral', ttl: '1h' }` and passes Anthropic's split of writes by TTL
+  (`cache_creation`) only in the raw usage, so `fromProviderUsage` reads it there. models.dev's
+  `cache_write` is the 5-minute price; the hour's is twice input. On a 10K-token Haiku 5.5 chat a
+  reply after a 6-minute pause cost $0.00255 on the 5-minute cache, $0.00214 on the hour, and
+  $0.00152 with a `max_tokens: 0` keep-alive (refused with `stream: true`). The cache now lasts
+  an hour by default. Automatic caching (top-level `cache_control`) matched our breakpoints on a
+  growing chat but alone read nothing after an edit; we kept ours.
 - **Anthropic's cache diagnostics work through `@ai-sdk/anthropic` 4.0.95** (6.15), which has no
   option for them, by a `fetch` that adds `diagnostics.previous_message_id` and the
   `cache-diagnosis-2026-04-07` beta header, and reads `diagnostics` from the response or the

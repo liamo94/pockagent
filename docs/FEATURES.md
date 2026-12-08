@@ -16,11 +16,6 @@ _Idea_ line says what it is.
 
 ## Context and cost
 
-- **Keep the cache across a pause** (Phase 6). Anthropic's prompt cache lasts 5 minutes, so a reply
-  after a longer pause pays to write the whole chat again. Keep it warm with a cheap re-send, or
-  use the 1-hour cache, whichever costs less.
-  _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
-  (`max_tokens: 0`) costs only that read._
 - **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".
@@ -342,8 +337,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Developer and learning
 
-- **Automatic caching, to compare** (Phase 6). Let Anthropic place the cache breakpoint and move it
-  as the chat grows, and compare it with the two pockagent places.
 - **A Mock that bills per token** (Ongoing). Mock acts like a plan, so costs, the prompt cache, the
   chat's size starting from the provider's count, and Count exactly never show with it. A Mock
   model with a price, cache reads and writes in its usage, and a counting endpoint would let every

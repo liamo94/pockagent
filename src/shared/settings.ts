@@ -79,11 +79,18 @@ const modelRef = z.object({
   modelId: z.string(),
 })
 
+/** How long Anthropic's prompt cache keeps a chat: 5 minutes, or an hour at a higher write price. */
+export const CACHE_TTLS = ['5m', '1h'] as const
+export type CacheTtl = (typeof CACHE_TTLS)[number]
+export const CACHE_TTL_NAMES: Record<CacheTtl, string> = { '5m': '5 minutes', '1h': '1 hour' }
+
 export const settingsSchema = z
   .object({
     defaultModel: modelRef.nullable().default(null).catch(null),
     /** How hard a new chat's model thinks first (shared/reasoning.ts). Each chat then keeps its own. */
     newChatThinking: z.enum(REASONING_LEVELS).default('provider-default').catch('provider-default'),
+    /** How long Anthropic keeps a chat in its prompt cache (core/ai/prompt-caching.ts). */
+    cacheTtl: z.enum(CACHE_TTLS).default('1h').catch('1h'),
     /** The persona new chats start with (shared/personas.ts), or null for none. */
     newChatPersona: z.string().nullable().default(null).catch(null),
     /** The model quick answers and ⌃⌥A use, or null for the same as new chats. */

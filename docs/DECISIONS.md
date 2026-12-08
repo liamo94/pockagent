@@ -301,9 +301,15 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   its Continue was sent the reply's first part.
 - **Anthropic replies use the prompt cache.** Each reply's request marks a cache breakpoint at the
   end of the system prompt and of the latest message, so the next turn reads the chat so far from
-  the cache. Reads cost a tenth of input or less; writes a quarter more. It's the 5-minute cache,
-  since its write price is the one models.dev gives and `costOf` uses; the 1-hour one costs twice
-  the input price. Titles and summaries get no breakpoints, since nothing reads them back. OpenAI
+  the cache. Reads cost a tenth of input or less. The cache lasts an hour by default (Settings →
+  Chat → Prompt cache, or 5 minutes) (6.16): writing for an hour costs twice the input price,
+  against 1.25× for 5 minutes, but a reply after a pause of 5 to 60 minutes reads the chat
+  instead of writing it all again, which pays for it after one pause. Usage keeps how much was
+  written for an hour (`cacheWriteHourTokens`), and `costOf` prices it at `cacheWriteHour`, or
+  twice the input price. A keep-alive request was cheaper for one short pause but costs a read
+  every five minutes away, so it wasn't built. Automatic caching (Anthropic placing the
+  breakpoint) did no better than ours, and alone lost the system prompt's cache after an edit,
+  so we kept ours (6.17). Titles and summaries get no breakpoints, since nothing reads them back. OpenAI
   caches by itself and Claude Code manages its own cache, so neither gets any; a provider opts in
   with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
   chats show no caching.

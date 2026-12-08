@@ -219,7 +219,8 @@ describe('ProviderRegistry', () => {
       await generateText({ model, instructions: 'Be brief.', prompt: 'Hello' })
     }
     expect(plain.doGenerateCalls[0]!.prompt.map((m) => m.providerOptions)).toEqual([undefined, undefined])
-    const cacheControl = { type: 'ephemeral', ttl: '5m' }
+    // For an hour, Settings' default.
+    const cacheControl = { type: 'ephemeral', ttl: '1h' }
     expect(breakpoints.doGenerateCalls[0]!.prompt.map((m) => m.providerOptions)).toEqual([
       { anthropic: { cacheControl } },
       { anthropic: { cacheControl } },

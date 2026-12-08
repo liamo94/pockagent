@@ -45,18 +45,6 @@ the second review), and a review at the end. Trying group C's providers for real
 
 
 
-16. **Keep the cache across a pause.** The cache lasts 5 minutes, so a reply after a longer pause
-    writes the whole chat again. Try both ways and compare the cost in the inspector: re-send the
-    last request with `max_tokens: 0` shortly before the 5 minutes run out, which Anthropic bills
-    as a cache read (not streamed: it refuses `max_tokens: 0` with `stream: true`), or the 1-hour
-    cache. A 1-hour write costs 2× input, and models.dev's `cache_write` is the 5-minute price, so
-    `ModelPrice` needs a second write price, and usage needs Anthropic's split of writes by TTL
-    (`cache_creation.ephemeral_1h_input_tokens`), which `@ai-sdk/anthropic` doesn't pass on yet.
-    Only for the chat you're in, and a few times at most. Concept page: prompt caching.
-17. **Automatic caching, to compare.** Anthropic can place the breakpoint itself and move it as the
-    chat grows (`cacheControl` as a top-level Anthropic provider option). Try it against our two
-    breakpoints on the same chats, compare reads and cost in the inspector, and keep the simpler
-    one if it's as good. Concept page: prompt caching.
 
 20. **Coming back to a long chat.** Opening a chat sends nothing, so it costs nothing. The first
     message after a pause is the expensive one: the cache has expired, so the whole chat is written
@@ -64,8 +52,8 @@ the second review), and a review at the end. Trying group C's providers for real
     show a note above the composer with what the next message will cost, where you left off, and
     Compact or Move to a new chat (6.7). "Where you left off" is the latest compaction summary
     when there is one. Otherwise it's a button, because writing a recap reads the whole chat too.
-    Chat info says whether the cache is warm. Comes after 16, which decides how long the cache
-    lasts. Concept page: prompt caching.
+    Chat info says whether the cache is warm. 16 made the cache last an hour by default. Concept
+    page: prompt caching.
 
 37. **Describe a saved prompt's images.** 6.29 describes an image in a chat when you ask; a saved
     prompt's images still reach a model that can't see as a line naming them. Describe each once
