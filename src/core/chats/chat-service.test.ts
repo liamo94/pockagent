@@ -784,6 +784,32 @@ describe('ChatService', () => {
     })
   })
 
+  it('deletes a version on screen with what’s below it, and Undo puts it back with its files', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
+    const chat = await store.createChat(model)
+    const file = {
+      kind: 'text' as const,
+      name: 'a.md',
+      mediaType: 'text/markdown',
+      data: new TextEncoder().encode('hi'),
+    }
+    await service.send(chat.id, 'Q', [file])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [q] = await store.listMessages(chat.id)
+    await service.edit(chat.id, q!.id, 'Q again')
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [edited] = await store.listMessages(chat.id)
+
+    const { deleted, below } = await service.deleteVersion(chat.id, edited!.id)
+    expect(below).toBe(1)
+    expect((await store.listMessages(chat.id)).map((m) => messageText(m))).toEqual(['Q', 'ok'])
+    await service.restoreVersion(chat.id, deleted)
+    const back = await store.listMessages(chat.id)
+    expect(back.map((m) => messageText(m))).toEqual(['Q again', 'ok'])
+    expect(back[0]!.attachments.map((a) => a.name)).toEqual(['a.md'])
+    await expect(service.deleteVersion(chat.id, 'not-on-screen')).rejects.toThrow('on screen')
+  })
+
   it('names an image in place of sending it to a model that can’t see', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
     const { store, service } = setup(chatModel, { blind: true })

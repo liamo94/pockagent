@@ -73,8 +73,6 @@ _Idea_ line says what it is.
   Claude Code can say the level it applied, so the note could say that instead.
   _Idea: a harness sits between you and the model and makes its own choices, so what you ask the
   harness for isn't always what the model gets._
-- **Delete a branch** (Phase 6). Branches pile up as you edit, and there's no way to remove one you
-  don't want, short of deleting the chat.
 
 ## Rendering replies
 

@@ -21,6 +21,7 @@ import {
   PinIcon,
   RotateCcwIcon,
   ScanSearchIcon,
+  Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
@@ -51,7 +52,16 @@ import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions } from '@/lib/attachment-actions'
 import { formatBytes } from '@/lib/attachments'
-import { copyReply, copyText, inspect, pasteBack, pasteReply, runCommand, useShortcutHint } from '@/lib/commands'
+import {
+  copyReply,
+  copyText,
+  deleteVersion,
+  inspect,
+  pasteBack,
+  pasteReply,
+  runCommand,
+  useShortcutHint,
+} from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -445,6 +455,17 @@ function BranchSwitcher({ message }: { message: Message }) {
       >
         <ChevronRightIcon className="size-3.5" />
       </Button>
+      <Button
+        variant="quiet"
+        size="icon-action"
+        aria-label="Delete this version"
+        title="Delete this version and what's below it on its branch"
+        disabled={busy}
+        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        onClick={() => deleteVersion(message)}
+      >
+        <Trash2Icon className="size-3.5" />
+      </Button>
     </div>
   )
 }
@@ -498,6 +519,7 @@ function MoreMenu({ message, text }: { message: Message; text: string }) {
   const pinMessage = useStore((s) => s.pinMessage)
   const setRemembering = useStore((s) => s.setRemembering)
   const forkFrom = useStore((s) => s.forkFrom)
+  const busy = useBusy(message.chatId)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -519,6 +541,11 @@ function MoreMenu({ message, text }: { message: Message; text: string }) {
         <DropdownMenuItem onSelect={() => reportErrors(forkFrom(message))}>
           <GitForkIcon /> Fork from here
         </DropdownMenuItem>
+        {message.branch && !message.comparedWith && (
+          <DropdownMenuItem disabled={busy} onSelect={() => deleteVersion(message)}>
+            <Trash2Icon /> Delete this version
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -38,7 +38,7 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11 and 21 (done), and 28; then 23 with 22, 25 with 26, and 18; a second review;
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
@@ -95,9 +95,6 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     reply. The Agent SDK reports the level it applied (`get_settings`'s `applied.effort`, or the
     init message's `effort` on some hosts): check what a real run reports, and save that as the
     level sent. Concept page: reasoning.
-28. **Delete a branch.** Editing (6.5) and regenerating (6.6) keep every version, so a chat can fill
-    with branches you'll never go back to. Let ‹ › (or ⌘K) delete the version on screen and the
-    branch below it, with Undo, and show the one before it.
 29. **Describe images for models that can't see.** 6.10 sends a text-only model a line naming each
     image. A model that can see could describe it once instead, saved with the attachment the way
     audio saves its transcript, and that description sent in its place. Costs a call per image, so

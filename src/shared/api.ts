@@ -5,6 +5,7 @@ import type {
   Chat,
   ChatInfo,
   ChatSettings,
+  DeletedVersion,
   Message,
   ModelInfo,
   ModelRef,
@@ -110,6 +111,13 @@ export interface PockagentApi {
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */
     switchBranch(chatId: string, messageId: string, step: 1 | -1): Promise<void>
+    /**
+     * Deletes the version of a message on screen and everything below it, and shows the one before
+     * it. Resolves to what Undo needs, and how many messages were below it.
+     */
+    deleteVersion(chatId: string, messageId: string): Promise<{ deleted: DeletedVersion; below: number }>
+    /** Undo for deleteVersion. */
+    restoreVersion(chatId: string, deleted: DeletedVersion): Promise<void>
     /** Shows the branch a message is on, when it isn't on screen (a search hit). */
     reveal(chatId: string, messageId: string): Promise<void>
     /** Carries on with a cut-off last reply, adding to it. */
@@ -376,6 +384,8 @@ export const API_METHODS = {
     edit: true,
     keep: true,
     switchBranch: true,
+    deleteVersion: true,
+    restoreVersion: true,
     reveal: true,
     continueReply: true,
     summarise: true,

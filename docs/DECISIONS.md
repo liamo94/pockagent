@@ -814,6 +814,17 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     one, or ⌘R for the last. The new reply goes beside it as another version, so the old one and
     anything after it stay a ‹ › away. Retry on a failed reply replaces it instead: an error has
     nothing to go back to. Removing a message deletes only what's below it; other branches stay.
+  - **Delete this version** (6.28) removes the version on screen and everything below it on its
+    branch, and shows the version before it (the next, for the first). It's a trash button after
+    ‹ › (on hover or focus), an item in the message's ⋯ menu, and ⌘K "Delete this version (2 of
+    3)" for the selected message's version, else the last on screen with versions. It goes at once,
+    with "Deleted this version and N messages below it. Undo" (`DeletedVersion`: only what it
+    removed comes back, attachments too). With one version left, ‹ › goes. Not for a pair still
+    side by side, and not while a reply runs. Its cost leaves the chat's total; the usage log
+    keeps it.
+  - A message a write returns, and an event carries, counts its versions too (`getMessage`), so a
+    reply you regenerate keeps its ‹ › without the chat reloading. (Before 6.28 it vanished until
+    you switched chats.)
   - Rerun with model (6.8): Regenerate's ▾ lists every connected provider's models, and ⌘K's
     "Rerun with model…" page does the same for the selected reply, else the last. The reply is
     written again with that model, as another version, sized and sent for it (its context limit,

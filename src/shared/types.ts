@@ -429,6 +429,16 @@ export type ErrorAction =
   /** Opens a local app that wasn't running (Ollama, LM Studio). */
   | { type: 'start-app'; providerId: ProviderId }
 
+/**
+ * A version of a message that was deleted with everything below it (6.28), for Undo: what went, and
+ * when, so only that comes back.
+ */
+export interface DeletedVersion {
+  messageId: string
+  messageIds: string[]
+  deletedAt: number
+}
+
 export interface Message extends Timestamps {
   id: string
   chatId: string

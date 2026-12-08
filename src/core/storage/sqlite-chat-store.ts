@@ -5,6 +5,7 @@ import type {
   AttachmentKind,
   AttachmentMeta,
   Chat,
+  DeletedVersion,
   ChatSettings,
   ErrorAction,
   Message,
@@ -744,7 +745,13 @@ export class SqliteChatStore implements ChatStore {
         'SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid',
       )
       .all(id) as AttachmentRow[]
-    return toMessage(row, attachments.map(toAttachment))
+    // With its versions counted, as listMessages has it: the UI swaps in the message an event
+    // carries, so without this a new reply's ‹ › would go until the chat reloaded.
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(row.chat_id) as MessageRow[]
+    const branch = row.deleted_at === null ? new MessageTree(rows).branch(id) : null
+    return { ...toMessage(row, attachments.map(toAttachment)), branch }
   }
 
   async addMessage(input: NewMessage): Promise<Message> {
@@ -894,6 +901,64 @@ export class SqliteChatStore implements ChatStore {
         .run(params)
     })()
     this.changed(chatId)
+  }
+
+  async deleteVersion(chatId: string, messageId: string): Promise<DeletedVersion> {
+    const now = this.now()
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chatId) as MessageRow[]
+    const siblings = new MessageTree(rows).siblings(messageId)
+    const at = siblings.indexOf(messageId)
+    if (at < 0 || siblings.length < 2) throw new Error('That message has no other version to show instead.')
+    const next = siblings[at - 1] ?? siblings[at + 1]!
+    const messageIds = (
+      this.db
+        .prepare(
+          `WITH RECURSIVE below(id) AS (
+             SELECT @messageId UNION ALL SELECT m.id FROM messages m JOIN below ON m.parent_id = below.id
+           ) SELECT id FROM below`,
+        )
+        .all({ messageId }) as { id: string }[]
+    ).map((r) => r.id)
+    this.db.transaction(() => {
+      const ids = JSON.stringify(messageIds)
+      this.db
+        .prepare(
+          `UPDATE attachments SET deleted_at = ?, updated_at = ?
+           WHERE deleted_at IS NULL AND message_id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, now, ids)
+      this.db
+        .prepare(
+          `UPDATE messages SET deleted_at = ?, updated_at = ?
+           WHERE deleted_at IS NULL AND chat_id = ? AND id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, now, chatId, ids)
+    })()
+    await this.showBranch(chatId, next)
+    return { messageId, messageIds, deletedAt: now }
+  }
+
+  async restoreVersion(chatId: string, deleted: DeletedVersion): Promise<void> {
+    const ids = JSON.stringify(deleted.messageIds)
+    const now = this.now()
+    this.db.transaction(() => {
+      // Only what deleteVersion removed: anything deleted before it stays deleted.
+      this.db
+        .prepare(
+          `UPDATE attachments SET deleted_at = NULL, updated_at = ?
+           WHERE deleted_at = ? AND message_id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, deleted.deletedAt, ids)
+      this.db
+        .prepare(
+          `UPDATE messages SET deleted_at = NULL, updated_at = ?
+           WHERE deleted_at = ? AND chat_id = ? AND id IN (SELECT value FROM json_each(?))`,
+        )
+        .run(now, deleted.deletedAt, chatId, ids)
+    })()
+    await this.showBranch(chatId, deleted.messageId)
   }
 
   async getAttachmentData(
