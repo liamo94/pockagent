@@ -137,9 +137,6 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
 7. **Transcribe on your Mac.** Apple's SpeechAnalyzer (macOS 26) transcribes on the device: free,
    private and fast. It needs a small Swift helper and the Speech Recognition permission. Use it
    without an OpenAI key, and always in local-only mode. Concept page: transcription.
-8. **Turn the clipboard chip off.** A setting with three choices: show what's on the clipboard (as
-   now), show only its kind ("Text", "Image") without its text, or no chip. Cheap, so it can go
-   any time.
 
 ## Phase 8: Files and folders
 

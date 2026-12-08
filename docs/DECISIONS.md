@@ -951,6 +951,11 @@ something, and paste the answer back where you were.
 - **Clipboard in:** a chip offers what's on your clipboard, and clicking it attaches it.
   - Never for what password managers mark as concealed or transient (nspasteboard.org), so a copied
     password isn't shown in the chip.
+  - **It can say less, or nothing** (Settings → General → Clipboard chip, `clipboardChip`): show
+    what's copied (the start of the text, or an image's size), only "Clipboard text" or "Clipboard
+    image", or no chip, for when you'd rather what you copied didn't show, say while sharing your
+    screen. Main leaves the preview out before it reaches the UI, and with the chip off doesn't
+    read the clipboard at all (`chipOffer` in `shared/clipboard-chip.ts`). A change shows at once.
 - **Clipboard out:** ⌘⏎ pastes the last reply into the app you came from.
   - This needs Accessibility permission, which it asks for the first time you use it.
   - **Any reply, not only the last.** Paste back is in every reply's actions, next to Copy, and P

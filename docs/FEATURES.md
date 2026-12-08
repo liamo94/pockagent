@@ -306,9 +306,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Redact secrets before sending** (Phase 7). Scan outgoing messages and attachments for API keys,
   tokens and private keys, and offer to mask them. Pasting a `.env` or a log is the easiest way to
   leak a key. (The clipboard chip already skips password-manager items.)
-- **Turn the clipboard chip off** (Phase 7). Each time the window opens, the chip shows the start
-  of whatever you last copied, which you may not want on screen, say while sharing it. Let you turn
-  it off, or show only what kind of thing it is (text, an image) without the text.
 - **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
   network call, including titles and models.dev. For work you can't send to a provider. Needs local
   models (Phase 6).
