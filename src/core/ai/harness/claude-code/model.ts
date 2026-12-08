@@ -1,5 +1,6 @@
 import type { EffortLevel, SDKAssistantMessage, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
+  JSONObject,
   LanguageModelV4,
   LanguageModelV4CallOptions,
   LanguageModelV4Content,
@@ -141,6 +142,8 @@ function usageOf(usage: {
   return {
     inputTokens: { total: noCache + cacheRead + cacheWrite, noCache, cacheRead, cacheWrite },
     outputTokens: { total: usage.output_tokens, text: usage.output_tokens, reasoning: undefined },
+    // As Anthropic counted it, with the split of writes by how long they last (it caches for an hour).
+    raw: usage as JSONObject,
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { costOf } from '@shared/pricing'
-import { estimateUsage, fromSdkUsage, NO_USAGE, sumUsage, withPrice } from './usage'
+import { estimateUsage, fromProviderUsage, fromSdkUsage, NO_USAGE, sumUsage, withPrice } from './usage'
 
 describe('usage', () => {
   it('converts the SDK shape, leaving out details that are zero or missing', () => {
@@ -83,5 +83,30 @@ describe('usage', () => {
   it('estimates what a reply that broke off read and wrote', () => {
     // 8 characters written.
     expect(estimateUsage(14, 'Hi there')).toEqual({ inputTokens: 14, outputTokens: 2, estimated: true })
+  })
+})
+
+describe('the 1-hour cache', () => {
+  const price = { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 }
+
+  it('reads Anthropic’s split of writes by how long they last', () => {
+    const usage = fromProviderUsage({
+      inputTokens: { total: 10_012, noCache: 4, cacheRead: 0, cacheWrite: 10_008 },
+      outputTokens: { total: 43, text: 43, reasoning: undefined },
+      raw: { cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10_008 } },
+    })
+    expect(usage).toMatchObject({ cacheWriteTokens: 10_008, cacheWriteHourTokens: 10_008 })
+    expect(sumUsage(usage, usage).cacheWriteHourTokens).toBe(20_016)
+  })
+
+  it('prices an hour’s writes at twice the input price, unless the model says otherwise', () => {
+    const usage = {
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      cacheWriteTokens: 1_000_000,
+      cacheWriteHourTokens: 400_000,
+    }
+    expect(costOf({ ...usage, price })).toBeCloseTo(0.6 * 1.25 + 0.4 * 2)
+    expect(costOf({ ...usage, price: { ...price, cacheWriteHour: 3 } })).toBeCloseTo(0.6 * 1.25 + 0.4 * 3)
   })
 })

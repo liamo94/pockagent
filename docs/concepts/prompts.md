@@ -78,7 +78,8 @@ as plain files in `core/ai/prompts/`, so you can read and tweak them without hun
 `title.md` goes to a small, cheap model with the first exchange, to name the chat. `summary.md`
 goes to one with a transcript of the chat, to sum it up (see [context](context.md#summarising)),
 and `compacted.md` introduces that summary when it stands in for the start of a chat (see
-[compaction](compaction.md)).
+[compaction](compaction.md)). `recap.md` asks the same small model for a few sentences on where you
+left off, when you come back to a long chat (see [prompt caching](prompt-caching.md#coming-back-to-a-chat)).
 `continue.md` follows a cut-off reply when you press Continue (see
 [streaming](streaming.md#continuing-a-cut-off-reply)).
 `describe-image.md` goes with an image to a model that can see, when you ask, so a model that can't

@@ -32,11 +32,13 @@ export function costOf(usage: TokenUsage): number | null {
   if (price.audioMinute && usage.audioSeconds === undefined) return null
   const read = usage.cachedInputTokens ?? 0
   const written = usage.cacheWriteTokens ?? 0
+  const writtenForAnHour = Math.min(written, usage.cacheWriteHourTokens ?? 0)
   const uncached = Math.max(0, usage.inputTokens - read - written)
   const total =
     uncached * price.input +
     read * (price.cacheRead ?? price.input) +
-    written * (price.cacheWrite ?? price.input) +
+    (written - writtenForAnHour) * (price.cacheWrite ?? price.input) +
+    writtenForAnHour * (price.cacheWriteHour ?? price.input * 2) +
     usage.outputTokens * price.output
   return total / 1_000_000 + ((usage.audioSeconds ?? 0) / 60) * (price.audioMinute ?? 0)
 }

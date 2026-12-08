@@ -16,11 +16,6 @@ _Idea_ line says what it is.
 
 ## Context and cost
 
-- **Keep the cache across a pause** (Phase 6). Anthropic's prompt cache lasts 5 minutes, so a reply
-  after a longer pause pays to write the whole chat again. Keep it warm with a cheap re-send, or
-  use the 1-hour cache, whichever costs less.
-  _Idea: each cache read resets the 5-minute clock, and a request that writes no reply
-  (`max_tokens: 0`) costs only that read._
 - **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".
@@ -30,26 +25,24 @@ _Idea_ line says what it is.
   (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
   path, or a group that may have one. Liam leans to the first: folders you link are remembered as
   projects, to pick again in a few keys.
-
 - **Titles from the cheapest small model** (Phase 6). Titles and summaries go to the first of a
   provider's small models in its list ("mini" before "nano"), not the cheapest: on OpenAI that's
   gpt-5.4-mini at $0.75 a million tokens in, where gpt-5-nano is $0.05. Found by the 6.19 audit.
   _Idea: a title is a one-off job any small model does well, so its price is all that tells two
   apart._
-- **Coming back to a long chat** (Phase 6). Reopening a chat is free, but the first message after a
-  pause writes the whole chat to the cache again. For a big chat with a cold cache, say what the
-  next message will cost, recap where you left off, and offer Compact or Move to a new chat.
-  _Idea: the cache only lasts minutes, so a chat you left yesterday costs more to continue than one
-  you left a minute ago, even though nothing in it changed._
 
 ## Models
 
+- **One note for every Claude Code call** (Phase 6). Claude Code gets the chat as a transcript,
+  and its system prompt says to carry the conversation on, even for a title or a summary, where
+  the job is something else. Check those still do their job, and make the note neutral if not.
+  _Idea: a harness's own instructions go with every call made through it, so they have to suit
+  calls that aren't chat as well._
 - **Off for Claude Code** (Phase 6). The CLI can't be told Off through `--effort`, but it has a
   `CLAUDE_CODE_DISABLE_THINKING` switch, so models that can stop thinking (Haiku 4.5, Sonnet 5,
   Opus 4.8) could offer Off there too. Which models honour it needs trying.
   _Idea: a harness exposes some of the model's settings and not others; an environment variable
   can be the only way in._
-
 - **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
   its default window, often 4K, so chats compact early.
   _Idea: a local model's window costs memory, so the app running it picks one; asking for a
@@ -112,11 +105,6 @@ code (closing fences, ↩ and Tab inside a code block).
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
 - **Ticked files as they are when you send** (Phase 8). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
-- **Describe a saved prompt's images** (Phase 6). A saved prompt's images go with every run, and a
-  model that can't see gets a line naming each. Describe them once when you add them, as a
-  prompt's audio is transcribed once (6.26), and copy the description into each message it sends.
-  _Idea: turn an input into text where it's saved, once, so every run reuses the text instead of
-  paying for it again._
 - **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
@@ -329,7 +317,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   the next request, but leave out PDFs in the composer. Those go first, so once you send, an older
   PDF they push past the page limit goes as text though its chip said the file.
 - **Describe only when a model can** (Ongoing). The Describe button and menu item show even when
-  no connected model can see an image; clicking says so in a toast. Hide them then.
+  no connected model can see an image; clicking says so in a toast. Hide them then. Adding an
+  image to a saved prompt (6.37) tries too, and says so in a toast for each image: skip it then.
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
@@ -342,13 +331,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Developer and learning
 
-- **Why a request missed the cache** (Phase 6). Anthropic's cache diagnostics say where a request
-  stopped matching the one before. In the inspector, it turns a "None" under Prompt cache into a
-  reason: the system prompt changed, an earlier message was edited, a different model.
-  _Idea: the cache is a prefix match, so one changed token early on means everything after it is
-  read at full price._
-- **Automatic caching, to compare** (Phase 6). Let Anthropic place the cache breakpoint and move it
-  as the chat grows, and compare it with the two pockagent places.
 - **A Mock that bills per token** (Ongoing). Mock acts like a plan, so costs, the prompt cache, the
   chat's size starting from the provider's count, and Count exactly never show with it. A Mock
   model with a price, cache reads and writes in its usage, and a counting endpoint would let every
