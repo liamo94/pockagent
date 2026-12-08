@@ -4,7 +4,10 @@ import { PREVIEW_SCHEME, previewDocument, previewPolicy, type PreviewKind } from
 
 /** A page this big is the most the UI can ask to preview. */
 const MAX_BYTES = 2 * 1024 * 1024
-/** The pages kept to serve, newest last: a preview drawn again, or enlarged, loads its page again. */
+/**
+ * The pages kept to serve, the one shown last at the end: a preview drawn again, or enlarged,
+ * loads its page again.
+ */
 const KEEP = 100
 
 /**
@@ -28,8 +31,12 @@ export class PreviewPages {
 
   serve(): void {
     protocol.handle(PREVIEW_SCHEME, (request) => {
-      const found = this.pages.get(new URL(request.url).hostname)
+      const id = new URL(request.url).hostname
+      const found = this.pages.get(id)
       if (!found) return new Response('This preview has gone. Show it again to reload it.', { status: 404 })
+      // Shown again, it's kept longest: the UI keeps its addresses the same way (renderer/src/lib/previews.ts).
+      this.pages.delete(id)
+      this.pages.set(id, found)
       return new Response(found.page, {
         headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': found.policy },
       })

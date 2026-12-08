@@ -196,7 +196,7 @@ something, and paste the answer back where you were.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -324,8 +324,9 @@ something, and paste the answer back where you were.
     view without asking (Esc, clicking away) lets it go, as it does a question you'd typed, and
     ⌃⌥Q or ⌃⌥A afterwards starts fresh without it. If the ask fails, the shot and the question
     stay, so you can try again.
-  - **The shot shows at once,** from the original, and is shrunk behind it; ↩ and ⌘O wait for
-    that. Shrinking stays in the window (`shrinkImage`, `OffscreenCanvas.convertToBlob`): timed
+  - **The shot shows at once,** from the original, and is shrunk behind it; the question ↩ asks
+    and ⌘O wait for that. ↩ shows the answer view straight away, so a second ↩ can't ask twice,
+    and the shot's thumbnail joins it once it's shrunk. Shrinking stays in the window (`shrinkImage`, `OffscreenCanvas.convertToBlob`): timed
     in 5.13 on a Retina-sized shot (3456×2234), it takes about 50 ms idle, while a reply streams
     or with the window hidden, and 336 ms with the window 95% busy. The 14 seconds seen in Phase
     4 came from streaming keeping the window busy nearly all the time, which 5.1 fixed. Shrinking
@@ -401,6 +402,11 @@ something, and paste the answer back where you were.
     claim to be small and unpack to gigabytes. Pictures aren't unpacked, so they don't count. A
     file past it is refused as too big to read. A file with a password isn't a zip, so it's
     refused with a toast saying to remove the password.
+  - **Read in a worker thread** (`DocumentReader`, `office-worker.ts`), so main never waits: a
+    100,000-row spreadsheet (4 MB) takes about 0.7 s to read, and in main that held up streamed
+    replies and every other request meanwhile; now main stalls 3 ms at most. The last 8 files read
+    are kept by their bytes, so sending one doesn't read it again. PDFs stay in main: PDF.js works
+    in steps, so 200 to 500 pages (0.4 to 0.6 s) never held main more than 14 ms (timed in 5.11).
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
     PowerPoint or PDF. Their format has no reliable open reader. Older Office files (`.doc`,
     `.xls`, `.ppt`) get one too: save as `.docx`, `.xlsx` or `.pptx` (`exportTip` in
@@ -694,7 +700,8 @@ something, and paste the answer back where you were.
     a language or not) adds the closing fence, with the cursor between; ↩ inside a code block adds
     a line rather than sending; Tab and ⇧Tab indent and outdent by two spaces, the line or every
     selected line. Elsewhere ↩ sends and Tab moves on as before. Each is made as typing, so ⌘Z
-    takes it back.
+    takes it back. ⌥↩ (or Send) still sends from inside a code block, say one pasted without its
+    closing fence.
 - **Queue a message while a reply streams.** ↩ during a reply (or a Compact) queues the message,
   shown as a "Queued" chip above the composer, and it sends when the reply finishes. A second one
   joins the first, a blank line apart, so the model gets one message. Click the chip to edit it
@@ -749,7 +756,9 @@ something, and paste the answer back where you were.
     20 to 100 lines (`codeChunks`), and highlights each run once (`StreamingCode` in
     `Markdown.tsx`), so only the last run is redone. Once its closing fence is in, it renders
     whole, with its language guessed, as any finished block. Only a code block of its own: one in
-    a list item or a quote still renders whole each frame, as before; long ones are rare there.
+    a list item or a quote still renders whole each frame, as before; long ones are rare there. A
+    ` ```math ` block isn't code but display maths, so it renders as maths while it streams
+    (`streamingCode`).
     - **Runs end before a line at the margin after a blank line,** usually where a function or
       class starts, so a comment or string rarely carries over from one run to the next. When one
       does, the next run is coloured wrongly until the block finishes.
@@ -864,6 +873,12 @@ something, and paste the answer back where you were.
     drawing a reply contacts no server. The globe in the header (Load from the web) lets that
     block fetch the scripts, styles, fonts and images it links to, as pages built on a CDN expect,
     for the rest of the session.
+    - **Except WebRTC,** which no Content-Security-Policy covers: a preview's script can open a
+      peer connection, which contacts the STUN or TURN server it names. The end-of-phase review
+      checked this against a server on the Mac itself: both UDP and TCP got through, and Chromium
+      ignores the `webrtc 'block'` policy. Electron's WebRTC policy (`disable_non_proxied_udp`) only
+      stops UDP. A page from a model could use it to say you're reading it, or to send what's in
+      its code. Follow-up 5.19.
   - **As tall as the page,** up to two-thirds of the window, then it scrolls inside; the page's
     script reports its height to the UI. Enlarge opens it nearly as big as the window. A page
     without a doctype gets one, or it would render in quirks mode and fill its frame. Previews are

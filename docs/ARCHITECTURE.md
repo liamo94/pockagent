@@ -35,7 +35,8 @@ core/
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;
                   compaction.ts decides what a summary replaces. pdf.ts reads a PDF's text,
-                  for models that can't read PDFs (shared/pdf.ts decides which). office.ts
+                  for models that can't read PDFs (shared/pdf.ts decides which). office.ts,
+                  run in a worker thread by document-reader.ts,
                   turns Word, Excel and PowerPoint files into text. folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
                   link and keeps its article as Markdown.

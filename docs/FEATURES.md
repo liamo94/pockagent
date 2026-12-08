@@ -92,6 +92,10 @@ either alone.
 
 - **Open a preview's links** (Phase 5). A link in an HTML preview does nothing, since the frame
   can't load anything else. Open it in your browser through the same check as a link in a reply.
+- **Keep previews off the network for real** (Phase 5, from the end-of-Phase-5 review). An HTML
+  preview's policy blocks fetching, but not WebRTC: its script can still reach a STUN or TURN
+  server, which no Content-Security-Policy covers. Close that gap by running a preview's scripts
+  only once you ask.
 
 ## Composer and your messages
 
@@ -326,9 +330,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Performance
 
 - **Faster first words** (Ongoing): warm up connections when the window opens.
-- **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
-  thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or
-  spreadsheets, and the window waits meanwhile. Move it to a worker if that shows.
 
 ## Polish
 

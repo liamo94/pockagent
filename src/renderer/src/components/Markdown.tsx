@@ -66,7 +66,7 @@ import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
 import { previewFirst, previewKey, previewKind, webKey, type PreviewKind } from '@shared/html-preview'
 import { diagramError, diagramKey, isMermaid, standaloneSvg } from '@shared/mermaid'
-import { codeChunks, fencedCode } from '@shared/streaming-code'
+import { codeChunks, streamingCode } from '@shared/streaming-code'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
 import type { Element, ElementContent, Root } from 'hast'
 
@@ -895,7 +895,7 @@ function Blocks({ text, streaming }: { text: string; streaming: boolean }) {
   const { done, last } = blocks.split(text)
   // A code block streaming in is rendered a run of lines at a time, rather than whole every frame.
   // Once its closing fence is in, it's finished: render it as one, and what's after it on its own.
-  const code = streaming ? fencedCode(last) : null
+  const code = streaming ? streamingCode(last) : null
   return (
     <div data-find className="markdown selectable">
       {done.map((block, i) => (
