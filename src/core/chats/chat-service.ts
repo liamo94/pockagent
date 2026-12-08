@@ -15,6 +15,7 @@ import type {
   ChatInfo,
   ChatStatus,
   ContextSize,
+  DeletedVersion,
   Message,
   MessagePart,
   ModelLimits,
@@ -281,6 +282,27 @@ export class ChatService {
     })
     emit({ type: 'messages-changed', chatId })
     this.runner.start(chatId)
+  }
+
+  /**
+   * Deletes the version of a message on screen and everything below it on its branch (6.28), and
+   * shows the version before it. Resolves to what Undo needs, and how many messages went with it.
+   */
+  async deleteVersion(chatId: string, messageId: string): Promise<{ deleted: DeletedVersion; below: number }> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before deleting.')
+    const message = (await this.deps.store.listMessages(chatId)).find((m) => m.id === messageId)
+    if (!message) throw new Error('Only a version on screen can be deleted.')
+    if (message.comparedWith) throw new Error('Keep one of the two replies first.')
+    const deleted = await this.deps.store.deleteVersion(chatId, messageId)
+    this.deps.emit({ type: 'messages-changed', chatId })
+    return { deleted, below: deleted.messageIds.length - 1 }
+  }
+
+  /** Undo for deleteVersion: puts the version back and shows it. */
+  async restoreVersion(chatId: string, deleted: DeletedVersion): Promise<void> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before putting it back.')
+    await this.deps.store.restoreVersion(chatId, deleted)
+    this.deps.emit({ type: 'messages-changed', chatId })
   }
 
   /** Shows the version of `messageId` before it (`step` -1) or after it (1), and its branch. */

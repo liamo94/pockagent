@@ -1,5 +1,6 @@
 import type {
   AttachmentInput,
+  DeletedVersion,
   AttachmentKind,
   Chat,
   ChatSettings,
@@ -106,6 +107,13 @@ export interface ChatStore {
    * screen then ends at its parent.
    */
   deleteMessagesFrom(chatId: string, messageId: string): Promise<void>
+  /**
+   * Deletes one version of a message and everything below it on its branch, and shows the version
+   * before it (or after, for the first). Resolves to what Undo needs to put it back.
+   */
+  deleteVersion(chatId: string, messageId: string): Promise<DeletedVersion>
+  /** Puts back a version deleteVersion removed, and shows it. */
+  restoreVersion(chatId: string, deleted: DeletedVersion): Promise<void>
   /** `messageId` and the other versions of it (its branch siblings), oldest first. */
   siblingsOf(messageId: string): Promise<string[]>
   /** Shows the branch through `messageId`, down to its newest message. */

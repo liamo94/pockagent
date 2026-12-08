@@ -122,6 +122,16 @@ describe('pickSmallModel', () => {
     )
   })
 
+  it('keeps a model on this Mac, rather than load a second one beside it', () => {
+    const local = ['qwen3:8b', 'phi4-mini:latest'].map((modelId) => ({
+      providerId: 'ollama',
+      modelId,
+      name: modelId,
+      billing: 'local' as const,
+    }))
+    expect(pickSmallModel(local, { providerId: 'ollama', modelId: 'qwen3:8b' }).modelId).toBe('qwen3:8b')
+  })
+
   it('falls back to the chat model', () => {
     const chat = { providerId: 'openai', modelId: 'gpt-5.1' } as const
     expect(pickSmallModel([], chat)).toEqual(chat)

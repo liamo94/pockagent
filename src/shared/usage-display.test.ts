@@ -57,6 +57,10 @@ describe('usage display', () => {
         'Estimated: it stopped before the provider counted it.',
       ].join('\n'),
     )
+    // OpenRouter's cost isn't the list price times the tokens, so it doesn't claim to be.
+    expect(describeUsage({ inputTokens: 10, outputTokens: 2, price, billed: 0.002 })).toBe(
+      ['10 tokens in', '2 tokens out', '$0.002, as the provider billed it'].join('\n'),
+    )
   })
 
   it('says what a request did with the prompt cache', () => {
