@@ -109,7 +109,7 @@ export function thinkingNote(
   if (sent && sent !== asked) {
     return {
       text: `Thinking: ${thinkingName(sent)}`,
-      hint: `You asked for ${thinkingName(asked)}. The model doesn’t take that, so it was sent ${thinkingName(sent)}.`,
+      hint: `You asked for ${thinkingName(asked)} and it was sent ${thinkingName(sent)}: the model doesn’t take ${thinkingName(asked)}, or a limit lowered it.`,
     }
   }
   if (asked === chatLevel) return null

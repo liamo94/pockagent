@@ -3,6 +3,7 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
+  cacheDiagnosisText,
   canReplay,
   describeCall,
   describeTranscription,
@@ -346,8 +347,8 @@ function DiffTab({ request }: { request: RecordedRequest }) {
         </p>
         <p className="text-xs text-muted-foreground">
           The system prompt counts as a message. The cache can only read the start that matches, up to the last
-          request’s breakpoint, and only within 5 minutes and past the minimum length: Prompt cache above says what it
-          did.
+          request’s breakpoint, and only while the cache lasts and past the minimum length: Prompt cache above says what
+          it did.
         </p>
         {diff.modelChanged && (
           <p className="text-xs">A different model. Each model has its own cache, so nothing is read back.</p>
@@ -550,8 +551,8 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           },
         usage && {
           label: 'Prompt cache',
-          value: cacheLabel(usage),
-          hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model.',
+          value: [cacheLabel(usage), cacheDiagnosisText(request.cacheDiagnosis)].filter(Boolean).join(' · '),
+          hint: 'Tokens in read from the cache (sent before, and cheaper) and written to it (for the next request, and a little dearer). Anthropic caches nothing shorter than its minimum, 512 to 4,096 tokens by model. While recording, Anthropic also compares each reply’s request with the last one in the chat and says what changed first, which is why it missed.',
         },
         usage && { label: 'Tokens out', value: count(usage.outputTokens) },
         thinking && {

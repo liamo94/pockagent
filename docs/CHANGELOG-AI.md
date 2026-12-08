@@ -4,6 +4,47 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: group E experiments (Claude Code)
+
+Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan.
+
+- **Claude Code can say the effort it will use** (6.27). Nothing in its messages does: the init
+  message has no `effort` on our host, and neither has the result. But the Agent SDK's
+  `getSettings()` (on `Query`, missing from its types) returns `applied.effort` before the
+  message goes, and the run matches it. Opus 4.6 asked for `xhigh` applies `high`, Haiku 4.5
+  applies none (`null`), and with no level the 5.5 models apply `medium`. The harness now asks as
+  each run starts and reports that level as sent (core/ai/harness/claude-code/cli.ts). See
+  concepts/reasoning.md.
+- **Claude Code refuses a chat too long for its model before sending it** (6.14). Haiku 4.5 (200K)
+  sent one message of about 250K tokens fails in about a second with "Prompt is too long · the
+  request is ~389271 tokens (limit 200000) … A single-exchange conversation cannot be compacted".
+  `classifyError` reads it as too long, so the error box and compaction work as for an API key.
+- **Claude Code caches for an hour, but our transcript never hit it** (6.19). The CLI marks the end
+  of its message with the 1-hour cache. Our `<history>` block ended with `</history>` and then the
+  latest message, all as one text block, so no run started with the last one's message and each
+  wrote the whole chat again (0 read on every turn). The transcript is now a block per turn and
+  only grows at the end, and from turn 2 about 85% is read back (core/ai/harness/claude-code/
+  model.ts). See concepts/prompt-caching.md#claude-code.
+- **The 1-hour cache, and what it costs** (6.16, 6.17). `@ai-sdk/anthropic` takes
+  `cacheControl: { type: 'ephemeral', ttl: '1h' }` and passes Anthropic's split of writes by TTL
+  (`cache_creation`) only in the raw usage, so `fromProviderUsage` reads it there. models.dev's
+  `cache_write` is the 5-minute price; the hour's is twice input. On a 10K-token Haiku 5.5 chat a
+  reply after a 6-minute pause cost $0.00255 on the 5-minute cache, $0.00214 on the hour, and
+  $0.00152 with a `max_tokens: 0` keep-alive (refused with `stream: true`). The cache now lasts
+  an hour by default. Automatic caching (top-level `cache_control`) matched our breakpoints on a
+  growing chat but alone read nothing after an edit; we kept ours.
+- **Anthropic's cache diagnostics work through `@ai-sdk/anthropic` 4.0.95** (6.15), which has no
+  option for them, by a `fetch` that adds `diagnostics.previous_message_id` and the
+  `cache-diagnosis-2026-04-07` beta header, and reads `diagnostics` from the response or the
+  stream's `message_start` (core/ai/cache-diagnosis.ts). The provider's API version (2023-06-01)
+  takes it with the beta header. Anthropic's docs now call the feature stable, without the header,
+  on API version 2026-10-21. A changed effort (Low to High) on Haiku 5.5 still read the whole
+  chat from the cache, which the docs say it shouldn't.
+- **Each Claude Code run made a Haiku call of its own,** about 1,200 tokens in, listed in the
+  result's `modelUsage`. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` stops it, and chat runs now
+  set it. It also stops the CLI fetching its model catalogue, which changes `supportedModels()`
+  (a newer model went missing), so listing models leaves it unset.
+
 ## 2026-12-08: group D (PDF text, transcription records, spending, image descriptions)
 
 - **The AI SDK has no middleware for transcription models**, only for language models

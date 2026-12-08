@@ -3,7 +3,7 @@ import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type EffortLevel, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { ClaudeCodeModel, type RunClaude } from './model'
@@ -163,8 +163,36 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
   }
 }
 
+/**
+ * The effort Claude Code will send with the next message, after its model's levels and any limit
+ * on it: the `get_settings` control request's `applied.effort`. The Agent SDK has the method but
+ * not its type yet. Undefined if this CLI can't say within a few seconds, or the run is stopped
+ * first, so a stopped reply never waits on it.
+ */
+async function appliedEffort(session: Query, signal: AbortSignal): Promise<EffortLevel | null | undefined> {
+  const settings = session as Query & { getSettings?(): Promise<{ applied?: { effort?: EffortLevel | null } }> }
+  if (!settings.getSettings || signal.aborted) return undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopped: (() => void) | undefined
+  const giveUp = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), 5000)
+    stopped = () => resolve(undefined)
+    signal.addEventListener('abort', stopped, { once: true })
+  })
+  const applied = settings.getSettings().then(
+    (s) => s.applied?.effort,
+    () => undefined,
+  )
+  try {
+    return await Promise.race([applied, giveUp])
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', stopped!)
+  }
+}
+
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
-  const runClaude: RunClaude = async function* ({ system, content, effort, abortSignal }) {
+  const runClaude: RunClaude = ({ system, content, effort, abortSignal }) => {
     const abortController = new AbortController()
     abortSignal?.addEventListener('abort', () => abortController.abort(), { once: true })
     const prompt = (async function* () {
@@ -174,6 +202,9 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       prompt,
       options: {
         ...chatOptions(connection.path),
+        // Without it, each run also makes a small Haiku call of its own (about 1,200 tokens in) on
+        // your plan. Not for listModels: it also stops the CLI fetching its newest model list.
+        env: { ...claudeEnv(connection.path), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
         model: modelId,
         systemPrompt: system,
         ...(effort ? { effort } : {}),
@@ -181,11 +212,14 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         abortController,
       },
     })
-    try {
-      yield* session
-    } finally {
-      session.close()
-    }
+    const messages = (async function* () {
+      try {
+        yield* session
+      } finally {
+        session.close()
+      }
+    })()
+    return { messages, effort: appliedEffort(session, abortController.signal) }
   }
   return new ClaudeCodeModel(modelId, runClaude)
 }

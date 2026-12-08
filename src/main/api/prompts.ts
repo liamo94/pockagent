@@ -5,7 +5,7 @@ import { checkAttachments } from '../attachments'
 
 const named = (name: string): string => name.trim() || 'Untitled'
 
-export const promptsApi = ({ store, emit }: AppContext): ApiGroups['prompts'] => {
+export const promptsApi = ({ store, chats, emit }: AppContext): ApiGroups['prompts'] => {
   /** Runs a change, then tells the UI to reload the prompts. */
   const changing =
     <A extends unknown[], R>(change: (...args: A) => Promise<R>) =>
@@ -33,6 +33,14 @@ export const promptsApi = ({ store, emit }: AppContext): ApiGroups['prompts'] =>
       await store.addPromptAttachment(promptId, attachment)
     }),
     removeAttachment: changing((id: string) => store.removePromptAttachment(id)),
+    describeAttachment: changing(async (id: string) => {
+      const gone = new Error('That image is no longer saved with the prompt.')
+      const image = await store.getAttachmentData(id)
+      if (image?.kind !== 'image') throw gone
+      // Logged in Usage with no chat, as a saved prompt's audio is. Removed while it was being
+      // described: the description was paid for, but there's nothing to keep it on.
+      if (!(await store.setPromptAttachmentText(id, await chats.describeImage('', image)))) throw gone
+    }),
     files: async (promptId) => {
       const prompt = await store.getPrompt(promptId)
       if (!prompt) throw new Error('That saved prompt no longer exists.')

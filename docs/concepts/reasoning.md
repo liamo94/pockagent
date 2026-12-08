@@ -28,7 +28,7 @@ it into each provider's own setting:
   Its AI SDK provider sends `false` unless given a level, so for Default pockagent sends `true` to
   a model that thinks (`ollamaParams`).
 - **Claude Code** takes `effort`, set on the run through the Agent SDK (`--effort` on the command
-  line). It has no Off.
+  line). It has no Off. With no level given it picks its own, Medium on the 5.5 models.
 
 A model that doesn't take a level gets the nearest one below it, or above if there's nothing
 below: Max on a model whose highest is High is sent High. The SDK warns, but the reply still
@@ -53,6 +53,17 @@ given `include: { requestBody: true }`, to save memory.
 The reply saves both (`Message.reasoning`: `{ asked, sent }`). When they differ, its notes say
 what was sent. The inspector shows the same for every request, with the budget when the
 provider was sent tokens rather than a level.
+
+### When a harness has the last word
+
+Claude Code is a [harness](harnesses.md): it sits between pockagent and the model and makes its
+own choices. It can send a different effort from the one it was given: lower, for its model or an
+organisation's limit, or its own default when given none. It doesn't say so in the reply. But the
+Agent SDK can ask it before the message goes: `getSettings()` returns `applied.effort`, the level
+it will really send (null for a model without effort, like Haiku 4.5). The harness asks as each
+run starts and reports that level in the body, so `sentReasoning` finds it like any other. Asked
+for Extra high, Opus 4.6 is sent High. If it can't say within five seconds, or you stop the reply
+first, the level asked for stands, so a stopped reply never waits on it.
 
 ## Seeing it
 

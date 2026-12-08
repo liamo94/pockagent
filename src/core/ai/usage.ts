@@ -29,6 +29,20 @@ function billedOf(metadata: SharedV4ProviderMetadata | ProviderMetadata | undefi
   return typeof cost === 'number' ? cost : undefined
 }
 
+/**
+ * Of the tokens written to the cache, how many went to Anthropic's 1-hour cache, which costs more:
+ * its own usage splits writes by how long they last (`cache_creation`). The AI SDK passes that on
+ * only in the provider's raw usage.
+ */
+function writtenForAnHour(raw: unknown): { cacheWriteHourTokens?: number } {
+  const split = raw && typeof raw === 'object' ? (raw as { cache_creation?: unknown }).cache_creation : undefined
+  const hour =
+    split && typeof split === 'object'
+      ? (split as { ephemeral_1h_input_tokens?: unknown }).ephemeral_1h_input_tokens
+      : 0
+  return typeof hour === 'number' && hour > 0 ? { cacheWriteHourTokens: hour } : {}
+}
+
 /** One model call's usage, from the AI SDK's shape to ours. */
 export function fromSdkUsage(usage: LanguageModelUsage, metadata?: ProviderMetadata): TokenUsage {
   const apiCost = metadata?.[PLAN_METADATA]?.apiCost
@@ -38,6 +52,7 @@ export function fromSdkUsage(usage: LanguageModelUsage, metadata?: ProviderMetad
     reasoningTokens: usage.outputTokenDetails?.reasoningTokens,
     cachedInputTokens: usage.inputTokenDetails?.cacheReadTokens,
     cacheWriteTokens: usage.inputTokenDetails?.cacheWriteTokens,
+    ...writtenForAnHour(usage.raw),
     contextTokens: usage.inputTokens,
     ...(typeof apiCost === 'number' ? { apiCost } : {}),
     ...billed(metadata),
@@ -53,6 +68,7 @@ export function fromProviderUsage(usage: LanguageModelV4Usage, metadata?: Shared
     reasoningTokens: usage.outputTokens.reasoning,
     cachedInputTokens: usage.inputTokens.cacheRead,
     cacheWriteTokens: usage.inputTokens.cacheWrite,
+    ...writtenForAnHour(usage.raw),
     contextTokens: usage.inputTokens.total,
     ...(typeof apiCost === 'number' ? { apiCost } : {}),
     ...billed(metadata),
@@ -72,6 +88,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   const reasoning = (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0)
   const cached = (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0)
   const cacheWrite = (a.cacheWriteTokens ?? 0) + (b.cacheWriteTokens ?? 0)
+  const cacheWriteHour = (a.cacheWriteHourTokens ?? 0) + (b.cacheWriteHourTokens ?? 0)
   const price = b.price ?? a.price
   const apiCost = (a.apiCost ?? 0) + (b.apiCost ?? 0)
   // Only while every part was billed: a part without (an estimate) sends the total back to the price.
@@ -83,6 +100,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
     ...(reasoning ? { reasoningTokens: reasoning } : {}),
     ...(cached ? { cachedInputTokens: cached } : {}),
     ...(cacheWrite ? { cacheWriteTokens: cacheWrite } : {}),
+    ...(cacheWriteHour ? { cacheWriteHourTokens: cacheWriteHour } : {}),
     ...(a.estimated || b.estimated ? { estimated: true } : {}),
     ...(price ? { price } : {}),
     ...(apiCost ? { apiCost } : {}),

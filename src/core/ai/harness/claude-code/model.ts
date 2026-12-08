@@ -1,5 +1,6 @@
 import type { EffortLevel, SDKAssistantMessage, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
+  JSONObject,
   LanguageModelV4,
   LanguageModelV4CallOptions,
   LanguageModelV4Content,
@@ -22,7 +23,17 @@ export type RunClaude = (input: {
   /** How hard to think (`--effort`). Left out, Claude Code uses its own setting. */
   effort?: EffortLevel
   abortSignal?: AbortSignal
-}) => AsyncIterable<SDKMessage>
+}) => ClaudeRun
+
+export interface ClaudeRun {
+  messages: AsyncIterable<SDKMessage>
+  /**
+   * The effort Claude Code will really use, which can be lower than asked (an organisation's
+   * limit, say), or its own default when none was asked. Null when it sends none: a model without
+   * effort. Undefined when it couldn't say.
+   */
+  effort: Promise<EffortLevel | null | undefined>
+}
 
 /**
  * The AI SDK's reasoning level as Claude Code's effort. It has no Off or Minimal: Minimal becomes
@@ -34,31 +45,28 @@ export function effortFor(reasoning: LanguageModelV4CallOptions['reasoning']): E
   return reasoning
 }
 
-const HISTORY_NOTE =
-  'Earlier turns of this conversation are included at the start of the latest message, inside <history>. ' +
-  'Continue the conversation naturally and reply to the latest message.'
+const TRANSCRIPT_NOTE =
+  'The conversation so far is in the latest message, as <user> and <assistant> turns, oldest first. ' +
+  'Continue it naturally and reply to the last <user> turn.'
 
 /**
- * Claude Code takes one new message per run, not a whole conversation. So earlier turns go in
- * front of your latest message as a transcript, images included. Each run stands alone, which
- * keeps regenerate and edit simple.
+ * Claude Code takes one new message per run, not a whole conversation. So the chat goes as a
+ * transcript inside that message, each turn wrapped in <user> or <assistant>, images included. Each
+ * run stands alone, which keeps regenerate and edit simple.
+ *
+ * Each turn is blocks of its own, and nothing closes the transcript, so the next run's message
+ * starts with this one's. Claude Code caches up to the end of its message, so the next run reads
+ * the chat so far from the cache instead of writing it again. The note is always there for the
+ * same reason: the system prompt comes first, and a change there would miss the whole cache.
  */
 export function toClaudeInput(prompt: LanguageModelV4Prompt): { system: string; content: ClaudeContent } {
   const system: string[] = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : []))
-  const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
-  const latest = turns.at(-1)
-  const content: Block[] = []
-
-  if (turns.length > 1) {
-    system.push(HISTORY_NOTE)
-    content.push(text('<history>'))
-    for (const turn of turns.slice(0, -1)) {
-      content.push(text(`<${turn.role}>`), ...toBlocks(turn.content), text(`</${turn.role}>`))
-    }
-    content.push(text('</history>'))
-  }
-  if (latest) content.push(...toBlocks(latest.content))
-  return { system: system.join('\n\n'), content: joinText(content) }
+  const content = prompt.flatMap((turn) =>
+    turn.role === 'user' || turn.role === 'assistant'
+      ? joinText([text(`<${turn.role}>`), ...toBlocks(turn.content), text(`</${turn.role}>`)])
+      : [],
+  )
+  return { system: [...system, TRANSCRIPT_NOTE].join('\n\n'), content }
 }
 
 const text = (value: string): Block => ({ type: 'text', text: value })
@@ -83,7 +91,7 @@ function toBlocks(parts: Extract<LanguageModelV4Prompt[number], { role: 'user' |
   })
 }
 
-/** Merges neighbouring text blocks so the transcript reads as one piece. */
+/** Merges a turn's neighbouring text blocks so it reads as one piece. */
 function joinText(blocks: Block[]): ClaudeContent {
   const joined: Block[] = []
   for (const block of blocks) {
@@ -134,6 +142,8 @@ function usageOf(usage: {
   return {
     inputTokens: { total: noCache + cacheRead + cacheWrite, noCache, cacheRead, cacheWrite },
     outputTokens: { total: usage.output_tokens, text: usage.output_tokens, reasoning: undefined },
+    // As Anthropic counted it, with the split of writes by how long they last (it caches for an hour).
+    raw: usage as JSONObject,
   }
 }
 
@@ -209,8 +219,12 @@ export class ClaudeCodeModel implements LanguageModelV4 {
 
   async doStream(options: LanguageModelV4CallOptions) {
     const { system, content } = toClaudeInput(options.prompt)
-    const effort = effortFor(options.reasoning)
-    const parts = toStreamParts(this.runClaude({ system, content, effort, abortSignal: options.abortSignal }))
+    const asked = effortFor(options.reasoning)
+    const run = this.runClaude({ system, content, effort: asked, abortSignal: options.abortSignal })
+    // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
+    const applied = await run.effort
+    const effort = applied === undefined ? asked : (applied ?? undefined)
+    const parts = toStreamParts(run.messages)
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {
         try {
@@ -227,7 +241,7 @@ export class ClaudeCodeModel implements LanguageModelV4 {
       },
     })
     // What Claude Code is handed, for the inspector's Wire tab: the system prompt and one message,
-    // with the earlier turns wrapped inside it, and the effort when there is one.
+    // with the earlier turns wrapped inside it, and the effort it applied when there is one.
     return { stream, request: { body: { system, content, ...(effort ? { effort } : {}) } } }
   }
 

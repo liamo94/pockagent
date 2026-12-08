@@ -38,7 +38,7 @@ export const usageLabel = (usage: TokenUsage | null): string | null =>
 export function describeUsage(usage: TokenUsage): string {
   const cached = [
     usage.cachedInputTokens && `${count(usage.cachedInputTokens)} read from the cache`,
-    usage.cacheWriteTokens && `${count(usage.cacheWriteTokens)} written to it`,
+    usage.cacheWriteTokens && `${count(usage.cacheWriteTokens)} written to it${forAnHour(usage)}`,
   ].filter(Boolean)
   const lines = [
     `${count(usage.inputTokens)} tokens in${cached.length ? `, ${cached.join(' and ')}` : ''}`,
@@ -60,7 +60,16 @@ export function cacheLabel(usage: TokenUsage): string {
   const read = usage.cachedInputTokens ?? 0
   const written = usage.cacheWriteTokens ?? 0
   if (!read && !written) return 'None'
-  return [read && `${count(read)} read`, written && `${count(written)} written`].filter(Boolean).join(' · ')
+  return [read && `${count(read)} read`, written && `${count(written)} written${forAnHour(usage)}`]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** " for an hour" when all the writes went to the 1-hour cache, or how many did when only some. */
+function forAnHour(usage: TokenUsage): string {
+  const hour = usage.cacheWriteHourTokens ?? 0
+  if (!hour) return ''
+  return hour >= (usage.cacheWriteTokens ?? 0) ? ' for an hour' : ` (${count(hour)} for an hour)`
 }
 
 /**

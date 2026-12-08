@@ -82,8 +82,14 @@ something, and paste the answer back where you were.
   - It's plain chat: tools, MCP servers, skills and settings files are all off, and it runs in an empty
     folder. It only connects when you press Connect, and it requires a Claude plan login (not an API key).
   - API key variables are removed from its environment, so it can't bill an API account by surprise.
-  - Each run stands alone: earlier turns are sent in front of your latest message, so regenerate and edit
+  - Each run stands alone: the chat goes in the message as a transcript, so regenerate and edit
     work as usual. Each reply has a short startup delay (about 1.5 seconds to the first words).
+  - The transcript only grows at the end, a block per turn, so each run reads the chat so far from
+    Claude Code's cache (6.19). It used to end in a closing `</history>` and then your message, so
+    each run started differently from the last and wrote the whole chat to the cache again.
+  - Chat runs set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, which stops a small Haiku call the
+    CLI makes of its own each run (about 1,200 tokens on your plan). Listing models doesn't, since
+    it also stops the CLI fetching its newest model list.
   - We use your installed `claude`, not the copy bundled with the SDK (about 300 MB), which is left out of
     the app.
   - **For personal use.** Anthropic's Agent SDK docs say third-party apps shouldn't offer Claude.ai login
@@ -115,7 +121,8 @@ something, and paste the answer back where you were.
   - Claude Code takes the level as `effort`. Its model list says which levels each model takes,
     so the picker offers only those, and a model without effort counts as not thinking: the CLI
     has no Off, and nothing else to set. A level it lacks goes to the nearest one below before
-    it's sent.
+    it's sent. The level saved as sent is the one Claude Code says it applied (`getSettings`), so
+    a reply shows "Thinking: Low" when the CLI lowered High for a limit (6.27).
   - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
     it. Quick answers start there too. Picking a level in a new chat before its first message
     keeps it for that chat, as the model does.
@@ -249,8 +256,13 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     The description is saved with the image (`attachments.extracted_text`, as a transcript is)
     and goes as `<image name="photo.png">…</image>` in place of the line, to models that can't
     see only; those that can still get the image. The chip shows a badge, its ⋯ menu shows the
-    description (What the model reads), and Describe again replaces it. Not for a saved
-    prompt's images.
+    description (What the model reads), and Describe again replaces it.
+  - **A saved prompt's images are described when you add them** (6.37), in Settings → Saved
+    prompts, as audio is transcribed there: the chip says "Describing…", and the description is
+    saved with the prompt (`prompt_attachments.extracted_text`) and goes with each run, so a run
+    on a model that can't see reads it. Usage logs it with no chat. If no model can describe it,
+    it's saved without, with a toast. Images saved before this get "Describe for models that can't
+    see" in their ⋯, and Describe again once described. They show the same badge as in chats.
   - **⌃⌥S's screenshot** goes to the new-chat model when the quick-answer model can't see it (or
     else the first connected model that can), for that question. The answer box shows that model
     in Model ▾ and says why under the question ("Mock Mini can't see images, so Mock answers
@@ -294,16 +306,39 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   its Continue was sent the reply's first part.
 - **Anthropic replies use the prompt cache.** Each reply's request marks a cache breakpoint at the
   end of the system prompt and of the latest message, so the next turn reads the chat so far from
-  the cache. Reads cost a tenth of input or less; writes a quarter more. It's the 5-minute cache,
-  since its write price is the one models.dev gives and `costOf` uses; the 1-hour one costs twice
-  the input price. Titles and summaries get no breakpoints, since nothing reads them back. OpenAI
-  caches by itself and Claude Code manages its own cache, so neither gets any; a provider opts in
-  with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
+  the cache. Reads cost a tenth of input or less. The cache lasts an hour by default (Settings →
+  Chat → Prompt cache, or 5 minutes) (6.16): writing for an hour costs twice the input price,
+  against 1.25× for 5 minutes, but a reply after a pause of 5 to 60 minutes reads the chat
+  instead of writing it all again, which pays for it after one pause. Usage keeps how much was
+  written for an hour (`cacheWriteHourTokens`), and `costOf` prices it at `cacheWriteHour`, or
+  twice the input price. A keep-alive request was cheaper for one short pause but costs a read
+  every five minutes away, so it wasn't built. Automatic caching (Anthropic placing the
+  breakpoint) did no better than ours, and alone lost the system prompt's cache after an edit,
+  so we kept ours (6.17). Titles, summaries and recaps get no breakpoints, since nothing reads
+  them back. OpenAI caches by itself and Claude Code manages its own cache, so neither gets any;
+  a provider opts in with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
   chats show no caching.
+- **Coming back to a long chat says what the next message will cost** (6.20). When an Anthropic or
+  OpenAI chat of 20K tokens or more has gone cold (past the Prompt cache setting's time since the
+  last reply on its model, or 10 minutes for OpenAI, or compacted since, which changes the start
+  of the request), a note above the composer says the next
+  message writes (or reads) the chat again, with its cost cold and warm. It offers "Where I left
+  off", Compact and Move to a new chat, and × hides it until the cache goes cold again. It waits
+  while the chat's nearly-full warning shows, which offers Compact too, so the two bars never
+  stack above the composer, and never shows for a chat too long to send as it is, since that
+  message compacts first or doesn't go. Where you
+  left off is the latest compaction summary, folded away, or a recap the small summary model writes
+  when you ask (logged as a Recap), shown in the note and never saved or sent. Claude Code isn't
+  followed: your plan pays and it caches for an hour itself. Chat info has a Prompt cache row,
+  "Warm for 42 more minutes" or "Cold".
 - **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
   tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
-  from the cache. A reply's hover and the chat's total say what was read from it too. Our
-  estimate of the same request sits beside tokens in, with how far off it was, to show where
+  from the cache. While recording, Anthropic replies opt in to cache diagnostics, so Prompt cache
+  also says what changed since the chat's last reply ("None · The system prompt changed", "Matched
+  the last request") (6.15). Only while recording: everyday requests carry no beta flag, and
+  neither do a reply's later calls once you turn recording off. A replay is compared with the
+  chat's last reply, but the next reply isn't compared with a replay. A reply's hover and the
+  chat's total say what was read from it too. Our estimate of the same request sits beside tokens in, with how far off it was, to show where
   four characters a token holds and where it doesn't.
 - **The inspector's Diff tab compares a request with the last one in the same chat** that sent the
   whole chat (a reply or Continue, not a title or summary). It lists both requests' messages lined
@@ -993,7 +1028,9 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   status, but it names some problems (signed out, overloaded, server error, model not available),
   and the harness passes on that kind with Claude's own wording. Anything it doesn't name is sorted
   by its text, so a chat too long for the model still compacts and retries. Reaching your plan's
-  usage limit isn't retried, since it lasts hours.
+  usage limit isn't retried, since it lasts hours. Checked against the real CLI (6.14): it refuses
+  a chat too long for its model before sending anything, in about a second ("Prompt is too long ·
+  the request is ~389271 tokens (limit 200000) …"), and that reads as too long.
 - **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **↑ recalls what you've sent,** like a shell. ↑ in an empty composer brings back your last

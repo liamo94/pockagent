@@ -16,8 +16,12 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
 - Tools, MCP servers, skills and settings files are all switched off, and it runs in an empty
   folder. It's plain chat.
 - API key environment variables are removed, so it can only use your subscription.
-- Each run takes one message, so earlier turns go in a `<history>` block (see [Context](context.md)).
-  The inspector's Wire tab shows exactly that message (see [requests](requests.md)).
+- Each run takes one message, so the chat goes inside it as a transcript of `<user>` and
+  `<assistant>` turns (see [Context](context.md)). The inspector's Wire tab shows exactly that
+  message (see [requests](requests.md)).
+- The CLI makes choices of its own: it caches for an hour, picks its own effort when given none,
+  and makes a small extra Haiku call each run unless `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is
+  set, which pockagent does for chat runs.
 - Your plan pays, but Claude Code says what each run would have cost at API prices
   (`total_cost_usd`). `model.ts` passes it on in the finish part's `providerMetadata`, and the
   reply shows it as a hover note (see [tokens and cost](tokens-and-cost.md#what-we-record)).
@@ -40,7 +44,7 @@ now (`core/ai/harness/shortcuts/model.ts`). You make a shortcut called "Ask pock
 Use Model, its response out), and each reply runs `shortcuts run "Ask pockagent"` with the chat
 written to a file:
 
-- Like Claude Code, it takes one text, so the system prompt, earlier turns (`<history>`) and your
+- Like Claude Code, it takes one text, so the system prompt, earlier turns (in `<history>`) and your
   latest message go as one piece (`shortcutPrompt`). Images and PDFs can't go; they're named.
 - It gives one text back when it's done, so the reply arrives all at once: no streaming, and no
   token counts, so usage is estimated.

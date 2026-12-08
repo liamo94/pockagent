@@ -17,7 +17,7 @@ import { KnownError } from '../../errors'
 /**
  * A model reached through a shortcut in Apple's Shortcuts app: Apple Intelligence's on-device model,
  * through the shortcut's "Use Model" action. `shortcuts run` takes one file of text and gives one
- * back, so the chat goes as a single prompt (like Claude Code's <history>), and the reply comes all
+ * back, so the chat goes as a single prompt (as Claude Code gets a transcript), and the reply comes all
  * at once: no streaming, no thinking, no images. See docs/concepts/harnesses.md.
  */
 

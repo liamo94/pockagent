@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cacheDiagnosisText,
   canReplay,
   describeCall,
   openingRequest,
@@ -199,5 +200,17 @@ describe('requests', () => {
       events: [{ at: 9, part: { type: 'result', content: [{ type: 'text', text: 'A title' }] } }],
     })
     expect(replyOf(result)).toEqual({ text: 'A title', reasoning: '' })
+  })
+})
+
+describe('cacheDiagnosisText', () => {
+  it('puts a cache diagnosis in a few words', () => {
+    expect(cacheDiagnosisText(undefined)).toBeNull()
+    expect(cacheDiagnosisText({ previousId: null, state: 'first' })).toBeNull()
+    expect(cacheDiagnosisText({ previousId: 'm', state: 'matched' })).toBe('Matched the last request')
+    expect(
+      cacheDiagnosisText({ previousId: 'm', state: 'changed', reason: 'messages_changed', missedTokens: 1200 }),
+    ).toBe('An earlier message changed (about 1,200 tokens after it)')
+    expect(cacheDiagnosisText({ previousId: 'm', state: 'changed', reason: 'something_new' })).toBe('Something new')
   })
 })

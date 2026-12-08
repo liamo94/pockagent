@@ -91,7 +91,7 @@ describe('thinkingNote', () => {
   it('says what was sent when it isn’t what was asked', () => {
     expect(thinkingNote({ asked: 'max', sent: 'high' }, 'max')).toEqual({
       text: 'Thinking: High',
-      hint: 'You asked for Max. The model doesn’t take that, so it was sent High.',
+      hint: 'You asked for Max and it was sent High: the model doesn’t take Max, or a limit lowered it.',
     })
   })
 

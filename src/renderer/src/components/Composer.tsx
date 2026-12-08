@@ -59,6 +59,7 @@ import {
 } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
+import { ColdCacheNote } from './ColdCacheNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
 import { Markdown } from './Markdown'
@@ -406,6 +407,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       onDrop={onDrop}
     >
       <ContextWarning />
+      <ColdCacheNote />
       {chatId && <PinnedStrip chatId={chatId} />}
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
