@@ -60,6 +60,22 @@ something, and paste the answer back where you were.
   - Ollama's own API (through `ollama-ai-provider-v2`), since its OpenAI-style one can't set the
     window. LM Studio through `@ai-sdk/openai`'s Chat Completions, pointed at its server.
   - Embedding models are left out. Pulling or loading models happens in the apps, not here.
+- **Apple Intelligence** (6.21), the on-device model, through Shortcuts' "Use Model" action rather
+  than a Swift helper (`core/ai/harness/shortcuts/model.ts`, `providers/apple.ts`). **Untested
+  against the real action**: Liam hasn't made the shortcut yet.
+  - Settings → Apple Intelligence shows four steps to make a shortcut called "Ask pockagent"
+    (Use Model, On-Device, its request the shortcut's input, Stop and Output its response), with
+    Open Shortcuts (`shortcuts://create-shortcut`). Connect checks `shortcuts list` for it.
+  - On-device only, not Private Cloud Compute. One model, "Apple Intelligence", in the pickers
+    like any other, labelled "On this Mac", $0. Its window is taken as 4K (1K for the reply),
+    what it was at launch; no images, no thinking.
+  - Each reply runs `shortcuts run "Ask pockagent"` with the chat as one text file (instructions,
+    `<history>`, your message) and reads its output file. It arrives all at once, after a few
+    seconds; usage is estimated. Structured replies are asked for in words.
+  - Errors from stderr: no such shortcut (Model unavailable, saying how to make it), too long, or
+    Apple Intelligence off. Stop kills the run.
+  - Not the default with nothing else connected, and not used for titles specially: both were
+    offered and left out.
 - **Claude Code (your Claude subscription):**
   - pockagent runs the `claude` CLI you've installed and signed in to, through Anthropic's Claude Agent SDK.
     It never sees or copies your Claude login, and usage counts against your plan instead of an API bill.
@@ -191,7 +207,9 @@ something, and paste the answer back where you were.
 - **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
   full-size GPT model, then Gemini's newest Flash, then Claude Sonnet through OpenRouter (6.12).
 - **Chat titles** are written automatically by a cheap model (Haiku, a GPT mini/nano model, or Gemini
-  Flash-Lite), the provider's own, never a `:free` variant, whose rate limits are tight.
+  Flash-Lite), the provider's own, never a `:free` variant, whose rate limits are tight. A chat on a
+  model on this Mac (Ollama, LM Studio) uses its own model for titles and summaries: another one
+  would have to load into memory beside it, which takes longer than the job.
 - **Summaries come from the same cheap model,** always (6.7). A chat too long for it is read in
   chunks, each summary folding in the one before (`chunkMessages`), rather than sent to the chat's
   own model, which is often the provider's biggest: a thinner summary beats a surprise bill. The
@@ -217,7 +235,8 @@ something, and paste the answer back where you were.
   - **An image to a model that can't see** goes as a line in its place, `[photo.png: an image this
 model can't see]`, and so does every earlier image in the chat, so switching to such a model
     doesn't break a chat that had one (a provider refuses the whole request for one image). Only a
-    model models.dev says takes no images counts: unknown means it can. The composer's image chip
+    model known to take no images counts, from models.dev or the provider's own list (OpenRouter,
+    Ollama, LM Studio, Apple Intelligence): unknown means it can. The composer's image chip
     is dimmed with a warning badge, which opens the model list. In dev, Mock Mini can't see, and
     refuses an image that reaches it anyway, as a real model does.
   - **⌃⌥S's screenshot** goes to the new-chat model when the quick-answer model can't see it (or
@@ -798,6 +817,17 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     one, or ⌘R for the last. The new reply goes beside it as another version, so the old one and
     anything after it stay a ‹ › away. Retry on a failed reply replaces it instead: an error has
     nothing to go back to. Removing a message deletes only what's below it; other branches stay.
+  - **Delete this version** (6.28) removes the version on screen and everything below it on its
+    branch, and shows the version before it (the next, for the first). It's a trash button after
+    ‹ › (on hover or focus), an item in the message's ⋯ menu, and ⌘K "Delete this version (2 of
+    3)" for the selected message's version, else the last on screen with versions. It goes at once,
+    with "Deleted this version and N messages below it. Undo" (`DeletedVersion`: only what it
+    removed comes back, attachments too). With one version left, ‹ › goes. Not for a pair still
+    side by side, and not while a reply runs. Its cost leaves the chat's total; the usage log
+    keeps it.
+  - A message a write returns, and an event carries, counts its versions too (`getMessage`), so a
+    reply you regenerate keeps its ‹ › without the chat reloading. (Before 6.28 it vanished until
+    you switched chats.)
   - Rerun with model (6.8): Regenerate's ▾ lists every connected provider's models, and ⌘K's
     "Rerun with model…" page does the same for the selected reply, else the last. The reply is
     written again with that model, as another version, sized and sent for it (its context limit,
@@ -851,6 +881,30 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     - In the window, `{{clipboard}}` and `{{date}}` are filled in as the text lands in the
       composer, so you see what will be sent and can change it.
     - The caret only moves if you're still on the chat you ran it in.
+  - **A reply shape** (6.11, structured output, `shared/structured.ts`,
+    [concepts/structured-output.md](concepts/structured-output.md)): a saved prompt can say what
+    its reply must fit, as fields (name, type: text, number, yes or no, date or list of text, and
+    what goes in it), which make a strict JSON Schema. "JSON Schema" shows it, and editing it
+    makes your own, for shapes fields can't (a list of objects); "Use fields instead" goes back.
+    - Running the prompt adds a "Reply as: Event ×" chip to the composer. It's for that message
+      only: × sends it as an ordinary one, Regenerate and Edit ask for the same shape, and the
+      next message is ordinary. It's saved with your message (`messages.format`). ⌃⌥A's saved
+      prompts ask for it too.
+    - The provider holds the model to the schema where it can. Claude Code, Apple Intelligence,
+      and OpenRouter models whose list doesn't name `structured_outputs` are asked for it in the
+      instructions instead (`structured.md`): a host that can't take a schema ignores it. Every
+      reply is checked when it finishes, and saved with whether it fits.
+    - A JSON Schema of your own that isn't strict (a field not required, or others allowed) goes
+      to OpenAI and OpenRouter non-strict, since their strict mode refuses the whole request for
+      it (`strictSchema`). The fields always make a strict one.
+    - Continue on a cut-off structured reply carries on the JSON as text, without the schema, and
+      the whole reply is checked when it ends.
+    - A reply that fits is a card: each field's name over its value, lists as bullets, nested
+      objects indented, filling in as it streams, with a JSON toggle. Copy and Paste back give
+      the JSON, their plain-text versions (and ⇧ shortcuts) the card as text. One that doesn't
+      fit shows as written under "This doesn't match Event."
+    - In dev, Mock answers with an example that fits, and Mock Mini ignores the shape, to show
+      a reply that doesn't.
 - **The `/` menu.** Typing `/` at the start of a message opens a menu of built-ins and saved
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a

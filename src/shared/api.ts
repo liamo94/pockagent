@@ -5,6 +5,7 @@ import type {
   Chat,
   ChatInfo,
   ChatSettings,
+  DeletedVersion,
   Message,
   ModelInfo,
   ModelRef,
@@ -21,6 +22,7 @@ import type {
   ReasoningLevel,
   RecordedRequest,
   ReplayOptions,
+  ReplyFormat,
   RequestSummary,
   SavedPrompt,
   SavedPromptPatch,
@@ -86,8 +88,17 @@ export interface PockagentApi {
     list(chatId: string): Promise<Message[]>
     /** What you've sent lately, across chats, newest first, for ↑ in the composer. */
     history(): Promise<string[]>
-    /** `alongside`: a second model answers too, side by side (ChatService.send). */
-    send(chatId: string, text: string, attachments: AttachmentInput[], alongside?: ModelRef): Promise<void>
+    /**
+     * `alongside`: a second model answers too, side by side. `format`: the shape the reply has to
+     * fit, from a saved prompt (ChatService.send).
+     */
+    send(
+      chatId: string,
+      text: string,
+      attachments: AttachmentInput[],
+      alongside?: ModelRef,
+      format?: ReplyFormat | null,
+    ): Promise<void>
     /** Keeps one of two replies side by side; the other stays as a version of it. */
     keep(chatId: string, messageId: string): Promise<void>
     stop(chatId: string): Promise<void>
@@ -100,6 +111,13 @@ export interface PockagentApi {
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */
     switchBranch(chatId: string, messageId: string, step: 1 | -1): Promise<void>
+    /**
+     * Deletes the version of a message on screen and everything below it, and shows the one before
+     * it. Resolves to what Undo needs, and how many messages were below it.
+     */
+    deleteVersion(chatId: string, messageId: string): Promise<{ deleted: DeletedVersion; below: number }>
+    /** Undo for deleteVersion. */
+    restoreVersion(chatId: string, deleted: DeletedVersion): Promise<void>
     /** Shows the branch a message is on, when it isn't on screen (a search hit). */
     reveal(chatId: string, messageId: string): Promise<void>
     /** Carries on with a cut-off last reply, adding to it. */
@@ -366,6 +384,8 @@ export const API_METHODS = {
     edit: true,
     keep: true,
     switchBranch: true,
+    deleteVersion: true,
+    restoreVersion: true,
     reveal: true,
     continueReply: true,
     summarise: true,

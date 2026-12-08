@@ -22,6 +22,7 @@ import { modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { AttachmentChip } from './AttachmentChip'
 import { ModelRow } from './ModelPicker'
+import { ReplyShapeEditor } from './ReplyShape'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
 /** Settings → Saved prompts: prompts you send often, each with its own model, system prompt and files. */
@@ -58,6 +59,7 @@ function PromptRow({ prompt, onOpen }: { prompt: SavedPrompt; onOpen: () => void
     prompt.model && modelName(models, prompt.model),
     prompt.systemPrompt !== null && 'its own system prompt',
     files > 0 && `${files} file${files === 1 ? '' : 's'}`,
+    prompt.shape && 'a reply shape',
   ].filter(Boolean)
   return (
     <button
@@ -159,6 +161,8 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
           />
         )}
       </div>
+
+      <ReplyShapeEditor shape={prompt.shape} onChange={(shape) => update({ shape })} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         {prompt.attachments.map((a) => (

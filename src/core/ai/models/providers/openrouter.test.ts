@@ -1,6 +1,7 @@
 import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
+import { generateText, jsonSchema, Output } from 'ai'
 import { describe, expect, it } from 'vitest'
-import { routerModels, routerShortList, withReasoning } from './openrouter'
+import { openrouter, routerModels, routerShortList, strictWhenItCan, withReasoning } from './openrouter'
 
 const text = { input_modalities: ['text'], output_modalities: ['text'] }
 
@@ -16,7 +17,7 @@ describe('routerModels', () => {
         architecture: { input_modalities: ['text', 'image', 'file'], output_modalities: ['text'] },
         pricing: { prompt: '0.000003', completion: '0.000015', input_cache_read: '0.0000003' },
         top_provider: { max_completion_tokens: 64_000 },
-        supported_parameters: ['reasoning', 'tools'],
+        supported_parameters: ['reasoning', 'tools', 'structured_outputs'],
       },
       { id: 'meta-llama/llama-5:free', created: 3, architecture: text, pricing: { prompt: '0', completion: '0' } },
       {
@@ -34,8 +35,9 @@ describe('routerModels', () => {
       price: { input: 3, output: 15, cacheRead: 0.3 },
       about: 'Balanced.',
       limits: { context: 1_000_000, output: 64_000 },
-      capabilities: { vision: true, pdf: true, reasoning: true, tools: true },
+      capabilities: { vision: true, pdf: true, reasoning: true, tools: true, structuredOutput: true },
     })
+    expect(models[0]!.capabilities?.structuredOutput).toBe(false)
   })
 })
 
@@ -88,5 +90,42 @@ describe('withReasoning', () => {
   it('leaves the model’s default alone', () => {
     expect(withReasoning(params())).toEqual(params())
     expect(withReasoning(params('provider-default')).providerOptions).toEqual({ openrouter: { user: 'x' } })
+  })
+})
+
+describe('strictWhenItCan', () => {
+  const asking = (schema: Record<string, unknown>) =>
+    ({ prompt: [], responseFormat: { type: 'json', schema, name: 'Event' } }) as LanguageModelV4CallOptions
+
+  it('sends a schema of your own that isn’t strict as non-strict, and leaves a strict one to the provider', () => {
+    const loose = { type: 'object', properties: { title: { type: 'string' } } }
+    expect(strictWhenItCan(asking(loose)).providerOptions?.openrouter).toEqual({
+      response_format: { type: 'json_schema', json_schema: { name: 'Event', schema: loose, strict: false } },
+    })
+    const strict = { ...loose, required: ['title'], additionalProperties: false }
+    expect(strictWhenItCan(asking(strict))).toEqual(asking(strict))
+  })
+
+  it('replaces the response format in the body the provider sends', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const fetch: typeof globalThis.fetch = async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return Response.json({
+        id: 'x',
+        model: 'openai/gpt-x',
+        choices: [{ index: 0, message: { role: 'assistant', content: '{"title":"Lunch"}' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 },
+      })
+    }
+    const loose = { type: 'object' as const, properties: { title: { type: 'string' as const } } }
+    await generateText({
+      model: openrouter.languageModel('sk-or-test', 'openai/gpt-x', fetch),
+      prompt: 'Lunch',
+      output: Output.object({ schema: jsonSchema(loose), name: 'Event' }),
+    })
+    expect(bodies[0]!.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'Event', schema: loose, strict: false },
+    })
   })
 })

@@ -1,4 +1,4 @@
-import type { Message } from './types'
+import type { Message, ReplyFormat } from './types'
 
 /**
  * A message you send while a reply streams waits in a queue, and goes when the chat is free. One
@@ -7,13 +7,19 @@ import type { Message } from './types'
 export interface QueuedDraft<A> {
   text: string
   attachments: A[]
+  /** The shape its reply has to fit, from a saved prompt (structured output). */
+  format?: ReplyFormat | null
 }
 
-/** Two drafts as one: the texts a blank line apart, the attachments in order. */
-export const joinDrafts = <A>(first: QueuedDraft<A>, second: QueuedDraft<A>): QueuedDraft<A> => ({
-  text: [first.text, second.text].filter(Boolean).join('\n\n'),
-  attachments: [...first.attachments, ...second.attachments],
-})
+/** Two drafts as one: the texts a blank line apart, the attachments in order, the first's shape. */
+export const joinDrafts = <A>(first: QueuedDraft<A>, second: QueuedDraft<A>): QueuedDraft<A> => {
+  const format = first.format ?? second.format
+  return {
+    text: [first.text, second.text].filter(Boolean).join('\n\n'),
+    attachments: [...first.attachments, ...second.attachments],
+    ...(format ? { format } : {}),
+  }
+}
 
 /**
  * Whether the message queued at `queuedAt` goes once the chat is free. Not after a reply you

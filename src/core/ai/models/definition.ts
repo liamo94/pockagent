@@ -27,6 +27,11 @@ interface Base {
    */
   cacheBreakpoints?: boolean
   /**
+   * False when the provider can't hold its models to a JSON Schema (Claude Code): a structured
+   * reply is asked for in the instructions instead, and checked after (loop/structured.ts).
+   */
+  holdsToSchema?: false
+  /**
    * The provider takes PDFs as files. Its models that read images get them whole, even where
    * models.dev doesn't list PDF input; the rest get a PDF's text (shared/pdf.ts).
    */
@@ -55,6 +60,12 @@ export interface ApiKeyProvider extends Base {
   transcription?: Transcription<string>
 }
 
+/** Steps to set a CLI provider up, and a link to where you do it. */
+export interface CliSetup {
+  steps: string[]
+  link?: { label: string; url: string }
+}
+
 /** A provider's transcription model: which one, its price, and how to make it from a sign-in. */
 export interface Transcription<SignIn> {
   modelId: string
@@ -70,6 +81,8 @@ export interface CliProvider<Connection = unknown> extends Base {
   auth: 'cli'
   /** One line for the Connect button. */
   about: string
+  /** Steps to set it up before Connect works, shown above it (Apple Intelligence's shortcut). */
+  setup?: CliSetup
   /** Finds the app and checks you're signed in. Throws a readable error if not. */
   connect(): Promise<Connection>
   /** Re-checks a saved connection (still installed, still signed in) and returns it updated. */

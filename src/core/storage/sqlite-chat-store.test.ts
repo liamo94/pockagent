@@ -132,6 +132,49 @@ describe('SqliteChatStore', () => {
     expect((await store.listMessages(chat.id)).at(-1)!.branch).toBeNull()
   })
 
+  it('deletes a version with its branch, shows the one before it, and puts it back for Undo', async () => {
+    const chat = await store.createChat(model)
+    const say = (role: 'user' | 'assistant', text: string, parentId?: string | null) =>
+      store.addMessage({ chatId: chat.id, role, parts: [{ type: 'text', text }], parentId })
+    const texts = async () => (await store.listMessages(chat.id)).map((m) => messageText(m))
+    const q = await say('user', 'Q')
+    const a1 = await say('assistant', 'A1')
+    const a2 = await say('assistant', 'A2', q.id)
+    // A message as a write returns it (and an event carries it) counts its versions too.
+    expect(a2.branch).toEqual({ at: 2, of: 2 })
+    await say('user', 'Q again')
+    await say('assistant', 'A3')
+    expect(await texts()).toEqual(['Q', 'A2', 'Q again', 'A3'])
+
+    const deleted = await store.deleteVersion(chat.id, a2.id)
+    expect(deleted.messageIds).toHaveLength(3)
+    expect(await texts()).toEqual(['Q', 'A1'])
+    expect((await store.listMessages(chat.id)).at(-1)!.branch).toBeNull()
+
+    await store.restoreVersion(chat.id, deleted)
+    expect(await texts()).toEqual(['Q', 'A2', 'Q again', 'A3'])
+    expect((await store.listMessages(chat.id))[1]!.branch).toEqual({ at: 2, of: 2 })
+
+    // The first version shows the next one instead, and a message with no other version can't go.
+    await store.deleteVersion(chat.id, a1.id)
+    expect(await texts()).toEqual(['Q', 'A2', 'Q again', 'A3'])
+    await expect(store.deleteVersion(chat.id, a2.id)).rejects.toThrow('no other version')
+  })
+
+  it('counts only what’s still there below a deleted version', async () => {
+    const chat = await store.createChat(model)
+    const say = (role: 'user' | 'assistant', text: string, parentId?: string | null) =>
+      store.addMessage({ chatId: chat.id, role, parts: [{ type: 'text', text }], parentId })
+    const q = await say('user', 'Q')
+    // A failed reply Retry replaced: deleted already.
+    const failed = await say('assistant', 'A1')
+    await store.deleteMessagesFrom(chat.id, failed.id)
+    const a2 = await say('assistant', 'A2')
+    await say('user', 'Q edited', null)
+    const deleted = await store.deleteVersion(chat.id, q.id)
+    expect(deleted.messageIds).toEqual([q.id, a2.id])
+  })
+
   it('keeps your memory, and whether each chat uses it', async () => {
     const pnpm = await store.addMemory('I use pnpm.')
     await store.addMemory('British spelling.')

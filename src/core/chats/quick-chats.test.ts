@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { fieldsSchema } from '@shared/structured'
 import { messageText } from '@shared/message-parts'
 import type { AppEvent } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -16,8 +17,10 @@ function setup({ clipboard = 'COPIED' as string | null } = {}) {
   const events: AppEvent[] = []
   const settings = new SettingsStore(null)
   settings.update({ translateTo: 'French' })
-  const send = vi.fn(async (chatId: string, text: string, attachments: unknown[]) => {
+  // Its options (a quick answer, a reply shape) are read from its calls.
+  const send = vi.fn(async (chatId: string, text: string, attachments: unknown[], options?: unknown) => {
     await store.addMessage({ chatId, role: 'user', parts: [{ type: 'text', text }], attachments: attachments as never })
+    return void options
   })
   const providers = {
     models: async () => [{ ...sonnet, name: 'Sonnet' }],
@@ -63,7 +66,7 @@ describe('QuickChats', () => {
     const [message] = await store.listMessages(chatId)
     expect(messageText(message!)).toBe(`${selectionInstruction('translate', 'French')}\n\n<text>\nbonjour\n</text>`)
     // Not a quick answer: the action says how long the reply should be.
-    expect(send.mock.calls[0]).toHaveLength(3)
+    expect(send.mock.calls[0]?.[3]).toEqual({ format: null })
   })
 
   it('runs a saved prompt with its text, model, system prompt and files', async () => {
@@ -85,6 +88,16 @@ describe('QuickChats', () => {
     const [message] = await store.listMessages(chatId)
     expect(messageText(message!)).toBe('Review this.\n\n<text>\nconst a = 1\n</text>')
     expect(message!.attachments.map((a) => a.name)).toEqual(['style.md'])
+  })
+
+  it('asks for a saved prompt’s reply shape', async () => {
+    const { store, send, quick } = setup()
+    const prompt = await store.createPrompt('Event')
+    const shape = { fields: [{ name: 'title', type: 'text' as const, description: '' }], schema: null }
+    await store.updatePrompt(prompt.id, { text: 'Make an event.', shape })
+    expect((await store.getPrompt(prompt.id))?.shape).toEqual(shape)
+    await quick.act('Lunch with Sam', { kind: 'prompt', promptId: prompt.id }, defaults)
+    expect(send.mock.calls[0]?.[3]).toEqual({ format: { name: 'Event', schema: fieldsSchema(shape.fields) } })
   })
 
   it('keeps the new chat’s level and persona for a saved prompt without a system prompt', async () => {

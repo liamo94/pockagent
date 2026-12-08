@@ -76,6 +76,7 @@ export class ProviderRegistry {
           ...base,
           auth: 'cli',
           about: d.about,
+          ...(d.setup ? { setup: d.setup } : {}),
           connected: !!connection,
           status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
           models: connection ? this.state.models(d.id).map((m) => withPdf(d, this.fromCatalogue(m))) : [],
@@ -227,6 +228,11 @@ export class ProviderRegistry {
    */
   async refreshIfStale(maxAge: number): Promise<void> {
     if (this.now() - this.refreshedAt >= maxAge) await this.refreshModels()
+  }
+
+  /** Whether the provider can hold a model to a JSON Schema, or it has to be asked in words. */
+  holdsToSchema(providerId: ProviderId): boolean {
+    return this.find(providerId).holdsToSchema !== false
   }
 
   billingUrl(providerId: ProviderId): string | null {

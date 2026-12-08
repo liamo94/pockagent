@@ -119,6 +119,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'side-by-side': <ColumnsIcon />,
   'previous-branch': <ChevronLeftIcon />,
   'next-branch': <ChevronRightIcon />,
+  'delete-version': <Trash2Icon />,
   'fork-chat': <GitForkIcon />,
   'move-to-new-chat': <MessageSquarePlusIcon />,
   'pin-note': <PinIcon />,
