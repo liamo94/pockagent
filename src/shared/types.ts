@@ -416,6 +416,11 @@ export interface Message extends Timestamps {
    */
   branch: { at: number; of: number } | null
   /**
+   * Side by side (6.9): the other reply written to the same message at the same time, until you
+   * keep one. The screen shows them as two columns; a request only ever sees the one on the branch.
+   */
+  comparedWith: string | null
+  /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
    */

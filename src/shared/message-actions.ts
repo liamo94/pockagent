@@ -24,6 +24,18 @@ export function messageActions(
 }
 
 /**
+ * The reply ⌘K's Rerun with model writes again: the selected one, else the last. Not a failed one,
+ * which Retry replaces.
+ */
+export function rerunTarget(messages: Message[], selectedId: string | null): Message | null {
+  const rerunnable = (m: Message | undefined): m is Message => m?.role === 'assistant' && m.status !== 'error'
+  const selected = messages.find((m) => m.id === selectedId)
+  if (rerunnable(selected)) return selected
+  const last = messages.findLast((m) => m.role === 'assistant')
+  return rerunnable(last) ? last : null
+}
+
+/**
  * The message ⌥↑ (`step` -1) or ⌥↓ (1) selects after `selectedId`, or null to go back to the
  * composer. With none selected, or one that's gone, ⌥↑ starts at the last message. Summaries are
  * skipped, and ⌥↑ stops at the first message.

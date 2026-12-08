@@ -50,6 +50,13 @@ export interface PockagentApi {
      * no longer the persona's, so the chat stops showing one.
      */
     setSystemPrompt(chatId: string, systemPrompt: string | null): Promise<void>
+    /**
+     * A new chat with the messages on screen up to and including `messageId`, and the chat's
+     * settings and pins. Resolves to it; the old chat stays as it was.
+     */
+    fork(chatId: string, messageId: string): Promise<Chat>
+    /** A new chat that starts from a summary of this one, which is archived. Resolves to the new chat. */
+    moveToNewChat(chatId: string): Promise<Chat>
     /** Whether the chat is sent your memory (shared/memory.ts). */
     setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
@@ -78,13 +85,16 @@ export interface PockagentApi {
     list(chatId: string): Promise<Message[]>
     /** What you've sent lately, across chats, newest first, for ↑ in the composer. */
     history(): Promise<string[]>
-    send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
+    /** `alongside`: a second model answers too, side by side (ChatService.send). */
+    send(chatId: string, text: string, attachments: AttachmentInput[], alongside?: ModelRef): Promise<void>
+    /** Keeps one of two replies side by side; the other stays as a version of it. */
+    keep(chatId: string, messageId: string): Promise<void>
     stop(chatId: string): Promise<void>
     /**
-     * Writes the last reply, or `messageId`, again as another version beside it. A failed reply is
-     * replaced instead (Retry).
+     * Writes the last reply, or `messageId`, again as another version beside it, with `model` if
+     * given (the chat keeps its own). A failed reply is replaced instead (Retry).
      */
-    regenerate(chatId: string, messageId?: string): Promise<void>
+    regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */
@@ -324,6 +334,8 @@ export const API_METHODS = {
     setReasoning: true,
     configure: true,
     setUsesMemory: true,
+    fork: true,
+    moveToNewChat: true,
     delete: true,
     restore: true,
     archive: true,
@@ -342,6 +354,7 @@ export const API_METHODS = {
     stop: true,
     regenerate: true,
     edit: true,
+    keep: true,
     switchBranch: true,
     reveal: true,
     continueReply: true,

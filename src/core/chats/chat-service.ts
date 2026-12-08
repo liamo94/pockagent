@@ -17,6 +17,7 @@ import type {
   Message,
   MessagePart,
   ModelLimits,
+  ModelRef,
   RecordedRequest,
   ReplayOptions,
   RequestLabel,
@@ -28,7 +29,7 @@ import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens
 import { readDocument, type ReadDocument } from '../ai/context/office'
 import type { DocumentFormat } from '@shared/documents'
 import { readPdf } from '../ai/context/pdf'
-import { Summariser } from '../ai/context/summariser'
+import { Summariser, type Summary } from '../ai/context/summariser'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import { ToolRegistry } from '../ai/tools/tool'
@@ -127,8 +128,17 @@ export class ChatService {
       })
   }
 
-  /** Saves your message and starts the reply. `quick` asks for a short one (a quick answer, ⌃⌥Q). */
-  async send(chatId: string, text: string, attachments: AttachmentInput[], { quick = false } = {}): Promise<void> {
+  /**
+   * Saves your message and starts the reply. `quick` asks for a short one (a quick answer, ⌃⌥Q).
+   * `alongside` asks a second model too, side by side (6.9). Replies left side by side are settled
+   * first: carrying on keeps the one on screen.
+   */
+  async send(
+    chatId: string,
+    text: string,
+    attachments: AttachmentInput[],
+    { quick = false, alongside }: { quick?: boolean; alongside?: ModelRef } = {},
+  ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const { store, emit } = this.deps
     // A PDF's or Office file's text is read once, here, and saved with it, for the model. Audio
@@ -148,6 +158,8 @@ export class ChatService {
         return { ...a, document: info, text }
       }),
     )
+    const last = (await store.listMessages(chatId)).at(-1)
+    if (last?.comparedWith) await store.settleComparison(last.id)
     const message = await store.addMessage({ chatId, role: 'user', parts: textParts(text), attachments: saved })
     emit({ type: 'message-added', message })
 
@@ -159,25 +171,36 @@ export class ChatService {
     }
     // Carrying on in an archived chat brings it back to the list, where you can find it again.
     if (chat?.archivedAt) await store.setArchived(chatId, false)
-    this.runner.start(chatId, { quick })
+    this.runner.start(chatId, { quick, alongside })
+  }
+
+  /** Keeps one of two replies side by side: the chat carries on from it, and the other is a version. */
+  async keep(chatId: string, messageId: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for both replies, or stop them, first.')
+    await this.deps.store.settleComparison(messageId)
+    await this.deps.store.setLeaf(chatId, messageId)
+    this.deps.emit({ type: 'messages-changed', chatId })
   }
 
   /**
-   * Writes a reply again: the last one, or `messageId`. The new one goes beside it as another
+   * Writes a reply again: the last one, or `messageId`, with the chat's model or `model` (Rerun
+   * with model, which leaves the chat's own alone). The new one goes beside it as another
    * version, so the old one and anything after it stay a ‹ › away. A failed reply is replaced
    * instead (Retry), since there's nothing in it to go back to. With your message last, it's
    * answered.
    */
-  async regenerate(chatId: string, messageId?: string): Promise<void> {
+  async regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void> {
     if (this.runner.isRunning(chatId)) return
     const { store, emit } = this.deps
-    const messages = await store.listMessages(chatId)
-    const reply = messageId ? messages.find((m) => m.id === messageId) : messages.findLast((m) => m.role !== 'summary')
+    const reply = messageId
+      ? (await this.upTo(chatId, messageId))?.at(-1)
+      : (await store.listMessages(chatId)).findLast((m) => m.role !== 'summary')
     if (!reply) return
+    if (reply.comparedWith) await store.settleComparison(reply.id)
     if (reply.role === 'assistant' && reply.status === 'error') await store.deleteMessagesFrom(chatId, reply.id)
     else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
     emit({ type: 'messages-changed', chatId })
-    this.runner.start(chatId)
+    this.runner.start(chatId, { model })
   }
 
   /**
@@ -190,7 +213,7 @@ export class ChatService {
     if (replay.error || replay.duration === undefined) throw new Error('Only a replay that finished can be kept.')
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, first.')
     const { store, emit } = this.deps
-    const original = (await store.listMessages(chatId)).find((m) => m.id === messageId)
+    const original = (await this.upTo(chatId, messageId))?.at(-1)
     if (!original) throw new Error('That reply is no longer on screen in its chat.')
     const { text, reasoning } = replyOf(replay)
     const parts: MessagePart[] = [
@@ -255,14 +278,31 @@ export class ChatService {
   /** Shows the branch a message is on, if it isn't the one on screen: for a search hit. */
   async reveal(chatId: string, messageId: string): Promise<void> {
     if (this.runner.isRunning(chatId)) return
-    if ((await this.deps.store.listMessages(chatId)).some((m) => m.id === messageId)) return
+    if ((await this.deps.store.listMessages(chatId, { compared: true })).some((m) => m.id === messageId)) return
     await this.deps.store.showBranch(chatId, messageId)
     this.deps.emit({ type: 'messages-changed', chatId })
   }
 
-  /** The saved messages, plus the reply streaming in this chat so far. */
+  /**
+   * The messages on screen, plus the replies streaming in this chat so far, and a reply side by
+   * side with another followed by that one.
+   */
   async listMessages(chatId: string): Promise<Message[]> {
-    return this.runner.withLiveParts(chatId, await this.deps.store.listMessages(chatId))
+    return this.runner.withLiveParts(chatId, await this.deps.store.listMessages(chatId, { compared: true }))
+  }
+
+  /**
+   * The messages on screen up to and including `messageId`, as its own request had them: a reply
+   * side by side with the one on the branch takes that one's place. Null if it isn't on screen.
+   */
+  private async upTo(chatId: string, messageId: string): Promise<Message[] | null> {
+    const { store } = this.deps
+    const branch = await store.listMessages(chatId)
+    const at = branch.findIndex((m) => m.id === messageId)
+    if (at >= 0) return branch.slice(0, at + 1)
+    const beside = branch.findIndex((m) => m.comparedWith === messageId)
+    const other = (await store.listMessages(chatId, { compared: true })).find((m) => m.id === messageId)
+    return beside >= 0 && other ? [...branch.slice(0, beside), other] : null
   }
 
   /** How full the chat is for its model, or null when the model's limit isn't known. */
@@ -327,12 +367,11 @@ export class ChatService {
     if (!canReplay(of.label) || !messageId) throw new Error('Only a reply’s request can be sent again.')
     const chat = await this.deps.store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
-    const messages = await this.deps.store.listMessages(chatId)
-    const at = messages.findIndex((m) => m.id === messageId)
-    if (at < 0) throw new Error('That reply is no longer in the chat, so its request can’t be rebuilt.')
+    const messages = await this.upTo(chatId, messageId)
+    if (!messages) throw new Error('That reply is no longer in the chat, so its request can’t be rebuilt.')
     // Compact saves its summary above your latest message, so one written after the request can
     // sit before the reply. The request didn't have it.
-    const before = messages.slice(0, at).filter((m) => m.role !== 'summary' || m.createdAt <= of.startedAt)
+    const before = messages.slice(0, -1).filter((m) => m.role !== 'summary' || m.createdAt <= of.startedAt)
     const context = await this.runner.contextOf(chat, before)
     const run = randomUUID()
     const label: RequestLabel = { kind: 'replay', chatId, messageId, replays: of.id, run }
@@ -382,9 +421,15 @@ export class ChatService {
 
   /** A short summary of the chat so far, written by a small model. */
   async summarise(chatId: string): Promise<string> {
-    const { store } = this.deps
-    const chat = await store.getChat(chatId)
+    const chat = await this.deps.store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
+    return (await this.summaryOf(chat)).text
+  }
+
+  /** The chat on screen summed up, folding in a compaction summary if it has one. */
+  private async summaryOf(chat: Chat): Promise<Summary> {
+    const { store } = this.deps
+    const chatId = chat.id
     const saved = await store.listMessages(chatId)
     // Your custom instructions steer replies, not what the chat was about, so they're left out.
     const { messages } = await buildContext({
@@ -396,7 +441,74 @@ export class ChatService {
     // In a compacted chat, buildContext starts after the summary, so fold the summary in.
     const summary = saved[latestSummary(saved)]
     const previous = summary ? messageText(summary) : undefined
-    return (await this.summariser.summarise({ chatId, chatModel: chat.model, messages, previous })).text
+    return this.summariser.summarise({ chatId, chatModel: chat.model, messages, previous })
+  }
+
+  /**
+   * A new chat with the messages on screen up to and including `messageId`, their attachments, and
+   * the chat's settings and pins, so you can go another way from there. Resolves to the new chat.
+   * The old one stays as it was.
+   */
+  async fork(chatId: string, messageId: string): Promise<Chat> {
+    const { store } = this.deps
+    const chat = await store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    const messages = await this.upTo(chatId, messageId)
+    if (!messages) throw new Error('That message is no longer on screen in its chat.')
+    const fork = await this.copyChat(chat, `Fork: ${chat.title}`)
+    for (const m of messages) {
+      if (m.status === 'streaming') continue
+      // What it cost stays with the chat that paid for it.
+      const copy = await store.addMessage({
+        chatId: fork.id,
+        role: m.role,
+        parts: m.parts,
+        model: m.model,
+        status: m.status,
+        attachmentsFrom: m.id,
+      })
+      await store.updateMessage(copy.id, {
+        error: m.error,
+        errorAction: m.errorAction,
+        finishReason: m.finishReason,
+        reasoning: m.reasoning,
+      })
+    }
+    return (await store.getChat(fork.id))!
+  }
+
+  /**
+   * Starts a new chat from a summary of this one (chunked if it's long: Summariser), with the
+   * chat's settings and pins, and archives this one. For a chat that's grown expensive to carry on.
+   */
+  async moveToNewChat(chatId: string): Promise<Chat> {
+    const { store } = this.deps
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, first.')
+    const chat = await store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    const summary = await this.summaryOf(chat)
+    const moved = await this.copyChat(chat, chat.title)
+    await store.addMessage({
+      chatId: moved.id,
+      role: 'summary',
+      parts: textParts(summary.text),
+      model: summary.model,
+      usage: summary.usage,
+    })
+    await store.setArchived(chatId, true)
+    return (await store.getChat(moved.id))!
+  }
+
+  /** A new chat with `chat`'s model, level, system prompt, persona, memory switch and pins. */
+  private async copyChat(chat: Chat, title: string): Promise<Chat> {
+    const { store } = this.deps
+    const { systemPrompt, reasoning, personaId } = chat
+    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId })
+    await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
+    for (const pin of await store.listPins(chat.id)) {
+      await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })
+    }
+    return copy
   }
 
   /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */

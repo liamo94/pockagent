@@ -7,6 +7,7 @@ import {
   CameraIcon,
   ChartColumnIcon,
   CheckIcon,
+  ColumnsIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsRightIcon,
@@ -29,12 +30,14 @@ import {
   KeyRoundIcon,
   BrainIcon,
   DramaIcon,
+  GitForkIcon,
   KeyboardIcon,
   LightbulbIcon,
   LoaderIcon,
   MailIcon,
   Maximize2Icon,
   MessageSquareIcon,
+  MessageSquarePlusIcon,
   MessagesSquareIcon,
   Minimize2Icon,
   MonitorIcon,
@@ -63,14 +66,17 @@ import {
   SunMoonIcon,
   Trash2Icon,
   Undo2Icon,
+  XIcon,
 } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
+import { currentMessages } from '@shared/command-context'
 import { APPEARANCE_NAMES, paletteCommands, type CommandContext, type PaletteCommandId } from '@shared/commands'
 import { oneLine } from '@shared/format'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
+import { rerunTarget } from '@shared/message-actions'
 import { siteOf, typedUrl } from '@shared/pages'
-import { thinkingLevels, thinkingName } from '@shared/reasoning'
-import type { Appearance } from '@shared/types'
+import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
+import type { Appearance, ModelRef } from '@shared/types'
 import {
   CommandDialog,
   CommandEmpty,
@@ -109,8 +115,12 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-persona': <DramaIcon />,
   remember: <BrainIcon />,
   'toggle-chat-memory': <BrainIcon />,
+  'rerun-with-model': <RotateCcwIcon />,
+  'side-by-side': <ColumnsIcon />,
   'previous-branch': <ChevronLeftIcon />,
   'next-branch': <ChevronRightIcon />,
+  'fork-chat': <GitForkIcon />,
+  'move-to-new-chat': <MessageSquarePlusIcon />,
   'pin-note': <PinIcon />,
   'show-pins': <PinIcon />,
   'new-chat': <SquarePenIcon />,
@@ -181,6 +191,8 @@ const PAGE_PLACEHOLDER: Record<PalettePage, string> = {
   provider: 'Choose a provider…',
   model: 'Choose a model…',
   thinking: 'Choose how hard it thinks…',
+  rerun: 'Rerun the reply with…',
+  alongside: 'Answer side by side with…',
   persona: 'Choose a persona…',
   pins: 'Search what’s pinned…',
   chat: 'Search chats…',
@@ -204,6 +216,15 @@ interface ChatRow {
   /** The message a search hit is from, to show its branch and select it. */
   messageId?: string | null
   lastActiveAt: number
+}
+
+/** Writes the selected reply (else the last) again with `model`, as another version. */
+function rerunWith(model: ModelRef): void {
+  const state = useStore.getState()
+  const target = rerunTarget(currentMessages(state), state.selectedMessageId)
+  if (!target) return
+  const ref = { providerId: model.providerId, modelId: model.modelId }
+  reportErrors(api.messages.regenerate(target.chatId, target.id, ref).then(() => state.focusComposer()))
 }
 
 /** Opens a chat, or a search hit's message in it, on its own branch if that isn't the one on screen. */
@@ -251,10 +272,13 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const setModel = useStore((s) => s.setModel)
   const setReasoning = useStore((s) => s.setReasoning)
   const setPersona = useStore((s) => s.setPersona)
+  const setAlongside = useStore((s) => s.setAlongside)
+  const alongsideModel = useStore((s) => s.alongside[s.currentChatId ?? ''] ?? null)
   const personas = useStore((s) => s.personas)
   const currentPersona = useCurrentPersona()
-  const currentReasoning = useCurrentReasoning()
   const currentModelInfo = useCurrentModelInfo()
+  // As the composer's picker shows it: the level it's sent at.
+  const currentReasoning = levelToSend(useCurrentReasoning(), currentModelInfo ?? undefined)
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
   const currentModel = useCurrentModel()
@@ -392,6 +416,46 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
             {pagePersonas.map((p) => (
               <CommandItem key={p.id} value={`persona:${p.id}`} onSelect={() => close(() => void setPersona(p.id))}>
                 <PersonaRow persona={p} selected={p.id === currentPersona?.id} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'alongside' && (
+          <CommandGroup heading="Side by side with">
+            {alongsideModel && fuzzyScore(query, 'Off') !== null && (
+              <CommandItem value="alongside:off" onSelect={() => close(() => setAlongside(null))}>
+                <XIcon />
+                Off: one reply at a time
+              </CommandItem>
+            )}
+            {fuzzySort(
+              connected.flatMap((p) => p.models).filter((m) => !sameModel(m, currentModel)),
+              query,
+              (m) => `${m.name} ${m.modelId}`,
+            ).map((m) => (
+              <CommandItem
+                key={`${m.providerId}/${m.modelId}`}
+                value={`alongside:${m.providerId}/${m.modelId}`}
+                onSelect={() => close(() => setAlongside({ providerId: m.providerId, modelId: m.modelId }))}
+              >
+                <ModelRow model={m} selected={sameModel(m, alongsideModel)} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {page === 'rerun' && (
+          <CommandGroup heading="Rerun with model">
+            {fuzzySort(
+              connected.flatMap((p) => p.models),
+              query,
+              (m) => `${m.name} ${m.modelId}`,
+            ).map((m) => (
+              <CommandItem
+                key={`${m.providerId}/${m.modelId}`}
+                value={`rerun:${m.providerId}/${m.modelId}`}
+                onSelect={() => close(() => rerunWith(m))}
+              >
+                <ModelRow model={m} selected={false} />
               </CommandItem>
             ))}
           </CommandGroup>
