@@ -1,4 +1,6 @@
 import { generateText } from 'ai'
+import { sameModel } from '@shared/model-ref'
+import { leastThinking } from '@shared/reasoning'
 import type { Chat } from '@shared/types'
 import { pickSmallModel } from '../ai/models/model-lists'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -22,12 +24,12 @@ export class Titler {
   async write(chat: Chat, question: string, reply: string): Promise<void> {
     const { store, providers } = this.deps
     try {
+      const models = await providers.models()
+      const small = pickSmallModel(models, chat.model)
       const { text } = await generateText({
-        model: await providers.languageModel(pickSmallModel(await providers.models(), chat.model), {
-          kind: 'title',
-          chatId: chat.id,
-        }),
+        model: await providers.languageModel(small, { kind: 'title', chatId: chat.id }),
         instructions: PROMPTS.title,
+        reasoning: leastThinking(models.find((m) => sameModel(m, small))),
         prompt: `User: ${question.slice(0, 2000)}\n\nAssistant: ${reply.slice(0, 1000)}`,
         maxOutputTokens: 30,
       })

@@ -37,14 +37,10 @@ in a later phase turns out to be cheap, pull it forward.
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
 then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a second
 review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27), 20 and 37 (done);
-and a review at the end (done). 38 and 39 came from the experiments and 40 from that review;
-they finish the phase, in that order, before Phase 7. Trying group C's providers for real moved
-to Phase 7 (7.8 to 7.13).
+and a review at the end (done). 38 (done) and 39 came from the experiments and 40 from that
+review; they finish the phase, in that order, before Phase 7. Trying group C's providers for real
+moved to Phase 7 (7.8 to 7.13).
 
-38. **Titles from the cheapest small model.** `pickSmallModel` takes the first small model in a
-    provider's list, word by word ("mini" before "nano"), so OpenAI titles go to gpt-5.4-mini when
-    gpt-5-nano costs a fifteenth as much. Pick the cheapest of a provider's small models that has
-    a price, newest first on a tie. Found by 6.19.
 39. **Off for Claude Code.** Try the CLI's `CLAUDE_CODE_DISABLE_THINKING` on each model (on your
     plan, no money): which accept it, which refuse, which ignore it. If some honour it, offer Off
     for those, set through the run's environment. Concept page: reasoning.

@@ -25,11 +25,6 @@ _Idea_ line says what it is.
   (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
   path, or a group that may have one. Liam leans to the first: folders you link are remembered as
   projects, to pick again in a few keys.
-- **Titles from the cheapest small model** (Phase 6). Titles and summaries go to the first of a
-  provider's small models in its list ("mini" before "nano"), not the cheapest: on OpenAI that's
-  gpt-5.4-mini at $0.75 a million tokens in, where gpt-5-nano is $0.05. Found by the 6.19 audit.
-  _Idea: a title is a one-off job any small model does well, so its price is all that tells two
-  apart._
 
 ## Models
 

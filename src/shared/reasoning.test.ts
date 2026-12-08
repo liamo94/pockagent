@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canThink,
+  leastThinking,
   levelToSend,
   recordedReasoning,
   requestThinking,
@@ -47,6 +48,16 @@ describe('levelToSend', () => {
     expect(levelToSend('max', takes('low', 'medium', 'high'))).toBe('high')
     expect(levelToSend('medium', takes('low', 'high'))).toBe('low')
     expect(levelToSend('none', takes('low', 'high'))).toBe('low')
+  })
+})
+
+describe('leastThinking', () => {
+  it('asks a model that thinks for Off, and leaves one that can’t alone', () => {
+    // Off even where the model lacks it: the SDK raises it to the lowest the model takes.
+    expect(leastThinking(thinks)).toBe('none')
+    expect(leastThinking(takes('minimal', 'low'))).toBe('none')
+    expect(leastThinking({ capabilities: { reasoning: false } })).toBe('provider-default')
+    expect(leastThinking(undefined)).toBe('provider-default')
   })
 })
 

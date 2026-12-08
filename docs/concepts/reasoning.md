@@ -42,6 +42,15 @@ takes (`capabilities.reasoningLevels`), so its picker leaves out what it can't d
 these rules; `ChatRunner` passes the level to `AgentRun.reasoning` in
 `core/ai/loop/agent-loop.ts`.
 
+### Side jobs think as little as they can
+
+Titles, summaries, recaps and image descriptions ask for Off (`leastThinking`), whatever the
+chat's level. The reason is the output cap: thinking counts against `maxOutputTokens`, and a title
+gets 30 tokens. A model that thinks by default, like gpt-5-nano (Medium), could spend all 30
+thinking and write no title at all. gpt-5-nano can't turn thinking off, so the SDK raises Off to
+its lowest, Minimal, as the stepping rule above says. A model that can't think is sent nothing,
+and Claude Code, which has no Off, keeps its own setting.
+
 ## What was actually sent
 
 The level you pick isn't always what goes out, so we read it back. The request body is the

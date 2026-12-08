@@ -57,6 +57,15 @@ export function levelToSend(level: ReasoningLevel, model: Pick<ModelInfo, 'capab
   return [...below, ...above].find((candidate) => takes.includes(candidate)) ?? 'provider-default'
 }
 
+/**
+ * The level for a side job, like a title or a summary: Off, which the SDK raises to a model's
+ * lowest where it can't stop (gpt-5-nano's Minimal), and nothing for a model that can't think.
+ * Claude Code has no Off, so it keeps its own setting. A small model given the default may spend
+ * a title's few tokens thinking and write nothing.
+ */
+export const leastThinking = (model: Pick<ModelInfo, 'capabilities'> | undefined): ReasoningLevel =>
+  canThink(model) ? 'none' : 'provider-default'
+
 const isLevel = (value: unknown): value is ReasoningLevel =>
   typeof value === 'string' && (ORDER as string[]).includes(value)
 

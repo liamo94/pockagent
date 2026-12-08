@@ -213,10 +213,17 @@ something, and paste the answer back where you were.
   notices if Claude Code has been signed out.
 - **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
   full-size GPT model, then Gemini's newest Flash, then Claude Sonnet through OpenRouter (6.12).
-- **Chat titles** are written automatically by a cheap model (Haiku, a GPT mini/nano model, or Gemini
-  Flash-Lite), the provider's own, never a `:free` variant, whose rate limits are tight. A chat on a
-  model on this Mac (Ollama, LM Studio) uses its own model for titles and summaries: another one
-  would have to load into memory beside it, which takes longer than the job.
+- **Chat titles** are written automatically by the provider's cheapest small model (6.38): of its
+  models named Haiku, Flash-Lite, mini, nano or Flash, the one with a price whose input and output
+  add up to least, the newest on a tie (on OpenAI, gpt-5-nano rather than gpt-5.4-mini, a
+  fifteenth of the price). With no prices, as on Claude Code's plan, the first by name. Never a
+  `:free` variant, whose rate limits are tight. A chat on a model on this Mac (Ollama, LM Studio)
+  uses its own model for titles and summaries: another one would have to load into memory beside
+  it, which takes longer than the job.
+- **Side jobs think as little as they can** (6.38). Titles, summaries, recaps and image
+  descriptions are sent Off (`leastThinking`), which the SDK raises to Minimal for a model that
+  can't stop (gpt-5-nano). Thinking counts against the output cap, so a title's 30 tokens could
+  go on thinking. A model that can't think is sent nothing, and Claude Code keeps its own effort.
 - **Summaries come from the same cheap model,** always (6.7). A chat too long for it is read in
   chunks, each summary folding in the one before (`chunkMessages`), rather than sent to the chat's
   own model, which is often the provider's biggest: a thinner summary beats a surprise bill. The

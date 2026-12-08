@@ -245,8 +245,8 @@ made:
   2,432 on turns 3 and 4 (93–97%). On Anthropic, through our two breakpoints, a 4-turn chat on
   Haiku 5.5 read 3,942 of 4,041 on turn 2 and 99% after. Claude Code: see above.
 - **Titles and summaries are one-offs,** so they get no breakpoints and read nothing. A title
-  sends about 460 tokens. They go to the provider's first small model, which on OpenAI is
-  gpt-5.4-mini rather than the cheaper gpt-5-nano (6.38).
+  sends about 460 tokens. They went to the provider's first small model by name, which on OpenAI
+  was gpt-5.4-mini; since 6.38 they go to its cheapest, gpt-5-nano.
 - **Claude Code made a call of its own each run:** about 1,200 tokens to Haiku 5.5, on top of
   the reply, whatever the chat's model. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` stops it, so
   chat runs set it. Listing models doesn't, because it also stops the CLI fetching its newest model

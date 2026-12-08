@@ -4,6 +4,16 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: titles from the cheapest small model (6.38)
+
+- **The cheapest small OpenAI model thinks unless told not to.** Titles moved from gpt-5.4-mini
+  ($0.75/$4.50 a million tokens), which doesn't think by default, to gpt-5-nano ($0.05/$0.40),
+  which thinks at Medium and can't turn thinking off. Thinking counts against `maxOutputTokens`,
+  and a title gets 30, so side jobs (titles, summaries, recaps, image descriptions) now send
+  `reasoning: 'none'`. `@ai-sdk/openai` 4.0.107's model catalogue lists gpt-5.0 models as taking
+  `minimal` to `high` (no `none`), so it sends `minimal`; GPT-5.1 and later take `none`. See
+  concepts/reasoning.md#side-jobs-think-as-little-as-they-can.
+
 ## 2026-12-08: group E experiments (Claude Code)
 
 Run against the real CLI (Claude Code 2.1.311, Agent SDK 0.3.317) on a Pro plan.

@@ -1,4 +1,5 @@
 import { generateText, type LanguageModel } from 'ai'
+import type { ReasoningLevel } from '@shared/types'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -14,9 +15,11 @@ const MAX_DESCRIPTION_TOKENS = 1500
 export async function describeImage(
   model: LanguageModel,
   image: { mediaType: string; data: Uint8Array },
+  reasoning: ReasoningLevel,
 ): Promise<string> {
   const { text } = await generateText({
     model,
+    reasoning,
     messages: [
       {
         role: 'user',
