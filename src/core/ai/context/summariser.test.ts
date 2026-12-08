@@ -173,6 +173,24 @@ describe('Summariser', () => {
     expect(summary.usage).toEqual({ inputTokens: calls.length, outputTokens: calls.length, contextTokens: 1 })
   })
 
+  it('writes a recap of where you left off with its own prompt and label', async () => {
+    const labels: unknown[] = []
+    const small = replying('You were checking the dev server port.')
+    const providers = {
+      models: async () => models,
+      languageModel: async (_ref: unknown, label: unknown) => (labels.push(label), small),
+    } as unknown as ProviderRegistry
+    const recap = await new Summariser(providers).summarise({
+      chatId: 'c',
+      chatModel: opus,
+      messages: chat,
+      recap: true,
+    })
+    expect(recap.text).toBe('You were checking the dev server port.')
+    expect(small.doGenerateCalls[0]!.prompt[0]).toEqual({ role: 'system', content: PROMPTS.recap })
+    expect(labels).toEqual([{ kind: 'recap', chatId: 'c' }])
+  })
+
   it('fails when the summary comes back empty', async () => {
     const { summariser } = setup('   ')
     await expect(summariser.summarise({ chatId: 'c', chatModel: opus, messages: chat })).rejects.toThrow('empty')

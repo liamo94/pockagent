@@ -124,6 +124,8 @@ export interface PockagentApi {
     continueReply(chatId: string): Promise<void>
     /** A short summary of the chat so far, written by a small model. */
     summarise(chatId: string): Promise<string>
+    /** A few sentences on where you left off, for coming back to a chat (6.20). Never saved. */
+    recap(chatId: string): Promise<string>
     /** Summarises the older messages now; the model is sent the summary in their place from then on. */
     compact(chatId: string): Promise<void>
   }
@@ -306,6 +308,8 @@ export interface PockagentApi {
     delete(id: string): Promise<void>
     addAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
     removeAttachment(id: string): Promise<void>
+    /** Describes a saved image for models that can't see (6.37), as adding one does. */
+    describeAttachment(id: string): Promise<void>
     /** A prompt's files with their contents, to attach when it runs. */
     files(promptId: string): Promise<AttachmentInput[]>
   }
@@ -398,6 +402,7 @@ export const API_METHODS = {
     reveal: true,
     continueReply: true,
     summarise: true,
+    recap: true,
     compact: true,
   },
   providers: {
@@ -467,6 +472,7 @@ export const API_METHODS = {
     delete: true,
     addAttachment: true,
     removeAttachment: true,
+    describeAttachment: true,
     files: true,
   },
   images: { fetch: true },

@@ -29,6 +29,9 @@ In pockagent, these change the start of a chat's request and so start the cache 
   go as text to make room.
 - Switching model. Each model has its own cache, so a rerun on another model, or the second
   model side by side, starts its own.
+- A [reply shape](structured-output.md) on Claude Code, which can't hold a model to a schema, so
+  the schema goes at the end of the system prompt for that message. The message after it goes
+  back to the old system prompt, which Claude Code's hour-long cache still has.
 - Changing the thinking level, says Anthropic: it keeps the system prompt's cache but not the
   messages'. In group E, though, Haiku 5.5 changed from Low to High effort still read the whole
   chat, so it depends on the model.
@@ -53,8 +56,9 @@ pockagent marks two (`core/ai/prompt-caching.ts`):
    so it's what the next request reads back. In the [agent loop](agent-loop.md) each step gets its
    own, so after a round of tools the breakpoint moves to the tool results.
 
-Each is `{ type: 'ephemeral', ttl: '1h' }`, or `'5m'` (see [how long it lasts](#how-long-it-lasts)). The AI SDK's way to say it is `providerOptions`: we
-add `anthropic: { cacheControl }` to the system message and the last message, and
+Each is `{ type: 'ephemeral', ttl: '1h' }`, or `'5m'` (see [how long it lasts](#how-long-it-lasts)).
+The AI SDK's way to say it is `providerOptions`: we add `anthropic: { cacheControl }` to the
+system message and the last message, and
 `@ai-sdk/anthropic` turns it into `cache_control` on the last block of each. The system prompt can
 carry it because the AI SDK turns `instructions` into a system message. (`instructions` can also be
 a system message you write yourself, with its own `providerOptions`.)
@@ -65,8 +69,9 @@ would add the markers after the recorder had seen the call, and the inspector wo
 
 Only Anthropic gets breakpoints. A provider definition says it needs them with `cacheBreakpoints`
 (`core/ai/models/definition.ts`), and `ProviderRegistry.languageModel` adds them. OpenAI caches
-without them, and Claude Code manages its own cache inside the CLI (see [below](#claude-code)). Titles and summaries get none
-either: nothing sends their prompt again, so writing it to the cache would only make them dearer.
+without them, and Claude Code manages its own cache inside the CLI (see [below](#claude-code)).
+Titles, summaries and recaps get none either: nothing sends their prompt again, so writing it to
+the cache would only make them dearer.
 
 ### Automatic caching, compared
 
@@ -130,6 +135,29 @@ It has to be sent without streaming, which `max_tokens: 0` refuses. But it costs
 minutes for as long as you're away, so a pause of half an hour costs six of them, and the app
 has to be running to send them. The hour needs nothing.
 
+### Coming back to a chat
+
+Opening a chat sends nothing, so it costs nothing. The first message after the cache has expired
+is the expensive one: the whole chat goes again at full price, and for Anthropic it's written to
+the cache again at more than that. So when a chat of 20,000 tokens or more has gone cold, a note
+above the composer says so, with what the next message will cost and what it would while cached
+(`shared/cache-warmth.ts`): "Welcome back. The cache has expired, so your next message writes about
+35K tokens to it again: about $0.0069, where it'd be $0.00035 while cached."
+
+The cache is cold once its time has passed since the last reply on the chat's model (each model
+has its own): Anthropic's is the Prompt cache setting, OpenAI's we take as 10 minutes, since it
+keeps a prompt for 5 to 10 minutes of quiet and doesn't say which. Compacting makes it cold at
+once, since the summary goes in the system prompt and so changes the start. Claude Code is left
+out: your plan pays, and it caches for an hour on its own. Chat info says "Warm for 42 more
+minutes" or "Cold".
+
+The note offers Compact and Move to a new chat, which make the next request smaller, and "where
+you left off": the latest compaction summary when there is one, or a button that has the small
+summary model write a recap (`recap.md`). The recap is shown, not saved or sent on, and it costs a
+little too, since writing it reads the whole chat. While the chat is nearly too long for its model,
+that warning shows instead: it offers Compact too, and two bars would crowd the composer. Once a
+chat is too long to send as it is, the note stays away, since the next message compacts first.
+
 ## Too short to cache
 
 Anthropic caches nothing shorter than a minimum, which depends on the model:
@@ -169,7 +197,9 @@ cache: a null diagnosis with nothing read means the cache had simply expired.
 is made with. It adds the field and the beta header on the way out, and reads the id and diagnosis
 from a clone of the response on the way back. The recorder keeps both with the request, and the
 next reply in the chat sends that id. Only while requests are recorded, since only the inspector
-shows it.
+shows it: a call the recorder isn't keeping goes as it would have. A replay is compared with the
+chat's last reply, but never stands in for it, so the next reply isn't told "the system prompt
+changed" just because a replay tried another one.
 
 In group E on Haiku 5.5: the next turn came back null and read the chat; a changed system prompt
 came back `system_changed` and read nothing; in the app, editing the first message came back
@@ -241,8 +271,8 @@ past the minimum. Paste in a long file if you need to.
 - **Prompt cache**, above the tabs, says how many tokens in were read and written. The first reply
   writes the whole chat ("11,000 written"). The next reads that back and writes only the new turn
   ("11,000 read · 1,200 written"). "None" means nothing was cached: too short, a provider that
-  didn't cache, or longer than the cache lasts since the last request. For Anthropic it then says why,
-  from cache diagnostics (below): "None · The system prompt changed".
+  didn't cache, or longer than the cache lasts since the last request. For Anthropic it then says
+  why, from cache diagnostics (above): "None · The system prompt changed".
 - **Diff** compares the request with the last one in the chat. A divider says how far the start
   matches and where the last request's breakpoint was: that's as far as this one can read from
   the cache. Each message that ends with a breakpoint says so.

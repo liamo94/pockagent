@@ -25,5 +25,6 @@ export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages']
   reveal: (chatId, messageId) => chats.reveal(chatId, messageId),
   continueReply: (chatId) => chats.continueReply(chatId),
   summarise: (chatId) => chats.summarise(chatId),
+  recap: (chatId) => chats.recap(chatId),
   compact: (chatId) => chats.compact(chatId),
 })

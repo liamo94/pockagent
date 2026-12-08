@@ -44,6 +44,10 @@ export class CacheDiagnoser {
     if (!/\/messages$/.test(new URL(url).pathname) || typeof init?.body !== 'string') {
       return this.baseFetch(input, init)
     }
+    // Only a call the recorder is keeping: recording turned off partway through a reply sends the
+    // rest of its calls without the beta flag.
+    const settle = this.waiting.shift()
+    if (!settle) return this.baseFetch(input, init)
     const body = {
       ...(JSON.parse(init.body) as Record<string, unknown>),
       diagnostics: { previous_message_id: this.previousId },
@@ -52,17 +56,16 @@ export class CacheDiagnoser {
     const betas = headers.get('anthropic-beta')
     headers.set('anthropic-beta', betas ? `${betas},${CACHE_DIAGNOSIS_BETA}` : CACHE_DIAGNOSIS_BETA)
     const asked = this.previousId
-    const settle = this.waiting.shift()
     let response: Response
     try {
       response = await this.baseFetch(input, { ...init, headers, body: JSON.stringify(body) })
     } catch (error) {
-      settle?.({ diagnosis: { previousId: asked, state: 'failed' } })
+      settle({ diagnosis: { previousId: asked, state: 'failed' } })
       throw error
     }
     void readDiagnosis(response.clone(), asked).then((result) => {
       if (result.messageId) this.previousId = result.messageId
-      settle?.(result)
+      settle(result)
     })
     return response
   }
