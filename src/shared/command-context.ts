@@ -90,7 +90,7 @@ export function newChatStart(s: DraftState): NewChat {
  * What a quick answer (⌃⌥Q, ⌃⌥S) or acting on selected text (⌃⌥A) starts with: a new chat's
  * start, with Settings' quick-answer model and level in place of its own, and `chosen` (picked in
  * the answer box for this one question) over both. Off on a model that can't turn thinking off
- * (Claude Code) sends its lowest level, as a chat does (`levelToSend`).
+ * (Claude Code's 5.5 models) sends its lowest level, as a chat does (`levelToSend`).
  */
 export function quickStart(
   s: DraftState & Pick<CommandState, 'defaultModel'>,

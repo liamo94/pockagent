@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { query, type EffortLevel, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
-import { ClaudeCodeModel, type RunClaude } from './model'
+import { ClaudeCodeModel, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
 export interface ClaudeCodeConnection {
@@ -151,11 +151,7 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
         ...(m.resolvedModel ? { resolvesTo: m.resolvedModel } : {}),
         about: m.description,
         billing: 'plan',
-        // Thinking is only ours to set through `--effort`, so a model without it doesn't count as
-        // thinking here, whatever the catalogue says. Claude Code can't turn thinking off.
-        capabilities: m.supportsEffort
-          ? { reasoning: true, ...(m.supportedEffortLevels ? { reasoningLevels: m.supportedEffortLevels } : {}) }
-          : { reasoning: false },
+        capabilities: thinkingOf(m),
       }))
   } finally {
     abortController.abort()
@@ -192,7 +188,7 @@ async function appliedEffort(session: Query, signal: AbortSignal): Promise<Effor
 }
 
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
-  const runClaude: RunClaude = ({ system, content, effort, abortSignal }) => {
+  const runClaude: RunClaude = ({ system, content, effort, thinkingOff, abortSignal }) => {
     const abortController = new AbortController()
     abortSignal?.addEventListener('abort', () => abortController.abort(), { once: true })
     const prompt = (async function* () {
@@ -208,6 +204,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         model: modelId,
         systemPrompt: system,
         ...(effort ? { effort } : {}),
+        // The SDK's option, not CLAUDE_CODE_DISABLE_THINKING, which Opus 5 and Sonnet 5 ignore.
+        ...(thinkingOff ? { thinking: { type: 'disabled' as const } } : {}),
         includePartialMessages: true,
         abortController,
       },

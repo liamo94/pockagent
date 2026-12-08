@@ -119,10 +119,14 @@ something, and paste the answer back where you were.
     reply's level when the chat has since changed it, as they do a model. The inspector has a
     Thinking line ("Max, sent as High", or the token budget older Anthropic models get).
   - Claude Code takes the level as `effort`. Its model list says which levels each model takes,
-    so the picker offers only those, and a model without effort counts as not thinking: the CLI
-    has no Off, and nothing else to set. A level it lacks goes to the nearest one below before
-    it's sent. The level saved as sent is the one Claude Code says it applied (`getSettings`), so
-    a reply shows "Thinking: Low" when the CLI lowered High for a limit (6.27).
+    so the picker offers only those. Off (6.39) goes as the Agent SDK's `thinking` option
+    (`--thinking=disabled`), offered only for models whose list entry says `supportsThinkingOff`
+    (Haiku 4.5, Sonnet 4.6 and 5, Opus 4.6 to 5). The 5.5 and Fable models go on thinking
+    whatever they're sent, so they have no Off. Haiku 4.5 has no effort but thinks unless turned
+    off, so its picker offers Default and Off. A model with neither counts as not thinking. A
+    level it lacks goes to the nearest one below before it's sent, never down to Off. The level
+    saved as sent is the one Claude Code says it applied (`getSettings`), so a reply shows
+    "Thinking: Low" when the CLI lowered High for a limit (6.27).
   - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
     it. Quick answers start there too. Picking a level in a new chat before its first message
     keeps it for that chat, as the model does.
@@ -220,10 +224,11 @@ something, and paste the answer back where you were.
   `:free` variant, whose rate limits are tight. A chat on a model on this Mac (Ollama, LM Studio)
   uses its own model for titles and summaries: another one would have to load into memory beside
   it, which takes longer than the job.
-- **Side jobs think as little as they can** (6.38). Titles, summaries, recaps and image
-  descriptions are sent Off (`leastThinking`), which the SDK raises to Minimal for a model that
-  can't stop (gpt-5-nano). Thinking counts against the output cap, so a title's 30 tokens could
-  go on thinking. A model that can't think is sent nothing, and Claude Code keeps its own effort.
+- **Side jobs think as little as they can** (6.38, 6.39). Titles, summaries, recaps and image
+  descriptions are sent the least the model takes (`leastThinking`): Off, which the SDK raises to
+  Minimal for gpt-5-nano, or Low on a Claude Code model that can't stop. Thinking counts against
+  the output cap, so a title's 30 tokens could go on thinking. A model that can't think is sent
+  nothing.
 - **Summaries come from the same cheap model,** always (6.7). A chat too long for it is read in
   chunks, each summary folding in the one before (`chunkMessages`), rather than sent to the chat's
   own model, which is often the provider's biggest: a thinner summary beats a surprise bill. The

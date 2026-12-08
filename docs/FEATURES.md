@@ -33,11 +33,12 @@ _Idea_ line says what it is.
   the job is something else. Check those still do their job, and make the note neutral if not.
   _Idea: a harness's own instructions go with every call made through it, so they have to suit
   calls that aren't chat as well._
-- **Off for Claude Code** (Phase 6). The CLI can't be told Off through `--effort`, but it has a
-  `CLAUDE_CODE_DISABLE_THINKING` switch, so models that can stop thinking (Haiku 4.5, Sonnet 5,
-  Opus 4.8) could offer Off there too. Which models honour it needs trying.
-  _Idea: a harness exposes some of the model's settings and not others; an environment variable
-  can be the only way in._
+- **Claude Code's thinking in the reply** (Phase 7). A reply through Claude Code never shows
+  its thinking: the harness drops thinking blocks, and in 6.39's runs they arrived empty anyway
+  (the CLI hides the text unless asked). Asking for a summarised display (the SDK's
+  `thinking.display`) should give a summary to show, as an API key's reply does.
+  _Idea: a model's thinking can be shown in full, summarised or hidden, and a harness picks
+  which unless you ask._
 - **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
   its default window, often 4K, so chats compact early.
   _Idea: a local model's window costs memory, so the app running it picks one; asking for a

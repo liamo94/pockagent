@@ -49,13 +49,22 @@ describe('levelToSend', () => {
     expect(levelToSend('medium', takes('low', 'high'))).toBe('low')
     expect(levelToSend('none', takes('low', 'high'))).toBe('low')
   })
+
+  it('never steps a level that asks for thinking down to Off', () => {
+    // Haiku 4.5 on Claude Code takes only Off: anything else is its own default, thinking.
+    expect(levelToSend('high', takes('none'))).toBe('provider-default')
+    expect(levelToSend('low', takes('none', 'medium'))).toBe('medium')
+    expect(levelToSend('none', takes('none'))).toBe('none')
+  })
 })
 
 describe('leastThinking', () => {
   it('asks a model that thinks for Off, and leaves one that can’t alone', () => {
     // Off even where the model lacks it: the SDK raises it to the lowest the model takes.
     expect(leastThinking(thinks)).toBe('none')
-    expect(leastThinking(takes('minimal', 'low'))).toBe('none')
+    // Where the provider lists the levels, the lowest it takes: a Claude Code model without Off.
+    expect(leastThinking(takes('low', 'high'))).toBe('low')
+    expect(leastThinking(takes('none', 'low'))).toBe('none')
     expect(leastThinking({ capabilities: { reasoning: false } })).toBe('provider-default')
     expect(leastThinking(undefined)).toBe('provider-default')
   })

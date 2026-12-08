@@ -28,10 +28,13 @@ it into each provider's own setting:
   Its AI SDK provider sends `false` unless given a level, so for Default pockagent sends `true` to
   a model that thinks (`ollamaParams`).
 - **Claude Code** takes `effort`, set on the run through the Agent SDK (`--effort` on the command
-  line). It has no Off. With no level given it picks its own, Medium on the 5.5 models.
+  line). With no level given it picks its own, Medium on the 5.5 models. Off is a separate
+  switch, the SDK's `thinking: { type: 'disabled' }` (`--thinking=disabled`), and only some
+  models honour it: its model list says which, as `supportsThinkingOff` (see below).
 
 A model that doesn't take a level gets the nearest one below it, or above if there's nothing
-below: Max on a model whose highest is High is sent High. The SDK warns, but the reply still
+below: Max on a model whose highest is High is sent High. Never down to Off, though: a level that
+asks for thinking goes up instead, or to the model's default. The SDK warns, but the reply still
 comes.
 
 Each chat saves its level (`Chat.reasoning`), and the "Thinking: …" picker beside the model
@@ -44,12 +47,31 @@ these rules; `ChatRunner` passes the level to `AgentRun.reasoning` in
 
 ### Side jobs think as little as they can
 
-Titles, summaries, recaps and image descriptions ask for Off (`leastThinking`), whatever the
-chat's level. The reason is the output cap: thinking counts against `maxOutputTokens`, and a title
+Titles, summaries, recaps and image descriptions ask for the least thinking the model takes
+(`leastThinking`), whatever the chat's level: Off, or Low on a Claude Code model that can't stop. The reason is the output cap: thinking counts against `maxOutputTokens`, and a title
 gets 30 tokens. A model that thinks by default, like gpt-5-nano (Medium), could spend all 30
 thinking and write no title at all. gpt-5-nano can't turn thinking off, so the SDK raises Off to
-its lowest, Minimal, as the stepping rule above says. A model that can't think is sent nothing,
-and Claude Code, which has no Off, keeps its own setting.
+its lowest, Minimal, as the stepping rule above says. A model that can't think is sent nothing.
+
+### Turning Claude Code's thinking off
+
+Claude Code had two ways to turn thinking off: an environment variable,
+`CLAUDE_CODE_DISABLE_THINKING=1`, and the Agent SDK's `thinking` option. We tried both on every
+model it lists (6.39), at High, with a question worth thinking about:
+
+| Models                                  | Variable          | `thinking: disabled` |
+| --------------------------------------- | ----------------- | -------------------- |
+| Haiku 4.5, Sonnet 4.6, Opus 4.6–4.8     | stops thinking    | stops thinking       |
+| Sonnet 5, Opus 5                        | thinks a bit less | stops thinking       |
+| Haiku, Sonnet and Opus 5.5, Fable 5–5.2 | goes on thinking  | goes on thinking     |
+
+None refused. The newest models just went on thinking, as Anthropic's API does for a model that
+can't stop. Claude Code's own model list says which ones can, in a field its SDK types don't
+have yet, `supportsThinkingOff`, and it matched the runs exactly. So pockagent sends the SDK's
+option and offers Off only where the list says it works (`thinkingOf` in
+`core/ai/harness/claude-code/model.ts`). Haiku 4.5 has no effort levels, so it used to show no
+picker, but it thinks unless told not to, so now its picker has Default and Off. A reply on Off
+records it in Anthropic's words, `thinking: { type: 'disabled' }`, so it reads back as Off.
 
 ## What was actually sent
 

@@ -22,6 +22,10 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
 - The CLI makes choices of its own: it caches for an hour, picks its own effort when given none,
   and makes a small extra Haiku call each run unless `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is
   set, which pockagent does for chat runs.
+- Some of the model's settings only reach it through the harness's own switches, and not every
+  switch works on every model. Off is `--thinking=disabled`, which the 5.5 models ignore, so
+  pockagent offers it only where Claude Code's model list says it works (see
+  [reasoning](reasoning.md#turning-claude-codes-thinking-off)).
 - Your plan pays, but Claude Code says what each run would have cost at API prices
   (`total_cost_usd`). `model.ts` passes it on in the finish part's `providerMetadata`, and the
   reply shows it as a hover note (see [tokens and cost](tokens-and-cost.md#what-we-record)).

@@ -34,7 +34,8 @@ export const canThink = (model: Pick<ModelInfo, 'capabilities'> | null | undefin
 
 /**
  * The levels to offer for a model: the picker's list, less any the provider says the model doesn't
- * take. Claude Code says (it has no Off); for the rest, the SDK steps a missing level down itself.
+ * take. Claude Code says (Off only for models that can stop thinking); for the rest, the SDK steps
+ * a missing level down itself.
  */
 export function thinkingLevels(model: Pick<ModelInfo, 'capabilities'> | null | undefined): ReasoningLevel[] {
   const takes = model?.capabilities?.reasoningLevels
@@ -45,26 +46,28 @@ export function thinkingLevels(model: Pick<ModelInfo, 'capabilities'> | null | u
  * The level to send a model for a chat's level. Nothing for a model that can't think, since the
  * picker is hidden then and the level waits for a model that can. Where the provider lists what a
  * model takes, a missing level goes to the nearest one below it, or above if none is: the same
- * rule the AI SDK uses for the providers it knows.
+ * rule the AI SDK uses for the providers it knows. Never down to Off, though: a level that asks
+ * for thinking goes up instead, or to the model's default (Haiku 4.5 on Claude Code takes Off and
+ * nothing else).
  */
 export function levelToSend(level: ReasoningLevel, model: Pick<ModelInfo, 'capabilities'> | undefined): ReasoningLevel {
   if (level === 'provider-default' || !canThink(model)) return 'provider-default'
   const takes = model?.capabilities?.reasoningLevels
   if (!takes || takes.includes(level)) return level
   const at = ORDER.indexOf(level)
-  const below = ORDER.slice(0, at).reverse()
+  const below = ORDER.slice(1, at).reverse()
   const above = ORDER.slice(at + 1)
   return [...below, ...above].find((candidate) => takes.includes(candidate)) ?? 'provider-default'
 }
 
 /**
- * The level for a side job, like a title or a summary: Off, which the SDK raises to a model's
- * lowest where it can't stop (gpt-5-nano's Minimal), and nothing for a model that can't think.
- * Claude Code has no Off, so it keeps its own setting. A small model given the default may spend
- * a title's few tokens thinking and write nothing.
+ * The level for a side job, like a title or a summary: Off, or the lowest the model takes where it
+ * can't stop (a Claude Code model's Low; the SDK raises gpt-5-nano's to Minimal itself), and
+ * nothing for a model that can't think. A small model given the default may spend a title's few
+ * tokens thinking and write nothing.
  */
 export const leastThinking = (model: Pick<ModelInfo, 'capabilities'> | undefined): ReasoningLevel =>
-  canThink(model) ? 'none' : 'provider-default'
+  levelToSend('none', model)
 
 const isLevel = (value: unknown): value is ReasoningLevel =>
   typeof value === 'string' && (ORDER as string[]).includes(value)
@@ -84,7 +87,8 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
  * - Gemini: `generationConfig.thinkingConfig`, with `thinkingLevel` for Gemini 3 and later, and
  *   `thinkingBudget` before that (0 is off).
  * - Ollama: `think`, only on or off. On counts as Medium, the level its picker offers for it.
- * - Claude Code and Mock: `effort` and `reasoning_effort`, which we put in the bodies they report.
+ * - Claude Code and Mock: `effort` and `reasoning_effort`, which we put in the bodies they report,
+ *   and Claude Code's Off as Anthropic's `thinking.type: 'disabled'`.
  *
  * Null when it says nothing: the provider's default.
  */
