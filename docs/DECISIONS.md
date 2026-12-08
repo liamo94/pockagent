@@ -186,8 +186,11 @@ something, and paste the answer back where you were.
   or system prompt. The form starts from the request's own model, system prompt and reasoning
   level, and lists all eight levels, Minimal and Extra high too. Main rebuilds the request from the messages before the reply, since
   the record leaves attachments out, leaving out any summary saved after the request. The replay
-  is recorded with its own label, opens as soon as it starts, and is never saved to the chat.
-  "Keep as reply" waits for branches (Phase 6).
+  is recorded with its own label, opens as soon as it starts, and isn't saved to the chat unless
+  you keep it.
+  - "Keep as reply" (6.6), on a replay that finished, saves its reply in the chat beside the reply
+    it replayed, as another version: its thinking and text, model, usage, and the level it asked
+    for and was sent. The chat shows it. Not while a reply runs.
   - A replay opens on Compare: its reply beside the original's, with thinking, timings, tokens
     and cost. Only replays have that tab. Stop ends one that's still running, like Stop on a
     reply.
@@ -691,7 +694,10 @@ something, and paste the answer back where you were.
     last on screen that does. Not while a reply runs.
   - A summary from compaction sits between a message and its parent without being a version of its
     own, so an edit made after compacting is still counted as the original's sibling.
-  - Regenerate still replaces the last reply until 6.6, and only below it: other branches stay.
+  - Regenerate (6.6) works on any reply, from its row (an icon on older replies), R on a selected
+    one, or ⌘R for the last. The new reply goes beside it as another version, so the old one and
+    anything after it stay a ‹ › away. Retry on a failed reply replaces it instead: an error has
+    nothing to go back to. Removing a message deletes only what's below it; other branches stay.
   - ⌘K search finds text on every branch. Opening a hit shows its branch, then selects the message.
     Export, Copy chat, Chat info and ⌘F use the branch on screen.
   - E on a selected message edits it; ⌘K's Edit last message edits your last one.

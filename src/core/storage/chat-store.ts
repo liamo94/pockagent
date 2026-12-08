@@ -102,6 +102,8 @@ export interface ChatStore {
   siblingsOf(messageId: string): Promise<string[]>
   /** Shows the branch through `messageId`, down to its newest message. */
   showBranch(chatId: string, messageId: string): Promise<void>
+  /** Ends the branch on screen at `messageId`, so a new message follows it (Regenerate). */
+  setLeaf(chatId: string, messageId: string | null): Promise<void>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,

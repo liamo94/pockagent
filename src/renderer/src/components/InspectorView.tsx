@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
   canReplay,
@@ -412,6 +413,17 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   const tabs = TABS.filter((t) => t.id !== 'compare' || isReplay)
   const { run } = request.label
   const [replaying, setReplaying] = useState(false)
+  const [kept, setKept] = useState(false)
+  const keep = (): void => {
+    setKept(true)
+    api.inspector.keepReplay(request.id).then(
+      () => toast('Kept as another version of the reply. ‹ › beside it in the chat switches between them.'),
+      (error: Error) => {
+        setKept(false)
+        toast.error(error.message)
+      },
+    )
+  }
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
   const { usage } = request
@@ -461,6 +473,17 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           {isReplay && run && request.duration === undefined && (
             <Button size="xs" variant="outline" onClick={() => reportErrors(api.inspector.stopReplay(run))}>
               Stop
+            </Button>
+          )}
+          {isReplay && request.duration !== undefined && !request.error && (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={kept}
+              title="Save this reply in the chat, beside the one it replays, as another version"
+              onClick={keep}
+            >
+              {kept ? 'Kept' : 'Keep as reply'}
             </Button>
           )}
           {canReplay(request.label) && !replaying && (

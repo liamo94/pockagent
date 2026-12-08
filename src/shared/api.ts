@@ -80,7 +80,11 @@ export interface PockagentApi {
     history(): Promise<string[]>
     send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
     stop(chatId: string): Promise<void>
-    regenerate(chatId: string): Promise<void>
+    /**
+     * Writes the last reply, or `messageId`, again as another version beside it. A failed reply is
+     * replaced instead (Retry).
+     */
+    regenerate(chatId: string, messageId?: string): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */
@@ -239,6 +243,8 @@ export interface PockagentApi {
     replay(id: string, options: ReplayOptions): Promise<void>
     /** Stops a running replay, named by its label's `run`. */
     stopReplay(run: string): Promise<void>
+    /** Saves a finished replay's reply beside the reply it replayed, as another version. */
+    keepReplay(id: string): Promise<void>
   }
   usage: {
     /** Every model call's usage logged from `since` on, oldest first (core/ai/usage-meter.ts). */
@@ -369,7 +375,7 @@ export const API_METHODS = {
   },
   quick: { ask: true, act: true },
   commands: { run: true, recent: true, addRecent: true },
-  inspector: { list: true, get: true, replay: true, stopReplay: true },
+  inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },
   usage: { list: true },
   memory: {
     list: true,

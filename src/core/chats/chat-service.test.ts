@@ -3,7 +3,7 @@ import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { messageText, textParts } from '@shared/message-parts'
-import type { AppEvent, ChatStatus, ModelPrice } from '@shared/types'
+import type { AppEvent, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
 import { ChatRunner } from './chat-runner'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
 import { PROMPTS } from '../ai/prompts'
@@ -795,6 +795,88 @@ describe('ChatService', () => {
         },
       ),
     ).rejects.toThrow('no longer in the chat')
+  })
+
+  it('regenerates any reply as another version beside it, and replaces a failed one', async () => {
+    const replies = [
+      streamOf(['A1']),
+      streamOf(['A2']),
+      streamOf(['A1 again']),
+      streamOf([], { error: new Error('boom') }),
+      streamOf(['A1 third']),
+    ]
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    const texts = async () =>
+      (await store.listMessages(chat.id)).map(
+        (m) => `${messageText(m)}${m.branch ? ` ${m.branch.at}/${m.branch.of}` : ''}`,
+      )
+    const settle = () => vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'Q1', [])
+    await settle()
+    await service.send(chat.id, 'Q2', [])
+    await settle()
+    const [, a1] = await store.listMessages(chat.id)
+
+    // An earlier reply: the new one goes beside it, and Q2 stays on the old branch.
+    await service.regenerate(chat.id, a1!.id)
+    await settle()
+    expect(await texts()).toEqual(['Q1', 'A1 again 2/2'])
+
+    // A failed attempt is replaced by Retry rather than kept.
+    await service.regenerate(chat.id)
+    await settle()
+    const failed = await lastMessage(store, chat.id)
+    expect(failed.status).toBe('error')
+    expect(failed.branch).toEqual({ at: 3, of: 3 })
+    await service.regenerate(chat.id, failed.id)
+    await settle()
+    expect(await texts()).toEqual(['Q1', 'A1 third 3/3'])
+
+    // Back two versions to the first, with Q2 and its reply below it as they were.
+    const back = async () => service.switchBranch(chat.id, (await lastMessage(store, chat.id)).id, -1)
+    await back()
+    await back()
+    expect(await texts()).toEqual(['Q1', 'A1 1/3', 'Q2', 'A2'])
+  })
+
+  it('keeps a finished replay as another version of the reply it replayed', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const original = await lastMessage(store, chat.id)
+    const replay = {
+      id: 'r2',
+      label: { kind: 'replay', chatId: chat.id, messageId: original.id, replays: 'r1', run: 'x' },
+      model: { providerId: 'openai', modelId: 'gpt-test' },
+      startedAt: 0,
+      duration: 100,
+      call: { reasoning: 'max' },
+      body: { reasoning: { effort: 'high' } },
+      usage: { inputTokens: 5, outputTokens: 2, contextTokens: 5 },
+      events: [
+        { at: 1, part: { type: 'reasoning-delta', delta: 'Hmm.' } },
+        { at: 2, part: { type: 'text-delta', delta: 'Better.' } },
+      ],
+    } as unknown as RecordedRequest
+
+    await service.keepReplay(replay)
+    const kept = await lastMessage(store, chat.id)
+    expect(kept).toMatchObject({
+      parentId: original.parentId,
+      model: { providerId: 'openai', modelId: 'gpt-test' },
+      usage: { inputTokens: 5 },
+      reasoning: { asked: 'max', sent: 'high' },
+      branch: { at: 2, of: 2 },
+      parts: [
+        { type: 'reasoning', text: 'Hmm.' },
+        { type: 'text', text: 'Better.' },
+      ],
+    })
+    await expect(service.keepReplay({ ...replay, error: 'Stopped' })).rejects.toThrow('finished')
   })
 
   it('replays the chat as the request sent it, without a summary written since', async () => {

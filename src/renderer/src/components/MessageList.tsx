@@ -394,6 +394,10 @@ function RememberButton({ text }: { text: string }) {
   )
 }
 
+/** Writes a reply again beside it (a failed one is replaced), then hands the keyboard back. */
+const regenerate = (message: Message): void =>
+  reportErrors(api.messages.regenerate(message.chatId, message.id).then(() => useStore.getState().focusComposer()))
+
 /** A reply's less used actions, kept off its row of buttons: Pin to chat and Remember. */
 function MoreMenu({ message, text }: { message: Message; text: string }) {
   const pinMessage = useStore((s) => s.pinMessage)
@@ -562,7 +566,7 @@ function AssistantMessage({
             </Button>
           )}
           {canRerun && (
-            <Button size="xs" variant="outline" onClick={() => runCommand('regenerate-reply')}>
+            <Button size="xs" variant="outline" onClick={() => regenerate(message)}>
               Retry
             </Button>
           )}
@@ -581,26 +585,29 @@ function AssistantMessage({
         >
           <BranchSwitcher message={message} />
           {text && <ReplyCopyButton text={text} />}
-          {isLast &&
-            message.status !== 'error' && ( // a failed reply has Retry instead
-              <>
-                {canRerun && message.finishReason === 'length' && (
-                  <Button
-                    title="Ask the model to carry on from where it stopped"
-                    variant="quiet"
-                    size="action"
-                    onClick={() => runCommand('continue-reply')}
-                  >
-                    <ChevronsRightIcon className="size-3.5" /> Continue
-                  </Button>
-                )}
-                {canRerun && (
-                  <Button variant="quiet" size="action" onClick={() => runCommand('regenerate-reply')}>
-                    <RotateCcwIcon className="size-3.5" /> Regenerate
-                  </Button>
-                )}
-              </>
-            )}
+          {isLast && canRerun && message.status !== 'error' && message.finishReason === 'length' && (
+            <Button
+              title="Ask the model to carry on from where it stopped"
+              variant="quiet"
+              size="action"
+              onClick={() => runCommand('continue-reply')}
+            >
+              <ChevronsRightIcon className="size-3.5" /> Continue
+            </Button>
+          )}
+          {/* A failed reply has Retry instead. An older reply's is an icon, to keep its row short. */}
+          {canRerun && message.status !== 'error' && (
+            <Button
+              variant="quiet"
+              size={isLast ? 'action' : 'icon-action'}
+              aria-label="Regenerate"
+              title="Regenerate: write this reply again, keeping this one as another version"
+              onClick={() => regenerate(message)}
+            >
+              <RotateCcwIcon className="size-3.5" />
+              {isLast && 'Regenerate'}
+            </Button>
+          )}
           {canPaste && <PasteButton text={text} isLast={isLast} />}
           {text && !streaming && <MoreMenu message={message} text={text} />}
           {recording && (
@@ -819,9 +826,9 @@ export function MessageList({ messages }: { messages: Message[] }) {
     } else if (e.code === 'KeyE' && canEdit) {
       useStore.getState().setEditRequested(message.id)
     } else if (e.code === 'KeyR' && canRegenerate) {
-      // The new reply replaces this one, so hand the keyboard back first.
+      // The new reply takes this one's place on screen, so hand the keyboard back first.
       clearSelected(true)
-      runCommand('regenerate-reply')
+      regenerate(message)
     } else if (e.code === 'KeyP' && canPaste) {
       pasteReply(text)
     } else if (e.code === 'KeyO' && message.attachments.length > 0) {

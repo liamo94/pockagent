@@ -5,7 +5,8 @@ import { documentFormat } from '@shared/documents'
 import { memoryTokens } from '@shared/memory'
 import { messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
-import { canReplay } from '@shared/requests'
+import { recordedReasoning, sentReasoning } from '@shared/reasoning'
+import { canReplay, replyOf } from '@shared/requests'
 import type {
   AppEvent,
   AttachmentInput,
@@ -14,6 +15,7 @@ import type {
   ChatStatus,
   ContextSize,
   Message,
+  MessagePart,
   ModelLimits,
   RecordedRequest,
   ReplayOptions,
@@ -160,14 +162,56 @@ export class ChatService {
     this.runner.start(chatId, { quick })
   }
 
-  async regenerate(chatId: string): Promise<void> {
+  /**
+   * Writes a reply again: the last one, or `messageId`. The new one goes beside it as another
+   * version, so the old one and anything after it stay a ‹ › away. A failed reply is replaced
+   * instead (Retry), since there's nothing in it to go back to. With your message last, it's
+   * answered.
+   */
+  async regenerate(chatId: string, messageId?: string): Promise<void> {
     if (this.runner.isRunning(chatId)) return
-    const messages = await this.deps.store.listMessages(chatId)
-    const last = messages.at(-1)
-    if (!last) return
-    if (last.role === 'assistant') await this.deps.store.deleteMessagesFrom(chatId, last.id)
-    this.deps.emit({ type: 'messages-changed', chatId })
+    const { store, emit } = this.deps
+    const messages = await store.listMessages(chatId)
+    const reply = messageId ? messages.find((m) => m.id === messageId) : messages.findLast((m) => m.role !== 'summary')
+    if (!reply) return
+    if (reply.role === 'assistant' && reply.status === 'error') await store.deleteMessagesFrom(chatId, reply.id)
+    else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
+    emit({ type: 'messages-changed', chatId })
     this.runner.start(chatId)
+  }
+
+  /**
+   * "Keep as reply" on a replay in the inspector: its reply goes beside the reply it replayed, as
+   * another version with its own model, thinking level and usage, and the chat shows it.
+   */
+  async keepReplay(replay: RecordedRequest): Promise<void> {
+    const { chatId, messageId } = replay.label
+    if (replay.label.kind !== 'replay' || !messageId) throw new Error('Only a replay can be kept as a reply.')
+    if (replay.error || replay.duration === undefined) throw new Error('Only a replay that finished can be kept.')
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, first.')
+    const { store, emit } = this.deps
+    const original = (await store.listMessages(chatId)).find((m) => m.id === messageId)
+    if (!original) throw new Error('That reply is no longer on screen in its chat.')
+    const { text, reasoning } = replyOf(replay)
+    const parts: MessagePart[] = [
+      ...(reasoning ? [{ type: 'reasoning' as const, text: reasoning }] : []),
+      ...(text ? [{ type: 'text' as const, text }] : []),
+    ]
+    const added = await store.addMessage({
+      chatId,
+      role: 'assistant',
+      parts,
+      model: replay.model,
+      usage: replay.usage ?? null,
+      parentId: original.parentId,
+    })
+    const asked = recordedReasoning(replay.call)
+    if (asked !== 'provider-default') {
+      await store.updateMessage(added.id, {
+        reasoning: { asked, sent: sentReasoning(replay.body)?.level ?? null },
+      })
+    }
+    emit({ type: 'messages-changed', chatId })
   }
 
   /** Asks the model to carry on with a reply that hit its output limit, adding to the same reply. */

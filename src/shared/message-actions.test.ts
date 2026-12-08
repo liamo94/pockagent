@@ -8,10 +8,10 @@ const message = (role: Message['role'], extra: Partial<Message> = {}): Message =
 describe('messageActions', () => {
   const messages = [message('user'), message('assistant'), message('user'), message('assistant')]
 
-  it('edits any of your messages and reruns the last reply', () => {
+  it('edits any of your messages and reruns any reply', () => {
     expect(messages.map((_, i) => messageActions(messages, i, false))).toEqual([
       { canEdit: true, canRegenerate: false, canPaste: false },
-      { canEdit: false, canRegenerate: false, canPaste: true },
+      { canEdit: false, canRegenerate: true, canPaste: true },
       { canEdit: true, canRegenerate: false, canPaste: false },
       { canEdit: false, canRegenerate: true, canPaste: true },
     ])
@@ -31,9 +31,10 @@ describe('messageActions', () => {
     expect(canPaste({ parts: [{ type: 'reasoning', text: 'Hmm' }] })).toBe(false)
   })
 
-  it('has no reply to rerun when your message is last', () => {
+  it('reruns an earlier reply even when your message is last', () => {
     const waiting = [message('user'), message('assistant'), message('user')]
-    expect(messageActions(waiting, 1, false).canRegenerate).toBe(false)
+    expect(messageActions(waiting, 1, false).canRegenerate).toBe(true)
+    expect(messageActions(waiting, 2, false).canRegenerate).toBe(false)
     expect(messageActions(waiting, 2, false).canEdit).toBe(true)
   })
 })

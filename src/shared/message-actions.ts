@@ -4,8 +4,8 @@ import type { Message } from './types'
 /**
  * What you can do to a message right now. Its buttons, the keys for a selected message (C, E, R,
  * P) and ⌘K all ask this, so they never disagree. Any of your messages can be edited, which starts
- * a branch beside it; only the last reply can be rerun; and neither while a reply or a summary is
- * running. Any reply with text can be pasted back once it has stopped coming, but not one that failed.
+ * a branch beside it, and any reply rerun, which keeps the old one as another version; neither
+ * while a reply or a summary is running. Any reply with text can be pasted back once it has stopped coming, but not one that failed.
  */
 export function messageActions(
   messages: Message[],
@@ -15,7 +15,7 @@ export function messageActions(
   const message = messages[index]
   return {
     canEdit: !busy && message?.role === 'user',
-    canRegenerate: !busy && message?.role === 'assistant' && index === messages.length - 1,
+    canRegenerate: !busy && message?.role === 'assistant',
     canPaste:
       message?.role === 'assistant' &&
       (message.status === 'complete' || message.status === 'stopped') &&

@@ -37,11 +37,9 @@ in a later phase turns out to be cheap, pull it forward.
 Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, with your API keys
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
-The order agreed at the start of the phase, one PR a task: branches, 6, 8, 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
+The order agreed at the start of the phase, one PR a task: branches, 8, 7, 9; a review; then 10, 12, 13, 11, 21; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
-6. **Alternate reply branches.** Keep every regenerated reply and flip between them. The context
-   follows the branch on screen.
 7. **Fork from a message, and Move to a new chat** (as a summary or the last few turns). Summarise
    a chat too long for the summary model in chunks, each building on the last one's summary
    (`Summariser` already takes an earlier summary), rather than leaving out its middle. Compaction

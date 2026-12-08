@@ -688,6 +688,11 @@ export class SqliteChatStore implements ChatStore {
     this.changed(chatId)
   }
 
+  async setLeaf(chatId: string, messageId: string | null): Promise<void> {
+    this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(messageId, chatId)
+    this.changed(chatId)
+  }
+
   private getMessage(id: string): Message {
     const row = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as MessageRow | undefined
     if (!row) throw new Error(`No message ${id}`)
