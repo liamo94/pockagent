@@ -162,6 +162,12 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.providerName && ctx.personas > 0,
   },
   {
+    id: 'side-by-side',
+    title: 'Side by side with…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.providerName,
+  },
+  {
     id: 'choose-thinking',
     title: 'Choose thinking level…',
     label: (ctx) => `Thinking: ${ctx.thinkingName}`,
@@ -445,6 +451,18 @@ export const COMMANDS = [
     label: (ctx) => `Next branch (${ctx.branched!.branch!.at + 1} of ${ctx.branched!.branch!.of})`,
     runsIn: 'window',
     when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at < ctx.branched.branch.of,
+  },
+  {
+    id: 'fork-chat',
+    title: 'Fork from here',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+  },
+  {
+    id: 'move-to-new-chat',
+    title: 'Move to a new chat',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && !ctx.busy && hasMessages(ctx),
   },
   {
     id: 'pin-note',

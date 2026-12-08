@@ -19,10 +19,14 @@ that change least go first.
 
 In pockagent, these change the start of a chat's request and so start the cache over:
 
-- Editing your custom instructions, or the chat's own system prompt.
+- Editing your custom instructions, or the chat's own system prompt (a persona sets it too).
+- Adding or editing a fact in your [memory](memory.md), which changes every chat's system prompt
+  at once, or a pin, which changes its chat's (see [context](context.md#pinned-context)).
 - [Compaction](compaction.md), which puts a new summary in the system prompt.
 - Editing an earlier message. Everything before it still matches; everything after doesn't.
-- Switching model. Each model has its own cache.
+- Switching model. Each model has its own cache, so a rerun on another model, or the second
+  model side by side, starts its own.
+- Changing the thinking level. Anthropic keeps the system prompt's cache but not the messages'.
 
 Regenerate is the cheap case. It sends the same chat as the reply it replaces, so the whole thing
 can be read from the cache.
@@ -98,7 +102,7 @@ Anthropic caches nothing shorter than a minimum, which depends on the model:
 A breakpoint before that many tokens is ignored, with no error: the usage just says nothing was
 read or written. So a short chat shows no caching at all. The system prompt's breakpoint only
 counts when the system prompt reaches the minimum on its own: the no-tools note is about 80
-tokens, so it takes your custom instructions or a summary. Until then, the chat's breakpoint does
+tokens, so it takes your custom instructions, memory, pins or a summary. Until then, the chat's breakpoint does
 the work.
 
 ## Seeing it

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BrainIcon, HashIcon, ScanSearchIcon, ScrollTextIcon, ShrinkIcon } from 'lucide-react'
+import { BrainIcon, HashIcon, MessageSquarePlusIcon, ScanSearchIcon, ScrollTextIcon, ShrinkIcon } from 'lucide-react'
 import { chatInfoGroups } from '@shared/chat-info'
 import { commandApplies, findCommand } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
@@ -13,6 +13,7 @@ import { useCurrentMessages, useStore } from '@/lib/store'
 const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
   { id: 'open-inspector', title: 'Open inspector', icon: <ScanSearchIcon /> },
   { id: 'compact-chat', title: 'Compact chat', icon: <ShrinkIcon /> },
+  { id: 'move-to-new-chat', title: 'Move to a new chat', icon: <MessageSquarePlusIcon /> },
   { id: 'edit-system-prompt', title: 'System prompt…', icon: <ScrollTextIcon /> },
   { id: 'toggle-chat-memory', title: 'Leave memory out of this chat', icon: <BrainIcon /> },
 ]

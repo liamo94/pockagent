@@ -62,6 +62,13 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-persona': () => useStore.getState().openPalette('persona'),
   remember: () => useStore.getState().setRemembering(''),
   'toggle-chat-memory': (ctx) => ctx.chat && reportErrors(useStore.getState().setUsesMemory(!ctx.chat.usesMemory)),
+  // The selected message, else the last.
+  'fork-chat': (ctx) => {
+    const { selectedMessageId } = useStore.getState()
+    const message = ctx.messages.find((m) => m.id === selectedMessageId) ?? ctx.messages.at(-1)
+    if (message) reportErrors(useStore.getState().forkFrom(message))
+  },
+  'move-to-new-chat': () => reportErrors(useStore.getState().moveToNewChat()),
   'pin-note': (ctx) => ctx.chat && useStore.getState().setPinEditor({ chatId: ctx.chat.id, pinId: null }),
   'show-pins': () => useStore.getState().openPalette('pins'),
   'new-chat': () => void useStore.getState().openChat(null),
@@ -141,6 +148,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'regenerate-reply': (ctx) => reportErrors(api.messages.regenerate(ctx.chat!.id)),
   'continue-reply': (ctx) => reportErrors(api.messages.continueReply(ctx.chat!.id)),
   'rerun-with-model': () => useStore.getState().openPalette('rerun'),
+  'side-by-side': () => useStore.getState().openPalette('alongside'),
   'previous-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, -1)),
   'next-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, 1)),
   'edit-last-message': (ctx) =>

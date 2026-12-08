@@ -50,7 +50,6 @@ _Idea_ line says what it is.
   better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).
   _Idea: a small model running on your Mac's own chip, so nothing leaves the machine and nothing
   is billed, at the price of being much weaker than the big hosted ones._
-- **Side by side** (Phase 6): one prompt, two models.
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Structured output** (Phase 6). Ask for a reply that fits a JSON Schema. Useful for saved prompts
   that extract something ("turn this email into a calendar event") and for anything that acts on
@@ -178,9 +177,6 @@ pages, and Backspace goes back.
 - **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
-- **Move to a new chat** (Phase 6). Start a fresh chat that carries this one over as a summary, or as
-  the last few turns. Handy when a chat drifts onto a new topic or gets long. Forking from a chosen
-  message is the same idea, and lands with it.
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
