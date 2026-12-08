@@ -78,9 +78,21 @@ describe('in a chat', () => {
 
   it('counts what switching one to text saves, less what older ones take back', () => {
     // 10 pages at 2,500 tokens as the file, or 10,000 characters at 4 a token as text.
-    expect(textSwitch([ask('a', 10)], 100, 'a')).toEqual({ saves: 25_000 - 2_500, inPlace: [] })
+    expect(textSwitch([ask('a', 10)], 100, 'a')).toEqual({ saves: 25_000 - 2_500, inPlace: [], noText: false })
     // With b as text, a fits as the file instead, so the request is only the difference smaller.
-    expect(textSwitch([ask('a', 20), ask('b', 20)], 27, 'b')).toEqual({ saves: 0, inPlace: ['a.pdf'] })
-    expect(textSwitch([ask('a', 20), ask('b', 25)], 27, 'b')).toEqual({ saves: 5 * 2_250, inPlace: ['a.pdf'] })
+    expect(textSwitch([ask('a', 20), ask('b', 20)], 27, 'b')).toEqual({ saves: 0, inPlace: ['a.pdf'], noText: false })
+    expect(textSwitch([ask('a', 20), ask('b', 25)], 27, 'b')).toEqual({
+      saves: 5 * 2_250,
+      inPlace: ['a.pdf'],
+      noText: false,
+    })
+  })
+
+  it('says when one has no text, so as text the model would read nothing of it', () => {
+    const scan = {
+      ...ask('scan', 4),
+      attachments: [{ ...ask('scan', 4).attachments[0]!, pdf: { pages: 4, chars: 0, asText: false } }],
+    }
+    expect(textSwitch([scan], 100, 'scan')).toEqual({ saves: 10_000, inPlace: [], noText: true })
   })
 })

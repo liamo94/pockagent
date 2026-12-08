@@ -48,6 +48,11 @@ JSON Schema of your own for nested shapes (`fieldsSchema`). Running it fills in 
 usual and adds a "Reply as: Event" chip. The shape goes with that one message (`Message.format`),
 so Regenerate and Edit ask for it again, and the next message is ordinary.
 
+Any message can ask for one too, without running the prompt: `/shape`, Reply shape… in the
+composer's attach menu, or ⌘K lists every saved prompt's shape by its name (`savedShapes`), and
+picking one adds the same chip to what you're writing. Your message then says "Reply as Event"
+under it, with the fields on hover, so you can see why the reply below it is a card.
+
 The reply is the JSON as text, so it streams like any other reply. The card reads what's there so
 far (`partialReply` closes the open strings and brackets of half-written JSON), so fields appear
 one by one. Copy and Paste back give the JSON; their plain-text versions give the card as text.

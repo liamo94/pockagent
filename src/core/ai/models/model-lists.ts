@@ -52,7 +52,8 @@ export function pickSmallModel(models: ModelInfo[], chatModel: ModelRef): ModelR
 /**
  * A model to describe an image for a model that can't see (context/describe-image.ts): the small
  * model beside each of `preferred` (your model for new chats, then the chat's) if it sees, or that
- * model itself, else any small model that sees, else any that sees. Null when none can.
+ * model itself, else the cheapest that sees of any connected provider: a small one, or the lowest
+ * price. Never a local model or a free one, as with pickSmallModel. Null when none can.
  */
 export function pickDescriber(models: ModelInfo[], preferred: (ModelRef | null)[]): ModelRef | null {
   const info = (ref: ModelRef): ModelInfo | undefined => models.find((m) => sameModel(m, ref))
@@ -66,7 +67,11 @@ export function pickDescriber(models: ModelInfo[], preferred: (ModelRef | null)[
     if (sees(small)) return small
     if (sees(ref)) return ref
   }
-  const seeing = models.filter((m) => m.billing !== 'local' && seesImages(m))
-  const found = seeing.find((m) => SMALL.some((word) => word.test(m.modelId))) ?? seeing[0]
+  // The cheapest that sees: a small one first, then by price, an unknown price last.
+  const small = (m: ModelInfo): number => (SMALL.some((word) => word.test(m.modelId)) ? 0 : 1)
+  const price = (m: ModelInfo): number => (m.price ? m.price.input + m.price.output : Infinity)
+  const [found] = models
+    .filter((m) => m.billing !== 'local' && !m.modelId.endsWith(':free') && seesImages(m))
+    .sort((a, b) => small(a) - small(b) || price(a) - price(b) || 0)
   return found ? { providerId: found.providerId, modelId: found.modelId } : null
 }

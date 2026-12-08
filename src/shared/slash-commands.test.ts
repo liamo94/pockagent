@@ -24,13 +24,14 @@ describe('slashItems', () => {
   it('lists the built-ins, then your prompts, until you type', () => {
     expect(slashItems(prompts, '').map((i) => i.name)).toEqual([
       'model',
+      'shape',
       'new',
       'system',
       'clear',
       'Code review',
       'Explain',
     ])
-    expect(slashItems(prompts, '')[4]!.title).toBe('Review this code.')
+    expect(slashItems(prompts, '')[5]!.title).toBe('Review this code.')
   })
 
   it('matches prompts by name, with or without the spaces', () => {

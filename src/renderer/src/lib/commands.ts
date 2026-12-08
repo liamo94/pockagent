@@ -81,7 +81,8 @@ export const sendPdfAsText = (pdf: Pick<AttachmentMeta, 'id' | 'name'>, asText: 
         : ''
       const tokens =
         change.saves > 0 ? ` About ${formatTokens(change.saves)} tokens ${asText ? 'less' : 'more'} a reply.` : ''
-      toast(`${pdf.name} goes as ${asText ? 'text' : 'the file'} from now on${others}.${tokens}`, {
+      const scan = asText && change.noText ? ' It has no text, so the model reads nothing of it.' : ''
+      toast(`${pdf.name} goes as ${asText ? 'text' : 'the file'} from now on${others}.${tokens}${scan}`, {
         description: 'The next reply writes the chat to the cache again.',
         action: { label: 'Undo', onClick: () => reportErrors(api.attachments.sendPdfAsText(pdf.id, !asText)) },
       })
@@ -153,6 +154,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'attach-screenshot': () => reportErrors(attachScreenshot()),
   'attach-page': () => useStore.getState().openPalette('link'),
   'attach-folder': () => reportErrors(chooseFolder()),
+  'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'add-api-key': () => useStore.getState().openSettings(true),
