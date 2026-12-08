@@ -22,6 +22,12 @@ export interface CommandContext {
   /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null
+  /**
+   * The message whose branches ⌘K's Previous and Next branch move between: the selected one if it
+   * has others, else the last on screen that does. Null when the chat has no branches. The store's
+   * own message, so ⌘K's shallow comparison sees it unchanged.
+   */
+  branched: Message | null
   /** The chat's thinking level, or null when its model can't think (or Settings covers it). */
   thinkingName: string | null
   /** The chat's persona, or null for none. */
@@ -419,6 +425,20 @@ export const COMMANDS = [
     label: (ctx) => (ctx.chat?.usesMemory === false ? 'Send memory with this chat' : 'Leave memory out of this chat'),
     runsIn: 'window',
     when: (ctx) => !!ctx.chat,
+  },
+  {
+    id: 'previous-branch',
+    title: 'Previous branch',
+    label: (ctx) => `Previous branch (${ctx.branched!.branch!.at - 1} of ${ctx.branched!.branch!.of})`,
+    runsIn: 'window',
+    when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at > 1,
+  },
+  {
+    id: 'next-branch',
+    title: 'Next branch',
+    label: (ctx) => `Next branch (${ctx.branched!.branch!.at + 1} of ${ctx.branched!.branch!.of})`,
+    runsIn: 'window',
+    when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at < ctx.branched.branch.of,
   },
   {
     id: 'pin-note',

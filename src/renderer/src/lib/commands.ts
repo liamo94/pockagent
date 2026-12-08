@@ -140,7 +140,10 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     ),
   'regenerate-reply': (ctx) => reportErrors(api.messages.regenerate(ctx.chat!.id)),
   'continue-reply': (ctx) => reportErrors(api.messages.continueReply(ctx.chat!.id)),
-  'edit-last-message': () => useStore.getState().setEditLastRequested(true),
+  'previous-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, -1)),
+  'next-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, 1)),
+  'edit-last-message': (ctx) =>
+    useStore.getState().setEditRequested(ctx.messages.findLast((m) => m.role === 'user')?.id ?? null),
   'select-previous-message': () => useStore.getState().selectMessage(-1),
   'select-next-message': () => useStore.getState().selectMessage(1),
   'find-in-chat': () => useStore.getState().openFind(),

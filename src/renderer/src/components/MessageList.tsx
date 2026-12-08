@@ -5,9 +5,12 @@ import {
   BrainIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ChevronsRightIcon,
   ClipboardPasteIcon,
   CopyIcon,
+  EllipsisIcon,
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
@@ -214,24 +217,22 @@ function Retrying({ retry }: { retry: RetryNote }) {
 }
 
 /**
- * `editable`: it's your last message, so "Edit last message" in ⌘K reaches it. `canEdit`: right
- * now. `listing`, `onListed`: the list of its attachments that O opens (Attachments).
+ * `canEdit`: right now; saving an edit starts a branch beside the message. `listing`, `onListed`:
+ * the list of its attachments that O opens (Attachments).
  */
 function UserMessage({
   message,
-  editable,
   canEdit,
   listing,
   onListed,
 }: {
   message: Message
-  editable: boolean
   canEdit: boolean
   listing: boolean
   onListed: () => void
 }) {
   const text = messageText(message)
-  const edit = useInlineEdit(text, (draft) => reportErrors(api.messages.editLast(message.chatId, draft)))
+  const edit = useInlineEdit(text, (draft) => reportErrors(api.messages.edit(message.chatId, message.id, draft)))
   const editing = edit.draft !== null
 
   // Back to the composer once you save or cancel, rather than leaving the keyboard nowhere.
@@ -240,14 +241,14 @@ function UserMessage({
     if (wasEditing.current && !editing) useStore.getState().focusComposer()
     wasEditing.current = editing
   }, [editing])
-  // "Edit last message" in ⌘K asks for this.
-  const editRequested = useStore((s) => s.editLastRequested)
-  const setEditRequested = useStore((s) => s.setEditLastRequested)
+  // "Edit last message" in ⌘K, and E on a selected message, ask for this.
+  const editRequested = useStore((s) => s.editRequested === message.id)
+  const setEditRequested = useStore((s) => s.setEditRequested)
   useEffect(() => {
-    if (!editable || !editRequested) return
-    setEditRequested(false)
+    if (!editRequested) return
+    setEditRequested(null)
     if (canEdit) edit.start()
-  }, [editable, editRequested, canEdit, edit, setEditRequested])
+  }, [editRequested, canEdit, edit, setEditRequested])
   // Beside the message, not under it, so they take no space until you hover, tab to them or select it.
   const actions = (text || canEdit) && !editing && (
     <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100">
@@ -265,6 +266,7 @@ function UserMessage({
   return (
     <div className="group flex items-end justify-end gap-1">
       {actions}
+      {!editing && <BranchSwitcher message={message} />}
       <div className={cn('flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
         <Attachments items={message.attachments} listing={listing} onListed={onListed} />
         {editing ? (
@@ -334,6 +336,48 @@ function runAction(action: ErrorAction): void {
  * Copy for a reply: its Markdown and formatted text together, for the app it's pasted into to
  * pick (shared/formatted.ts), with a menu for either on its own.
  */
+/**
+ * "‹ 2/3 ›": which version of a message this is, when an edit (or a new reply) made others, and
+ * a way to the others. Each shows its own branch below it. Always visible, since it says the chat
+ * has more than you can see.
+ */
+function BranchSwitcher({ message }: { message: Message }) {
+  const busy = useBusy(message.chatId)
+  if (!message.branch) return null
+  const { at, of } = message.branch
+  // The button can end up disabled (the first or last branch), which would leave the keyboard
+  // nowhere, so it goes back to the composer.
+  const go = (step: 1 | -1): void =>
+    reportErrors(
+      api.messages.switchBranch(message.chatId, message.id, step).then(() => useStore.getState().focusComposer()),
+    )
+  return (
+    <div className="flex shrink-0 items-center text-[11px] text-muted-foreground tabular-nums" aria-label="Branches">
+      <Button
+        variant="quiet"
+        size="icon-action"
+        aria-label="Previous branch"
+        disabled={busy || at === 1}
+        onClick={() => go(-1)}
+      >
+        <ChevronLeftIcon className="size-3.5" />
+      </Button>
+      <span title={`Branch ${at} of ${of}: each version of this message has its own branch of the chat`}>
+        {at}/{of}
+      </span>
+      <Button
+        variant="quiet"
+        size="icon-action"
+        aria-label="Next branch"
+        disabled={busy || at === of}
+        onClick={() => go(1)}
+      >
+        <ChevronRightIcon className="size-3.5" />
+      </Button>
+    </div>
+  )
+}
+
 /** Opens "Remember" with the message's text, to trim into a fact for every chat. */
 function RememberButton({ text }: { text: string }) {
   const setRemembering = useStore((s) => s.setRemembering)
@@ -347,6 +391,29 @@ function RememberButton({ text }: { text: string }) {
     >
       <BrainIcon className="size-3.5" />
     </Button>
+  )
+}
+
+/** A reply's less used actions, kept off its row of buttons: Pin to chat and Remember. */
+function MoreMenu({ message, text }: { message: Message; text: string }) {
+  const pinMessage = useStore((s) => s.pinMessage)
+  const setRemembering = useStore((s) => s.setRemembering)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="quiet" size="icon-action" aria-label="More" title="More">
+          <EllipsisIcon className="size-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem onSelect={() => reportErrors(pinMessage(message))}>
+          <PinIcon /> Pin to chat
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setRemembering(text)}>
+          <BrainIcon /> Remember…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -512,6 +579,7 @@ function AssistantMessage({
               : 'absolute inset-x-0 top-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 in-data-selected:opacity-100 has-data-[state=open]:opacity-100',
           )}
         >
+          <BranchSwitcher message={message} />
           {text && <ReplyCopyButton text={text} />}
           {isLast &&
             message.status !== 'error' && ( // a failed reply has Retry instead
@@ -534,8 +602,7 @@ function AssistantMessage({
               </>
             )}
           {canPaste && <PasteButton text={text} isLast={isLast} />}
-          {text && !streaming && <PinButton message={message} />}
-          {text && !streaming && <RememberButton text={text} />}
+          {text && !streaming && <MoreMenu message={message} text={text} />}
           {recording && (
             <Button
               title="Inspect: see the request behind this reply"
@@ -750,7 +817,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
       if (message.role === 'assistant') copyReply(text)
       else copyText(text, 'Message copied.')
     } else if (e.code === 'KeyE' && canEdit) {
-      useStore.getState().setEditLastRequested(true)
+      useStore.getState().setEditRequested(message.id)
     } else if (e.code === 'KeyR' && canRegenerate) {
       // The new reply replaces this one, so hand the keyboard back first.
       clearSelected(true)
@@ -788,7 +855,6 @@ export function MessageList({ messages }: { messages: Message[] }) {
         {m.role === 'user' ? (
           <UserMessage
             message={m}
-            editable={i === lastUserIndex}
             canEdit={messageActions(messages, i, busy).canEdit}
             listing={m.id === listing}
             onListed={() => setListing(null)}

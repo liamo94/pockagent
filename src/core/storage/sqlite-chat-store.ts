@@ -206,7 +206,78 @@ export const MIGRATIONS = [
   );
   ALTER TABLE chats ADD COLUMN uses_memory INTEGER NOT NULL DEFAULT 1;
   `,
+  // Chats branch: editing a message adds a sibling under the same parent, and the chat remembers
+  // the last message of the branch on screen. NULL is the newest message, as before branches.
+  `ALTER TABLE chats ADD COLUMN leaf_id TEXT;`,
 ]
+
+/**
+ * A chat's messages as the tree they are: each has a parent, and an edit adds a sibling beside the
+ * message it edits. A summary (compaction) sits between a message and its parent without being
+ * a branch of its own, so siblings are counted past it.
+ */
+class MessageTree {
+  private byId = new Map<string, MessageRow>()
+  private children = new Map<string | null, MessageRow[]>()
+
+  constructor(rows: MessageRow[]) {
+    for (const row of rows) this.byId.set(row.id, row)
+    // Rows come in position order, so each list of children does too.
+    for (const row of rows) {
+      const kids = this.children.get(row.parent_id) ?? []
+      kids.push(row)
+      this.children.set(row.parent_id, kids)
+    }
+  }
+
+  row = (id: string): MessageRow | undefined => this.byId.get(id)
+
+  /** `id` if it's still there, else null. */
+  live = (id: string | null): string | null => (id && this.byId.has(id) ? id : null)
+
+  /** From the first message down to `leaf`. */
+  path(leaf: string | null | undefined): string[] {
+    const ids: string[] = []
+    const seen = new Set<string>()
+    for (let id = leaf ?? null; id && this.byId.has(id) && !seen.has(id); id = this.byId.get(id)!.parent_id) {
+      seen.add(id)
+      ids.push(id)
+    }
+    return ids.reverse()
+  }
+
+  /** The parent a message branches from, past any summary in between. */
+  private branchParent(id: string): string | null {
+    let parent = this.byId.get(id)?.parent_id ?? null
+    while (parent && this.byId.get(parent)?.role === 'summary') parent = this.byId.get(parent)!.parent_id
+    return parent
+  }
+
+  /** The messages that are other versions of `id`, itself included, oldest first. Summaries aren't. */
+  siblings(id: string): string[] {
+    const row = this.byId.get(id)
+    if (!row || row.role === 'summary') return row ? [id] : []
+    const parent = this.branchParent(id)
+    const under = (p: string | null): MessageRow[] =>
+      (this.children.get(p) ?? []).flatMap((r) => (r.role === 'summary' ? under(r.id) : [r]))
+    return under(parent)
+      .sort((a, b) => a.position - b.position)
+      .map((r) => r.id)
+  }
+
+  /** Which of its siblings `id` is, when it has any. */
+  branch(id: string): Message['branch'] {
+    const siblings = this.siblings(id)
+    return siblings.length > 1 ? { at: siblings.indexOf(id) + 1, of: siblings.length } : null
+  }
+
+  /** The end of the newest branch below `id`: each step takes the latest message. */
+  latestUnder(id: string): string {
+    let leaf = id
+    for (let kids = this.children.get(leaf); kids?.length; kids = this.children.get(leaf)) leaf = kids.at(-1)!.id
+    return leaf
+  }
+}
 
 /**
  * Chat columns plus `last_active_at`: when its newest message was added, or when it was made if it
@@ -300,6 +371,7 @@ interface MessageRow {
   id: string
   chat_id: string
   parent_id: string | null
+  position: number
   role: Message['role']
   parts: string
   usage: string | null
@@ -394,6 +466,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   attachments,
   usage: row.usage ? (JSON.parse(row.usage) as TokenUsage) : null,
   reasoning: row.reasoning ? (JSON.parse(row.reasoning) as ReplyReasoning) : null,
+  branch: null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -558,10 +631,17 @@ export class SqliteChatStore implements ChatStore {
     this.changed(id)
   }
 
+  /**
+   * The branch on screen: from the first message to the chat's leaf, following each message's
+   * parent. A message with siblings (an edit of it, say) says which of them it is.
+   */
   async listMessages(chatId: string): Promise<Message[]> {
-    const rows = this.db
+    const all = this.db
       .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
       .all(chatId) as MessageRow[]
+    const tree = new MessageTree(all)
+    const path = tree.path(tree.live(this.leafOf(chatId)) ?? all.at(-1)?.id)
+    const rows = path.map((id) => tree.row(id)!)
     const attachments = this.db
       .prepare(
         `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page FROM attachments a
@@ -569,7 +649,43 @@ export class SqliteChatStore implements ChatStore {
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
       .all(chatId) as AttachmentRow[]
-    return rows.map((row) => toMessage(row, attachments.filter((a) => a.message_id === row.id).map(toAttachment)))
+    return rows.map((row) => ({
+      ...toMessage(row, attachments.filter((a) => a.message_id === row.id).map(toAttachment)),
+      branch: tree.branch(row.id),
+    }))
+  }
+
+  private leafOf(chatId: string): string | null {
+    const row = this.db.prepare('SELECT leaf_id FROM chats WHERE id = ?').get(chatId) as
+      { leaf_id: string | null } | undefined
+    return row?.leaf_id ?? null
+  }
+
+  /** The last message of the branch on screen, which a new message follows. */
+  private currentLeaf(chatId: string): string | null {
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chatId) as MessageRow[]
+    return new MessageTree(rows).live(this.leafOf(chatId)) ?? rows.at(-1)?.id ?? null
+  }
+
+  async siblingsOf(messageId: string): Promise<string[]> {
+    const { chat_id } = this.db.prepare('SELECT chat_id FROM messages WHERE id = ?').get(messageId) as {
+      chat_id: string
+    }
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chat_id) as MessageRow[]
+    return new MessageTree(rows).siblings(messageId)
+  }
+
+  async showBranch(chatId: string, messageId: string): Promise<void> {
+    const rows = this.db
+      .prepare('SELECT * FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position')
+      .all(chatId) as MessageRow[]
+    const leaf = new MessageTree(rows).latestUnder(messageId)
+    this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(leaf, chatId)
+    this.changed(chatId)
   }
 
   private getMessage(id: string): Message {
@@ -607,10 +723,9 @@ export class SqliteChatStore implements ChatStore {
             .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM messages WHERE chat_id = ?')
             .get(input.chatId) as { next: number }
         ).next
-        const parent = this.db
-          .prepare('SELECT id FROM messages WHERE chat_id = ? AND deleted_at IS NULL ORDER BY position DESC LIMIT 1')
-          .get(input.chatId) as { id: string } | undefined
-        parentId = parent?.id ?? null
+        // It follows the branch on screen, or starts a branch beside a message (an edit).
+        parentId = input.parentId !== undefined ? input.parentId : this.currentLeaf(input.chatId)
+        this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(id, input.chatId)
       }
       this.db
         .prepare(
@@ -655,6 +770,7 @@ export class SqliteChatStore implements ChatStore {
           now,
         )
       }
+      if (input.attachmentsFrom) this.copyAttachments(input.attachmentsFrom, id, now)
       this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
     })()
     this.changed(input.chatId)
@@ -687,19 +803,43 @@ export class SqliteChatStore implements ChatStore {
     return this.getMessage(id)
   }
 
+  /** A message's attachments, copied to another (an edit of it), so each has its own. */
+  private copyAttachments(fromId: string, toId: string, now: number): void {
+    const ids = this.db
+      .prepare('SELECT id FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid')
+      .all(fromId) as { id: string }[]
+    const copy = this.db.prepare(
+      `INSERT INTO attachments
+         (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, extracted_text, created_at, updated_at)
+       SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, extracted_text, ?, ?
+       FROM attachments WHERE id = ?`,
+    )
+    for (const { id } of ids) copy.run(randomUUID(), toId, now, now, id)
+  }
+
+  /** Removes `messageId` and everything after it on its branch. Other branches stay. */
   async deleteMessagesFrom(chatId: string, messageId: string): Promise<void> {
     const now = this.now()
-    const from = 'chat_id = @chatId AND position >= (SELECT position FROM messages WHERE id = @messageId)'
+    const subtree = `WITH RECURSIVE below(id) AS (
+        SELECT @messageId UNION ALL SELECT m.id FROM messages m JOIN below ON m.parent_id = below.id
+      ) SELECT id FROM below`
     const params = { now, chatId, messageId }
     this.db.transaction(() => {
       this.db
         .prepare(
           `UPDATE attachments SET deleted_at = @now, updated_at = @now
-           WHERE deleted_at IS NULL AND message_id IN (SELECT id FROM messages WHERE ${from})`,
+           WHERE deleted_at IS NULL AND message_id IN (${subtree})`,
         )
         .run(params)
       this.db
-        .prepare(`UPDATE messages SET deleted_at = @now, updated_at = @now WHERE deleted_at IS NULL AND ${from}`)
+        .prepare(
+          `UPDATE messages SET deleted_at = @now, updated_at = @now
+           WHERE deleted_at IS NULL AND chat_id = @chatId AND id IN (${subtree})`,
+        )
+        .run(params)
+      // The branch on screen now ends where the removed part began.
+      this.db
+        .prepare('UPDATE chats SET leaf_id = (SELECT parent_id FROM messages WHERE id = @messageId) WHERE id = @chatId')
         .run(params)
     })()
     this.changed(chatId)
@@ -731,19 +871,25 @@ export class SqliteChatStore implements ChatStore {
       .all(`%${query.trim().replace(/[\\%_]/g, '\\$&')}%`) as ChatRow[]
     const messageMatches = this.db
       .prepare(
-        `SELECT ${CHAT_COLUMNS}, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+        `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
          FROM messages_fts
          JOIN messages m ON m.rowid = messages_fts.rowid
          JOIN chats ON chats.id = m.chat_id
          WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
          ORDER BY rank LIMIT 50`,
       )
-      .all(fts) as (ChatRow & { snippet: string })[]
+      .all(fts) as (ChatRow & { snippet: string; message_id: string })[]
 
     // One result per chat; a title match wins over a message match.
     const results = new Map<string, SearchResult>()
     for (const row of titleMatches) {
-      results.set(row.id, { chatId: row.id, title: row.title, snippet: null, lastActiveAt: row.last_active_at })
+      results.set(row.id, {
+        chatId: row.id,
+        title: row.title,
+        snippet: null,
+        messageId: null,
+        lastActiveAt: row.last_active_at,
+      })
     }
     for (const row of messageMatches) {
       if (!results.has(row.id)) {
@@ -751,6 +897,7 @@ export class SqliteChatStore implements ChatStore {
           chatId: row.id,
           title: row.title,
           snippet: row.snippet,
+          messageId: row.message_id,
           lastActiveAt: row.last_active_at,
         })
       }

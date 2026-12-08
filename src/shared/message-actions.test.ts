@@ -8,9 +8,9 @@ const message = (role: Message['role'], extra: Partial<Message> = {}): Message =
 describe('messageActions', () => {
   const messages = [message('user'), message('assistant'), message('user'), message('assistant')]
 
-  it('edits your last message and reruns the last reply', () => {
+  it('edits any of your messages and reruns the last reply', () => {
     expect(messages.map((_, i) => messageActions(messages, i, false))).toEqual([
-      { canEdit: false, canRegenerate: false, canPaste: false },
+      { canEdit: true, canRegenerate: false, canPaste: false },
       { canEdit: false, canRegenerate: false, canPaste: true },
       { canEdit: true, canRegenerate: false, canPaste: false },
       { canEdit: false, canRegenerate: true, canPaste: true },

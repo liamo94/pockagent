@@ -234,8 +234,8 @@ interface State {
   openFolds: OpenFolds
   /** The composer shows its draft rendered as Markdown (⌘⇧P) instead of the text box. */
   composerPreview: boolean
-  /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
-  editLastRequested: boolean
+  /** Asks one of your messages in the open chat to start editing: ⌘K's Edit last message, or E. */
+  editRequested: string | null
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
   /** The recorded requests (core/ai/recorder.ts), without their contents, loaded while the inspector is open. */
@@ -359,7 +359,7 @@ interface Actions {
   /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
-  setEditLastRequested(requested: boolean): void
+  setEditRequested(messageId: string | null): void
   dismissClipboardOffer(): void
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
@@ -793,7 +793,7 @@ export const useStore = create<StoreState>()((set, get) => {
     selectedMessageId: null,
     openFolds: {},
     composerPreview: false,
-    editLastRequested: false,
+    editRequested: null,
     addingKey: false,
     requests: [],
     inspectedRequestId: null,
@@ -911,7 +911,7 @@ export const useStore = create<StoreState>()((set, get) => {
     dismissClipboardOffer: () => set({ clipboardOffer: null }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
-    setEditLastRequested: (requested) => set({ editLastRequested: requested }),
+    setEditRequested: (editRequested) => set({ editRequested }),
     addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
 
     setModel: (model) => setModelOf(get().currentChatId, model),

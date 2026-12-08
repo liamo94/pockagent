@@ -71,8 +71,8 @@ _Idea_ line says what it is.
 ## Replies and errors
 
 - **Alternate reply branches** (Phase 6).
-- **Edit any message** (Phase 6). Only your last message can be edited today. Editing an earlier one
-  should start a branch from there. Messages already store `parentId`, so storage is ready.
+- **Delete a branch** (Phase 6). Branches pile up as you edit, and there's no way to remove one you
+  don't want, short of deleting the chat.
 
 ## Rendering replies
 

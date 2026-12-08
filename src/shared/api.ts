@@ -81,7 +81,12 @@ export interface PockagentApi {
     send(chatId: string, text: string, attachments: AttachmentInput[]): Promise<void>
     stop(chatId: string): Promise<void>
     regenerate(chatId: string): Promise<void>
-    editLast(chatId: string, text: string): Promise<void>
+    /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
+    edit(chatId: string, messageId: string, text: string): Promise<void>
+    /** Shows the version of a message before (-1) or after (1) it, with its branch. */
+    switchBranch(chatId: string, messageId: string, step: 1 | -1): Promise<void>
+    /** Shows the branch a message is on, when it isn't on screen (a search hit). */
+    reveal(chatId: string, messageId: string): Promise<void>
     /** Carries on with a cut-off last reply, adding to it. */
     continueReply(chatId: string): Promise<void>
     /** A short summary of the chat so far, written by a small model. */
@@ -330,7 +335,9 @@ export const API_METHODS = {
     send: true,
     stop: true,
     regenerate: true,
-    editLast: true,
+    edit: true,
+    switchBranch: true,
+    reveal: true,
     continueReply: true,
     summarise: true,
     compact: true,

@@ -7,6 +7,8 @@ import {
   CameraIcon,
   ChartColumnIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ChevronsRightIcon,
   ClipboardIcon,
   ClipboardListIcon,
@@ -107,6 +109,8 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-persona': <DramaIcon />,
   remember: <BrainIcon />,
   'toggle-chat-memory': <BrainIcon />,
+  'previous-branch': <ChevronLeftIcon />,
+  'next-branch': <ChevronRightIcon />,
   'pin-note': <PinIcon />,
   'show-pins': <PinIcon />,
   'new-chat': <SquarePenIcon />,
@@ -197,7 +201,17 @@ interface ChatRow {
   id: string
   title: string
   snippet: string | null
+  /** The message a search hit is from, to show its branch and select it. */
+  messageId?: string | null
   lastActiveAt: number
+}
+
+/** Opens a chat, or a search hit's message in it, on its own branch if that isn't the one on screen. */
+async function openRow(row: ChatRow): Promise<void> {
+  const { openChat, showMessage } = useStore.getState()
+  if (row.messageId) await api.messages.reveal(row.id, row.messageId).catch(() => {})
+  await openChat(row.id)
+  if (row.messageId) showMessage(row.messageId)
 }
 
 /** ⌘K: run a command, switch model, or jump to any chat (searching titles and messages). */
@@ -265,7 +279,13 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
 
   const shownCommands = paletteCommands(ctx, recent, query)
   const allChats: ChatRow[] = results
-    ? results.map((r) => ({ id: r.chatId, title: r.title, snippet: r.snippet, lastActiveAt: r.lastActiveAt }))
+    ? results.map((r) => ({
+        id: r.chatId,
+        title: r.title,
+        snippet: r.snippet,
+        messageId: r.messageId,
+        lastActiveAt: r.lastActiveAt,
+      }))
     : chats
         .filter((c) => !c.archivedAt)
         .map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
@@ -486,7 +506,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         {(!page || page === 'chat') && shownChats.length > 0 && (
           <CommandGroup heading={results ? 'Matching chats' : page ? 'Chats' : 'Recent chats'}>
             {shownChats.map((c) => (
-              <ChatItem key={c.id} chat={c} onSelect={() => close(() => void openChat(c.id))} />
+              <ChatItem key={c.id} chat={c} onSelect={() => close(() => void openRow(c))} />
             ))}
           </CommandGroup>
         )}

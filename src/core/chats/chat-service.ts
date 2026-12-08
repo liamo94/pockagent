@@ -178,19 +178,42 @@ export class ChatService {
     this.runner.start(chatId, { continuing: last })
   }
 
-  /** Replaces the text of your last message and asks again. Its attachments stay. */
-  async editLast(chatId: string, text: string): Promise<void> {
-    if (this.runner.isRunning(chatId)) return
-    const { store } = this.deps
-    const messages = await store.listMessages(chatId)
-    const index = messages.findLastIndex((m) => m.role === 'user')
-    const lastUser = messages[index]
-    if (!lastUser) return
-    const after = messages[index + 1]
-    if (after) await store.deleteMessagesFrom(chatId, after.id)
-    await store.updateMessage(lastUser.id, { parts: textParts(text) })
-    this.deps.emit({ type: 'messages-changed', chatId })
+  /**
+   * Edits one of your messages and asks again. The edit is a new message beside the old one (a
+   * branch), with the same attachments, so the old one and everything after it stay, one ‹ › away.
+   */
+  async edit(chatId: string, messageId: string, text: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before editing.')
+    const { store, emit } = this.deps
+    const original = (await store.listMessages(chatId)).find((m) => m.id === messageId)
+    if (original?.role !== 'user') throw new Error('Only your own messages on screen can be edited.')
+    await store.addMessage({
+      chatId,
+      role: 'user',
+      parts: textParts(text),
+      parentId: original.parentId,
+      attachmentsFrom: original.id,
+    })
+    emit({ type: 'messages-changed', chatId })
     this.runner.start(chatId)
+  }
+
+  /** Shows the version of `messageId` before it (`step` -1) or after it (1), and its branch. */
+  async switchBranch(chatId: string, messageId: string, step: 1 | -1): Promise<void> {
+    if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before switching.')
+    const siblings = await this.deps.store.siblingsOf(messageId)
+    const next = siblings[siblings.indexOf(messageId) + step]
+    if (!next) return
+    await this.deps.store.showBranch(chatId, next)
+    this.deps.emit({ type: 'messages-changed', chatId })
+  }
+
+  /** Shows the branch a message is on, if it isn't the one on screen: for a search hit. */
+  async reveal(chatId: string, messageId: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) return
+    if ((await this.deps.store.listMessages(chatId)).some((m) => m.id === messageId)) return
+    await this.deps.store.showBranch(chatId, messageId)
+    this.deps.emit({ type: 'messages-changed', chatId })
   }
 
   /** The saved messages, plus the reply streaming in this chat so far. */

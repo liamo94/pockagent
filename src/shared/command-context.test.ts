@@ -92,6 +92,15 @@ describe('commandContext', () => {
     expect(ctx.runningChats).toBe(1)
   })
 
+  it('moves between the selected message’s branches, else the last one’s that has them', () => {
+    const edited = { ...message('m1', 'user', 'hi'), branch: { at: 2, of: 2 } }
+    const regenerated = { ...message('m2', 'assistant', 'hello'), branch: { at: 1, of: 3 } }
+    const state = { ...base, messages: { c1: [edited, regenerated, message('m3', 'user', 'more')] } }
+    expect(commandContext(state).branched).toBe(regenerated)
+    expect(commandContext({ ...state, selectedMessageId: 'm1' }).branched).toBe(edited)
+    expect(commandContext(base).branched).toBeNull()
+  })
+
   it('names the model picked for a new chat', () => {
     const ctx = commandContext({
       ...base,

@@ -128,6 +128,10 @@ export const currentPersona = (s: CurrentState): Persona | null => {
 export const currentMessages = (s: Pick<CommandState, 'currentChatId' | 'messages'>): Message[] =>
   s.currentChatId ? (s.messages[s.currentChatId] ?? NO_MESSAGES) : NO_MESSAGES
 
+/** The selected message if it has other branches, else the last one on screen that does. */
+const branchAt = (messages: Message[], selectedId: string | null): Message | null =>
+  messages.find((m) => m.id === selectedId && m.branch) ?? messages.findLast((m) => m.branch) ?? null
+
 /**
  * What the commands in shared/commands.ts see of the UI's state. Settings covers the chat, so
  * there it's as if none is open, and the chat's commands (⌘⌫, ⌘R, ⌥↑) don't act on one you can't
@@ -151,6 +155,7 @@ export function commandContext(s: CommandState): CommandContext {
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(provider.models, currentModel(s)) : null,
     thinkingName: provider && canThink(currentModelInfo(s)) ? thinkingName(currentReasoning(s)) : null,
+    branched: branchAt(messages, s.selectedMessageId),
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,
     personas: s.personas.length,
     pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,

@@ -470,16 +470,40 @@ describe('ChatService', () => {
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
   })
 
-  it('edits your last message and asks again', async () => {
-    const chatModel = new MockLanguageModelV4({ doStream: [await streamOf(['one'])({}), await streamOf(['two'])({})] })
+  it('edits a message as a new branch beside it, keeping the old one and its attachments', async () => {
+    const replies = ['one', 'two', 'three', 'four'].map((text) => streamOf([text]))
+    const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
     const { store, service } = setup(chatModel)
     const chat = await store.createChat(model)
-    await service.send(chat.id, 'first', [])
-    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('one'))
+    const file = { kind: 'text', name: 'a.txt', mediaType: 'text/plain', data: new TextEncoder().encode('A') } as const
+    const texts = async () => (await store.listMessages(chat.id)).map((m) => messageText(m))
+    await service.send(chat.id, 'first', [file])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'next', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const [first] = await store.listMessages(chat.id)
 
-    await service.editLast(chat.id, 'second')
-    await vi.waitFor(async () => expect(messageText(await lastMessage(store, chat.id))).toBe('two'))
-    expect((await store.listMessages(chat.id)).map((m) => messageText(m))).toEqual(['second', 'two'])
+    // An earlier message: what came after it moves to the other branch.
+    await service.edit(chat.id, first!.id, 'first, better')
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(await texts()).toEqual(['first, better', 'three'])
+    const [edited] = await store.listMessages(chat.id)
+    expect(edited!.branch).toEqual({ at: 2, of: 2 })
+    expect(edited!.attachments.map((a) => a.name)).toEqual(['a.txt'])
+    expect(edited!.attachments[0]!.id).not.toBe(first!.attachments[0]!.id)
+    // The model is sent the new branch only.
+    expect(JSON.stringify(chatModel.doStreamCalls[2]!.prompt)).not.toContain('next')
+
+    await service.switchBranch(chat.id, edited!.id, -1)
+    expect(await texts()).toEqual(['first', 'one', 'next', 'two'])
+    await service.switchBranch(chat.id, first!.id, 1)
+    expect(await texts()).toEqual(['first, better', 'three'])
+
+    // A search hit on the old branch brings it back.
+    const old = (await store.search('next'))[0]!
+    expect(old.messageId).toBeTruthy()
+    await service.reveal(chat.id, old.messageId!)
+    expect(await texts()).toEqual(['first', 'one', 'next', 'two'])
   })
 
   it('continues a cut-off reply in the same message', async () => {

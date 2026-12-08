@@ -679,7 +679,22 @@ something, and paste the answer back where you were.
   can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
 - **Replies are stored as parts:** text, reasoning and tool calls, in order. Each message records the one
-  before it (`parentId`) so branching can come later.
+  before it (`parentId`), which is how chats branch.
+- **Chats branch** (6.5). Editing any of your messages, not just the last, adds the edit beside it
+  as a new message with the same parent and a copy of its attachments, and asks again. Nothing is
+  deleted: the old message and everything after it stay on their own branch.
+  - The chat shows one branch at a time, from its first message to `chats.leaf_id`; a new message
+    follows that leaf. The model is only sent the branch on screen.
+  - A message with other versions shows ‹ 2/3 › (beside your message, in a reply's row). Flipping
+    shows that version and the newest branch below it, and the keyboard goes back to the composer.
+    ⌘K has Previous branch and Next branch, for the selected message if it has others, else the
+    last on screen that does. Not while a reply runs.
+  - A summary from compaction sits between a message and its parent without being a version of its
+    own, so an edit made after compacting is still counted as the original's sibling.
+  - Regenerate still replaces the last reply until 6.6, and only below it: other branches stay.
+  - ⌘K search finds text on every branch. Opening a hit shows its branch, then selects the message.
+    Export, Copy chat, Chat info and ⌘F use the branch on screen.
+  - E on a selected message edits it; ⌘K's Edit last message edits your last one.
 - **System prompt:** your custom instructions (Settings), unless the chat has its own.
   - ⌘K → System prompt… gives the chat on screen its own, sent in place of your custom instructions.
     A new chat keeps it, as it keeps a model you picked for it, until its first message saves the
@@ -733,8 +748,9 @@ something, and paste the answer back where you were.
     prompt dialog, `/clear` empties the composer, attachments too.
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
-- **Controls:** Stop (⌘.), Regenerate, Edit last message, Copy, Retry on errors, and Continue on a
-  cut-off reply.
+- **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
+  Continue on a cut-off reply. A reply's Pin to chat and Remember… are under ⋯, to keep its row
+  short; your messages show them as icons beside the bubble.
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
   Open Settings for a rejected key, the provider's billing page when you're out of credit, New chat
   when a chat is too long for the model, and Switch model when the model is unavailable or overloaded.

@@ -38,6 +38,13 @@ export interface NewMessage {
   usage?: TokenUsage | null
   /** Put it just before this message instead of at the end. */
   before?: string
+  /**
+   * The message it follows. Left out, it's the end of the branch on screen. An edit gives its
+   * original's parent, which starts a branch beside it.
+   */
+  parentId?: string | null
+  /** Copy this message's attachments to it, as an edit keeps its original's. */
+  attachmentsFrom?: string
 }
 
 export interface MessagePatch {
@@ -86,8 +93,15 @@ export interface ChatStore {
   listMessages(chatId: string): Promise<Message[]>
   addMessage(input: NewMessage): Promise<Message>
   updateMessage(id: string, patch: MessagePatch): Promise<Message>
-  /** New messages follow the chat's last message (their parentId). Removes `messageId` and every message after it. */
+  /**
+   * Removes `messageId` and everything after it on its branch; other branches stay. The branch on
+   * screen then ends at its parent.
+   */
   deleteMessagesFrom(chatId: string, messageId: string): Promise<void>
+  /** `messageId` and the other versions of it (its branch siblings), oldest first. */
+  siblingsOf(messageId: string): Promise<string[]>
+  /** Shows the branch through `messageId`, down to its newest message. */
+  showBranch(chatId: string, messageId: string): Promise<void>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,
