@@ -70,6 +70,14 @@ describe('CacheDiagnoser', () => {
     expect(sent[0]!.body).toEqual({ messages: [] })
   })
 
+  it('leaves a call the recorder isn’t keeping alone, as when recording is turned off partway', async () => {
+    const { fetch, sent } = fakeFetch(json({ id: 'msg_2' }))
+    const diagnoser = new CacheDiagnoser('msg_1', fetch)
+    await call(diagnoser.fetch)
+    expect(sent[0]!.body.diagnostics).toBeUndefined()
+    expect(sent[0]!.headers.get('anthropic-beta')).toBeNull()
+  })
+
   it('says it failed when the request did', async () => {
     const { fetch } = fakeFetch(() => new Response('{"error":{}}', { status: 400 }))
     const diagnoser = new CacheDiagnoser(null, fetch)

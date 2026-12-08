@@ -7,6 +7,23 @@ import { useBusy, useCurrentChat, useCurrentMessages, useStore } from '@/lib/sto
 import { cn } from '@/lib/utils'
 
 /**
+ * The open chat's size when it's nearly too long for its model (from 80%), or already is, and the
+ * warning hasn't been dismissed: when the bar shows. Null otherwise.
+ */
+export function useContextWarning() {
+  const chat = useCurrentChat()
+  const messages = useCurrentMessages()
+  const dismissed = useStore((s) => (chat ? s.dismissedWarnings[chat.id] : undefined))
+  // Until the new chat's size arrives, show nothing rather than the last chat's.
+  const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chat?.id ? s.contextSize.size : null))
+  const last = messages.at(-1)
+  if (!chat || !size || size.level === 'ok' || dismissed === size.level) return null
+  // A reply that failed for being too long already says this, with the same buttons.
+  if (last?.status === 'error' && last.errorAction?.type === 'new-chat') return null
+  return size
+}
+
+/**
  * A bar above the composer when the chat is nearly too long for its model (from 80%), or already
  * is. Main measures the open chat whenever it's saved and sends the size. See
  * docs/concepts/tokens-and-cost.md and docs/concepts/compaction.md.
@@ -15,14 +32,9 @@ export function ContextWarning() {
   const chat = useCurrentChat()
   const messages = useCurrentMessages()
   const models = useStore((s) => s.providers).flatMap((p) => p.models)
-  const dismissed = useStore((s) => (chat ? s.dismissedWarnings[chat.id] : undefined))
   const busy = useBusy(chat?.id)
-  // Until the new chat's size arrives, show nothing rather than the last chat's.
-  const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chat?.id ? s.contextSize.size : null))
-  const last = messages.at(-1)
-  if (!chat || !size || size.level === 'ok' || dismissed === size.level) return null
-  // A reply that failed for being too long already says this, with the same buttons.
-  if (last?.status === 'error' && last.errorAction?.type === 'new-chat') return null
+  const size = useContextWarning()
+  if (!chat || !size) return null
   const name = modelName(models, chat.model)
   const over = size.level === 'over'
   const state = useStore.getState()
