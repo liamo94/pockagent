@@ -34,10 +34,12 @@ export const promptsApi = ({ store, chats, emit }: AppContext): ApiGroups['promp
     }),
     removeAttachment: changing((id: string) => store.removePromptAttachment(id)),
     describeAttachment: changing(async (id: string) => {
+      const gone = new Error('That image is no longer saved with the prompt.')
       const image = await store.getAttachmentData(id)
-      if (image?.kind !== 'image') throw new Error('That image is no longer saved with the prompt.')
-      // Logged in Usage with no chat, as a saved prompt's audio is.
-      await store.setPromptAttachmentText(id, await chats.describeImage('', image))
+      if (image?.kind !== 'image') throw gone
+      // Logged in Usage with no chat, as a saved prompt's audio is. Removed while it was being
+      // described: the description was paid for, but there's nothing to keep it on.
+      if (!(await store.setPromptAttachmentText(id, await chats.describeImage('', image)))) throw gone
     }),
     files: async (promptId) => {
       const prompt = await store.getPrompt(promptId)

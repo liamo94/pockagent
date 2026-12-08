@@ -1305,10 +1305,11 @@ export class SqliteChatStore implements ChatStore {
     this.db.prepare('UPDATE prompt_attachments SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
   }
 
-  async setPromptAttachmentText(id: string, text: string): Promise<void> {
-    this.db
+  async setPromptAttachmentText(id: string, text: string): Promise<boolean> {
+    const { changes } = this.db
       .prepare('UPDATE prompt_attachments SET extracted_text = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
       .run(text, this.now(), id)
+    return changes > 0
   }
 
   async recoverInterrupted(): Promise<void> {

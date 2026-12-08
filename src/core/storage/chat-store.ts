@@ -175,8 +175,11 @@ export interface ChatStore {
   /** Attachment data, served like a message's (getAttachmentData). Throws if the prompt is gone. */
   addPromptAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
   removePromptAttachment(id: string): Promise<void>
-  /** Saves a saved prompt's image's description for models that can't see (6.37). */
-  setPromptAttachmentText(id: string, text: string): Promise<void>
+  /**
+   * Saves a saved prompt's image's description for models that can't see (6.37). False when the
+   * image was removed meanwhile, so there's nothing to save it on.
+   */
+  setPromptAttachmentText(id: string, text: string): Promise<boolean>
   /** Marks messages left 'streaming' by a crash or quit as stopped. */
   recoverInterrupted(): Promise<void>
   /** Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included. */

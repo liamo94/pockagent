@@ -526,12 +526,15 @@ describe('SqliteChatStore', () => {
     const [flow, old] = (await store.getPrompt(prompt.id))!.attachments
     expect([flow!.described, old!.described]).toEqual([true, undefined])
     // An image saved before descriptions, described later from its ⋯.
-    await store.setPromptAttachmentText(old!.id, 'A screenshot.')
+    expect(await store.setPromptAttachmentText(old!.id, 'A screenshot.')).toBe(true)
     expect((await store.getPrompt(prompt.id))!.attachments[1]!.described).toBe(true)
     expect(await promptFiles(store, (await store.getPrompt(prompt.id))!)).toEqual([
       { ...png, description: 'A flow chart.' },
       { ...png, name: 'old.png', description: 'A screenshot.' },
     ])
+    // Removed while it was being described: nothing to save it on.
+    await store.removePromptAttachment(flow!.id)
+    expect(await store.setPromptAttachmentText(flow!.id, 'Too late.')).toBe(false)
   })
 
   it('marks interrupted replies as stopped', async () => {

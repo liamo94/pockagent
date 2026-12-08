@@ -57,6 +57,34 @@ describe('RequestRecorder', () => {
     expect(recorder.lastMessageId('chat', { ...ref, modelId: 'claude-other' })).toBeNull()
   })
 
+  it('compares with the chat’s last reply that has an id, not a replay or a call that failed', async () => {
+    const recorder = new RequestRecorder(true)
+    const send = async (kind: 'reply' | 'replay', messageId?: string) => {
+      const answer: DiagnosisResult = {
+        ...(messageId ? { messageId } : {}),
+        diagnosis: { previousId: null, state: 'first' },
+      }
+      const diagnoser = { next: () => Promise.resolve(answer) } as unknown as CacheDiagnoser
+      await streamText({
+        model: recorder.wrap(streaming(reply), { ref, label: { ...label, kind }, diagnoser }),
+        prompt: 'hello',
+      }).consumeStream()
+      await Promise.resolve()
+    }
+    await send('reply', 'msg_1')
+    await send('replay', 'msg_2')
+    await send('reply')
+    expect(recorder.lastMessageId('chat', ref)).toBe('msg_1')
+  })
+
+  it('stops keeping a reply’s calls when recording is turned off partway through it', async () => {
+    const recorder = new RequestRecorder(true)
+    const model = recorder.wrap(streaming(reply), { ref, label })
+    recorder.setEnabled(false)
+    await streamText({ model, prompt: 'hello' }).consumeStream()
+    expect(recorder.list()).toEqual([])
+  })
+
   it('records what was sent, the body on the wire, each part with its time, and the usage', async () => {
     const recorder = new RequestRecorder(true)
     const model = recorder.wrap(streaming(reply), { ref, label, price })

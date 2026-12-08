@@ -54,8 +54,9 @@ time, the audio's length and its cost above them. A chat request has five tabs:
 - **Wire.** The same request in the provider's own words. Compare it with Sent to see what the AI
   SDK does for you: renaming fields, moving the system prompt, adding `max_tokens`. For Claude
   Code it's what we hand the CLI instead: a system prompt and one message, with the chat inside it
-  as a transcript of `<user>` and `<assistant>` turns (see [harnesses](harnesses.md)). Sent still shows them
-  as separate messages, because the wrapping happens inside the model, below the recorder.
+  as a transcript of `<user>` and `<assistant>` turns (see [harnesses](harnesses.md)). Sent still
+  shows them as separate messages, because the wrapping happens inside the model, below the
+  recorder.
 - **Stream.** The reply as parts with their times. The wait before the first words is the model
   reading the request: **time to first token**, which grows with the request's size. After that,
   parts arrive at the model's writing speed, shown as tokens a second.
