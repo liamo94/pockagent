@@ -281,11 +281,9 @@ function UserMessage({
           </div>
         ) : (
           text && (
-            <div
-              data-find
-              className="selectable max-w-full rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2 whitespace-pre-wrap"
-            >
-              {text}
+            // Markdown, like a reply, keeping the line breaks you typed (styles.css).
+            <div className="user-message max-w-full min-w-0 rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2">
+              <Markdown text={text} messageId={message.id} />
             </div>
           )
         )}

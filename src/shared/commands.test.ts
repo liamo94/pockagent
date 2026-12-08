@@ -25,6 +25,7 @@ const base: CommandContext = {
   providers: [],
   appearance: 'system',
   editor: 'default',
+  hasDraft: false,
 }
 
 const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, [], '').map((c) => c.label)

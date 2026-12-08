@@ -33,14 +33,12 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 5: Better replies
 
-The order agreed after the mid-phase review: 5.12, 5.13 with 5.14, 5.11, and a review at the end.
+The order agreed after the mid-phase review: 5.13 with 5.14, 5.11, and a review at the end.
 
 11. **Read PDFs and Office files off the main thread.** `core/ai/context/pdf.ts` runs PDF.js in
     main, which waits while it reads: about half a second for 200 pages of text. `office.ts` unzips
     and parses there too. Time a big, image-heavy PDF and a big spreadsheet, and move the reading
     to a worker if it holds the window up.
-12. **Format your own messages.** Render them as Markdown, add a preview toggle, and help with typing
-    code.
 13. **Shrink images without waiting.** `shrinkImage` (`renderer/src/lib/attachments.ts`) waits on
     `OffscreenCanvas.convertToBlob`, which only encodes when the window is idle, with a fallback of
     about a second per encode; right after a quick answer, a ⌃⌥S shot took up to 14 seconds in a

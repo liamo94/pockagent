@@ -102,9 +102,11 @@ describe('messagePieces', () => {
     expect(count(pieces, 'firstsecond')).toBe(0)
   })
 
-  it('reads your message as you wrote it, and no summary', () => {
-    const text = [{ type: 'text' as const, text: 'Is **this** bold?' }]
-    expect(count(messagePieces({ role: 'user', parts: text }), '**this**')).toBe(1)
+  it('reads your message as it renders, with its line breaks, and no summary', () => {
+    const text = [{ type: 'text' as const, text: 'Is **this** bold?\nNext line' }]
+    const pieces = messagePieces({ role: 'user', parts: text })
+    expect(count(pieces, '**this**')).toBe(0)
+    expect(count(pieces, 'this bold?\nNext')).toBe(1)
     expect(messagePieces({ role: 'summary', parts: text })).toEqual([])
   })
 })

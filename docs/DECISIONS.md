@@ -677,6 +677,19 @@ something, and paste the answer back where you were.
   the messages acting on selected text wrote for you (`shared/message-history.ts`). It's browsing while the composer holds the message unchanged:
   type into it and ↑ moves the caret again. A recalled message with several lines moves the caret
   through its lines first.
+- **Your messages render as Markdown,** like replies, in their bubble (code blocks with Copy,
+  lists, tables, maths, links), but keep the line breaks you typed, which Markdown would join up.
+  Text without Markdown looks as it did. ⌘F reads them as they render.
+  - **Preview before sending:** the eye by Send, shown once the draft has Markdown in it
+    (`hasMarkdown` in `shared/composer-code.ts`: what Paste as plain text would make of it
+    differs from what you typed), or ⌘⇧P, shows the draft rendered in place of the text box. ↩
+    sends from there; typing, a click or Esc goes back to the text, and the key you typed goes on
+    the end.
+  - **Typing code** (`shared/composer-code.ts`): ↩ at the end of an opening ` ``` ` (with
+    a language or not) adds the closing fence, with the cursor between; ↩ inside a code block adds
+    a line rather than sending; Tab and ⇧Tab indent and outdent by two spaces, the line or every
+    selected line. Elsewhere ↩ sends and Tab moves on as before. Each is made as typing, so ⌘Z
+    takes it back.
 - **Queue a message while a reply streams.** ↩ during a reply (or a Compact) queues the message,
   shown as a "Queued" chip above the composer, and it sends when the reply finishes. A second one
   joins the first, a blank line apart, so the model gets one message. Click the chip to edit it
@@ -935,7 +948,7 @@ something, and paste the answer back where you were.
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
-⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘↩ pastes it back and ⌥⌘↩
+⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
 as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘/ lists them
 all.
 

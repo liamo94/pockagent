@@ -95,9 +95,9 @@ either alone.
 
 ## Composer and your messages
 
-- **Format your own messages** (Phase 5). Your messages show as plain text. Render them as Markdown
-  too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
-  indent inside a code block).
+Shipped: your messages render as Markdown, with a preview before sending (⌘⇧P) and help typing
+code (closing fences, ↩ and Tab inside a code block).
+
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.

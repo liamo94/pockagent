@@ -178,6 +178,8 @@ interface State {
   selectedMessageId: string | null
   /** The thoughts, tool calls and summaries you opened, by `foldKey`. See shared/open-folds.ts. */
   openFolds: OpenFolds
+  /** The composer shows its draft rendered as Markdown (⌘⇧P) instead of the text box. */
+  composerPreview: boolean
   /** Asks the open chat's last message to start editing, e.g. from ⌘K. */
   editLastRequested: boolean
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
@@ -280,6 +282,7 @@ interface Actions {
   closeFind(): void
   setFoundMessage(messageId: string | null): void
   setFoldOpen(key: string, open: boolean): void
+  setComposerPreview(on: boolean): void
   /** Clears the selected message, giving the keyboard back to the composer if `focus`. */
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
@@ -632,6 +635,7 @@ export const useStore = create<StoreState>()((set, get) => {
     foundMessageId: null,
     selectedMessageId: null,
     openFolds: {},
+    composerPreview: false,
     editLastRequested: false,
     addingKey: false,
     requests: [],
@@ -663,6 +667,7 @@ export const useStore = create<StoreState>()((set, get) => {
         selectedMessageId: null,
         findOpen: false,
         foundMessageId: null,
+        composerPreview: false,
         recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
       }))
       api.chats.viewing(chatId)
@@ -708,6 +713,7 @@ export const useStore = create<StoreState>()((set, get) => {
 
     setFoundMessage: (messageId) => set({ foundMessageId: messageId }),
     setFoldOpen: (key, open) => set((s) => ({ openFolds: setFold(s.openFolds, key, open) })),
+    setComposerPreview: (on) => set({ composerPreview: on }),
 
     clearSelectedMessage(focus) {
       set({ selectedMessageId: null })
