@@ -3,21 +3,23 @@ import { fromMarkdown } from 'mdast-util-from-markdown'
 import { gfmFromMarkdown } from 'mdast-util-gfm'
 import { gfm } from 'micromark-extension-gfm'
 import { crossesBlocks, MarkdownBlocks } from './markdown-blocks'
+import { parseMarkdown } from './maths'
 
-/** The parsed tree's blocks without their positions, to compare splitting against parsing whole. */
-function tree(markdown: string): unknown[] {
-  const strip = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(strip)
-      : value && typeof value === 'object'
-        ? Object.fromEntries(
-            Object.entries(value)
-              .filter(([key]) => key !== 'position')
-              .map(([key, v]) => [key, strip(v)]),
-          )
-        : value
-  return strip(fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] }).children) as []
-}
+/** Parsed nodes without their positions, to compare splitting against parsing whole. */
+const strip = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(strip)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([key]) => key !== 'position')
+            .map(([key, v]) => [key, strip(v)]),
+        )
+      : value
+
+/** The parsed tree's blocks, without positions. */
+const tree = (markdown: string): unknown[] =>
+  strip(fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] }).children) as []
 
 const SAMPLE = `# A heading
 
@@ -102,6 +104,30 @@ describe('MarkdownBlocks', () => {
     const { done, last } = new MarkdownBlocks().split('```\na\n\nb\n```\n\nAfter\n')
     expect(done).toEqual(['```\na\n\nb\n```\n\n'])
     expect(last).toBe('After\n')
+  })
+
+  it('keeps an open code block as the last block, whatever is in it', () => {
+    const text = 'Intro\n\n```md\n# Not a heading\n\n- not a list\n'
+    expect(new MarkdownBlocks().split(text)).toEqual({
+      done: ['Intro\n\n'],
+      last: '```md\n# Not a heading\n\n- not a list\n',
+    })
+  })
+
+  it('splits after display maths whose $$ hugs it, as it renders', () => {
+    const text = 'Intro\n\n$$\\begin{aligned}\na\n\n&= b\n\\end{aligned}$$\n\n- a list\n\nEnd\n'
+    const streamed = new MarkdownBlocks()
+    // As the UI reads each block: with its maths normalised.
+    const blocks = (markdown: string): unknown[] => strip(parseMarkdown(markdown).children) as []
+    for (let end = 1; end <= text.length; end++) {
+      const { done, last } = streamed.split(text.slice(0, end))
+      expect([...done, last].flatMap(blocks), JSON.stringify(text.slice(0, end))).toEqual(blocks(text.slice(0, end)))
+    }
+    expect(streamed.split(text).done).toEqual([
+      'Intro\n\n',
+      '$$\\begin{aligned}\na\n\n&= b\n\\end{aligned}$$\n\n',
+      '- a list\n\n',
+    ])
   })
 
   it('waits for the line to end before a new block finishes the one above it', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
@@ -6,6 +6,7 @@ import {
   ClipboardIcon,
   ClockIcon,
   CopyIcon,
+  EyeIcon,
   FolderPlusIcon,
   GlobeIcon,
   PaperclipIcon,
@@ -16,6 +17,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
 import { oneLine } from '@shared/format'
@@ -53,11 +55,22 @@ import {
 import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { ContextWarning } from './ContextWarning'
+import { Markdown } from './Markdown'
 import { ModelPicker, ProviderPicker } from './ModelPicker'
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
   const { text, attachments: pending } = useDraft(chatId)
   const updateDraft = useStore((s) => s.updateDraft)
+  const previewing = useStore((s) => s.composerPreview) && text.trim() !== ''
+  const setPreview = useStore((s) => s.setComposerPreview)
+  const previewHint = useShortcutHint('toggle-composer-preview')
+  const markdown = useMemo(() => hasMarkdown(text), [text])
+  const preview = useRef<HTMLDivElement>(null)
+  // The preview takes the keyboard while it's showing, and gives it back to the text box after.
+  useEffect(() => {
+    if (previewing) preview.current?.focus()
+    else if (document.activeElement === document.body) composerElement()?.focus()
+  }, [previewing])
   const [dragging, setDragging] = useState(false)
   const clipboardOffer = useStore((s) => s.clipboardOffer)
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
@@ -201,6 +214,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (submitting.current) return
     submitting.current = true
     try {
+      setPreview(false)
       await sendDraft()
     } finally {
       submitting.current = false
@@ -454,8 +468,42 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           </div>
         )}
 
+        {previewing && (
+          // Your draft as it'll show once sent. ↩ sends it; typing, a click or Esc goes back to the text.
+          <div
+            ref={preview}
+            tabIndex={0}
+            role="region"
+            aria-label="Preview of your message"
+            title="Click or start typing to edit"
+            onClick={() => setPreview(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
+                e.preventDefault()
+                void submit()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                setPreview(false)
+              } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+                // The key you typed goes on the end of the text.
+                e.preventDefault()
+                flushSync(() => setPreview(false))
+                const input = composerElement()
+                if (!input) return
+                input.focus()
+                input.setSelectionRange(input.value.length, input.value.length)
+                document.execCommand('insertText', false, e.key)
+              }
+            }}
+            className="user-message max-h-[200px] cursor-text overflow-y-auto px-3.5 pt-3 pb-1 outline-none"
+          >
+            <Markdown text={text} />
+          </div>
+        )}
         <textarea
           ref={composerRef}
+          hidden={previewing}
           autoFocus
           rows={1}
           value={text}
@@ -487,6 +535,20 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                 return
               }
             }
+            // In a code block, ↩ adds a line (closing a fence you've just opened) and Tab indents.
+            const plain = !e.metaKey && !e.altKey && !e.ctrlKey
+            const input = e.currentTarget
+            const change =
+              e.key === 'Enter' && !e.shiftKey && plain
+                ? enterEdit(text, input.selectionStart, input.selectionEnd)
+                : e.key === 'Tab' && plain
+                  ? indentEdit(text, input.selectionStart, input.selectionEnd, e.shiftKey)
+                  : null
+            if (change) {
+              e.preventDefault()
+              applyEdit(input, change)
+              return
+            }
             if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
               e.preventDefault()
               void submit()
@@ -513,6 +575,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <ModelPicker />
           </div>
           <TokenCounter chatId={chatId} />
+          {(markdown || previewing) && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className={cn('size-7 rounded-full text-muted-foreground', previewing && 'bg-muted text-foreground')}
+              aria-label="Preview"
+              aria-pressed={previewing}
+              title={`${previewing ? 'Back to editing' : 'Preview your message'}${previewHint}`}
+              onClick={() => setPreview(!previewing)}
+            >
+              <EyeIcon className="size-4" />
+            </Button>
+          )}
           {busy ? (
             <Button
               size="icon"
@@ -771,4 +846,12 @@ function usePdfSending(attachments: DraftAttachment[]): {
       return { ...pdf, asFile, why, limit, onToggle: canToggle ? onToggle : undefined }
     },
   }
+}
+
+/** Makes a composer edit (shared/composer-code.ts) as typing, so ⌘Z undoes it. */
+function applyEdit(input: HTMLTextAreaElement, change: ComposerEdit): void {
+  input.setSelectionRange(change.from, change.to)
+  if (change.insert) document.execCommand('insertText', false, change.insert)
+  else document.execCommand('delete')
+  input.setSelectionRange(change.selectStart, change.selectEnd)
 }

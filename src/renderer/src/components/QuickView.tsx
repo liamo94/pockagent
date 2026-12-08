@@ -348,6 +348,20 @@ function QuickAnswer() {
       }}
       top={
         <div className="flex h-11 shrink-0 items-center gap-2 px-4 text-sm text-muted-foreground">
+          {quickChat.shot && (
+            // The screenshot it's about, as ⌃⌥A's answer shows the selected text. Quick Look enlarges it.
+            <button
+              type="button"
+              title="The screenshot you asked about. Click to see it in Quick Look"
+              aria-label="Show the screenshot"
+              className="shrink-0 cursor-zoom-in"
+              onClick={() =>
+                reportErrors(api.attachments.open({ ...quickChat.shot!.image, name: 'Screenshot' }, 'look'))
+              }
+            >
+              <img src={quickChat.shot.url} alt="" className="h-7 max-w-16 rounded border object-cover" />
+            </button>
+          )}
           <span className="min-w-0 truncate font-medium text-foreground">{quickChat.asked}</span>
           {selection && selection.chatId === quickChat.chatId && (
             <span className="min-w-0 truncate" title={selection.text}>
@@ -363,7 +377,7 @@ function QuickAnswer() {
             <span className="selectable">{reply.error}</span>
           </div>
         ) : reply && hasText ? (
-          <MessageParts parts={reply.parts} streaming={streaming} />
+          <MessageParts messageId={reply.id} parts={reply.parts} streaming={streaming} />
         ) : (
           <TypingDots />
         )

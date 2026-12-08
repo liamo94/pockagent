@@ -35,7 +35,8 @@ core/
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;
                   compaction.ts decides what a summary replaces. pdf.ts reads a PDF's text,
-                  for models that can't read PDFs (shared/pdf.ts decides which). office.ts
+                  for models that can't read PDFs (shared/pdf.ts decides which). office.ts,
+                  run in a worker thread by document-reader.ts,
                   turns Word, Excel and PowerPoint files into text. folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
                   link and keeps its article as Markdown.
@@ -70,7 +71,9 @@ core/
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
   lib/            Small helpers, like atomic JSON file writes, safe names for attachment copies
-                  (file-name.ts), and oneAtATime for shortcuts that mustn't overlap.
+                  (file-name.ts), and oneAtATime for shortcuts that mustn't overlap. web-fetch.ts
+                  fetches as a signed-out visitor, for pages from links and for fetch-image.ts,
+                  which fetches an image in a reply once you click to load it.
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 
@@ -93,7 +96,12 @@ core/
 7. The UI's store applies it with `applyDelta`, the same file main used. Updates wait for the
    next frame and are applied together (`shared/batcher.ts`), so React re-renders once a frame.
    `Markdown` renders a reply block by block (`shared/markdown-blocks.ts`), so only its last block
-   is parsed again, and `MessageList` only puts the messages near the screen on the page.
+   is parsed again (a long code block, a run of lines at a time: `shared/streaming-code.ts`), and
+   `MessageList` only puts the messages near the screen on the page. A finished Mermaid block is
+   drawn by `renderer/src/lib/mermaid.ts`, which loads Mermaid the first time it's needed, and
+   HTML or SVG is previewed in a sandboxed frame from a page `main/previews.ts` serves. What
+   you open in a message (a thought, a tool call) is kept in the store (`shared/open-folds.ts`),
+   so it's still open when a message scrolled away comes back.
 8. When the run ends, `ChatRunner` saves the parts, status and token usage. `StatusTracker`
    settles the status (cleared, `unread` or `error`) as the run lets go of the chat, so the two
    never disagree. It decides whether you saw it, and you get a notification if you didn't. `Titler` names new chats.
