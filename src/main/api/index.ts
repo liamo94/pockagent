@@ -5,8 +5,10 @@ import { chatsApi } from './chats'
 import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
 import { foldersApi } from './folders'
+import { imagesApi } from './images'
 import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
+import { previewsApi } from './previews'
 import { promptsApi } from './prompts'
 import { providersApi } from './providers'
 import { quickApi } from './quick'
@@ -32,4 +34,6 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   inspector: inspectorApi(ctx),
   usage: usageApi(ctx),
   prompts: promptsApi(ctx),
+  images: imagesApi(),
+  previews: previewsApi(ctx),
 })

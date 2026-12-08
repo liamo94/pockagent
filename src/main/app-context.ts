@@ -8,7 +8,9 @@ import type { AppState } from '@core/settings/app-state'
 import type { SettingsStore } from '@core/settings/settings-store'
 import type { ChatStore } from '@core/storage/chat-store'
 import type { AppEvent, Settings } from '@shared/types'
+import type { DocumentReader } from '@core/ai/context/document-reader'
 import type { ClipboardOffers } from './clipboard'
+import type { PreviewPages } from './previews'
 import type { ChatWindow } from './window'
 
 /** Everything the app is made of, built once in index.ts and handed to the API handlers. */
@@ -24,6 +26,10 @@ export interface AppContext {
   state: AppState
   commands: CommandRegistry
   clipboard: ClipboardOffers
+  /** Reads Office files' text in a worker thread (core/ai/context/document-reader.ts). */
+  documents: DocumentReader
+  /** Pages that preview HTML and SVG code blocks (main/previews.ts). */
+  previews: PreviewPages
   chatWindow: ChatWindow
   recorder: RequestRecorder
   /** Whether this is `pnpm dev` rather than a built app. Its UI comes from the dev server. */

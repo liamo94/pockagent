@@ -196,7 +196,7 @@ something, and paste the answer back where you were.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -324,10 +324,16 @@ something, and paste the answer back where you were.
     view without asking (Esc, clicking away) lets it go, as it does a question you'd typed, and
     ⌃⌥Q or ⌃⌥A afterwards starts fresh without it. If the ask fails, the shot and the question
     stay, so you can try again.
-  - **The shot shows at once,** from the original, and is shrunk behind it; ↩ and ⌘O wait for
-    that. Shrinking (`OffscreenCanvas.convertToBlob`) waits for the window to be idle, and right
-    after a quick answer that took seconds in a test, while the view showed the plain box: ↩ then
-    asked without the shot.
+  - **The shot shows at once,** from the original, and is shrunk behind it; the question ↩ asks
+    and ⌘O wait for that. ↩ shows the answer view straight away, so a second ↩ can't ask twice,
+    and the shot's thumbnail joins it once it's shrunk. Shrinking stays in the window (`shrinkImage`, `OffscreenCanvas.convertToBlob`): timed
+    in 5.13 on a Retina-sized shot (3456×2234), it takes about 50 ms idle, while a reply streams
+    or with the window hidden, and 336 ms with the window 95% busy. The 14 seconds seen in Phase
+    4 came from streaming keeping the window busy nearly all the time, which 5.1 fixed. Shrinking
+    in main with `nativeImage` took about 115 ms, and would hold main up meanwhile.
+  - **The answer shows its shot:** a 28 px thumbnail before the question in its header, as
+    ⌃⌥A's answer shows the selected text. Click it to see it in Quick Look, as an attachment
+    opens; the answer view is too small for a dialog. It's the shrunk shot, the one the model got.
   - **macOS's own picker** (`screencapture -i`): drag a region, or press Space and click a window.
     It's the one people already know from ⌘⇧4, and it costs us no overlay window. Window shots
     leave out the shadow. Esc cancels, and the window comes back if it was open, where it was.
@@ -396,6 +402,11 @@ something, and paste the answer back where you were.
     claim to be small and unpack to gigabytes. Pictures aren't unpacked, so they don't count. A
     file past it is refused as too big to read. A file with a password isn't a zip, so it's
     refused with a toast saying to remove the password.
+  - **Read in a worker thread** (`DocumentReader`, `office-worker.ts`), so main never waits: a
+    100,000-row spreadsheet (4 MB) takes about 0.7 s to read, and in main that held up streamed
+    replies and every other request meanwhile; now main stalls 3 ms at most. The last 8 files read
+    are kept by their bytes, so sending one doesn't read it again. PDFs stay in main: PDF.js works
+    in steps, so 200 to 500 pages (0.4 to 0.6 s) never held main more than 14 ms (timed in 5.11).
   - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
     PowerPoint or PDF. Their format has no reliable open reader. Older Office files (`.doc`,
     `.xls`, `.ppt`) get one too: save as `.docx`, `.xlsx` or `.pptx` (`exportTip` in
@@ -677,6 +688,20 @@ something, and paste the answer back where you were.
   the messages acting on selected text wrote for you (`shared/message-history.ts`). It's browsing while the composer holds the message unchanged:
   type into it and ↑ moves the caret again. A recalled message with several lines moves the caret
   through its lines first.
+- **Your messages render as Markdown,** like replies, in their bubble (code blocks with Copy,
+  lists, tables, maths, links), but keep the line breaks you typed, which Markdown would join up.
+  Text without Markdown looks as it did. ⌘F reads them as they render.
+  - **Preview before sending:** the eye by Send, shown once the draft has Markdown in it
+    (`hasMarkdown` in `shared/composer-code.ts`: what Paste as plain text would make of it
+    differs from what you typed), or ⌘⇧P, shows the draft rendered in place of the text box. ↩
+    sends from there; typing, a click or Esc goes back to the text, and the key you typed goes on
+    the end.
+  - **Typing code** (`shared/composer-code.ts`): ↩ at the end of an opening ` ``` ` (with
+    a language or not) adds the closing fence, with the cursor between; ↩ inside a code block adds
+    a line rather than sending; Tab and ⇧Tab indent and outdent by two spaces, the line or every
+    selected line. Elsewhere ↩ sends and Tab moves on as before. Each is made as typing, so ⌘Z
+    takes it back. ⌥↩ (or Send) still sends from inside a code block, say one pasted without its
+    closing fence.
 - **Queue a message while a reply streams.** ↩ during a reply (or a Compact) queues the message,
   shown as a "Queued" chip above the composer, and it sends when the reply finishes. A second one
   joins the first, a blank line apart, so the model gets one message. Click the chip to edit it
@@ -724,6 +749,25 @@ something, and paste the answer back where you were.
     those reach across blocks. `crossesBlocks` errs towards yes, which only costs speed.
   - **A finished code block gets its language guessed and its Paste button straight away;** only
     the block still streaming waits for the end.
+  - **A long code block streams in a run of lines at a time.** A code block is one block however
+    long it gets, so a 500-line file was parsed and highlighted whole every frame. While one is
+    open, the UI reads its fence itself (`fencedCode` in `shared/streaming-code.ts`; the splitter
+    skips parsing it too, since nothing can start until it closes), cuts the code into runs of
+    20 to 100 lines (`codeChunks`), and highlights each run once (`StreamingCode` in
+    `Markdown.tsx`), so only the last run is redone. Once its closing fence is in, it renders
+    whole, with its language guessed, as any finished block. Only a code block of its own: one in
+    a list item or a quote still renders whole each frame, as before; long ones are rare there. A
+    ` ```math ` block isn't code but display maths, so it renders as maths while it streams
+    (`streamingCode`).
+    - **Runs end before a line at the margin after a blank line,** usually where a function or
+      class starts, so a comment or string rarely carries over from one run to the next. When one
+      does, the next run is coloured wrongly until the block finishes.
+    - **Each line of code is its own block** (`display: block`), so a line streaming in only lays
+      out itself, not every line above it. It looks and copies the same.
+    - Mock's `code` reply (a 500-line file) is for measuring this. Over its 3,438 updates the
+      window's main thread worked 5.9 s instead of 17.2 s (script 2.7 s instead of 12.4 s, layout
+      0.5 s instead of 1.7 s), and was busy 22% of the time instead of 67%, at 120 frames a
+      second instead of 97. `huge` is unchanged.
   - **Streamed updates are applied once a frame** (`Batcher` in `shared/batcher.ts`, with
     `requestAnimationFrame`), in one store update, so React renders once for all the words that
     arrived since the last frame. Any other event (a reply's final version, statuses) applies
@@ -768,6 +812,12 @@ something, and paste the answer back where you were.
   - **`\[…\]` stays where the model put it:** within a line, it's display maths in that line, so
     it can sit in a table cell; over several lines, it stays in its list item or quote. A reply
     isn't split into blocks inside one, since a line of it can look like a list item (`+ b`).
+  - **`$$` that hugs display maths still works:** `$$\begin{aligned}` on the first line and
+    `\end{aligned}$$` on the last. remark-math would drop the text after the opening `$$` and read
+    on to the end of the reply, since only a `$$` line of its own ends display maths, so
+    `normalizeMath` puts each `$$` on a line of its own first (`unhugDisplayMath`), in the list
+    item or quote it was in. The block splitter reads it the same way, so the reply after it is
+    still split into blocks.
   - **A single `$` is only maths when it can't be money,** by Pandoc's rule: no space just inside
     the `$` signs and no digit straight after the closing one. "It costs $5 and $10" (or "$ 5 and
     $ 10") stays text; `$x^2$` renders.
@@ -780,6 +830,76 @@ something, and paste the answer back where you were.
   - Wide display maths scrolls sideways.
   - KaTeX loads with the app: about 0.56 MB more JavaScript, read once when the window first
     loads.
+- **Mermaid diagrams are drawn** as soon as their block is finished: its closing fence is in,
+  though the reply may still be streaming below it (`MermaidBlock` in `Markdown.tsx`). While it
+  streams it's a code block like any other. A reply that renders whole (one with a link
+  definition or footnote) draws its diagrams when it finishes.
+  - **Diagram and Code in the block's header** switch between the diagram and its source. Each
+    block keeps its own choice in the store with what you open in a message
+    (`shared/open-folds.ts`, keyed by message and source: `diagramKey` in `shared/mermaid.ts`),
+    so it holds while the list scrolls the message away and back, until you quit.
+  - **Wide diagrams shrink to fit the reply;** click one to enlarge it in a dialog, at its own
+    size, scrolling both ways, with − and + and a pinch to zoom.
+  - **Copy and Paste give the source.** The menu by Copy has Copy as image (a PNG at twice the
+    diagram's size, on the theme's card colour, put on the clipboard by main so it isn't offered
+    back as an attachment), Save as SVG… and Save as PNG….
+  - **Drawn in the app's colours:** Mermaid's `base` theme, fed from the theme's CSS variables
+    (nodes in the accent colour with a teal border, lines in muted text), and drawn again when
+    you change theme or light/dark.
+  - **One that doesn't parse stays code,** with Mermaid's message under the header in the error
+    colour (all of it on hover), and Diagram greyed out.
+  - **Mermaid loads the first time a reply has a diagram,** in chunks of its own: it's several
+    megabytes, and most replies have none. The window's own script grew by about 30 KB. Drawn
+    diagrams are kept (the last 50, by source and theme), so a message drawn again shows them at
+    once.
+  - **Safe to draw what a model wrote:** `securityLevel: 'strict'` sanitises labels and turns off
+    clicks and links in diagrams. Labels are SVG text rather than HTML, which also lets Copy as
+    image draw the diagram onto a canvas.
+  - ⌘F leaves diagrams out, drawn or not, as it does maths.
+  - Mock's `mermaid` reply has a flowchart, a sequence diagram, a wide one and a broken one.
+- **HTML and SVG code blocks show a live preview** once their block is finished, with Preview and
+  Code in the header (`PreviewBlock` in `Markdown.tsx`, `shared/html-preview.ts`). An SVG or a
+  whole page (`<!doctype>`, `<html>` or `<body>`) starts as its preview; a fragment, like a lone
+  `<button>`, starts as code, since the markup is usually the point. Switching is kept per block
+  in the store, like a diagram's.
+  - **Scripts run, sandboxed.** Main serves each preview as a page of its own at
+    `pockagent-preview://<id>/` (`main/previews.ts`): a page in a `srcdoc` frame would share the
+    window's Content-Security-Policy, which stops scripts. The frame's `sandbox` allows scripts
+    and forms only, so the page has an origin of its own: it can't reach the app, its storage or
+    `window.pockagent`, open windows, or leave the frame. Forms send nothing, and links stay on
+    the page; a page's script that sends itself elsewhere only reaches an error page, as the
+    window lets its frames load previews and nothing else.
+  - **Off the network until you say:** a preview's policy only lets it use what's in its code, so
+    drawing a reply contacts no server. The globe in the header (Load from the web) lets that
+    block fetch the scripts, styles, fonts and images it links to, as pages built on a CDN expect,
+    for the rest of the session.
+    - **Except WebRTC,** which no Content-Security-Policy covers: a preview's script can open a
+      peer connection, which contacts the STUN or TURN server it names. The end-of-phase review
+      checked this against a server on the Mac itself: both UDP and TCP got through, and Chromium
+      ignores the `webrtc 'block'` policy. Electron's WebRTC policy (`disable_non_proxied_udp`) only
+      stops UDP. A page from a model could use it to say you're reading it, or to send what's in
+      its code. Follow-up 5.19.
+  - **As tall as the page,** up to two-thirds of the window, then it scrolls inside; the page's
+    script reports its height to the UI. Enlarge opens it nearly as big as the window. A page
+    without a doctype gets one, or it would render in quirks mode and fill its frame. Previews are
+    on white, as pages expect.
+  - ⌘F goes by how a block starts: it skips the code of a block that starts as a preview, and
+    reads a fragment's.
+  - Mock's `html` reply has a page with a script, a link out and a picture from the web, an SVG
+    and a fragment.
+- **Images in replies** (`ReplyImage.tsx`, `shared/reply-images.ts`). One written into the reply
+  as a `data:` image shows straight away. One from the web shows as a card with its description
+  and site and a Load button, so reading a reply doesn't tell a server you're there; once loaded
+  it stays loaded for the session (kept per message in the store). Anything else (a `file:`
+  address, a type it can't show) is a card that never loads.
+  - **Main fetches it** (`core/lib/fetch-image.ts`), as a signed-out visitor, as for a page from a
+    link: no cookies or referrer, images only (PNG, JPEG, GIF, WebP, AVIF, SVG), up to 10 MB, 15
+    seconds. The UI shows the bytes from memory, so the window's policy still loads no image from
+    the web.
+  - **Fits the reply's width, and at most 320 px tall;** click it to see it at its own size. Copy
+    image (as PNG, put on the clipboard by main, like a diagram) and Save image… hang under it on
+    hover, as a table's buttons do, so they never cover a small one.
+  - Mock's `images` reply has one of each.
 - **Links say where they go before you click.** Hovering one shows a tooltip after 300 ms: where it
   goes in bold (the host, the mail address, the file), then the whole address. A link that could
   mislead is marked ⚠, says why in its tooltip, and asks before it opens, with Cancel the button
@@ -829,9 +949,18 @@ something, and paste the answer back where you were.
     (`markdownToPlainText` in `shared/plain-text.ts`). Paragraphs keep their blank lines, list
     items a • or their number, links their address in brackets after the text, code its text
     without the fences, and table cells are split by tabs so a spreadsheet takes them as columns.
-    It parses the Markdown with mdast (what react-markdown uses underneath), not regexes. Plain
-    Markdown stays the default: it's what you'd want in a code editor, chat apps and anything that
-    renders it.
+    It parses the Markdown with mdast (what react-markdown uses underneath), not regexes.
+  - **Formatted and Markdown at once:** a reply's Copy (the button, ⌘⇧C, C on a selected reply)
+    and Paste back (⌘↩, P) put both on the clipboard, the way ChatGPT and Claude.ai copy: the
+    Markdown as plain text and the reply as formatted text (HTML, `markdownToHtml` in
+    `shared/formatted.ts`). The app it lands in picks: Mail, Notes, Pages, Docs and Slack paste the
+    formatting, editors, terminals and plain text fields the Markdown. Each one's ▾ menu, and ⌘K,
+    has the Markdown alone or plain text alone.
+    - The formatted text has inline styles, as it leaves the app's. Code is monospace on a light
+      grey box, without syntax colours, which clash with other apps' themes. Maths stays as its
+      LaTeX, which most apps can't draw. Only web and mail links stay links. An image written into
+      the reply goes with it; one from the web goes as a link with its description, or the app you
+      paste into would fetch it. Raw HTML in a reply goes as text.
   - **Only the code:** every code block has Paste next to Copy, once the block has finished (one
     still streaming may not be complete). "Paste last code block" in ⌘K takes the last
     reply's last block, like Copy last code block, and has no default shortcut.
@@ -839,7 +968,7 @@ something, and paste the answer back where you were.
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
-⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘↩ pastes it back and ⌥⌘↩
+⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
 as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘/ lists them
 all.
 
