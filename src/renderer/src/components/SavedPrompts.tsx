@@ -3,7 +3,7 @@ import { ChevronRightIcon, PaperclipIcon, PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
 import { oneLine } from '@shared/format'
-import type { ModelRef, SavedPrompt, SavedPromptPatch } from '@shared/types'
+import type { AttachmentInput, AttachmentMeta, ModelRef, SavedPrompt, SavedPromptPatch } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -79,6 +79,23 @@ function PromptRow({ prompt, onOpen }: { prompt: SavedPrompt; onOpen: () => void
   )
 }
 
+/** A saved file's ⋯: an image can be described (again) for models that can't see (6.37). */
+function savedActions(a: AttachmentMeta) {
+  const actions = attachmentActions(a, { id: a.id })
+  if (a.kind === 'image')
+    actions.menu.push({
+      label: a.described ? 'Describe again' : 'Describe for models that can’t see',
+      run: () => {
+        const describing = toast.loading(`Describing ${a.name}…`)
+        api.prompts.describeAttachment(a.id).then(
+          () => toast(`Described ${a.name}. Models that can’t see read that in its place.`, { id: describing }),
+          (error: Error) => toast.error(error.message, { id: describing }),
+        )
+      },
+    })
+  return actions
+}
+
 /** One prompt, open for editing. Each field saves when you leave it, as the rest of Settings does. */
 function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => void }) {
   const custom = useStore((s) => s.settings?.systemPrompt ?? '')
@@ -86,31 +103,51 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   const [text, setText] = useState(prompt.text)
   const [systemPrompt, setSystemPrompt] = useState(prompt.systemPrompt)
   const fileInput = useRef<HTMLInputElement>(null)
-  // Audio being transcribed, by a key of its own, shown as a waiting chip until it's saved.
-  const [transcribing, setTranscribing] = useState<{ key: string; name: string }[]>([])
+  // Audio being transcribed or an image being described, by a key of its own, shown as a waiting
+  // chip until it's saved.
+  const [adding, setAdding] = useState<{ key: string; name: string; waiting: string }[]>([])
   const removed = useRef(new Set<string>())
+  /** Shows a waiting chip while `work` runs, and saves what it makes unless × removed the chip. */
+  const addWhile = async (name: string, waiting: string, work: () => Promise<AttachmentInput>): Promise<void> => {
+    const key = crypto.randomUUID()
+    setAdding((now) => [...now, { key, name, waiting }])
+    try {
+      const attachment = await work()
+      // × on its chip meanwhile: it isn't saved, though the work was paid for.
+      if (!removed.current.has(key)) await api.prompts.addAttachment(prompt.id, attachment)
+    } finally {
+      setAdding((now) => now.filter((t) => t.key !== key))
+    }
+  }
 
   const update = (patch: SavedPromptPatch): void => reportErrors(api.prompts.update(prompt.id, patch))
   /**
    * Audio is transcribed once, now, and saved with its transcript, so running the prompt doesn't
    * pay to transcribe it again. Logged in Usage with no chat.
    */
-  const addAudio = async (file: File): Promise<void> => {
-    const key = crypto.randomUUID()
-    setTranscribing((now) => [...now, { key, name: file.name }])
-    try {
-      const audio = await audioToAttachment(file, null)
-      // × on its chip while it was transcribing: it isn't saved, though the transcript was paid for.
-      if (!removed.current.has(key)) await api.prompts.addAttachment(prompt.id, audio)
-    } finally {
-      setTranscribing((now) => now.filter((t) => t.key !== key))
-    }
-  }
+  const addAudio = (file: File): Promise<void> =>
+    addWhile(file.name, 'Transcribing…', () => audioToAttachment(file, null))
+  /**
+   * An image is described once, now, for models that can't see (6.37), so a run on one of them
+   * reads the description, as it does in a chat (6.29). Saved without one if no model could.
+   */
+  const addImage = (image: AttachmentInput): Promise<void> =>
+    addWhile(image.name, 'Describing…', async () => {
+      try {
+        return { ...image, description: await api.attachments.describeImage(image.mediaType, image.data, '') }
+      } catch (error) {
+        toast.error(`${image.name} is saved without a description. ${(error as Error).message}`)
+        return image
+      }
+    })
   const addFiles = async (files: Iterable<File>): Promise<void> => {
     for (const file of files) {
       try {
         if (audioType(file.name)) await addAudio(file)
-        else await api.prompts.addAttachment(prompt.id, await fileToAttachment(file))
+        else {
+          const attachment = await fileToAttachment(file)
+          await (attachment.kind === 'image' ? addImage(attachment) : api.prompts.addAttachment(prompt.id, attachment))
+        }
       } catch (error) {
         toast.error((error as Error).message)
       }
@@ -192,19 +229,20 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
             name={a.name}
             imageUrl={a.kind === 'image' ? `pockagent-attachment://${a.id}` : undefined}
             {...(a.audio ? { audio: a.audio } : {})}
-            actions={attachmentActions(a, { id: a.id })}
+            described={a.described}
+            actions={savedActions(a)}
             onRemove={() => reportErrors(api.prompts.removeAttachment(a.id))}
           />
         ))}
-        {transcribing.map((t) => (
+        {adding.map((t) => (
           <AttachmentChip
             key={t.key}
             size="sm"
             name={t.name}
-            waiting="Transcribing…"
+            waiting={t.waiting}
             onRemove={() => {
               removed.current.add(t.key)
-              setTranscribing((now) => now.filter((other) => other.key !== t.key))
+              setAdding((now) => now.filter((other) => other.key !== t.key))
             }}
           />
         ))}

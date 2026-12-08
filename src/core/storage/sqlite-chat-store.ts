@@ -1101,7 +1101,7 @@ export class SqliteChatStore implements ChatStore {
     if (rows.length === 0) return []
     const attachments = this.db
       .prepare(
-        `SELECT id, prompt_id, kind, name, media_type, size, audio FROM prompt_attachments
+        `SELECT id, prompt_id, kind, name, media_type, size, audio, extracted_text IS NOT NULL AS has_text FROM prompt_attachments
          WHERE deleted_at IS NULL AND prompt_id IN (${rows.map(() => '?').join(', ')}) ORDER BY created_at`,
       )
       .all(...rows.map((r) => r.id)) as (Omit<AttachmentRow, 'message_id'> & { prompt_id: string })[]
@@ -1293,7 +1293,8 @@ export class SqliteChatStore implements ChatStore {
         a.data.byteLength,
         Buffer.from(a.data),
         a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
-        a.audio?.transcript ?? null,
+        // Audio's transcript, or an image's description for models that can't see (6.37).
+        a.audio?.transcript ?? a.description ?? null,
         now,
         now,
       )
@@ -1302,6 +1303,12 @@ export class SqliteChatStore implements ChatStore {
   async removePromptAttachment(id: string): Promise<void> {
     const now = this.now()
     this.db.prepare('UPDATE prompt_attachments SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+  }
+
+  async setPromptAttachmentText(id: string, text: string): Promise<void> {
+    this.db
+      .prepare('UPDATE prompt_attachments SET extracted_text = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
+      .run(text, this.now(), id)
   }
 
   async recoverInterrupted(): Promise<void> {

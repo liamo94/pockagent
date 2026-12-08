@@ -518,6 +518,22 @@ describe('SqliteChatStore', () => {
     ])
   })
 
+  it('keeps a saved prompt’s image with its description, for models that can’t see', async () => {
+    const prompt = await store.createPrompt('Diagram')
+    const png = { kind: 'image' as const, name: 'flow.png', mediaType: 'image/png', data: new Uint8Array(4) }
+    await store.addPromptAttachment(prompt.id, { ...png, description: 'A flow chart.' })
+    await store.addPromptAttachment(prompt.id, { ...png, name: 'old.png' })
+    const [flow, old] = (await store.getPrompt(prompt.id))!.attachments
+    expect([flow!.described, old!.described]).toEqual([true, undefined])
+    // An image saved before descriptions, described later from its ⋯.
+    await store.setPromptAttachmentText(old!.id, 'A screenshot.')
+    expect((await store.getPrompt(prompt.id))!.attachments[1]!.described).toBe(true)
+    expect(await promptFiles(store, (await store.getPrompt(prompt.id))!)).toEqual([
+      { ...png, description: 'A flow chart.' },
+      { ...png, name: 'old.png', description: 'A screenshot.' },
+    ])
+  })
+
   it('marks interrupted replies as stopped', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('half'), status: 'streaming' })

@@ -100,11 +100,7 @@ code (closing fences, ↩ and Tab inside a code block).
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
 - **Ticked files as they are when you send** (Phase 8). A folder's ticked files are read when you
   tick them, so a draft left for an hour sends the old version of a file you've since changed.
-- **Describe a saved prompt's images** (Phase 6). A saved prompt's images go with every run, and a
-  model that can't see gets a line naming each. Describe them once when you add them, as a
-  prompt's audio is transcribed once (6.26), and copy the description into each message it sends.
-  _Idea: turn an input into text where it's saved, once, so every run reuses the text instead of
-  paying for it again._
+
 - **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and

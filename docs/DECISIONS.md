@@ -256,8 +256,13 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     The description is saved with the image (`attachments.extracted_text`, as a transcript is)
     and goes as `<image name="photo.png">…</image>` in place of the line, to models that can't
     see only; those that can still get the image. The chip shows a badge, its ⋯ menu shows the
-    description (What the model reads), and Describe again replaces it. Not for a saved
-    prompt's images.
+    description (What the model reads), and Describe again replaces it.
+  - **A saved prompt's images are described when you add them** (6.37), in Settings → Saved
+    prompts, as audio is transcribed there: the chip says "Describing…", and the description is
+    saved with the prompt (`prompt_attachments.extracted_text`) and goes with each run, so a run
+    on a model that can't see reads it. Usage logs it with no chat. If no model can describe it,
+    it's saved without, with a toast. Images saved before this get "Describe for models that can't
+    see" in their ⋯, and Describe again once described. They show the same badge as in chats.
   - **⌃⌥S's screenshot** goes to the new-chat model when the quick-answer model can't see it (or
     else the first connected model that can), for that question. The answer box shows that model
     in Model ▾ and says why under the question ("Mock Mini can't see images, so Mock answers

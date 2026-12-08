@@ -308,6 +308,8 @@ export interface PockagentApi {
     delete(id: string): Promise<void>
     addAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
     removeAttachment(id: string): Promise<void>
+    /** Describes a saved image for models that can't see (6.37), as adding one does. */
+    describeAttachment(id: string): Promise<void>
     /** A prompt's files with their contents, to attach when it runs. */
     files(promptId: string): Promise<AttachmentInput[]>
   }
@@ -470,6 +472,7 @@ export const API_METHODS = {
     delete: true,
     addAttachment: true,
     removeAttachment: true,
+    describeAttachment: true,
     files: true,
   },
   images: { fetch: true },

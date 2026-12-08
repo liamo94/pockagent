@@ -36,15 +36,10 @@ in a later phase turns out to be cheap, pull it forward.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
 then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a second
-review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27) and 20 (done); then
-37 (from the second review), and a review at the end. 38 and 39 came from the experiments, to be
-placed at that review. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
+review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27), 20 and 37 (done);
+and a review at the end. 38 and 39 came from the experiments, to be placed at that review. Trying
+group C's providers for real moved to Phase 7 (7.8 to 7.13).
 
-37. **Describe a saved prompt's images.** 6.29 describes an image in a chat when you ask; a saved
-    prompt's images still reach a model that can't see as a line naming them. Describe each once
-    when it's added in Settings → Saved prompts, as audio is transcribed there (6.26): keep the
-    description in `prompt_attachments.extracted_text`, and `promptFiles` hands it on as the
-    image's `description`. Concept page: context.
 38. **Titles from the cheapest small model.** `pickSmallModel` takes the first small model in a
     provider's list, word by word ("mini" before "nano"), so OpenAI titles go to gpt-5.4-mini when
     gpt-5-nano costs a fifteenth as much. Pick the cheapest of a provider's small models that has
