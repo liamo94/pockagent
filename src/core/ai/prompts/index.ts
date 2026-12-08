@@ -6,6 +6,7 @@ import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
 import explain from './explain.md?raw'
 import fixGrammar from './fix-grammar.md?raw'
+import memory from './memory.md?raw'
 import noTools from './no-tools.md?raw'
 import pinned from './pinned.md?raw'
 import quickAnswer from './quick-answer.md?raw'
@@ -23,6 +24,8 @@ export const PROMPTS = {
   summary: summary.trim(),
   /** Goes above a summary that stands in for the start of a chat, in the system prompt. */
   compacted: compacted.trim(),
+  /** Goes above your memory's facts, in the system prompt (context/build-context.ts). */
+  memory: memory.trim(),
   /** Goes above what's pinned to a chat, in the system prompt (context/build-context.ts). */
   pinned: pinned.trim(),
   /**

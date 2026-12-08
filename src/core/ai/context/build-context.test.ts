@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Message, MessagePart } from '@shared/types'
 import { PROMPTS } from '../prompts'
-import { buildContext, pinnedText } from './build-context'
+import { buildContext, memoryText, pinnedText } from './build-context'
 
 let nextId = 0
 const message = (role: Message['role'], parts: MessagePart[], extra: Partial<Message> = {}): Message => ({
@@ -16,6 +16,8 @@ const message = (role: Message['role'], parts: MessagePart[], extra: Partial<Mes
   errorAction: null,
   finishReason: null,
   reasoning: null,
+  branch: null,
+  comparedWith: null,
   attachments: [],
   usage: null,
   createdAt: 0,
@@ -156,6 +158,26 @@ describe('buildContext', () => {
     // First, where it never changes, so the prompt cache still matches after a summary arrives.
     expect(toolless.instructions).toBe(`${PROMPTS.noTools}\n\nBe brief.`)
     expect((await build(messages, 'Be brief.')).instructions).toBe('Be brief.')
+  })
+
+  it('sends your memory after the system prompt and before the chat’s pins', async () => {
+    const context = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Hi' }])],
+      systemPrompt: 'Be brief.',
+      loadAttachment: async () => null,
+      memory: [{ text: 'I use pnpm.' }, { text: ' ' }, { text: 'British spelling.' }],
+      pinned: [{ name: 'Stack', text: 'Postgres 16.' }],
+    })
+    expect(context.instructions).toBe(
+      [
+        'Be brief.',
+        PROMPTS.memory,
+        '<memory>\n- I use pnpm.\n- British spelling.\n</memory>',
+        PROMPTS.pinned,
+        '<pinned name="Stack">\nPostgres 16.\n</pinned>',
+      ].join('\n\n'),
+    )
+    expect(memoryText([])).toBe('')
   })
 
   it('sends what’s pinned after the system prompt and before a summary, so compaction keeps it', async () => {

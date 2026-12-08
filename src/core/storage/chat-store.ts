@@ -10,6 +10,7 @@ import type {
   MessageRole,
   MessageStatus,
   ModelRef,
+  Memory,
   Persona,
   PersonaPatch,
   Pin,
@@ -37,6 +38,13 @@ export interface NewMessage {
   usage?: TokenUsage | null
   /** Put it just before this message instead of at the end. */
   before?: string
+  /**
+   * The message it follows. Left out, it's the end of the branch on screen. An edit gives its
+   * original's parent, which starts a branch beside it.
+   */
+  parentId?: string | null
+  /** Copy this message's attachments to it, as an edit keeps its original's. */
+  attachmentsFrom?: string
 }
 
 export interface MessagePatch {
@@ -59,6 +67,7 @@ export interface ChatPatch {
   systemPrompt?: string | null
   reasoning?: ReasoningLevel
   personaId?: string | null
+  usesMemory?: boolean
 }
 
 /**
@@ -81,11 +90,28 @@ export interface ChatStore {
   /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
   restoreChat(id: string): Promise<void>
 
-  listMessages(chatId: string): Promise<Message[]>
+  /**
+   * The branch on screen. With `compared`, for the screen only, a reply side by side with another
+   * has that other one right after it (Message.comparedWith); a request never sees it.
+   */
+  listMessages(chatId: string, options?: { compared?: boolean }): Promise<Message[]>
   addMessage(input: NewMessage): Promise<Message>
   updateMessage(id: string, patch: MessagePatch): Promise<Message>
-  /** New messages follow the chat's last message (their parentId). Removes `messageId` and every message after it. */
+  /**
+   * Removes `messageId` and everything after it on its branch; other branches stay. The branch on
+   * screen then ends at its parent.
+   */
   deleteMessagesFrom(chatId: string, messageId: string): Promise<void>
+  /** `messageId` and the other versions of it (its branch siblings), oldest first. */
+  siblingsOf(messageId: string): Promise<string[]>
+  /** Shows the branch through `messageId`, down to its newest message. */
+  showBranch(chatId: string, messageId: string): Promise<void>
+  /** Two replies to one message, side by side, each naming the other until one is kept. */
+  compare(a: string, b: string): Promise<void>
+  /** Ends a side by side pair that `messageId` is in: both become plain versions of a reply. */
+  settleComparison(messageId: string): Promise<void>
+  /** Ends the branch on screen at `messageId`, so a new message follows it (Regenerate). */
+  setLeaf(chatId: string, messageId: string | null): Promise<void>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,
@@ -106,6 +132,12 @@ export interface ChatStore {
   createPrompt(name: string): Promise<SavedPrompt>
   updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt>
   deletePrompt(id: string): Promise<void>
+
+  /** Your memory: facts sent with every chat that uses it, oldest first. */
+  listMemories(): Promise<Memory[]>
+  addMemory(text: string): Promise<Memory>
+  updateMemory(id: string, text: string): Promise<void>
+  deleteMemory(id: string): Promise<void>
 
   /** What's pinned to a chat, oldest first. */
   listPins(chatId: string): Promise<Pin[]>

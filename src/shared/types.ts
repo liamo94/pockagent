@@ -88,6 +88,8 @@ export interface ChatInfo {
   noTools: boolean
   /** The few messages that take the most of the next request, by estimate, biggest first. */
   biggest: { messageId: string; tokens: number }[]
+  /** What the chat sends from your memory, by estimate, or null when it's off for this chat. */
+  memory: { facts: number; tokens: number } | null
 }
 
 /** How full a chat is for its model, by estimate. */
@@ -170,6 +172,8 @@ export interface Chat extends Timestamps {
    * the system prompt yourself, or when it never had one.
    */
   personaId: string | null
+  /** It's sent your memory (shared/memory.ts). On unless you turn it off for this chat. */
+  usesMemory: boolean
 }
 
 /** What can be set about a chat in one go: by picking a persona, or undoing that. */
@@ -407,6 +411,16 @@ export interface Message extends Timestamps {
   /** A reply's thinking level, when it asked for one. */
   reasoning: ReplyReasoning | null
   /**
+   * Which of its versions this is, "2 of 3", when an edit (or a new reply) made others: the chat
+   * shows one branch at a time. Null when it's the only one.
+   */
+  branch: { at: number; of: number } | null
+  /**
+   * Side by side (6.9): the other reply written to the same message at the same time, until you
+   * keep one. The screen shows them as two columns; a request only ever sees the one on the branch.
+   */
+  comparedWith: string | null
+  /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
    */
@@ -460,6 +474,12 @@ export interface Pin extends Timestamps {
 
 export type PinPatch = Partial<Pick<Pin, 'name' | 'text'>>
 
+/** A fact you asked pockagent to keep, sent with every chat that uses memory (shared/memory.ts). */
+export interface Memory extends Timestamps {
+  id: string
+  text: string
+}
+
 /** An attachment to open or save: a saved one by its ID, or one still in the composer by its bytes. */
 export type AttachmentFile =
   { id: string; name: string } | { kind: AttachmentKind; name: string; mediaType: string; data: Uint8Array }
@@ -487,6 +507,8 @@ export interface SearchResult {
   title: string
   /** A bit of matching message text with the match wrapped in [[ ]], or null for a title match. */
   snippet: string | null
+  /** The message the snippet is from, which may be on another branch (ChatService.reveal). */
+  messageId: string | null
   lastActiveAt: number
 }
 
@@ -544,6 +566,7 @@ export type AppEvent =
   | { type: 'prompts-changed' }
   | { type: 'personas-changed' }
   | { type: 'pins-changed'; chatId: string }
+  | { type: 'memory-changed' }
   /** The Quick answer shortcut: the compact answer view opens empty, for a question. */
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */

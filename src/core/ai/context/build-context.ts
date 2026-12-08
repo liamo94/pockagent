@@ -2,7 +2,7 @@ import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResult
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import { noPdfText, pdfsAsFiles } from '@shared/pdf'
-import type { AttachmentMeta, Message, PageInfo, Pin, ToolPart } from '@shared/types'
+import type { AttachmentMeta, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -39,6 +39,8 @@ export async function buildContext(input: {
    * shared/pdf.ts). The rest go as their text, as all of them do by default.
    */
   pdfPages?: number
+  /** Facts from your memory, when the chat uses it (memoryText). */
+  memory?: Pick<Memory, 'text'>[]
   /** Text pinned to the chat, sent with every request (pinnedText). */
   pinned?: Pick<Pin, 'name' | 'text'>[]
 }): Promise<ModelContext> {
@@ -59,11 +61,12 @@ export async function buildContext(input: {
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
-  // Pins come after your system prompt and before a summary: they change less often than the
-  // summary does, so the prompt cache keeps more of the start.
+  // Memory and pins come after your system prompt and before a summary: they change less often
+  // than the summary does, so the prompt cache keeps more of the start.
   const parts = [
     input.noTools ? PROMPTS.noTools : '',
     input.systemPrompt.trim(),
+    memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]
@@ -72,6 +75,16 @@ export async function buildContext(input: {
 
 /** A name or link inside `"…"`, so one with a quote in it can't end it early. */
 const attribute = (value: string): string => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+/**
+ * Your memory, as it goes in the system prompt: a line saying what it is, then the facts as a list
+ * in one `<memory>` block. It's the same in every chat, so it goes before the chat's own pins.
+ */
+export function memoryText(facts: Pick<Memory, 'text'>[]): string {
+  const shown = facts.map((f) => f.text.trim()).filter(Boolean)
+  if (shown.length === 0) return ''
+  return `${PROMPTS.memory}\n\n<memory>\n${shown.map((f) => `- ${f}`).join('\n')}\n</memory>`
+}
 
 /**
  * What's pinned to a chat, as it goes in the system prompt: a line saying what these are, then

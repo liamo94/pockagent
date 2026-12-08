@@ -18,6 +18,8 @@ const message = (role: Message['role'], text: string, extra: Partial<Message> = 
   errorAction: null,
   finishReason: null,
   reasoning: null,
+  branch: null,
+  comparedWith: null,
   attachments: [],
   usage: null,
   // In the order they're made, which isn't always their order in the chat.

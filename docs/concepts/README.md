@@ -7,6 +7,7 @@ it. Read them in order the first time; each one builds on the last.
 2. [Tokens and cost](tokens-and-cost.md): what a model reads and writes, and what you pay for
 3. [Context](context.md): why every request resends the whole conversation
    - [Transcription](transcription.md): turning audio into text a chat model can read
+   - [Memory](memory.md): facts kept across chats, sent in every system prompt
 4. [Compaction](compaction.md): making room in a long chat by summarising the start
 5. [Prompts](prompts.md): the instructions we write, and the ones you write
 6. [Streaming](streaming.md): how a reply arrives a few words at a time
