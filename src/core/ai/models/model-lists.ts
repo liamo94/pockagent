@@ -1,3 +1,4 @@
+import { seesImages } from '@shared/capabilities'
 import { sameModel } from '@shared/model-ref'
 import type { ModelInfo, ModelRef, ProviderId } from '@shared/types'
 
@@ -46,4 +47,26 @@ export function pickSmallModel(models: ModelInfo[], chatModel: ModelRef): ModelR
   const sameProvider = models.filter((m) => m.providerId === chatModel.providerId && !m.modelId.endsWith(':free'))
   const small = SMALL.map((word) => sameProvider.find((m) => word.test(m.modelId))).find(Boolean)
   return small ? { providerId: small.providerId, modelId: small.modelId } : chatModel
+}
+
+/**
+ * A model to describe an image for a model that can't see (context/describe-image.ts): the small
+ * model beside each of `preferred` (your model for new chats, then the chat's) if it sees, or that
+ * model itself, else any small model that sees, else any that sees. Null when none can.
+ */
+export function pickDescriber(models: ModelInfo[], preferred: (ModelRef | null)[]): ModelRef | null {
+  const info = (ref: ModelRef): ModelInfo | undefined => models.find((m) => sameModel(m, ref))
+  const sees = (ref: ModelRef): boolean => {
+    const found = info(ref)
+    return !!found && seesImages(found)
+  }
+  for (const ref of preferred) {
+    if (!ref) continue
+    const small = pickSmallModel(models, ref)
+    if (sees(small)) return small
+    if (sees(ref)) return ref
+  }
+  const seeing = models.filter((m) => m.billing !== 'local' && seesImages(m))
+  const found = seeing.find((m) => SMALL.some((word) => word.test(m.modelId))) ?? seeing[0]
+  return found ? { providerId: found.providerId, modelId: found.modelId } : null
 }

@@ -239,6 +239,16 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     Ollama, LM Studio, Apple Intelligence): unknown means it can. The composer's image chip
     is dimmed with a warning badge, which opens the model list. In dev, Mock Mini can't see, and
     refuses an image that reaches it anyway, as a real model does.
+  - **Describing an image for it** (6.29), only when you ask: "Describe for models that can't
+    see" in an image's ⋯ menu, sent or in the composer, or the button beside the composer chip's
+    warning. One call per image, to a small model that sees (`pickDescriber`: the small model
+    beside your model for new chats, then the chat's, or that model itself if it sees, then any
+    small model that sees, never a local one), its cost under the chat as an Image description.
+    The description is saved with the image (`attachments.extracted_text`, as a transcript is)
+    and goes as `<image name="photo.png">…</image>` in place of the line, to models that can't
+    see only; those that can still get the image. The chip shows a badge, its ⋯ menu shows the
+    description (What the model reads), and Describe again replaces it. Not for a saved
+    prompt's images.
   - **⌃⌥S's screenshot** goes to the new-chat model when the quick-answer model can't see it (or
     else the first connected model that can), for that question. The answer box shows that model
     in Model ▾ and says why under the question ("Mock Mini can't see images, so Mock answers

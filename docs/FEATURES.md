@@ -54,10 +54,6 @@ _Idea_ line says what it is.
   window, and hold the model to a schema.
   _Idea: the same model behind two doors: an automation action that hands back finished text, or
   the framework that streams it token by token._
-- **Describe images for text-only models** (Phase 6). A model that can't see gets a line naming each
-  image today. A model that can could describe the image once, and the text-only model gets that.
-  _Idea: turning one kind of input into another a model can read, as transcription does for audio,
-  so a cheap text model can still work with a picture._
 - **Codex** on your ChatGPT plan (Phase 9).
 - **A reply shape for any message** (Phase 6). Pick a saved prompt's shape for the message you're
   writing, without running the prompt.

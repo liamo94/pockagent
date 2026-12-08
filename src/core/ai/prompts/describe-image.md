@@ -1,0 +1,1 @@
+Describe this image for someone who can't see it, so they can answer questions about it. Say what it shows, then copy out any text in it exactly, and give the numbers in any chart or table. Be thorough but plain: no opening like "This image shows", and no guesses about what isn't there.

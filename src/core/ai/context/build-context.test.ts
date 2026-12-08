@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Message, MessagePart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 import { buildContext, memoryText, pinnedText } from './build-context'
+import { estimateBreakdown } from './estimate-tokens'
 
 let nextId = 0
 const message = (role: Message['role'], parts: MessagePart[], extra: Partial<Message> = {}): Message => ({
@@ -113,6 +114,20 @@ describe('buildContext', () => {
         { type: 'file', data, mediaType: 'image/png' },
         { type: 'text', text: 'What is this?' },
       ])
+    })
+
+    it('sends its description instead, when it has one, and counts it as an attachment', async () => {
+      const built = await buildContext({
+        messages: [ask],
+        systemPrompt: '',
+        loadAttachment: async () => ({ mediaType: 'image/png', data, text: 'A red square.' }),
+        seesImages: false,
+      })
+      expect(built.messages[0]!.content).toEqual([
+        { type: 'text', text: '<image name="photo.png">\nA red square.\n</image>' },
+        { type: 'text', text: 'What is this?' },
+      ])
+      expect(estimateBreakdown(built).attachments).toBeGreaterThan(0)
     })
 
     it('names it instead to a model that can’t see, so the request still goes', async () => {

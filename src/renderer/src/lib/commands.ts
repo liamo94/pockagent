@@ -88,6 +88,15 @@ export const sendPdfAsText = (pdf: Pick<AttachmentMeta, 'id' | 'name'>, asText: 
     }),
   )
 
+/** Has an image already in the chat described for models that can't see (6.29), and says so. */
+export const describeSentImage = (image: Pick<AttachmentMeta, 'id' | 'name'>): void => {
+  const describing = toast.loading(`Describing ${image.name}…`)
+  api.attachments.describeSentImage(image.id).then(
+    () => toast(`Described ${image.name}. Models that can’t see read that in its place.`, { id: describing }),
+    (error: Error) => toast.error(error.message, { id: describing }),
+  )
+}
+
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
 

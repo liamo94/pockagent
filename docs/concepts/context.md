@@ -80,6 +80,16 @@ can't see]` in each image's place. Not just the new one: every request resends t
   text-only model. Missing capabilities mean unknown, and unknown is treated as "can see": a
   wrong guess there fails loudly, while treating it as blind would quietly hide images from
   models that read them.
+
+  A line naming the image tells the model almost nothing. When you ask, a model that can see
+  describes it once (`core/ai/context/describe-image.ts`): what it shows, any text in it word for
+  word, and the numbers in a chart. The description is saved with the image, the way audio
+  keeps its transcript, and goes as `<image name="photo.png">…</image>` in the image's place, to
+  models that can't see only. It's the same move as transcription: turn an input the model can't
+  take into text it can. It costs one call, to a small model that sees, so it's never automatic.
+  What it loses is what a description leaves out: the model can't look again for something it
+  didn't mention.
+
 - **Size.** A smaller window isn't refused up front, since compaction can summarise the chat to
   fit. The model lists just say so before you switch.
 - **Pins.** They're the exception to "compaction makes it fit": they live in the system prompt,

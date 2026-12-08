@@ -423,6 +423,8 @@ interface AttachmentRow {
   document?: string | null
   audio?: string | null
   page?: string | null
+  /** 1 when it has text beside it: for an image, a description. */
+  has_text?: number | null
 }
 
 const toChat = (row: ChatRow): Chat => ({
@@ -477,6 +479,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   ...(row.document ? { document: JSON.parse(row.document) as AttachmentMeta['document'] } : {}),
   ...(row.audio ? { audio: JSON.parse(row.audio) as AttachmentMeta['audio'] } : {}),
   ...(row.page ? { page: JSON.parse(row.page) as AttachmentMeta['page'] } : {}),
+  ...(row.kind === 'image' && row.has_text ? { described: true } : {}),
 })
 
 const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
@@ -680,7 +683,8 @@ export class SqliteChatStore implements ChatStore {
     const rows = ids.map((id) => tree.row(id)!)
     const attachments = this.db
       .prepare(
-        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page FROM attachments a
+        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page,
+           a.extracted_text IS NOT NULL AS has_text FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
@@ -748,7 +752,8 @@ export class SqliteChatStore implements ChatStore {
     if (!row) throw new Error(`No message ${id}`)
     const attachments = this.db
       .prepare(
-        'SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid',
+        `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, extracted_text IS NOT NULL AS has_text
+         FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`,
       )
       .all(id) as AttachmentRow[]
     // With its versions counted, as listMessages has it: the UI swaps in the message an event
@@ -983,6 +988,27 @@ export class SqliteChatStore implements ChatStore {
       .run(JSON.stringify(pdf), this.now(), attachmentId)
     this.changed(row.chat_id)
     return { chatId: row.chat_id, messageId: row.message_id }
+  }
+
+  async attachmentOwner(
+    attachmentId: string,
+  ): Promise<{ chatId: string; messageId: string; kind: AttachmentKind } | null> {
+    const row = this.db
+      .prepare(
+        `SELECT a.kind, a.message_id, m.chat_id FROM attachments a JOIN messages m ON m.id = a.message_id
+         WHERE a.id = ? AND a.deleted_at IS NULL`,
+      )
+      .get(attachmentId) as { kind: AttachmentKind; message_id: string; chat_id: string } | undefined
+    return row ? { chatId: row.chat_id, messageId: row.message_id, kind: row.kind } : null
+  }
+
+  async setAttachmentText(attachmentId: string, text: string): Promise<void> {
+    const owner = await this.attachmentOwner(attachmentId)
+    if (!owner) return
+    this.db
+      .prepare('UPDATE attachments SET extracted_text = ?, updated_at = ? WHERE id = ?')
+      .run(text, this.now(), attachmentId)
+    this.changed(owner.chatId)
   }
 
   async getAttachmentData(

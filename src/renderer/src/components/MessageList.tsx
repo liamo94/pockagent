@@ -59,6 +59,7 @@ import {
   copyReply,
   copyText,
   deleteVersion,
+  describeSentImage,
   inspect,
   pasteBack,
   pasteReply,
@@ -69,7 +70,7 @@ import {
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { attachmentMenu, pdfWhyText } from './AttachmentChip'
+import { attachmentMenu, DescribedBadge, pdfWhyText } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
@@ -151,6 +152,11 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
       label: pdf.asFile ? 'Send as text from now on' : 'Send as the file',
       run: () => sendPdfAsText(a, pdf.asFile, textSwitch(currentMessages(useStore.getState()), pdf.limit, a.id)),
     })
+  if (a.kind === 'image')
+    actions.menu.push({
+      label: a.described ? 'Describe again' : 'Describe for models that can’t see',
+      run: () => describeSentImage(a),
+    })
   const menu = attachmentMenu(a.name, actions, 'absolute -top-1.5 -right-1.5')
   const label = `${actions.openLabel}: ${a.name}`
   if (a.kind === 'image') {
@@ -169,6 +175,7 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
             className="max-h-40 max-w-[220px] rounded-lg border object-cover"
           />
         </button>
+        {a.described && <DescribedBadge />}
         {menu.button}
       </div>,
     )

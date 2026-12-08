@@ -273,6 +273,8 @@ export interface AttachmentMeta {
   audio?: AudioInfo
   /** A page's link and title. */
   page?: PageInfo
+  /** An image described for models that can't see (6.29): they read the description in its place. */
+  described?: boolean
 }
 
 /**
@@ -346,7 +348,7 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay' | 'transcription'
+  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay' | 'transcription' | 'description'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string
@@ -591,6 +593,8 @@ export interface AttachmentInput {
   audio?: AudioInfo & { transcript: string }
   /** A page's link and title. Its Markdown is the data. */
   page?: PageInfo
+  /** An image's description, written when you asked, for models that can't see (6.29). */
+  description?: string
 }
 
 export interface SearchResult {

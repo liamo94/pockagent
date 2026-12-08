@@ -52,6 +52,30 @@ export const addAudio = (file: File, to: string | null): Promise<AttachmentInput
     () => audioToAttachment(file, to),
   )
 
+/**
+ * Has an image in the draft described for models that can't see (6.29), with its chip waiting
+ * meanwhile. `to` is the draft, null for the new chat, whose cost goes under it.
+ */
+export async function describeDraftImage(to: string | null, key: number): Promise<void> {
+  const { updateDraft } = useStore.getState()
+  const change = (patch: (p: DraftAttachment) => DraftAttachment): void =>
+    updateDraft(to, (draft) => ({
+      ...draft,
+      attachments: draft.attachments.map((p) => (p.key === key ? patch(p) : p)),
+    }))
+  const image = useStore.getState().drafts[to ?? '']?.attachments.find((p) => p.key === key)
+  if (!image || image.waiting) return
+  change((p) => ({ ...p, waiting: 'Describing…' }))
+  try {
+    const description = await api.attachments.describeImage(image.input.mediaType, image.input.data, to ?? '')
+    change((p) => ({ ...p, waiting: undefined, input: { ...p.input, description } }))
+    toast(`Described ${image.input.name}. Models that can’t see read that in its place.`)
+  } catch (error) {
+    change((p) => ({ ...p, waiting: undefined }))
+    toast.error((error as Error).message)
+  }
+}
+
 /** Fetches a link's page (or the file it links to), with a chip saying "Fetching…" meanwhile. */
 export const addLink = (url: string, to: string | null): Promise<AttachmentInput | null> =>
   addWhile(
