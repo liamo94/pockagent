@@ -38,8 +38,9 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, and 18; a second review;
-then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
+then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, and 18; then 29 and 34; a
+second review; then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the
+end. Trying group C's providers for real moved to Phase 7 (7.8 to 7.13).
 
 14. **Check Claude Code's too-long refusal.** Its models have limits now, so the bar and compaction
     work before a refusal. The refusal itself, our backstop, is still untested against the real
@@ -99,44 +100,17 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     image. A model that can see could describe it once instead, saved with the attachment the way
     audio saves its transcript, and that description sent in its place. Costs a call per image, so
     only when you ask (the chip's ⋯, or a setting). Concept page: context.
-30. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
-    Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
-    nothing: add each key, check the model lists and short list, send a chat, an image and a PDF,
-    try each thinking level and read the inspector's Thinking line, Count exactly on Gemini, a
-    bad key, and OpenRouter's billed cost against its dashboard. Send a reply shape (6.11) to a
-    model with `structured_outputs` and one without, and see whether OpenRouter picks a host that
-    ignores the schema; if it does, send `provider.require_parameters` with a schema. Fix what
-    differs. Ask before using a key.
-31. **Prompt caching for Claude through OpenRouter.** OpenRouter passes Anthropic's cache marks
-    through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
-    for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
-    caches implicitly, as OpenAI does. Concept page: prompt caching.
-32. **Try Ollama and LM Studio for real.** 6.13 is tested only against made-up responses. With a
-    small model pulled in each (free): connect, send a chat, an image to a vision model, Off and
-    on for a thinking model, a chat longer than its window (compaction before Ollama would drop
-    the start), quit the app and use Start, and LM Studio's model list (does `/api/v0/models` give
-    `loaded_context_length`?). Fix what differs.
-33. **LM Studio's window.** Its OpenAI-style API can't ask for a bigger window, so a model it
-    loads on demand gets its default (4K unless changed in LM Studio). Its own API (or `lms load
-    --context-length`) can load a model with one. Ask for the same as Ollama: the model's own, up
-    to 32K. Concept page: models and providers.
 34. **A reply shape for any message.** 6.11 gives a shape only to saved prompts. A `/shape` (or the
     composer's +) could pick one for the message you're writing, from your saved prompts' shapes,
     and your message could say it asked for one (today only the reply does). Concept page:
     structured output.
-35. **Try Apple Intelligence for real.** Make the "Ask pockagent" shortcut from 6.21's steps and
-    check them: does Use Model take the input file as its request, what do `shortcuts run`'s
-    errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
-    big the window really is on this macOS. Its usage is estimated, so mark it as such (the
-    reply's "~"). Then export the shortcut, read the action's identifier,
-    and ship a signed ready-made file (`shortcuts sign`) so the steps become one double-click.
-36. **A Swift helper for Apple Intelligence.** The Foundation Models framework streams, says its
-    window (`contextSize`), and has guided generation, which holds the model to a schema
-    (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
-    would be faster and do all three. Weigh the build step against what 35 finds. Concept page:
-    harnesses.
 
 ## Phase 7: Privacy
+
+Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
+Intelligence without trying them against the real thing: trying each for real, and what waits on
+that. All are free, but 8 needs keys, so ask before using one. The local ones (10 to 13) come
+before 6, which needs local models that really work.
 
 1. **Redact secrets before sending.** A tested detector in `core/` for API keys, tokens and private
    keys, and a prompt to mask them or send anyway. Before Phase 8, which pulls files into chats.
@@ -150,6 +124,38 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
 7. **Transcribe on your Mac.** Apple's SpeechAnalyzer (macOS 26) transcribes on the device: free,
    private and fast. It needs a small Swift helper and the Speech Recognition permission. Use it
    without an OpenAI key, and always in local-only mode. Concept page: transcription.
+8. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
+   Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
+   nothing: add each key, check the model lists and short list, send a chat, an image and a PDF,
+   try each thinking level and read the inspector's Thinking line, Count exactly on Gemini, a
+   bad key, and OpenRouter's billed cost against its dashboard. Send a reply shape (6.11) to a
+   model with `structured_outputs` and one without, and see whether OpenRouter picks a host that
+   ignores the schema; if it does, send `provider.require_parameters` with a schema. Fix what
+   differs. Ask before using a key.
+9. **Prompt caching for Claude through OpenRouter.** OpenRouter passes Anthropic's cache marks
+   through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
+   for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
+   caches implicitly, as OpenAI does. Concept page: prompt caching.
+10. **Try Ollama and LM Studio for real.** 6.13 is tested only against made-up responses. With a
+    small model pulled in each (free): connect, send a chat, an image to a vision model, Off and
+    on for a thinking model, a chat longer than its window (compaction before Ollama would drop
+    the start), quit the app and use Start, and LM Studio's model list (does `/api/v0/models` give
+    `loaded_context_length`?). Fix what differs.
+11. **LM Studio's window.** Its OpenAI-style API can't ask for a bigger window, so a model it
+    loads on demand gets its default (4K unless changed in LM Studio). Its own API (or `lms load
+    --context-length`) can load a model with one. Ask for the same as Ollama: the model's own, up
+    to 32K. Concept page: models and providers.
+12. **Try Apple Intelligence for real.** Make the "Ask pockagent" shortcut from 6.21's steps and
+    check them: does Use Model take the input file as its request, what do `shortcuts run`'s
+    errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
+    big the window really is on this macOS. Its usage is estimated, so mark it as such (the
+    reply's "~"). Then export the shortcut, read the action's identifier, and ship a signed
+    ready-made file (`shortcuts sign`) so the steps become one double-click.
+13. **A Swift helper for Apple Intelligence.** The Foundation Models framework streams, says its
+    window (`contextSize`), and has guided generation, which holds the model to a schema
+    (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
+    would be faster and do all three. Weigh the build step against what 12 finds. Concept page:
+    harnesses.
 
 ## Phase 8: Files and folders
 
