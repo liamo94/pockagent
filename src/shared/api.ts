@@ -149,8 +149,11 @@ export interface PockagentApi {
     link(): Promise<string | null>
     /** The clipboard's text, for a saved prompt's `{{clipboard}}`, or null when it's private. */
     text(): Promise<string | null>
-    /** Puts text on the clipboard, without offering it back as an attachment next time. */
-    write(text: string): Promise<void>
+    /**
+     * Puts text on the clipboard, without offering it back as an attachment next time. With `html`,
+     * a formatted version goes too, and the app it's pasted into picks (shared/formatted.ts).
+     */
+    write(text: string, html?: string): Promise<void>
     /** Puts a PNG on the clipboard (Copy as image on a diagram), without offering it back either. */
     writeImage(png: Uint8Array): Promise<void>
     dismiss(): void
@@ -158,8 +161,11 @@ export interface PockagentApi {
   window: {
     /** The UI is listening for events. Main holds events until then, so none sent at launch are lost. */
     ready(): void
-    /** Puts the text on the clipboard, hides the window and pastes into the previous app. */
-    pasteBack(text: string): Promise<void>
+    /**
+     * Puts the text on the clipboard, hides the window and pastes into the previous app. With
+     * `html`, a formatted version goes too, as with `clipboard.write`.
+     */
+    pasteBack(text: string, html?: string): Promise<void>
     /** The compact answer view's height, to fit what it shows. */
     setQuickHeight(height: number): void
     /** Grows the compact answer view back into the usual window, to carry on as a chat. */
@@ -225,6 +231,14 @@ export interface PockagentApi {
     removeAttachment(id: string): Promise<void>
     /** A prompt's files with their contents, to attach when it runs. */
     files(promptId: string): Promise<AttachmentInput[]>
+  }
+  /** Images in replies (shared/reply-images.ts). */
+  images: {
+    /**
+     * Fetches an image a reply shows from the web, once you click to load it: as a signed-out
+     * visitor, images only, up to 10 MB. Throws a sentence to show you.
+     */
+    fetch(url: string): Promise<{ mediaType: string; data: Uint8Array }>
   }
   /** Previews of HTML and SVG code blocks in replies (shared/html-preview.ts). */
   previews: {
@@ -312,6 +326,7 @@ export const API_METHODS = {
     removeAttachment: true,
     files: true,
   },
+  images: { fetch: true },
   previews: { open: true },
 } satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
 

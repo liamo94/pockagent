@@ -25,6 +25,7 @@ const base: CommandContext = {
   providers: [],
   appearance: 'system',
   editor: 'default',
+  hasDraft: false,
 }
 
 const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, [], '').map((c) => c.label)
@@ -91,8 +92,11 @@ describe('COMMANDS', () => {
       'Usage',
       'Copy last request',
       'Paste last reply into previous app',
+      'Paste last reply as Markdown',
       'Paste last reply as plain text',
       'Copy last reply',
+      'Copy last reply as Markdown',
+      'Copy last reply as plain text',
       'Copy chat as Markdown',
       'Export chat…',
       'Open chat in editor',

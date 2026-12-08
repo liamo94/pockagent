@@ -35,7 +35,8 @@ core/
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;
                   compaction.ts decides what a summary replaces. pdf.ts reads a PDF's text,
-                  for models that can't read PDFs (shared/pdf.ts decides which). office.ts
+                  for models that can't read PDFs (shared/pdf.ts decides which). office.ts,
+                  run in a worker thread by document-reader.ts,
                   turns Word, Excel and PowerPoint files into text. folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
                   link and keeps its article as Markdown.
@@ -70,7 +71,9 @@ core/
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
   lib/            Small helpers, like atomic JSON file writes, safe names for attachment copies
-                  (file-name.ts), and oneAtATime for shortcuts that mustn't overlap.
+                  (file-name.ts), and oneAtATime for shortcuts that mustn't overlap. web-fetch.ts
+                  fetches as a signed-out visitor, for pages from links and for fetch-image.ts,
+                  which fetches an image in a reply once you click to load it.
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 

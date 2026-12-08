@@ -53,6 +53,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DiagramView } from './DiagramView'
 import { PreviewDialog, PreviewFrame } from './Preview'
+import { ReplyImage } from './ReplyImage'
 import { api, reportErrors } from '@/lib/api'
 import { copyText, pasteBack } from '@/lib/commands'
 import { diagramBackground, diagramPng, drawDiagram, drawnAlready, useDiagramTheme } from '@/lib/mermaid'
@@ -65,7 +66,7 @@ import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
 import { previewFirst, previewKey, previewKind, webKey, type PreviewKind } from '@shared/html-preview'
 import { diagramError, diagramKey, isMermaid, standaloneSvg } from '@shared/mermaid'
-import { codeChunks, fencedCode } from '@shared/streaming-code'
+import { codeChunks, streamingCode } from '@shared/streaming-code'
 import { rehypeTableColumns, tableAt, type TableCopies } from '@shared/tables'
 import type { Element, ElementContent, Root } from 'hast'
 
@@ -770,6 +771,12 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   )
 }
 
+/** An image in a reply: shown, or loaded on click if it's from the web (`ReplyImage`). */
+function Image({ src, alt }: ComponentProps<'img'> & ExtraProps) {
+  const messageId = useContext(MessageId)
+  return <ReplyImage src={typeof src === 'string' ? src : ''} alt={alt ?? ''} messageId={messageId} />
+}
+
 /** Display maths, with a Copy LaTeX button while the pointer is over it. */
 function MathBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
   const tex = String(node?.properties.dataTex ?? '')
@@ -789,9 +796,18 @@ function MathBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
   )
 }
 
-/** Links keep any scheme, so another app's can ask before opening; script and data links go. */
+/**
+ * Links keep any scheme, so another app's can ask before opening; script and data links go.
+ * Images keep a `data:` address, which `ReplyImage` shows if it's an image.
+ */
 const urlTransform: UrlTransform = (url, key) =>
-  key === 'href' ? (url.startsWith('#') || linkKind(url) !== 'blocked' ? url : '') : defaultUrlTransform(url)
+  key === 'href'
+    ? url.startsWith('#') || linkKind(url) !== 'blocked'
+      ? url
+      : ''
+    : key === 'src' && /^data:image\//i.test(url)
+      ? url
+      : defaultUrlTransform(url)
 
 const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSettleMath]
 // Maths that doesn't parse shows as its source: quietly while its block streams in (it may only
@@ -818,6 +834,7 @@ const components = {
   pre: CodeBlock,
   table: TableBlock,
   a: Link,
+  img: Image,
   // rehypeMathBlocks' own element; react-markdown's types only list HTML's.
   'math-block': MathBlock,
 } as Components
@@ -878,7 +895,7 @@ function Blocks({ text, streaming }: { text: string; streaming: boolean }) {
   const { done, last } = blocks.split(text)
   // A code block streaming in is rendered a run of lines at a time, rather than whole every frame.
   // Once its closing fence is in, it's finished: render it as one, and what's after it on its own.
-  const code = streaming ? fencedCode(last) : null
+  const code = streaming ? streamingCode(last) : null
   return (
     <div data-find className="markdown selectable">
       {done.map((block, i) => (

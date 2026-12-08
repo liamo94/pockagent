@@ -83,24 +83,25 @@ _Idea_ line says what it is.
 
 ## Rendering replies
 
-Shipped: GitHub-flavoured Markdown, maths and Mermaid diagrams. Links show where they go and warn
-when that could mislead. Code blocks are highlighted, with a language label, Copy and Paste, and a
-toggle to wrap long lines; HTML and SVG show a live preview. Tables scroll sideways when they don't fit, and copy or paste as
-Markdown, for a spreadsheet or as CSV.
+Shipped: GitHub-flavoured Markdown, maths, Mermaid diagrams and images (from the web only once you
+click). Links show where they go and warn when that could mislead. Code blocks are highlighted, with
+a language label, Copy and Paste, and a toggle to wrap long lines; HTML and SVG show a live preview.
+Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a spreadsheet or as
+CSV. Copy and Paste back give a reply formatted and as Markdown at once, for the app to pick, or
+either alone.
 
-- **Images in replies** (Phase 5). Show Markdown images and, later, generated ones. Click to
-  enlarge, save or copy.
-- **Copy and paste as formatted text** (Phase 5). Copy gives Markdown, which shows up as asterisks
-  in Mail or Notes. Paste back can already strip it (Paste as plain text); offer rich text in both
-  as well, so headings and bold survive.
 - **Open a preview's links** (Phase 5). A link in an HTML preview does nothing, since the frame
   can't load anything else. Open it in your browser through the same check as a link in a reply.
+- **Keep previews off the network for real** (Phase 5, from the end-of-Phase-5 review). An HTML
+  preview's policy blocks fetching, but not WebRTC: its script can still reach a STUN or TURN
+  server, which no Content-Security-Policy covers. Close that gap by running a preview's scripts
+  only once you ask.
 
 ## Composer and your messages
 
-- **Format your own messages** (Phase 5). Your messages show as plain text. Render them as Markdown
-  too, add a preview toggle in the composer, and make code easier to type (closing ` ``` `, Tab to
-  indent inside a code block).
+Shipped: your messages render as Markdown, with a preview before sending (⌘⇧P) and help typing
+code (closing fences, ↩ and Tab inside a code block).
+
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.
@@ -329,12 +330,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Performance
 
 - **Faster first words** (Ongoing): warm up connections when the window opens.
-- **Read PDFs and Office files off the main thread** (Phase 5). Main reads them in its own
-  thread: about half a second for 200 pages of PDF text, longer for big, image-heavy files or
-  spreadsheets, and the window waits meanwhile. Move it to a worker if that shows.
-- **Shrink images without waiting** (Phase 5). A pasted, attached or ⌃⌥S image is scaled down
-  with `OffscreenCanvas.convertToBlob`, which waits until the window is idle. In a test, right after
-  a quick answer, that took up to 14 seconds. ⌃⌥S's view shows the shot meanwhile, but ↩ waits.
 
 ## Polish
 
@@ -373,10 +368,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Loose ends
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
-
-- **The shot in a screenshot's quick answer** (Phase 5, from the end-of-Phase-4 review). The answer
-  to a ⌃⌥S question shows only the question. A small thumbnail beside it would say what it's
-  about, as ⌃⌥A's answer shows the selected text.
 
 - **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
   are left out entirely. Once tools exist, a failed reply may already have run a tool, and the
