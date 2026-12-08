@@ -137,6 +137,9 @@ and Claude Code login, so they're best run together. Task 19 is the same kind.
 7. **Transcribe on your Mac.** Apple's SpeechAnalyzer (macOS 26) transcribes on the device: free,
    private and fast. It needs a small Swift helper and the Speech Recognition permission. Use it
    without an OpenAI key, and always in local-only mode. Concept page: transcription.
+8. **Turn the clipboard chip off.** A setting with three choices: show what's on the clipboard (as
+   now), show only its kind ("Text", "Image") without its text, or no chip. Cheap, so it can go
+   any time.
 
 ## Phase 8: Files and folders
 
@@ -280,6 +283,15 @@ and recovery better than we would.
    together, with one Undo. Delete all chats in Settings, behind a confirmation.
 9. **Back and forward** through the chats you've opened (⌘[ and ⌘]), for following links between
    chats (8.4) and coming back.
+10. **Export part of a chat.** An Export… page in ⌘K: what (the last reply, the message selected
+    with ⌥↑, everything from a message on, the whole chat), then where (copy as Markdown, save as
+    `.md`, open in another app, save to the vault). Builds on `chatToMarkdown`
+    (`shared/markdown.ts`) and Open chat in an editor. Decide whether a reply goes alone or with
+    the question it answers.
+11. **A vault.** A folder of Markdown files you pick in Settings, one file for each thing you save,
+    with front matter (chat title, model, date) and a way back to the chat. A "Saved…" page in ⌘K
+    searches it; decide whether chat search does too. An Obsidian vault should work as one as it
+    is. Goes with 11.10.
 
 ## Ongoing: accessibility
 
@@ -369,7 +381,17 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 
 ## Before a public release
 
-- Signing, notarization and auto-update.
+- Builds and releases: a CI job that builds, signs and notarizes the app, a version number and
+  release notes for each release, and releases on GitHub, which auto-update reads.
+- A licence: pick one (MIT, Apache 2.0 or another), add `LICENSE`, and check what we bundle (fonts,
+  icons, libraries) allows it.
+- A README for people installing it, not only for us: what it is, screenshots, how to install,
+  the main shortcuts, providers and keys, and how to build it.
+- A contributing guide (`CONTRIBUTING.md`): setup, the checks to run, the rules in CLAUDE.md
+  (core/main/UI, which docs to update), plus issue and pull request templates and a code of
+  conduct.
+- `SECURITY.md`, saying how to report a vulnerability, and a privacy note saying what leaves your
+  Mac and where it goes.
 - Check Anthropic's terms on Claude.ai login in third-party apps (see DECISIONS.md) before shipping Claude
   Code support publicly.
 - Crash reporting (opt-in) and a feedback link.
