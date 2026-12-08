@@ -114,6 +114,22 @@ describe('pickDescriber', () => {
     expect(pickDescriber([models[1]!, models[2]!], [ref('mock', 'mock-mini')])).toEqual(ref('openai', 'gpt-5.5'))
     expect(pickDescriber([models[1]!, models[4]!], [null])).toBeNull()
   })
+
+  it('falls back to the cheapest that sees, not the first listed, nor a free one', () => {
+    const priced = (modelId: string, input: number, output: number) => ({
+      ...ref('openrouter', modelId),
+      name: modelId,
+      price: { input, output },
+    })
+    const big = [
+      priced('openai/gpt-5.5-pro', 15, 120),
+      { ...ref('openrouter', 'vendor/unpriced'), name: 'Unpriced' },
+      priced('google/gemma:free', 0, 0),
+      priced('anthropic/claude-sonnet-5-5', 3, 15),
+      models[1]!,
+    ]
+    expect(pickDescriber(big, [ref('mock', 'mock-mini')])).toEqual(ref('openrouter', 'anthropic/claude-sonnet-5-5'))
+  })
 })
 
 describe('pickSmallModel', () => {

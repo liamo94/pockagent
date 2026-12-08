@@ -55,6 +55,21 @@ export function spendingOf(entries: UsageEntry[], limit: SpendingLimit, now = Da
   return { limit, spent, share, level: share >= 1 ? 'over' : share >= NEAR_SPENDING ? 'near' : 'ok' }
 }
 
+/**
+ * The amount typed in Settings, in dollars: "10", "$10", "1,000" or "12.50". Null when it's empty
+ * (no limit). Undefined when it isn't a positive amount, so the field goes back to what it was
+ * rather than turning the limit off.
+ */
+export function parseSpendingAmount(text: string): number | null | undefined {
+  const trimmed = text
+    .trim()
+    .replace(/^\$\s*/, '')
+    .replace(/,(?=\d{3}(\D|$))/g, '')
+  if (!trimmed) return null
+  const amount = /^\d*\.?\d+$/.test(trimmed) ? Number(trimmed) : NaN
+  return amount > 0 ? amount : undefined
+}
+
 const period = (per: SpendingPeriod): string => (per === 'day' ? 'today' : 'this month')
 
 /** "$3.20 of $10.00 this month". */

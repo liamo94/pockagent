@@ -4,6 +4,23 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: group D (PDF text, transcription records, spending, image descriptions)
+
+- **The AI SDK has no middleware for transcription models**, only for language models
+  (`wrapLanguageModel`). To record a transcription for the inspector,
+  `RequestRecorder.wrapTranscription` wraps the model's `doGenerate` by hand (core/ai/recorder.ts).
+- **`transcribe()` works out the audio's type from its bytes**, not the file name, and says
+  `audio/wav` when the bytes don't tell it. So the inspector shows the type the SDK sent, which can
+  differ from the file's extension.
+- **A model that sees can stand in for one that can't** (6.29): an image is described once by a
+  small vision model with `generateText` and a file part, and text-only models get the description
+  (core/ai/context/describe-image.ts). The describer is picked from what's connected
+  (`pickDescriber`); at review its last resort became the cheapest model that sees, not the first
+  one listed.
+- **Continue goes to the model that wrote the reply** and, since review, is built for it too: a
+  rerun on a model that sees gets the images, where it used to get what the chat's model takes
+  (core/chats/chat-runner.ts). See concepts/streaming.md.
+
 ## 2026-12-08: strict structured output, found at review
 
 - **`@ai-sdk/openai` (4.0.107) and `@openrouter/ai-sdk-provider` (3.1.0) ask for strict

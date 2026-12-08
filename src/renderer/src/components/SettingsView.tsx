@@ -9,7 +9,7 @@ import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
-import { spendingLabel, type SpendingPeriod } from '@shared/spending'
+import { parseSpendingAmount, spendingLabel, type SpendingPeriod } from '@shared/spending'
 import type {
   Appearance,
   CliProviderInfo,
@@ -88,12 +88,16 @@ function SpendingLimitRow() {
   const limit = useStore((s) => s.settings?.spendingLimit ?? null)
   const spending = useSpending()
   const [amount, setAmount] = useState(limit ? String(limit.amount) : '')
-  const per = limit?.per ?? 'month'
+  // Kept here too, so "a day" picked before an amount is typed isn't lost.
+  const [chosenPer, setChosenPer] = useState<SpendingPeriod>(limit?.per ?? 'month')
+  const per = limit?.per ?? chosenPer
   const save = (next: { amount: string; per: SpendingPeriod }): void => {
-    const value = Number(next.amount)
-    void api.settings.update({
-      spendingLimit: next.amount.trim() && value > 0 ? { amount: value, per: next.per } : null,
-    })
+    setChosenPer(next.per)
+    const value = parseSpendingAmount(next.amount)
+    // A typo goes back to the limit you had, rather than turning it off.
+    if (value === undefined) return setAmount(limit ? String(limit.amount) : '')
+    setAmount(value === null ? '' : String(value))
+    void api.settings.update({ spendingLimit: value === null ? null : { amount: value, per: next.per } })
   }
   return (
     <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
