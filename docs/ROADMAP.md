@@ -38,12 +38,11 @@ Tasks 14 to 17 came from Phase 3. They're experiments that need real requests, w
 and Claude Code login, so they're best run together. Tasks 19 and 27 are the same kind.
 
 The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10 (done), 12, 13, 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
+then 10 and 12 (done), 13, 11, 21, and 28; then 23 with 22, 25 with 26, and 18; a second review;
 then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the end.
 
 11. **Structured output,** used first by saved prompts that set a schema. Concept page: structured
     output (new).
-12. **Gemini and OpenRouter,** one provider file each.
 13. **Local models.** A third sign-in type (a local server) in `definition.ts` and `registry.ts`,
     then Ollama and LM Studio. Concept page: models and providers. models.dev doesn't know local
     models, so their capabilities are unknown and 6.10's checks treat them as able to see. Ollama
@@ -118,6 +117,16 @@ then the experiments together (14, 15, 16, 17, 19, 27), 20, and a review at the 
     image. A model that can see could describe it once instead, saved with the attachment the way
     audio saves its transcript, and that description sent in its place. Costs a call per image, so
     only when you ask (the chip's ⋯, or a setting). Concept page: context.
+30. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
+    Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
+    nothing: add each key, check the model lists and short list, send a chat, an image and a PDF,
+    try each thinking level and read the inspector's Thinking line, Count exactly on Gemini, a
+    bad key, and OpenRouter's billed cost against its dashboard. Fix what differs. Ask before
+    using a key.
+31. **Prompt caching for Claude through OpenRouter.** OpenRouter passes Anthropic's cache marks
+    through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
+    for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
+    caches implicitly, as OpenAI does. Concept page: prompt caching.
 
 ## Phase 7: Privacy
 

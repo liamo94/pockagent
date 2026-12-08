@@ -71,6 +71,9 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
  *   `thinking.budget_tokens` for older ones, `thinking.type: 'disabled'` for off. A model that
  *   can't stop thinking gets `between_tools` for Off, which we call Minimal.
  * - OpenAI: `reasoning.effort` (Responses API) or `reasoning_effort` (Chat Completions).
+ * - OpenRouter: `reasoning.effort`, which it passes on in each model's own terms.
+ * - Gemini: `generationConfig.thinkingConfig`, with `thinkingLevel` for Gemini 3 and later, and
+ *   `thinkingBudget` before that (0 is off).
  * - Claude Code and Mock: `effort` and `reasoning_effort`, which we put in the bodies they report.
  *
  * Null when it says nothing: the provider's default.
@@ -79,12 +82,18 @@ export function sentReasoning(body: unknown): { level?: ReasoningLevel; budget?:
   const sent = record(body)
   if (!sent) return null
   const thinking = record(sent.thinking)
+  const gemini = record(record(sent.generationConfig)?.thinkingConfig)
   const effort =
-    record(sent.output_config)?.effort ?? record(sent.reasoning)?.effort ?? sent.reasoning_effort ?? sent.effort
-  if (thinking?.type === 'disabled') return { level: 'none' }
+    record(sent.output_config)?.effort ??
+    record(sent.reasoning)?.effort ??
+    sent.reasoning_effort ??
+    sent.effort ??
+    gemini?.thinkingLevel
+  if (thinking?.type === 'disabled' || gemini?.thinkingBudget === 0) return { level: 'none' }
   if (thinking?.type === 'between_tools') return { level: 'minimal' }
   if (isLevel(effort)) return { level: effort }
   if (typeof thinking?.budget_tokens === 'number') return { budget: thinking.budget_tokens }
+  if (typeof gemini?.thinkingBudget === 'number' && gemini.thinkingBudget > 0) return { budget: gemini.thinkingBudget }
   return null
 }
 

@@ -127,7 +127,9 @@ Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your 
 
 **A provider.** Add a file to `core/ai/models/providers/` that exports an `ApiKeyProvider` or a
 `CliProvider`, and list it in `providers/index.ts`. Set `cacheBreakpoints` if it only caches a
-prompt where the request marks it, as Anthropic does. Settings, the model picker and the Connect
+prompt where the request marks it, as Anthropic does. Give it a `shortList` if it has more models
+than a picker can show, as OpenRouter does: the pickers list those until you choose in Settings.
+`keyNote` puts a line under its key field. Settings, the model picker and the Connect
 button pick it up from there. A provider with a new kind of sign-in (a local server like Ollama)
 needs a third type in `definition.ts` and a case in `registry.ts`.
 

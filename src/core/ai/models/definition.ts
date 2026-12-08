@@ -38,6 +38,13 @@ export interface ApiKeyProvider extends Base {
   auth: 'api-key'
   keyUrl: string
   keyPlaceholder: string
+  /** A line about the key worth knowing before you add one (Gemini's free tier). */
+  keyNote?: string
+  /**
+   * For a provider with more models than a picker can show (OpenRouter): the IDs listed until you
+   * choose your own in Settings. Without it, every model is listed.
+   */
+  shortList?(models: ModelInfo[]): string[]
   /** Lists chat models. Also how a new key gets tested: a bad key throws. */
   listModels(key: string): Promise<ModelInfo[]>
   /** `fetch` replaces the one the model sends requests with, for counting tokens. */

@@ -3,7 +3,7 @@ import { APICallError, generateText } from 'ai'
 import type { ModelContext } from './context/build-context'
 
 /**
- * Counting tokens exactly: Anthropic and OpenAI each have a free endpoint that takes a request and
+ * Counting tokens exactly: Anthropic, OpenAI and Gemini each have a free endpoint that takes a request and
  * says how many input tokens it would be, without running it. The AI SDK has no call for it, so
  * we build the request the SDK would send for a reply, stop it before it leaves, and send its body
  * to the counting endpoint instead. The count then covers exactly what a reply sends: the system
@@ -16,6 +16,8 @@ export interface TokenCounter {
   url(replyUrl: string): string
   /** The request fields it takes. It refuses the rest, like `max_tokens` and `stream`. */
   fields: readonly string[]
+  /** What it's sent, when it wants those fields wrapped: Gemini takes them as one request inside its own. */
+  body?(fields: Record<string, unknown>, replyUrl: string): unknown
   /** The count, from its response. */
   read(response: unknown): number
 }
@@ -54,7 +56,8 @@ export async function countTokens(
   const body = JSON.parse(String(init?.body)) as Record<string, unknown>
   const counted = Object.fromEntries(counter.fields.filter((f) => f in body).map((f) => [f, body[f]]))
   const countUrl = counter.url(url)
-  const response = await fetch(countUrl, { method: 'POST', headers: init?.headers, body: JSON.stringify(counted) })
+  const sent = counter.body ? counter.body(counted, url) : counted
+  const response = await fetch(countUrl, { method: 'POST', headers: init?.headers, body: JSON.stringify(sent) })
   if (!response.ok) {
     throw new APICallError({
       message: `${response.status} ${response.statusText}`,

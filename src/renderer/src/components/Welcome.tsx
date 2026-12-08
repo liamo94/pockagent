@@ -15,9 +15,7 @@ export function Welcome() {
       <div className="w-full max-w-sm">
         <Mascot className="mb-3 w-14" />
         <h1 className="text-base font-semibold">Welcome to pockagent</h1>
-        <p className="mt-1 mb-4 text-muted-foreground">
-          Add an Anthropic or OpenAI API key to start chatting. You can add the other one later.
-        </p>
+        <p className="mt-1 mb-4 text-muted-foreground">Add an API key to start chatting. You can add others later.</p>
         <AddKeyForm providers={keyProviders} onAdded={focusComposer} />
         {cliProviders.map((p) => (
           <div key={p.id}>

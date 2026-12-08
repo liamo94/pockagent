@@ -17,6 +17,18 @@ export const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0 }
  */
 export const PLAN_METADATA = 'plan'
 
+const billed = (metadata: SharedV4ProviderMetadata | ProviderMetadata | undefined): { billed?: number } => {
+  const cost = billedOf(metadata)
+  return cost === undefined ? {} : { billed: cost }
+}
+
+/** What OpenRouter says a call cost, in its finish part's `providerMetadata.openrouter.usage.cost`. */
+function billedOf(metadata: SharedV4ProviderMetadata | ProviderMetadata | undefined): number | undefined {
+  const usage = metadata?.openrouter?.usage
+  const cost = usage && typeof usage === 'object' && 'cost' in usage ? usage.cost : undefined
+  return typeof cost === 'number' ? cost : undefined
+}
+
 /** One model call's usage, from the AI SDK's shape to ours. */
 export function fromSdkUsage(usage: LanguageModelUsage, metadata?: ProviderMetadata): TokenUsage {
   const apiCost = metadata?.[PLAN_METADATA]?.apiCost
@@ -28,6 +40,7 @@ export function fromSdkUsage(usage: LanguageModelUsage, metadata?: ProviderMetad
     cacheWriteTokens: usage.inputTokenDetails?.cacheWriteTokens,
     contextTokens: usage.inputTokens,
     ...(typeof apiCost === 'number' ? { apiCost } : {}),
+    ...billed(metadata),
   })
 }
 
@@ -42,8 +55,13 @@ export function fromProviderUsage(usage: LanguageModelV4Usage, metadata?: Shared
     cacheWriteTokens: usage.inputTokens.cacheWrite,
     contextTokens: usage.inputTokens.total,
     ...(typeof apiCost === 'number' ? { apiCost } : {}),
+    ...billed(metadata),
   })
 }
+
+/** What a call was billed, counting one that used nothing as free. */
+const paid = (usage: TokenUsage): number | undefined =>
+  usage.billed ?? (usage.inputTokens + usage.outputTokens === 0 ? 0 : undefined)
 
 /**
  * Both counts added up, e.g. the steps of one run, or a reply written in two goes. Both are from
@@ -56,6 +74,8 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   const cacheWrite = (a.cacheWriteTokens ?? 0) + (b.cacheWriteTokens ?? 0)
   const price = b.price ?? a.price
   const apiCost = (a.apiCost ?? 0) + (b.apiCost ?? 0)
+  // Only while every part was billed: a part without (an estimate) sends the total back to the price.
+  const billed = a.billed === undefined && b.billed === undefined ? undefined : (paid(a) ?? NaN) + (paid(b) ?? NaN)
   const context = b.contextTokens
   return {
     inputTokens: a.inputTokens + b.inputTokens,
@@ -66,6 +86,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
     ...(a.estimated || b.estimated ? { estimated: true } : {}),
     ...(price ? { price } : {}),
     ...(apiCost ? { apiCost } : {}),
+    ...(billed !== undefined && !Number.isNaN(billed) ? { billed } : {}),
     ...(context ? { contextTokens: context } : {}),
   }
 }

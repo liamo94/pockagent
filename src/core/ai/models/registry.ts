@@ -1,7 +1,8 @@
 import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
 import { pickDefaultModel } from '@shared/default-model'
+import { withArticle } from '@shared/format'
 import { sameModel } from '@shared/model-ref'
-import type { ModelInfo, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
+import type { ModelInfo, ModelPrice, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
 import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
@@ -50,9 +51,11 @@ export class ProviderRegistry {
             auth: 'api-key',
             keyUrl: d.keyUrl,
             keyPlaceholder: d.keyPlaceholder,
+            ...(d.keyNote ? { keyNote: d.keyNote } : {}),
+            ...(d.shortList ? { choosesModels: true } : {}),
             connected: !!hint,
             status: hint && `Key ending ${hint}`,
-            models: hint ? this.state.models(d.id).map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) })) : [],
+            models: hint ? this.shown(d, this.keyedModels(d)) : [],
           }
         }
         const connection = this.state.connection(d.id)
@@ -68,19 +71,39 @@ export class ProviderRegistry {
     )
   }
 
-  /** Models from every connected provider. */
+  /**
+   * Models from every connected provider, including the ones a provider with a short list doesn't
+   * show in the pickers, so a chat on one still finds its limits and price.
+   */
   async models(): Promise<ModelInfo[]> {
-    return (await this.list()).flatMap((p) => p.models)
+    const listed = await this.list()
+    return listed.flatMap((p) => {
+      const d = this.find(p.id)
+      return p.connected && d.auth === 'api-key' && d.shortList ? this.keyedModels(d) : p.models
+    })
   }
 
-  /** Your chosen default if it's still usable, otherwise a sensible pick. */
+  /** Every model a provider has, for Settings to choose from when it only lists some (OpenRouter). */
+  async allModels(providerId: ProviderId): Promise<ModelInfo[]> {
+    const d = this.find(providerId)
+    if (d.auth !== 'api-key' || !(await this.secrets.hint(d.id))) return []
+    return this.keyedModels(d)
+  }
+
+  /** Sets the models the pickers list for a provider with a short list; null goes back to it. */
+  showModels(providerId: ProviderId, modelIds: string[] | null): void {
+    const shownModels = { ...this.settings.settings.shownModels }
+    if (modelIds) shownModels[providerId] = modelIds
+    else delete shownModels[providerId]
+    this.settings.update({ shownModels })
+    this.onChange()
+  }
+
+  /** Your chosen default if it's still usable, otherwise a sensible pick from the models the pickers show. */
   async defaultModel(): Promise<ModelRef | null> {
     const chosen = this.settings.settings.defaultModel
-    const models = await this.models()
-    if (models.some((m) => sameModel(m, chosen))) {
-      return chosen
-    }
-    return pickDefaultModel(models)
+    if ((await this.models()).some((m) => sameModel(m, chosen))) return chosen
+    return pickDefaultModel((await this.list()).flatMap((p) => p.models))
   }
 
   /** Tests the key by listing models, then saves both. Returns an error message or null. */
@@ -156,7 +179,7 @@ export class ProviderRegistry {
    */
   async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
-    const price = provider.billing === 'per-token' ? this.catalogue.get(ref).price : undefined
+    const price = provider.billing === 'per-token' ? this.priceOf(provider, ref) : undefined
     const metered = meterUsage(await this.signedIn(provider, ref), { ref, label, price }, this.logUsage)
     const recorded = this.recorder.wrap(metered, { ref, label, price })
     return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label) : recorded
@@ -198,7 +221,7 @@ export class ProviderRegistry {
     const provider = this.find(ref.providerId)
     if (provider.auth !== 'api-key' || !provider.tokenCounter) return null
     const key = await this.secrets.get(provider.id)
-    if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
+    if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
     return countTokens((fetch) => provider.languageModel(key, ref.modelId, fetch), provider.tokenCounter, context)
   }
 
@@ -206,7 +229,7 @@ export class ProviderRegistry {
   private async signedIn(provider: ProviderDefinition, ref: ModelRef): Promise<LanguageModelV4> {
     if (provider.auth === 'api-key') {
       const key = await this.secrets.get(provider.id)
-      if (!key) throw new Error(`Add an ${provider.name} key in Settings to use this model.`)
+      if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
       return provider.languageModel(key, ref.modelId)
     }
     const connection = this.state.connection(provider.id)
@@ -224,6 +247,25 @@ export class ProviderRegistry {
     // What the CLI says itself (Claude Code's thinking levels) wins over the catalogue.
     const both = capabilities || model.capabilities ? { capabilities: { ...capabilities, ...model.capabilities } } : {}
     return { ...model, ...(limits ? { limits } : {}), ...both }
+  }
+
+  /** A keyed provider's models as saved, with what models.dev knows about each. */
+  private keyedModels(d: ApiKeyProvider): ModelInfo[] {
+    return this.state.models(d.id).map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) }))
+  }
+
+  /** The models the pickers list: all of them, or for a provider with a short list, the ones you chose. */
+  private shown(d: ApiKeyProvider, models: ModelInfo[]): ModelInfo[] {
+    if (!d.shortList) return models
+    const ids = new Set(this.settings.settings.shownModels[d.id] ?? d.shortList(models))
+    return models.filter((m) => ids.has(m.modelId))
+  }
+
+  /** A model's price: models.dev's, or the provider's own list's when models.dev doesn't have it (OpenRouter). */
+  private priceOf(provider: ProviderDefinition, ref: ModelRef): ModelPrice | undefined {
+    return (
+      this.catalogue.get(ref).price ?? this.state.models(provider.id).find((m) => sameModel(m, ref))?.price ?? undefined
+    )
   }
 
   private find(providerId: ProviderId): ProviderDefinition {

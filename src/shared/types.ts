@@ -139,6 +139,13 @@ export type ProviderInfo =
       /** Where to get a key, shown in the add-key form. */
       keyUrl: string
       keyPlaceholder: string
+      /** A line about the key worth knowing before you add one, under the key field and in Settings. */
+      keyNote?: string
+      /**
+       * It has more models than a picker can show (OpenRouter), so only some are listed: the ones
+       * you chose in Settings, or a short list to start. `models` holds those.
+       */
+      choosesModels?: boolean
     })
   | (ProviderBase & {
       auth: 'cli'
@@ -293,6 +300,11 @@ export interface TokenUsage {
   estimated?: true
   /** The model's price when this was used, so the cost stays what it was. Missing on a plan or an unknown price. */
   price?: ModelPrice
+  /**
+   * What the provider says it charged, in USD, when it says (OpenRouter does). It wins over the
+   * price: a router's price is its usual one, but each call goes to whichever host it picks.
+   */
+  billed?: number
   /**
    * On a plan: what this would have cost at API prices, when the harness says (Claude Code does).
    * Only ever shown as a note, never added to what you spent.

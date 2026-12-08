@@ -6,6 +6,7 @@ import type {
   ChatInfo,
   ChatSettings,
   Message,
+  ModelInfo,
   ModelRef,
   DocumentInfo,
   NewChat,
@@ -119,6 +120,10 @@ export interface PockagentApi {
     refreshModels(): Promise<void>
     /** The model new chats start with, or null when nothing is connected. */
     defaultModel(): Promise<ModelRef | null>
+    /** Every model a provider has, for one whose pickers list only some (OpenRouter). */
+    allModels(providerId: ProviderId): Promise<ModelInfo[]>
+    /** The models the pickers list for such a provider, by ID, or null to go back to its short list. */
+    showModels(providerId: ProviderId, modelIds: string[] | null): Promise<void>
   }
   settings: {
     get(): Promise<Settings>
@@ -361,7 +366,16 @@ export const API_METHODS = {
     summarise: true,
     compact: true,
   },
-  providers: { list: true, addKey: true, connect: true, disconnect: true, refreshModels: true, defaultModel: true },
+  providers: {
+    list: true,
+    addKey: true,
+    connect: true,
+    disconnect: true,
+    refreshModels: true,
+    defaultModel: true,
+    allModels: true,
+    showModels: true,
+  },
   settings: { get: true, update: true },
   attachments: {
     describePdf: true,

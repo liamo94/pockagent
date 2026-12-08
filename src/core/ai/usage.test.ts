@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { costOf } from '@shared/pricing'
 import { estimateUsage, fromSdkUsage, NO_USAGE, sumUsage, withPrice } from './usage'
 
 describe('usage', () => {
@@ -36,6 +37,16 @@ describe('usage', () => {
     )
     expect(usage).toEqual({ inputTokens: 10, outputTokens: 2, apiCost: 0.04, contextTokens: 10 })
     expect(sumUsage(usage, usage).apiCost).toBeCloseTo(0.08)
+  })
+
+  it('keeps what OpenRouter says it billed, and the price wins back once part of a sum wasn’t billed', () => {
+    const call = { inputTokens: 10, outputTokens: 2, totalTokens: 12, inputTokenDetails: {}, outputTokenDetails: {} }
+    const billed = fromSdkUsage(call as never, { openrouter: { usage: { cost: 0.002 } } })
+    expect(billed).toEqual({ inputTokens: 10, outputTokens: 2, billed: 0.002, contextTokens: 10 })
+    expect(costOf(withPrice(billed, { input: 1000, output: 1000 }))).toBe(0.002)
+    expect(sumUsage(billed, billed).billed).toBeCloseTo(0.004)
+    expect(sumUsage(NO_USAGE, billed).billed).toBe(0.002)
+    expect(sumUsage(billed, estimateUsage(5, 'cut off')).billed).toBeUndefined()
   })
 
   it('adds two counts, details included', () => {

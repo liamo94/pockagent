@@ -14,7 +14,25 @@ something, and paste the answer back where you were.
 
 ## Providers and models
 
-- **API-key chat** with Anthropic and OpenAI, through the Vercel AI SDK.
+- **API-key chat** with Anthropic, OpenAI, Gemini and OpenRouter, through the Vercel AI SDK.
+- **Gemini and OpenRouter** (6.12) are **untested against the real APIs**: Liam has no key for
+  either yet. Their code is tested against made-up responses in the shapes their docs give.
+  ROADMAP has a task to try both with a free-tier key.
+  - **Gemini** uses a Google AI Studio key (`@ai-sdk/google`). Its list keeps chat models once each
+    (no embedding, image, speech or live models, no dated snapshots or `-latest` aliases), newest
+    version first. Prices and limits come from models.dev, or the list's own limits for a model it
+    doesn't know yet. The key form and its Settings row say that on the free tier Google may use
+    your prompts and replies to improve its products, and a billed key isn't used that way.
+    Count exactly works for it (`:countTokens`).
+  - **OpenRouter** uses its own AI SDK provider (`@openrouter/ai-sdk-provider`), which knows its
+    thinking setting and returns what each call cost. Its own model list gives prices, windows and
+    capabilities. A key is tested with `/key`, since the model list is public. The pickers list
+    a short list: each big maker's newest flagship and cheap model (Claude Sonnet and Haiku, GPT
+    and GPT mini, Gemini Pro and Flash, DeepSeek, Qwen, Llama, Mistral Medium or Large), without
+    `:free` and other variants. Settings → OpenRouter → Choose models has every chat model, with
+    search, to tick more or untick them; Reset goes back to the short list (`settings.shownModels`).
+    What a call cost is what OpenRouter says it billed (`TokenUsage.billed`), not the list price.
+    No cache breakpoints yet, so Claude through OpenRouter doesn't use the prompt cache.
 - **Claude Code (your Claude subscription):**
   - pockagent runs the `claude` CLI you've installed and signed in to, through Anthropic's Claude Agent SDK.
     It never sees or copies your Claude login, and usage counts against your plan instead of an API bill.
@@ -144,8 +162,9 @@ something, and paste the answer back where you were.
   if they're more than 6 hours old, since the app can stay running for weeks. The same refresh
   notices if Claude Code has been signed out.
 - **Default model:** Sonnet through Claude Code if it's connected, then Sonnet on an Anthropic key, then a
-  full-size GPT model.
-- **Chat titles** are written automatically by a cheap model (Haiku, or a GPT mini/nano model).
+  full-size GPT model, then Gemini's newest Flash, then Claude Sonnet through OpenRouter (6.12).
+- **Chat titles** are written automatically by a cheap model (Haiku, a GPT mini/nano model, or Gemini
+  Flash-Lite), the provider's own, never a `:free` variant, whose rate limits are tight.
 - **Summaries come from the same cheap model,** always (6.7). A chat too long for it is read in
   chunks, each summary folding in the one before (`chunkMessages`), rather than sent to the chat's
   own model, which is often the provider's biggest: a thinner summary beats a surprise bill. The

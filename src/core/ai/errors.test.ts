@@ -18,9 +18,33 @@ const openai = (type: string | null, code: string | null, message: string) => ({
   error: { message, type, param: null, code },
 })
 
+const gemini = (code: number, status: string, message: string) => ({ error: { code, message, status } })
+
 const kindOf = (error: unknown) => classifyError(error).kind
 
 describe('classifyError', () => {
+  it('reads Gemini’s and OpenRouter’s ways of saying it', () => {
+    expect(
+      kindOf(
+        apiError(
+          400,
+          gemini(
+            400,
+            'INVALID_ARGUMENT',
+            'The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).',
+          ),
+        ),
+      ),
+    ).toBe('too-long')
+    expect(
+      kindOf(
+        apiError(402, {
+          error: { code: 402, message: 'Insufficient credits. Add more using https://openrouter.ai/credits' },
+        }),
+      ),
+    ).toBe('out-of-credit')
+  })
+
   it('tells a prompt that is too long from other bad requests', () => {
     expect(
       kindOf(apiError(400, anthropic('invalid_request_error', 'prompt is too long: 215332 tokens > 200000 maximum'))),
@@ -85,6 +109,10 @@ describe('classifyError', () => {
     expect(describeError(apiError(401, anthropic('authentication_error', 'invalid x-api-key')))).toBe(
       'The provider rejected this API key. Check it in Settings.',
     )
+    // Gemini sends a bad key as a 400.
+    expect(
+      kindOf(apiError(400, gemini(400, 'INVALID_ARGUMENT', 'API key not valid. Please pass a valid API key.'))),
+    ).toBe('bad-key')
     expect(
       describeError(
         apiError(403, anthropic('permission_error', 'Your organization must be verified to use this model.')),

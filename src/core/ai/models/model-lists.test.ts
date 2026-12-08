@@ -71,6 +71,20 @@ describe('pickDefaultModel', () => {
     expect(pickDefaultModel([pro, priced, ...openai])?.modelId).toBe('gpt-5.1')
     expect(pickDefaultModel([pro])?.modelId).toBe('gpt-5.5-pro') // better than nothing
   })
+
+  it('picks Gemini’s newest Flash, then Claude Sonnet through OpenRouter, after Sonnet and GPT', () => {
+    const gemini = ['gemini-3.1-pro', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].map(
+      (modelId) => ({ providerId: 'gemini', modelId, name: modelId }),
+    )
+    const router = ['openai/gpt-5.5', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-haiku-5.5'].map((modelId) => ({
+      providerId: 'openrouter',
+      modelId,
+      name: modelId,
+    }))
+    expect(pickDefaultModel(gemini)?.modelId).toBe('gemini-3-flash-preview')
+    expect(pickDefaultModel(router)?.modelId).toBe('anthropic/claude-sonnet-5.5')
+    expect(pickDefaultModel([...router, ...gemini, ...openai])?.modelId).toBe('gpt-5.1')
+  })
 })
 
 describe('pickSmallModel', () => {
@@ -80,6 +94,26 @@ describe('pickSmallModel', () => {
       'claude-haiku-5-5',
     )
     expect(pickSmallModel(all, { providerId: 'openai', modelId: 'gpt-5.1' }).modelId).toBe('gpt-5.1-mini')
+  })
+
+  it('reads names as whole words: Gemini isn’t a mini, and neither is MiniMax', () => {
+    const gemini = ['gemini-3.1-pro', 'gemini-3-flash', 'gemini-2.5-flash-lite'].map((modelId) => ({
+      providerId: 'gemini',
+      modelId,
+      name: modelId,
+    }))
+    expect(pickSmallModel(gemini, { providerId: 'gemini', modelId: 'gemini-3.1-pro' }).modelId).toBe(
+      'gemini-2.5-flash-lite',
+    )
+    const router = ['minimax/minimax-m2', 'openai/gpt-5-mini:free', 'openai/gpt-5-mini'].map((modelId) => ({
+      providerId: 'openrouter',
+      modelId,
+      name: modelId,
+    }))
+    // A free variant's tight rate limits would get in the way of titles.
+    expect(pickSmallModel(router, { providerId: 'openrouter', modelId: 'minimax/minimax-m2' }).modelId).toBe(
+      'openai/gpt-5-mini',
+    )
   })
 
   it('falls back to the chat model', () => {

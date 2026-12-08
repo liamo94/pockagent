@@ -38,6 +38,7 @@ import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
+import { ShownModels } from './ShownModels'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
@@ -141,12 +142,24 @@ export function SettingsView() {
 
         <Section title="Providers">
           {withKeys.map((p) => (
-            <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
-              <ConfirmButton
-                label={p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
-                confirm={p.auth === 'api-key' ? 'Remove key?' : 'Disconnect?'}
-                onConfirm={() => void api.providers.disconnect(p.id)}
-              />
+            <Row
+              key={p.id}
+              label={p.name}
+              hint={[
+                `${p.status} · ${p.models.length} models${p.auth === 'api-key' && p.choosesModels ? ' listed' : ''}`,
+                p.auth === 'api-key' && p.keyNote,
+              ]
+                .filter(Boolean)
+                .join('. ')}
+            >
+              <div className="flex items-center gap-1.5">
+                {p.auth === 'api-key' && p.choosesModels && <ShownModels provider={p} />}
+                <ConfirmButton
+                  label={p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
+                  confirm={p.auth === 'api-key' ? 'Remove key?' : 'Disconnect?'}
+                  onConfirm={() => void api.providers.disconnect(p.id)}
+                />
+              </div>
             </Row>
           ))}
           {cliToConnect.map((p) => (

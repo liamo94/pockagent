@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-08: Gemini and OpenRouter
+
+- **`@ai-sdk/google` is pinned to 4.0.110.** Its newest, 4.0.133, is built on
+  `@ai-sdk/provider` 4.0.40, which adds a `ping` stream part the `ai` 7.0.161 we use doesn't know,
+  so its models don't type-check as ours. 4.0.110 is built on the same 4.0.35 as the rest. Move it
+  up with `ai` and the other providers together.
+- **`@openrouter/ai-sdk-provider` ignores the AI SDK's `reasoning` option.** It takes OpenRouter's
+  own `reasoning: { effort }` from `providerOptions.openrouter` instead, so a middleware moves the
+  level there. Its usage accounting (`usage: { include: true }`) puts each call's cost in
+  `providerMetadata.openrouter.usage.cost`, which we save as `TokenUsage.billed`.
+- **Gemini's model list has no dates,** and sends a bad key as a 400 ("API key not valid"), not a 401. Its too-long error says the input "exceeds the maximum number of tokens allowed".
+  OpenRouter sends running out of credit as a 402. `classifyError` knows all three. Untested
+  against the real APIs so far.
+
 ## 2026-12-08: thinking levels
 
 - **First use of the AI SDK's `reasoning` option** in chats: each chat saves a level and sends it.

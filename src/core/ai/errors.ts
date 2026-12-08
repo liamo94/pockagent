@@ -90,12 +90,23 @@ export const describeError = (error: unknown): string => classifyError(error).me
 function classifyProblem({ status, code, type, message }: ProviderProblem): ErrorInfo {
   const said = `${code ?? ''} ${type ?? ''} ${message}`
   // Before rate limits: OpenAI sends this as a 429 too, but waiting won't help.
-  if (/insufficient_quota|credit balance is too low|exceeded your current quota/i.test(said)) {
+  // OpenRouter sends running out as a 402.
+  if (
+    status === 402 ||
+    /insufficient_quota|insufficient credits|credit balance is too low|exceeded your current quota/i.test(said)
+  ) {
     return known('out-of-credit')
   }
-  if (status === 413 || /context_length_exceeded|request_too_large|prompt is too long|context window/i.test(said)) {
+  if (
+    status === 413 ||
+    /context_length_exceeded|request_too_large|prompt is too long|context window|exceeds the maximum number of tokens/i.test(
+      said,
+    )
+  ) {
     return known('too-long')
   }
+  // Gemini sends a bad key as a 400.
+  if (/API_KEY_INVALID|API key not valid/i.test(said)) return known('bad-key')
   switch (status) {
     case 401:
       return known('bad-key')
@@ -118,12 +129,13 @@ function classifyProblem({ status, code, type, message }: ProviderProblem): Erro
 
 function readProblem(error: unknown): ProviderProblem | null {
   if (APICallError.isInstance(error)) {
-    // Anthropic sends { type: 'error', error: { type, message } }; OpenAI sends { error: { message, type, code } }.
+    // Anthropic sends { type: 'error', error: { type, message } }; OpenAI sends { error: { message, type, code } };
+    // Gemini sends { error: { code, message, status } }.
     const body = parseErrorBody(error.responseBody)
     return {
       status: error.statusCode,
       code: text(body?.code),
-      type: text(body?.type),
+      type: text(body?.type) ?? text(body?.status),
       message: text(body?.message) ?? error.message,
     }
   }

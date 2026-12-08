@@ -19,6 +19,11 @@ it into each provider's own setting:
   `thinking: { type: 'disabled' }`, except on models that can't stop thinking, which get the
   lowest setting they have.
 - **OpenAI** takes `reasoning.effort` (or `reasoning_effort` on the older Chat Completions API).
+- **Gemini** takes `thinkingConfig` in its `generationConfig`: a `thinkingLevel` on Gemini 3 and
+  later, a `thinkingBudget` in tokens before that, where 0 is off.
+- **OpenRouter** takes `reasoning.effort` and passes it on to each model in its own terms. Its AI SDK
+  provider doesn't read the SDK's `reasoning` option, so a small middleware moves the level into
+  OpenRouter's own provider option (`withReasoning`). Max goes as `xhigh`, its top.
 - **Claude Code** takes `effort`, set on the run through the Agent SDK (`--effort` on the command
   line). It has no Off.
 

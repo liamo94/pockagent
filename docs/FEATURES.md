@@ -44,7 +44,11 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **More providers and local models** (Phase 6): Gemini, OpenRouter, Ollama, LM Studio.
+- **Local models** (Phase 6): Ollama and LM Studio.
+- **Prompt caching for Claude through OpenRouter** (Phase 6). Claude there doesn't use the prompt
+  cache yet, so a long chat costs more than on an Anthropic key.
+  _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
+  marks, work only when the router passes them through._
 - **Apple Intelligence** (Phase 6). Apple's on-device model, free and offline, as an option and as
   the model when you haven't added one. Its context window is small, so it suits quick questions
   better than long chats. Windows has an equivalent on Copilot+ PCs; Linux has local models (Later).

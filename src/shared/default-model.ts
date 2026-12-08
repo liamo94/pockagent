@@ -2,7 +2,8 @@ import { sameModel } from './model-ref'
 import { costTier } from './pricing'
 import type { ModelInfo, ModelRef } from './types'
 
-const isSmall = (id: string): boolean => /(haiku|mini|nano)/.test(id)
+/** A small model's name, as whole words: `gemini` isn't a `mini`. */
+const isSmall = (id: string): boolean => /(^|[-/.])(haiku|mini|nano|lite)([-.:]|$)/.test(id)
 
 /**
  * Pro-tier models cost many times more, so you only get one by picking it yourself. Goes by
@@ -13,8 +14,9 @@ const isVeryExpensive = (m: ModelInfo): boolean =>
 
 /**
  * A sensible default chat model: Sonnet through Claude Code if it's connected (your plan
- * already pays for it), then the newest full-size Claude Sonnet or GPT on an API key. Never a
- * Pro-tier model, unless that's all there is.
+ * already pays for it), then the newest full-size Claude Sonnet or GPT on an API key, then
+ * Gemini's newest Flash, then Claude Sonnet through OpenRouter. Never a Pro-tier model, unless
+ * that's all there is.
  */
 export function pickDefaultModel(all: ModelInfo[]): ModelRef | null {
   const affordable = all.filter((m) => !isVeryExpensive(m))
@@ -23,6 +25,8 @@ export function pickDefaultModel(all: ModelInfo[]): ModelRef | null {
     (m: ModelInfo) => m.providerId === 'claude-code' && m.modelId === 'sonnet',
     (m: ModelInfo) => m.providerId === 'anthropic' && m.modelId.includes('sonnet'),
     (m: ModelInfo) => m.providerId === 'openai' && m.modelId.startsWith('gpt-') && !isSmall(m.modelId),
+    (m: ModelInfo) => m.providerId === 'gemini' && /-flash(-preview)?$/.test(m.modelId),
+    (m: ModelInfo) => m.providerId === 'openrouter' && /^anthropic\/claude-(.*-)?sonnet/.test(m.modelId),
     (m: ModelInfo) => !isSmall(m.modelId),
     () => true,
   ]

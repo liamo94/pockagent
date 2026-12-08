@@ -8,4 +8,6 @@ export const providersApi = ({ providers }: AppContext): ApiGroups['providers'] 
   disconnect: (providerId) => providers.disconnect(providerId),
   refreshModels: () => providers.refreshModels(),
   defaultModel: () => providers.defaultModel(),
+  allModels: (providerId) => providers.allModels(providerId),
+  showModels: async (providerId, modelIds) => providers.showModels(providerId, modelIds),
 })

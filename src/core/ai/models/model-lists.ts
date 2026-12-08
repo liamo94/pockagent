@@ -29,12 +29,15 @@ export function prettyName(id: string): string {
     .replace(/^GPT /, 'GPT-')
 }
 
+/**
+ * Names that mark a provider's small, cheap models, best first. Whole words, so `gemini` isn't a
+ * `mini` and neither is `minimax`.
+ */
+const SMALL = ['haiku', 'flash-lite', 'mini', 'nano', 'flash'].map((word) => new RegExp(`(^|[-/.])${word}([-.:]|$)`))
+
 /** The cheapest model from the same provider, for side jobs like titles and summaries. */
 export function pickSmallModel(models: ModelInfo[], chatModel: ModelRef): ModelRef {
-  const sameProvider = models.filter((m) => m.providerId === chatModel.providerId)
-  const small =
-    sameProvider.find((m) => m.modelId.includes('haiku')) ??
-    sameProvider.find((m) => m.modelId.includes('mini')) ??
-    sameProvider.find((m) => m.modelId.includes('nano'))
+  const sameProvider = models.filter((m) => m.providerId === chatModel.providerId && !m.modelId.endsWith(':free'))
+  const small = SMALL.map((word) => sameProvider.find((m) => word.test(m.modelId))).find(Boolean)
   return small ? { providerId: small.providerId, modelId: small.modelId } : chatModel
 }

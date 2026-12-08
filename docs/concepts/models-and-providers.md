@@ -5,8 +5,8 @@ yourself. You send it text over HTTP and it sends text back.
 
 A **provider** is who you send it to, and how you prove you may. pockagent has two kinds:
 
-- **API key providers** (Anthropic, OpenAI). You paste a key, we send it with every request, and
-  the provider bills you per token. See `core/ai/models/providers/anthropic.ts`.
+- **API key providers** (Anthropic, OpenAI, Gemini, OpenRouter). You paste a key, we send it with
+  every request, and the provider bills you per token. See `core/ai/models/providers/anthropic.ts`.
 - **CLI providers** (Claude Code). You've already signed in to a command-line app with your
   subscription. We run that app and it talks to the model, so we never see your login and usage
   counts against your plan. See `core/ai/models/providers/claude-code.ts`.
@@ -50,9 +50,34 @@ always the newest: `fable` stood for Fable 5.1 after Fable 5.2 came out. Claude 
 same windows itself (`getContextUsage` in the Agent SDK, without sending anything), 1M tokens for
 the 5.x models and 200K for Haiku 4.5.
 
+## Routers
+
+Most providers sell their own models. A **router** like OpenRouter sells everyone's: one key and
+one bill reach Claude, GPT, Gemini, DeepSeek, Llama and hundreds more. It forwards each request to
+a company that hosts the model (sometimes one of several, at different prices), and passes the
+reply back in one shape, OpenAI's. That's handy for trying a model without opening an account
+with its maker, and for open models nobody in particular sells.
+
+Three things work differently (`core/ai/models/providers/openrouter.ts`):
+
+- **Its own list is the catalogue.** OpenRouter's `/models` already has each model's price, window,
+  inputs and whether it reasons, so models.dev isn't needed. Prices come as dollars a token, as
+  strings, and are turned into dollars a million tokens like the rest.
+- **Too many models for a picker.** The pickers list a short list (each big maker's newest
+  flagship and cheap model) until you choose your own in Settings. The rest are still known, so a
+  chat on one you've since hidden keeps its limits and price.
+- **It says what each call cost.** Its usage accounting returns the real cost, since the host it
+  picked may not charge the listed price. That's saved as `TokenUsage.billed`, which wins over
+  working it out from the price (see [tokens and cost](tokens-and-cost.md#what-we-record)).
+
+Gemini (`providers/gemini.ts`) is an ordinary provider, but its list has no dates, so the version
+in each name sorts it, and its free tier lets Google use what you send to improve its products,
+which the key form says.
+
 ## Picking a model
 
 Bigger models are smarter, slower and cost more. Most chats don't need the biggest one. pockagent
 defaults to a Sonnet-class model (`shared/default-model.ts`) and uses the smallest model from the
-same provider to write chat titles (`pickSmallModel`), because naming a chat is easy. Summaries use
+same provider to write chat titles (`pickSmallModel`, which looks for Haiku, Flash-Lite, mini, nano
+or Flash as whole words: `gemini` has `mini` in it), because naming a chat is easy. Summaries use
 it too, reading a chat too long for it in chunks (see [context](context.md#summarising)).
