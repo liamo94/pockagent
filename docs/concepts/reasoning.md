@@ -62,7 +62,8 @@ organisation's limit, or its own default when given none. It doesn't say so in t
 Agent SDK can ask it before the message goes: `getSettings()` returns `applied.effort`, the level
 it will really send (null for a model without effort, like Haiku 4.5). The harness asks as each
 run starts and reports that level in the body, so `sentReasoning` finds it like any other. Asked
-for Extra high, Opus 4.6 is sent High.
+for Extra high, Opus 4.6 is sent High. If it can't say within five seconds, or you stop the reply
+first, the level asked for stands, so a stopped reply never waits on it.
 
 ## Seeing it
 

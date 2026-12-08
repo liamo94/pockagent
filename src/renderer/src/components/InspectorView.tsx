@@ -347,8 +347,8 @@ function DiffTab({ request }: { request: RecordedRequest }) {
         </p>
         <p className="text-xs text-muted-foreground">
           The system prompt counts as a message. The cache can only read the start that matches, up to the last
-          request’s breakpoint, and only within 5 minutes and past the minimum length: Prompt cache above says what it
-          did.
+          request’s breakpoint, and only while the cache lasts and past the minimum length: Prompt cache above says what
+          it did.
         </p>
         {diff.modelChanged && (
           <p className="text-xs">A different model. Each model has its own cache, so nothing is read back.</p>

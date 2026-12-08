@@ -73,6 +73,19 @@ describe('markBreakpoints', () => {
   })
 })
 
+describe('the 1-hour cache', () => {
+  it('marks both breakpoints for an hour when Settings says so', () => {
+    const prompt: LanguageModelV4Prompt = [
+      { role: 'system', content: 'Be brief.' },
+      { role: 'user', content: [{ type: 'text', text: 'hi' }] },
+    ]
+    expect(markBreakpoints(prompt, '1h').map((m) => m.providerOptions)).toEqual([
+      { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } },
+      { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } },
+    ])
+  })
+})
+
 describe('withCacheBreakpoints', () => {
   it('hands the provider the breakpoints on a reply', async () => {
     const inner = model()

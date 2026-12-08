@@ -22,6 +22,11 @@ export interface ModelPrice {
   cacheRead?: number
   /** Writing to the prompt cache: Anthropic charges a little more than `input`. Missing means the same as `input`. */
   cacheWrite?: number
+  /**
+   * Writing to Anthropic's 1-hour cache, which costs twice `input`. `cacheWrite` is the 5-minute
+   * cache's price, the one models.dev gives. Missing means twice `input`.
+   */
+  cacheWriteHour?: number
   /** A transcription model's price per minute of audio, in USD (shared/audio.ts). */
   audioMinute?: number
 }
@@ -319,6 +324,8 @@ export interface TokenUsage {
   cachedInputTokens?: number
   /** Included in inputTokens: written to the provider's prompt cache, which costs a little more. */
   cacheWriteTokens?: number
+  /** Included in cacheWriteTokens: written to Anthropic's 1-hour cache, which costs more again. */
+  cacheWriteHourTokens?: number
   /**
    * Our estimate, not the provider's count. Providers count a reply when it finishes, so one that
    * was stopped or broke off partway has no count, though the provider charged for it.
@@ -348,7 +355,7 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'replay' | 'transcription' | 'description'
+  kind: 'reply' | 'continue' | 'title' | 'summary' | 'recap' | 'replay' | 'transcription' | 'description'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string

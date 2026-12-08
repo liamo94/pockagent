@@ -259,7 +259,7 @@ export class ProviderRegistry {
       this.logUsage,
     )
     const recorded = this.recorder.wrap(metered, { ref, label, price, ...(diagnoser ? { diagnoser } : {}) })
-    return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label) : recorded
+    return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label, this.settings.settings.cacheTtl) : recorded
   }
 
   /**

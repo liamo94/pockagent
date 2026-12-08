@@ -24,6 +24,7 @@ const KINDS: Record<UsageEntry['kind'], string> = {
   continue: 'Continued replies',
   title: 'Titles',
   summary: 'Summaries',
+  recap: 'Recaps',
   replay: 'Replays',
   transcription: 'Transcriptions',
   description: 'Image descriptions',

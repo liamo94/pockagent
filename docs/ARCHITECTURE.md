@@ -56,6 +56,8 @@ core/
                   ProviderRegistry wraps every model it hands out with it.
     prompt-caching.ts  Marks Anthropic's cache breakpoints on a reply's request. Wraps the
                   recorded model, so the inspector shows them.
+    cache-diagnosis.ts  While recording, a fetch for Anthropic that asks why each reply missed
+                  the cache, for the inspector.
     count-tokens.ts  Counts a request exactly with the provider's free counting endpoint.
     usage-meter.ts  Logs every model call's tokens and cost, for the usage dashboard. Middleware
                   on every model ProviderRegistry hands out, always on.

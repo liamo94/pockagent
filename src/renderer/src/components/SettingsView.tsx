@@ -7,6 +7,7 @@ import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
+import { CACHE_TTL_NAMES, CACHE_TTLS, type CacheTtl } from '@shared/settings'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import { parseSpendingAmount, spendingLabel, type SpendingPeriod } from '@shared/spending'
@@ -337,6 +338,30 @@ export function SettingsView() {
                   {THINKING_LEVELS.map((level) => (
                     <DropdownMenuRadioItem key={level} value={level}>
                       {thinkingName(level)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
+          <Row
+            label="Prompt cache"
+            hint="How long Anthropic keeps a chat to read again for less. An hour costs more to write (2× input, not 1.25×), but a reply after a longer pause doesn’t write the whole chat again."
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  {CACHE_TTL_NAMES[settings.cacheTtl]}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.cacheTtl}
+                  onValueChange={(ttl) => update({ cacheTtl: ttl as CacheTtl })}
+                >
+                  {CACHE_TTLS.map((ttl) => (
+                    <DropdownMenuRadioItem key={ttl} value={ttl}>
+                      {CACHE_TTL_NAMES[ttl]}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
