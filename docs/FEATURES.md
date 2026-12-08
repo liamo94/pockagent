@@ -49,7 +49,8 @@ _Idea_ line says what it is.
   marks, work only when the router passes them through._
 - **Apple Intelligence that streams** (Phase 7). Through Shortcuts it answers all at once, after a
   few seconds. A small Swift helper with the Foundation Models framework would stream, know its real
-  window, and hold the model to a schema.
+  window, and hold the model to a schema. Talking to it over stdin and stdout would also keep a
+  temporary chat's text out of the temp folder, where `shortcuts run` needs it as a file.
   _Idea: the same model behind two doors: an automation action that hands back finished text, or
   the framework that streams it token by token._
 - **Codex** on your ChatGPT plan (Phase 9).

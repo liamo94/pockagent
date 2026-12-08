@@ -49,10 +49,11 @@ that. Tasks 14 and 15 are follow-ups from Phase 6's last tasks. All are free, bu
 ask before using one.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
-Touch ID, moved to Later); a review; then one sitting with keys and the Claude Code plan for 15, 14, 8 and 9; then
-the local ones, 10, 11 and 12, with 7 and 13 next to each other since both need a Swift helper,
-and 6 last, since it needs local models that really work; and a review at the end. 16 came from
-1, and 17 from 4; their places are for the first review to decide.
+Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15, 14, 8 and 9; then
+17, since losing the Keychain entry loses every chat; then the local ones, 10, 11 and 12, with 7
+and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
+really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
+review.
 
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
    models.dev. Needs 6.13, and 7.7 for audio.
@@ -85,7 +86,10 @@ and 6 last, since it needs local models that really work; and a review at the en
     errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
     big the window really is on this macOS. Its usage is estimated, so mark it as such (the
     reply's "~"). Then export the shortcut, read the action's identifier, and ship a signed
-    ready-made file (`shortcuts sign`) so the steps become one double-click.
+    ready-made file (`shortcuts sign`) so the steps become one double-click. Also see whether
+    `shortcuts run` reads its input from stdin (`--input-path -`): the chat goes through a file in
+    the temp folder now, deleted after, which a temporary chat (7.2) shouldn't need. Found by the
+    first review.
 13. **A Swift helper for Apple Intelligence.** The Foundation Models framework streams, says its
     window (`contextSize`), and has guided generation, which holds the model to a schema
     (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,

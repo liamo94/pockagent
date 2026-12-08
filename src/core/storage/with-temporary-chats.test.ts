@@ -69,7 +69,7 @@ describe('WithTemporaryChats', () => {
     await store.deleteChat(chat.id)
     vi.advanceTimersByTime(UNDO_TEMPORARY_FOR + 1)
     expect(temporary.holds('chat', chat.id)).toBe(false)
-    await store.restoreChat(chat.id)
+    await expect(store.restoreChat(chat.id)).rejects.toThrow('That temporary chat is gone')
     expect(await store.getChat(chat.id)).toBeNull()
   })
 

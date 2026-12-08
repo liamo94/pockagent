@@ -203,11 +203,12 @@ export interface ChatStore {
   /**
    * Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included.
    * With `keepChatsFor` (ms, 7.3), it also erases every chat whose last message is older than that,
-   * and what was deleted from chats more than KEEP_DELETED_BRIEFLY_FOR ago.
+   * apart from those in `spare` (the one on screen, one replying), and what was deleted from chats
+   * more than KEEP_DELETED_BRIEFLY_FOR ago.
    */
-  purgeDeleted(keepChatsFor?: number | null): Promise<void>
-  /** How many chats have had no message for `ms`: what purgeDeleted(ms) would erase. */
-  countUnusedChats(ms: number): Promise<number>
+  purgeDeleted(keepChatsFor?: number | null, spare?: string[]): Promise<void>
+  /** How many chats have had no message for `ms`: what purgeDeleted(ms, spare) would erase. */
+  countUnusedChats(ms: number, spare?: string[]): Promise<number>
   /** Keeps one model call's usage for good (core/ai/usage-meter.ts). */
   logUsage(entry: UsageEntry): Promise<void>
   /** Logged usage from `since` on, oldest first. */

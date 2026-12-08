@@ -623,6 +623,11 @@ export class ChatService {
     return this.runner.isRunning(chatId)
   }
 
+  /** The chat on screen and those with a reply running, which Keep chats (7.3) mustn't erase. */
+  inUse(): string[] {
+    return [...new Set([...(this.viewing ? [this.viewing] : []), ...this.runner.running()])]
+  }
+
   async deleteChat(chatId: string): Promise<void> {
     this.runner.stop(chatId)
     await this.deps.store.deleteChat(chatId)

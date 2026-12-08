@@ -45,6 +45,18 @@ describe('findSecrets', () => {
     expect(found(`export GITHUB_TOKEN=correcthorse`)).toEqual([['token', 'correcthorse']])
   })
 
+  it('finds the other names a key or password goes by', () => {
+    expect(found('ENCRYPTION_KEY=abcdef123456')).toEqual([['secret', 'abcdef123456']])
+    expect(found('SECRET_KEY_BASE=abcdef1234567890')).toEqual([['secret', 'abcdef1234567890']])
+    expect(found('passphrase: abc123def')).toEqual([['password', 'abc123def']])
+  })
+
+  it('finds a secret inside another value, as in a link’s query', () => {
+    expect(found('jdbc:mysql://localhost:3306/db?user=root&password=hunter22')).toEqual([['password', 'hunter22']])
+    // Only to the next `&`.
+    expect(found('url: https://example.com/cb?token=abc123def456&next=/home')).toEqual([['token', 'abc123def456']])
+  })
+
   it('prefers the known format to the name', () => {
     expect(found(`OPENAI_API_KEY=${OPENAI}`)).toEqual([['OpenAI key', OPENAI]])
   })
@@ -53,6 +65,8 @@ describe('findSecrets', () => {
     expect(found('postgres://app:s3cretpw@db.local:5432/app')).toEqual([['password', 's3cretpw']])
     const jwtLike = chars(30)
     expect(found(`Authorization: Bearer ${jwtLike}`)).toEqual([['token', jwtLike]])
+    expect(found('REDIS_URL=redis://:s3cretpw@cache:6379')).toEqual([['password', 's3cretpw']])
+    expect(found('Authorization: Basic YWRtaW46aHVudGVyMjI=')).toEqual([['password', 'YWRtaW46aHVudGVyMjI=']])
   })
 
   it('leaves code, placeholders and things that only look random', () => {
@@ -68,6 +82,10 @@ describe('findSecrets', () => {
       'TOKEN=${TOKEN}',
       'SECRET=xxxxxxxx',
       'max_tokens: 4096',
+      'maxOutputToken: 128000',
+      'apiKey: process.env.OPENAI_API_KEY!,',
+      'const token = `Bearer ${accessToken}`',
+      'mysql://user:@localhost',
       'commit 3f9a1c2b7e4d5a6f8b9c0d1e2f3a4b5c6d7e8f90',
       'id 550e8400-e29b-41d4-a716-446655440000',
       'pip install scikit-learn',
@@ -77,7 +95,8 @@ describe('findSecrets', () => {
   })
 
   it('finds nothing in a mask, so masked text is clean', () => {
-    const text = `KEY ${OPENAI}\nPASSWORD=hunter22`
+    const text = `KEY ${OPENAI}\nPASSWORD=hunter22\n{ "password": "hunter23", "token": "abc123def456" }\npostgres://app:s3cretpw@db`
+    expect(masked(text)).toContain('"password": "[password 2]"')
     expect(findSecrets(masked(text))).toEqual([])
   })
 })
