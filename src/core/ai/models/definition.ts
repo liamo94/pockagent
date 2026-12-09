@@ -131,6 +131,8 @@ export interface LocalProvider extends Base {
    * limits, and one that would turn thinking off by default leaves it on where the model thinks.
    */
   languageModel(url: string, modelId: string, info?: ModelInfo): LanguageModelV4
+  /** Unloads the models it loaded for pockagent (LM Studio), for quitting. Never throws. */
+  release?(): Promise<void>
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each CLI provider has its own Connection type

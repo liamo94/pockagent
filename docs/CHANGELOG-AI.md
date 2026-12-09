@@ -4,6 +4,17 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: LM Studio's window (7.11)
+
+- **LM Studio 0.4's REST API can load a model with a window**: `POST /api/v1/models/load` with
+  `model` and `context_length`, answering with an `instance_id` that `POST /api/v1/models/unload`
+  takes. It takes no `ttl` ("Unrecognized key(s) in object: 'ttl'"), unlike its on-demand loads
+  (an hour) and `lms load --ttl`, so pockagent times the hour itself and unloads on quit. The
+  first load of Qwen3 1.7B ever took 14 s; after that, a first reply at 32K, load and all, took
+  5 s.
+- A 9K-token chat on Qwen3 1.7B now fits without compacting; at the 4K pockagent assumed before,
+  every message compacted.
+
 ## 2026-12-09: Ollama and LM Studio for real (7.10)
 
 Tried on Ollama 0.40.21 (qwen3:1.7b, gemma3:4b, smollm2:360m) and LM Studio 0.4.30 (Qwen3 1.7B
