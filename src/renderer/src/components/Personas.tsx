@@ -51,7 +51,7 @@ export function Personas() {
 }
 
 function PersonaRow({ persona, onOpen }: { persona: Persona; onOpen: () => void }) {
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   return (
     <button
       type="button"

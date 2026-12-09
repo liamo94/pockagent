@@ -25,8 +25,8 @@ to each other. "Concept page" means the change adds or updates a page in
    selected text, screenshots, quick answers and every kind of attachment. Phase 5, done, made
    replies render better and stay fast: diagrams, maths, previews, images and formatted copy.
    Phase 6 covers control over the model and its context.
-3. **Phase 7 adds privacy before Phase 8 starts pulling files into chats,** and Phase 9 lets the
-   model act through tools.
+3. **Phase 7, done, added privacy before Phase 8 starts pulling files into chats,** and Phase 9
+   lets the model act through tools.
 4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
@@ -57,16 +57,9 @@ models that really work (done); then 16 (done); and a review at the end (done). 
 review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
 placed them at that review: 8 (done), 9 (done) and 18 (done) in one sitting with the keys, then
 20 (done) and 22 (done), finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
-23 came from 9 and 24 from a checkpoint review after 18 (done). Both stay in this phase, after 20
-and 22 (23 done): 23 because spending limits on a key run low without it, and 24 since it's small and also
-about a chat's cost. Then the phase is done.
-
-24. **A chat's model when the pickers hide it.** The window looks a model up (its price, name,
-    whether it sees images) in the providers' lists (`s.providers`), which have only what the
-    pickers show. A chat on an OpenRouter model you've unticked isn't found: the cold-chat note
-    gives no cost, for one. Main has them all (`ProviderRegistry.models()`, which measures the
-    chat for the nearly-full warning); the window needs them too, for the chats it shows. Found by
-    the checkpoint review.
+23 came from 9 and 24 from a checkpoint review after 18 (done). Both stayed in this phase, after 20
+and 22: 23 because spending limits on a key ran low without it, and 24 since it's small and also
+about a chat's cost (both done). Every Phase 7 task has shipped.
 
 ## Phase 8: Files and folders
 

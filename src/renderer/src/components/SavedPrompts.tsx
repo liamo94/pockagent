@@ -56,7 +56,7 @@ export function SavedPrompts() {
 }
 
 function PromptRow({ prompt, onOpen }: { prompt: SavedPrompt; onOpen: () => void }) {
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const files = prompt.attachments.length
   const about = [
     prompt.model && modelName(models, prompt.model),

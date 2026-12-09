@@ -38,7 +38,7 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
   const [instructions, setInstructions] = useState(() => recordedInstructions(request.call))
   // The requests already listed when you pressed Replay, so the new one can be told apart.
   const [before, setBefore] = useState<Set<string> | null>(null)
-  const chosen = providers.flatMap((p) => p.models).find((m) => key(m) === model)
+  const chosen = useStore((s) => s.models).find((m) => key(m) === model)
   const thinks = chosen?.capabilities?.reasoning !== false
 
   // Opens the replay as soon as the recorder has it.

@@ -141,6 +141,8 @@ interface State {
   ready: boolean
   settings: Settings | null
   providers: ProviderInfo[]
+  /** Every model the connected providers have, unticked ones too (7.24). Look models up here. */
+  models: ModelInfo[]
   defaultModel: ModelRef | null
   chats: Chat[]
   /** What each chat is doing, from main. No entry means idle with nothing new. */
@@ -452,8 +454,12 @@ export const useStore = create<StoreState>()((set, get) => {
     set((s) => ({ pins: { ...s.pins, [chatId]: pins } }))
   }
   const loadProviders = async (): Promise<void> => {
-    const [providers, defaultModel] = await Promise.all([api.providers.list(), api.providers.defaultModel()])
-    set({ providers, defaultModel })
+    const [providers, models, defaultModel] = await Promise.all([
+      api.providers.list(),
+      api.providers.models(),
+      api.providers.defaultModel(),
+    ])
+    set({ providers, models, defaultModel })
   }
   /** Fetches the inspected request in full when it's a new one, or still streaming. */
   const loadInspected = async (): Promise<void> => {
@@ -811,6 +817,7 @@ export const useStore = create<StoreState>()((set, get) => {
     ready: false,
     settings: null,
     providers: [],
+    models: [],
     defaultModel: null,
     chats: [],
     statuses: {},

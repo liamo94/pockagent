@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   commandContext,
+  currentModelInfo,
   currentPersona,
   newChatStart,
   quickModelFor,
@@ -10,7 +11,7 @@ import {
 import { availableModel } from './model-ref'
 import { levelToSend } from './reasoning'
 import { DEFAULT_SETTINGS } from './settings'
-import type { Chat, Message, Persona, ProviderInfo } from './types'
+import type { Chat, Message, ModelInfo, Persona, ProviderInfo } from './types'
 
 const chat = (id: string, archivedAt: number | null = null): Chat =>
   ({ id, title: id, archivedAt, model: { providerId: 'anthropic', modelId: 'opus' } }) as Chat
@@ -39,6 +40,7 @@ const base: CommandState = {
   pins: {},
   defaultModel: null,
   providers: [anthropic],
+  models: anthropic.models,
   settings: null,
   expanded: false,
   pinned: false,
@@ -55,6 +57,20 @@ describe('commandContext', () => {
     expect(ctx.lastReply).toBe('hello')
     expect(ctx.providerName).toBe('Anthropic')
     expect(ctx.modelName).toBe('Claude Opus')
+  })
+
+  it('finds a chat’s model the pickers leave out (7.24)', () => {
+    const routed = { providerId: 'openrouter', modelId: 'anthropic/claude-haiku-5.5' } as const
+    const openrouter = { id: 'openrouter', name: 'OpenRouter', connected: true, models: [] } as unknown as ProviderInfo
+    const unticked = { ...routed, name: 'Claude Haiku 5.5', price: { input: 0.1, output: 0.5 } } as ModelInfo
+    const s = {
+      ...base,
+      chats: [{ ...chat('c1'), model: routed }],
+      providers: [anthropic, openrouter],
+      models: [...anthropic.models, unticked],
+    }
+    expect(commandContext(s).modelName).toBe('Claude Haiku 5.5')
+    expect(currentModelInfo(s)).toBe(unticked)
   })
 
   it('has no chat while Settings covers it', () => {
@@ -197,6 +213,7 @@ describe('quickStart', () => {
     ...base,
     currentChatId: null,
     providers,
+    models: providers.flatMap((p) => p.models),
     personas: [editor],
     settings: { ...DEFAULT_SETTINGS, newChatPersona: 'p1', quickModel: haiku },
   }

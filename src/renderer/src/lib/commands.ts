@@ -210,7 +210,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     copyText(ctx.lastReplyCard ?? markdownToPlainText(ctx.lastReply!), 'Reply copied as plain text.'),
   'copy-last-code-block': (ctx) => copyText(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),
   'copy-chat-markdown': (ctx) => {
-    const models = useStore.getState().providers.flatMap((p) => p.models)
+    const models = useStore.getState().models
     copyText(
       chatToMarkdown(ctx.chat!, ctx.messages, (ref) => modelName(models, ref)),
       'Chat copied as Markdown.',
