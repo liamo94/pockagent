@@ -46,8 +46,8 @@ they finished the phase (done). Trying group C's providers for real moved to Pha
 Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
 Intelligence without trying them against the real thing: trying each for real, and what waits on
 that. Tasks 14 and 15 were follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
-ask before using one. 8 and 9 wait for Gemini and OpenRouter keys, which Liam is getting now
-(OpenRouter up to $1, for 9's paid Claude calls).
+ask before using one. Liam added Gemini and OpenRouter keys at the end review; 8 used only free
+models (done), and 9 has up to $1 on OpenRouter for its paid Claude calls.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
@@ -55,26 +55,22 @@ Touch ID, moved to Later); a review (done); then one sitting with keys and the C
 Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
 models that really work (done); then 16 (done); and a review at the end (done). 16 came from 1 and 17 from 4, placed by the first
 review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
-placed them at that review: 8, 9 and 18 in one sitting with the keys, then 20 and 22, finish the
-phase; 19 moved to Later and 21 to Phase 9 (9.23).
+placed them at that review: 8 (done), 9 and 18 in one sitting with the keys, then 20 and 22,
+finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
 
-8. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
-   Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
-   nothing: add each key, check the model lists and short list, send a chat, an image and a PDF,
-   try each thinking level and read the inspector's Thinking line, Count exactly on Gemini, a
-   bad key, and OpenRouter's billed cost against its dashboard. Send a reply shape (6.11) to a
-   model with `structured_outputs` and one without, and see whether OpenRouter picks a host that
-   ignores the schema; if it does, send `provider.require_parameters` with a schema. Fix what
-   differs. Ask before using a key.
 9. **Prompt caching for Claude through OpenRouter.** OpenRouter passes Anthropic's cache marks
    through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
    for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
    caches implicitly, as OpenAI does. Concept page: prompt caching.
-18. **Thinking at Default on an Anthropic key.** The AI SDK sends `display: 'summarized'` only
-    with a level. At Default it sends no `thinking` at all, so the API's own default decides
-    whether a reply shows its thinking, and for Claude Code that default was to send it empty
-    (7.14). Send a chat at Default on the newest models (ask first, it costs a little) and, if the
-    thought is empty, ask for the summary there too. Found by 7.14. Concept page: reasoning.
+18. **Show thinking wherever the provider offers a summary.** Each provider only sends its
+    model's thinking when asked, and pockagent doesn't always ask. Anthropic: the AI SDK sends
+    `display: 'summarized'` only with a level, so at Default the API's own default decides, and
+    for Claude Code that was to send it empty (7.14). Gemini: thoughts come only with
+    `thinkingConfig.includeThoughts`, which nothing sends, so 7.8 saw none at any level. OpenAI:
+    reasoning summaries need `reasoningSummary`. One rule for all three, as 7.14 chose for Claude
+    Code: chat replies ask for the summary, side jobs don't. Send a chat at Default and at a level
+    on each (ask first, it costs a little). Found by 7.14, widened by 7.8 (Liam's choice). Concept
+    page: reasoning.
 20. **A new recovery code.** If the code leaks, anyone with it and a copy of the data folder (a
     backup, an old disk) can read the chats. Make a new key and rekey the database with it
     (`PRAGMA rekey`, as 7.4's encryptInPlace does), so the old code stops opening this file. Old

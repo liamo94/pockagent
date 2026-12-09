@@ -4,6 +4,33 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: Gemini and OpenRouter with real keys (7.8)
+
+Tried with a Gemini free-tier key and OpenRouter's `:free` models.
+
+- **Gemini retired its 2.5 models for new keys**, but still lists them: a call says "no longer
+  available to new users" (a 404). pockagent now hides a model once its provider says the key
+  can't use it (`keyCantUse`, `AppState.refusedModels`).
+- **Gemini's free tier speaks of quota, not credit**: "You exceeded your current quota", with a
+  `generate_content_free_tier_…` metric and a `limit`. A limit of 0 means the free tier doesn't
+  include the model (Omni, Gemini's video model); anything else is a limit to wait out. It used to
+  read as "out of credit" (`core/ai/errors.ts`).
+- **Gemini's list has Nano Banana (images), Omni (video), Transcribe and `-customtools`** among its
+  `generateContent` models, and keeps a `-preview` after its release. The filter leaves them out.
+- **OpenRouter's model list says how each model thinks**: `reasoning: { mandatory,
+supported_efforts, default_effort }`. 158 of 376 thinking models can't stop, and refuse Off
+  ("Reasoning is mandatory for this endpoint and cannot be disabled"), which broke their titles.
+  Efforts now include `max` and `minimal`. Each model's levels come from there now, and Max is
+  sent as `max` rather than `xhigh`.
+- **A model that has to think spends a short reply's tokens thinking**: a title's 30 went 28 on
+  thinking, cut off with no text. Side jobs on such a model get room for it (`roomFor`).
+- **OpenRouter's names moved on**: GPT-6 is Astra, Sol, Terra and Luna, and Gemini 4 is Argon,
+  Carbon, Neon and Hydrogen, so the short list's rules picked a `-customtools` variant and a
+  year-old mini. Updated.
+- **`provider.require_parameters`** now goes with every OpenRouter request that has a schema, so
+  only hosts that take one answer. A free model's host (Google AI Studio, for Gemma) was rate
+  limited all afternoon, which a busy `:free` model does.
+
 ## 2026-12-09: transcription on your Mac (7.7)
 
 - **SpeechAnalyzer runs from a plain command-line program** (macOS 27.2): no app bundle and no

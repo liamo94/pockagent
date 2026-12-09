@@ -38,7 +38,7 @@ const LABELS: Record<ModelMessage['role'], string | null> = {
 }
 
 export class Summariser {
-  constructor(private providers: Pick<ProviderRegistry, 'languageModel' | 'models'>) {}
+  constructor(private providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'listedModels'>) {}
 
   /**
    * Summarises `messages`, as buildContext makes them, with a small model from the chat's
@@ -57,9 +57,9 @@ export class Summariser {
   }): Promise<Summary> {
     const kind = input.recap ? 'recap' : 'summary'
     const instructions = PROMPTS[kind]
-    const models = await this.providers.models()
-    const model = pickSmallModel(models, input.chatModel)
-    const info = models.find((m) => sameModel(m, model))
+    const model = pickSmallModel(await this.providers.listedModels(), input.chatModel)
+    // The chat's own model, when that's the one, may not be listed (OpenRouter's), but has limits.
+    const info = (await this.providers.models()).find((m) => sameModel(m, model))
     // A model with no known limit counts as having room for anything.
     const room = info?.limits ? roomToSend(info.limits) : Infinity
     const maxChars = (Math.floor(room * SAFE_SHARE) - tokensIn(instructions)) * CHARS_PER_TOKEN

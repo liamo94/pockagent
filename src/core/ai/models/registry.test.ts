@@ -1,5 +1,5 @@
 import { classifyError } from '../errors'
-import { generateText } from 'ai'
+import { APICallError, generateText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { ModelRef, UsageEntry } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -87,6 +87,40 @@ function setup(
 }
 
 describe('ProviderRegistry', () => {
+  it('hides a model once the provider says your key can’t use it, until the key changes', async () => {
+    const retired = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new APICallError({
+          message: 'Not found',
+          url: 'https://example.com',
+          requestBodyValues: {},
+          statusCode: 404,
+          responseBody: JSON.stringify({
+            error: { code: 404, message: 'This model is no longer available to new users.' },
+          }),
+        })
+      },
+    })
+    const provider: ApiKeyProvider = {
+      ...keyed,
+      listModels: async () => [
+        { providerId: 'keyed', modelId: 'old', name: 'Old' },
+        { providerId: 'keyed', modelId: 'new', name: 'New' },
+      ],
+      languageModel: (_key, modelId) => (modelId === 'old' ? retired : model),
+    }
+    const { registry } = setup(Date.now, [provider])
+    await registry.addKey('keyed', 'good')
+    const listed = async () => (await registry.listedModels()).map((m) => m.modelId)
+    expect(await listed()).toEqual(['old', 'new'])
+    const old = await registry.languageModel({ providerId: 'keyed', modelId: 'old' }, label)
+    await expect(generateText({ model: old, prompt: 'hi', maxRetries: 0 })).rejects.toThrow()
+    expect(await listed()).toEqual(['new'])
+    expect((await registry.models()).map((m) => m.modelId)).toEqual(['new'])
+    await registry.addKey('keyed', 'good')
+    expect(await listed()).toEqual(['old', 'new'])
+  })
+
   it('tests a key before saving it', async () => {
     const { registry, keys } = setup()
     expect(await registry.addKey('keyed', 'bad')).toBe('Bad key')
@@ -307,6 +341,12 @@ describe('ProviderRegistry', () => {
       await registry.addKey('router', 'good')
       expect((await registry.models()).map((m) => m.modelId)).toEqual(['a/one', 'b/two', 'c/three'])
       expect(await registry.defaultModel()).toEqual({ providerId: 'router', modelId: 'a/one' })
+    })
+
+    it('gives side jobs only the models it lists, so a title never goes to one you didn’t pick', async () => {
+      const { registry } = make()
+      await registry.addKey('router', 'good')
+      expect((await registry.listedModels()).map((m) => m.modelId)).toEqual(['a/one'])
     })
 
     it('prices a call from its own list when models.dev doesn’t know the model', async () => {

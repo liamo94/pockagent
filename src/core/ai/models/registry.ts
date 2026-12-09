@@ -1,4 +1,5 @@
 import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
+import { wrapLanguageModel } from 'ai'
 import { pickDefaultModel } from '@shared/default-model'
 import { withArticle } from '@shared/format'
 import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
@@ -9,7 +10,7 @@ import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
 import type { TranscriptionChoice } from '../transcription'
-import { classifyError, describeError, KnownError } from '../errors'
+import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
 import { repeats, withCacheBreakpoints } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
@@ -131,6 +132,15 @@ export class ProviderRegistry {
     this.onChange()
   }
 
+  /**
+   * The models the pickers list, from every connected provider: what titles, summaries and image
+   * descriptions choose from, so they only go to a model you can see. models() has OpenRouter's
+   * hundreds, and 7.8 found a title going to one from a maker you'd never picked.
+   */
+  async listedModels(): Promise<ModelInfo[]> {
+    return (await this.list()).flatMap((p) => p.models)
+  }
+
   /** Your chosen default if it's still usable, otherwise a sensible pick from the models the pickers show. */
   async defaultModel(): Promise<ModelRef | null> {
     const chosen = this.settings.settings.defaultModel
@@ -150,6 +160,8 @@ export class ProviderRegistry {
       if (models.length === 0) return 'That key works, but it has no chat models available.'
       await this.secrets.set(providerId, key)
       this.state.setModels(providerId, models)
+      // A new key may use what the last one couldn't.
+      this.state.setRefusedModels(providerId, null)
     } catch (error) {
       return describeError(error)
     }
@@ -237,6 +249,7 @@ export class ProviderRegistry {
     if (this.find(providerId).auth === 'api-key') await this.secrets.remove(providerId)
     else this.state.setConnection(providerId, null)
     this.state.setModels(providerId, null)
+    this.state.setRefusedModels(providerId, null)
     this.onChange()
   }
 
@@ -355,7 +368,7 @@ export class ProviderRegistry {
     if (provider.auth === 'api-key') {
       const key = await this.secrets.get(provider.id)
       if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
-      return provider.languageModel(key, ref.modelId, fetch)
+      return this.hidesWhenRefused(provider.languageModel(key, ref.modelId, fetch), ref)
     }
     if (provider.auth === 'local') {
       const connection = this.local(provider)
@@ -366,6 +379,40 @@ export class ProviderRegistry {
     const connection = this.state.connection(provider.id)
     if (!connection) throw new Error(`Connect ${provider.name} in Settings to use this model.`)
     return provider.languageModel(connection, ref.modelId)
+  }
+
+  /**
+   * The model, hidden from then on if the provider says your key can't use it (keyCantUse): Gemini
+   * lists models it no longer gives new users, and ones its free tier doesn't include.
+   */
+  private hidesWhenRefused(model: LanguageModelV4, ref: ModelRef): LanguageModelV4 {
+    const notice = (error: unknown): never => {
+      if (keyCantUse(error) && !this.state.refusedModels(ref.providerId).includes(ref.modelId)) {
+        this.state.setRefusedModels(ref.providerId, [...this.state.refusedModels(ref.providerId), ref.modelId])
+        this.onChange()
+      }
+      throw error
+    }
+    return wrapLanguageModel({
+      model,
+      middleware: {
+        specificationVersion: 'v4',
+        wrapGenerate: async ({ doGenerate }) => {
+          try {
+            return await doGenerate()
+          } catch (error) {
+            return notice(error)
+          }
+        },
+        wrapStream: async ({ doStream }) => {
+          try {
+            return await doStream()
+          } catch (error) {
+            return notice(error)
+          }
+        },
+      },
+    })
   }
 
   /** Where a local app was found, or null before Connect. */
@@ -385,9 +432,13 @@ export class ProviderRegistry {
     return { ...model, ...(limits ? { limits } : {}), ...both }
   }
 
-  /** A keyed provider's models as saved, with what models.dev knows about each. */
+  /** A keyed provider's models as saved, with what models.dev knows about each, apart from ones your key can't use. */
   private keyedModels(d: ApiKeyProvider): ModelInfo[] {
-    return this.state.models(d.id).map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) }))
+    const refused = new Set(this.state.refusedModels(d.id))
+    return this.state
+      .models(d.id)
+      .filter((m) => !refused.has(m.modelId))
+      .map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) }))
   }
 
   /** The models the pickers list: all of them, or for a provider with a short list, the ones you chose. */

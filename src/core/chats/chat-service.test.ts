@@ -119,6 +119,10 @@ function setup(
       },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
     ],
+    // The pickers list them all here.
+    listedModels(this: { models: () => unknown }) {
+      return this.models()
+    },
     defaultModel: async () => null,
     billingUrl: () => 'https://example.com/billing',
     holdsToSchema: () => !options.asks,

@@ -88,8 +88,33 @@ export function classifyError(error: unknown): ErrorInfo {
 /** A short, readable reason for a failed request. */
 export const describeError = (error: unknown): string => classifyError(error).message
 
+/**
+ * Whether the provider said this key can't use the model at all, rather than not right now: one
+ * it no longer gives new users, or one the free tier doesn't include. Not OpenRouter's "No
+ * endpoints found", a 404 too, which is about the request (a reply shape no host takes).
+ */
+export function keyCantUse(error: unknown): boolean {
+  if (error instanceof KnownError || classifyError(error).kind !== 'model-unavailable') return false
+  return !/no endpoints/i.test(readProblem(RetryError.isInstance(error) ? error.lastError : error)?.message ?? '')
+}
+
+/**
+ * Gemini's free tier, which runs out by the minute and the day rather than by money. A limit of 0
+ * is a model the free tier doesn't include at all (7.8 found Gemini's video model so).
+ */
+const FREE_TIER: Record<'model-unavailable' | 'rate-limited', string> = {
+  'model-unavailable':
+    'Gemini’s free tier doesn’t include this model. Pick another, or turn on billing for the key’s project in Google AI Studio.',
+  'rate-limited': 'You’ve used Gemini’s free-tier allowance for this model for now. Wait a minute, or pick another.',
+}
+
 function classifyProblem({ status, code, type, message }: ProviderProblem): ErrorInfo {
   const said = `${code ?? ''} ${type ?? ''} ${message}`
+  // Its quota message reads like OpenAI's out of credit, but there's no credit to add.
+  if (/free_tier/i.test(said)) {
+    const kind = /limit: 0\b/.test(said) ? 'model-unavailable' : 'rate-limited'
+    return { kind, message: FREE_TIER[kind] }
+  }
   // Before rate limits: OpenAI sends this as a 429 too, but waiting won't help.
   // OpenRouter sends running out as a 402.
   if (

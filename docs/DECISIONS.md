@@ -15,24 +15,54 @@ something, and paste the answer back where you were.
 ## Providers and models
 
 - **API-key chat** with Anthropic, OpenAI, Gemini and OpenRouter, through the Vercel AI SDK.
-- **Gemini and OpenRouter** (6.12) are **untested against the real APIs**: Liam has no key for
-  either yet. Their code is tested against made-up responses in the shapes their docs give.
-  ROADMAP has a task to try both with a free-tier key.
+- **Gemini and OpenRouter** (6.12), tried with real keys in 7.8 (2026-12-09): a Gemini free-tier
+  key and OpenRouter's `:free` models, so it cost nothing apart from six stray titles (below).
+  Text, an image, a PDF, every thinking level, a reply shape, Count exactly and a bad key, on
+  Gemini 3.5 Flash and Flash-Lite, and on OpenRouter's Muse Ember, Nemotron and Gemma. Liam's
+  choices are marked.
   - **Gemini** uses a Google AI Studio key (`@ai-sdk/google`). Its list keeps chat models once each
-    (no embedding, image, speech or live models, no dated snapshots or `-latest` aliases), newest
-    version first. Prices and limits come from models.dev, or the list's own limits for a model it
-    doesn't know yet. The key form and its Settings row say that on the free tier Google may use
-    your prompts and replies to improve its products, and a billed key isn't used that way.
-    Count exactly works for it (`:countTokens`).
+    (no embedding, image, video, speech or live models, no dated snapshots or `-latest` aliases,
+    no variants for one job like `-customtools`, and no `-preview` once its release is listed),
+    newest version first. 7.8 found Nano Banana (images), Omni (video) and Transcribe there under
+    names the old filter missed. Prices and limits come from models.dev, or the list's own limits
+    for a model it doesn't know yet. The key form and its Settings row say that on the free tier
+    Google may use your prompts and replies to improve its products, and a billed key isn't used
+    that way. Count exactly works for it (`:countTokens`): 81 counted against 79 sent.
+  - **Gemini's thinking** goes as `thinkingLevel` on Gemini 3 and later: Off is sent as Minimal
+    (they can't stop), and Max as High. Its thinking isn't shown, since it's only sent when asked
+    (`includeThoughts`): 7.18 covers that, with OpenAI's and Anthropic's.
+  - **Gemini's free tier** says its limits in the words OpenAI uses for no credit ("exceeded your
+    current quota"). A `free_tier` limit of 0 is a model the free tier doesn't include, and says
+    so; any other is a limit to wait out (`core/ai/errors.ts`).
+  - **A model your key can't use is hidden** once the provider says so (Liam's choice): Gemini
+    lists its 2.5 models though they're "no longer available to new users", and models its free
+    tier doesn't include. The first call fails with the reason; from then on the pickers and side
+    jobs leave it out, until you add the key again or remove it (`AppState.refusedModels`,
+    `keyCantUse`). OpenRouter's "No endpoints found" isn't one: that's about the request.
   - **OpenRouter** uses its own AI SDK provider (`@openrouter/ai-sdk-provider`), which knows its
     thinking setting and returns what each call cost. Its own model list gives prices, windows and
     capabilities. A key is tested with `/key`, since the model list is public. The pickers list
     a short list: each big maker's newest flagship and cheap model (Claude Sonnet and Haiku, GPT
-    and GPT mini, Gemini Pro and Flash, DeepSeek, Qwen, Llama, Mistral Medium or Large), without
-    `:free` and other variants. Settings → OpenRouter → Choose models has every chat model, with
-    search, to tick more or untick them; Reset goes back to the short list (`settings.shownModels`).
-    What a call cost is what OpenRouter says it billed (`TokenUsage.billed`), not the list price.
-    No cache breakpoints yet, so Claude through OpenRouter doesn't use the prompt cache.
+    Astra and Luna or mini, Gemini Argon or Pro and Flash, DeepSeek, Qwen, Llama, Mistral Medium
+    or Large), without `:free` and other variants. 7.8 updated the names for GPT-6 and Gemini 4,
+    which had put a `-customtools` variant and a year-old mini on it. Settings → OpenRouter →
+    Choose models has every chat model, with search, to tick more or untick them; Reset goes back
+    to the short list (`settings.shownModels`). What a call cost is what OpenRouter says it billed
+    (`TokenUsage.billed`), not the list price: $0 for `:free`. No cache breakpoints yet, so Claude
+    through OpenRouter doesn't use the prompt cache (7.9).
+  - **OpenRouter's thinking levels** come from its list (`reasoning.supported_efforts`), so a model
+    offers only the levels it takes, Max included where it has it, and no Off for one that has to
+    think (158 of its 376 thinking models). Before 7.8 every model was offered Off, and Max went
+    as Extra high.
+  - **A reply shape on OpenRouter only goes to hosts that take a schema**
+    (`provider.require_parameters`, Liam's choice): fewer hosts, but the shape holds. A model
+    whose list doesn't name `structured_outputs` is asked in words, as before, with no schema.
+  - **Side jobs only use models you can see** (7.8). Titles, summaries, recaps and image
+    descriptions pick a small model from what the pickers list (`listedModels`), not all of
+    OpenRouter's hundreds: trying it sent six titles to Upstage's Solar Mini, a maker never picked
+    ($0.0000083). With only `:free` models listed, they use the chat's own model. A model that has
+    to think gets 1,024 more tokens for a title (`roomFor`), since its thinking counts towards the
+    30 a title has: 28 went on thinking, and no title was written.
 - **Local models** (6.13): Ollama and LM Studio, apps that run open models on your Mac, free and
   private. Tried against the real apps in 7.10 (Ollama 0.40.21, LM Studio 0.4.30, small Qwen 3,
   Gemma 3 and SmolLM2 models): chats, thinking Off and on, an image, a chat four times its

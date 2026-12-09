@@ -34,6 +34,11 @@ these the schema goes at the end of the system prompt with an instruction to rep
 matching JSON (`structured.md`, `askForFormat` in `core/ai/loop/structured.ts`). Good models nearly always do, but nothing
 enforces it: one might wrap it in a code fence, add a sentence, or leave a field out.
 
+Even a model whose list names `structured_outputs` may have several hosts, and not all of them
+take a schema. So a request with one tells OpenRouter to send it only to hosts that take every
+parameter it has (`provider.require_parameters`, `schemaRequired`): fewer hosts to choose from,
+but the shape holds.
+
 So every structured reply is **checked** when it finishes (`checked`, `fitsSchema` in
 `shared/structured.ts`). One that fits is saved with `format.fits: true` and shown as a card; one
 that doesn't is shown as written, with a warning. The check covers what schemas mostly use

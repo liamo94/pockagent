@@ -38,6 +38,7 @@ function setup(reply = 'The user asked about the dev server port: 5173.') {
   const big = replying('From the big model.')
   const providers = {
     models: async () => models,
+    listedModels: async () => models,
     languageModel: async (ref: { modelId: string }) => (ref.modelId === haiku.modelId ? small : big),
   } as unknown as ProviderRegistry
   return { summariser: new Summariser(providers), small, big }
@@ -157,7 +158,11 @@ describe('Summariser', () => {
   it('asks a small model that thinks for the least thinking', async () => {
     const small = replying('A summary.')
     const thinking = models.map((m) => (m.modelId === haiku.modelId ? { ...m, capabilities: { reasoning: true } } : m))
-    const providers = { models: async () => thinking, languageModel: async () => small } as unknown as ProviderRegistry
+    const providers = {
+      models: async () => thinking,
+      listedModels: async () => thinking,
+      languageModel: async () => small,
+    } as unknown as ProviderRegistry
     await new Summariser(providers).summarise({ chatId: 'c', chatModel: opus, messages: chat })
     expect(small.doGenerateCalls[0]!.reasoning).toBe('none')
   })
@@ -186,6 +191,7 @@ describe('Summariser', () => {
     const small = replying('You were checking the dev server port.')
     const providers = {
       models: async () => models,
+      listedModels: async () => models,
       languageModel: async (_ref: unknown, label: unknown) => (labels.push(label), small),
     } as unknown as ProviderRegistry
     const recap = await new Summariser(providers).summarise({
