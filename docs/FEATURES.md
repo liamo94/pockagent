@@ -33,6 +33,11 @@ _Idea_ line says what it is.
   Compute; pockagent sends it text only.
   _Idea: one framework, two models: a small one on the device and a bigger one on Apple's
   servers, private by design._
+- **More than one key or account per provider** (Phase 8, design first). Work and personal keys,
+  separate budgets, two Claude Code logins; a default per provider, chosen per chat, persona or
+  project, with Usage and spending limits per account.
+  _Idea: the prompt cache belongs to the account (the organisation), so the same chat on another
+  key starts cold and pays full price once._
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
@@ -139,6 +144,9 @@ pages, and Backspace goes back.
 - **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
+- **A more powerful ⌘K** (Phase 8, first). Ranking by what you use, suggestions for the moment,
+  an action panel on each result, typed arguments ("Rename to …"), asking from ⌘K, every setting
+  reachable, scopes (`>`, `@`, `/`, `#`) and previews. Starts with an audit of every command.
 - **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
@@ -203,6 +211,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R), show or hide the
   sidebar (⌘\\) and delete the chat (⌘⌫). Copy last code block and Edit last message have none
   by default; Settings can give them one.
+- **Back to the chat from Settings** (Ongoing). Esc works but isn't shown; ⌘, again and ⌘[ go
+  back from Settings, Usage and the inspector too.
 - **No default shortcut for Delete chat** (Ongoing). ⌘⌫ is too easy to hit by accident in an empty
   composer. Delete stays in ⌘K and the sidebar menu, and Settings can still give it keys.
 - **Move between messages** (shipped). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R

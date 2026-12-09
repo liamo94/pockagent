@@ -112,6 +112,47 @@ about a chat's cost (both done). Every Phase 7 task has shipped.
     `afconvert` can pull the audio out of a bigger one first.
 14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
     February 2027; check what replaces it. A meeting recording reads far better with names.
+15. **A more powerful ⌘K** (Liam, before Phase 8). Most of this phase's features are ⌘K pages
+    (Link folder, Link chats, Continue on…), so its foundations go first. Start with an audit:
+    every command's name, icon, `when` and shortcut; everything you can click is also in ⌘K (a
+    test can check `COMMANDS` against the buttons); a command that doesn't apply now shows why
+    ("Compact: needs more messages") rather than vanishing, where that helps. Then:
+    - **Ranking** by how often and how recently you pick something (recent commands are saved
+      already), with aliases so "dark", "theme" and "night" all find Appearance, and typo
+      tolerance.
+    - **Suggested first:** with nothing typed, what fits the moment: Stop while a reply runs,
+      Retry after an error, the selected message's actions, Paste reply after ⌃⌥A.
+    - **Actions on a result:** → or ⌘↩ on a chat opens its menu (rename, pin, archive, export,
+      fork, delete), on a model its own (make default, side by side), on a saved prompt edit or
+      run. Like Raycast's action panel, so a result is a noun you then act on.
+    - **Typed arguments:** "Rename to …", "Remember …", "Ask Haiku …": Tab after a command takes
+      the rest of the line as its input, instead of opening a page for it.
+    - **Ask from ⌘K:** when nothing matches, the last row sends what you typed as a new chat or a
+      quick answer.
+    - **Every setting reachable:** typing a setting's name ("cache", "notifications") jumps to
+      its row in Settings, or flips a switch in place.
+    - **Scopes:** a prefix narrows the list (`>` commands, `@` chats, `/` saved prompts, `#`
+      models), shown as a chip you can Backspace away.
+    - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
+      price and limits, beside the list.
+    - **Fast with a long history:** virtualize long pages and keep typing smooth with thousands of
+      chats.
+16. **More than one key or account per provider** (Liam, before Phase 8; design first). A work
+    and a personal Anthropic key, two OpenRouter keys with their own budgets, a free and a paid
+    Gemini key, two Claude Code logins. Decide first:
+    - **The shape.** Each extra key as its own provider ("Anthropic · Work"), so everything keyed
+      by provider (model lists, refused models, shown models, spending, the prompt cache) keeps
+      working, or an account inside a provider, which touches every `ModelRef` and saved chat. The
+      first looks far cheaper; check what it does to the pickers.
+    - **Which one a chat uses.** A default per provider, a choice per chat, and per persona or
+      project (8.6), which is where it pays: a work folder always bills the work key.
+    - **What's kept apart:** Usage and spending limits per account; the prompt cache is per
+      organisation, so switching a chat's account makes its next message cold; each account's model
+      list can differ (Gemini's free tier refuses some).
+    - **Claude Code:** one login per config folder, so a second account is a second
+      `CLAUDE_CONFIG_DIR` that pockagent sets when it runs the CLI.
+    - **Not falling over to another key by itself** when one hits a limit, unless you turn that on:
+      it moves the bill somewhere you didn't choose.
 
 ## Phase 9: Tools, MCP and agents
 
@@ -243,6 +284,10 @@ native Mac app. Pick tasks from here between phases, or alongside a phase that c
 screen.
 
 - **Fix first:**
+  - **Back to the chat from Settings, by keyboard** (Liam, before Phase 8). Esc already goes back
+    when no menu or dialog is open, but nothing says so. Make ⌘, a toggle (again goes back), add
+    ⌘[ as Back for every view that covers the chat (Settings, Usage, the inspector), and show both
+    on the "Back to chat" button's tooltip and in the shortcut sheet.
   - **No default shortcut for Delete chat.** ⌘⌫ deletes the chat from an empty composer, and it's
     easy to hit by accident there: you clear a line, press it once more out of habit, and the chat
     goes. Undo helps, but only for a few seconds. Remove the default, so Delete stays in ⌘K and the
