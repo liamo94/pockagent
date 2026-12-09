@@ -106,6 +106,39 @@ describe('runAgent', () => {
     expect(sent).toEqual([null, null])
   })
 
+  it('says thinking has started before any of it arrives', async () => {
+    const think: LanguageModelV4StreamPart[] = [
+      { type: 'reasoning-start', id: 'r' },
+      { type: 'reasoning-delta', id: 'r', delta: 'Two and three.' },
+      { type: 'reasoning-end', id: 'r' },
+    ]
+    const model = new MockLanguageModelV4({ doStream: [reply([...think, ...say('5')])] })
+    const { result, events } = run(model, [])
+    await result
+    expect(events).toEqual([
+      { type: 'reasoning', text: '' },
+      { type: 'reasoning', text: 'Two and three.' },
+      { type: 'text', text: '5' },
+    ])
+  })
+
+  it('still tries again when a call fails after thinking started but before any of it arrived', async () => {
+    const dropped = new TypeError('terminated', { cause: new Error('other side closed') })
+    let calls = 0
+    const model = new MockLanguageModelV4({
+      doStream: async () =>
+        calls++ === 0
+          ? reply([
+              { type: 'reasoning-start', id: 'r' },
+              { type: 'error', error: dropped },
+            ])
+          : reply(say('Hi!')),
+    })
+    const { result } = run(model, [])
+    expect((await result).finishReason).toBe('stop')
+    expect(model.doStreamCalls).toHaveLength(2)
+  })
+
   it('reports a reply cut off by the output limit', async () => {
     const model = new MockLanguageModelV4({ doStream: [reply(say('Once upon a'), 'length')] })
     expect((await run(model, []).result).finishReason).toBe('length')

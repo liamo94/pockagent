@@ -80,6 +80,13 @@ goes to one with a transcript of the chat, to sum it up (see [context](context.m
 and `compacted.md` introduces that summary when it stands in for the start of a chat (see
 [compaction](compaction.md)). `recap.md` asks the same small model for a few sentences on where you
 left off, when you come back to a long chat (see [prompt caching](prompt-caching.md#coming-back-to-a-chat)).
+It names the two sides from outside: the reader is "you", the other side "the assistant", and the
+model writing the recap took no part. Asked only to "write to them directly", Haiku 5.5 told you
+where you'd got to and then slipped into the assistant's role: "I had just offered to write the
+rsync script". The transcript it reads labels the turns User and Assistant, and a model that's
+handed a conversation reads itself as the assistant in it unless the prompt says otherwise. With
+the roles named it never did, in English or French (7.15). Summaries avoid it by asking for the
+third person ("The assistant suggested…").
 `continue.md` follows a cut-off reply when you press Continue (see
 [streaming](streaming.md#continuing-a-cut-off-reply)).
 `describe-image.md` goes with an image to a model that can see, when you ask, so a model that can't
