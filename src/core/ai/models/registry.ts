@@ -206,6 +206,11 @@ export class ProviderRegistry {
     return `${provider.appName} opened, but isn’t answering yet. ${provider.startHint}`
   }
 
+  /** Unloads what local apps loaded for pockagent (LM Studio's models), for quitting. Never throws. */
+  async release(): Promise<void> {
+    await Promise.all(this.definitions.map((d) => (d.auth === 'local' ? d.release?.() : undefined)))
+  }
+
   async disconnect(providerId: ProviderId): Promise<void> {
     if (this.find(providerId).auth === 'api-key') await this.secrets.remove(providerId)
     else this.state.setConnection(providerId, null)

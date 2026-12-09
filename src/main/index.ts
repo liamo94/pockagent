@@ -327,7 +327,17 @@ async function start(): Promise<void> {
 
   app.on('second-instance', () => chatWindow.show())
   app.on('activate', () => chatWindow.show()) // clicking the app icon while it's already running
-  app.on('before-quit', () => chatWindow.prepareToQuit())
+  // Quitting waits (up to 2 seconds) for LM Studio to unload the model pockagent loaded (7.11).
+  let released = false
+  app.on('before-quit', (event) => {
+    chatWindow.prepareToQuit()
+    if (released) return
+    event.preventDefault()
+    void providers.release().finally(() => {
+      released = true
+      app.quit()
+    })
+  })
   app.on('will-quit', () => {
     clearInterval(purgeTimer)
     store.close()

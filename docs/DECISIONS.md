@@ -52,9 +52,20 @@ something, and paste the answer back where you were.
     `/api/show`), up to 32K (`num_ctx`), and treats that as its limit, so compaction and the bar
     work. A quarter of it, up to 8K, is kept for the reply, and Ollama is asked to stop there
     (`num_predict`): unasked, it never stops a small model that repeats itself, but drops the
-    start of the window and writes on. LM Studio picks the window when it loads a model, and its
-    OpenAI-style API can't ask for more, so the limit is the window it's loaded with, or 4K, the
-    least it loads with by default (8K from 0.4).
+    start of the window and writes on.
+  - **LM Studio's window** (7.11). LM Studio picks the window when it loads a model, and its
+    OpenAI-style API can't ask for one: a model it loads on demand gets its default (8K, 4K before
+    0.4). So before each request pockagent loads a model that isn't loaded itself, through LM
+    Studio's own API (`/api/v1/models/load`), with the same window as Ollama's: the model's own,
+    up to 32K (`lm-studio-loads.ts`). A model that's loaded already, by you or another app, is
+    used with the window it has, which is then the limit. A model LM Studio can't load (not
+    enough memory) fails the reply with LM Studio's reason. On an LM Studio before 0.4, which has
+    no such API, it loads on demand as before, and the limit is 4K.
+  - **Unloading what pockagent loaded**, as LM Studio does with its own on-demand loads (Liam's
+    choice): one at a time, so loading another unloads the last once no reply is using it, and
+    unloaded after an hour unused. LM Studio's load takes no time limit, so pockagent times the
+    hour itself, and unloads its model when you quit pockagent (quitting waits up to 2 seconds for
+    it). A model you loaded yourself is never unloaded.
   - **Labels.** Their models say "On this Mac" where others have a price, and their replies cost
     $0. A local model is the default for new chats only when nothing else is connected. Their
     chats' size is always estimated: Ollama's input count can leave out what it kept from the

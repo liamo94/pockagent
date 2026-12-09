@@ -1,10 +1,12 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { APICallError } from 'ai'
+import type { LanguageModelV4 } from '@ai-sdk/provider'
+import { APICallError, wrapLanguageModel } from 'ai'
 import type { ModelInfo } from '@shared/types'
 import type { LocalProvider } from '../definition'
 import { getJson } from './http'
+import { StudioLoads, windowFor } from './lm-studio-loads'
 import { FREE, reach, sayingWhenNotRunning } from './local'
 
 /** What LM Studio's own API (`/api/v1/models`, from 0.4) says about each model you've downloaded. */
@@ -27,19 +29,20 @@ interface StudioModel {
 
 /**
  * The window LM Studio loads a model with when a request asks for one that isn't loaded, unless
- * its settings say otherwise: 4K before 0.4, 8K since. Its OpenAI-style API can't ask for more.
+ * its settings say otherwise: 4K before 0.4, 8K since. Before 0.4 pockagent can't load it itself.
  */
-export const LM_STUDIO_WINDOW = 4096
+export const ON_DEMAND_WINDOW = 4096
 
 /**
- * A downloaded model as pockagent lists it. LM Studio picks the window when it loads the model, so
- * that's the limit: the one it's loaded with, or what it'll load with. A model that can stop
- * thinking offers Off and Medium (on), as Ollama's do.
+ * A downloaded model as pockagent lists it. The window is the limit: the one it's loaded with, or
+ * the one pockagent will load it with (lm-studio-loads.ts), or, on an LM Studio before 0.4, the
+ * one it loads with on demand. A model that can stop thinking offers Off and Medium (on), as
+ * Ollama's do.
  */
-export function studioModel(m: StudioModel): ModelInfo | null {
+export function studioModel(m: StudioModel, unloaded = windowFor(m)): ModelInfo | null {
   if (m.type === 'embedding') return null
   const loaded = m.loaded_instances?.[0]
-  const context = loaded?.config?.context_length ?? Math.min(LM_STUDIO_WINDOW, m.max_context_length ?? LM_STUDIO_WINDOW)
+  const context = loaded?.config?.context_length ?? Math.min(unloaded, m.max_context_length ?? unloaded)
   const about = [m.publisher, m.quantization?.name, loaded ? 'loaded' : ''].filter(Boolean).join(' · ')
   const thinking = m.capabilities?.reasoning?.allowed_options
   return {
@@ -78,14 +81,14 @@ export const lmStudio: LocalProvider = {
     reach(lmStudio, async () => {
       try {
         const { models } = (await getJson(`${url}/api/v1/models`, {})) as { models: StudioModel[] }
-        return models.map(studioModel).filter((m): m is ModelInfo => m !== null)
+        return models.map((m) => studioModel(m)).filter((m): m is ModelInfo => m !== null)
       } catch (error) {
         // An LM Studio before 0.4 doesn't have it. Its OpenAI-style list has only names.
         if (!APICallError.isInstance(error) || error.statusCode !== 404) throw error
         const { data } = (await getJson(`${url}/v1/models`, {})) as { data: { id: string }[] }
         return data
           .filter((m) => !/embed/i.test(m.id))
-          .map((m) => studioModel({ key: m.id }))
+          .map((m) => studioModel({ key: m.id }, ON_DEMAND_WINDOW))
           .filter((m): m is ModelInfo => m !== null)
       }
     }),
@@ -94,6 +97,39 @@ export const lmStudio: LocalProvider = {
   languageModel: (url, modelId) =>
     sayingWhenNotRunning(
       lmStudio,
-      createOpenAICompatible({ name: 'lmstudio', baseURL: `${url}/v1`, includeUsage: true }).chatModel(modelId),
+      loadedFirst(
+        createOpenAICompatible({ name: 'lmstudio', baseURL: `${url}/v1`, includeUsage: true }).chatModel(modelId),
+        url,
+      ),
     ),
+  release: () => loads.release(),
 }
+
+const loads = new StudioLoads()
+
+/** The model, loaded with its window before each request, and kept loaded while one runs. */
+const loadedFirst = (model: LanguageModelV4, url: string): LanguageModelV4 =>
+  wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: 'v4',
+      wrapGenerate: async ({ doGenerate }) => {
+        const done = await loads.begin(url, model.modelId)
+        try {
+          return await doGenerate()
+        } finally {
+          done()
+        }
+      },
+      wrapStream: async ({ doStream }) => {
+        const done = await loads.begin(url, model.modelId)
+        try {
+          const result = await doStream()
+          return { ...result, stream: result.stream.pipeThrough(new TransformStream({ flush: done, cancel: done })) }
+        } catch (error) {
+          done()
+          throw error
+        }
+      },
+    },
+  })

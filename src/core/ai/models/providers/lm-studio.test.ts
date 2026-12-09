@@ -32,7 +32,7 @@ describe('studioModel', () => {
     })
   })
 
-  it('uses the window LM Studio will load a model with, and says which read images', () => {
+  it('uses the window pockagent will load a model with, and says which read images', () => {
     const gemma = {
       type: 'llm',
       key: 'google/gemma-3-4b',
@@ -41,7 +41,7 @@ describe('studioModel', () => {
       capabilities: { vision: true, trained_for_tool_use: false },
     }
     expect(studioModel(gemma)).toMatchObject({
-      limits: { context: 4096, output: 1024 },
+      limits: { context: 32_768, output: 8192 },
       capabilities: { vision: true, reasoning: false },
     })
     expect(studioModel({ key: 'tiny', type: 'llm', max_context_length: 2048 })?.limits).toEqual({
@@ -58,7 +58,7 @@ describe('studioModel', () => {
 })
 
 describe('lmStudio.listModels', () => {
-  it('falls back to the OpenAI-style list on an LM Studio without its own', async () => {
+  it('falls back to the OpenAI-style list on an LM Studio without its own, with its on-demand window', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
@@ -67,6 +67,7 @@ describe('lmStudio.listModels', () => {
           : Response.json({ data: [{ id: 'llama-4' }, { id: 'text-embedding-nomic' }] }),
       ),
     )
-    expect((await lmStudio.listModels('http://localhost:1234')).map((m) => m.modelId)).toEqual(['llama-4'])
+    const listed = await lmStudio.listModels('http://localhost:1234')
+    expect(listed.map((m) => [m.modelId, m.limits?.context])).toEqual([['llama-4', 4096]])
   })
 })
