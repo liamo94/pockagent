@@ -17,6 +17,9 @@ importers:
       '@ai-sdk/openai':
         specifier: ^4.0.107
         version: 4.0.107(zod@4.6.7)
+      '@ai-sdk/openai-compatible':
+        specifier: ^3.0.83
+        version: 3.0.83(zod@4.6.7)
       '@ai-sdk/provider':
         specifier: ^4.0.35
         version: 4.0.35
@@ -209,6 +212,12 @@ packages:
 
   '@ai-sdk/google@4.0.110':
     resolution: {integrity: sha512-67OoyFgog82zpUd7+AZ8EdlCz7z96YMUcvOKJ/j6XN92CRw3nkZDYDyupvdwMYOJMqRkQaqJGoE8zYliq/QJYQ==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/openai-compatible@3.0.83':
+    resolution: {integrity: sha512-GwdsZXi1veW0Yi7tAc6JnYWyTp5aoDg0ZLtJSclf3MPFH66KqImq7ULvYnWAkulEBn09QxVKo90pS8s8gsey/w==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -4416,6 +4425,12 @@ snapshots:
       zod: 4.6.7
 
   '@ai-sdk/google@4.0.110(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.35
+      '@ai-sdk/provider-utils': 5.0.73(zod@4.6.7)
+      zod: 4.6.7
+
+  '@ai-sdk/openai-compatible@3.0.83(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.35
       '@ai-sdk/provider-utils': 5.0.73(zod@4.6.7)

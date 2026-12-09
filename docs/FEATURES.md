@@ -33,10 +33,6 @@ _Idea_ line says what it is.
   did until it asked.
   _Idea: whether you see a model's thinking is a setting of the request, and leaving it out
   leaves it to the provider._
-- **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
-  its default window, often 4K, so chats compact early.
-  _Idea: a local model's window costs memory, so the app running it picks one; asking for a
-  bigger one trades memory for a longer chat._
 - **Prompt caching for Claude through OpenRouter** (Phase 7). Claude there doesn't use the prompt
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache

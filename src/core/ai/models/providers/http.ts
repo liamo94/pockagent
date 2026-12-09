@@ -4,11 +4,17 @@ import { APICallError } from 'ai'
 export const getJson = (url: string, headers: Record<string, string>): Promise<unknown> => requestJson(url, { headers })
 
 /** POST JSON to a provider's endpoint, as getJson. */
-export const postJson = (url: string, body: unknown, headers: Record<string, string> = {}): Promise<unknown> =>
+export const postJson = (
+  url: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+  signal?: AbortSignal,
+): Promise<unknown> =>
   requestJson(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
   })
 
 async function requestJson(url: string, init: RequestInit): Promise<unknown> {

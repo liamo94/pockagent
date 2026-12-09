@@ -1,4 +1,4 @@
-import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
+import type { LanguageModelV4CallOptions, LanguageModelV4Prompt } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import { createOllama } from 'ollama-ai-provider-v2'
 import type { ModelInfo, ModelLimits } from '@shared/types'
@@ -71,6 +71,12 @@ export function ollamaModel(tag: Tag, shown: Shown | null): ModelInfo | null {
 /**
  * Asks for the model's window (`num_ctx`), and keeps thinking on for Default: the AI SDK provider
  * sends `think: false` unless a level is given, which would turn off a model that thinks.
+ *
+ * Also asks for the longest reply (`num_predict`): what the call says, else the share of the window
+ * kept for the reply. Unasked, Ollama never stops a model that repeats itself: it drops the start
+ * of the window and writes on. The provider sends the call's as `max_output_tokens`, which Ollama
+ * ignores. And it fails on an image given as bytes, so images go as base64. (Both found trying the
+ * real app, 7.10.)
  */
 export function ollamaParams(
   params: LanguageModelV4CallOptions,
@@ -79,16 +85,37 @@ export function ollamaParams(
   const own = (params.providerOptions?.ollama ?? {}) as { options?: Record<string, unknown>; think?: boolean }
   const byDefault = (!params.reasoning || params.reasoning === 'provider-default') && info?.capabilities?.reasoning
   const context = info?.limits?.context ?? OLLAMA_WINDOW
+  const longest = params.maxOutputTokens ?? info?.limits?.output
   return {
     ...params,
+    prompt: imagesAsBase64(params.prompt),
     providerOptions: {
       ...params.providerOptions,
-      ollama: { ...own, ...(byDefault ? { think: true } : {}), options: { ...own.options, num_ctx: context } },
+      ollama: {
+        ...own,
+        ...(byDefault ? { think: true } : {}),
+        options: { ...own.options, num_ctx: context, ...(longest ? { num_predict: longest } : {}) },
+      },
     },
   }
 }
 
-/** Ollama, the app that runs open models on your Mac (ollama.com). Untested against the real app so far. */
+/** Your messages with each image's bytes as a base64 string, which the provider passes through. */
+const imagesAsBase64 = (prompt: LanguageModelV4Prompt): LanguageModelV4Prompt =>
+  prompt.map((message) =>
+    message.role !== 'user'
+      ? message
+      : {
+          ...message,
+          content: message.content.map((part) =>
+            part.type === 'file' && part.data.type === 'data' && part.data.data instanceof Uint8Array
+              ? { ...part, data: { type: 'data', data: Buffer.from(part.data.data).toString('base64') } }
+              : part,
+          ),
+        },
+  )
+
+/** Ollama, the app that runs open models on your Mac (ollama.com). */
 export const ollama: LocalProvider = {
   id: 'ollama',
   name: 'Ollama',

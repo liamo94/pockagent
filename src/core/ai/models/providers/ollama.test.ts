@@ -1,4 +1,4 @@
-import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
+import type { LanguageModelV4CallOptions, LanguageModelV4Prompt } from '@ai-sdk/provider'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { describeError } from '../../errors'
 import { ollama, ollamaLimits, ollamaModel, ollamaParams, OLLAMA_WINDOW } from './ollama'
@@ -46,19 +46,44 @@ describe('ollamaParams', () => {
     providerId: 'ollama',
     modelId: 'qwen3',
     name: 'qwen3',
-    limits: { context: 16_384 },
+    limits: { context: 16_384, output: 4096 },
     capabilities: { reasoning: true },
   }
 
-  it('asks for the model’s window, and keeps a thinking model thinking by default', () => {
+  it('asks for the model’s window and the reply’s share of it, and keeps a thinking model thinking by default', () => {
     expect(ollamaParams(params(), thinker).providerOptions).toEqual({
-      ollama: { think: true, options: { num_ctx: 16_384 } },
+      ollama: { think: true, options: { num_ctx: 16_384, num_predict: 4096 } },
     })
   })
 
   it('leaves thinking to the level you picked', () => {
-    expect(ollamaParams(params('none'), thinker).providerOptions?.ollama).toEqual({ options: { num_ctx: 16_384 } })
+    expect(ollamaParams(params('none'), thinker).providerOptions?.ollama).toEqual({
+      options: { num_ctx: 16_384, num_predict: 4096 },
+    })
     expect(ollamaParams(params(), undefined).providerOptions?.ollama).toEqual({ options: { num_ctx: OLLAMA_WINDOW } })
+  })
+
+  it('asks for the longest reply the call says, since Ollama ignores max_output_tokens', () => {
+    const title = { ...params('none'), maxOutputTokens: 30 }
+    expect(ollamaParams(title, thinker).providerOptions?.ollama).toEqual({
+      options: { num_ctx: 16_384, num_predict: 30 },
+    })
+  })
+
+  it('sends an image’s bytes as base64, which the provider can pass on', () => {
+    const image = {
+      type: 'file' as const,
+      mediaType: 'image/png',
+      data: { type: 'data' as const, data: new Uint8Array([1, 2, 3]) },
+    }
+    const prompt: LanguageModelV4Prompt = [{ role: 'user', content: [{ type: 'text', text: 'What’s this?' }, image] }]
+    expect(ollamaParams({ prompt }, undefined).prompt[0]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'What’s this?' },
+        { ...image, data: { type: 'data', data: 'AQID' } },
+      ],
+    })
   })
 })
 

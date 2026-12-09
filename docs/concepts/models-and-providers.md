@@ -91,7 +91,21 @@ grows with it (the KV cache, the model's notes on every token so far). So Ollama
 a small window unless a request asks for more (`num_ctx`), and quietly drops the start of a prompt
 that doesn't fit: the model just forgets the beginning of the chat, with no error. pockagent asks
 for the model's own window, up to 32K, and treats that as its limit, so compaction summarises
-before anything is dropped. LM Studio picks the window when it loads a model instead.
+before anything is dropped.
+
+LM Studio picks the window when it **loads** a model, reading it into memory with room for that
+many tokens, and a request can't change it. Its OpenAI-style API loads a model on demand with its
+default window (8K), so pockagent loads the model itself first, through LM Studio's own API, with
+the window it wants (`providers/lm-studio-loads.ts`). A loaded model holds its memory until it's
+unloaded, so pockagent unloads what it loaded: when it loads another, after an hour unused, and
+when you quit. Ollama does the same by itself, unloading a model five minutes after its last
+request.
+
+The reply needs a limit too. A hosted model stops at the provider's maximum, but Ollama has none
+unless asked (`num_predict`): a small model that starts repeating itself writes on, dropping the
+start of the window to make room, and the reply never ends. Trying it for real (7.10), SmolLM2
+360M wrote 36,000 characters of one reply before we stopped it. pockagent asks Ollama to stop at
+the share of the window it keeps for the reply.
 
 Apple Intelligence runs a small model (about 3B parameters, a 4K window at launch) built into
 macOS, with nothing to download. pockagent reaches it through a shortcut (see

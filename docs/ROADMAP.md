@@ -50,7 +50,7 @@ ask before using one. 8 and 9 wait for Gemini and OpenRouter keys.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
-17, since losing the Keychain entry lost every chat (done); then the local ones, 10, 11 and 12, with 7
+17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done) and 12, with 7
 and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
 really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
 review. 18 came from 14, and 19 and 20 from 17; their places are still to decide.
@@ -72,15 +72,6 @@ review. 18 came from 14, and 19 and 20 from 17; their places are still to decide
    through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
    for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
    caches implicitly, as OpenAI does. Concept page: prompt caching.
-10. **Try Ollama and LM Studio for real.** 6.13 is tested only against made-up responses. With a
-    small model pulled in each (free): connect, send a chat, an image to a vision model, Off and
-    on for a thinking model, a chat longer than its window (compaction before Ollama would drop
-    the start), quit the app and use Start, and LM Studio's model list (does `/api/v0/models` give
-    `loaded_context_length`?). Fix what differs.
-11. **LM Studio's window.** Its OpenAI-style API can't ask for a bigger window, so a model it
-    loads on demand gets its default (4K unless changed in LM Studio). Its own API (or `lms load
-    --context-length`) can load a model with one. Ask for the same as Ollama: the model's own, up
-    to 32K. Concept page: models and providers.
 12. **Try Apple Intelligence for real.** Make the "Ask pockagent" shortcut from 6.21's steps and
     check them: does Use Model take the input file as its request, what do `shortcuts run`'s
     errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how

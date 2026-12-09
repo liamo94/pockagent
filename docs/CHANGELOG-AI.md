@@ -4,6 +4,45 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: LM Studio's window (7.11)
+
+- **LM Studio 0.4's REST API can load a model with a window**: `POST /api/v1/models/load` with
+  `model` and `context_length`, answering with an `instance_id` that `POST /api/v1/models/unload`
+  takes. It takes no `ttl` ("Unrecognized key(s) in object: 'ttl'"), unlike its on-demand loads
+  (an hour) and `lms load --ttl`, so pockagent times the hour itself and unloads on quit. The
+  first load of Qwen3 1.7B ever took 14 s; after that, a first reply at 32K, load and all, took
+  5 s.
+- A 9K-token chat on Qwen3 1.7B now fits without compacting; at the 4K pockagent assumed before,
+  every message compacted.
+
+## 2026-12-09: Ollama and LM Studio for real (7.10)
+
+Tried on Ollama 0.40.21 (qwen3:1.7b, gemma3:4b, smollm2:360m) and LM Studio 0.4.30 (Qwen3 1.7B
+and Gemma 3 4B, both MLX) on an M5 with 24 GB.
+
+- **`ollama-ai-provider-v2` 4.1.0 can't send an image given as bytes.** It reads the AI SDK's
+  `{ type: 'data', data }` and then passes the bytes on as if they were that wrapper, so
+  `convertInlineFileDataToUint8Array` throws "Cannot read properties of undefined (reading
+  'replace')". Given a base64 string it works, so `ollamaParams` sends images that way.
+- **It sends the longest reply as `max_output_tokens`**, which Ollama's `/api/chat` ignores (it
+  takes `options.num_predict`). With no limit, Ollama never ends a reply: SmolLM2 looped past
+  36,000 characters after a compaction. `ollamaParams` now sends `num_predict`: the call's
+  longest reply (titles, summaries), else the share of the window kept for the reply.
+- **`/api/tags` now carries `capabilities` and `context_length`** for each model, so `/api/show`
+  per model could go. Left as it is: older Ollamas don't send them.
+- **LM Studio 0.4 has its own REST API** (`/api/v1/models`, beside the older `/api/v0`). Its list
+  says which models read images and which think (`capabilities.reasoning.allowed_options`), and
+  each loaded copy's window. pockagent lists from it, and falls back to `/v1/models` on an older
+  LM Studio. A model it loads on demand now gets an 8K window, not 4K.
+- **LM Studio's thinking comes in `reasoning_content`**, which `@ai-sdk/openai` doesn't read: the
+  model thought for seconds before answering and nothing showed. LM Studio now goes through
+  `@ai-sdk/openai-compatible` 3.0.83 (the version on the same `@ai-sdk/provider` 4.0.35), which
+  reads it and sends the level as `reasoning_effort`. LM Studio takes `none` as off and anything
+  else as on.
+- **Opening LM Studio doesn't turn its server on**, so Start opened the app and timed out. Its
+  CLI does: `lms server start` starts LM Studio in the background if needed, with the server on,
+  in about 3 seconds. Start runs it first.
+
 ## 2026-12-09: Claude Code's thinking in the reply (7.14)
 
 Run on a Pro plan (Claude Code 2.1.311, Agent SDK 0.3.317), each of its 13 models once on a short

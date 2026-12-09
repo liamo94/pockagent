@@ -117,6 +117,11 @@ export interface LocalProvider extends Base {
   defaultUrl: string
   /** The app's name, for Start (`open -a`) and for saying it isn't running. */
   appName: string
+  /**
+   * What Start runs before opening the app, when the app has a command that does more: LM Studio's
+   * `lms server start` starts its server too, which opening it doesn't.
+   */
+  startCommand?: string[]
   /** What to do when it isn't answering, after "Ollama isn't running." */
   startHint: string
   /** Lists its chat models. Throws when nothing answers at `url`. */
@@ -126,6 +131,8 @@ export interface LocalProvider extends Base {
    * limits, and one that would turn thinking off by default leaves it on where the model thinks.
    */
   languageModel(url: string, modelId: string, info?: ModelInfo): LanguageModelV4
+  /** Unloads the models it loaded for pockagent (LM Studio), for quitting. Never throws. */
+  release?(): Promise<void>
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each CLI provider has its own Connection type
