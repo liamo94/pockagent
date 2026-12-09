@@ -3,7 +3,7 @@ import { audioType } from '@shared/audio'
 import { siteOf } from '@shared/pages'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
-import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage } from './attachments'
+import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage, type ChipWork } from './attachments'
 import { toFile } from './folders'
 import { addToDraft, draftAttachment, useStore, type DraftAttachment } from './store'
 
@@ -13,34 +13,47 @@ import { addToDraft, draftAttachment, useStore, type DraftAttachment } from './s
  * read when it starts, so switching chats while it works can't put it in the wrong one.
  */
 
+/** What stops each chip's work, by the chip's key, for stopWaiting. */
+const working = new Map<number, AbortController>()
+
+/** Stops the work behind chips that were removed (7.22), like a transcription. */
+export function stopWaiting(keys: number[]): void {
+  for (const key of keys) working.get(key)?.abort()
+}
+
 /**
  * Adds an attachment that takes a while to make, like audio being transcribed or a page being
  * fetched: a chip saying `waiting` until it's ready, then the attachment. The chip is there as
- * soon as this is called. Resolves to the attachment, or null when it failed, with a toast
- * saying why.
+ * soon as this is called. `make` can change what it says, and its signal is aborted when the chip
+ * is removed (stopWaiting). Resolves to the attachment, or null when it failed, with a toast
+ * saying why, or when the chip was removed, quietly.
  */
 export async function addWhile(
   to: string | null,
   placeholder: AttachmentInput,
   waiting: string,
-  make: () => Promise<AttachmentInput>,
+  make: (work: Required<ChipWork>) => Promise<AttachmentInput>,
 ): Promise<AttachmentInput | null> {
   const item: DraftAttachment = { ...draftAttachment(placeholder), waiting }
   addToDraft(to, item)
+  const stop = new AbortController()
+  working.set(item.key, stop)
   // Removing the chip meanwhile leaves nothing to swap.
-  const swap = (by: DraftAttachment[]): void =>
+  const swap = (by: (p: DraftAttachment) => DraftAttachment[]): void =>
     useStore.getState().updateDraft(to, (draft) => ({
       ...draft,
-      attachments: draft.attachments.flatMap((p) => (p.key === item.key ? by : [p])),
+      attachments: draft.attachments.flatMap((p) => (p.key === item.key ? by(p) : [p])),
     }))
   try {
-    const made = await make()
-    swap([{ ...draftAttachment(made), key: item.key }])
+    const made = await make({ signal: stop.signal, waiting: (text) => swap((p) => [{ ...p, waiting: text }]) })
+    swap(() => [{ ...draftAttachment(made), key: item.key }])
     return made
   } catch (error) {
-    swap([])
-    toast.error((error as Error).message)
+    swap(() => [])
+    if (!stop.signal.aborted) toast.error((error as Error).message)
     return null
+  } finally {
+    working.delete(item.key)
   }
 }
 
@@ -49,7 +62,7 @@ export const addAudio = (file: File, to: string | null): Promise<AttachmentInput
     to,
     { kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() },
     'Transcribing…',
-    () => audioToAttachment(file, to),
+    (work) => audioToAttachment(file, to, work),
   )
 
 /**

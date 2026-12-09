@@ -105,13 +105,41 @@ function audioSeconds(file: File): Promise<number | null> {
   }).finally(() => URL.revokeObjectURL(url))
 }
 
+/** Work a chip waits on (lib/attach.ts): × aborts `signal`, and `waiting` changes what the chip says. */
+export interface ChipWork {
+  signal?: AbortSignal
+  waiting?: (text: string) => void
+}
+
+/** A language's name in yours, from an identifier like `fr_FR`: "French". */
+const languageName = (language: string): string =>
+  new Intl.DisplayNames([navigator.language], { type: 'language' }).of(language.split(/[_-]/)[0]!) ?? language
+
 /**
  * Turns an audio file into an attachment by transcribing it (core/ai/transcription.ts), which
- * costs money, logged under the chat it's for. Throws a message to show you.
+ * costs money, logged under the chat it's for. `signal` stops it (7.22), and `waiting` hears
+ * "Downloading French…" while the Mac fetches a language first. Throws a message to show you.
  */
-export async function audioToAttachment(file: File, chatId: string | null): Promise<AttachmentInput> {
+export async function audioToAttachment(
+  file: File,
+  chatId: string | null,
+  { signal, waiting }: ChipWork = {},
+): Promise<AttachmentInput> {
   const [data, seconds] = await Promise.all([file.arrayBuffer().then((b) => new Uint8Array(b)), audioSeconds(file)])
-  return api.attachments.transcribe(file.name, data, seconds, chatId ?? '')
+  signal?.throwIfAborted()
+  const id = crypto.randomUUID()
+  const stop = (): void => void api.attachments.stopTranscribing(id)
+  signal?.addEventListener('abort', stop)
+  const off = api.onEvent((event) => {
+    if (event.type !== 'transcription-downloading' || event.id !== id) return
+    waiting?.(event.language ? `Downloading ${languageName(event.language)}…` : 'Transcribing…')
+  })
+  try {
+    return await api.attachments.transcribe(file.name, data, seconds, chatId ?? '', id)
+  } finally {
+    off()
+    signal?.removeEventListener('abort', stop)
+  }
 }
 
 /**

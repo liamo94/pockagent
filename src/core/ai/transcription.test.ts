@@ -1,10 +1,10 @@
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MAX_TRANSCRIBE_BYTES, TRANSCRIPTION_PRICE } from '@shared/audio'
 import { describeTranscription } from '@shared/requests'
 import type { UsageEntry } from '@shared/types'
 import { RequestRecorder } from './recorder'
-import { chooseTranscription, Transcriber, type TranscriptionChoice } from './transcription'
+import { chooseTranscription, Transcriber, watchUpload, type TranscriptionChoice } from './transcription'
 
 /** A transcription model that says back how many bytes it heard. */
 const model = (text?: string, duration?: number): TranscriptionModelV4 => ({
@@ -179,6 +179,118 @@ describe('Transcriber', () => {
       transcriber.transcribe({ name: 'memo.m4a', data: new Uint8Array(1), seconds: 1, chatId: '' }),
     ).rejects.toThrow('Add an OpenAI key')
     expect(logged).toEqual([])
+  })
+})
+
+describe('stopping a transcription (7.22)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /**
+   * A provider that sends the audio with the fetch it's given, to a server that reads it all
+   * (`upload: 'whole'`) or stops partway, and then takes its time.
+   */
+  const slowProvider = (upload: 'whole' | 'partway') => {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const reader = (init.body as ReadableStream<Uint8Array>).getReader()
+      if (upload === 'whole') while (!(await reader.read()).done);
+      else await reader.read()
+      return new Promise<Response>((_, failed) =>
+        init.signal!.addEventListener('abort', () => failed(new DOMException('aborted', 'AbortError'))),
+      )
+    })
+    const logged: UsageEntry[] = []
+    const transcriber = new Transcriber({
+      model: async (_name, watch) => ({
+        model: {
+          specificationVersion: 'v4',
+          provider: 'test',
+          modelId: 'test-transcribe',
+          doGenerate: async ({ audio, abortSignal }) => {
+            const body = new FormData()
+            body.append('file', new Blob([audio as Uint8Array<ArrayBuffer>]))
+            await watch.fetch!('https://api.example/transcribe', { method: 'POST', body, signal: abortSignal })
+            throw new Error('unreachable')
+          },
+        },
+        ref: { providerId: 'openai', modelId: 'gpt-transcribe' },
+        price: TRANSCRIPTION_PRICE,
+      }),
+      shrink: async (data) => data,
+      log: (entry) => logged.push(entry),
+      now: () => 5,
+    })
+    return { transcriber, logged }
+  }
+
+  const stopSoon = (): AbortSignal => {
+    const stop = new AbortController()
+    setTimeout(() => stop.abort(), 20)
+    return stop.signal
+  }
+
+  it('logs nothing when stopped before the audio had all gone', async () => {
+    const { transcriber, logged } = slowProvider('partway')
+    const data = new Uint8Array(200_000)
+    await expect(
+      transcriber.transcribe({ name: 'memo.m4a', data, seconds: 60, chatId: 'c', signal: stopSoon() }),
+    ).rejects.toThrow('Stopped transcribing memo.m4a.')
+    expect(logged).toEqual([])
+  })
+
+  it('logs an estimate when stopped after it had, since the provider may still charge', async () => {
+    const { transcriber, logged } = slowProvider('whole')
+    await expect(
+      transcriber.transcribe({
+        name: 'memo.m4a',
+        data: new Uint8Array(10),
+        seconds: 60,
+        chatId: 'c',
+        signal: stopSoon(),
+      }),
+    ).rejects.toThrow('Stopped')
+    expect(logged).toEqual([
+      {
+        at: 5,
+        chatId: 'c',
+        kind: 'transcription',
+        model: { providerId: 'openai', modelId: 'gpt-transcribe' },
+        usage: { inputTokens: 0, outputTokens: 0, audioSeconds: 60, price: TRANSCRIPTION_PRICE, estimated: true },
+      },
+    ])
+  })
+
+  it('sends nothing when stopped before the call', async () => {
+    const model = vi.fn()
+    const transcriber = new Transcriber({ model, shrink: async (d) => d, log: () => {} })
+    const stop = new AbortController()
+    stop.abort()
+    model.mockResolvedValue({ model: { doGenerate: vi.fn() }, ref: { providerId: 'openai', modelId: 'x' } })
+    await expect(
+      transcriber.transcribe({
+        name: 'memo.m4a',
+        data: new Uint8Array(1),
+        seconds: 1,
+        chatId: '',
+        signal: stop.signal,
+      }),
+    ).rejects.toThrow()
+  })
+
+  it('watchUpload says so only once the body has all been read', async () => {
+    let sent = false
+    let readAll = false
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const reader = (init.body as ReadableStream<Uint8Array>).getReader()
+      await reader.read()
+      expect(sent).toBe(false)
+      while (!(await reader.read()).done);
+      readAll = true
+      return new Response('ok')
+    })
+    const fetch = watchUpload(() => (sent = true))
+    const res = await fetch('https://api.example/x', { method: 'POST', body: new Uint8Array(500_000) })
+    expect(await res.text()).toBe('ok')
+    expect(readAll && sent).toBe(true)
   })
 })
 

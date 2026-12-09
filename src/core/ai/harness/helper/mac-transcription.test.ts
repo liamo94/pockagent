@@ -31,6 +31,37 @@ describe('MacTranscription', () => {
     expect(existsSync(asked!.path)).toBe(false)
   })
 
+  it('says when it downloads a language first, and when that’s done (7.22)', async () => {
+    const heard: (string | null)[] = []
+    const run: RunHelper = async function* () {
+      yield { type: 'downloading', language: 'fr_FR' } as HelperLine
+      yield { type: 'start', language: 'fr_FR', seconds: 1 } as HelperLine
+      yield { type: 'done', language: 'fr_FR', seconds: 1 } as HelperLine
+    }
+    const model = new MacTranscription(run, 'fr_FR', true, (language) => heard.push(language))
+    await transcribe({ model, audio: new Uint8Array([1]) })
+    expect(heard).toEqual(['fr_FR', null])
+  })
+
+  it('stops the helper when the transcription is stopped (7.22)', async () => {
+    let signal: AbortSignal | undefined
+    const run: RunHelper = async function* (_command, _request, s) {
+      signal = s
+      yield { type: 'start' } as HelperLine
+      await new Promise((_, failed) => s!.addEventListener('abort', () => failed(s!.reason)))
+    }
+    const stop = new AbortController()
+    const done = transcribe({
+      model: new MacTranscription(run, null),
+      audio: new Uint8Array([1]),
+      abortSignal: stop.signal,
+    })
+    await new Promise((r) => setTimeout(r, 10))
+    stop.abort()
+    await expect(done).rejects.toThrow()
+    expect(signal?.aborted).toBe(true)
+  })
+
   it('tells the helper not to download a language in local-only mode', async () => {
     let download: unknown
     const run: RunHelper = async function* (_command, request) {

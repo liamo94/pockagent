@@ -24,7 +24,11 @@ export const attachmentsApi = ({
   chats,
   chatWindow,
   documents,
+  emit,
 }: AppContext): ApiGroups['attachments'] => {
+  /** Transcriptions running, by the id the UI gave each, to stop when its chip goes (7.22). */
+  const transcribing = new Map<string, AbortController>()
+
   /**
    * An attachment's bytes, and the name to write them under (attachmentFileName): from the database
    * for a saved one, as they are for one in the composer.
@@ -46,8 +50,19 @@ export const attachmentsApi = ({
       checkAttachments([{ kind: 'document', name, mediaType: DOCUMENT_FORMATS[format].mediaType, data }])
       return (await documents.read(name, format, data)).info
     },
-    transcribe: async (name, data, seconds, chatId) => {
-      const done = await transcriber.transcribe({ name, data, seconds, chatId })
+    transcribe: async (name, data, seconds, chatId, id) => {
+      const stop = new AbortController()
+      transcribing.set(id, stop)
+      const done = await transcriber
+        .transcribe({
+          name,
+          data,
+          seconds,
+          chatId,
+          signal: stop.signal,
+          downloading: (language) => emit({ type: 'transcription-downloading', id, language }),
+        })
+        .finally(() => transcribing.delete(id))
       return {
         kind: 'audio',
         name: done.name,
@@ -56,6 +71,7 @@ export const attachmentsApi = ({
         audio: { ...done.info, transcript: done.text },
       }
     },
+    stopTranscribing: async (id) => transcribing.get(id)?.abort(),
     transcriptionLanguages: async () =>
       process.platform === 'darwin' ? macLanguages(helper) : { current: null, languages: [] },
     text: async (id) => {

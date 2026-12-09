@@ -54,7 +54,7 @@ export const openai: ApiKeyProvider = {
     modelId: TRANSCRIPTION_MODEL,
     price: TRANSCRIPTION_PRICE,
     maxBytes: MAX_TRANSCRIBE_BYTES,
-    model: (key) => createOpenAI({ apiKey: key }).transcription(TRANSCRIPTION_MODEL),
+    model: (key, fetch) => createOpenAI({ apiKey: key, fetch }).transcription(TRANSCRIPTION_MODEL),
   },
   // The AI SDK sends replies to the Responses API, and this is its counting endpoint:
   // https://developers.openai.com/api/reference/resources/responses/subresources/input_tokens

@@ -4,6 +4,16 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: stopping a transcription (7.22)
+
+- **`transcribe` takes an `abortSignal`,** which the AI SDK hands the model (`doGenerate`'s
+  `abortSignal`): `@ai-sdk/openai` passes it to `fetch`, and our `MacTranscription` to the helper,
+  which is killed. Removing an audio chip now aborts it.
+- **OpenAI takes a streamed upload.** To tell when the audio has all gone, the transcription's
+  `fetch` (`watchUpload`, given through `createOpenAI({ fetch })`) sends the multipart body as a
+  stream, so Node sends it chunked. `gpt-transcribe` transcribed it as before: checked live with
+  three 8-second clips (under $0.002).
+
 ## 2026-12-09: Phase 7 checkpoint review (7.8, 7.9, 7.18)
 
 Read against the installed SDKs (`@ai-sdk/anthropic` 4.0.95, `@openrouter/ai-sdk-provider`

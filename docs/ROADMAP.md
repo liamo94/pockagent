@@ -56,17 +56,11 @@ Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, 
 models that really work (done); then 16 (done); and a review at the end (done). 16 came from 1 and 17 from 4, placed by the first
 review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
 placed them at that review: 8 (done), 9 (done) and 18 (done) in one sitting with the keys, then
-20 (done) and 22, finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
+20 (done) and 22 (done), finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
 23 came from 9 and 24 from a checkpoint review after 18 (done). Both stay in this phase, after 20
 and 22: 23 because spending limits on a key run low without it, and 24 since it's small and also
 about a chat's cost. Then the phase is done.
 
-22. **Stop a transcription.** Removing an audio chip while it says "Transcribing…" leaves the
-    transcription running: OpenAI's call (which is billed) or the helper on the Mac. Pass an abort
-    signal from the chip through `api.attachments.transcribe` to `transcribe`, as Stop does for a
-    reply. And say "Downloading French…" while the Mac fetches a language for the first time: the
-    helper already writes a `downloading` line, which nothing reads. Found by the review at the
-    end. Concept page: transcription.
 23. **Prices for long prompts.** OpenRouter's list gives some models a second price above a
     prompt size (`pricing.overrides`): Claude Haiku 5.5 costs five times as much per token, cache
     included, once a prompt passes 100K tokens. `ModelPrice` has one price, so the cold-chat note,

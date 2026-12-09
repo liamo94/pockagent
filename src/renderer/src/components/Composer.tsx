@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
-import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage } from '@/lib/attach'
+import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage, stopWaiting } from '@/lib/attach'
 import { attachPath } from '@/lib/folders'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
@@ -212,6 +212,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     updateDraft(chatId, (draft) => {
       const gone = (p: DraftAttachment): boolean => p.key === key || p.inFolder === key
       revokeUrls(draft.attachments.filter(gone))
+      // A chip still waiting, like audio being transcribed, stops what it waits on (7.22).
+      stopWaiting(draft.attachments.filter(gone).map((p) => p.key))
       return { ...draft, attachments: draft.attachments.filter((p) => !gone(p)) }
     })
 

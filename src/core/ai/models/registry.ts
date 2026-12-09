@@ -325,18 +325,19 @@ export class ProviderRegistry {
 
   /**
    * The first connected provider's transcription model (core/ai/transcription.ts), or null when no
-   * connected provider has one. Today that's OpenAI, and Mock in development.
+   * connected provider has one. Today that's OpenAI, and Mock in development. `fetch` sends its
+   * requests, when given.
    */
-  async transcriptionModel(): Promise<TranscriptionChoice | null> {
+  async transcriptionModel(fetch?: typeof globalThis.fetch): Promise<TranscriptionChoice | null> {
     for (const provider of this.definitions) {
       if (provider.auth === 'local' || !this.allowed(provider)) continue
       let model: TranscriptionModelV4 | null = null
       if (provider.auth === 'api-key' && provider.transcription) {
         const key = await this.secrets.get(provider.id)
-        if (key) model = provider.transcription.model(key)
+        if (key) model = provider.transcription.model(key, fetch)
       } else if (provider.auth === 'cli' && provider.transcription) {
         const connection = this.state.connection(provider.id)
-        if (connection) model = provider.transcription.model(connection)
+        if (connection) model = provider.transcription.model(connection, fetch)
       }
       if (!model || !provider.transcription) continue
       const { modelId, price, maxBytes } = provider.transcription
