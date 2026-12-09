@@ -267,8 +267,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Bring back chats set aside** (Later). Starting fresh when the chats can't be unlocked moves
   them aside (shipped). Merge them back in with their recovery code, rather than choosing between
   them and the chats made since.
-- **A new recovery code** (Phase 7). Rekey the database if the code leaks, so it stops opening the
-  chats. Backups made before still open with the old one.
 - **Lock with Touch ID** (Later, optional). Ask before showing chat history. Locking the Mac
   covers most of it, and a prompt would slow the hotkey loop, so it waits for a real need.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for

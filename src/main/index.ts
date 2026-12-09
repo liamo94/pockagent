@@ -14,7 +14,7 @@ import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
-import { ChatsLocked, unlockChats } from '@core/storage/database-key'
+import { ChatsLocked, replaceKey, unlockChats } from '@core/storage/database-key'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
@@ -107,6 +107,8 @@ async function start(): Promise<void> {
       return
     }
   }
+  // For New recovery code (7.20), which rekeys it in place.
+  const chatsFile = saved
   // Temporary chats (7.2) live in a second database in memory, never on disk.
   const store = new WithTemporaryChats(saved, new SqliteChatStore(':memory:', Date.now, { temporary: true }))
   await store.recoverInterrupted()
@@ -332,7 +334,10 @@ async function start(): Promise<void> {
       log: logUsage,
     }),
     settings,
-    databaseKey,
+    databaseKey: () => databaseKey,
+    replaceDatabaseKey: async () => {
+      databaseKey = await replaceKey(dataDir, await keychain(), (key) => chatsFile.rekey(key))
+    },
     helper: runHelper,
     state,
     commands,

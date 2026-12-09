@@ -36,7 +36,7 @@ import {
   type NewChatSettings,
   type NewMessage,
 } from './chat-store'
-import { applyKey } from './encryption'
+import { applyKey, checkKey } from './encryption'
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
 export const MIGRATIONS = [
@@ -1480,6 +1480,19 @@ export class SqliteChatStore implements ChatStore {
       model: { providerId: row.provider_id as ModelRef['providerId'], modelId: row.model_id },
       usage: JSON.parse(row.usage) as TokenUsage,
     }))
+  }
+
+  /**
+   * Encrypts the file with a new key (7.20), every page rewritten. In WAL mode the new pages only
+   * count once the rewrite commits, so a crash partway leaves the file on the old key, whole. The
+   * log is emptied before, so every page in it is on one key, and after, so no page is left on
+   * the old one.
+   */
+  rekey(key: string): void {
+    checkKey(key)
+    this.db.pragma('wal_checkpoint(TRUNCATE)')
+    this.db.pragma(`rekey = "x'${key}'"`)
+    this.db.pragma('wal_checkpoint(TRUNCATE)')
   }
 
   close(): void {

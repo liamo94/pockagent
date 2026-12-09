@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ChatsLocked, recoverKey, setAside, unlockChats, type Keychain } from './database-key'
-import { isPlain } from './encryption'
+import { ChatsLocked, recoverKey, replaceKey, setAside, unlockChats, type Keychain } from './database-key'
+import { isPlain, opensWith } from './encryption'
 import { recoveryCode } from './recovery-code'
 import { SqliteChatStore } from './sqlite-chat-store'
 
@@ -130,6 +130,96 @@ describe('database key', () => {
       const code = recoveryCode(key)
       const typo = code.slice(0, -1) + (code.at(-1) === 'A' ? 'B' : 'A')
       await expect(recoverKey(dir, typo, keychain('new mac'))).rejects.toThrow('typo')
+    })
+  })
+
+  describe('a new key', () => {
+    /** Rekeys the open database, as the app does from the Recovery code dialog (7.20). */
+    async function replace(v = keychain()): Promise<string> {
+      const key = await unlockChats(dir, v)
+      const store = new SqliteChatStore(chats, Date.now, { key })
+      try {
+        return await replaceKey(dir, v, (k) => store.rekey(k))
+      } finally {
+        store.close()
+      }
+    }
+
+    it('rekeys the chats, so the old code stops opening them', async () => {
+      const old = await withChat()
+      const key = await replace()
+      expect(key).not.toBe(old)
+      expect(opensWith(chats, old)).toBe(false)
+      expect(await unlockChats(dir, keychain())).toBe(key)
+      expect(await titles(key)).toEqual(['Kept'])
+      expect(existsSync(join(dir, 'database.key.new'))).toBe(false)
+      await expect(recoverKey(dir, recoveryCode(old), keychain('new mac'))).rejects.toThrow('doesn’t open')
+    })
+
+    it('leaves a backup from before on the old key', async () => {
+      const old = await withChat()
+      const backup = join(dir, 'backup.sqlite')
+      writeFileSync(backup, readFileSync(chats))
+      await replace()
+      expect(opensWith(backup, old)).toBe(true)
+    })
+
+    it('keeps the old key when the rekey fails', async () => {
+      const old = await withChat()
+      const before = readFileSync(join(dir, 'database.key'))
+      await expect(
+        replaceKey(dir, keychain(), () => {
+          throw new Error('disk full')
+        }),
+      ).rejects.toThrow('disk full')
+      expect(readFileSync(join(dir, 'database.key')).equals(before)).toBe(true)
+      expect(existsSync(join(dir, 'database.key.new'))).toBe(false)
+      expect(await unlockChats(dir, keychain())).toBe(old)
+    })
+
+    it('keeps the new key when the rekey committed and then threw', async () => {
+      const old = await withChat()
+      const store = new SqliteChatStore(chats, Date.now, { key: old })
+      const key = await replaceKey(dir, keychain(), (k) => {
+        store.rekey(k)
+        throw new Error('checkpoint failed')
+      })
+      store.close()
+      expect(await unlockChats(dir, keychain())).toBe(key)
+    })
+
+    it('finishes at launch after a crash between rekeying and saving the key', async () => {
+      const old = await withChat()
+      const oldFile = readFileSync(join(dir, 'database.key'))
+      const key = await replace()
+      // The chats are on the new key, which never got past database.key.new.
+      renameSync(join(dir, 'database.key'), join(dir, 'database.key.new'))
+      writeFileSync(join(dir, 'database.key'), oldFile)
+      expect(await unlockChats(dir, keychain())).toBe(key)
+      expect(existsSync(join(dir, 'database.key.new'))).toBe(false)
+      expect(opensWith(chats, old)).toBe(false)
+    })
+
+    it('drops a new key the chats never got, after a crash before the rekey committed', async () => {
+      const old = await withChat()
+      const other = mkdtempSync(join(tmpdir(), 'pockagent-key-'))
+      await unlockChats(other, keychain())
+      writeFileSync(join(dir, 'database.key.new'), readFileSync(join(other, 'database.key')))
+      expect(await unlockChats(dir, keychain())).toBe(old)
+      expect(existsSync(join(dir, 'database.key.new'))).toBe(false)
+    })
+
+    it('leaves a new key the Keychain can’t read, and moves it aside with the chats', async () => {
+      await withChat()
+      writeFileSync(join(dir, 'database.key.new'), Buffer.from('other mac:x').toString('base64'))
+      await unlockChats(dir, keychain())
+      expect(existsSync(join(dir, 'database.key.new'))).toBe(true)
+      setAside(dir, new Date('2026-12-09T10:00:00Z'))
+      expect(
+        readdirSync(dir)
+          .filter((f) => f.startsWith('database'))
+          .sort(),
+      ).toEqual(['database-locked-2026-12-09.key', 'database-locked-2026-12-09.key.new'])
     })
   })
 

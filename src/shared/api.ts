@@ -370,6 +370,11 @@ export interface PockagentApi {
     copyRecoveryCode(): Promise<void>
     /** Whether the code has been shown or copied since this key was made, for Settings' nudge. */
     recoveryCodeSaved(): Promise<boolean>
+    /**
+     * Encrypts the chats with a new key (7.20) and returns its code. The old code stops opening
+     * them, though it still opens a backup from before.
+     */
+    newRecoveryCode(): Promise<string>
   }
   /**
    * The window that opens instead of the app when the chats can't be unlocked at launch
@@ -522,7 +527,7 @@ export const API_METHODS = {
   },
   images: { fetch: true },
   previews: { open: true },
-  privacy: { recoveryCode: true, copyRecoveryCode: true, recoveryCodeSaved: true },
+  privacy: { recoveryCode: true, copyRecoveryCode: true, recoveryCodeSaved: true, newRecoveryCode: true },
   unlock: { problem: true, recover: true, startFresh: true, quit: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 

@@ -13,7 +13,7 @@ import Database from 'better-sqlite3-multiple-ciphers'
 /** A new key: 32 random bytes as hex. */
 export const newDatabaseKey = (): string => randomBytes(32).toString('hex')
 
-function checkKey(key: string): void {
+export function checkKey(key: string): void {
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('A database key is 64 hex characters.')
 }
 
