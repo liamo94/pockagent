@@ -1,3 +1,4 @@
+import { classifyError } from '../errors'
 import { generateText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { ModelRef, UsageEntry } from '@shared/types'
@@ -435,6 +436,50 @@ describe('ProviderRegistry', () => {
       keys.set('keyed', 'good')
       await registry.addKey('keyed', 'good')
       expect(await registry.defaultModel()).toEqual({ providerId: 'keyed', modelId: 'k-1' })
+    })
+
+    describe('in local-only mode', () => {
+      const connected = async () => {
+        const made = make()
+        answering.value = true
+        await made.registry.connect('local')
+        made.keys.set('keyed', 'good')
+        await made.registry.addKey('keyed', 'good')
+        made.settings.update({ localOnly: true, defaultModel: { providerId: 'keyed', modelId: 'k-1' } })
+        return made
+      }
+
+      it('lists and defaults to only the models on this Mac', async () => {
+        const { registry } = await connected()
+        expect((await registry.list()).map((p) => [p.id, p.connected, p.models.length])).toEqual([
+          ['local', true, 1],
+          ['keyed', true, 0],
+        ])
+        expect((await registry.models()).map((m) => m.modelId)).toEqual(['l-1'])
+        expect(await registry.defaultModel()).toEqual({ providerId: 'local', modelId: 'l-1' })
+      })
+
+      it('won’t send to a model on the internet, and says how to fix it', async () => {
+        const { registry } = await connected()
+        const error = await registry.languageModel({ providerId: 'keyed', modelId: 'k-1' }, label).catch((e) => e)
+        expect(classifyError(error)).toEqual({
+          kind: 'model-unavailable',
+          message: 'Local only is on. Switch this chat to a model on this Mac to send.',
+        })
+        expect(await registry.languageModel({ providerId: 'local', modelId: 'l-1' }, label)).toBeTruthy()
+      })
+
+      it('won’t add a key, or reach an app at an address on the internet', async () => {
+        const { registry, keys } = await connected()
+        keys.clear()
+        expect(await registry.addKey('keyed', 'good')).toBe(
+          'Local only is on, and Keyed isn’t on this Mac. Turn it off in Settings → Privacy to add a key for it.',
+        )
+        expect(await registry.connect('local', 'https://ollama.example.com')).toBe(
+          'Local only is on, and https://ollama.example.com isn’t on this Mac or your network.',
+        )
+        expect(await registry.connect('local', 'http://192.168.1.20:11434')).toBeNull()
+      })
     })
   })
 })

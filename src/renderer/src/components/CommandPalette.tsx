@@ -71,6 +71,7 @@ import {
   Trash2Icon,
   Undo2Icon,
   XIcon,
+  WifiOffIcon,
 } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { currentMessages } from '@shared/command-context'
@@ -171,6 +172,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'chat-info': <InfoIcon />,
   'edit-system-prompt': <ScrollTextIcon />,
   'show-recovery-code': <LockKeyholeIcon />,
+  'toggle-local-only': <WifiOffIcon />,
   'attach-clipboard': <ClipboardIcon />,
   'attach-file': <PaperclipIcon />,
   'attach-screenshot': <CameraIcon />,

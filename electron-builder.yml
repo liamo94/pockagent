@@ -5,12 +5,16 @@ directories:
   output: dist
 files:
   - out/**
+  - '!out/helper/**'
   - package.json
   # The Agent SDK ships its own copy of Claude Code (~300 MB). We run the one you've installed instead.
   - '!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**'
 extraResources:
   - from: resources/tray
     to: tray
+  # The Swift helper (native/helper), built by scripts/build-helper.mjs. Outside the asar, so it can run.
+  - from: out/helper
+    to: helper
 asarUnpack:
   - '**/*.node'
 mac:

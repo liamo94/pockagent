@@ -37,12 +37,11 @@ _Idea_ line says what it is.
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
   marks, work only when the router passes them through._
-- **Apple Intelligence that streams** (Phase 7). Through Shortcuts it answers all at once, after a
-  few seconds. A small Swift helper with the Foundation Models framework would stream, know its real
-  window, and hold the model to a schema. Talking to it over stdin and stdout would also keep a
-  temporary chat's text out of the temp folder, where `shortcuts run` needs it as a file.
-  _Idea: the same model behind two doors: an automation action that hands back finished text, or
-  the framework that streams it token by token._
+- **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 7). macOS 27's
+  Foundation Models framework takes images, reasons, calls tools and reaches Private Cloud
+  Compute; pockagent sends it text only.
+  _Idea: one framework, two models: a small one on the device and a bigger one on Apple's
+  servers, private by design._
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
@@ -82,10 +81,6 @@ code (closing fences, ↩ and Tab inside a code block).
 
 ## Attachments
 
-- **Transcribe on your Mac** (Phase 7). Audio is transcribed by OpenAI today, so it needs an
-  OpenAI key and sends the audio out. Apple's SpeechAnalyzer does it on the device, for free.
-  _Idea: a speech model small enough to run on your Mac's own chip. It's a little less accurate
-  than a big hosted one, but nothing leaves the machine and nothing is billed._
 - **Video files** (Phase 8). Transcribe a video's soundtrack.
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
@@ -266,9 +261,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Check the rest of what's sent for secrets** (Phase 7). Sending checks your messages and text
   attachments for keys and passwords (shipped). Pins, memory, system prompts and personas go with
   every message of a chat too, and aren't checked yet.
-- **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
-  network call, including titles and models.dev. For work you can't send to a provider. Needs local
-  models (Phase 6).
 - **Bring back chats set aside** (Phase 7). Starting fresh when the chats can't be unlocked moves
   them aside (shipped). Merge them back in with their recovery code, rather than choosing between
   them and the chats made since.

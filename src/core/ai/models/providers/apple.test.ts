@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { findShortcut } from './apple'
+import type { HelperLine, RunHelper } from '../../harness/helper/helper'
+import { appleModel, findAppleIntelligence } from './apple'
 
-describe('findShortcut', () => {
-  it('connects when the shortcut is there, and says what to do when it isn’t', async () => {
-    expect(await findShortcut(async () => ['Text Last Image', 'Ask pockagent'])).toEqual({ shortcut: 'Ask pockagent' })
-    await expect(findShortcut(async () => ['Text Last Image'])).rejects.toThrow(
-      'There’s no shortcut called “Ask pockagent” yet',
-    )
+const saying = (line: HelperLine | Record<string, unknown>): RunHelper =>
+  async function* () {
+    yield line as HelperLine
+  }
+
+describe('findAppleIntelligence', () => {
+  it('connects with the window this Mac’s model has, and says why when it can’t', async () => {
+    expect(await findAppleIntelligence(saying({ available: true, contextSize: 8192 }))).toEqual({ contextSize: 8192 })
     await expect(
-      findShortcut(async () => {
-        throw new Error('not found')
-      }),
-    ).rejects.toThrow('macOS 26 or later')
+      findAppleIntelligence(saying({ available: false, reason: 'Apple Intelligence is off. Turn it on…' })),
+    ).rejects.toThrow('Apple Intelligence is off')
+  })
+})
+
+describe('appleModel', () => {
+  it('keeps a quarter of the window for the reply', () => {
+    expect(appleModel(8192).limits).toEqual({ context: 8192, output: 2048 })
   })
 })

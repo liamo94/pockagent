@@ -4,7 +4,7 @@ import { MAX_TRANSCRIBE_BYTES, TRANSCRIPTION_PRICE } from '@shared/audio'
 import { describeTranscription } from '@shared/requests'
 import type { UsageEntry } from '@shared/types'
 import { RequestRecorder } from './recorder'
-import { Transcriber } from './transcription'
+import { chooseTranscription, Transcriber, type TranscriptionChoice } from './transcription'
 
 /** A transcription model that says back how many bytes it heard. */
 const model = (text?: string, duration?: number): TranscriptionModelV4 => ({
@@ -33,6 +33,7 @@ const setup = (options: { connected?: boolean; text?: string; duration?: number;
             model: model(options.text, 'duration' in options ? options.duration : 90),
             ref: { providerId: 'openai', modelId: 'gpt-transcribe' },
             price: TRANSCRIPTION_PRICE,
+            maxBytes: MAX_TRANSCRIBE_BYTES,
           },
     shrink,
     measure,
@@ -152,11 +153,50 @@ describe('Transcriber', () => {
     ).rejects.toThrow('isn’t an audio file')
   })
 
+  it('sends a big file whole to a model with no limit (this Mac)', async () => {
+    const shrink = vi.fn(async () => new Uint8Array(1))
+    const transcriber = new Transcriber({
+      model: async () => ({ model: model(), ref: { providerId: 'apple', modelId: 'speech-analyzer' } }),
+      shrink,
+      log: () => {},
+    })
+    const big = new Uint8Array(MAX_TRANSCRIBE_BYTES / 1024 + 1)
+    const done = await transcriber.transcribe({ name: 'talk.wav', data: big, seconds: 60, chatId: '' })
+    expect(shrink).not.toHaveBeenCalled()
+    expect(done.name).toBe('talk.wav')
+  })
+
+  it('says this Mac can’t read Ogg when nothing else can transcribe it', async () => {
+    const { transcriber } = setup({ connected: false })
+    await expect(
+      transcriber.transcribe({ name: 'voice.ogg', data: new Uint8Array(1), seconds: 1, chatId: '' }),
+    ).rejects.toThrow('This Mac can’t read voice.ogg. Save it as M4A or MP3, or add an OpenAI key')
+  })
+
   it('asks for an OpenAI key when nothing can transcribe', async () => {
     const { transcriber, logged } = setup({ connected: false })
     await expect(
       transcriber.transcribe({ name: 'memo.m4a', data: new Uint8Array(1), seconds: 1, chatId: '' }),
     ).rejects.toThrow('Add an OpenAI key')
     expect(logged).toEqual([])
+  })
+})
+
+describe('chooseTranscription', () => {
+  const mac = { model: model(), ref: { providerId: 'apple', modelId: 'speech-analyzer' } } as TranscriptionChoice
+  const openai = { model: model(), ref: { providerId: 'openai', modelId: 'gpt-transcribe' } } as TranscriptionChoice
+  const pick = (name: string, prefer: 'mac' | 'openai', withKey = true, onMac = true) =>
+    chooseTranscription(name, { prefer, mac: onMac ? mac : null, provider: async () => (withKey ? openai : null) })
+
+  it('uses this Mac unless Settings says OpenAI, and the other when the one asked for can’t', async () => {
+    expect(await pick('memo.m4a', 'mac')).toBe(mac)
+    expect(await pick('memo.m4a', 'openai')).toBe(openai)
+    expect(await pick('memo.m4a', 'openai', false)).toBe(mac)
+    expect(await pick('memo.m4a', 'mac', true, false)).toBe(openai)
+  })
+
+  it('sends what this Mac can’t read to OpenAI, or nowhere without a key', async () => {
+    expect(await pick('voice.ogg', 'mac')).toBe(openai)
+    expect(await pick('clip.webm', 'mac', false)).toBeNull()
   })
 })

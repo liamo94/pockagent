@@ -1,3 +1,4 @@
+import type { RunHelper } from '@core/ai/harness/helper/helper'
 import type { ProviderRegistry } from '@core/ai/models/registry'
 import type { RequestRecorder } from '@core/ai/recorder'
 import type { Transcriber } from '@core/ai/transcription'
@@ -21,6 +22,8 @@ export interface AppContext {
   providers: ProviderRegistry
   /** Turns audio you attach into text (core/ai/transcription.ts). */
   transcriber: Transcriber
+  /** Runs pockagent's Swift helper (native/helper). */
+  helper: RunHelper
   settings: SettingsStore
   /** The key chats.sqlite is encrypted with (core/storage/database-key.ts), for the recovery code. */
   databaseKey: string

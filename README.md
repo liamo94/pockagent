@@ -14,6 +14,9 @@ pnpm package      # builds dist/mac-arm64/pockagent.app (unsigned)
 pnpm icons        # redraws the menu bar and app icons (needs Python + Pillow)
 ```
 
+`pnpm dev` and `pnpm build` also build pockagent's Swift helper (`native/helper`, for Apple
+Intelligence), which needs the Xcode command line tools: `xcode-select --install`.
+
 If Electron starts as plain Node ("does not provide an export named 'BrowserWindow'"), your shell has
 `ELECTRON_RUN_AS_NODE` set, which some editors and agent tools do. Run `env -u ELECTRON_RUN_AS_NODE pnpm dev`.
 

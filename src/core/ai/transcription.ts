@@ -1,6 +1,6 @@
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
 import { transcribe } from 'ai'
-import { audioType, canShrinkAudio, countWords, MAX_AUDIO_BYTES, MAX_TRANSCRIBE_BYTES } from '@shared/audio'
+import { audioType, countWords, macReadsAudio, MAX_AUDIO_BYTES } from '@shared/audio'
 import type { AudioInfo, ModelPrice, ModelRef, RequestLabel } from '@shared/types'
 import { describeError } from './errors'
 import type { LogUsage } from './usage-meter'
@@ -18,6 +18,27 @@ export interface TranscriptionChoice {
   model: TranscriptionModelV4
   ref: ModelRef
   price?: ModelPrice
+  /** The most it takes in one request (OpenAI's 25 MB): bigger audio is shrunk first. None for no limit. */
+  maxBytes?: number
+}
+
+/**
+ * Who transcribes `name` (7.7): this Mac, unless Settings says OpenAI. The Mac can't read Ogg or
+ * WebM, so those go to OpenAI. Either way, when the one asked for can't, the other does. Null when
+ * neither can: not a Mac, or a file it can't read, and no OpenAI key.
+ */
+export async function chooseTranscription(
+  name: string,
+  options: {
+    prefer: 'mac' | 'openai'
+    /** This Mac's, or null when it has none (not a Mac). */
+    mac: TranscriptionChoice | null
+    /** A connected provider's (OpenAI's), or null. */
+    provider: () => Promise<TranscriptionChoice | null>
+  },
+): Promise<TranscriptionChoice | null> {
+  const mac = options.mac && macReadsAudio(name) ? options.mac : null
+  return options.prefer === 'openai' ? ((await options.provider()) ?? mac) : (mac ?? (await options.provider()))
 }
 
 export interface Transcribed {
@@ -32,8 +53,8 @@ export interface Transcribed {
 export class Transcriber {
   constructor(
     private deps: {
-      /** The model to use, or null when no provider that transcribes is connected. */
-      model: () => Promise<TranscriptionChoice | null>
+      /** The model to transcribe this file with (chooseTranscription), or null when nothing can. */
+      model: (name: string) => Promise<TranscriptionChoice | null>
       /** Shrinks audio to an M4A at speech quality (macOS's afconvert). */
       shrink: (data: Uint8Array, name: string) => Promise<Uint8Array>
       /** How long audio is (macOS's afinfo), or null when it can't tell. Asked last, when no one else knows. */
@@ -64,18 +85,24 @@ export class Transcriber {
     const type = audioType(name)
     if (!type) throw new Error(`${name} isn’t an audio file pockagent can read.`)
     if (input.data.byteLength > MAX_AUDIO_BYTES) throw new Error(`${name} is too large to attach.`)
+    const choice = await this.deps.model(name)
+    if (!choice) {
+      throw new Error(
+        macReadsAudio(name)
+          ? 'Add an OpenAI key in Settings to transcribe audio.'
+          : `This Mac can’t read ${name}. Save it as M4A or MP3, or add an OpenAI key in Settings.`,
+      )
+    }
     let sent = { name, mediaType: type, data: input.data }
-    if (sent.data.byteLength > MAX_TRANSCRIBE_BYTES) {
-      if (!canShrinkAudio(name)) throw new Error(`${name} is over 25 MB. Save it as M4A or MP3, then attach that.`)
+    if (choice.maxBytes && sent.data.byteLength > choice.maxBytes) {
+      if (!macReadsAudio(name)) throw new Error(`${name} is over 25 MB. Save it as M4A or MP3, then attach that.`)
       const data = await this.deps.shrink(input.data, name)
-      if (data.byteLength > MAX_TRANSCRIBE_BYTES) {
+      if (data.byteLength > choice.maxBytes) {
         throw new Error(`${name} is too long to transcribe. Up to about two hours of audio works.`)
       }
       sent = { name: name.replace(/\.[^.]+$/, '.m4a'), mediaType: 'audio/mp4', data }
     }
 
-    const choice = await this.deps.model()
-    if (!choice) throw new Error('Add an OpenAI key in Settings to transcribe audio.')
     let result: Awaited<ReturnType<typeof transcribe>>
     try {
       const label: RequestLabel = { kind: 'transcription', chatId: input.chatId, fileName: name }

@@ -10,7 +10,7 @@ A **provider** is who you send it to, and how you prove you may. pockagent has t
 - **CLI providers** (Claude Code). You've already signed in to a command-line app with your
   subscription. We run that app and it talks to the model, so we never see your login and usage
   counts against your plan. See `core/ai/models/providers/claude-code.ts`. Apple Intelligence is
-  one too, though free: the program is Shortcuts (`providers/apple.ts`).
+  one too, though free: the program is pockagent's own Swift helper (`providers/apple.ts`).
 - **Local providers** (Ollama, LM Studio). An app on your Mac runs an open model itself and serves
   it over HTTP, like a provider's API but at `localhost`. No key and no bill. See
   `core/ai/models/providers/ollama.ts`.
@@ -107,9 +107,12 @@ start of the window to make room, and the reply never ends. Trying it for real (
 360M wrote 36,000 characters of one reply before we stopped it. pockagent asks Ollama to stop at
 the share of the window it keeps for the reply.
 
+Local-only mode (Settings → Privacy) leans on this: with it on, pockagent runs only these models
+and sends nothing over the internet, so a chat can hold what you can't give a provider.
+
 Apple Intelligence runs a small model (about 3B parameters, a 4K window at launch) built into
-macOS, with nothing to download. pockagent reaches it through a shortcut (see
-[harnesses](harnesses.md#a-shortcut-as-a-model)).
+macOS, with nothing to download: an 8K window on macOS 27. pockagent reaches it through a Swift
+helper of its own (see [harnesses](harnesses.md#a-helper-for-apples-model)).
 
 Because the server is an app you open and close, "can't connect" usually means it isn't running,
 not that you're offline, so the error says so and offers Start (`providers/local.ts`).

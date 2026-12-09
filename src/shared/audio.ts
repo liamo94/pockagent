@@ -20,16 +20,16 @@ export const AUDIO_TYPES: Record<string, string> = {
   webm: 'audio/webm',
 }
 
-/** Formats macOS can shrink (`afconvert`); Ogg and WebM it can't read. */
-const SHRINKABLE = new Set(['mp3', 'mpga', 'm4a', 'wav', 'aac', 'flac'])
+/** Formats macOS reads, to shrink (`afconvert`) or transcribe (7.7); Ogg and WebM it can't. */
+const MAC_READS = new Set(['mp3', 'mpga', 'm4a', 'wav', 'aac', 'flac'])
 
 const extensionOf = (name: string): string => /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? ''
 
 /** An audio file's media type from its name, or null when it isn't audio we take. */
 export const audioType = (name: string): string | null => AUDIO_TYPES[extensionOf(name)] ?? null
 
-/** Whether a file too big to send can be shrunk first. */
-export const canShrinkAudio = (name: string): boolean => SHRINKABLE.has(extensionOf(name))
+/** Whether macOS reads it: whether a file too big to send can be shrunk first, and this Mac can transcribe it. */
+export const macReadsAudio = (name: string): boolean => MAC_READS.has(extensionOf(name))
 
 /** How long a recording is, from what macOS's `afinfo` printed about it ("estimated duration: 61.5 sec"). */
 export function afinfoSeconds(output: string): number | null {

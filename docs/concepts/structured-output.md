@@ -25,8 +25,9 @@ models get the schema as a tool to call, and the tool call's input is the JSON. 
 SDK hides it: `streamText` takes `output: Output.object({ schema })`, and the JSON streams in as
 text (`core/ai/loop/agent-loop.ts`).
 
-**Asked for in words.** Claude Code has no way to pass a schema through, and Apple Intelligence's
-shortcut takes only text. A router can't always either: OpenRouter forwards a request to whichever
+**Asked for in words.** Claude Code has no way to pass a schema through. (Apple Intelligence, which
+once came through a shortcut that took only text, now takes the schema itself: Apple's framework
+calls holding a model to one guided generation.) A router can't always either: OpenRouter forwards a request to whichever
 company hosts the model, and a host without structured outputs ignores the schema, so its list
 says which models have them (`structured_outputs`, saved as `capabilities.structuredOutput`). For
 these the schema goes at the end of the system prompt with an instruction to reply with only

@@ -13,6 +13,10 @@ src/
              Builds the core pieces and connects them to the UI.
   preload/   Builds window.pockagent from the API method list.
   renderer/  The React UI.
+native/
+  helper/    pockagent's Swift helper, for the macOS frameworks JavaScript can't reach (Apple
+             Intelligence, transcription). scripts/build-helper.mjs builds it into out/helper;
+             core runs it.
 ```
 
 ESLint enforces three rules (see `eslint.config.js`):
@@ -31,7 +35,7 @@ core/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside programs as models. claude-code/ wraps the Claude Code CLI;
-                  shortcuts/ runs a Shortcuts shortcut (Apple Intelligence's Use Model).
+                  helper/ runs pockagent's Swift helper (Apple Intelligence, transcription).
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;
@@ -150,10 +154,9 @@ there leaves `chats-locked-<date>.sqlite` (and `database-locked-<date>.key`) in 
 it only caches a prompt where the request marks it, as Anthropic does, and `holdsToSchema: false`
 if it can't take a JSON Schema, so structured replies are asked for in words. Give it a
 `shortList` if it has more models than a picker can show, as OpenRouter does: the pickers list
-those until you choose in Settings. `keyNote` puts a line under its key field, and a CLI
-provider's `setup` puts steps above its Connect button (Apple Intelligence's shortcut). Settings,
-the model picker and the Connect button pick it up from there. There are three kinds of sign-in:
-an API key, a program on this Mac you've signed in to or set up (Claude Code, Shortcuts), and an
+those until you choose in Settings. `keyNote` puts a line under its key field. Settings, the
+model picker and the Connect button pick it up from there. There are three kinds of sign-in: an
+API key, a program on this Mac (Claude Code, or pockagent's helper for Apple Intelligence), and an
 app serving models at an address (`LocalProvider`: Ollama, LM Studio). A new kind needs a type in
 `definition.ts` and cases in `registry.ts`.
 

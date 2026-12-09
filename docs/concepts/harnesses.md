@@ -50,26 +50,27 @@ really is to the SDK.
 Anthropic's terms limit using Claude.ai sign-in from third-party apps, so this is for personal use
 until we check (DECISIONS.md).
 
-## A shortcut as a model
+## A helper for Apple's model
 
-Apple Intelligence's on-device model has no HTTP API: apps reach it through Swift (the Foundation
-Models framework) or through Shortcuts' "Use Model" action. pockagent takes the second route for
-now (`core/ai/harness/shortcuts/model.ts`). You make a shortcut called "Ask pockagent" once (text in,
-Use Model, its response out), and each reply runs `shortcuts run "Ask pockagent"` with the chat
-written to a file:
+Apple Intelligence's on-device model has no HTTP API: apps reach it through Swift, with Apple's
+Foundation Models framework. So pockagent has a small Swift program of its own, the helper
+(`native/helper`), and runs it for each reply (`core/ai/harness/helper/`):
 
-- Like Claude Code, it takes one text, so the system prompt, earlier turns (in `<history>`) and your
-  latest message go as one piece (`shortcutPrompt`). Images and PDFs can't go; they're named.
-- It gives one text back when it's done, so the reply arrives all at once: no streaming, and no
-  token counts, so usage is estimated.
-- A schema can only be asked for in words (`holdsToSchema: false`, see
-  [structured output](structured-output.md)).
-- What went wrong comes as text on stderr, so `shortcutError` sorts it into pockagent's kinds:
-  a missing shortcut, a chat too long for the 4K window, Apple Intelligence turned off.
+- The chat goes in as JSON on stdin: the system prompt, the turns so far, and the schema of a reply
+  shape. The helper hands the turns to the framework as a **transcript**, what a session would
+  have said and heard, so the model sees a real conversation rather than one long message.
+  Images and PDFs can't go yet; they're named.
+- The reply comes back as JSON lines on stdout, one per piece as the model writes it, so it
+  streams. The framework counts tokens itself (from macOS 26.4) and says its window.
+- A schema goes to the framework's **guided generation**, which only lets the model write what
+  fits it (see [structured output](structured-output.md)).
+- What went wrong comes back as one of pockagent's error kinds, so a chat that's too long compacts
+  and tries again, as with any provider.
 
 It's the same trick as the Claude Code wrapper, a few lines of `LanguageModelV4` around a program
-that isn't an API, and the slowest way to reach the model. A small Swift helper would stream and
-know the real window; that's on the roadmap.
+that isn't an API, but here we wrote the program. Until 7.13 pockagent went through a shortcut
+instead, Shortcuts' "Use Model" action, which handed back finished text after a few seconds:
+the same model behind a slower door.
 
 ## Later
 

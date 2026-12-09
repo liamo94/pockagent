@@ -147,8 +147,8 @@ interface ProviderBase {
 }
 
 /**
- * How you sign in: paste an API key, connect a command-line app you're signed in to (or set up, like
- * Apple Intelligence's shortcut), or point at an app serving models on this Mac.
+ * How you sign in: paste an API key, connect a program on this Mac (Claude Code you're signed in to,
+ * or pockagent's helper for Apple Intelligence), or point at an app serving models on this Mac.
  */
 export type ProviderInfo =
   | (ProviderBase & {
@@ -168,8 +168,6 @@ export type ProviderInfo =
       auth: 'cli'
       /** One line for the Connect button. */
       about: string
-      /** Steps to set it up before Connect works, and a link to where you do it. */
-      setup?: { steps: string[]; link?: { label: string; url: string } }
     })
   | (ProviderBase & {
       /** An app serving models on this Mac or your network (Ollama, LM Studio). */
@@ -251,6 +249,14 @@ export interface PageInfo {
 export interface AudioInfo {
   seconds: number | null
   words: number
+}
+
+/** The languages this Mac can transcribe (7.7), and which is its own. */
+export interface TranscriptionLanguages {
+  /** The Mac's language, as the transcriber has it (`en_GB`), or null when it hasn't got it. */
+  current: string | null
+  /** `{ id: 'fr_FR', name: 'French (France)', installed }`, by name. Not installed downloads once. */
+  languages: { id: string; name: string; installed: boolean }[]
 }
 
 /** What main read from a Word, Excel or PowerPoint file (shared/documents.ts). */

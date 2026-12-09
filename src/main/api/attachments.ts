@@ -2,9 +2,11 @@ import { writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app, shell } from 'electron'
 import { readPdf } from '@core/ai/context/pdf'
+import { macLanguages } from '@core/ai/harness/helper/mac-transcription'
 import { fetchLink } from '@core/ai/context/web-page'
 import { attachmentFileName } from '@core/lib/file-name'
 import type { ApiGroups } from '@shared/api'
+import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { DOCUMENT_FORMATS, documentFormat } from '@shared/documents'
 import type { AttachmentFile, AttachmentInput } from '@shared/types'
 import type { AppContext } from '../app-context'
@@ -16,6 +18,8 @@ import { pickScreenshot } from '../screenshot'
 
 export const attachmentsApi = ({
   transcriber,
+  helper,
+  settings,
   store,
   chats,
   chatWindow,
@@ -52,6 +56,8 @@ export const attachmentsApi = ({
         audio: { ...done.info, transcript: done.text },
       }
     },
+    transcriptionLanguages: async () =>
+      process.platform === 'darwin' ? macLanguages(helper) : { current: null, languages: [] },
     text: async (id) => {
       const found = await store.getAttachmentData(id)
       if (!found) return null
@@ -89,6 +95,9 @@ export const attachmentsApi = ({
       return image
     },
     fetchLink: async (url) => {
+      if (settings.settings.localOnly && !isLocalAddress(url)) {
+        throw new Error(`${LOCAL_ONLY}, so pockagent won’t fetch pages from the internet.`)
+      }
       const fetched = await fetchLink(url)
       if (fetched.kind === 'file') return { file: fetched }
       const { info, text } = fetched
