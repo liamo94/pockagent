@@ -33,6 +33,7 @@ import type {
 import type { FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
 import type { SelectionChoice } from './selection-actions'
+import type { KeepChats } from './settings'
 
 /**
  * Everything the UI can ask of the main process. The preload script exposes this as
@@ -48,6 +49,8 @@ export interface PockagentApi {
     create(start?: NewChat): Promise<Chat>
     /** Saves a temporary chat for good, under the same ID (7.2). */
     keep(chatId: string): Promise<void>
+    /** How many chats a shorter Keep chats would erase now (7.3). */
+    countUnused(keep: KeepChats): Promise<number>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
     /**
@@ -372,6 +375,7 @@ export const API_METHODS = {
     list: true,
     create: true,
     keep: true,
+    countUnused: true,
     rename: true,
     setModel: true,
     setSystemPrompt: true,

@@ -64,6 +64,11 @@ export interface MessagePatch {
 
 /** Deleted chats, messages and saved prompts are kept this long (for a future sync to pass on), then removed for good. */
 export const KEEP_DELETED_FOR = 30 * 24 * 60 * 60 * 1000
+/**
+ * While chats are only kept for a set time (7.3), what you delete is erased at the next purge
+ * instead, once it's been deleted this long: long enough for Undo and "Reopen deleted chat".
+ */
+export const KEEP_DELETED_BRIEFLY_FOR = 60 * 60 * 1000
 
 /** A new chat's settings. `temporary`: it's kept in memory, never saved (with-temporary-chats.ts). */
 export type NewChatSettings = Omit<ChatSettings, 'model'> & { temporary?: boolean }
@@ -195,8 +200,15 @@ export interface ChatStore {
   setPromptAttachmentText(id: string, text: string): Promise<boolean>
   /** Marks messages left 'streaming' by a crash or quit as stopped. */
   recoverInterrupted(): Promise<void>
-  /** Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included. */
-  purgeDeleted(): Promise<void>
+  /**
+   * Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included.
+   * With `keepChatsFor` (ms, 7.3), it also erases every chat whose last message is older than that,
+   * apart from those in `spare` (the one on screen, one replying), and what was deleted from chats
+   * more than KEEP_DELETED_BRIEFLY_FOR ago.
+   */
+  purgeDeleted(keepChatsFor?: number | null, spare?: string[]): Promise<void>
+  /** How many chats have had no message for `ms`: what purgeDeleted(ms, spare) would erase. */
+  countUnusedChats(ms: number, spare?: string[]): Promise<number>
   /** Keeps one model call's usage for good (core/ai/usage-meter.ts). */
   logUsage(entry: UsageEntry): Promise<void>
   /** Logged usage from `since` on, oldest first. */

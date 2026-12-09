@@ -1243,6 +1243,8 @@ export const useStore = create<StoreState>()((set, get) => {
 
     async keepChat(chat) {
       await api.chats.keep(chat.id)
+      // At once, not when the list reloads: leaving it meanwhile mustn't delete it as temporary.
+      set((s) => ({ chats: s.chats.map((c) => (c.id === chat.id ? { ...c, temporary: false } : c)) }))
       toast(`Kept “${chat.title}”. It’s in your chats now.`)
     },
 

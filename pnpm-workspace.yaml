@@ -1,9 +1,9 @@
 # Not a workspace (see DECISIONS.md): pnpm reads its settings from here.
 
-# Packages allowed to run install scripts. electron downloads its binary, better-sqlite3 builds
-# its native module, and esbuild fetches its binary. electron-winstaller is for Windows builds.
+# Packages allowed to run install scripts. electron downloads its binary and esbuild fetches its
+# binary. electron-winstaller is for Windows builds. better-sqlite3-multiple-ciphers needs none: it
+# ships prebuilt Node-API binaries.
 allowBuilds:
-  better-sqlite3: true
   electron: true
   electron-winstaller: false
   esbuild: true
