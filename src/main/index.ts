@@ -4,7 +4,7 @@ import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
 import { Transcriber } from '@core/ai/transcription'
 import { SpendingWatcher } from '@core/ai/spending-limit'
-import { DEV_PROVIDERS, PROVIDERS } from '@core/ai/models/providers'
+import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
 import { QuickChats } from '@core/chats/quick-chats'
@@ -191,7 +191,11 @@ async function start(): Promise<void> {
       },
       () => {},
     )
-  const definitions = app.isPackaged ? PROVIDERS : [...PROVIDERS, ...DEV_PROVIDERS]
+  // The Swift helper (native/helper): built into out/helper, and shipped beside the app's resources.
+  const helper = app.isPackaged
+    ? join(process.resourcesPath, 'helper', 'pockagent-helper')
+    : join(app.getAppPath(), 'out', 'helper', 'pockagent-helper')
+  const definitions = [...allProviders({ helper }), ...(app.isPackaged ? [] : DEV_PROVIDERS)]
   const catalogueIds = Object.fromEntries(definitions.flatMap((p) => (p.catalogueId ? [[p.id, p.catalogueId]] : [])))
   const providers = new ProviderRegistry(
     definitions,

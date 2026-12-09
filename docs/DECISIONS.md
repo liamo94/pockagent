@@ -79,22 +79,33 @@ something, and paste the answer back where you were.
     through `@ai-sdk/openai-compatible`, pointed at its server: `@ai-sdk/openai` drops the
     `reasoning_content` its thinking comes in.
   - Embedding models are left out. Pulling or loading models happens in the apps, not here.
-- **Apple Intelligence** (6.21), the on-device model, through Shortcuts' "Use Model" action rather
-  than a Swift helper (`core/ai/harness/shortcuts/model.ts`, `providers/apple.ts`). **Untested
-  against the real action**: Liam hasn't made the shortcut yet.
-  - Settings → Apple Intelligence shows four steps to make a shortcut called "Ask pockagent"
-    (Use Model, On-Device, its request the shortcut's input, Stop and Output its response), with
-    Open Shortcuts (`shortcuts://create-shortcut`). Connect checks `shortcuts list` for it.
+- **Apple Intelligence** (6.21, then 7.13), the on-device model, through pockagent's Swift helper
+  and Apple's Foundation Models framework (`native/helper`, `core/ai/harness/helper/`,
+  `providers/apple.ts`). 6.21 went through a shortcut you made in Shortcuts. Before trying it, 7.13
+  found the framework answers straight away on this Mac, and Liam chose the helper and dropping the
+  shortcut (7.12 dropped with it): nothing to set up, and 7.7 needs a Swift helper anyway.
+  - Connect asks the helper whether Apple Intelligence can answer (`status`). If not, it says why:
+    off (with where to turn it on), a Mac that can't run it, or its model still downloading.
   - On-device only, not Private Cloud Compute. One model, "Apple Intelligence", in the pickers
-    like any other, labelled "On this Mac", $0. Its window is taken as 4K (1K for the reply),
-    what it was at launch; no images, no thinking.
-  - Each reply runs `shortcuts run "Ask pockagent"` with the chat as one text file (instructions,
-    `<history>`, your message) and reads its output file. It arrives all at once, after a few
-    seconds; usage is estimated. Structured replies are asked for in words.
-  - Errors from stderr: no such shortcut (Model unavailable, saying how to make it), too long, or
-    Apple Intelligence off. Stop kills the run.
+    like any other, labelled "On this Mac", $0. Its window is what the framework says
+    (`contextSize`: 8K on macOS 27.2, 4K at launch), a quarter kept for the reply. No images, no
+    thinking, no tools yet.
+  - Each reply runs the helper's `respond` with the chat as its turns, which the framework takes as
+    a transcript, and streams the reply back: the first words in about a second and a half. The
+    counts are the framework's own (`tokenCount`, from macOS 26.4), estimated before that. A
+    reply that reaches the longest reply is marked cut off, since the framework doesn't say.
+  - **A reply shape is held to its schema** (guided generation): the JSON Schema goes to the
+    framework as a `GenerationSchema`, which reads it as it is.
+  - Errors come back as pockagent's kinds: too long (which compacts and tries again), refused (its
+    safety checks, a refusal, a language it doesn't support), busy. Stop ends the helper.
   - Not the default with nothing else connected, and not used for titles specially: both were
     offered and left out.
+- **The Swift helper** (7.13): one small command-line program for the macOS frameworks JavaScript
+  can't reach, run once per job, a request in as JSON on stdin and JSON lines out on stdout.
+  `scripts/build-helper.mjs` builds it with `swiftc` into `out/helper` when its source has changed,
+  as part of `pnpm dev` and `pnpm build` (about 2 seconds; it needs the Xcode command line tools).
+  The packaged app carries it as a resource, outside the asar so it can run. Built for Apple
+  silicon and macOS 26 only, which is what Apple Intelligence needs.
 - **Claude Code (your Claude subscription):**
   - pockagent runs the `claude` CLI you've installed and signed in to, through Anthropic's Claude Agent SDK.
     It never sees or copies your Claude login, and usage counts against your plan instead of an API bill.
@@ -1728,8 +1739,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     what notifications say in Notification Center, on disk.
   - What you do on purpose still writes: Export, Open in editor, Fork and Move to new chat (both
     make a saved chat), and an attachment you open (a copy in the temp folder, cleared at quit).
-    Apple Intelligence takes the chat through a file in the temp folder while it answers (all
-    `shortcuts run` takes), deleted after. Claude Code runs with `persistSession: false`, so it
+    Apple Intelligence takes the chat on the helper's stdin, so nothing is written. Claude Code runs with `persistSession: false`, so it
     keeps no transcript. Images and previews come over the app's own schemes, which Chromium
     doesn't cache on disk (Review 1 checked the data folder).
   - **Undo after the erase** says the chat is gone rather than opening an empty one: hovering the

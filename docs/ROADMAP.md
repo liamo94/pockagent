@@ -50,15 +50,16 @@ ask before using one. 8 and 9 wait for Gemini and OpenRouter keys.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
-17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done) and 12, with 7
-and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
-really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
-review. 18 came from 14, and 19 and 20 from 17; their places are still to decide.
+17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done), then 13 (done) and 7 next to each other since both need a
+Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
+models that really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
+review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are still to decide.
 
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
    models.dev. Needs 6.13, and 7.7 for audio.
 7. **Transcribe on your Mac.** Apple's SpeechAnalyzer (macOS 26) transcribes on the device: free,
-   private and fast. It needs a small Swift helper and the Speech Recognition permission. Use it
+   private and fast. It needs a `transcribe` command in the Swift helper (7.13) and the Speech
+   Recognition permission. Use it
    without an OpenAI key, and always in local-only mode. Concept page: transcription.
 8. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
    Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
@@ -72,20 +73,6 @@ review. 18 came from 14, and 19 and 20 from 17; their places are still to decide
    through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
    for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
    caches implicitly, as OpenAI does. Concept page: prompt caching.
-12. **Try Apple Intelligence for real.** Make the "Ask pockagent" shortcut from 6.21's steps and
-    check them: does Use Model take the input file as its request, what do `shortcuts run`'s
-    errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
-    big the window really is on this macOS. Its usage is estimated, so mark it as such (the
-    reply's "~"). Then export the shortcut, read the action's identifier, and ship a signed
-    ready-made file (`shortcuts sign`) so the steps become one double-click. Also see whether
-    `shortcuts run` reads its input from stdin (`--input-path -`): the chat goes through a file in
-    the temp folder now, deleted after, which a temporary chat (7.2) shouldn't need. Found by the
-    first review.
-13. **A Swift helper for Apple Intelligence.** The Foundation Models framework streams, says its
-    window (`contextSize`), and has guided generation, which holds the model to a schema
-    (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
-    would be faster and do all three. Weigh the build step against what 12 finds. Concept page:
-    harnesses.
 16. **Check the rest of what's sent for secrets.** 7.1 checks your messages and the attachments
     that go as text. Pins, memory facts, system prompts and personas are sent too, with every
     message of a chat, and ⌃⌥A's saved prompts fill in `{{clipboard}}` in main, where the window
@@ -103,6 +90,11 @@ review. 18 came from 14, and 19 and 20 from 17; their places are still to decide
     backup, an old disk) can read the chats. Make a new key and rekey the database with it
     (`PRAGMA rekey`, as 7.4's encryptInPlace does), so the old code stops opening this file. Old
     backups stay readable with the old code, which the dialog should say. Found by 7.17.
+21. **What Apple's framework added in macOS 27.** The Foundation Models framework there takes
+    images in a transcript (attachments), has a model that reasons, calls tools, and reaches
+    Private Cloud Compute, Apple's bigger model on its servers (`PrivateCloudComputeLanguageModel`).
+    The helper uses none of it yet: Apple Intelligence gets text only. Try each, and offer what
+    works, keeping the on-device model where macOS 26 is all there is. Found by 7.13.
 
 ## Phase 8: Files and folders
 

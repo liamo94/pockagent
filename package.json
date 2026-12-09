@@ -7,15 +7,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "node scripts/build-helper.mjs && electron-vite dev",
+    "build": "electron-vite build && node scripts/build-helper.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
     "postinstall": "electron-builder install-app-deps",
     "icons": "python3 scripts/make-icons.py",
-    "package": "electron-vite build && electron-builder --mac --dir"
+    "package": "pnpm build && electron-builder --mac --dir"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.95",

@@ -1,0 +1,161 @@
+// Apple Intelligence's on-device model, through the Foundation Models framework (7.13).
+
+import Foundation
+import FoundationModels
+
+enum AppleModel {
+  /// A chat to answer: its instructions, the turns so far, and how to answer the last one.
+  struct Request: Decodable {
+    struct Turn: Decodable {
+      /// `user` or `assistant`.
+      let role: String
+      let text: String
+    }
+
+    let instructions: String?
+    /// Oldest first, ending with your latest message.
+    let turns: [Turn]
+    let maxTokens: Int?
+    let temperature: Double?
+    /// A JSON Schema the reply is held to (guided generation), for a reply shape.
+    let schema: GenerationSchema?
+  }
+
+  /// `{ available, contextSize }`, or `{ available: false, reason }`. Never fails.
+  static func status() async {
+    let model = SystemLanguageModel.default
+    switch model.availability {
+    case .available:
+      emit(["available": true, "contextSize": model.contextSize])
+    case .unavailable(let reason):
+      emit(["available": false, "reason": unavailable(reason)])
+    }
+  }
+
+  /// Streams the reply as `start`, `delta`s and `done`, or ends with an `error`.
+  static func respond(_ request: Request) async {
+    let model = SystemLanguageModel.default
+    if case .unavailable(let reason) = model.availability {
+      fail("model-unavailable", unavailable(reason))
+    }
+    guard let latest = request.turns.last, latest.role == "user" else {
+      fail("bad-request", "A chat for Apple Intelligence has to end with your message.")
+    }
+
+    // The chat so far, as the framework keeps it: what a session would have said and heard.
+    var entries: [Transcript.Entry] = []
+    if let instructions = request.instructions, !instructions.isEmpty {
+      entries.append(.instructions(.init(segments: [text(instructions)], toolDefinitions: [])))
+    }
+    for turn in request.turns.dropLast() {
+      entries.append(
+        turn.role == "assistant"
+          ? .response(.init(assetIDs: [], segments: [text(turn.text)]))
+          : .prompt(.init(segments: [text(turn.text)])))
+    }
+    let session = LanguageModelSession(model: model, transcript: Transcript(entries: entries))
+    let options = GenerationOptions(temperature: request.temperature, maximumResponseTokens: request.maxTokens)
+
+    var start: [String: Any] = ["type": "start", "contextSize": model.contextSize]
+    if #available(macOS 26.4, *) {
+      let asked = entries + [.prompt(.init(segments: [text(latest.text)]))]
+      if var tokens = try? await model.tokenCount(for: asked) {
+        if let schema = request.schema { tokens += (try? await model.tokenCount(for: schema)) ?? 0 }
+        start["inputTokens"] = tokens
+      }
+    }
+    emit(start)
+
+    do {
+      var written = ""
+      if let schema = request.schema {
+        // The JSON is whole only at the end, so it goes in one piece.
+        for try await snapshot in session.streamResponse(to: latest.text, schema: schema, options: options) {
+          written = snapshot.content.jsonString
+        }
+        emit(["type": "delta", "text": written])
+      } else {
+        for try await snapshot in session.streamResponse(to: latest.text, options: options) {
+          let now = snapshot.content
+          // Each snapshot is the reply so far; send what's new.
+          if now.hasPrefix(written), now.count > written.count {
+            emit(["type": "delta", "text": String(now.dropFirst(written.count))])
+          }
+          written = now
+        }
+      }
+      var done: [String: Any] = ["type": "done"]
+      if #available(macOS 26.4, *), let tokens = try? await model.tokenCount(for: written) {
+        done["outputTokens"] = tokens
+      }
+      emit(done)
+    } catch let error as LanguageModelSession.GenerationError {
+      let (kind, message) = described(error)
+      fail(kind, message)
+    } catch {
+      // macOS 27 throws its own kind of error, for every model the framework runs.
+      if #available(macOS 27.0, *), let error = error as? LanguageModelError {
+        let (kind, message) = described(error)
+        fail(kind, message)
+      }
+      fail("other", error.localizedDescription)
+    }
+  }
+
+  private static func text(_ content: String) -> Transcript.Segment {
+    .text(.init(content: content))
+  }
+
+  private static func unavailable(_ reason: SystemLanguageModel.Availability.UnavailableReason) -> String {
+    switch reason {
+    case .appleIntelligenceNotEnabled:
+      return "Apple Intelligence is off. Turn it on in System Settings → Apple Intelligence & Siri."
+    case .deviceNotEligible:
+      return "This Mac can’t run Apple Intelligence."
+    case .modelNotReady:
+      return "Apple Intelligence is still getting its model ready. Try again in a few minutes."
+    @unknown default:
+      return "Apple Intelligence isn’t available right now."
+    }
+  }
+
+  /// The error as one of pockagent's kinds (core/ai/errors.ts), with a sentence for the error box.
+  private static func described(_ error: LanguageModelSession.GenerationError) -> (String, String) {
+    switch error {
+    case .exceededContextWindowSize:
+      return ("too-long", "This chat is too long for Apple Intelligence.")
+    case .guardrailViolation:
+      return ("refused", "Apple Intelligence’s safety checks stopped this reply.")
+    case .refusal:
+      return ("refused", "Apple Intelligence declined to answer.")
+    case .unsupportedLanguageOrLocale:
+      return ("refused", "Apple Intelligence doesn’t support this language yet.")
+    case .assetsUnavailable:
+      return ("model-unavailable", "Apple Intelligence’s model isn’t ready. Try again in a few minutes.")
+    case .rateLimited:
+      return ("rate-limited", "Apple Intelligence is busy. Wait a moment and retry.")
+    case .concurrentRequests:
+      return ("overloaded", "Apple Intelligence is answering something else. Try again when it’s done.")
+    default:
+      return ("other", error.localizedDescription)
+    }
+  }
+
+  @available(macOS 27.0, *)
+  private static func described(_ error: LanguageModelError) -> (String, String) {
+    switch error {
+    case .contextSizeExceeded:
+      return ("too-long", "This chat is too long for Apple Intelligence.")
+    case .guardrailViolation:
+      return ("refused", "Apple Intelligence’s safety checks stopped this reply.")
+    case .refusal:
+      return ("refused", "Apple Intelligence declined to answer.")
+    case .unsupportedLanguageOrLocale:
+      return ("refused", "Apple Intelligence doesn’t support this language yet.")
+    case .rateLimited:
+      return ("rate-limited", "Apple Intelligence is busy. Wait a moment and retry.")
+    default:
+      return ("other", error.localizedDescription)
+    }
+  }
+}

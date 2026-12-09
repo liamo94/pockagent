@@ -37,12 +37,11 @@ _Idea_ line says what it is.
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
   marks, work only when the router passes them through._
-- **Apple Intelligence that streams** (Phase 7). Through Shortcuts it answers all at once, after a
-  few seconds. A small Swift helper with the Foundation Models framework would stream, know its real
-  window, and hold the model to a schema. Talking to it over stdin and stdout would also keep a
-  temporary chat's text out of the temp folder, where `shortcuts run` needs it as a file.
-  _Idea: the same model behind two doors: an automation action that hands back finished text, or
-  the framework that streams it token by token._
+- **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 7). macOS 27's
+  Foundation Models framework takes images, reasons, calls tools and reaches Private Cloud
+  Compute; pockagent sends it text only.
+  _Idea: one framework, two models: a small one on the device and a bigger one on Apple's
+  servers, private by design._
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
