@@ -19,6 +19,7 @@ import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { today } from '@shared/placeholders'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
+import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
@@ -69,6 +70,8 @@ async function start(): Promise<void> {
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
+  // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
+  guardNetwork(() => settings.settings.localOnly)
   // Chats are encrypted (7.4), with a key the Keychain keeps. A plain file from before is
   // encrypted once, here. When the key can't be had, a window asks for the recovery code (7.17)
   // and this tries again; anything else leaves the chats as they are and says why.
@@ -111,6 +114,7 @@ async function start(): Promise<void> {
   let inUse = (): string[] => []
   const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats), inUse())
   let keeping = settings.settings.keepChats
+  let localOnly = settings.settings.localOnly
   await purge()
   const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
@@ -218,6 +222,12 @@ async function start(): Promise<void> {
     recentChats: () => store.listChats(),
     newChatShortcut: () => settings.settings.shortcuts['new-chat'] ?? '',
     settingsShortcut: () => settings.settings.windowShortcuts['open-settings'] ?? '',
+    localOnly: () => settings.settings.localOnly,
+    setLocalOnly: (localOnly) => {
+      const next = settings.update({ localOnly })
+      applySettings(next)
+      emit({ type: 'settings-changed', settings: resolveSettings(next, dev) })
+    },
   })
 
   const chats = new ChatService({
@@ -282,6 +292,11 @@ async function start(): Promise<void> {
     if (next.keepChats !== keeping) {
       keeping = next.keepChats
       void purge()
+    }
+    // Local-only mode changes which models the pickers list, so they hear at once.
+    if (next.localOnly !== localOnly) {
+      localOnly = next.localOnly
+      void providers.refreshModels()
     }
   }
 

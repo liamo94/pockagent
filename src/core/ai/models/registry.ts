@@ -1,6 +1,7 @@
 import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
 import { pickDefaultModel } from '@shared/default-model'
 import { withArticle } from '@shared/format'
+import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { sameModel } from '@shared/model-ref'
 import type { ModelInfo, ModelPrice, ModelRef, ProviderId, ProviderInfo, RequestLabel } from '@shared/types'
 import type { AppState } from '../../settings/app-state'
@@ -8,7 +9,7 @@ import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
 import type { TranscriptionChoice } from '../transcription'
-import { classifyError, describeError } from '../errors'
+import { classifyError, describeError, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
 import { repeats, withCacheBreakpoints } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
@@ -41,6 +42,22 @@ export class ProviderRegistry {
     private now: () => number = Date.now,
   ) {}
 
+  /**
+   * Whether the provider may run now. In local-only mode (7.6) only one that runs models on this Mac
+   * or your network may: Ollama and LM Studio at a local address, and Apple Intelligence.
+   */
+  private allowed(d: ProviderDefinition): boolean {
+    if (!this.settings.settings.localOnly) return true
+    if (d.billing !== 'local') return false
+    return d.auth !== 'local' || isLocalAddress(this.local(d)?.url ?? d.defaultUrl)
+  }
+
+  /** What local-only mode says when you try to `doing` a provider it stops: "connect", "add a key for". */
+  private refused(d: ProviderDefinition, doing: string): string {
+    return `${LOCAL_ONLY}, and ${d.name} isn’t on this Mac. Turn it off in Settings → Privacy to ${doing} it.`
+  }
+
+  /** Every provider, with the models the pickers list: in local-only mode, only local ones'. */
   list(): Promise<ProviderInfo[]> {
     return Promise.all(
       this.definitions.map(async (d): Promise<ProviderInfo> => {
@@ -56,7 +73,7 @@ export class ProviderRegistry {
             ...(d.shortList ? { choosesModels: true } : {}),
             connected: !!hint,
             status: hint && `Key ending ${hint}`,
-            models: hint ? this.shown(d, this.keyedModels(d)) : [],
+            models: hint && this.allowed(d) ? this.shown(d, this.keyedModels(d)) : [],
           }
         }
         if (d.auth === 'local') {
@@ -69,7 +86,7 @@ export class ProviderRegistry {
             defaultAddress: d.defaultUrl,
             connected: !!connection,
             status: connection ? (this.problems.get(d.id) ?? `Running at ${connection.url}`) : null,
-            models: connection ? this.state.models(d.id) : [],
+            models: connection && this.allowed(d) ? this.state.models(d.id) : [],
           }
         }
         const connection = this.state.connection(d.id)
@@ -79,7 +96,8 @@ export class ProviderRegistry {
           about: d.about,
           connected: !!connection,
           status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
-          models: connection ? this.state.models(d.id).map((m) => withPdf(d, this.fromCatalogue(m))) : [],
+          models:
+            connection && this.allowed(d) ? this.state.models(d.id).map((m) => withPdf(d, this.fromCatalogue(m))) : [],
         }
       }),
     )
@@ -93,7 +111,7 @@ export class ProviderRegistry {
     const listed = await this.list()
     return listed.flatMap((p) => {
       const d = this.find(p.id)
-      return p.connected && d.auth === 'api-key' && d.shortList ? this.keyedModels(d) : p.models
+      return p.connected && d.auth === 'api-key' && d.shortList && this.allowed(d) ? this.keyedModels(d) : p.models
     })
   }
 
@@ -126,6 +144,7 @@ export class ProviderRegistry {
     if (provider.auth !== 'api-key') return `${provider.name} doesn’t use an API key.`
     const key = rawKey.trim()
     if (!key) return 'Paste a key first.'
+    if (!this.allowed(provider)) return this.refused(provider, 'add a key for')
     try {
       const models = await provider.listModels(key)
       if (models.length === 0) return 'That key works, but it has no chat models available.'
@@ -146,6 +165,7 @@ export class ProviderRegistry {
     const provider = this.find(providerId)
     if (provider.auth === 'local') return this.connectLocal(provider, address)
     if (provider.auth !== 'cli') return `${provider.name} uses an API key.`
+    if (!this.allowed(provider)) return this.refused(provider, 'connect')
     try {
       const connection = await provider.connect()
       const models = await provider.listModels(connection)
@@ -163,6 +183,9 @@ export class ProviderRegistry {
   private async connectLocal(provider: LocalProvider, address?: string): Promise<string | null> {
     const url = (address?.trim() || this.local(provider)?.url || provider.defaultUrl).replace(/\/+$/, '')
     if (!/^https?:\/\/[^/]+/.test(url)) return 'That isn’t an address, like http://localhost:11434.'
+    if (this.settings.settings.localOnly && !isLocalAddress(url)) {
+      return `${LOCAL_ONLY}, and ${url} isn’t on this Mac or your network.`
+    }
     try {
       const models = await provider.listModels(url)
       if (models.length === 0) return `${provider.name} has no chat models yet. Download one in it first.`
@@ -219,7 +242,12 @@ export class ProviderRegistry {
 
   /** Re-fetches model lists (and the price catalogue) in the background; failures keep the last known data. */
   refreshModels(): Promise<void> {
-    this.refreshing ??= Promise.all([this.catalogue.refresh(), ...this.definitions.map((d) => this.refresh(d))])
+    // In local-only mode, models.dev's prices and the providers on the internet wait.
+    const online = !this.settings.settings.localOnly
+    this.refreshing ??= Promise.all([
+      ...(online ? [this.catalogue.refresh()] : []),
+      ...this.definitions.filter((d) => this.allowed(d)).map((d) => this.refresh(d)),
+    ])
       .then(() => this.onChange())
       .finally(() => {
         this.refreshing = null
@@ -252,6 +280,9 @@ export class ProviderRegistry {
    */
   async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
+    if (!this.allowed(provider)) {
+      throw new KnownError('model-unavailable', `${LOCAL_ONLY}. Switch this chat to a model on this Mac to send.`)
+    }
     const price = provider.billing === 'plan' ? undefined : this.priceOf(provider, ref)
     // While recording, ask why each reply missed the cache, for the inspector.
     const diagnoser =
@@ -273,7 +304,7 @@ export class ProviderRegistry {
    */
   async transcriptionModel(): Promise<TranscriptionChoice | null> {
     for (const provider of this.definitions) {
-      if (provider.auth === 'local') continue
+      if (provider.auth === 'local' || !this.allowed(provider)) continue
       let model: TranscriptionModelV4 | null = null
       if (provider.auth === 'api-key' && provider.transcription) {
         const key = await this.secrets.get(provider.id)
@@ -309,7 +340,7 @@ export class ProviderRegistry {
   /** How many tokens `context` is for the model, counted by its provider. Null when the provider can't count. */
   async countTokens(ref: ModelRef, context: ModelContext): Promise<number | null> {
     const provider = this.find(ref.providerId)
-    if (provider.auth !== 'api-key' || !provider.tokenCounter) return null
+    if (provider.auth !== 'api-key' || !provider.tokenCounter || !this.allowed(provider)) return null
     const key = await this.secrets.get(provider.id)
     if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
     return countTokens((fetch) => provider.languageModel(key, ref.modelId, fetch), provider.tokenCounter, context)

@@ -159,6 +159,18 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'chat-info': () => useStore.getState().openPalette('info'),
   'edit-system-prompt': () => useStore.getState().setSystemPromptOpen(true),
   'show-recovery-code': () => useStore.getState().setRecoveryCodeOpen(true),
+  'toggle-local-only': (ctx) =>
+    reportErrors(
+      api.settings
+        .update({ localOnly: !ctx.localOnly })
+        .then((s) =>
+          toast(
+            s.localOnly
+              ? 'Local only is on: only models on this Mac, and nothing over the internet.'
+              : 'Local only is off.',
+          ),
+        ),
+    ),
   'attach-clipboard': () => reportErrors(attachClipboard(useStore.getState().currentChatId)),
   'attach-file': () => reportErrors(chooseFiles()),
   'attach-screenshot': () => reportErrors(attachScreenshot()),

@@ -15,6 +15,9 @@ interface Actions {
   newChatShortcut: () => string
   /** Settings' shortcut in the window, shown beside it in the menu. */
   settingsShortcut: () => string
+  /** Local-only mode (7.6), which the menu shows and switches. */
+  localOnly: () => boolean
+  setLocalOnly: (on: boolean) => void
 }
 
 /** Packaged apps keep icons in Resources/; in development they're in the repo. */
@@ -117,6 +120,13 @@ export class TrayIcon {
         click: () => this.actions.runCommand('new-chat'),
       },
       { type: 'separator' },
+      {
+        label: 'Local Only',
+        sublabel: this.actions.localOnly() ? 'Nothing goes over the internet' : '',
+        type: 'checkbox',
+        checked: this.actions.localOnly(),
+        click: () => this.actions.setLocalOnly(!this.actions.localOnly()),
+      },
       {
         label: 'Settings…',
         accelerator: this.actions.settingsShortcut(),

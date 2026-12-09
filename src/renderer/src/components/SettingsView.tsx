@@ -672,6 +672,12 @@ export function SettingsView() {
 
         <Section title="Privacy">
           <Row
+            label="Local only"
+            hint="Only models on this Mac or your network (Ollama, LM Studio, Apple Intelligence), and nothing sent over the internet: no other providers, prices, web pages or OpenAI transcription. ⌘K turns it on and off too"
+          >
+            <Switch checked={settings.localOnly} onCheckedChange={(localOnly) => update({ localOnly })} />
+          </Row>
+          <Row
             label="Check for secrets before sending"
             hint="API keys, tokens, passwords and private keys in what you send. Sending stops once to offer masking them"
           >

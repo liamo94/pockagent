@@ -131,6 +131,8 @@ export const settingsSchema = z
     notifications: z.boolean().default(true).catch(true),
     /** Erase chats this long after their last message (core/storage/sqlite-chat-store.ts purgeDeleted). */
     keepChats: z.enum(KEEP_CHATS).default('forever').catch('forever'),
+    /** Only models on this Mac or your network, and nothing sent over the internet (shared/local-only.ts). */
+    localOnly: z.boolean().default(false).catch(false),
     /** Who transcribes audio you attach (7.7): this Mac, or OpenAI (core/ai/transcription.ts). */
     transcriber: z.enum(['mac', 'openai']).default('mac').catch('mac'),
     /** The language this Mac transcribes in, like `fr_FR`. Null for the Mac's own. */
