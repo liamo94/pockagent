@@ -28,12 +28,11 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Claude Code's thinking in the reply** (Phase 7). A reply through Claude Code never shows
-  its thinking: the harness drops thinking blocks, and in 6.39's runs they arrived empty anyway
-  (the CLI hides the text unless asked). Asking for a summarised display (the SDK's
-  `thinking.display`) should give a summary to show, as an API key's reply does.
-  _Idea: a model's thinking can be shown in full, summarised or hidden, and a harness picks
-  which unless you ask._
+- **Thinking at Default on an Anthropic key** (Phase 7). At the Default level nothing asks for
+  the thinking to be shown, so the newest models may reply with an empty thought, as Claude Code
+  did until it asked.
+  _Idea: whether you see a model's thinking is a setting of the request, and leaving it out
+  leaves it to the provider._
 - **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
   its default window, often 4K, so chats compact early.
   _Idea: a local model's window costs memory, so the app running it picks one; asking for a

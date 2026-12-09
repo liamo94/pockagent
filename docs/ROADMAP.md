@@ -45,15 +45,15 @@ they finished the phase (done). Trying group C's providers for real moved to Pha
 
 Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
 Intelligence without trying them against the real thing: trying each for real, and what waits on
-that. Task 14 is a follow-up from Phase 6's last tasks, as 15 was. All are free, but 8 needs keys, so
-ask before using one.
+that. Tasks 14 and 15 were follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
+ask before using one. 8 and 9 wait for Gemini and OpenRouter keys.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
-Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 (done), 14, 8 and 9; then
+Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
 17, since losing the Keychain entry loses every chat; then the local ones, 10, 11 and 12, with 7
 and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
 really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
-review.
+review. 18 came from 14, and its place is still to decide.
 
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
    models.dev. Needs 6.13, and 7.7 for audio.
@@ -95,11 +95,6 @@ review.
     (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
     would be faster and do all three. Weigh the build step against what 12 finds. Concept page:
     harnesses.
-14. **Claude Code's thinking in the reply.** `toStreamParts` drops thinking blocks, and 6.39 saw
-    them arrive with no text. Ask for `thinking: { type: 'adaptive', display: 'summarized' }`
-    (not with Off) and stream `thinking_delta` as reasoning parts, so the reply shows its
-    thinking as an API key's does. Try it on your plan first (ask). Found by 6.39. Concept page:
-    reasoning.
 16. **Check the rest of what's sent for secrets.** 7.1 checks your messages and the attachments
     that go as text. Pins, memory facts, system prompts and personas are sent too, with every
     message of a chat, and ⌃⌥A's saved prompts fill in `{{clipboard}}` in main, where the window
@@ -109,6 +104,11 @@ review.
     losing the Keychain entry, loses every chat. Offer a way out: show the key once to write down,
     or export it with a password, and a way to give it back when the app can't unlock the chats.
     Found by 7.4.
+18. **Thinking at Default on an Anthropic key.** The AI SDK sends `display: 'summarized'` only
+    with a level. At Default it sends no `thinking` at all, so the API's own default decides
+    whether a reply shows its thinking, and for Claude Code that default was to send it empty
+    (7.14). Send a chat at Default on the newest models (ask first, it costs a little) and, if the
+    thought is empty, ask for the summary there too. Found by 7.14. Concept page: reasoning.
 
 ## Phase 8: Files and folders
 

@@ -33,6 +33,7 @@ import { fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 /** What happens during a run, in order. ChatRunner turns these into message parts. */
 export type AgentEvent =
   | { type: 'text'; text: string }
+  /** A piece of thinking. Empty when the model starts thinking, before any of it arrives. */
   | { type: 'reasoning'; text: string }
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: unknown; state: ToolState }
   | { type: 'tool-state'; toolCallId: string; state: ToolState; output?: unknown; error?: string }
@@ -130,7 +131,8 @@ async function callModel(
     let heard = false
     try {
       return await streamReply(run, messages, tools, (event) => {
-        if (event.type !== 'sent') heard = true // the request going out says nothing yet
+        // The request going out says nothing yet, and nor does thinking starting.
+        if (event.type !== 'sent' && !(event.type === 'reasoning' && !event.text)) heard = true
         onEvent(event)
       })
     } catch (error) {
@@ -168,6 +170,9 @@ async function streamReply(
     if (part.type === 'start-step')
       onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
     else if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
+    // Thinking can take a while to arrive (Claude Code sends its summary in one go at the end), so
+    // its start already opens a thought that says it's thinking.
+    else if (part.type === 'reasoning-start') onEvent({ type: 'reasoning', text: '' })
     else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
     else if (part.type === 'tool-call') {
       reply.askedForTools = true

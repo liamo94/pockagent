@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyDelta, applyPartUpdate, messageText, PartsBuilder } from './message-parts'
+import { applyDelta, applyPartUpdate, messageText, PartsBuilder, partsToSave } from './message-parts'
 import type { Message, MessagePart } from './types'
 
 describe('PartsBuilder and applyPartUpdate', () => {
@@ -20,6 +20,21 @@ describe('PartsBuilder and applyPartUpdate', () => {
     expect(builder.parts.map((p) => p.type)).toEqual(['reasoning', 'text', 'tool', 'text'])
     expect(ui).toEqual(builder.parts)
     expect(messageText({ parts: ui })).toBe('Checking\n\nIt is noon.')
+  })
+})
+
+describe('partsToSave', () => {
+  it('drops a thought that never said anything, and keeps the rest in order', () => {
+    expect(
+      partsToSave([
+        { type: 'reasoning', text: '' },
+        { type: 'text', text: 'Hi' },
+        { type: 'reasoning', text: 'Hmm.' },
+      ]),
+    ).toEqual([
+      { type: 'text', text: 'Hi' },
+      { type: 'reasoning', text: 'Hmm.' },
+    ])
   })
 })
 

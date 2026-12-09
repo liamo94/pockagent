@@ -33,6 +33,9 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
   switch works on every model. Off is `--thinking=disabled`, which the 5.5 models ignore, so
   pockagent offers it only where Claude Code's model list says it works (see
   [reasoning](reasoning.md#turning-claude-codes-thinking-off)).
+- The harness also decides what you see of the model's thinking. Claude Code sends each thinking
+  block empty unless asked for a summary (`thinking.display`), so pockagent asks for one on chat
+  replies (see [reasoning](reasoning.md#claude-codes-thinking)).
 - Your plan pays, but Claude Code says what each run would have cost at API prices
   (`total_cost_usd`). `model.ts` passes it on in the finish part's `providerMetadata`, and the
   reply shows it as a hover note (see [tokens and cost](tokens-and-cost.md#what-we-record)).

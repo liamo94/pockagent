@@ -132,6 +132,13 @@ something, and paste the answer back where you were.
     level it lacks goes to the nearest one below before it's sent, never down to Off. The level
     saved as sent is the one Claude Code says it applied (`getSettings`), so a reply shows
     "Thinking: Low" when the CLI lowered High for a limit (6.27).
+  - A Claude Code reply shows its thinking (7.14), as an API key's does: chat replies ask for
+    `thinking: { type: 'adaptive', display: 'summarized' }`, since the CLI otherwise sends the
+    thinking empty. The 5.x models send a short summary, the 4.x ones their full thinking. The
+    summary holds the first words back while it's written (0.7 s on Haiku 5.5, only when it
+    thinks), so the thought says "Thinking…" from the moment thinking starts, for every provider.
+    Asked whether to make it a setting, Liam chose always on. Titles, summaries and recaps don't
+    ask, since nothing shows their thinking. A thought that never said anything isn't saved.
   - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
     it. Quick answers start there too. Picking a level in a new chat before its first message
     keeps it for that chat, as the model does.

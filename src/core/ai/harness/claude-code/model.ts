@@ -1,6 +1,7 @@
 import type {
   EffortLevel,
   ModelInfo as CliModel,
+  ModelUsage,
   SDKAssistantMessage,
   SDKMessage,
   SDKUserMessage,
@@ -31,8 +32,21 @@ export type RunClaude = (input: {
   effort?: EffortLevel
   /** Don't think at all (`--thinking=disabled`), for a model whose list entry says it can stop. */
   thinkingOff?: boolean
+  /**
+   * Send a summary of the thinking (`display: 'summarized'`). Without it the CLI sends each
+   * thinking block empty.
+   */
+  showThinking?: boolean
   abortSignal?: AbortSignal
 }) => ClaudeRun
+
+/**
+ * The Agent SDK's `thinking` settings. Adaptive is what Claude Code uses anyway; the summary is
+ * what we ask for. Every model on the plan took it in 7.14's runs, Haiku 4.5 too, which has no
+ * adaptive thinking of its own.
+ */
+export const SHOW_THINKING = { type: 'adaptive', display: 'summarized' } as const
+export const THINKING_OFF = { type: 'disabled' } as const
 
 export interface ClaudeRun {
   messages: AsyncIterable<SDKMessage>
@@ -153,18 +167,26 @@ const failure = (message: string, code: SDKAssistantMessage['error'] | undefined
   return kind ? new KnownError(kind, message) : new Error(message)
 }
 
-function usageOf(usage: {
-  input_tokens?: number
-  output_tokens?: number
-  cache_read_input_tokens?: number | null
-  cache_creation_input_tokens?: number | null
-}): LanguageModelV4Usage {
+function usageOf(
+  usage: {
+    input_tokens?: number
+    output_tokens?: number
+    cache_read_input_tokens?: number | null
+    cache_creation_input_tokens?: number | null
+  },
+  models: Record<string, ModelUsage> = {},
+): LanguageModelV4Usage {
   const cacheRead = usage.cache_read_input_tokens ?? 0
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
   const noCache = usage.input_tokens ?? 0
+  // Thinking is counted inside the output; only the per-model counts say how much of it.
+  const counts = Object.values(models).flatMap((m) => (m.thinkingTokens === undefined ? [] : [m.thinkingTokens]))
+  const reasoning = counts.length ? counts.reduce((a, b) => a + b, 0) : undefined
+  const output = usage.output_tokens
+  const text = output !== undefined && reasoning !== undefined ? output - reasoning : output
   return {
     inputTokens: { total: noCache + cacheRead + cacheWrite, noCache, cacheRead, cacheWrite },
-    outputTokens: { total: usage.output_tokens, text: usage.output_tokens, reasoning: undefined },
+    outputTokens: { total: output, text, reasoning },
     // As Anthropic counted it, with the split of writes by how long they last (it caches for an hour).
     raw: usage as JSONObject,
   }
@@ -173,10 +195,13 @@ function usageOf(usage: {
 const textOf = (message: SDKAssistantMessage): string =>
   message.message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
 
-/** Turns Claude Code's messages into AI SDK stream parts. Throws a readable error when the turn fails. */
+/**
+ * Turns Claude Code's messages into AI SDK stream parts: text, and thinking as reasoning parts.
+ * Throws a readable error when the turn fails.
+ */
 export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
-  const open = new Set<string>()
+  const open = new Map<string, 'text' | 'reasoning'>()
   let turn = 0
   let streamedText = false
   let fullText = ''
@@ -189,13 +214,20 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
       if (event.type === 'message_start') turn++
       const id = `${turn}-${'index' in event ? event.index : 0}`
       if (event.type === 'content_block_start' && event.content_block.type === 'text') {
-        open.add(id)
+        open.set(id, 'text')
         yield { type: 'text-start', id }
+      } else if (event.type === 'content_block_start' && event.content_block.type === 'thinking') {
+        // Started as soon as it begins, so the reply says it's thinking while the summary is written.
+        open.set(id, 'reasoning')
+        yield { type: 'reasoning-start', id }
       } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta' && open.has(id)) {
         streamedText = true
         yield { type: 'text-delta', id, delta: event.delta.text }
-      } else if (event.type === 'content_block_stop' && open.delete(id)) {
-        yield { type: 'text-end', id }
+      } else if (event.type === 'content_block_delta' && event.delta.type === 'thinking_delta' && open.has(id)) {
+        if (event.delta.thinking) yield { type: 'reasoning-delta', id, delta: event.delta.thinking }
+      } else if (event.type === 'content_block_stop' && open.has(id)) {
+        yield { type: open.get(id) === 'text' ? 'text-end' : 'reasoning-end', id }
+        open.delete(id)
       }
     } else if (message.type === 'assistant' && message.parent_tool_use_id === null) {
       if (message.error) {
@@ -212,7 +244,7 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
         }
         yield {
           type: 'finish',
-          usage: usageOf(message.usage),
+          usage: usageOf(message.usage, message.modelUsage),
           // Your plan covers it, but Claude Code says what it would have cost at API prices.
           providerMetadata: { [PLAN_METADATA]: { apiCost: message.total_cost_usd } },
           finishReason: {
@@ -240,11 +272,43 @@ export class ClaudeCodeModel implements LanguageModelV4 {
     private runClaude: RunClaude,
   ) {}
 
-  async doStream(options: LanguageModelV4CallOptions) {
+  /** A streamed reply, a chat's: it shows its thinking. */
+  doStream(options: LanguageModelV4CallOptions) {
+    return this.run(options, true)
+  }
+
+  /**
+   * A reply in one piece: a title, a summary or a recap. Nothing shows its thinking, so it isn't
+   * asked for, and the reply doesn't wait while it's summarised.
+   */
+  async doGenerate(options: LanguageModelV4CallOptions) {
+    const { stream, request } = await this.run(options, false)
+    let reply = ''
+    let usage: LanguageModelV4Usage | undefined
+    let finishReason: LanguageModelV4FinishReason = { unified: 'other', raw: undefined }
+    for await (const part of stream) {
+      if (part.type === 'text-delta') reply += part.delta
+      else if (part.type === 'error') throw part.error
+      else if (part.type === 'finish') ({ usage, finishReason } = part)
+    }
+    const content: LanguageModelV4Content[] = [{ type: 'text', text: reply }]
+    return { content, finishReason, usage: usage ?? usageOf({}), request, warnings: [] }
+  }
+
+  /** Runs Claude Code once. `wantsThinking` asks for a summary of its thinking, unless it's off. */
+  private async run(options: LanguageModelV4CallOptions, wantsThinking: boolean) {
     const { system, content } = toClaudeInput(options.prompt)
     const asked = effortFor(options.reasoning)
     const thinkingOff = options.reasoning === 'none'
-    const run = this.runClaude({ system, content, effort: asked, thinkingOff, abortSignal: options.abortSignal })
+    const showThinking = wantsThinking && !thinkingOff
+    const run = this.runClaude({
+      system,
+      content,
+      effort: asked,
+      thinkingOff,
+      showThinking,
+      abortSignal: options.abortSignal,
+    })
     // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
     // With thinking off, the effort it would apply doesn't matter.
     const applied = thinkingOff ? null : await run.effort
@@ -266,23 +330,9 @@ export class ClaudeCodeModel implements LanguageModelV4 {
       },
     })
     // What Claude Code is handed, for the inspector's Wire tab: the system prompt and one message,
-    // with the earlier turns wrapped inside it, and the effort it applied when there is one. Off
-    // goes in Anthropic's words, as the CLI passes it on.
-    const thinking = thinkingOff ? { thinking: { type: 'disabled' } } : {}
+    // with the earlier turns wrapped inside it, and the effort it applied when there is one. The
+    // thinking setting goes in Anthropic's words, as the CLI passes it on.
+    const thinking = thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}
     return { stream, request: { body: { system, content, ...(effort ? { effort } : {}), ...thinking } } }
-  }
-
-  async doGenerate(options: LanguageModelV4CallOptions) {
-    const { stream, request } = await this.doStream(options)
-    let reply = ''
-    let usage: LanguageModelV4Usage | undefined
-    let finishReason: LanguageModelV4FinishReason = { unified: 'other', raw: undefined }
-    for await (const part of stream) {
-      if (part.type === 'text-delta') reply += part.delta
-      else if (part.type === 'error') throw part.error
-      else if (part.type === 'finish') ({ usage, finishReason } = part)
-    }
-    const content: LanguageModelV4Content[] = [{ type: 'text', text: reply }]
-    return { content, finishReason, usage: usage ?? usageOf({}), request, warnings: [] }
   }
 }

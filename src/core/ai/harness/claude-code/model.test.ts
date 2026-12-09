@@ -7,15 +7,29 @@ import { ClaudeCodeModel, effortFor, thinkingOf, toClaudeInput, type RunClaude }
 
 const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 0 }
 
-/** What Claude Code sends for a reply that streams `chunks`. */
-function reply(chunks: string[]): SDKMessage[] {
+/**
+ * What Claude Code sends for a reply that streams `chunks`, after a thinking block when given
+ * `thinking` (empty pieces, as the CLI sends them when no summary is asked for).
+ */
+function reply(chunks: string[], thinking?: string[], modelUsage?: Record<string, unknown>): SDKMessage[] {
   const event = (e: unknown) => ({ type: 'stream_event', parent_tool_use_id: null, event: e })
+  const at = thinking ? 1 : 0
   return [
     { type: 'system', subtype: 'init' },
     event({ type: 'message_start' }),
-    event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
-    ...chunks.map((text) => event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })),
-    event({ type: 'content_block_stop', index: 0 }),
+    ...(thinking
+      ? [
+          event({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } }),
+          ...thinking.map((piece) =>
+            event({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: piece } }),
+          ),
+          event({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } }),
+          event({ type: 'content_block_stop', index: 0 }),
+        ]
+      : []),
+    event({ type: 'content_block_start', index: at, content_block: { type: 'text', text: '' } }),
+    ...chunks.map((text) => event({ type: 'content_block_delta', index: at, delta: { type: 'text_delta', text } })),
+    event({ type: 'content_block_stop', index: at }),
     { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: chunks.join('') }] } },
     event({ type: 'message_stop' }),
     {
@@ -24,6 +38,7 @@ function reply(chunks: string[]): SDKMessage[] {
       is_error: false,
       result: chunks.join(''),
       usage,
+      ...(modelUsage ? { modelUsage } : {}),
       total_cost_usd: 0.04,
       stop_reason: 'end_turn',
     },
@@ -152,7 +167,58 @@ describe('ClaudeCodeModel', () => {
     expect(await result.providerMetadata).toEqual({ plan: { apiCost: 0.04 } })
     expect(calls[0]!.system).toMatch(/^Be brief\./)
     // What Claude Code was handed stands in for the body on the wire, for the inspector.
-    expect((await result.request).body).toEqual({ system: calls[0]!.system, content: calls[0]!.content })
+    expect((await result.request).body).toEqual({
+      system: calls[0]!.system,
+      content: calls[0]!.content,
+      thinking: { type: 'adaptive', display: 'summarized' },
+    })
+  })
+
+  it('asks for a summary of its thinking and streams it as reasoning, before the text', async () => {
+    const { model, calls } = fakeClaude(reply(['42.'], ['Six times ', 'seven.']))
+    const result = streamText({ model, prompt: 'what is 6 × 7?' })
+    const parts: string[] = []
+    for await (const part of result.fullStream) {
+      if (part.type === 'reasoning-start' || part.type === 'reasoning-end') parts.push(part.type)
+      if (part.type === 'reasoning-delta') parts.push(`thinking: ${part.text}`)
+      if (part.type === 'text-delta') parts.push(`text: ${part.text}`)
+    }
+    expect(calls[0]!.showThinking).toBe(true)
+    expect(parts).toEqual(['reasoning-start', 'thinking: Six times ', 'thinking: seven.', 'reasoning-end', 'text: 42.'])
+  })
+
+  it('opens a thought for a thinking block that arrives empty, with no pieces in it', async () => {
+    const { model } = fakeClaude(reply(['Hi'], ['', '']))
+    const result = streamText({ model, prompt: 'hello' })
+    const types: string[] = []
+    for await (const part of result.fullStream) if (part.type.startsWith('reasoning')) types.push(part.type)
+    expect(types).toEqual(['reasoning-start', 'reasoning-end'])
+  })
+
+  it('doesn’t ask for thinking with Off, or for a reply in one piece (titles, summaries)', async () => {
+    const off = fakeClaude(reply(['Hi']))
+    await streamText({ model: off.model, prompt: 'hello', reasoning: 'none' }).consumeStream()
+    expect(off.calls[0]!.showThinking).toBe(false)
+    const title = fakeClaude(reply(['Greeting'], ['Hmm.']))
+    const result = await generateText({ model: title.model, prompt: 'title this', include: { requestBody: true } })
+    expect(title.calls[0]!.showThinking).toBe(false)
+    expect(result.text).toBe('Greeting')
+    expect(result.request.body).not.toHaveProperty('thinking')
+  })
+
+  it('counts thinking tokens from Claude Code’s per-model usage', async () => {
+    const { model } = fakeClaude(
+      reply(['Hi'], ['Hmm.'], { 'claude-sonnet-5-5': { outputTokens: 3, thinkingTokens: 2 } }),
+    )
+    const result = streamText({ model, prompt: 'hello' })
+    await result.consumeStream()
+    const { outputTokenDetails } = await result.usage
+    expect(outputTokenDetails).toMatchObject({ reasoningTokens: 2, textTokens: 1 })
+    // An older CLI that doesn't count them leaves them unknown, not 0.
+    const older = fakeClaude(reply(['Hi'], [], { 'claude-sonnet-5-5': { outputTokens: 3 } }))
+    const before = streamText({ model: older.model, prompt: 'hello' })
+    await before.consumeStream()
+    expect((await before.usage).outputTokenDetails.reasoningTokens).toBeUndefined()
   })
 
   it('passes a thinking level as Claude Code’s effort, and says so in the body', async () => {

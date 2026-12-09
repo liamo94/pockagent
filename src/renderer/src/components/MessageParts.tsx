@@ -29,7 +29,7 @@ export function MessageParts({
     return (
       <div className="flex flex-col gap-2">
         {parts.map((part, i) =>
-          part.type === 'reasoning' ? (
+          part.type === 'reasoning' && (part.text || (streaming && !text)) ? (
             <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && !text} />
           ) : null,
         )}
@@ -49,7 +49,10 @@ export function MessageParts({
               <Markdown key={i} text={part.text} streaming={streaming && last} messageId={messageId} />
             ) : null
           case 'reasoning':
-            return <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
+            // A thought with nothing in it only shows while it's the latest thing: "Thinking…".
+            return part.text || (streaming && last) ? (
+              <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
+            ) : null
           case 'tool':
             return <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
         }
