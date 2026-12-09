@@ -179,6 +179,20 @@ your plan covers the cost.
   count, which is how long the chat was, is saved separately as `contextTokens`. An estimate has
   none, and nor does a continued reply: the Continue's call was sent the reply's first part, so
   starting the chat's size from it would count that part twice.
+- **A long prompt costs more per token** (7.23). Some models charge a second, higher price for a
+  call whose prompt passes a size: Claude Haiku 5.5 five times as much past 100K tokens, GPT-5.4
+  and later and GPT-6 twice for input (1.5× output) past 272K, Gemini 3.1 Pro the same past 200K.
+  The higher price covers **every token of that call**, output and cache included, not just the
+  tokens past the line. It's a cost of [attention](how-a-model-works.md#attention-and-the-kv-cache):
+  each new token looks back at all the ones before it, so a long prompt is more work per token.
+  models.dev lists these as `cost.tiers` (`{ type: 'context', size }`, or the older
+  `context_over_200k`), OpenRouter as `pricing.overrides` (`min_prompt_tokens`), and both become
+  `ModelPrice.tiers`. `costOf` picks the tier by the call's prompt (`priceAt`), cache reads and
+  writes included, so a reply, the usage log and spending limits all come out right; so does the
+  cold-chat note's next message, by the chat's size. A cache price the tier leaves out goes up as
+  its input price does. Prices show it ("$0.1 in · $0.5 out per million tokens, 5× past 100K"),
+  a reply's cost says which price it was charged, and Chat info's Total says "Past 100K: 5× the
+  price per token" once the chat is there.
 - **A continued reply is priced once.** Its usage is one total, so a Continue saves today's price
   for all of it. A Continue that adds nothing keeps the price it had.
 - **A chat's total is what's on screen.** It adds up the replies and summaries in the chat, so a
@@ -221,7 +235,5 @@ is. It saves what it last warned about, so a restart doesn't warn again, and a n
 over. It warns and never blocks: a reply cut off halfway would still have cost money, and a limit
 reached in the middle of something is better as a warning than an error.
 
-It's only as right as the prices. Some models cost more per token once a prompt passes a size
-(Claude Haiku 5.5 five times past 100K tokens, GPT-6 about twice past 272K), and pockagent knows
-one price a model, so on a key, where no billed cost comes back, a long chat's spend runs low
-(ROADMAP 7.23).
+It's only as right as the prices, which is why a long prompt's price matters (above): on a key, no
+billed cost comes back, so the limit adds up what pockagent works out.

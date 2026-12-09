@@ -60,6 +60,7 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
     exact: exact?.key === key ? exact.tokens : null,
     pdfPages: pdfPageLimit(modelInfo ?? undefined),
     warmth: cacheWarmth(chat, messages, ttl),
+    ...(modelInfo?.price ? { price: modelInfo.price } : {}),
   })
   const canCount = info?.chatId === chat.id && info.info?.canCount && exact?.key !== key
   const count = (): void => {

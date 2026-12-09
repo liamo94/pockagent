@@ -76,6 +76,25 @@ describe('chatInfoGroups', () => {
     })
   })
 
+  it('says when a long chat is charged more per token (7.23)', () => {
+    const tiered = { ...price, tiers: [{ above: 100_000, input: 15, output: 75 }] }
+    const total = (tokens: number): string | undefined =>
+      read(
+        chatInfoGroups({
+          chat,
+          messages: [],
+          modelName: 'Claude Test',
+          info: { ...info, size: { ...info.size, tokens } },
+          price: tiered,
+          now,
+        }),
+      )['Next request']!.find((r) => r.startsWith('Total'))
+    expect(total(10_000)).toBe('Total: 10K of 200K · 5% (Sent again with every reply. An estimate)')
+    expect(total(150_000)).toBe(
+      'Total: 150K of 200K · 75% (Sent again with every reply. Past 100K: 5× the price per token. An estimate)',
+    )
+  })
+
   it('mentions the summary in a compacted chat, and tools when it used them', () => {
     const messages = [message('summary'), message('user')]
     const compacted = {

@@ -53,6 +53,12 @@ describe('nextMessageCost', () => {
     })
   })
 
+  it('prices a long chat at its tier (7.23)', () => {
+    const tiered = { ...price, tiers: [{ above: 100_000, input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 }] }
+    expect(nextMessageCost(haiku, 1_000_000, tiered, '5m')).toEqual({ cold: 12.5, warm: 1 })
+    expect(nextMessageCost(haiku, 100_000, tiered, '5m')).toEqual({ cold: 0.25, warm: 0.02 })
+  })
+
   it('reads a cold OpenAI chat at the full input price', () => {
     const gpt = { providerId: 'openai', modelId: 'gpt-6' }
     expect(nextMessageCost(gpt, 1_000_000, price, '1h')).toEqual({ cold: 2, warm: 0.2 })

@@ -1,6 +1,6 @@
 import { formatTokens } from './format'
-import { costOf, formatPrice } from './pricing'
-import type { TokenUsage } from './types'
+import { costOf, formatPrice, priceAt, promptSize, tierAt } from './pricing'
+import type { ModelPrice, TokenUsage } from './types'
 
 /**
  * How token usage and cost read on screen: on each reply, and added up for a chat. The counts
@@ -46,10 +46,18 @@ export function describeUsage(usage: TokenUsage): string {
   ]
   const cost = costOf(usage)
   if (cost !== null && usage.billed !== undefined) lines.push(`${formatCost(cost)}, as the provider billed it`)
-  else if (cost !== null && usage.price) lines.push(`${formatCost(cost)} at ${formatPrice(usage.price)}`)
+  else if (cost !== null && usage.price) lines.push(`${formatCost(cost)} at ${pricedAt(usage, usage.price)}`)
   else if (usage.apiCost) lines.push(`Your plan covers it. About ${formatCost(usage.apiCost)} at API prices.`)
   if (usage.estimated) lines.push('Estimated: it stopped before the provider counted it.')
   return lines.join('\n')
+}
+
+/** The price a call was charged, and its tier for a long prompt (7.23): "the price past 100K: $0.5 in · …". */
+function pricedAt(usage: TokenUsage, price: ModelPrice): string {
+  const tier = tierAt(price, promptSize(usage))
+  return tier
+    ? `the price past ${formatTokens(tier.above)}: ${formatPrice(priceAt(price, tier.above + 1))}`
+    : formatPrice({ ...price, tiers: [] })
 }
 
 /**

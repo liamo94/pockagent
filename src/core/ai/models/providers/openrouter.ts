@@ -3,7 +3,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { wrapLanguageModel } from 'ai'
 import { isRouterClaude } from '@shared/cache-warmth'
 import { strictSchema } from '@shared/structured'
-import type { ModelInfo, ModelPrice, ReasoningLevel } from '@shared/types'
+import type { ModelInfo, ModelPrice, PriceTier, ReasoningLevel } from '@shared/types'
 import { atDefault, withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
 import { thinksByDefault } from './anthropic'
@@ -26,6 +26,8 @@ interface RouterModel {
     input_cache_write?: string
     /** Writing to Claude's 1-hour cache. */
     input_cache_write_1h?: string
+    /** Higher prices for a prompt of at least `min_prompt_tokens` (7.23). */
+    overrides?: (Omit<NonNullable<RouterModel['pricing']>, 'overrides'> & { min_prompt_tokens?: number })[]
   }
   top_provider?: { max_completion_tokens?: number | null }
   supported_parameters?: string[]
@@ -39,13 +41,13 @@ const perMillion = (value: string | undefined): number | undefined => {
   return value !== undefined && Number.isFinite(n) && n >= 0 ? Math.round(n * 1e6 * 1e6) / 1e6 : undefined
 }
 
-function priceOf(m: RouterModel): ModelPrice | undefined {
-  const input = perMillion(m.pricing?.prompt)
-  const output = perMillion(m.pricing?.completion)
+function pricesOf(pricing: RouterModel['pricing']): Omit<ModelPrice, 'tiers'> | undefined {
+  const input = perMillion(pricing?.prompt)
+  const output = perMillion(pricing?.completion)
   if (input === undefined || output === undefined) return undefined
-  const cacheRead = perMillion(m.pricing?.input_cache_read)
-  const cacheWrite = perMillion(m.pricing?.input_cache_write)
-  const cacheWriteHour = perMillion(m.pricing?.input_cache_write_1h)
+  const cacheRead = perMillion(pricing?.input_cache_read)
+  const cacheWrite = perMillion(pricing?.input_cache_write)
+  const cacheWriteHour = perMillion(pricing?.input_cache_write_1h)
   return {
     input,
     output,
@@ -53,6 +55,19 @@ function priceOf(m: RouterModel): ModelPrice | undefined {
     ...(cacheWrite !== undefined ? { cacheWrite } : {}),
     ...(cacheWriteHour !== undefined ? { cacheWriteHour } : {}),
   }
+}
+
+function priceOf(m: RouterModel): ModelPrice | undefined {
+  const price = pricesOf(m.pricing)
+  if (!price) return undefined
+  // A long prompt's prices (7.23): Claude Haiku 5.5 is five times as much from 100K tokens.
+  const tiers: PriceTier[] = []
+  for (const override of m.pricing?.overrides ?? []) {
+    const min = override.min_prompt_tokens
+    const tier = pricesOf(override)
+    if (tier && typeof min === 'number' && min > 0) tiers.push({ above: min - 1, ...tier })
+  }
+  return tiers.length > 0 ? { ...price, tiers: tiers.sort((a, b) => a.above - b.above) } : price
 }
 
 /** OpenRouter's own scale, for a model that thinks without saying which efforts it takes. */

@@ -29,6 +29,22 @@ export interface ModelPrice {
   cacheWriteHour?: number
   /** A transcription model's price per minute of audio, in USD (shared/audio.ts). */
   audioMinute?: number
+  /**
+   * Higher prices for a long prompt (7.23), smallest first: a call whose prompt is over `above`
+   * tokens (cache reads and writes included) is charged the tier's price for every token, output
+   * too (shared/pricing.ts, priceAt). Claude Haiku 5.5 is five times as much past 100K.
+   */
+  tiers?: PriceTier[]
+}
+
+/** A price for a prompt over `above` tokens. A price it leaves out scales with its input price. */
+export interface PriceTier {
+  above: number
+  input: number
+  output: number
+  cacheRead?: number
+  cacheWrite?: number
+  cacheWriteHour?: number
 }
 
 /** What a model can do, when the catalogue knows. Missing means unknown, not no. */
