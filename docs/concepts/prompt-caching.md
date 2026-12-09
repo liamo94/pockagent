@@ -67,11 +67,13 @@ It's [middleware](requests.md#inspecting-them), like the request recorder, and i
 recorded model rather than sitting inside it. Middleware between the recorder and the provider
 would add the markers after the recorder had seen the call, and the inspector wouldn't show them.
 
-Only Anthropic gets breakpoints. A provider definition says it needs them with `cacheBreakpoints`
-(`core/ai/models/definition.ts`), and `ProviderRegistry.languageModel` adds them. OpenAI caches
-without them, and Claude Code manages its own cache inside the CLI (see [below](#claude-code)).
-Titles, summaries and recaps get none either: nothing sends their prompt again, so writing it to
-the cache would only make them dearer.
+Only Claude gets breakpoints: on an Anthropic key, and through OpenRouter (see
+[through a router](#through-a-router)). A provider definition says it needs them with
+`cacheBreakpoints` (`core/ai/models/definition.ts`): `true`, or for a provider with many makers'
+models, a test of the model ID. `ProviderRegistry.languageModel` adds them. OpenAI caches without
+them, and Claude Code manages its own cache inside the CLI (see [below](#claude-code)). Titles,
+summaries and recaps get none either: nothing sends their prompt again, so writing it to the cache
+would only make them dearer.
 
 ### Automatic caching, compared
 
@@ -90,6 +92,50 @@ On a growing chat all three match. Automatic alone loses the system prompt's cac
 earlier message changes, so it needs the system breakpoint beside it, and then it's as good as
 ours but no simpler. We kept ours: the inspector's Sent, Wire and Diff can show where its
 breakpoints are, which they can't for one Anthropic places.
+
+## Through a router
+
+A router like OpenRouter takes your request and forwards it to whoever serves the model. Each
+model then caches the way its maker's API does, as long as the router passes along what that
+needs. OpenRouter's `@openrouter/ai-sdk-provider` reads the same `anthropic: { cacheControl }` on a
+message that `@ai-sdk/anthropic` does, and sends it as `cache_control` on the message's last text
+block. So its `anthropic/…` models get the same two breakpoints and the same TTL
+(`isRouterClaude`, 7.9). Its other models don't need any: OpenAI, Gemini, DeepSeek and Grok cache
+by themselves. (OpenRouter can also make Gemini an explicit cache from a mark, but it lasts 5
+minutes without extending, charges for storage, and Gemini's own cache already reads at a quarter
+of the price.)
+
+There's a catch: **the cache lives on a host.** OpenRouter sends Claude to any of five (Anthropic,
+Claude Platform on AWS, Bedrock, Vertex, Azure), and a turn that lands on a different host from
+the last one finds nothing cached there. On its own, OpenRouter only sticks to a host once it has
+seen a read from the cache. pockagent sends the chat's id as `session_id` on every OpenRouter reply
+(`ProviderDefinition.sameHost`), which keeps the chat on one host from its first reply until it
+has been quiet for an hour. It's a random UUID, so nothing about the chat goes with it. It isn't
+`provider.order`, which would pin one host and turn sticky routing off.
+
+The cache follows the tokens, not the chat or the session: a new chat that starts with exactly
+the same tokens reads what an earlier one wrote, while it lasts.
+
+Tried on Haiku 5.5 through OpenRouter (7.9), with a list of about 1,900 tokens in the first
+message:
+
+| Turn |  Read | Written |    Billed | Host                   |
+| ---- | ----: | ------: | --------: | ---------------------- |
+| 1    |     0 |   1,881 |  $0.00038 | Claude Platform on AWS |
+| 2    | 1,881 |      20 | $0.000026 | the same               |
+| 3    | 1,901 |      19 | $0.000026 | the same               |
+
+The first turn wrote for an hour at twice the input price ($0.20 a million, against $0.10), and
+each turn after cost a fourteenth as much. With the 5-minute cache the first write cost 1.25×. A
+control chat that sent no `session_id` also stayed on AWS for three turns, so on that day
+OpenRouter kept Claude on one host anyway; the session makes sure of it.
+
+OpenRouter's usage gives the reads and writes in OpenAI's shape
+(`prompt_tokens_details.cached_tokens` and `cache_write_tokens`), but not how long a write lasts,
+so the inspector says "1,881 written" rather than "written for an hour". The cost is right either
+way: it's what OpenRouter says it billed (`TokenUsage.billed`), and its list has the 1-hour write
+price (`input_cache_write_1h`) for the cold-chat note. Cache diagnostics are Anthropic's own beta,
+so there's no "why it missed" through OpenRouter.
 
 ## What it costs
 
@@ -145,8 +191,9 @@ above the composer says so, with what the next message will cost and what it wou
 35K tokens to it again: about $0.0069, where it'd be $0.00035 while cached."
 
 The cache is cold once its time has passed since the last reply on the chat's model (each model
-has its own): Anthropic's is the Prompt cache setting, OpenAI's we take as 10 minutes, since it
-keeps a prompt for 5 to 10 minutes of quiet and doesn't say which. Compacting makes it cold at
+has its own). Claude's is the Prompt cache setting, on a key or through OpenRouter. OpenAI's we
+take as 10 minutes, since it keeps a prompt for 5 to 10 minutes of quiet and doesn't say which.
+OpenRouter's other models aren't followed. Compacting makes it cold at
 once, since the summary goes in the system prompt and so changes the start. Claude Code is left
 out: your plan pays, and it caches for an hour on its own. Chat info says "Warm for 42 more
 minutes" or "Cold".

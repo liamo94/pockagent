@@ -1,6 +1,8 @@
 import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { generateText, jsonSchema, Output } from 'ai'
 import { describe, expect, it } from 'vitest'
+import { withCacheBreakpoints, withSession } from '../../prompt-caching'
+import { fromSdkUsage } from '../../usage'
 import { openrouter, routerModels, routerShortList, schemaRequired, strictWhenItCan, withReasoning } from './openrouter'
 
 const text = { input_modalities: ['text'], output_modalities: ['text'] }
@@ -192,5 +194,91 @@ describe('strictWhenItCan', () => {
       json_schema: { name: 'Event', schema: loose, strict: false },
     })
     expect(bodies[0]!.provider).toEqual({ require_parameters: true })
+  })
+})
+
+describe('prompt caching for Claude (7.9)', () => {
+  it('marks breakpoints only for Claude, whose cache needs them', () => {
+    const marks = openrouter.cacheBreakpoints as (modelId: string) => boolean
+    expect(marks('anthropic/claude-haiku-5.5')).toBe(true)
+    expect(marks('openai/gpt-6-luna')).toBe(false)
+    expect(marks('google/gemini-4-argon')).toBe(false)
+  })
+
+  it('prices the 1-hour cache from the list', () => {
+    const [haiku] = routerModels([
+      {
+        id: 'anthropic/claude-haiku-5.5',
+        architecture: text,
+        pricing: {
+          prompt: '0.0000001',
+          completion: '0.0000005',
+          input_cache_read: '0.00000001',
+          input_cache_write: '0.000000125',
+          input_cache_write_1h: '0.0000002',
+        },
+      },
+    ])
+    expect(haiku!.price).toEqual({ input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, cacheWriteHour: 0.2 })
+  })
+
+  it('sends cache_control and the chat’s session, and reads what the cache did from the usage', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const fetch: typeof globalThis.fetch = async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return Response.json({
+        id: 'x',
+        model: 'anthropic/claude-haiku-5.5',
+        choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
+        usage: {
+          prompt_tokens: 1_200,
+          completion_tokens: 2,
+          total_tokens: 1_202,
+          prompt_tokens_details: { cached_tokens: 1_000, cache_write_tokens: 150 },
+        },
+      })
+    }
+    const label = { kind: 'reply', chatId: 'chat-1' } as const
+    const plain = openrouter.languageModel('sk-or-test', 'anthropic/claude-haiku-5.5', fetch)
+    const model = withCacheBreakpoints(withSession(plain, label, openrouter.sameHost!('chat-1')), label, '1h')
+    const result = await generateText({
+      model,
+      instructions: 'Be brief.',
+      messages: [
+        { role: 'user', content: 'Hello' },
+        { role: 'assistant', content: 'Hi' },
+        { role: 'user', content: 'Again' },
+      ],
+    })
+    const cacheControl = { type: 'ephemeral', ttl: '1h' }
+    expect(bodies[0]!.session_id).toBe('chat-1')
+    expect(bodies[0]!.messages).toEqual([
+      { role: 'system', content: [{ type: 'text', text: 'Be brief.', cache_control: cacheControl }] },
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: 'Hi' },
+      { role: 'user', content: [{ type: 'text', text: 'Again', cache_control: cacheControl }] },
+    ])
+    expect(fromSdkUsage(result.usage)).toMatchObject({
+      inputTokens: 1_200,
+      cachedInputTokens: 1_000,
+      cacheWriteTokens: 150,
+    })
+  })
+
+  it('sends no session with a title, which nothing sends again', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const fetch: typeof globalThis.fetch = async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return Response.json({
+        id: 'x',
+        model: 'anthropic/claude-haiku-5.5',
+        choices: [{ index: 0, message: { role: 'assistant', content: 'A title' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
+      })
+    }
+    const label = { kind: 'title', chatId: 'chat-1' } as const
+    const plain = openrouter.languageModel('sk-or-test', 'anthropic/claude-haiku-5.5', fetch)
+    await generateText({ model: withSession(plain, label, openrouter.sameHost!('chat-1')), prompt: 'Name it' })
+    expect(bodies[0]!.session_id).toBeUndefined()
   })
 })

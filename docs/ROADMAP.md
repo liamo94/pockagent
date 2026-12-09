@@ -47,7 +47,7 @@ Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Stud
 Intelligence without trying them against the real thing: trying each for real, and what waits on
 that. Tasks 14 and 15 were follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
 ask before using one. Liam added Gemini and OpenRouter keys at the end review; 8 used only free
-models (done), and 9 has up to $1 on OpenRouter for its paid Claude calls.
+models (done), and 9 had up to $1 on OpenRouter for its paid Claude calls (done, $0.0016).
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
@@ -55,13 +55,10 @@ Touch ID, moved to Later); a review (done); then one sitting with keys and the C
 Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
 models that really work (done); then 16 (done); and a review at the end (done). 16 came from 1 and 17 from 4, placed by the first
 review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
-placed them at that review: 8 (done), 9 and 18 in one sitting with the keys, then 20 and 22,
-finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
+placed them at that review: 8 (done), 9 (done) and 18 in one sitting with the keys, then 20 and
+22, finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
+23 came from 9 and still needs a place.
 
-9. **Prompt caching for Claude through OpenRouter.** OpenRouter passes Anthropic's cache marks
-   through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
-   for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
-   caches implicitly, as OpenAI does. Concept page: prompt caching.
 18. **Show thinking wherever the provider offers a summary.** Each provider only sends its
     model's thinking when asked, and pockagent doesn't always ask. Anthropic: the AI SDK sends
     `display: 'summarized'` only with a level, so at Default the API's own default decides, and
@@ -81,6 +78,12 @@ finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to ev
     reply. And say "Downloading French…" while the Mac fetches a language for the first time: the
     helper already writes a `downloading` line, which nothing reads. Found by the review at the
     end. Concept page: transcription.
+23. **Prices for long prompts.** OpenRouter's list gives some models a second price above a
+    prompt size (`pricing.overrides`): Claude Haiku 5.5 costs five times as much per token, cache
+    included, once a prompt passes 100K tokens. `ModelPrice` has one price, so the cold-chat note,
+    the cost tier and any cost worked out from the price run low for a long chat. What OpenRouter
+    billed is still right. Check whether models.dev says the same for Anthropic and Gemini keys.
+    Found by 9. Concept page: tokens and cost.
 
 ## Phase 8: Files and folders
 

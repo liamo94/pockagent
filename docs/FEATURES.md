@@ -33,10 +33,10 @@ _Idea_ line says what it is.
   a while shows nothing of it.
   _Idea: whether you see a model's thinking is a setting of the request, and leaving it out
   leaves it to the provider._
-- **Prompt caching for Claude through OpenRouter** (Phase 7). Claude there doesn't use the prompt
-  cache yet, so a long chat costs more than on an Anthropic key.
-  _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
-  marks, work only when the router passes them through._
+- **Prices for long prompts** (Phase 7, not yet placed). Some models cost more per token once a
+  prompt passes a size (Claude Haiku 5.5 five times as much past 100K tokens on OpenRouter), and
+  pockagent knows one price, so its estimates for a long chat run low.
+  _Idea: a model's price can depend on how long the prompt is._
 - **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 9). macOS 27's
   Foundation Models framework takes images, reasons, calls tools and reaches Private Cloud
   Compute; pockagent sends it text only.

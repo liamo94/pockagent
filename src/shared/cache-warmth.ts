@@ -1,6 +1,6 @@
 import { sameModel } from './model-ref'
 import type { CacheTtl } from './settings'
-import type { Chat, Message, ModelPrice, ProviderId } from './types'
+import type { Chat, Message, ModelPrice, ModelRef } from './types'
 
 /**
  * Coming back to a long chat (6.20): opening a chat sends nothing, but the first message after a
@@ -15,14 +15,24 @@ export const COLD_NOTE_FROM = 20_000
 /** OpenAI caches by itself for 5 to 10 minutes of quiet, and doesn't say which. */
 const OPENAI_CACHE_MS = 10 * 60_000
 
+/** OpenRouter's Claude: its `anthropic/…` models, which cache as they do on an Anthropic key (7.9). */
+export const isRouterClaude = (modelId: string): boolean => modelId.startsWith('anthropic/')
+
 /**
- * How long a provider keeps a chat cached after its last request, or null when we don't say:
- * Claude Code (your plan pays, and it caches for an hour on its own), local models, and providers
- * whose cache we don't know.
+ * Whether the model caches as Anthropic's API does: up to the breakpoints pockagent marks, for as
+ * long as the Prompt cache setting says, writing at more than the input price.
  */
-export function cacheLasts(providerId: ProviderId, ttl: CacheTtl): number | null {
-  if (providerId === 'anthropic') return ttl === '1h' ? 60 * 60_000 : 5 * 60_000
-  if (providerId === 'openai') return OPENAI_CACHE_MS
+export const cachesLikeAnthropic = ({ providerId, modelId }: ModelRef): boolean =>
+  providerId === 'anthropic' || (providerId === 'openrouter' && isRouterClaude(modelId))
+
+/**
+ * How long a model keeps a chat cached after its last request, or null when we don't say: Claude
+ * Code (your plan pays, and it caches for an hour on its own), local models, and models whose cache
+ * we don't follow (OpenRouter's others).
+ */
+export function cacheLasts(model: ModelRef, ttl: CacheTtl): number | null {
+  if (cachesLikeAnthropic(model)) return ttl === '1h' ? 60 * 60_000 : 5 * 60_000
+  if (model.providerId === 'openai') return OPENAI_CACHE_MS
   return null
 }
 
@@ -35,7 +45,7 @@ export function cacheLasts(providerId: ProviderId, ttl: CacheTtl): number | null
 export type CacheWarmth = { warm: true; until: number } | { warm: false; since: number | null }
 
 export function cacheWarmth(chat: Chat, messages: Message[], ttl: CacheTtl, now = Date.now()): CacheWarmth | null {
-  const lasts = cacheLasts(chat.model.providerId, ttl)
+  const lasts = cacheLasts(chat.model, ttl)
   if (lasts === null) return null
   // The cache's clock starts with the request, which is when the reply was made.
   const at = messages.findLastIndex((m) => m.role === 'assistant' && sameModel(m.model, chat.model))
@@ -48,23 +58,22 @@ export function cacheWarmth(chat: Chat, messages: Message[], ttl: CacheTtl, now 
 }
 
 /**
- * What sending `tokens` again costs, cold and warm. Anthropic writes a cold chat to the cache at
- * its write price (twice input for an hour); OpenAI reads it at the full input price. Warm, both
- * read it from the cache. Null without a price.
+ * What sending `tokens` again costs, cold and warm. Claude writes a cold chat to the cache at its
+ * write price (twice input for an hour); OpenAI reads it at the full input price. Warm, both read it
+ * from the cache. Null without a price.
  */
 export function nextMessageCost(
-  providerId: ProviderId,
+  model: ModelRef,
   tokens: number,
   price: ModelPrice | undefined,
   ttl: CacheTtl,
 ): { cold: number; warm: number } | null {
   if (!price) return null
-  const write =
-    providerId === 'anthropic'
-      ? ttl === '1h'
-        ? (price.cacheWriteHour ?? price.input * 2)
-        : (price.cacheWrite ?? price.input)
-      : price.input
+  const write = cachesLikeAnthropic(model)
+    ? ttl === '1h'
+      ? (price.cacheWriteHour ?? price.input * 2)
+      : (price.cacheWrite ?? price.input)
+    : price.input
   return { cold: (tokens * write) / 1_000_000, warm: (tokens * (price.cacheRead ?? price.input)) / 1_000_000 }
 }
 

@@ -1,4 +1,9 @@
-import type { LanguageModelV4, LanguageModelV4Message, LanguageModelV4Prompt } from '@ai-sdk/provider'
+import type {
+  LanguageModelV4,
+  LanguageModelV4Message,
+  LanguageModelV4Prompt,
+  SharedV4ProviderOptions,
+} from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import type { CacheTtl } from '@shared/settings'
 import type { RequestLabel } from '@shared/types'
@@ -45,6 +50,31 @@ export function withCacheBreakpoints(
     middleware: {
       specificationVersion: 'v4',
       transformParams: async ({ params }) => ({ ...params, prompt: markBreakpoints(params.prompt, ttl) }),
+    },
+  })
+}
+
+/**
+ * The model, sending `options` with each call made for `label` that repeats. They're what keeps a
+ * chat on one host behind a router (ProviderDefinition.sameHost): each host has its own cache, and
+ * OpenRouter would otherwise send the next turn wherever it likes until it has seen one read from
+ * the cache. Outside the recorder too, so Sent shows them.
+ */
+export function withSession(
+  model: LanguageModelV4,
+  label: RequestLabel,
+  options: SharedV4ProviderOptions,
+): LanguageModelV4 {
+  if (!repeats(label)) return model
+  return wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: 'v4',
+      transformParams: async ({ params }) => {
+        const merged = { ...params.providerOptions }
+        for (const [provider, own] of Object.entries(options)) merged[provider] = { ...merged[provider], ...own }
+        return { ...params, providerOptions: merged }
+      },
     },
   })
 }

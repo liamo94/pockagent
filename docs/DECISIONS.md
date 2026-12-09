@@ -48,8 +48,8 @@ something, and paste the answer back where you were.
     which had put a `-customtools` variant and a year-old mini on it. Settings → OpenRouter →
     Choose models has every chat model, with search, to tick more or untick them; Reset goes back
     to the short list (`settings.shownModels`). What a call cost is what OpenRouter says it billed
-    (`TokenUsage.billed`), not the list price: $0 for `:free`. No cache breakpoints yet, so Claude
-    through OpenRouter doesn't use the prompt cache (7.9).
+    (`TokenUsage.billed`), not the list price: $0 for `:free`. The inspector keeps it too, since
+    7.9 (it priced OpenRouter's calls itself before, and a 1-hour cache write at the 5-minute rate).
   - **OpenRouter's thinking levels** come from its list (`reasoning.supported_efforts`), so a model
     offers only the levels it takes, Max included where it has it, and no Off for one that has to
     think (158 of its 376 thinking models). Before 7.8 every model was offered Off, and Max went
@@ -403,8 +403,33 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   them back. OpenAI caches by itself and Claude Code manages its own cache, so neither gets any;
   a provider opts in with `cacheBreakpoints`. Anthropic caches nothing under 512 to 4,096 tokens, by model, so short
   chats show no caching.
-- **Coming back to a long chat says what the next message will cost** (6.20). When an Anthropic or
-  OpenAI chat of 20K tokens or more has gone cold (past the Prompt cache setting's time since the
+- **Claude through OpenRouter uses the prompt cache too** (7.9, Liam's choices). OpenRouter passes
+  Anthropic's cache marks through, so its `anthropic/…` models get the same two breakpoints, for
+  the Prompt cache setting's time. `cacheBreakpoints` can be a test of the model ID
+  (`isRouterClaude`), since OpenRouter's other models cache by themselves (OpenAI, Gemini 2.5 and
+  later, DeepSeek, Grok) or not at all. Not Gemini's explicit cache: OpenRouter makes it for 5
+  minutes that don't extend, charges storage, and Gemini's implicit cache reads at a quarter of
+  the price for nothing. Not the few Qwen models that take marks either.
+  - **A chat keeps to one host.** OpenRouter sends Claude to any of five hosts (Anthropic, AWS,
+    Bedrock, Vertex, Azure), each with its own cache. Each OpenRouter reply sends the chat's id as
+    `session_id` (`ProviderDefinition.sameHost`), so OpenRouter keeps the chat on one host from
+    its first reply until it's been quiet for an hour, and still moves it if that host fails. The
+    id is a random UUID, not the chat's text. It goes with every OpenRouter model, since implicit
+    caches are per host too. Not `provider.order` to pin Anthropic's host: that turns sticky
+    routing off and loses the other hosts. In the trial every call went to AWS, with or without
+    the session, so it's insurance OpenRouter documents rather than something seen to matter.
+  - **Warmth and the cold-chat note follow it as on a key** (`cachesLikeAnthropic` in
+    `shared/cache-warmth.ts`): "Warm for 59 more minutes" in Chat info, and the note's cost uses
+    OpenRouter's own cache prices, its 1-hour write price (`input_cache_write_1h`) included.
+    OpenRouter's other models aren't followed.
+  - **Tried on Haiku 5.5 with up to $1** (2026-12-09, $0.0016 spent): a 1,881-token first turn
+    wrote it all for an hour at twice the input price; turns 2 and 3 read 1,881 and 1,901 back and
+    cost $0.000026 each, against $0.00038 for the first. The 5-minute cache wrote at 1.25×. A new
+    chat that started with the same tokens read the first chat's cache: the cache follows the
+    tokens, not the chat. OpenRouter's usage says how much was read and written but not for how
+    long, so usage records no `cacheWriteHourTokens` there; the cost is what it billed.
+- **Coming back to a long chat says what the next message will cost** (6.20). When an Anthropic
+  (on a key or, since 7.9, through OpenRouter) or OpenAI chat of 20K tokens or more has gone cold (past the Prompt cache setting's time since the
   last reply on its model, or 10 minutes for OpenAI, or compacted since, which changes the start
   of the request), a note above the composer says the next
   message writes (or reads) the chat again, with its cost cold and warm. It offers "Where I left

@@ -158,6 +158,27 @@ describe('RequestRecorder', () => {
     expect(request!.usage).toEqual({ inputTokens: 12, outputTokens: 4, cachedInputTokens: 10, contextTokens: 12 })
   })
 
+  it('keeps what OpenRouter billed, streamed or not, which the cache’s prices alone can’t tell (7.9)', async () => {
+    const recorder = new RequestRecorder(true)
+    const providerMetadata = { openrouter: { usage: { cost: 0.00038 } } }
+    const titler = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'text', text: 'A title' }],
+        finishReason: { unified: 'stop', raw: 'end_turn' },
+        usage,
+        providerMetadata,
+        warnings: [],
+      }),
+    })
+    const billed = reply.map((part) => (part.type === 'finish' ? { ...part, providerMetadata } : part))
+    await streamText({ model: recorder.wrap(streaming(billed), { ref, label, price }), prompt: 'hi' }).consumeStream()
+    await generateText({
+      model: recorder.wrap(titler, { ref, label: { kind: 'title', chatId: 'chat' } }),
+      prompt: 'hi',
+    })
+    expect(recorder.list().map((r) => r.usage?.billed)).toEqual([0.00038, 0.00038])
+  })
+
   it('says when a request was stopped or failed', async () => {
     const recorder = new RequestRecorder(true)
     const controller = new AbortController()

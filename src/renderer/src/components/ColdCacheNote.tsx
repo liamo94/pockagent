@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HourglassIcon, XIcon } from 'lucide-react'
-import { cacheWarmth, COLD_NOTE_FROM, nextMessageCost } from '@shared/cache-warmth'
+import { cachesLikeAnthropic, cacheWarmth, COLD_NOTE_FROM, nextMessageCost } from '@shared/cache-warmth'
 import { canCompact, latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
@@ -15,7 +15,7 @@ import { useContextWarning } from './ContextWarning'
 /**
  * Coming back to a long chat (6.20): when a big chat's prompt cache has gone cold, a note above the
  * composer says what the next message will cost, where you left off, and offers Compact or Move to
- * a new chat. Anthropic and OpenAI only: the providers whose cache we follow. It waits while the
+ * a new chat. Claude (on a key or OpenRouter) and OpenAI only: the caches we follow. It waits while the
  * chat's nearly-full warning shows, which offers Compact too, so the two never stack, and leaves a
  * chat too long to send to that warning. See docs/concepts/prompt-caching.md.
  */
@@ -47,8 +47,8 @@ export function ColdCacheNote() {
   if (size.level === 'over') return null
 
   const price = models.find((m) => sameModel(m, chat.model))?.price
-  const cost = nextMessageCost(chat.model.providerId, size.tokens, price, ttl)
-  const writes = chat.model.providerId === 'anthropic'
+  const cost = nextMessageCost(chat.model, size.tokens, price, ttl)
+  const writes = cachesLikeAnthropic(chat.model)
   const tokens = `about ${formatTokens(size.tokens)} tokens`
   const summary = messages[latestSummary(messages)]
   const leftOff = summary ? messageText(summary) : recap?.chatId === chat.id ? recap.text : null

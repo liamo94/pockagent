@@ -12,7 +12,7 @@ import type { ModelContext } from '../context/build-context'
 import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
-import { repeats, withCacheBreakpoints } from '../prompt-caching'
+import { repeats, withCacheBreakpoints, withSession } from '../prompt-caching'
 import type { RequestRecorder } from '../recorder'
 import { meterUsage, type LogUsage } from '../usage-meter'
 import type { ModelCatalogue } from './catalogue'
@@ -288,8 +288,9 @@ export class ProviderRegistry {
 
   /**
    * The model to call, its usage logged and recorded (when that's on) under `label`, which says
-   * what the call is for. A per-token model's price goes with both, so its cost can be shown. For a provider that
-   * needs them, cache breakpoints are added outside the recorder, so the record shows them.
+   * what the call is for. A per-token model's price goes with both, so its cost can be shown. For a
+   * model that needs them, cache breakpoints, and a router's session, are added outside the
+   * recorder, so the record shows them.
    */
   async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
@@ -308,7 +309,11 @@ export class ProviderRegistry {
       this.logUsage,
     )
     const recorded = this.recorder.wrap(metered, { ref, label, price, ...(diagnoser ? { diagnoser } : {}) })
-    return provider.cacheBreakpoints ? withCacheBreakpoints(recorded, label, this.settings.settings.cacheTtl) : recorded
+    const routed = provider.sameHost ? withSession(recorded, label, provider.sameHost(label.chatId)) : recorded
+    const marks = provider.cacheBreakpoints
+    return (typeof marks === 'function' ? marks(ref.modelId) : marks)
+      ? withCacheBreakpoints(routed, label, this.settings.settings.cacheTtl)
+      : routed
   }
 
   /**
