@@ -251,6 +251,14 @@ export interface AudioInfo {
   words: number
 }
 
+/** The languages this Mac can transcribe (7.7), and which is its own. */
+export interface TranscriptionLanguages {
+  /** The Mac's language, as the transcriber has it (`en_GB`), or null when it hasn't got it. */
+  current: string | null
+  /** `{ id: 'fr_FR', name: 'French (France)', installed }`, by name. Not installed downloads once. */
+  languages: { id: string; name: string; installed: boolean }[]
+}
+
 /** What main read from a Word, Excel or PowerPoint file (shared/documents.ts). */
 export interface DocumentInfo {
   format: DocumentFormat

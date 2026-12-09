@@ -811,12 +811,22 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     the attachment), never fetched again. The chip shows the title, the site and the words.
     Clicking it opens the page in your browser; its ⋯ menu shows the text the model reads.
   - **No setting yet.** Local-only mode (7.6) will turn it off with everything else.
-- **Audio goes as its transcript,** written by OpenAI's `gpt-transcribe` when you attach it
-  (`core/ai/transcription.ts`, `shared/audio.ts`). None of our providers' chat models hear audio.
-  See [concepts/transcription.md](concepts/transcription.md).
-  - **It needs an OpenAI key.** Without one, attaching audio says to add one. In dev, Mock
-    transcribes when there's no key. On-device transcription with Apple's SpeechAnalyzer is a
-    follow-up (7.7), and local-only mode will need it.
+- **Audio goes as its transcript,** written when you attach it, on this Mac by Apple's
+  SpeechAnalyzer (7.7) or by OpenAI's `gpt-transcribe` (`core/ai/transcription.ts`,
+  `shared/audio.ts`). None of our providers' chat models hear audio. See
+  [concepts/transcription.md](concepts/transcription.md).
+  - **This Mac transcribes, unless Settings → Audio says OpenAI** (Liam's choice): free, private,
+    and fast (9 seconds of speech in 0.4 s). Through the Swift helper's `transcribe`
+    (`core/ai/harness/helper/mac-transcription.ts`), which reads the audio from a file: it's
+    written to the temp folder while it works, and deleted after. No permission prompt.
+    `chooseTranscription` picks per file: macOS can't read Ogg or WebM, so those go to OpenAI,
+    and whichever was asked for, the other does it when that one can't. Neither (an Ogg file with
+    no key) says to save it as M4A or MP3, or add a key. In dev, Mock transcribes when there's no
+    key and the Mac can't. Local-only mode (7.6) will always use the Mac.
+  - **The Mac has to be told the language**: it can't hear it, and audio in another one comes out
+    garbled. It uses the Mac's own (English (UK) here) unless Settings → Audio → Language picks
+    one of Apple's 45, by name (Liam's choice). One it hasn't used downloads from Apple the first
+    time, once: German took 8 seconds. OpenAI hears the language itself.
   - **`gpt-transcribe`, not `gpt-4o-mini-transcribe`:** OpenAI shuts the `gpt-4o-*-transcribe`
     models and `whisper-1` down on 26 February 2027.
   - **Transcribed when you attach,** once, since it costs money: the chip says "Transcribing…",
@@ -825,13 +835,14 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     (`extracted_text`), and the audio with it. You can't edit a transcript yet.
   - **Formats:** MP3, M4A (Voice Memos), WAV, AAC, FLAC, Ogg (including WhatsApp's `.opus`) and
     WebM. Video waits (8.13).
-  - **Size:** OpenAI takes 25 MB. A bigger file is shrunk first with macOS's `afconvert` to mono
+  - **Size:** the Mac takes anything you can attach. OpenAI takes 25 MB: a bigger file is shrunk first with macOS's `afconvert` to mono
     AAC at 16 kHz and 24 kbps, about two hours in 25 MB, and that smaller copy is what's kept
     (`talk.wav` becomes `talk.m4a`). Ogg and WebM can't be shrunk, so over 25 MB they're refused
     with a tip to save as M4A or MP3. Attaching tops out at 200 MB.
   - **Sent as** `<file name="memo.m4a">` with the transcript as plain text: no timestamps or
     speakers (8.14).
-  - **Cost:** $0.0045 a minute, logged in Usage as a Transcription under the chat it was for. The
+  - **Cost:** nothing on the Mac, logged in Usage at $0. OpenAI's is $0.0045 a minute, logged in
+    Usage as a Transcription under the chat it was for. The
     price is in `shared/audio.ts`, since models.dev doesn't list transcription models.
     `gpt-transcribe` doesn't say how long the audio was, so the UI reads the length from the file
     (the window's CSP allows `media-src blob:` for it; a browser-made WebM needs a seek to the end

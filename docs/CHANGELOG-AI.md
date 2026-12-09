@@ -4,6 +4,21 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: transcription on your Mac (7.7)
+
+- **SpeechAnalyzer runs from a plain command-line program** (macOS 27.2): no app bundle and no
+  Speech Recognition permission prompt, unlike the older `SFSpeechRecognizer`. A
+  `SpeechTranscriber(locale:preset: .transcription)` module in a `SpeechAnalyzer`, fed with
+  `analyzeSequence(from: AVAudioFile)`, gives results with each one's `range` in the audio, so
+  segments have times.
+- **It reads only files** (`AVAudioFile`), and only what Core Audio reads: MP3, M4A, WAV, AAC and
+  FLAC, not Ogg or WebM.
+- **45 languages**, each its own model. `SpeechTranscriber.installedLocales` had the English ones
+  here; others come through `AssetInventory.assetInstallationRequest(supporting:)` and
+  `downloadAndInstall()`. German took about 8 seconds, once.
+- 9 s of English speech took 0.3 s; the same German clip as English came out as nonsense, then
+  right once the language was German.
+
 ## 2026-12-09: Apple Intelligence through a Swift helper (7.13)
 
 Tried on macOS 27.2 (Xcode's SDK, Swift 6), on the on-device model.

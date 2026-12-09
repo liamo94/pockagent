@@ -26,6 +26,7 @@ import type {
   KeyProviderInfo,
   ReasoningLevel,
   Settings,
+  TranscriptionLanguages,
   UsageEntry,
 } from '@shared/types'
 import { formatCost } from '@shared/usage-display'
@@ -46,6 +47,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -247,6 +249,87 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
         </DialogContent>
       </Dialog>
     </Row>
+  )
+}
+
+const TRANSCRIBERS = { mac: 'This Mac', openai: 'OpenAI' } as const
+
+/**
+ * Settings → Audio (7.7): who transcribes audio you attach, and the language this Mac listens for.
+ * It can't tell the language itself, so it uses the Mac's unless you pick one.
+ */
+function AudioRows({ settings, update }: { settings: Settings; update: (patch: Partial<Settings>) => void }) {
+  const [languages, setLanguages] = useState<TranscriptionLanguages | null>(null)
+  useEffect(() => {
+    let current = true
+    void api.attachments.transcriptionLanguages().then((l) => current && setLanguages(l))
+    return () => {
+      current = false
+    }
+  }, [])
+  const nameOf = (id: string | null): string =>
+    languages?.languages.find((l) => l.id === id)?.name ?? id ?? 'your Mac’s language'
+  const chosen = settings.transcriptionLanguage
+  return (
+    <>
+      <Row
+        label="Transcribe audio with"
+        hint={
+          settings.transcriber === 'mac'
+            ? 'Free and private: audio you attach is transcribed on this Mac. Ogg and WebM go to OpenAI, with a key'
+            : 'OpenAI’s gpt-transcribe, $0.0045 a minute. It hears the language itself. Without a key, this Mac does it'
+        }
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline">
+              {TRANSCRIBERS[settings.transcriber]}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={settings.transcriber}
+              onValueChange={(transcriber) => update({ transcriber: transcriber as Settings['transcriber'] })}
+            >
+              {Object.entries(TRANSCRIBERS).map(([id, name]) => (
+                <DropdownMenuRadioItem key={id} value={id}>
+                  {name}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </Row>
+      {settings.transcriber === 'mac' && languages && languages.languages.length > 0 && (
+        <Row
+          label="Language"
+          hint="The language this Mac listens for. One it hasn’t used before downloads from Apple, once"
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline" className="max-w-56 truncate">
+                {nameOf(chosen ?? languages.current)}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
+              <DropdownMenuRadioGroup
+                value={chosen ?? ''}
+                onValueChange={(id) => update({ transcriptionLanguage: id || null })}
+              >
+                <DropdownMenuRadioItem value="">Your Mac’s language</DropdownMenuRadioItem>
+                <DropdownMenuSeparator />
+                {languages.languages.map((l) => (
+                  <DropdownMenuRadioItem key={l.id} value={l.id}>
+                    <span className="flex-1">{l.name}</span>
+                    {!l.installed && <span className="text-xs text-muted-foreground">Downloads</span>}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+      )}
+    </>
   )
 }
 
@@ -515,6 +598,10 @@ export function SettingsView() {
         <Personas />
 
         <SavedPrompts />
+
+        <Section title="Audio">
+          <AudioRows settings={settings} update={update} />
+        </Section>
 
         <Section title="Usage">
           <MonthUsage />

@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app, shell } from 'electron'
 import { readPdf } from '@core/ai/context/pdf'
+import { macLanguages } from '@core/ai/harness/helper/mac-transcription'
 import { fetchLink } from '@core/ai/context/web-page'
 import { attachmentFileName } from '@core/lib/file-name'
 import type { ApiGroups } from '@shared/api'
@@ -16,6 +17,7 @@ import { pickScreenshot } from '../screenshot'
 
 export const attachmentsApi = ({
   transcriber,
+  helper,
   store,
   chats,
   chatWindow,
@@ -52,6 +54,8 @@ export const attachmentsApi = ({
         audio: { ...done.info, transcript: done.text },
       }
     },
+    transcriptionLanguages: async () =>
+      process.platform === 'darwin' ? macLanguages(helper) : { current: null, languages: [] },
     text: async (id) => {
       const found = await store.getAttachmentData(id)
       if (!found) return null

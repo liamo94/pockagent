@@ -81,10 +81,6 @@ code (closing fences, ↩ and Tab inside a code block).
 
 ## Attachments
 
-- **Transcribe on your Mac** (Phase 7). Audio is transcribed by OpenAI today, so it needs an
-  OpenAI key and sends the audio out. Apple's SpeechAnalyzer does it on the device, for free.
-  _Idea: a speech model small enough to run on your Mac's own chip. It's a little less accurate
-  than a big hosted one, but nothing leaves the machine and nothing is billed._
 - **Video files** (Phase 8). Transcribe a video's soundtrack.
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",

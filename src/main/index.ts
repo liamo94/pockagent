@@ -2,7 +2,9 @@ import { join } from 'node:path'
 import { app, dialog, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
-import { Transcriber } from '@core/ai/transcription'
+import { chooseTranscription, Transcriber } from '@core/ai/transcription'
+import { helperAt } from '@core/ai/harness/helper/helper'
+import { macTranscription } from '@core/ai/harness/helper/mac-transcription'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -195,6 +197,7 @@ async function start(): Promise<void> {
   const helper = app.isPackaged
     ? join(process.resourcesPath, 'helper', 'pockagent-helper')
     : join(app.getAppPath(), 'out', 'helper', 'pockagent-helper')
+  const runHelper = helperAt(helper)
   const definitions = [...allProviders({ helper }), ...(app.isPackaged ? [] : DEV_PROVIDERS)]
   const catalogueIds = Object.fromEntries(definitions.flatMap((p) => (p.catalogueId ? [[p.id, p.catalogueId]] : [])))
   const providers = new ProviderRegistry(
@@ -296,7 +299,13 @@ async function start(): Promise<void> {
     }),
     providers,
     transcriber: new Transcriber({
-      model: () => providers.transcriptionModel(),
+      model: (name) =>
+        chooseTranscription(name, {
+          prefer: settings.settings.transcriber,
+          mac:
+            process.platform === 'darwin' ? macTranscription(runHelper, settings.settings.transcriptionLanguage) : null,
+          provider: () => providers.transcriptionModel(),
+        }),
       shrink: (data, name) => platform.shrinkAudio(data, name),
       measure: (data, name) => platform.audioSeconds(data, name),
       record: (model, info) => recorder.wrapTranscription(model, info),
@@ -304,6 +313,7 @@ async function start(): Promise<void> {
     }),
     settings,
     databaseKey,
+    helper: runHelper,
     state,
     commands,
     clipboard,

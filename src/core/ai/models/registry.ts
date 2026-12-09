@@ -283,8 +283,13 @@ export class ProviderRegistry {
         if (connection) model = provider.transcription.model(connection)
       }
       if (!model || !provider.transcription) continue
-      const { modelId, price } = provider.transcription
-      return { model, ref: { providerId: provider.id, modelId }, ...(price ? { price } : {}) }
+      const { modelId, price, maxBytes } = provider.transcription
+      return {
+        model,
+        ref: { providerId: provider.id, modelId },
+        ...(price ? { price } : {}),
+        ...(maxBytes ? { maxBytes } : {}),
+      }
     }
     return null
   }
