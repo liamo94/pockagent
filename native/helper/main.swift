@@ -2,8 +2,10 @@
 // line. Main runs it once per job, sends a request as JSON on stdin, and reads JSON lines back on
 // stdout. See src/core/ai/harness/helper/ and docs/concepts/harnesses.md.
 //
-//   pockagent-helper status    Whether Apple Intelligence can answer, and its window.
-//   pockagent-helper respond   A reply from Apple Intelligence, streamed.
+//   pockagent-helper status       Whether Apple Intelligence can answer, and its window.
+//   pockagent-helper respond      A reply from Apple Intelligence, streamed.
+//   pockagent-helper languages    The languages this Mac can transcribe.
+//   pockagent-helper transcribe   An audio file's transcript, a segment at a time.
 
 import Foundation
 
@@ -35,6 +37,10 @@ case "status":
   await AppleModel.status()
 case "respond":
   await AppleModel.respond(readRequest(AppleModel.Request.self))
+case "languages":
+  await Transcription.languages()
+case "transcribe":
+  await Transcription.transcribe(readRequest(Transcription.Request.self))
 default:
-  fail("bad-request", "Unknown command “\(command)”. Try status or respond.")
+  fail("bad-request", "Unknown command “\(command)”.")
 }

@@ -15,7 +15,8 @@ src/
   renderer/  The React UI.
 native/
   helper/    pockagent's Swift helper, for the macOS frameworks JavaScript can't reach (Apple
-             Intelligence). scripts/build-helper.mjs builds it into out/helper; core runs it.
+             Intelligence, transcription). scripts/build-helper.mjs builds it into out/helper;
+             core runs it.
 ```
 
 ESLint enforces three rules (see `eslint.config.js`):
@@ -34,7 +35,7 @@ core/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside programs as models. claude-code/ wraps the Claude Code CLI;
-                  helper/ runs pockagent's Swift helper (Apple Intelligence).
+                  helper/ runs pockagent's Swift helper (Apple Intelligence, transcription).
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;

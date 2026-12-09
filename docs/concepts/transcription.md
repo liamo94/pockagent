@@ -17,8 +17,22 @@ const { text, durationInSeconds } = await transcribe({ model, audio: bytes })
 There's no conversation, no system prompt and nothing streamed back: one file goes up, one
 transcript comes down. Providers that have one say so on their definition (`transcription` in
 `core/ai/models/definition.ts`); today that's OpenAI's `gpt-transcribe`, plus Mock's in
-development. `ProviderRegistry.transcriptionModel()` hands out the first connected one, and
-`core/ai/transcription.ts` does the rest.
+development. Your Mac has one too (below). `chooseTranscription` picks which transcribes each
+file, and `core/ai/transcription.ts` does the rest.
+
+## On your Mac
+
+macOS 26 has a speech model of its own, small enough to run on the Mac's chip: Apple's
+**SpeechAnalyzer**. pockagent reaches it through its Swift helper (`native/helper/speech.swift`,
+`core/ai/harness/helper/mac-transcription.ts`), which wraps it as a `TranscriptionModelV4` like
+any other. It's free, nothing leaves the Mac, and it's fast: 9 seconds of speech in under half a
+second. So it's the default; Settings → Audio can switch to OpenAI.
+
+The catch is **language**. A hosted model like `gpt-transcribe` listens first and works out the
+language itself. SpeechAnalyzer is a model per language, and has to be told which: given German
+while expecting English, it heard "Guten Norden, Peuter is das wetter schön". So it uses your
+Mac's language unless you pick another, and a language it hasn't used before downloads from
+Apple once, like a dictionary for a spell checker.
 
 Some newer models do hear audio directly (Gemini, OpenAI's audio models), and hear tone and
 background sound a transcript loses. None of the providers pockagent has can take audio in a chat
@@ -43,14 +57,14 @@ each segment's timing. Real models return segments; Mock returns none.
 
 ## Size
 
-OpenAI takes files up to 25 MB, about 25 minutes of audio at normal quality. Speech doesn't need
+Your Mac takes any size. OpenAI takes files up to 25 MB, about 25 minutes of audio at normal quality. Speech doesn't need
 normal quality: a bigger file is shrunk first with macOS's `afconvert` to one channel at 16 kHz
 and 24 kbps, which is how transcription models listen anyway, and fits about two hours. Ogg and
 WebM, which macOS can't read, have to be under 25 MB to start with.
 
 ## Cost
 
-Chat models are priced by the token. Transcription models are priced by the minute of audio:
+On your Mac it's free. Chat models are priced by the token. Transcription models are priced by the minute of audio:
 `gpt-transcribe` is $0.0045 a minute, so an hour costs about 27 cents. models.dev doesn't list
 transcription models, so the price is in `shared/audio.ts`, and a transcription's usage records
 its seconds (`audioSeconds`) rather than tokens. It's logged like any other model call, so Usage

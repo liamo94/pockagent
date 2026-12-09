@@ -2,7 +2,9 @@ import { join } from 'node:path'
 import { app, dialog, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
-import { Transcriber } from '@core/ai/transcription'
+import { chooseTranscription, Transcriber } from '@core/ai/transcription'
+import { helperAt } from '@core/ai/harness/helper/helper'
+import { macTranscription } from '@core/ai/harness/helper/mac-transcription'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -17,6 +19,7 @@ import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { today } from '@shared/placeholders'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
+import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
@@ -67,6 +70,8 @@ async function start(): Promise<void> {
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
+  // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
+  guardNetwork(() => settings.settings.localOnly)
   // Chats are encrypted (7.4), with a key the Keychain keeps. A plain file from before is
   // encrypted once, here. When the key can't be had, a window asks for the recovery code (7.17)
   // and this tries again; anything else leaves the chats as they are and says why.
@@ -109,6 +114,7 @@ async function start(): Promise<void> {
   let inUse = (): string[] => []
   const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats), inUse())
   let keeping = settings.settings.keepChats
+  let localOnly = settings.settings.localOnly
   await purge()
   const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
@@ -195,6 +201,7 @@ async function start(): Promise<void> {
   const helper = app.isPackaged
     ? join(process.resourcesPath, 'helper', 'pockagent-helper')
     : join(app.getAppPath(), 'out', 'helper', 'pockagent-helper')
+  const runHelper = helperAt(helper)
   const definitions = [...allProviders({ helper }), ...(app.isPackaged ? [] : DEV_PROVIDERS)]
   const catalogueIds = Object.fromEntries(definitions.flatMap((p) => (p.catalogueId ? [[p.id, p.catalogueId]] : [])))
   const providers = new ProviderRegistry(
@@ -215,6 +222,12 @@ async function start(): Promise<void> {
     recentChats: () => store.listChats(),
     newChatShortcut: () => settings.settings.shortcuts['new-chat'] ?? '',
     settingsShortcut: () => settings.settings.windowShortcuts['open-settings'] ?? '',
+    localOnly: () => settings.settings.localOnly,
+    setLocalOnly: (localOnly) => {
+      const next = settings.update({ localOnly })
+      applySettings(next)
+      emit({ type: 'settings-changed', settings: resolveSettings(next, dev) })
+    },
   })
 
   const chats = new ChatService({
@@ -280,6 +293,11 @@ async function start(): Promise<void> {
       keeping = next.keepChats
       void purge()
     }
+    // Local-only mode changes which models the pickers list, so they hear at once.
+    if (next.localOnly !== localOnly) {
+      localOnly = next.localOnly
+      void providers.refreshModels()
+    }
   }
 
   const ctx: AppContext = {
@@ -296,7 +314,13 @@ async function start(): Promise<void> {
     }),
     providers,
     transcriber: new Transcriber({
-      model: () => providers.transcriptionModel(),
+      model: (name) =>
+        chooseTranscription(name, {
+          prefer: settings.settings.transcriber,
+          mac:
+            process.platform === 'darwin' ? macTranscription(runHelper, settings.settings.transcriptionLanguage) : null,
+          provider: () => providers.transcriptionModel(),
+        }),
       shrink: (data, name) => platform.shrinkAudio(data, name),
       measure: (data, name) => platform.audioSeconds(data, name),
       record: (model, info) => recorder.wrapTranscription(model, info),
@@ -304,6 +328,7 @@ async function start(): Promise<void> {
     }),
     settings,
     databaseKey,
+    helper: runHelper,
     state,
     commands,
     clipboard,

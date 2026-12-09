@@ -50,17 +50,11 @@ ask before using one. 8 and 9 wait for Gemini and OpenRouter keys.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
-17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done), then 13 (done) and 7 next to each other since both need a
+17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done), then 13 and 7 (done) next to each other since both need a
 Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
-models that really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
+models that really work (done); then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
 review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are still to decide.
 
-6. **Local-only mode.** Only local models, and no other network calls, including titles and
-   models.dev. Needs 6.13, and 7.7 for audio.
-7. **Transcribe on your Mac.** Apple's SpeechAnalyzer (macOS 26) transcribes on the device: free,
-   private and fast. It needs a `transcribe` command in the Swift helper (7.13) and the Speech
-   Recognition permission. Use it
-   without an OpenAI key, and always in local-only mode. Concept page: transcription.
 8. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
    Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
    nothing: add each key, check the model lists and short list, send a chat, an image and a PDF,

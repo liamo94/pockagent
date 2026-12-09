@@ -3,7 +3,7 @@ import {
   afinfoSeconds,
   audioSummary,
   audioType,
-  canShrinkAudio,
+  macReadsAudio,
   countWords,
   formatDuration,
   TRANSCRIPTION_PRICE,
@@ -21,8 +21,8 @@ describe('audio', () => {
     expect(audioType('Memo.M4A')).toBe('audio/mp4')
     expect(audioType('note.opus')).toBe('audio/ogg')
     expect(audioType('clip.mp4')).toBeNull()
-    expect(canShrinkAudio('talk.wav')).toBe(true)
-    expect(canShrinkAudio('voice.ogg')).toBe(false)
+    expect(macReadsAudio('talk.wav')).toBe(true)
+    expect(macReadsAudio('voice.ogg')).toBe(false)
   })
 
   it('describes a transcript for its chip', () => {

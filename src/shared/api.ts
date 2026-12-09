@@ -29,6 +29,7 @@ import type {
   UsageEntry,
   SearchResult,
   Settings,
+  TranscriptionLanguages,
 } from './types'
 import type { FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
@@ -170,6 +171,8 @@ export interface PockagentApi {
      * which may be a smaller copy of the file. Throws a sentence to show you.
      */
     transcribe(name: string, data: Uint8Array, seconds: number | null, chatId: string): Promise<AttachmentInput>
+    /** What this Mac can transcribe, for Settings → Audio (7.7). Empty off a Mac. */
+    transcriptionLanguages(): Promise<TranscriptionLanguages>
     /** What the model reads of a sent attachment: an audio file's transcript, a page's text. Null for one with none. */
     text(attachmentId: string): Promise<string | null>
     /** Sends a PDF already in a chat as its text from now on (true), or as the file again (false). */
@@ -462,6 +465,7 @@ export const API_METHODS = {
     describePdf: true,
     describeDocument: true,
     transcribe: true,
+    transcriptionLanguages: true,
     text: true,
     sendPdfAsText: true,
     describeImage: true,

@@ -69,6 +69,8 @@ export interface ApiKeyProvider extends Base {
 export interface Transcription<SignIn> {
   modelId: string
   price?: ModelPrice
+  /** The most it takes in one request; bigger audio is shrunk first. */
+  maxBytes?: number
   model(signIn: SignIn): TranscriptionModelV4
 }
 

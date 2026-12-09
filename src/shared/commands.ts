@@ -57,6 +57,8 @@ export interface CommandContext {
   /** How many prompts you've saved (Settings → Saved prompts). */
   savedPrompts: number
   providers: ProviderInfo[]
+  /** Local-only mode is on (7.6). */
+  localOnly: boolean
   appearance: Appearance
   editor: EditorId
 }
@@ -251,6 +253,12 @@ export const COMMANDS = [
   { id: 'open-settings', title: 'Settings…', runsIn: 'window', shortcut: 'Command+,' },
   { id: 'show-shortcuts', title: 'Keyboard shortcuts…', runsIn: 'window', shortcut: 'Command+/' },
   { id: 'show-recovery-code', title: 'Recovery code…', runsIn: 'window' },
+  {
+    id: 'toggle-local-only',
+    title: 'Turn local only on',
+    label: (ctx) => (ctx.localOnly ? 'Turn local only off' : 'Turn local only on'),
+    runsIn: 'window',
+  },
   {
     id: 'choose-appearance',
     title: 'Appearance…',

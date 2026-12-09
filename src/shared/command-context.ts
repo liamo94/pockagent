@@ -212,6 +212,7 @@ export function commandContext(s: CommandState): CommandContext {
     deletedChat: s.deletedChat,
     savedPrompts: s.prompts.length,
     providers: s.providers,
+    localOnly: s.settings?.localOnly ?? false,
     appearance: s.settings?.appearance ?? 'system',
     editor: s.settings?.editor ?? 'default',
   }
