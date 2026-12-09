@@ -28,10 +28,16 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Prices for long prompts** (Phase 7, not yet placed). Some models cost more per token once a
-  prompt passes a size (Claude Haiku 5.5 five times as much past 100K tokens on OpenRouter), and
-  pockagent knows one price, so its estimates for a long chat run low.
+- **Prices for long prompts** (Phase 7). Some models cost more per token once a
+  prompt passes a size (Claude Haiku 5.5 five times as much past 100K tokens; GPT-5.4 and later,
+  GPT-6 and Gemini 3.1 Pro about twice past 200K or 272K), and pockagent knows one price, so its
+  estimates for a long chat run low. On a key there's no billed cost to fall back on, so the cost
+  shown, the usage dashboard and spending limits run low too.
   _Idea: a model's price can depend on how long the prompt is._
+- **A chat's model when the pickers hide it** (Phase 7). A chat on an OpenRouter
+  model you've unticked in Choose models isn't found when the window looks it up: the cold-chat
+  note says no cost, and its name and whether it sees images go unknown. The window only knows
+  the models the pickers list.
 - **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 9). macOS 27's
   Foundation Models framework takes images, reasons, calls tools and reaches Private Cloud
   Compute; pockagent sends it text only.

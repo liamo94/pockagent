@@ -8,6 +8,25 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-09: checking the defaults (Phase 7 checkpoint review)
+
+- **"Does it think?" and "do you see it?" are two different defaults.** Claude Opus 4.7 hides its
+  thinking unless asked, like the Claude 5 models, but unlike them it doesn't think at all unless
+  asked. 7.18 took one default for the other and turned Opus 4.7's thinking on at Default, which
+  costs more and takes longer for the same question. Thinking is output the model writes, so
+  turning it on is a change to what the model does, not just to what you're shown.
+- **A layer in between can change the request.** The AI SDK keeps a round of tool results in one
+  message; OpenRouter's SDK sends each as a message of its own and copied the cache mark onto
+  every one. The model's API counts the marks it gets, not the ones you meant, so the only way to
+  know is to look at the body that goes out.
+- **Prices aren't one number.** Several current models charge more per token once a prompt passes
+  a size (Haiku 5.5 five times past 100K; GPT-6 and Gemini 3.1 Pro about twice past 272K and
+  200K), because [attention](concepts/how-a-model-works.md#attention-and-the-kv-cache) makes a
+  long prompt more work per token.
+
+See [reasoning](concepts/reasoning.md#asking-to-see-it) and
+[prompt caching](concepts/prompt-caching.md#through-a-router).
+
 ## 2026-12-09: how a model works
 
 Wrote [how a model works](concepts/how-a-model-works.md), the page the others now build on: one

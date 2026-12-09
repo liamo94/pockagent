@@ -265,6 +265,45 @@ describe('prompt caching for Claude (7.9)', () => {
     })
   })
 
+  it('sends Anthropic at most four breakpoints after a step with four tool calls', async () => {
+    let body: { messages: { role: string; content?: unknown; cache_control?: unknown }[] } | undefined
+    const fetch: typeof globalThis.fetch = async (_url, init) => {
+      body = JSON.parse(String(init?.body))
+      throw new Error('No network in tests.')
+    }
+    const label = { kind: 'reply', chatId: 'chat-1' } as const
+    const ids = ['a', 'b', 'c', 'd']
+    const model = withCacheBreakpoints(
+      openrouter.languageModel('sk-or-test', 'anthropic/claude-haiku-5.5', fetch),
+      label,
+    )
+    await generateText({
+      model,
+      instructions: 'Be brief.',
+      messages: [
+        { role: 'user', content: 'Look up four things' },
+        {
+          role: 'assistant',
+          content: ids.map((id) => ({ type: 'tool-call' as const, toolCallId: id, toolName: 'look', input: {} })),
+        },
+        {
+          role: 'tool',
+          content: ids.map((id) => ({
+            type: 'tool-result' as const,
+            toolCallId: id,
+            toolName: 'look',
+            output: { type: 'text' as const, value: id },
+          })),
+        },
+      ],
+      maxRetries: 0,
+    }).catch(() => {})
+    // The system prompt's, and the last tool result's: not one on each result.
+    const marked = body!.messages.filter((m) => m.cache_control || JSON.stringify(m.content).includes('cache_control'))
+    expect(marked.map((m) => m.role)).toEqual(['system', 'tool'])
+    expect(body!.messages.at(-1)!.cache_control).toEqual({ type: 'ephemeral', ttl: '5m' })
+  })
+
   it('sends no session with a title, which nothing sends again', async () => {
     const bodies: Record<string, unknown>[] = []
     const fetch: typeof globalThis.fetch = async (_url, init) => {

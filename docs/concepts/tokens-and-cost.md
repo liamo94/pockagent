@@ -220,3 +220,8 @@ window open, or a macOS notification when it's hidden, since a quick answer can 
 is. It saves what it last warned about, so a restart doesn't warn again, and a new amount starts
 over. It warns and never blocks: a reply cut off halfway would still have cost money, and a limit
 reached in the middle of something is better as a warning than an error.
+
+It's only as right as the prices. Some models cost more per token once a prompt passes a size
+(Claude Haiku 5.5 five times past 100K tokens, GPT-6 about twice past 272K), and pockagent knows
+one price a model, so on a key, where no billed cost comes back, a long chat's spend runs low
+(ROADMAP 7.23).

@@ -38,7 +38,9 @@ something, and paste the answer back where you were.
     lists its 2.5 models though they're "no longer available to new users", and models its free
     tier doesn't include. The first call fails with the reason; from then on the pickers and side
     jobs leave it out, until you add the key again or remove it (`AppState.refusedModels`,
-    `keyCantUse`). OpenRouter's "No endpoints found" isn't one: that's about the request.
+    `keyCantUse`). The free-tier message says so, since its other advice, turning on billing,
+    doesn't bring the model back by itself (checkpoint review). OpenRouter's "No endpoints found"
+    isn't one: that's about the request.
   - **OpenRouter** uses its own AI SDK provider (`@openrouter/ai-sdk-provider`), which knows its
     thinking setting and returns what each call cost. Its own model list gives prices, windows and
     capabilities. A key is tested with `/key`, since the model list is public. The pickers list
@@ -203,10 +205,11 @@ something, and paste the answer back where you were.
   - **Every provider's chat replies ask for the thinking too** (7.18, the same rule, Liam's
     choices), at every level, Default included, where the model thinks
     (`ProviderDefinition.showThinking`, `core/ai/show-thinking.ts`). Before, the AI SDK asked only
-    at a level, and Gemini never. Anthropic: at Default, a model from Opus 4.7 on
-    (`thinksByDefault`) gets `thinking: { type: 'adaptive', display: 'summarized' }` with no
-    effort, the thinking it does anyway, shown; Haiku 5.5 had sent its thought empty. Older
-    models think only when asked, so they get nothing. OpenAI: `reasoningSummary: 'detailed'`,
+    at a level, and Gemini never. Anthropic: at Default, a Claude 5 model (Sonnet 5, Opus 5,
+    Haiku 5.5 and later, `thinksByDefault`) gets
+    `thinking: { type: 'adaptive', display: 'summarized' }` with no effort, the thinking it does
+    anyway, shown; Haiku 5.5 had sent its thought empty. Older models, Opus 4.7 and 4.8 included, think only when asked, so they get
+    nothing: Default stays what the model does on its own. OpenAI: `reasoningSummary: 'detailed'`,
     what the SDK sends at a level (Liam's pick over auto and concise). Gemini:
     `thinkingConfig.includeThoughts`. OpenRouter (checked, and empty for Claude at Default): its
     Claude gets `reasoning: { enabled: true }` at Default, which leaves the effort to Claude, and
@@ -215,8 +218,11 @@ something, and paste the answer back where you were.
     thought at Default every time. OpenAI's and Gemini's summaries are best effort: gpt-6-luna
     wrote one at Default in 1 run of 3 (the one that thought longest) and at Low and Medium each
     time, and Gemini 3.5 Flash in 1 of 2 at Default and 0 of 2 at Low, with the same request.
-    Only Haiku 5.5, Sonnet 5.5 and Haiku 4.5 were tried on Anthropic; the 4.7 line is the AI
-    SDK's (`display` defaults to `omitted` from Opus 4.7).
+    Only Haiku 5.5, Sonnet 5.5 and Haiku 4.5 were tried on Anthropic. 7.18 first drew the line at
+    Opus 4.7, from the AI SDK's `display` (`omitted` by default from Opus 4.7), and so turned
+    thinking on at Default for Opus 4.7 and 4.8, which don't think unless asked. The checkpoint
+    review after 7.18 moved it to the Claude 5 models, from Anthropic's docs: hiding the thought
+    and thinking without being asked are two different defaults.
   - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
     it. Quick answers start there too. Picking a level in a new chat before its first message
     keeps it for that chat, as the model does.
@@ -426,7 +432,12 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   (`isRouterClaude`), since OpenRouter's other models cache by themselves (OpenAI, Gemini 2.5 and
   later, DeepSeek, Grok) or not at all. Not Gemini's explicit cache: OpenRouter makes it for 5
   minutes that don't extend, charges storage, and Gemini's implicit cache reads at a quarter of
-  the price for nothing. Not the few Qwen models that take marks either.
+  the price for nothing. Not the few Qwen models that take marks either. After a round of tools
+  the chat's breakpoint goes on the last tool result rather than the tool message (checkpoint
+  review): OpenRouter sends each result as a message of its own and copied the mark onto every
+  one, so four tool calls in one step would have sent five breakpoints, past the four Anthropic
+  allows (OpenRouter's docs say the same). Nothing calls tools yet (Phase 9), so it hadn't
+  happened, and the request body was checked offline, not sent.
   - **A chat keeps to one host.** OpenRouter sends Claude to any of five hosts (Anthropic, AWS,
     Bedrock, Vertex, Azure), each with its own cache. Each OpenRouter reply sends the chat's id as
     `session_id` (`ProviderDefinition.sameHost`), so OpenRouter keeps the chat on one host from

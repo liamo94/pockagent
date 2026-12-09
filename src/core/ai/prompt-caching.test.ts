@@ -71,6 +71,15 @@ describe('markBreakpoints', () => {
       anthropic: { b: 2, cacheControl: CACHE_CONTROL },
     })
   })
+
+  it('marks only the last of a round of tool results, which OpenRouter sends as a message each', () => {
+    const result = (id: string) =>
+      ({ type: 'tool-result', toolCallId: id, toolName: 'look', output: { type: 'text', value: id } }) as const
+    const prompt: LanguageModelV4Prompt = [{ role: 'tool', content: ['a', 'b', 'c', 'd'].map(result) }]
+    const [tools] = markBreakpoints(prompt) as [Extract<LanguageModelV4Prompt[number], { role: 'tool' }>]
+    expect(tools.providerOptions).toBeUndefined()
+    expect(tools.content.map((part) => part.providerOptions)).toEqual([undefined, undefined, undefined, cached])
+  })
 })
 
 describe('the 1-hour cache', () => {

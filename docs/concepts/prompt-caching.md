@@ -58,7 +58,8 @@ pockagent marks two (`core/ai/prompt-caching.ts`):
    an earlier message, when the end of the chat doesn't.
 2. **The end of the latest message.** Next turn, everything up to here is the start of the request,
    so it's what the next request reads back. In the [agent loop](agent-loop.md) each step gets its
-   own, so after a round of tools the breakpoint moves to the tool results.
+   own, so after a round of tools the breakpoint moves to the tool results: onto the last one,
+   since a request can't have more than four (see [through a router](#through-a-router)).
 
 Each is `{ type: 'ephemeral', ttl: '1h' }`, or `'5m'` (see [how long it lasts](#how-long-it-lasts)).
 The AI SDK's way to say it is `providerOptions`: we add `anthropic: { cacheControl }` to the
@@ -104,7 +105,10 @@ model then caches the way its maker's API does, as long as the router passes alo
 needs. OpenRouter's `@openrouter/ai-sdk-provider` reads the same `anthropic: { cacheControl }` on a
 message that `@ai-sdk/anthropic` does, and sends it as `cache_control` on the message's last text
 block. So its `anthropic/…` models get the same two breakpoints and the same TTL
-(`isRouterClaude`, 7.9). Its other models don't need any: OpenAI, Gemini, DeepSeek and Grok cache
+(`isRouterClaude`, 7.9). One difference: a round of tool results is one message to the AI SDK,
+but OpenRouter sends each result as a message of its own, and gave each the mark. After four
+tool calls in one step that would be five breakpoints, one more than Anthropic allows, so the
+mark goes on the last result itself (the checkpoint review after 7.9). Its other models don't need any: OpenAI, Gemini, DeepSeek and Grok cache
 by themselves. (OpenRouter can also make Gemini an explicit cache from a mark, but it lasts 5
 minutes without extending, charges for storage, and Gemini's own cache already reads at a quarter
 of the price.)
