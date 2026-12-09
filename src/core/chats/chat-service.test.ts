@@ -328,6 +328,34 @@ describe('ChatService', () => {
     expect((await lastMessage(store, chat.id)).reasoning).toEqual({ asked: 'max', sent: 'high' })
   })
 
+  it('shows thinking as soon as it starts, and leaves out a thought that never said anything', async () => {
+    const chatModel = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            // Thinking the provider keeps to itself: a block with nothing in it.
+            controller.enqueue({ type: 'reasoning-start', id: 'r' })
+            controller.enqueue({ type: 'reasoning-end', id: 'r' })
+            controller.enqueue({ type: 'text-start', id: 't' })
+            controller.enqueue({ type: 'text-delta', id: 't', delta: 'Hi' })
+            controller.enqueue({ type: 'text-end', id: 't' })
+            controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'stop', raw: 'stop' } })
+            controller.close()
+          },
+        }),
+      }),
+    })
+    const { store, service, events } = setup(chatModel, { thinks: true })
+    const chat = await store.createChat(model)
+
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+
+    const updates = events.flatMap((e) => (e.type === 'message-delta' ? [e.update] : []))
+    expect(updates[0]).toEqual({ index: 0, part: { type: 'reasoning', text: '' } })
+    expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Hi' }])
+  })
+
   it('sends your memory with a chat that uses it, and not with one that’s turned it off', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
     const { store, service } = setup(chatModel)

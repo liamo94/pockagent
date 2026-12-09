@@ -1,6 +1,6 @@
 import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
-import { messageText, PartsBuilder, type PartUpdate } from '@shared/message-parts'
+import { messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit } from '@shared/pdf'
 import { levelToSend } from '@shared/reasoning'
@@ -251,7 +251,7 @@ export class ChatRunner {
   private async abandon(replies: LiveReply[], error: string): Promise<void> {
     for (const { messageId, parts } of replies) {
       const message = await this.deps.store
-        .updateMessage(messageId, { parts: parts.parts, status: 'error', error })
+        .updateMessage(messageId, { parts: partsToSave(parts.parts), status: 'error', error })
         .catch(() => null)
       if (message) this.deps.emit({ type: 'message-updated', message })
     }
@@ -380,7 +380,7 @@ export class ChatRunner {
     const shape =
       format && ending.status === 'complete' ? { format: checked(format, messageText({ parts: parts.parts })) } : {}
     message = await store.updateMessage(message.id, {
-      parts: parts.parts,
+      parts: partsToSave(parts.parts),
       ...ending,
       usage,
       reasoning: thinking,

@@ -72,6 +72,14 @@ export class PartsBuilder {
   }
 }
 
+/**
+ * The parts to save: without a thought that started and never said anything, as when a provider
+ * keeps its thinking to itself. While the reply streams, that thought says it's thinking.
+ */
+export function partsToSave(parts: MessagePart[]): MessagePart[] {
+  return parts.filter((p) => p.type !== 'reasoning' || p.text)
+}
+
 /** A message's visible text: what Copy, Paste back and search use. */
 export function messageText(message: Pick<Message, 'parts'>): string {
   return message.parts

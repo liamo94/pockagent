@@ -4,6 +4,25 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: Claude Code's thinking in the reply (7.14)
+
+Run on a Pro plan (Claude Code 2.1.311, Agent SDK 0.3.317), each of its 13 models once on a short
+maths question, then Haiku 5.5 and Sonnet 5.5 five times each with and without a summary.
+
+- **Claude Code sends thinking empty unless asked.** Each thinking block arrives with its
+  signature and no text. The Agent SDK's `thinking: { type: 'adaptive', display: 'summarized' }`
+  brings it back on every model: the 4.x models (Haiku 4.5, Sonnet 4.6) send their full thinking
+  in many pieces, the 5.x ones a short summary in one burst just before the text. Haiku 4.5 has no
+  adaptive thinking but took the setting. The `fable` alias chose not to think on the question.
+- **The summary delays the first words** while it's written: Haiku 5.5 went from 1.4 s to 2.1 s
+  (median of five). Sonnet 5.5 didn't think in any of its ten runs, so it had nothing to wait
+  for. Chat replies ask for the summary; titles, summaries and recaps don't. Every provider's
+  reply now shows "Thinking…" from `reasoning-start`, before the text of a thought arrives.
+- **`modelUsage[model].thinkingTokens`** (now in the SDK's types) gives the thinking share of the
+  output, which a Claude Code reply's usage now carries.
+- The AI SDK's Anthropic provider sends `display: 'summarized'` only with a level, so at Default
+  the API decides (follow-up 7.18). See concepts/reasoning.md#claude-codes-thinking.
+
 ## 2026-12-09: a recap in the right voice (7.15)
 
 - **A model asked to step outside a conversation slips into its role in it.** The recap prompt

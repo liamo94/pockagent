@@ -73,6 +73,25 @@ option and offers Off only where the list says it works (`thinkingOf` in
 picker, but it thinks unless told not to, so now its picker has Default and Off. A reply on Off
 records it in Anthropic's words, `thinking: { type: 'disabled' }`, so it reads back as Off.
 
+### Claude Code's thinking
+
+A model's thinking can come back in full, summarised, or not at all, and the API request says
+which (`thinking.display`). Claude Code, unless told, keeps it: each thinking block arrives with
+its signature but no text. We tried every model on a Pro plan (7.14): with `thinking: { type:
+'adaptive', display: 'summarized' }` all of them sent thinking. The 4.x models (Haiku 4.5, Sonnet
+4.6) sent it in full, streaming in many pieces. The 5.x ones sent a short summary ("I'm checking
+the numbers: the ball is $0.05…"), in one burst just before the reply. Adaptive is what Claude
+Code uses anyway, and Haiku 4.5, which has no adaptive thinking of its own, took it too.
+
+The summary costs time. Haiku 5.5's first words came 0.7 s later (median of five runs: 1.4 s
+without, 2.1 s with). A reply that didn't think, as Sonnet 5.5 chose not to on the test
+question, comes as fast as before. So chat replies ask for the summary, and their thought opens,
+saying "Thinking…", as soon as the block starts (`reasoning-start`), so the wait shows something.
+Titles, summaries and recaps (the model's `doGenerate`) don't ask: nothing shows their thinking.
+`toStreamParts` in `core/ai/harness/claude-code/model.ts` turns `thinking_delta` into reasoning
+parts. Claude Code's per-model usage also says how many tokens were thinking (`thinkingTokens`),
+which the reply's usage now carries, as an API key's does.
+
 ## What was actually sent
 
 The level you pick isn't always what goes out, so we read it back. The request body is the
@@ -100,7 +119,10 @@ first, the level asked for stands, so a stopped reply never waits on it.
 
 Thinking streams as `reasoning-delta` parts. We save it as a `reasoning` message part, and the UI
 shows it collapsed under "Thought". Providers differ in what they send back. Some return the full
-thinking, some a summary, some nothing.
+thinking, some a summary, some nothing. Where the text comes late or never, the start of a
+thinking block (`reasoning-start`) already opens an empty thought that says "Thinking…" while
+it's the latest part. One still empty when the reply ends isn't saved (`partsToSave`), and a
+retry isn't ruled out by it, since nothing has been said yet.
 
 ## Two details that matter
 
