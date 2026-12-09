@@ -550,6 +550,29 @@ config.apiKey`, `apiKey: process.env.KEY!`, `token = getToken()`, a template lik
     app is open (`renderer/src/lib/secrets.ts`), so a reply that says `OPENAI_API_KEY=[OpenAI
 key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces your
     selection. Copy doesn't, since a copy can go anywhere. After a restart the masks stay masks.
+- **Local-only mode** (7.6): only models on this Mac or your network, and nothing sent over the
+  internet, for work you can't send to a provider (`shared/local-only.ts`). Liam's choices:
+  - **On and off** from Settings → Privacy → Local only, ⌘K (Turn local only on/off) and the menu
+    bar menu (Local Only, ticked). While it's on, the header shows a "Local only" badge, which
+    turns it off when clicked.
+  - **Local** is Ollama and LM Studio at an address on this Mac or your network (localhost, a
+    private IP address, a `.local` or one-word name: `isLocalAddress`), and Apple Intelligence.
+    Ollama at an address on the internet counts as the internet.
+  - **A chat on any other model stays as it is**, history and all, but sending says "Local only is
+    on. Switch this chat to a model on this Mac to send." with Switch model, which lists only
+    local models. The pickers and the default model list only local ones, so new chats start
+    local, and titles, summaries, recaps and image descriptions use a local model too (the
+    registry's `models()` has only those). Adding a key or connecting Claude Code says to turn it
+    off first.
+  - **Each feature that goes online stops**: models.dev's prices and the internet providers' model
+    lists aren't refreshed, a link isn't fetched ("pockagent won't fetch pages from the internet"),
+    a preview can't load from the web, exact counting is off, and audio is always transcribed on
+    the Mac (an Ogg or WebM file, which the Mac can't read, can't be transcribed).
+  - **And underneath, main refuses the rest** (`main/local-only.ts`, Liam's choice): `fetch` in
+    main, which the AI SDK and our own code use, rejects an address that isn't local, and every
+    Electron session cancels one from the app's pages. That's a catch-all for anything missed.
+    Opening a link in your browser still works: that's the browser, not pockagent. Claude Code
+    runs as its own program, so it's stopped by not running it.
 
 ## Opening and the window
 
@@ -810,7 +833,7 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     and can cite it. Read once, when you attach it, and saved with the message (the Markdown is
     the attachment), never fetched again. The chip shows the title, the site and the words.
     Clicking it opens the page in your browser; its ⋯ menu shows the text the model reads.
-  - **No setting yet.** Local-only mode (7.6) will turn it off with everything else.
+  - **Local-only mode** (7.6) turns it off, except for a page on your own network.
 - **Audio goes as its transcript,** written when you attach it, on this Mac by Apple's
   SpeechAnalyzer (7.7) or by OpenAI's `gpt-transcribe` (`core/ai/transcription.ts`,
   `shared/audio.ts`). None of our providers' chat models hear audio. See
@@ -822,7 +845,7 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     `chooseTranscription` picks per file: macOS can't read Ogg or WebM, so those go to OpenAI,
     and whichever was asked for, the other does it when that one can't. Neither (an Ogg file with
     no key) says to save it as M4A or MP3, or add a key. In dev, Mock transcribes when there's no
-    key and the Mac can't. Local-only mode (7.6) will always use the Mac.
+    key and the Mac can't. Local-only mode (7.6) always uses the Mac.
   - **The Mac has to be told the language**: it can't hear it, and audio in another one comes out
     garbled. It uses the Mac's own (English (UK) here) unless Settings → Audio → Language picks
     one of Apple's 45, by name (Liam's choice). One it hasn't used downloads from Apple the first

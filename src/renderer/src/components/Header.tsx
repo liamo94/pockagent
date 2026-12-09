@@ -9,6 +9,7 @@ import {
   Minimize2Icon,
   PinIcon,
   SquarePenIcon,
+  WifiOffIcon,
 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -112,6 +113,22 @@ function Title() {
  * Temporary chats (7.2). A new chat has a switch to make it one before you send; a temporary
  * chat says it is, with Keep to save it for good. It's in memory only, and gone once you leave it.
  */
+/** Says local-only mode is on (7.6): only models on this Mac or your network. Clicking it turns it off. */
+function LocalOnlyChip() {
+  const on = useStore((s) => s.settings?.localOnly)
+  if (!on) return null
+  return (
+    <button
+      type="button"
+      title="Only models on this Mac or your network, and nothing sent over the internet. Click to turn it off"
+      onClick={() => runCommand('toggle-local-only')}
+      className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-teal/60 px-2 py-0.5 text-[11px] text-teal [app-region:no-drag]"
+    >
+      <WifiOffIcon className="size-3" /> Local only
+    </button>
+  )
+}
+
 function TemporaryChip() {
   const chat = useCurrentChat()
   const draftTemporary = useStore((s) => s.draftTemporary)
@@ -226,6 +243,7 @@ export function Header() {
           <>
             <Title />
             {showChatControls && <TemporaryChip />}
+            <LocalOnlyChip />
             <ChatCost />
           </>
         )}

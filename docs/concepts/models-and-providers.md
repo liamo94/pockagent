@@ -107,6 +107,9 @@ start of the window to make room, and the reply never ends. Trying it for real (
 360M wrote 36,000 characters of one reply before we stopped it. pockagent asks Ollama to stop at
 the share of the window it keeps for the reply.
 
+Local-only mode (Settings → Privacy) leans on this: with it on, pockagent runs only these models
+and sends nothing over the internet, so a chat can hold what you can't give a provider.
+
 Apple Intelligence runs a small model (about 3B parameters, a 4K window at launch) built into
 macOS, with nothing to download: an 8K window on macOS 27. pockagent reaches it through a Swift
 helper of its own (see [harnesses](harnesses.md#a-helper-for-apples-model)).
