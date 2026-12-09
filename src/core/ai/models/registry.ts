@@ -178,19 +178,20 @@ export class ProviderRegistry {
   }
 
   /**
-   * Opens a local app that isn't running (`open` opens it by name), then waits up to `wait` ms for
-   * it to answer, so its models and status are fresh. Resolves to a problem to show, or null.
+   * Opens a local app that isn't running (`open` runs its start command, or opens it by name), then
+   * waits up to `wait` ms for it to answer, so its models and status are fresh. Resolves to a
+   * problem to show, or null.
    */
   async start(
     providerId: ProviderId,
-    open: (appName: string) => Promise<void>,
+    open: (appName: string, command?: string[]) => Promise<void>,
     wait = 10_000,
     pause = (ms: number) => new Promise((done) => setTimeout(done, ms)),
   ): Promise<string | null> {
     const provider = this.find(providerId)
     if (provider.auth !== 'local') return `${provider.name} isn’t an app on this Mac.`
     try {
-      await open(provider.appName)
+      await open(provider.appName, provider.startCommand)
     } catch {
       return `Couldn’t open ${provider.appName}. Is it installed?`
     }

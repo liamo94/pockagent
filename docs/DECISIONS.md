@@ -34,8 +34,9 @@ something, and paste the answer back where you were.
     What a call cost is what OpenRouter says it billed (`TokenUsage.billed`), not the list price.
     No cache breakpoints yet, so Claude through OpenRouter doesn't use the prompt cache.
 - **Local models** (6.13): Ollama and LM Studio, apps that run open models on your Mac, free and
-  private. **Untested against the real apps**: their code is tested against made-up responses
-  in the shapes their docs give, and ROADMAP has a task to try both.
+  private. Tried against the real apps in 7.10 (Ollama 0.40.21, LM Studio 0.4.30, small Qwen 3,
+  Gemma 3 and SmolLM2 models): chats, thinking Off and on, an image, a chat four times its
+  window, and Start after quitting each.
   - A third sign-in type, `local` (`LocalProvider` in `definition.ts`): no key, just an address.
     Connect looks for the app at its usual one (Ollama `http://localhost:11434`, LM Studio
     `http://localhost:1234`), which the field beside it can change, for another port or a machine
@@ -43,22 +44,29 @@ something, and paste the answer back where you were.
   - **When it isn't running**, it stays connected and its models stay in the pickers. A reply says
     "Ollama isn't running. Open it, then try again." with Start beside Retry. Start opens the app
     in the background (`open -g -a`) and waits up to 10 seconds for it to answer. Settings says
-    "Not running", with Start. LM Studio's message adds that its server has to be on.
+    "Not running", with Start. LM Studio's message adds that its server has to be on. Its Start
+    runs `lms server start` first (`~/.lmstudio/bin`, installed with it): that turns the server on
+    whether or not the app is open, which opening the app doesn't.
   - **The window.** Ollama runs a model with a small window unless asked (4K on many installs) and
     quietly drops the start of a longer prompt. pockagent asks for the model's own window (from
     `/api/show`), up to 32K (`num_ctx`), and treats that as its limit, so compaction and the bar
-    work. A quarter of it, up to 8K, is kept for the reply. LM Studio picks the window when it
-    loads a model, and its OpenAI-style API can't ask for more, so the limit is the window it's
-    loaded with, or the 4K it loads with by default.
+    work. A quarter of it, up to 8K, is kept for the reply, and Ollama is asked to stop there
+    (`num_predict`): unasked, it never stops a small model that repeats itself, but drops the
+    start of the window and writes on. LM Studio picks the window when it loads a model, and its
+    OpenAI-style API can't ask for more, so the limit is the window it's loaded with, or 4K, the
+    least it loads with by default (8K from 0.4).
   - **Labels.** Their models say "On this Mac" where others have a price, and their replies cost
     $0. A local model is the default for new chats only when nothing else is connected. Their
     chats' size is always estimated: Ollama's input count can leave out what it kept from the
     last request.
-  - **Thinking.** Ollama takes thinking only on or off, so its thinking models offer Off and
-    Medium (on). Default leaves a thinking model thinking: the AI SDK provider would send
-    `think: false`. LM Studio's models show no thinking picker.
+  - **Thinking.** Both take thinking only on or off, so their thinking models offer Off and
+    Medium (on), and their thinking shows like any other model's. Default leaves a thinking model
+    thinking: Ollama's AI SDK provider would send `think: false`. LM Studio says which models think
+    in its own model list (`/api/v1/models`, from 0.4), and Off is `reasoning_effort: none`.
   - Ollama's own API (through `ollama-ai-provider-v2`), since its OpenAI-style one can't set the
-    window. LM Studio through `@ai-sdk/openai`'s Chat Completions, pointed at its server.
+    window; images go to it as base64, since the provider fails on them as bytes. LM Studio
+    through `@ai-sdk/openai-compatible`, pointed at its server: `@ai-sdk/openai` drops the
+    `reasoning_content` its thinking comes in.
   - Embedding models are left out. Pulling or loading models happens in the apps, not here.
 - **Apple Intelligence** (6.21), the on-device model, through Shortcuts' "Use Model" action rather
   than a Swift helper (`core/ai/harness/shortcuts/model.ts`, `providers/apple.ts`). **Untested

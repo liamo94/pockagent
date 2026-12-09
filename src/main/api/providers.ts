@@ -6,7 +6,7 @@ export const providersApi = ({ providers }: AppContext): ApiGroups['providers'] 
   list: () => providers.list(),
   addKey: (providerId, key) => providers.addKey(providerId, key),
   connect: (providerId, address) => providers.connect(providerId, address),
-  start: (providerId) => providers.start(providerId, (name) => platform.openApp(name)),
+  start: (providerId) => providers.start(providerId, (name, command) => platform.openApp(name, command)),
   disconnect: (providerId) => providers.disconnect(providerId),
   refreshModels: () => providers.refreshModels(),
   defaultModel: () => providers.defaultModel(),

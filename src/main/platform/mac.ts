@@ -111,7 +111,13 @@ export const mac: Platform = {
     await run('open', ['-b', bundleId, path])
   },
   // In the background (-g), so pockagent keeps the keyboard.
-  openApp: async (name) => {
+  openApp: async (name, command) => {
+    const [file, ...args] = command ?? []
+    try {
+      if (file) return void (await run(file, args))
+    } catch {
+      // Not installed, or it failed: opening the app may still do.
+    }
     await run('open', ['-g', '-a', name])
   },
   selectedText: async () => {

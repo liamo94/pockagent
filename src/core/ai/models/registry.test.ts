@@ -352,6 +352,7 @@ describe('ProviderRegistry', () => {
       about: 'On this Mac.',
       defaultUrl: 'http://localhost:9',
       appName: 'Local',
+      startCommand: ['local', 'serve'],
       startHint: 'Open it.',
       listModels: async () => {
         if (!answering.value) throw notRunning(local)
@@ -401,13 +402,13 @@ describe('ProviderRegistry', () => {
         models: [{ modelId: 'l-1' }],
       })
 
-      const opened: string[] = []
+      const opened: unknown[] = []
       let pauses = 0
       const pause = async () => {
         if (++pauses === 2) answering.value = true
       }
-      expect(await registry.start('local', async (name) => void opened.push(name), 10_000, pause)).toBeNull()
-      expect(opened).toEqual(['Local'])
+      expect(await registry.start('local', async (...app) => void opened.push(app), 10_000, pause)).toBeNull()
+      expect(opened).toEqual([['Local', ['local', 'serve']]])
       expect((await registry.list())[0]?.status).toBe('Running at http://localhost:9')
       answering.value = false
       expect(
