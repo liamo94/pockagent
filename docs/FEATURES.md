@@ -25,11 +25,6 @@ _Idea_ line says what it is.
   (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
   path, or a group that may have one. Liam leans to the first: folders you link are remembered as
   projects, to pick again in a few keys.
-- **A recap in the right voice** (Phase 7). The coming-back recap (6.20) sometimes speaks as the
-  assistant ("the next step was for me to write that script") when it should tell you about the
-  chat. Seen on Claude Code's Haiku 5.5 in 3 of 4 runs.
-  _Idea: a model asked to step outside a conversation still slips into its role in it unless the
-  prompt names the roles from outside._
 
 ## Models
 

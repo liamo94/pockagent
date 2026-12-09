@@ -345,7 +345,11 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   stack above the composer, and never shows for a chat too long to send as it is, since that
   message compacts first or doesn't go. Where you
   left off is the latest compaction summary, folded away, or a recap the small summary model writes
-  when you ask (logged as a Recap), shown in the note and never saved or sent. Claude Code isn't
+  when you ask (logged as a Recap), shown in the note and never saved or sent. The recap talks
+  to you about the chat from outside it: you're "you" and the other side is "the assistant",
+  never "I" (7.15). Worded only as "write to them directly", it spoke as the assistant ("I was
+  about to write the script") in 29 of 36 runs on Haiku 5.5, on a key and on Claude Code alike;
+  naming the two sides, in none. Claude Code isn't
   followed: your plan pays and it caches for an hour itself. Chat info has a Prompt cache row,
   "Warm for 42 more minutes" or "Cold".
 - **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the

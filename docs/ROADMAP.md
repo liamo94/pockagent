@@ -45,11 +45,11 @@ they finished the phase (done). Trying group C's providers for real moved to Pha
 
 Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
 Intelligence without trying them against the real thing: trying each for real, and what waits on
-that. Tasks 14 and 15 are follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
+that. Task 14 is a follow-up from Phase 6's last tasks, as 15 was. All are free, but 8 needs keys, so
 ask before using one.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
-Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15, 14, 8 and 9; then
+Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 (done), 14, 8 and 9; then
 17, since losing the Keychain entry loses every chat; then the local ones, 10, 11 and 12, with 7
 and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
 really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
@@ -100,10 +100,6 @@ review.
     (not with Off) and stream `thinking_delta` as reasoning parts, so the reply shows its
     thinking as an API key's does. Try it on your plan first (ask). Found by 6.39. Concept page:
     reasoning.
-15. **A recap in the right voice.** The recap (6.20) sometimes says "the next step was for me to
-    write…", speaking as the assistant. Reword `recap.md` to call the two sides "you" and "the
-    assistant", then try it on an API key and Claude Code (ask first). Found by 6.40. Concept page:
-    prompts.
 16. **Check the rest of what's sent for secrets.** 7.1 checks your messages and the attachments
     that go as text. Pins, memory facts, system prompts and personas are sent too, with every
     message of a chat, and ⌃⌥A's saved prompts fill in `{{clipboard}}` in main, where the window

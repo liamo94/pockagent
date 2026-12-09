@@ -4,6 +4,15 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: a recap in the right voice (7.15)
+
+- **A model asked to step outside a conversation slips into its role in it.** The recap prompt
+  said "Write to them directly ("You were…")" and nothing about who the model was. On three made-up
+  chats (two English, one French; 6 runs each) Haiku 5.5 spoke as the assistant ("I was about to
+  write the rsync script", "Nous avions…") in 14 of 18 recaps on an Anthropic key and 15 of 18
+  through Claude Code. `recap.md` now says the model took no part and calls the sides "you" and
+  "the assistant": 0 of 36. See concepts/prompts.md.
+
 ## 2026-12-08: the transcript note on one-off calls (6.40)
 
 - **Claude Code's one-off calls do their job under our chat note.** Every run's system prompt ends
