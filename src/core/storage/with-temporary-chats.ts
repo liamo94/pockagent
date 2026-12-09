@@ -58,12 +58,18 @@ export class WithTemporaryChats implements ChatStore {
   async restoreChat(id: string): Promise<void> {
     clearTimeout(this.erasing.get(id))
     this.erasing.delete(id)
+    // Undo held open past its time (hovering the toast keeps it): nothing to open.
+    if (!this.temporary.holds('chat', id) && !this.saved.holds('chat', id)) {
+      throw new Error('That temporary chat is gone: it was erased once Undo had had its time.')
+    }
     await this.chat(id).restoreChat(id)
   }
 
   /** Copies a temporary chat's rows to disk, as they are, then erases it from memory. */
   async keepChat(id: string): Promise<void> {
     if (!this.temporary.holds('chat', id)) return
+    clearTimeout(this.erasing.get(id))
+    this.erasing.delete(id)
     this.saved.addChatRows(this.temporary.chatRows(id))
     this.temporary.eraseChat(id)
   }
@@ -125,8 +131,8 @@ export class WithTemporaryChats implements ChatStore {
 
   /** The in-memory store starts empty each launch, so only the saved one has anything to recover or purge. */
   recoverInterrupted: ChatStore['recoverInterrupted'] = () => this.saved.recoverInterrupted()
-  purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor) => this.saved.purgeDeleted(keepChatsFor)
-  countUnusedChats: ChatStore['countUnusedChats'] = (ms) => this.saved.countUnusedChats(ms)
+  purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor, spare) => this.saved.purgeDeleted(keepChatsFor, spare)
+  countUnusedChats: ChatStore['countUnusedChats'] = (ms, spare) => this.saved.countUnusedChats(ms, spare)
   logUsage: ChatStore['logUsage'] = (entry) => this.saved.logUsage(entry)
   listUsage: ChatStore['listUsage'] = (since) => this.saved.listUsage(since)
 

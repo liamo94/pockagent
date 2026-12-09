@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, nativeTheme, shell } from 'electron'
+import { app, dialog, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
 import { Transcriber } from '@core/ai/transcription'
@@ -12,6 +12,7 @@ import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
+import { encryptInPlace } from '@core/storage/encryption'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { today } from '@shared/placeholders'
@@ -30,6 +31,7 @@ import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
+import { databaseKey } from './database-key'
 import { notifyReply, notifySpending } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
@@ -64,14 +66,32 @@ async function start(): Promise<void> {
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
+  // Chats are encrypted (7.4), with a key the Keychain keeps. A plain file from before is
+  // encrypted once, here. If either fails, the chats are left as they are and the app says why.
+  const chatsPath = join(dataDir, 'chats.sqlite')
+  let saved: SqliteChatStore
+  try {
+    const key = await databaseKey(dataDir)
+    encryptInPlace(chatsPath, key)
+    saved = new SqliteChatStore(chatsPath, Date.now, { key })
+  } catch (error) {
+    const wrongKey = (error as { code?: string }).code === 'SQLITE_NOTADB'
+    dialog.showErrorBox(
+      'pockagent can’t open your chats',
+      wrongKey
+        ? `The key in database.key doesn’t open them. They’re still there, encrypted, in ${chatsPath}.`
+        : (error as Error).message,
+    )
+    app.quit()
+    return
+  }
   // Temporary chats (7.2) live in a second database in memory, never on disk.
-  const store = new WithTemporaryChats(
-    new SqliteChatStore(join(dataDir, 'chats.sqlite')),
-    new SqliteChatStore(':memory:', Date.now, true),
-  )
+  const store = new WithTemporaryChats(saved, new SqliteChatStore(':memory:', Date.now, { temporary: true }))
   await store.recoverInterrupted()
-  // What you deleted, and with Keep chats set (7.3), chats unused for longer than that.
-  const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats))
+  // What you deleted, and with Keep chats set (7.3), chats unused for longer than that: apart from
+  // the one on screen and any with a reply running (ChatService says, once it's made).
+  let inUse = (): string[] => []
+  const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats), inUse())
   let keeping = settings.settings.keepChats
   await purge()
   const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
@@ -189,6 +209,7 @@ async function start(): Promise<void> {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
     },
   })
+  inUse = () => chats.inUse()
 
   chatWindow.onShown((back) => {
     chats.markSeen()
