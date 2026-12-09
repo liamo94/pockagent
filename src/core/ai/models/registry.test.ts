@@ -300,6 +300,37 @@ describe('ProviderRegistry', () => {
     expect(call('maker/other').providerOptions).toEqual({ router: { session: label.chatId } })
   })
 
+  it('asks a model that thinks to show its thinking in chat replies, and only there (7.18)', async () => {
+    const answering = () =>
+      new MockLanguageModelV4({
+        doGenerate: {
+          content: [{ type: 'text', text: 'Hi' }],
+          finishReason: { unified: 'stop', raw: undefined },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          warnings: [],
+        },
+      })
+    const send = async (thinks: boolean, kind: 'reply' | 'title') => {
+      const answer = answering()
+      const showing: ApiKeyProvider = {
+        ...keyed,
+        showThinking: (params, modelId) => ({ ...params, providerOptions: { keyed: { show: modelId } } }),
+        languageModel: () => answer,
+      }
+      const { registry, keys } = setup(Date.now, [showing], { reasoning: thinks })
+      keys.set('keyed', 'good')
+      const model = await registry.languageModel({ providerId: 'keyed', modelId: 'k-1' }, { kind, chatId: 'chat' })
+      await generateText({ model, prompt: 'Hello' })
+      return answer.doGenerateCalls[0]!.providerOptions
+    }
+    expect(await send(true, 'reply')).toEqual({ keyed: { show: 'k-1' } })
+    expect(await send(true, 'title')).toBeUndefined()
+    expect(await send(false, 'reply')).toBeUndefined()
+  })
+
   it('counts a chat with an API provider’s counting endpoint, and never a harness’s', async () => {
     const counter = { url: (url: string) => `${url}/count`, fields: ['model'], read: () => 0 }
     const { registry, keys } = setup(Date.now, [{ ...keyed, tokenCounter: counter }, cli])

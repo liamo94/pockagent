@@ -4,6 +4,26 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: showing every provider's thinking (7.18)
+
+Tried on Haiku 5.5, Sonnet 5.5 and Haiku 4.5 (Anthropic key), gpt-6-luna, Gemini 3.5 Flash (free
+tier) and Haiku 5.5 through OpenRouter, at Default and at a level. $0.0021 paid in all.
+
+- **The AI SDK asks for thinking only with a level.** `@ai-sdk/anthropic` 4.0.95 sends
+  `thinking: { type: 'adaptive', display: 'summarized' }` for a level on an adaptive model, and
+  nothing at Default. `@ai-sdk/openai` 4.0.107 sends `reasoning.summary: 'detailed'` only with an
+  effort above none. `@ai-sdk/google` 4.0.110 never sends `includeThoughts`. Chat replies now ask
+  at Default too (`showThinking`).
+- **Claude from Opus 4.7 on thinks at Default and hides it**: Haiku 5.5 spent 29 thinking tokens
+  and sent an empty thought. Sonnet 5.5 chose not to think on the same question; Haiku 4.5
+  doesn't think unless asked.
+- **OpenRouter** sends Claude's thought empty at Default too. `reasoning: { enabled: true }` with
+  no effort leaves the thinking to Claude, and OpenRouter then asks for `display: 'summarized'`
+  itself; at a level it already does.
+- **OpenAI's and Gemini's summaries are best effort**: asked the same way, gpt-6-luna summarised
+  1 of 3 Default replies, and Gemini 3.5 Flash 1 of 2 at Default and 0 of 2 at Low. Gemini's raw
+  stream marks a thought as `thought: true` on a text part, which the SDK turns into reasoning.
+
 ## 2026-12-09: prompt caching for Claude through OpenRouter (7.9)
 
 Tried on `anthropic/claude-haiku-5.5` through OpenRouter, $0.0016 in all.

@@ -136,6 +136,38 @@ thinking block (`reasoning-start`) already opens an empty thought that says "Thi
 it's the latest part. One still empty when the reply ends isn't saved (`partsToSave`), and a
 retry isn't ruled out by it, since nothing has been said yet.
 
+### Asking to see it
+
+Thinking that happens isn't always sent back. Each provider sends the text only when the request
+asks, and each asks in its own words. Without them a reply can think for a while and show nothing:
+
+| Provider    | What asks for the thinking                                   | Without it (7.18's baseline)          |
+| ----------- | ------------------------------------------------------------ | ------------------------------------- |
+| Anthropic   | `thinking: { type: 'adaptive', display: 'summarized' }`      | Haiku 5.5 thinks at Default, sends "" |
+| OpenAI      | `reasoning: { summary: 'detailed' }`                         | gpt-6-luna thinks, sends nothing      |
+| Gemini      | `thinkingConfig: { includeThoughts: true }`                  | thinks at every level, sends nothing  |
+| OpenRouter  | `reasoning: { enabled: true }` (it then asks Claude to show) | Claude as on a key: ""                |
+| Claude Code | the Agent SDK's `thinking` option, as Anthropic's            | every block empty (7.14)              |
+
+The AI SDK asks at a level for Anthropic and OpenAI, but not at Default, where it sends no setting
+at all and leaves everything to the provider. Anthropic's models from Opus 4.7 on think at Default
+anyway, deciding for themselves how much (adaptive thinking), but leave the text out
+(`display: 'omitted'` is their default). Older Claude models don't think unless asked.
+
+So chat replies ask, at every level, wherever the model thinks: `ProviderDefinition.showThinking`
+says how for each provider, and `core/ai/show-thinking.ts` adds it to replies, continues and
+replays as middleware outside the recorder, so the inspector's Sent and Wire show it. At Default,
+Anthropic asks for exactly the thinking the model does anyway, adaptive with no effort, just
+shown; OpenRouter's `enabled: true` does the same for its Claude. Never at Off. Titles,
+summaries and recaps don't ask: nothing shows their thinking, and a summary costs a little time.
+
+What comes back is a **summary**, written by another model from the real thinking, which stays
+hidden: Anthropic's newer models, OpenAI and Gemini all work this way. The thinking tokens are
+billed whether you see the summary or not. And for OpenAI and Gemini the summary is best effort:
+in 7.18's runs gpt-6-luna wrote one at Default once in three (the run that thought longest,
+68 tokens) and every time at Low or Medium, and Gemini 3.5 Flash once in two at Default and
+never at Low, for the same request. Short thinking often gets no summary.
+
 ## Two details that matter
 
 - Anthropic signs its thinking blocks. While a tool round is in progress, the model needs those
