@@ -334,6 +334,7 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 [CHANGELOG-AI.md](CHANGELOG-AI.md).
 
 - Update the concept page whenever its code changes, and log outside changes in CHANGELOG-AI.md.
+- Add what each task taught about how models work to [LEARNING-LOG.md](LEARNING-LOG.md).
 - Add a concept page with each new idea we build. The tasks above say which.
 - When upgrading the AI SDK or Agent SDK, read their changelogs and note what's new and worth trying.
 

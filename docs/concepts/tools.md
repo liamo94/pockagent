@@ -12,6 +12,22 @@ For each tool, a name, a description and a JSON Schema for its input. In pockage
 `Tool` interface (`core/ai/tools/tool.ts`), with the schema written in zod. The AI SDK converts it
 to JSON Schema for the provider.
 
+The provider writes those definitions into the prompt as text, near the system prompt (see
+[a chat is one long document](how-a-model-works.md#a-chat-is-one-long-document)). Three things
+follow:
+
+- **The description is a prompt.** It's all the model knows about when to use a tool. "Search the
+  web" gets used less well than "Search the web for anything that may have changed since your
+  training, like news, prices or versions".
+- **Every tool costs tokens on every request**, used or not. Ten tools with long schemas can be
+  thousands of tokens. They come first in the request, so they're cached with the system prompt,
+  and adding or changing one starts the [cache](prompt-caching.md) over.
+- **More tools, more mistakes.** With many similar tools the model picks the wrong one more often.
+  That's why agents tend to load tools only when they're needed.
+
+The model learned to call tools in post-training, from examples in its chat template. A call is
+the model writing text in that format, and the provider turning it back into JSON.
+
 ## How a tool call travels
 
 1. We send the conversation plus the tool definitions.
@@ -21,6 +37,18 @@ to JSON Schema for the provider.
 
 The SDK checks the input against the schema. If it doesn't fit, the SDK sends the model the
 validation error itself, and the model usually corrects itself on the next step.
+
+A reply can ask for **several tools at once**, say three searches. Each gets its own ID, and all
+the results go back together before the next call. `runAgent` runs them one after another, so an
+approval can't be asked twice at once; running them side by side would be faster.
+
+## Choosing whether to call one
+
+By default the model decides: it can answer, or call a tool, or both. The API also has
+**tool choice**: `auto` (the default, what pockagent uses), `required` (must call one), `none`
+(mustn't, though it can still see them) or a named tool (must call that one). Forcing a tool is
+how some apps get [structured output](structured-output.md) from a model that has no JSON mode:
+define one tool whose input is the shape you want, and make the model call it.
 
 ## Approvals
 

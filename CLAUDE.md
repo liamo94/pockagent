@@ -22,3 +22,5 @@ agent loop, MCP and harnesses.
 - When you change something in `core/ai/`, update the matching page in `docs/concepts/`.
 - When an SDK, provider or model change affects us, add an entry to `docs/CHANGELOG-AI.md`.
 - When you introduce a new AI idea in a change, explain it briefly in your summary.
+- When a task teaches something about how models work, not just about our code, add it to
+  `docs/LEARNING-LOG.md`.
