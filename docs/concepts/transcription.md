@@ -58,8 +58,11 @@ it has the audio, and may finish (and charge for) a transcription nobody is wait
 in the API says whether it did. So pockagent watches the upload (`watchUpload`, which sends the
 request body as a stream and notes when the last of it is taken): a call stopped after the audio
 had all gone is logged at its estimated cost, so spending limits don't run low, and one stopped
-before that logs nothing, since OpenAI never had the whole file. On the Mac, stopping is free and
-immediate.
+before that logs nothing, since OpenAI never had the whole file. "Taken" means Node's fetch has
+read the last of the body to send, not that OpenAI has said it got it, so a stop in the instant
+between counts as spent. On the Mac, stopping is free and immediate. Clearing the composer
+(`/clear`) stops a transcription too, as removing its chip does, and so does Mock's, in
+development.
 
 The first time the Mac transcribes a language, it downloads it from Apple, which can take a while.
 The helper says so with a `downloading` line, and the chip says "Downloading French…" until it's

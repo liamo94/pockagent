@@ -474,10 +474,7 @@ export function SettingsView() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="outline" disabled={withKeys.length === 0}>
-                  {modelName(
-                    withKeys.flatMap((p) => p.models),
-                    defaultModel,
-                  )}
+                  {modelName(models, defaultModel)}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">

@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-09: a price per call (Phase 7 final review)
+
+- **A long prompt's price is set per request, so a total can't tell you the tier.** A reply made
+  of two calls of 60K tokens each (a Continue, or two steps of the agent loop) sent 120K in all,
+  but no prompt the model saw was past Claude Haiku 5.5's 100K line, so neither call was charged
+  five times. pockagent had judged such a reply by its input added up, which could price it at
+  five times. It now keeps the biggest one call's prompt. Input added up across calls measures
+  what you spent, not any prompt the model read.
+
+See [tokens and cost](concepts/tokens-and-cost.md#what-we-record).
+
 ## 2026-12-09: the price of a long prompt (7.23)
 
 - **Past the line, the whole call costs more, not just the part past it.** A prompt of 150K tokens

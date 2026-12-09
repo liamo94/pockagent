@@ -385,6 +385,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     else if (item.id === 'system') store.setSystemPromptOpen(true)
     else {
       revokeUrls(pending)
+      // Audio still being transcribed stops, as × on its chip stops it (7.22).
+      stopWaiting(pending.map((p) => p.key))
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
     }
   }

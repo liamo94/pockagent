@@ -1,7 +1,7 @@
 import { availableModel, modelName } from './model-ref'
 import { thinkingName } from './reasoning'
 import { oneLine } from './format'
-import type { Chat, ChatSettings, ModelInfo, ModelRef, Persona, ProviderInfo } from './types'
+import type { Chat, ChatSettings, ModelInfo, ModelRef, Persona } from './types'
 
 /**
  * Personas: a system prompt saved with the model and thinking level it suits, so "a careful code
@@ -16,15 +16,15 @@ export const findPersona = (personas: Persona[], id: string | null | undefined):
  * What picking `persona` changes about a chat: its system prompt always, its model and level when
  * the persona sets them. None takes the persona off and goes back to your custom instructions,
  * keeping the model and level. A model whose provider isn't connected is left out, and named in
- * `missingModel` so you can be told.
+ * `missingModel` so you can be told. `models` is every model the connected providers have.
  */
 export function personaSettings(
   persona: Persona | null,
-  providers: ProviderInfo[],
+  models: ModelInfo[],
 ): { settings: ChatSettings; missingModel: ModelRef | null } {
   if (!persona) return { settings: { personaId: null, systemPrompt: null }, missingModel: null }
   // The persona's own ref, not a copy, so the UI's selectors return the same object each time.
-  const model = persona.model && availableModel(providers, persona.model) ? persona.model : null
+  const model = persona.model && availableModel(models, persona.model) ? persona.model : null
   return {
     settings: {
       personaId: persona.id,

@@ -5,6 +5,7 @@ import type { AppContext } from '../app-context'
 export const privacyApi = ({
   databaseKey,
   replaceDatabaseKey,
+  databaseSize,
   state,
   clipboard,
 }: AppContext): ApiGroups['privacy'] => ({
@@ -18,9 +19,19 @@ export const privacyApi = ({
   },
   recoveryCodeSaved: async () => state.recoveryCodeSaved(),
   newRecoveryCode: async () => {
-    await replaceDatabaseKey()
+    // Not saved until it's shown: if pockagent stops after the chats are on the new key but before
+    // you see its code, the next launch keeps that key (finishNewKey) and Settings says to save it.
+    const saved = state.recoveryCodeSaved()
+    state.setRecoveryCodeSaved(false)
+    try {
+      await replaceDatabaseKey()
+    } catch (error) {
+      state.setRecoveryCodeSaved(saved)
+      throw error
+    }
     // It's shown as it's made, which counts, as with the first one.
     state.setRecoveryCodeSaved(true)
     return recoveryCode(databaseKey())
   },
+  chatsSize: async () => databaseSize(),
 })

@@ -354,6 +354,15 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   than it saves, and it only hides the window, since anything running as you can still open the
   database while the Keychain is unlocked. Worth doing if screen sharing or a shared Mac makes it
   matter. Electron's `systemPreferences.promptTouchID` makes it small.
+- **A new recovery code without the wait** (from Phase 7's final review). 7.20 rekeys
+  chats.sqlite on main's thread: measured at about 9.5 seconds a GB, and attachments live in the
+  file, so a long history with images or PDFs freezes the app for several seconds (the question
+  says how long when it's over about 3). Run `PRAGMA rekey` from a worker thread on its own
+  connection instead. Main's connection can't read pages on the new key, so it has to close and
+  reopen with it (re-preparing statements), and writes from replies running meanwhile would hit
+  the worker's lock (better-sqlite3 waits 5 seconds, then throws), so they need holding back. Here
+  because New code is rare and the dialog already says how long; move it up if a real history
+  takes long enough to matter.
 - **Bring back chats set aside** (was 7.19). Starting fresh when the app can't unlock the chats
   (7.17) moves them aside as `chats-locked-<date>.sqlite`. Putting that back means giving up the
   chats made since. Offer to merge it instead: enter its recovery code, and its chats join the

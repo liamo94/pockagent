@@ -183,7 +183,12 @@ describe('Summariser', () => {
     expect(calls[1]).toContain('<earlier_summary>')
     expect(calls[1]).toContain('dev server port')
     expect(calls.join('')).toContain('Turn 11')
-    expect(summary.usage).toEqual({ inputTokens: calls.length, outputTokens: calls.length, contextTokens: 1 })
+    expect(summary.usage).toEqual({
+      inputTokens: calls.length,
+      outputTokens: calls.length,
+      contextTokens: 1,
+      promptTokens: 1,
+    })
   })
 
   it('writes a recap of where you left off with its own prompt and label', async () => {

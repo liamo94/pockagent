@@ -55,7 +55,7 @@ describe('usage', () => {
         { inputTokens: 10, outputTokens: 5, reasoningTokens: 2 },
         { inputTokens: 1, outputTokens: 1, cachedInputTokens: 3 },
       ),
-    ).toEqual({ inputTokens: 11, outputTokens: 6, reasoningTokens: 2, cachedInputTokens: 3 })
+    ).toEqual({ inputTokens: 11, outputTokens: 6, reasoningTokens: 2, cachedInputTokens: 3, promptTokens: 10 })
     expect(sumUsage(NO_USAGE, NO_USAGE)).toEqual(NO_USAGE)
   })
 
@@ -67,6 +67,24 @@ describe('usage', () => {
     expect(sumUsage(first, { inputTokens: 115, outputTokens: 3, estimated: true }).contextTokens).toBeUndefined()
   })
 
+  it('keeps the biggest prompt of any one call, for a long prompt’s price (7.23)', () => {
+    const price = { input: 1, output: 1, tiers: [{ above: 100, input: 5, output: 5 }] }
+    const first = withPrice({ inputTokens: 80, outputTokens: 0, contextTokens: 80 }, price)
+    const second = withPrice({ inputTokens: 90, outputTokens: 0, contextTokens: 90 }, price)
+    // Two calls under 100 each are at the usual price, though their input adds up to 170.
+    expect(sumUsage(first, second)).toMatchObject({ inputTokens: 170, promptTokens: 90 })
+    expect(costOf(sumUsage(first, second))).toBe(170 / 1_000_000)
+    // So is a continued reply, which keeps no size, and one whose last call is an estimate.
+    const continued = sumUsage(first, second)
+    delete continued.contextTokens
+    expect(costOf(continued)).toBe(170 / 1_000_000)
+    expect(costOf(sumUsage(first, withPrice(estimateUsage(95, ''), price)))).toBe(175 / 1_000_000)
+    // One call past it puts the sum at its price.
+    expect(costOf(sumUsage(first, { ...second, inputTokens: 120, contextTokens: 120 }))).toBe((200 * 5) / 1_000_000)
+    // One call alone needs no more than its own count.
+    expect(sumUsage(NO_USAGE, second)).not.toHaveProperty('promptTokens')
+  })
+
   it('keeps the price, and says when part of a sum is an estimate', () => {
     const price = { input: 1, output: 5 }
     const real = withPrice({ inputTokens: 10, outputTokens: 5, cacheWriteTokens: 8 }, price)
@@ -76,6 +94,7 @@ describe('usage', () => {
       cacheWriteTokens: 9,
       estimated: true,
       price,
+      promptTokens: 10,
     })
     expect(withPrice(NO_USAGE, undefined)).toEqual(NO_USAGE)
   })

@@ -376,6 +376,11 @@ export interface TokenUsage {
    * reply), so it isn't the chat's size. Missing on an estimate.
    */
   contextTokens?: number
+  /**
+   * The biggest prompt of any one call in it, cache included, which a long prompt's price goes by
+   * (7.23). Kept only for several calls added up, where `inputTokens` is more than any one was sent.
+   */
+  promptTokens?: number
   /** Audio transcribed, for a transcription model priced by the minute. */
   audioSeconds?: number
 }

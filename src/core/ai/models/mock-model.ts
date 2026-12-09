@@ -655,8 +655,15 @@ export class MockTranscriptionModel implements TranscriptionModelV4 {
   readonly provider = 'mock'
   readonly modelId = 'mock-transcribe'
 
-  async doGenerate({ audio }: { audio: Uint8Array | string }): Promise<TranscriptionModelV4Result> {
-    await sleep(800)
+  async doGenerate({
+    audio,
+    abortSignal,
+  }: {
+    audio: Uint8Array | string
+    abortSignal?: AbortSignal
+  }): Promise<TranscriptionModelV4Result> {
+    // Stops when its chip is removed, as a real one does (7.22).
+    await sleep(800, undefined, { signal: abortSignal })
     const size = typeof audio === 'string' ? Math.round((audio.length * 3) / 4) : audio.byteLength
     return {
       text: `This is Mock's transcript of ${Math.round(size / 1024)} KB of audio. Add an OpenAI key for a real one.`,

@@ -389,6 +389,11 @@ export interface PockagentApi {
      * them, though it still opens a backup from before.
      */
     newRecoveryCode(): Promise<string>
+    /**
+     * How big the chats are, in bytes, attachments included: newRecoveryCode rewrites all of it,
+     * and main does nothing else meanwhile.
+     */
+    chatsSize(): Promise<number>
   }
   /**
    * The window that opens instead of the app when the chats can't be unlocked at launch
@@ -543,7 +548,13 @@ export const API_METHODS = {
   },
   images: { fetch: true },
   previews: { open: true },
-  privacy: { recoveryCode: true, copyRecoveryCode: true, recoveryCodeSaved: true, newRecoveryCode: true },
+  privacy: {
+    recoveryCode: true,
+    copyRecoveryCode: true,
+    recoveryCodeSaved: true,
+    newRecoveryCode: true,
+    chatsSize: true,
+  },
   unlock: { problem: true, recover: true, startFresh: true, quit: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 

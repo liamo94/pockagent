@@ -343,6 +343,7 @@ async function start(): Promise<void> {
     replaceDatabaseKey: async () => {
       databaseKey = await replaceKey(dataDir, await keychain(), (key) => chatsFile.rekey(key))
     },
+    databaseSize: () => chatsFile.size(),
     helper: runHelper,
     state,
     commands,

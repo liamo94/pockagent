@@ -60,6 +60,8 @@ describe('encryption', () => {
     const next = newDatabaseKey()
     store.rekey(next)
     expect((await store.listChats()).map((c) => c.id)).toEqual([chat.id])
+    // What the dialog says a new code rewrites: the whole file, with the log emptied into it.
+    expect(store.size()).toBe(statSync(path).size)
     store.close()
     expect(existsSync(`${path}-wal`) ? statSync(`${path}-wal`).size : 0).toBe(0)
     expect(decrypted(path, next)).toContain('zebracorn')
