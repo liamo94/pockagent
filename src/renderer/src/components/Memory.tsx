@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { memoryTokens } from '@shared/memory'
 import type { Memory } from '@shared/types'
@@ -14,8 +14,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
+import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useStore } from '@/lib/store'
 import { Row, Section } from './SettingsParts'
+import { SaveSecretsBar } from './SecretsBar'
 
 /** ⌘K's "Remember…", and Remember on a message: write (or trim) a fact to keep. */
 export function RememberDialog() {
@@ -37,10 +39,14 @@ export function RememberDialog() {
 
 function RememberEditor({ start, close }: { start: string; close: () => void }) {
   const [text, setText] = useState(start)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('the fact', { field })
   const save = (): void => {
     if (!text.trim()) return
-    reportErrors(api.memory.add(text))
-    close()
+    secrets.attempt(text, (text) => {
+      reportErrors(api.memory.add(text))
+      close()
+    })
   }
   return (
     <>
@@ -51,6 +57,7 @@ function RememberEditor({ start, close }: { start: string; close: () => void }) 
         </DialogDescription>
       </DialogHeader>
       <Textarea
+        ref={field}
         autoFocus
         aria-label="Fact to remember"
         value={text}
@@ -65,6 +72,7 @@ function RememberEditor({ start, close }: { start: string; close: () => void }) 
         placeholder="e.g. I use pnpm, not npm."
         className="max-h-[50vh] min-h-24 text-sm"
       />
+      <SaveSecretsBar stop={secrets.stop} />
       <DialogFooter className="flex-row justify-end">
         <Button variant="secondary" onClick={close}>
           Cancel
@@ -105,15 +113,22 @@ export function MemorySettings() {
 /** One fact, edited in place: it saves when you leave the box. */
 function MemoryRow({ memory }: { memory: Memory }) {
   const [text, setText] = useState(memory.text)
+  const field = useRef<HTMLInputElement>(null)
+  const secrets = useSecretsBeforeSave('the fact', { field })
   return (
-    <div className="flex items-center gap-2 px-3.5 py-2">
+    <div className="flex flex-wrap items-center gap-2 px-3.5 py-2">
       <Input
+        ref={field}
         aria-label="Fact"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => {
           if (!text.trim()) setText(memory.text)
-          else if (text !== memory.text) reportErrors(api.memory.update(memory.id, text))
+          else if (text !== memory.text)
+            secrets.attempt(text, (saved) => {
+              setText(saved)
+              reportErrors(api.memory.update(memory.id, saved))
+            })
         }}
         className="h-8 flex-1 text-sm"
       />
@@ -126,6 +141,7 @@ function MemoryRow({ memory }: { memory: Memory }) {
       >
         <Trash2Icon className="size-3.5" />
       </Button>
+      <SaveSecretsBar stop={secrets.stop} className="basis-full" />
     </div>
   )
 }

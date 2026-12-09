@@ -144,6 +144,20 @@ describe('QuickChats', () => {
     )
   })
 
+  it('masks a secret in the clipboard, and says so', async () => {
+    const key = `sk-proj-${'a1B2c3D4e5'.repeat(4)}`
+    const { store, quick, events } = setup({ clipboard: `OPENAI_API_KEY=${key}` })
+    const prompt = await store.createPrompt('Check')
+    await store.updatePrompt(prompt.id, { text: 'Is this config right? {{clipboard}}' })
+    const chatId = await quick.act('x', { kind: 'prompt', promptId: prompt.id }, defaults)
+    const [message] = await store.listMessages(chatId)
+    expect(messageText(message!)).toContain('OPENAI_API_KEY=[OpenAI key]')
+    expect(messageText(message!)).not.toContain(key)
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'toast', message: 'Masked an OpenAI key in the clipboard.' }),
+    )
+  })
+
   it('keeps the chat’s model when the prompt’s isn’t available, and says so', async () => {
     const { store, quick, events } = setup()
     const prompt = await store.createPrompt('Review')

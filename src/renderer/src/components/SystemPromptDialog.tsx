@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { newChatStart } from '@shared/command-context'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,7 +11,9 @@ import {
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { reportErrors } from '@/lib/api'
+import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useCurrentChat, useStore } from '@/lib/store'
+import { SaveSecretsBar } from './SecretsBar'
 
 /**
  * ⌘K's "System prompt…": the chat on screen's own system prompt, sent in place of your custom
@@ -38,6 +40,8 @@ function Editor({ close }: { close: () => void }) {
   const own = chat ? chat.systemPrompt : draft
   // It starts from what the chat sends now, so you can change your custom instructions for it.
   const [text, setText] = useState(own ?? custom)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('the system prompt', { chatId: chat?.id ?? null, field })
 
   const save = (value: string | null): void => {
     reportErrors(setSystemPrompt(value))
@@ -45,7 +49,7 @@ function Editor({ close }: { close: () => void }) {
   }
   // Unchanged, it stays as it was: your custom instructions keep following Settings, and a
   // persona's stays the persona's.
-  const submit = (): void => (text === (own ?? custom) ? close() : save(text))
+  const submit = (): void => (text === (own ?? custom) ? close() : secrets.attempt(text, save))
 
   return (
     <>
@@ -58,6 +62,7 @@ function Editor({ close }: { close: () => void }) {
         </DialogDescription>
       </DialogHeader>
       <Textarea
+        ref={field}
         autoFocus
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -70,6 +75,7 @@ function Editor({ close }: { close: () => void }) {
         placeholder="None: the model gets no instructions."
         className="max-h-[50vh] min-h-32 text-sm"
       />
+      <SaveSecretsBar stop={secrets.stop} />
       <DialogFooter className="flex-row justify-end">
         {own !== null && (
           <Button variant="ghost" className="mr-auto" onClick={() => save(null)}>

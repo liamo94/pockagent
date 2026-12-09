@@ -1,5 +1,6 @@
 import { sameModel } from '@shared/model-ref'
 import { placeholdersIn } from '@shared/placeholders'
+import { describeSecrets, findSecrets, maskSecrets, Masks } from '@shared/secrets'
 import type { SelectionChoice } from '@shared/selection-actions'
 import { replyFormat } from '@shared/structured'
 import type { AppEvent, AttachmentInput, NewChat, ReplyFormat } from '@shared/types'
@@ -70,15 +71,23 @@ export class QuickChats {
     return this.send(chat, message, files, replyFormat(prompt))
   }
 
-  /** What `{{clipboard}}` becomes: read only for a prompt that has it, and never a password. */
+  /**
+   * What `{{clipboard}}` becomes: read only for a prompt that has it, and never a password. A
+   * secret in it is masked (7.16), since no composer shows it here to stop on, and a toast says so.
+   */
   private async placeholderClipboard(prompt: string): Promise<string> {
     if (!placeholdersIn(prompt).has('clipboard')) return ''
     const text = await this.deps.clipboardText()
     if (text === null) {
       const message = 'Your clipboard holds a password, so {{clipboard}} was left empty.'
       this.deps.emit({ type: 'toast', kind: 'info', message })
+      return ''
     }
-    return text ?? ''
+    const secrets = findSecrets(text)
+    if (secrets.length === 0) return text
+    const message = `Masked ${describeSecrets([{ where: 'the clipboard', secrets }])}.`
+    this.deps.emit({ type: 'toast', kind: 'info', message })
+    return maskSecrets(text, secrets, new Masks())
   }
 
   private async send(

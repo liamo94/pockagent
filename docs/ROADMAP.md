@@ -52,7 +52,7 @@ The order agreed at the start of the phase, one PR a task: the privacy tasks 1 t
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
 17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done), then 13 and 7 (done) next to each other since both need a
 Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
-models that really work (done); then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
+models that really work (done); then 16 (done); and a review at the end. 16 came from 1 and 17 from 4, placed by the first
 review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are still to decide.
 
 8. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
@@ -67,10 +67,6 @@ review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are sti
    through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
    for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
    caches implicitly, as OpenAI does. Concept page: prompt caching.
-16. **Check the rest of what's sent for secrets.** 7.1 checks your messages and the attachments
-    that go as text. Pins, memory facts, system prompts and personas are sent too, with every
-    message of a chat, and ⌃⌥A's saved prompts fill in `{{clipboard}}` in main, where the window
-    never sees it. Check each as it's saved (or filled in), with the same masks. Found by 7.1.
 18. **Thinking at Default on an Anthropic key.** The AI SDK sends `display: 'summarized'` only
     with a level. At Default it sends no `thinking` at all, so the API's own default decides
     whether a reply shows its thinking, and for Claude Code that default was to send it empty
