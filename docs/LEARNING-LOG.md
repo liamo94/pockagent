@@ -1,0 +1,134 @@
+# Learning log
+
+What each piece of work taught about how models work, as opposed to how pockagent works. Newest
+first. [CHANGELOG-AI.md](CHANGELOG-AI.md) says what changed in the SDKs and providers and what
+we did about it; this says what it shows about models. The ideas themselves are explained in
+[concepts/](concepts/README.md), starting with [how a model works](concepts/how-a-model-works.md).
+
+Add an entry with each task that taught something: a few lines on what happened, what it shows,
+and where to read more. Leave it out when a task only taught us about our own code.
+
+## 2026-12-09: how a model works
+
+Wrote [how a model works](concepts/how-a-model-works.md), the page the others now build on: one
+token at a time, sampling, the chat template, reading vs writing, attention and the KV cache, and
+training. Most of the entries below are one of those ideas showing up in practice.
+
+## 2026-12-09: caching through a router (7.9)
+
+- **A cache belongs to the tokens, not to the chat.** A new chat that started with the same 1,881
+  tokens read the first chat's cache. The provider doesn't know about chats. It keeps the
+  [KV cache](concepts/how-a-model-works.md#attention-and-the-kv-cache) for a run of tokens, and
+  anything that starts with them can use it.
+- **One model, several hosts, several caches.** OpenRouter serves Claude Haiku 5.5 from five
+  hosts, and each keeps its own cache in its own memory. A request sent to another host reads
+  nothing. Routers try to keep a chat on one host for that reason.
+- **Keeping a cache longer costs more to write**: 1.25× input for five minutes, 2× for an hour.
+  It's someone else's fast memory you're renting.
+
+See [prompt caching](concepts/prompt-caching.md#through-a-router).
+
+## 2026-12-09: a model that has to think (7.8)
+
+- **Some models can't stop thinking.** 158 of OpenRouter's 376 thinking models refuse Off. They
+  were trained to reason before every answer, and the provider won't run them any other way.
+- **Thinking comes out of the reply's budget.** A title gets 30 tokens; such a model spent 28 of
+  them thinking and stopped before the title. Thinking is output, so it counts against
+  `max_tokens` like anything else the model writes.
+
+See [reasoning](concepts/reasoning.md).
+
+## 2026-12-09: a small model on the Mac (7.13, 7.10, 7.11)
+
+- **Apple's on-device model has an 8,192-token window.** About 3B parameters, small enough to run
+  next to everything else on a Mac. Small models hold less knowledge and less context, and are
+  better at short, narrow jobs than open-ended chat.
+- **A model doesn't have to stop.** With no output limit, SmolLM2 (360M parameters) looped past
+  36,000 characters: it never picked the end token. Hosted providers always set a limit, so you
+  rarely see this. Small models repeat themselves more easily, because once a phrase is in the
+  context it becomes the likeliest thing to write again.
+- **A window too small fails quietly.** Ollama drops the start of a prompt that doesn't fit, with
+  no error. The model answers as if the start of the chat never happened, because to it, it
+  didn't.
+
+See [models on your Mac](concepts/models-and-providers.md#models-on-your-mac).
+
+## 2026-12-09: who the model thinks it is (7.15)
+
+- **A model asked to step outside a chat slips back into its role in it.** Asked to recap a chat
+  for the user, Haiku 5.5 wrote as the assistant ("I was about to write the rsync script") in 14
+  of 18 recaps. Fixed by saying in the prompt that it took no part. A model has no fixed sense of
+  who it is: it works out who "I" is from the document in front of it, and a chat transcript
+  pulls hard towards "I am the assistant here".
+
+See [prompts](concepts/prompts.md).
+
+## 2026-12-09: thinking you can't see (7.14)
+
+- **Providers don't always send the thinking.** Claude Code sent each thinking block empty, with
+  only its signature, unless asked for a summary. Newer Claude models send a short summary rather
+  than the raw thinking. What you read is a view of the thinking, not necessarily all of it.
+- **A summary costs time.** It's written before the reply, so the first words came later (1.4 s
+  to 2.1 s on Haiku 5.5).
+
+See [reasoning](concepts/reasoning.md#claude-codes-thinking).
+
+## 2026-12-08: newer models think whether you ask or not (6.38, 6.39)
+
+- **Off isn't off on every model.** Settings that stop older Claude models thinking don't stop the
+  5.5 models. Thinking has moved from an extra you turn on to part of how newer models are trained
+  to work.
+- **A cheap model can cost more than it looks.** gpt-5-nano thinks at Medium by default, so a
+  short job pays for thinking it didn't need.
+
+## 2026-12-08: the transcript has to grow only at the end (group E)
+
+- **Claude Code's cache read nothing on our chats** because the end of our transcript changed
+  every turn (`</history>` followed by the newest message), so no request started with the last
+  one's tokens. Making each turn its own block, so the transcript only grows at the end, took it
+  to about 85% read. The [prefix rule](concepts/prompt-caching.md#a-prefix-nothing-else) in
+  practice: one changed token early on and everything after it is new.
+
+## 2026-12-08: replies that fit a shape (structured output)
+
+- **A provider can make a model unable to write invalid JSON.** With a schema, it only lets the
+  model pick tokens that keep the JSON valid: constrained decoding, a filter on
+  [sampling](concepts/how-a-model-works.md#picking-the-next-token). Without it (Claude Code, some
+  OpenRouter hosts) you ask in words and check the result, and it's usually right but not always.
+
+See [structured output](concepts/structured-output.md).
+
+## 2026-12-06: tools it doesn't have (no tools)
+
+- **A model trained on tools reaches for them.** Sonnet 5.5 through Claude Code, with no tools,
+  wrote `<invoke name="Bash">` into its reply as plain text. A tool call is text in a format the
+  model learned; with nothing listening for it, it's just text. Saying "you have no tools" in the
+  system prompt stopped it.
+
+See [prompts](concepts/prompts.md) and [tools](concepts/tools.md).
+
+## 2026-12-06: PDFs and counting
+
+- **A PDF page is read as text and a picture**, 1,500 to 3,000 tokens a page on Anthropic. Models
+  only read tokens, so everything (pages, images, audio) is turned into tokens first, or into text
+  by another model ([transcription](concepts/transcription.md), image descriptions).
+- **Only the model's own tokenizer knows the count.** Four characters a token is a guess that runs
+  low for code and other languages. Anthropic and OpenAI will count a request exactly, for free.
+
+See [tokens and cost](concepts/tokens-and-cost.md).
+
+## 2026-12-05: what caching saves (prompt caching)
+
+- Reading from the cache costs a tenth of input or less. A prompt shorter than 512 to 4,096
+  tokens, depending on the model, isn't cached at all.
+- **A stopped reply still costs.** The provider has written and charged for every token up to the
+  stop, but the count arrives in the last event, which a stopped stream never gets. So pockagent
+  estimates it.
+
+## 2026-12-04: compaction
+
+- **The window is a hard limit**, and the reply has to fit in it too. A long chat has to lose
+  something, and a summary loses least. The summary goes in the system prompt, because providers
+  differ on how strictly user and assistant turns must alternate.
+
+See [compaction](concepts/compaction.md).

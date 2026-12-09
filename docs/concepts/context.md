@@ -1,6 +1,8 @@
 # Context
 
-Models remember nothing between requests. Each call starts from zero, so to continue a chat you
+Models remember nothing between requests: their weights are fixed, and the only thing a request
+gives them is its own text (see [how a model works](how-a-model-works.md)). Each call starts from
+zero, so to continue a chat you
 send the whole thing again: the system prompt, every earlier message, and the new one. That bundle
 is the **context**.
 

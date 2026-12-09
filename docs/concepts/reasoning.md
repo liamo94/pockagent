@@ -7,6 +7,24 @@ anything with several steps. For simple questions it mostly costs time.
 Thinking is output tokens, so you pay for it. A reply with a lot of thinking can cost several
 times what the answer alone would.
 
+## Why it helps
+
+A model works out each token with one pass through its layers, the same amount of work for an easy
+token as a hard one (see [how a model works](how-a-model-works.md#one-token-at-a-time)). It can't
+stop and think between tokens. But each token it writes becomes input for the next, so writing
+out working is a way to spend more passes on a problem: step two can build on step one because
+step one is there in the text. That's why "think step by step" helped even before reasoning
+models.
+
+Reasoning models are trained for it. In [reinforcement learning](how-a-model-works.md#where-its-knowledge-comes-from)
+they're given problems with checkable answers (maths, code with tests), and the thinking that led
+to right answers is rewarded. They learn to try an approach, notice when it's wrong and back up.
+Spending more compute while answering, rather than only on training, is called **test-time
+compute**, and more thinking keeps helping on hard problems, up to a point.
+
+It's still text the model wrote, not a log of how it got there. It's usually a fair guide to its
+reasoning, but not always: a model can reach an answer one way and explain it another.
+
 ## Controlling it
 
 AI SDK v7 has one option for every provider, `reasoning`, with levels from `none` through

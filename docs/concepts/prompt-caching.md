@@ -5,7 +5,9 @@ turns of each request are the same as last time. The model still has to read the
 for every token it reads.
 
 **Prompt caching** lets the provider skip most of that. When a model reads a prompt, it works out
-an internal state for each token, and it can keep that state for a few minutes. If the next
+an internal state for each token (its keys and values, the
+[KV cache](how-a-model-works.md#attention-and-the-kv-cache)), and it can keep that state for a few
+minutes. If the next
 request starts with exactly the same tokens, the provider loads the saved state and only reads the
 new part at full price. The answer is the same. It costs less, and the first words arrive sooner
 (see "time to first token" in [requests](requests.md#inspecting-them)).
@@ -13,7 +15,9 @@ new part at full price. The answer is the same. It costs less, and the first wor
 ## A prefix, nothing else
 
 Only the start of a request can be cached, up to the first token that differs. Change one
-character in the system prompt and everything after it has to be read again. That's why the
+character in the system prompt and everything after it has to be read again. That's not a rule a
+provider chose: each token's state is worked out from every token before it, so after a change
+the saved state for the rest is simply wrong, even where the text is the same. That's why the
 order matters: Anthropic reads tools first, then the system prompt, then the messages. The parts
 that change least go first.
 

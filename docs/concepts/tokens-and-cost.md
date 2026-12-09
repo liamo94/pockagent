@@ -12,7 +12,9 @@ Everything is counted in tokens:
   attachments, and tool definitions. See [Context](context.md) for why that's the whole conversation.
 - **Output tokens** are what the model writes, including its thinking when reasoning is on.
 
-Providers price these per million tokens, and output costs several times more than input. That's
+Providers price these per million tokens, and output costs several times more than input, because
+a model reads a prompt all at once but writes its reply one token at a time (see
+[how a model works](how-a-model-works.md#reading-and-writing)). That's
 why the model picker labels models by output price (`shared/pricing.ts`).
 
 ## The context window

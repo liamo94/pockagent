@@ -216,4 +216,5 @@ fakes a model that calls a tool, then answers.
 
 This repo is also how we keep up with how AI apps work. When you change something in `core/ai/`,
 update the matching page in `docs/concepts/`. When an SDK, provider or model changes something we
-rely on, add an entry to [CHANGELOG-AI.md](CHANGELOG-AI.md).
+rely on, add an entry to [CHANGELOG-AI.md](CHANGELOG-AI.md). When a task teaches something about
+how models work, add it to [LEARNING-LOG.md](LEARNING-LOG.md).
