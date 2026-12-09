@@ -412,6 +412,27 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   Each reply also saves its last call's input tokens (`contextTokens`), the chat's size as the
   provider counted it, which the chat's size starts from. A continued reply saves none, since
   its Continue was sent the reply's first part.
+- **A long prompt is priced at its tier** (7.23): models.dev's `cost.tiers` (or the older
+  `context_over_200k`) and OpenRouter's `pricing.overrides` become `ModelPrice.tiers`, and a call
+  whose prompt (cache included) is past a tier's size is charged its price for every token, output
+  too (`priceAt` in `shared/pricing.ts`). Claude Haiku 5.5 is five times as much past 100K; GPT-5.4
+  and later, GPT-6 and Gemini 3.1 Pro twice for input and 1.5× for output past 272K or 200K. A
+  cache price the tier leaves out scales with its input price. Before, a long chat on a key, where
+  nothing billed comes back, ran low everywhere: the reply's cost, Usage and spending limits.
+  Liam's choices:
+  - **Prices say so, briefly:** "$0.1 in · $0.5 out per million tokens, 5× past 100K" (or "2× in,
+    1.5× out past 272K") in the picker's tooltip and Settings' model list. A reply's cost names the
+    price it was charged ("at the price past 100K: …").
+  - **Chat info only, no new note:** its Total says "Past 100K: 5× the price per token" once the
+    chat is there. The cold-chat note's cost already uses the chat's tier.
+  - **The Cheap/Mid/Pricey label stays on the usual price,** which describes the model for an
+    ordinary chat.
+  - The tier goes by the call's prompt: `contextTokens` for a reply, the one call for the usage
+    log. A continued reply saves no `contextTokens`, so its two calls' input together decide, which
+    can price it at the tier when neither call was past it. The usage log, which Usage and
+    spending limits read, has each call on its own, so it's right. Older replies and log entries
+    saved their price without tiers and keep their cost. models.dev's cache is fetched again at
+    launch for the new field.
 - **Anthropic replies use the prompt cache.** Each reply's request marks a cache breakpoint at the
   end of the system prompt and of the latest message, so the next turn reads the chat so far from
   the cache. Reads cost a tenth of input or less. The cache lasts an hour by default (Settings →

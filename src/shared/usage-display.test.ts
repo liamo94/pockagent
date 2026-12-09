@@ -49,6 +49,14 @@ describe('usage display', () => {
         '$0.017 at $3 in · $15 out per million tokens',
       ].join('\n'),
     )
+    // A long prompt says which price it was charged (7.23), and a short one doesn't mention the tier.
+    const tiered = { input: 0.1, output: 0.5, tiers: [{ above: 100_000, input: 0.5, output: 2.5 }] }
+    expect(describeUsage({ inputTokens: 120_000, outputTokens: 1000, price: tiered }).split('\n').at(-1)).toBe(
+      '$0.063 at the price past 100K: $0.5 in · $2.5 out per million tokens',
+    )
+    expect(describeUsage({ inputTokens: 1000, outputTokens: 100, price: tiered }).split('\n').at(-1)).toBe(
+      '$0.00015 at $0.1 in · $0.5 out per million tokens',
+    )
     expect(describeUsage({ inputTokens: 10, outputTokens: 2, apiCost: 0.04, estimated: true })).toBe(
       [
         '10 tokens in',

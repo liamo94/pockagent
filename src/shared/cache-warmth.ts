@@ -1,4 +1,5 @@
 import { sameModel } from './model-ref'
+import { priceAt } from './pricing'
 import type { CacheTtl } from './settings'
 import type { Chat, Message, ModelPrice, ModelRef } from './types'
 
@@ -60,15 +61,16 @@ export function cacheWarmth(chat: Chat, messages: Message[], ttl: CacheTtl, now 
 /**
  * What sending `tokens` again costs, cold and warm. Claude writes a cold chat to the cache at its
  * write price (twice input for an hour); OpenAI reads it at the full input price. Warm, both read it
- * from the cache. Null without a price.
+ * from the cache. A long chat is at its tier's price (7.23). Null without a price.
  */
 export function nextMessageCost(
   model: ModelRef,
   tokens: number,
-  price: ModelPrice | undefined,
+  listed: ModelPrice | undefined,
   ttl: CacheTtl,
 ): { cold: number; warm: number } | null {
-  if (!price) return null
+  if (!listed) return null
+  const price = priceAt(listed, tokens)
   const write = cachesLikeAnthropic(model)
     ? ttl === '1h'
       ? (price.cacheWriteHour ?? price.input * 2)

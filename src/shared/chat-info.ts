@@ -3,7 +3,8 @@ import { latestSummary } from './compaction'
 import { formatTokens, listOf, timeAgo } from './format'
 import { messageText } from './message-parts'
 import { chatPdfs, textSwitch, type TextSwitch } from './pdf'
-import type { AttachmentMeta, Chat, ChatInfo, Message } from './types'
+import { tierAt, tierTimes } from './pricing'
+import type { AttachmentMeta, Chat, ChatInfo, Message, ModelPrice } from './types'
 import { formatCost, totalUsage } from './usage-display'
 
 /**
@@ -55,6 +56,8 @@ export function chatInfoGroups(input: {
   pdfPages?: number
   /** Whether the prompt cache still has the chat (shared/cache-warmth.ts). Null for a provider we don't follow. */
   warmth?: CacheWarmth | null
+  /** The chat model's price, for a long chat's higher one (7.23). */
+  price?: ModelPrice
   now?: number
 }): InfoGroup[] {
   const { chat, messages, info, exact = null, pdfPages = 0, now = Date.now() } = input
@@ -97,6 +100,7 @@ export function chatInfoGroups(input: {
             info,
             { compacted: latestSummary(messages) >= 0, own: chat.systemPrompt !== null, usesMemory: chat.usesMemory },
             exact,
+            input.price,
           )
         : [],
     },
@@ -175,6 +179,7 @@ function nextRequest(
   { breakdown, size, noTools, memory }: ChatInfo,
   { compacted, own, usesMemory }: { compacted: boolean; own: boolean; usesMemory: boolean },
   exact: number | null,
+  price: ModelPrice | undefined,
 ): InfoRow[] {
   const estimated = Object.values(breakdown).reduce((a, b) => a + b, 0)
   const part = (tokens: number): string => share(tokens, estimated)
@@ -221,6 +226,8 @@ function nextRequest(
       value: part(breakdown.attachments),
       hint: 'Images, PDFs and other files',
     })
+  // A long chat is charged more per token (7.23).
+  const tier = price ? tierAt(price, size.tokens) : null
   rows.push({
     id: 'size',
     label: 'Total',
@@ -229,6 +236,7 @@ function nextRequest(
       : formatTokens(size.tokens),
     hint: [
       'Sent again with every reply',
+      tier && `Past ${formatTokens(tier.above)}: ${tierTimes(price!, tier)} the price per token`,
       size.counted ? 'From the provider’s count of the last reply, plus an estimate since' : 'An estimate',
       compacted && 'Messages before the summary aren’t sent',
       !size.limit && 'The model’s limit isn’t known',

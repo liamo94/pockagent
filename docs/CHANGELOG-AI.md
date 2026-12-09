@@ -4,6 +4,16 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: prices for long prompts (7.23)
+
+- **models.dev and OpenRouter list a second price for a long prompt,** which pockagent ignored.
+  models.dev: `cost.tiers`, each the usual price fields plus `tier: { type: 'context', size }`
+  (1,113 tiers in today's file, all `context`, some models with two), and
+  the older `context_over_200k`, named for 200K whatever the size (GPT-6's says 200K, its tier
+  272K), so tiers win. OpenRouter: `pricing.overrides`, each with `min_prompt_tokens` and the
+  usual price fields (82 models today). Both are read into `ModelPrice.tiers`, and `costOf` prices
+  each call by its prompt. models.dev's cache version went to 5, so the tiers arrive at launch.
+
 ## 2026-12-09: stopping a transcription (7.22)
 
 - **`transcribe` takes an `abortSignal`,** which the AI SDK hands the model (`doGenerate`'s

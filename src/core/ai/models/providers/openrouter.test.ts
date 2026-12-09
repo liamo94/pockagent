@@ -222,6 +222,35 @@ describe('prompt caching for Claude (7.9)', () => {
     expect(haiku!.price).toEqual({ input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, cacheWriteHour: 0.2 })
   })
 
+  it('reads a long prompt’s prices from the overrides (7.23)', () => {
+    const [haiku] = routerModels([
+      {
+        id: 'anthropic/claude-haiku-5.5',
+        architecture: text,
+        pricing: {
+          prompt: '0.0000001',
+          completion: '0.0000005',
+          input_cache_read: '0.00000001',
+          overrides: [
+            {
+              min_prompt_tokens: 100000,
+              prompt: '0.0000005',
+              completion: '0.0000025',
+              input_cache_read: '0.00000005',
+              input_cache_write_1h: '0.000001',
+            },
+          ],
+        },
+      },
+    ])
+    expect(haiku!.price).toEqual({
+      input: 0.1,
+      output: 0.5,
+      cacheRead: 0.01,
+      tiers: [{ above: 99999, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWriteHour: 1 }],
+    })
+  })
+
   it('sends cache_control and the chat’s session, and reads what the cache did from the usage', async () => {
     const bodies: Record<string, unknown>[] = []
     const fetch: typeof globalThis.fetch = async (_url, init) => {

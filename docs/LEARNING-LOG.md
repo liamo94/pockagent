@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-09: the price of a long prompt (7.23)
+
+- **Past the line, the whole call costs more, not just the part past it.** A prompt of 150K tokens
+  on Claude Haiku 5.5 is charged five times the usual price for all 150K, and for the reply too:
+  with a 2K reply, $0.08 rather than $0.016. It's a price on the request, set by
+  how long its prompt is, because [attention](concepts/how-a-model-works.md#attention-and-the-kv-cache)
+  makes every token of a long prompt more work. Long chats are where it bites, and summarising
+  one (compaction) can bring it back under the line.
+
+See [tokens and cost](concepts/tokens-and-cost.md#what-we-record).
+
 ## 2026-12-09: stopping a call (7.22)
 
 - **Cancelling a request stops your wait, not necessarily the provider's work.** A hosted model

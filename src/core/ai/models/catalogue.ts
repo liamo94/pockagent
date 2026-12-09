@@ -1,4 +1,4 @@
-import type { ModelCapabilities, ModelLimits, ModelPrice, ModelRef, ProviderId } from '@shared/types'
+import type { ModelCapabilities, ModelLimits, ModelPrice, ModelRef, PriceTier, ProviderId } from '@shared/types'
 import { readJson, writeJson } from '../../lib/json-file'
 
 /**
@@ -9,7 +9,7 @@ import { readJson, writeJson } from '../../lib/json-file'
 const SOURCE = 'https://models.dev/api.json'
 const MAX_AGE = 24 * 60 * 60 * 1000
 /** Bump when entries gain a field, so a cache saved before it is fetched again straight away. */
-const CACHE_VERSION = 4
+const CACHE_VERSION = 5
 
 export interface CatalogueEntry {
   price?: ModelPrice
@@ -26,9 +26,22 @@ interface Cache {
   entries: Entries
 }
 
+/** A price as models.dev writes it, in USD a million tokens. */
+interface RawPrice {
+  input?: unknown
+  output?: unknown
+  cache_read?: unknown
+  cache_write?: unknown
+}
+
 interface RawModel {
   description?: unknown
-  cost?: { input?: unknown; output?: unknown; cache_read?: unknown; cache_write?: unknown }
+  cost?: RawPrice & {
+    /** Higher prices for a long prompt: `tier` says from where (`{ type: 'context', size }`). */
+    tiers?: unknown
+    /** The older way to write one tier, past 200K. Newer entries have `tiers` as well. */
+    context_over_200k?: unknown
+  }
   reasoning?: unknown
   tool_call?: unknown
   modalities?: { input?: unknown }
@@ -44,8 +57,8 @@ function limitsOf(model: RawModel): ModelLimits | undefined {
   return { context, ...(positive(input) ? { input } : {}), ...(positive(output) ? { output } : {}) }
 }
 
-function priceOf(model: RawModel): ModelPrice | undefined {
-  const { input, output, cache_read: cacheRead, cache_write: cacheWrite } = model.cost ?? {}
+function pricesOf(raw: RawPrice | undefined): Omit<ModelPrice, 'tiers'> | undefined {
+  const { input, output, cache_read: cacheRead, cache_write: cacheWrite } = raw ?? {}
   if (typeof input !== 'number' || typeof output !== 'number') return undefined
   return {
     input,
@@ -53,6 +66,29 @@ function priceOf(model: RawModel): ModelPrice | undefined {
     ...(typeof cacheRead === 'number' ? { cacheRead } : {}),
     ...(typeof cacheWrite === 'number' ? { cacheWrite } : {}),
   }
+}
+
+/** A long prompt's prices (7.23), from `tiers`, or the older `context_over_200k`, smallest first. */
+function tiersOf(cost: NonNullable<RawModel['cost']>): PriceTier[] {
+  const tiers: PriceTier[] = []
+  if (Array.isArray(cost.tiers)) {
+    for (const raw of cost.tiers as (RawPrice & { tier?: { type?: unknown; size?: unknown } })[]) {
+      const price = pricesOf(raw)
+      if (price && raw.tier?.type === 'context' && positive(raw.tier.size))
+        tiers.push({ above: raw.tier.size, ...price })
+    }
+  } else {
+    const price = pricesOf(cost.context_over_200k as RawPrice | undefined)
+    if (price) tiers.push({ above: 200_000, ...price })
+  }
+  return tiers.sort((a, b) => a.above - b.above)
+}
+
+function priceOf(model: RawModel): ModelPrice | undefined {
+  const price = pricesOf(model.cost)
+  if (!price) return undefined
+  const tiers = tiersOf(model.cost!)
+  return tiers.length > 0 ? { ...price, tiers } : price
 }
 
 function capabilitiesOf(model: RawModel): ModelCapabilities | undefined {
