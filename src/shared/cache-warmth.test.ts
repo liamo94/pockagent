@@ -27,9 +27,16 @@ describe('cacheWarmth', () => {
     expect(cacheWarmth(chat(), [summary, reply(1)], '1h', now)).toMatchObject({ warm: true })
   })
 
-  it('follows only Anthropic and OpenAI, whose caches we know', () => {
-    expect(cacheLasts('openai', '1h')).toBe(10 * MINUTE)
+  it('follows only Claude and OpenAI, whose caches we know', () => {
+    expect(cacheLasts({ providerId: 'openai', modelId: 'gpt-6' }, '1h')).toBe(10 * MINUTE)
     expect(cacheWarmth(chat({ providerId: 'claude-code', modelId: 'haiku' }), [], '1h', now)).toBeNull()
+  })
+
+  it('follows Claude through OpenRouter as on an Anthropic key, and none of its other models (7.9)', () => {
+    const claude = { providerId: 'openrouter', modelId: 'anthropic/claude-haiku-5.5' }
+    expect(cacheLasts(claude, '1h')).toBe(60 * MINUTE)
+    expect(cacheLasts(claude, '5m')).toBe(5 * MINUTE)
+    expect(cacheLasts({ providerId: 'openrouter', modelId: 'openai/gpt-6' }, '1h')).toBeNull()
   })
 })
 
@@ -37,13 +44,19 @@ describe('nextMessageCost', () => {
   const price = { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 }
 
   it('writes a cold Anthropic chat at the write price for how long it’s kept, and reads it warm', () => {
-    expect(nextMessageCost('anthropic', 1_000_000, price, '1h')).toEqual({ cold: 4, warm: 0.2 })
-    expect(nextMessageCost('anthropic', 1_000_000, price, '5m')).toEqual({ cold: 2.5, warm: 0.2 })
+    expect(nextMessageCost(haiku, 1_000_000, price, '1h')).toEqual({ cold: 4, warm: 0.2 })
+    expect(nextMessageCost(haiku, 1_000_000, price, '5m')).toEqual({ cold: 2.5, warm: 0.2 })
+    const routed = { providerId: 'openrouter', modelId: 'anthropic/claude-haiku-5.5' }
+    expect(nextMessageCost(routed, 1_000_000, { ...price, cacheWriteHour: 3.5 }, '1h')).toEqual({
+      cold: 3.5,
+      warm: 0.2,
+    })
   })
 
   it('reads a cold OpenAI chat at the full input price', () => {
-    expect(nextMessageCost('openai', 1_000_000, price, '1h')).toEqual({ cold: 2, warm: 0.2 })
-    expect(nextMessageCost('openai', 1_000_000, undefined, '1h')).toBeNull()
+    const gpt = { providerId: 'openai', modelId: 'gpt-6' }
+    expect(nextMessageCost(gpt, 1_000_000, price, '1h')).toEqual({ cold: 2, warm: 0.2 })
+    expect(nextMessageCost(gpt, 1_000_000, undefined, '1h')).toBeNull()
   })
 })
 

@@ -262,6 +262,44 @@ describe('ProviderRegistry', () => {
     ])
   })
 
+  it('asks a router’s model whether it needs breakpoints, and keeps the chat on one host (7.9)', async () => {
+    const answering = () =>
+      new MockLanguageModelV4({
+        doGenerate: {
+          content: [{ type: 'text', text: 'Hi' }],
+          finishReason: { unified: 'stop', raw: undefined },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          warnings: [],
+        },
+      })
+    const models: Record<string, MockLanguageModelV4> = { 'maker/claude': answering(), 'maker/other': answering() }
+    const router: ApiKeyProvider = {
+      ...keyed,
+      id: 'router',
+      cacheBreakpoints: (modelId) => modelId.endsWith('claude'),
+      sameHost: (chatId) => ({ router: { session: chatId } }),
+      languageModel: (_key, modelId) => models[modelId]!,
+    }
+    const { registry, keys } = setup(Date.now, [router])
+    keys.set('router', 'good')
+    for (const modelId of Object.keys(models)) {
+      const model = await registry.languageModel({ providerId: 'router', modelId }, label)
+      await generateText({ model, instructions: 'Be brief.', prompt: 'Hello' })
+    }
+    const call = (modelId: string) => models[modelId]!.doGenerateCalls[0]!
+    expect(call('maker/claude').prompt.map((m) => m.providerOptions)).toEqual([
+      { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } },
+      { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } },
+    ])
+    expect(call('maker/other').prompt.map((m) => m.providerOptions)).toEqual([undefined, undefined])
+    // Every model on the router keeps to one host: implicit caches are per host too.
+    expect(call('maker/claude').providerOptions).toEqual({ router: { session: label.chatId } })
+    expect(call('maker/other').providerOptions).toEqual({ router: { session: label.chatId } })
+  })
+
   it('counts a chat with an API provider’s counting endpoint, and never a harness’s', async () => {
     const counter = { url: (url: string) => `${url}/count`, fields: ['model'], read: () => 0 }
     const { registry, keys } = setup(Date.now, [{ ...keyed, tokenCounter: counter }, cli])

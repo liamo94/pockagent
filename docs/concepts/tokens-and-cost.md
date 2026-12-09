@@ -162,7 +162,9 @@ your plan covers the cost.
   sent the call to may charge more or less than its list price. It comes in `providerMetadata` too
   and is saved as `TokenUsage.billed`, which `costOf` uses before the price. A sum of calls keeps it
   only while every call has it: a call that broke off is estimated, so the total goes back to the
-  price.
+  price. The inspector's record keeps it too (since 7.9): before, it priced Claude's 1-hour cache
+  writes through OpenRouter at the 5-minute rate, since OpenRouter doesn't say how long a write
+  lasts.
 - **A plan's replies say what they'd have cost.** Claude Code reports a run's cost at API prices
   (`total_cost_usd`). The harness passes it through the AI SDK's `providerMetadata`, the place
   for anything a provider wants to add to a call, and it's saved as `TokenUsage.apiCost`. It's

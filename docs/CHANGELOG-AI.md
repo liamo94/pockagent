@@ -4,6 +4,31 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: prompt caching for Claude through OpenRouter (7.9)
+
+Tried on `anthropic/claude-haiku-5.5` through OpenRouter, $0.0016 in all.
+
+- **`@openrouter/ai-sdk-provider` 3.1.0 reads Anthropic's cache marks**: `providerOptions` of
+  `anthropic: { cacheControl }` (or `openrouter: { cacheControl }`) on a message becomes
+  `cache_control` on its last text block, TTL and all. So the middleware Anthropic keys already
+  had works unchanged. `cacheBreakpoints` can now be a test of the model ID, true for
+  `anthropic/…`.
+- **OpenRouter caches Claude on whichever host serves it** (five for Haiku 5.5), and only keeps a
+  chat on one host after it has seen a read from the cache, unless the request has a
+  `session_id`. Each OpenRouter reply now sends the chat's id as one. Every call in the trial went
+  to Claude Platform on AWS, with or without it.
+- **Its usage has reads and writes, not their TTL**: `prompt_tokens_details.cached_tokens` and
+  `cache_write_tokens`, with `prompt_tokens` counting both. The billed cost (and `/generation`'s
+  `cache_discount`) showed a 1-hour write at 2× input and a 5-minute one at 1.25×, as on a key.
+- **Its model list prices the 1-hour write** (`input_cache_write_1h`), now read into
+  `ModelPrice.cacheWriteHour`. It also lists **a second price for long prompts**
+  (`pricing.overrides`, five times as much past 100K tokens on Haiku 5.5), which we don't read yet
+  (ROADMAP 7.23).
+- **The cache follows the tokens**: a new chat that started with the same 1,881 tokens read the
+  first chat's cache.
+- The inspector didn't keep what OpenRouter billed (the recorder dropped `providerMetadata`), so
+  it priced calls itself. Fixed.
+
 ## 2026-12-09: Gemini and OpenRouter with real keys (7.8)
 
 Tried with a Gemini free-tier key and OpenRouter's `:free` models.

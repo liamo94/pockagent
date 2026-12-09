@@ -1,4 +1,4 @@
-import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
+import type { LanguageModelV4, SharedV4ProviderOptions, TranscriptionModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo, ModelPrice, ProviderId } from '@shared/types'
 import type { TokenCounter } from '../count-tokens'
 
@@ -23,9 +23,16 @@ interface Base {
   /**
    * The provider only caches a prompt up to breakpoints the request marks, so pockagent marks them
    * (core/ai/prompt-caching.ts). Anthropic does. OpenAI caches without being asked, and a harness
-   * like Claude Code manages its own cache.
+   * like Claude Code manages its own cache. A provider with models from many makers says which of
+   * its models need them: OpenRouter's Claude does (7.9), its other models cache on their own.
    */
-  cacheBreakpoints?: boolean
+  cacheBreakpoints?: boolean | ((modelId: string) => boolean)
+  /**
+   * For a router that sends each request to one of several hosts, each with its own cache: the
+   * options that keep a chat on one host, so the next turn finds what this one cached (OpenRouter's
+   * `session_id`). `chatId` names the chat.
+   */
+  sameHost?(chatId: string): SharedV4ProviderOptions
   /**
    * The provider can say why a request missed the cache (core/ai/cache-diagnosis.ts), so recorded
    * replies ask it. Anthropic can.

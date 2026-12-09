@@ -189,7 +189,8 @@ export class RequestRecorder {
           request.body = withoutFiles(result.request?.body)
           const { content, finishReason, usage } = result
           this.add(request, { type: 'result', content, finishReason, usage }, info.price)
-          request.usage = withPrice(fromProviderUsage(usage), info.price)
+          // The metadata says what OpenRouter billed, which the cache's prices alone can't tell (7.9).
+          request.usage = withPrice(fromProviderUsage(usage, result.providerMetadata), info.price)
           this.end(request)
           return result
         } catch (error) {
@@ -238,7 +239,7 @@ export class RequestRecorder {
     price: ModelPrice | undefined,
   ): void {
     request.events.push({ at: Date.now() - request.startedAt, part: withoutFiles(part) })
-    if (part.type === 'finish') request.usage = withPrice(fromProviderUsage(part.usage), price)
+    if (part.type === 'finish') request.usage = withPrice(fromProviderUsage(part.usage, part.providerMetadata), price)
     else if (part.type === 'error') request.error = errorText(part.error)
     this.onChange()
   }

@@ -1,6 +1,7 @@
 import type { JSONValue, LanguageModelV4, LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { wrapLanguageModel } from 'ai'
+import { isRouterClaude } from '@shared/cache-warmth'
 import { strictSchema } from '@shared/structured'
 import type { ModelInfo, ModelPrice, ReasoningLevel } from '@shared/types'
 import type { ApiKeyProvider } from '../definition'
@@ -15,7 +16,15 @@ interface RouterModel {
   description?: string
   context_length?: number
   architecture?: { input_modalities?: string[]; output_modalities?: string[] }
-  pricing?: { prompt?: string; completion?: string; input_cache_read?: string; input_cache_write?: string }
+  pricing?: {
+    prompt?: string
+    completion?: string
+    input_cache_read?: string
+    /** Writing to the cache: for Claude, the 5-minute cache. */
+    input_cache_write?: string
+    /** Writing to Claude's 1-hour cache. */
+    input_cache_write_1h?: string
+  }
   top_provider?: { max_completion_tokens?: number | null }
   supported_parameters?: string[]
   /** How it thinks: whether it can stop, and the efforts it takes (`none` among them when it can). */
@@ -34,11 +43,13 @@ function priceOf(m: RouterModel): ModelPrice | undefined {
   if (input === undefined || output === undefined) return undefined
   const cacheRead = perMillion(m.pricing?.input_cache_read)
   const cacheWrite = perMillion(m.pricing?.input_cache_write)
+  const cacheWriteHour = perMillion(m.pricing?.input_cache_write_1h)
   return {
     input,
     output,
     ...(cacheRead !== undefined ? { cacheRead } : {}),
     ...(cacheWrite !== undefined ? { cacheWrite } : {}),
+    ...(cacheWriteHour !== undefined ? { cacheWriteHour } : {}),
   }
 }
 
@@ -181,6 +192,12 @@ export const openrouter: ApiKeyProvider = {
   keyUrl: 'https://openrouter.ai/settings/keys',
   billingUrl: 'https://openrouter.ai/settings/credits',
   keyPlaceholder: 'sk-or-…',
+  // Claude caches only up to the breakpoints a request marks, and OpenRouter passes them through
+  // (7.9). Its other models cache on their own, or not at all.
+  cacheBreakpoints: isRouterClaude,
+  // Each host keeps its own cache, so a chat stays on one: the chat's id, which says nothing about
+  // what's in it. OpenRouter keeps it there until it's been quiet for an hour.
+  sameHost: (chatId) => ({ openrouter: { session_id: chatId } }),
   async listModels(key) {
     const auth = { Authorization: `Bearer ${key}` }
     // The model list is public, so it can't tell a bad key. This can.
