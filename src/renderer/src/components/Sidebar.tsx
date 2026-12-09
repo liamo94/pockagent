@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState } from 'react'
 import { ArchiveIcon, ChevronRightIcon, MoreHorizontalIcon, SearchIcon, SettingsIcon } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
+import { isListed } from '@shared/recent-chats'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
@@ -104,8 +105,8 @@ export function Sidebar() {
   const results = useSearch(query)
   const [showArchived, setShowArchived] = useState(false)
 
-  const listed = chats.filter((c) => !c.archivedAt)
-  const archived = chats.filter((c) => c.archivedAt)
+  const listed = chats.filter(isListed)
+  const archived = chats.filter((c) => c.archivedAt && !c.temporary)
   // Search results include archived chats; a result for a chat that's just been deleted is skipped.
   const found = (results ?? []).flatMap((r) => {
     const chat = chats.find((c) => c.id === r.chatId)

@@ -3,6 +3,7 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   BookTextIcon,
+  BookmarkPlusIcon,
   Building2Icon,
   CameraIcon,
   ChartColumnIcon,
@@ -37,6 +38,7 @@ import {
   LoaderIcon,
   MailIcon,
   Maximize2Icon,
+  MessageCircleDashedIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
   MessagesSquareIcon,
@@ -77,6 +79,7 @@ import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { rerunTarget } from '@shared/message-actions'
 import { siteOf, typedUrl } from '@shared/pages'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
+import { isListed } from '@shared/recent-chats'
 import { sameShape, savedShapes, shapeFieldNames } from '@shared/structured'
 import type { Appearance, ModelRef, ReplyFormat } from '@shared/types'
 import {
@@ -127,6 +130,8 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'pin-note': <PinIcon />,
   'show-pins': <PinIcon />,
   'new-chat': <SquarePenIcon />,
+  'new-temporary-chat': <MessageCircleDashedIcon />,
+  'keep-chat': <BookmarkPlusIcon />,
   'open-chat': <MessagesSquareIcon />,
   'next-unread-chat': <MailIcon />,
   'running-chats': <LoaderIcon />,
@@ -316,9 +321,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         messageId: r.messageId,
         lastActiveAt: r.lastActiveAt,
       }))
-    : chats
-        .filter((c) => !c.archivedAt)
-        .map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
+    : chats.filter(isListed).map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
   const shownChats = page === 'chat' ? allChats : allChats.slice(0, TOP_LEVEL_CHATS)
   const runningChats = fuzzySort(
     chats.filter((c) => isBusy(statuses[c.id])),

@@ -226,6 +226,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'find-in-chat': () => useStore.getState().openFind(),
   'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
+  'new-temporary-chat': () => useStore.getState().newTemporaryChat(),
+  'keep-chat': (ctx) => reportErrors(useStore.getState().keepChat(ctx.chat!)),
   'unarchive-chat': (ctx) => useStore.getState().unarchive(ctx.chat!),
   'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),
   'copy-summary': (ctx) =>

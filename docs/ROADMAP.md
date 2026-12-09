@@ -48,17 +48,13 @@ Intelligence without trying them against the real thing: trying each for real, a
 that. Tasks 14 and 15 are follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
 ask before using one.
 
-The order agreed at the start of the phase, one PR a task: the privacy tasks 1 (done) to 5; a
-review; then one sitting with keys and the Claude Code plan for 15, 14, 8 and 9; then the local
-ones, 10, 11 and 12, with 7 and 13 next to each other since both need a Swift helper, and 6 last,
-since it needs local models that really work; and a review at the end. 16 came from 1; its place
-is for the first review to decide.
+The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
+Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15, 14, 8 and 9; then
+17, since losing the Keychain entry loses every chat; then the local ones, 10, 11 and 12, with 7
+and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
+really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
+review.
 
-2. **Temporary chats,** never saved and left out of search.
-3. **Keep chats for a set time,** using the purge.
-4. **Encrypt the chat database** (SQLCipher, key in the Keychain), with a one-time migration that
-   keeps a backup.
-5. **Lock with Touch ID** (optional) before showing chat history.
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
    models.dev. Needs 6.13, and 7.7 for audio.
 7. **Transcribe on your Mac.** Apple's SpeechAnalyzer (macOS 26) transcribes on the device: free,
@@ -90,7 +86,10 @@ is for the first review to decide.
     errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
     big the window really is on this macOS. Its usage is estimated, so mark it as such (the
     reply's "~"). Then export the shortcut, read the action's identifier, and ship a signed
-    ready-made file (`shortcuts sign`) so the steps become one double-click.
+    ready-made file (`shortcuts sign`) so the steps become one double-click. Also see whether
+    `shortcuts run` reads its input from stdin (`--input-path -`): the chat goes through a file in
+    the temp folder now, deleted after, which a temporary chat (7.2) shouldn't need. Found by the
+    first review.
 13. **A Swift helper for Apple Intelligence.** The Foundation Models framework streams, says its
     window (`contextSize`), and has guided generation, which holds the model to a schema
     (structured output, 6.11). A small helper binary main runs, streaming text back over stdout,
@@ -109,6 +108,11 @@ is for the first review to decide.
     that go as text. Pins, memory facts, system prompts and personas are sent too, with every
     message of a chat, and ⌃⌥A's saved prompts fill in `{{clipboard}}` in main, where the window
     never sees it. Check each as it's saved (or filled in), with the same masks. Found by 7.1.
+17. **Moving or recovering the database key.** The chats can only be read with `database.key`,
+    which only this Mac's Keychain can decrypt (7.4). Moving to a new Mac without the Keychain, or
+    losing the Keychain entry, loses every chat. Offer a way out: show the key once to write down,
+    or export it with a password, and a way to give it back when the app can't unlock the chats.
+    Found by 7.4.
 
 ## Phase 8: Files and folders
 
@@ -243,7 +247,8 @@ and recovery better than we would.
 3. **Search filters:** by model, date, and chats with attachments.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
 5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,
-   from the usage log's `chat_id`.
+   from the usage log's `chat_id`. A temporary chat's (7.2) is logged too, but the chat is gone:
+   show those as "Temporary chats", with nothing to open.
 6. **Next and previous chat.** ⌃Tab goes in the order you used chats; add a pair of shortcuts that
    go down and up the sidebar instead, and keep going while held (`repeats`), like ⌥↑ and ⌥↓ do
    for messages. ⌥⌘↑ and ⌥⌘↓ look free (⌃↑ and ⌃↓ are Mission Control's), but `editsText` gives
@@ -388,3 +393,9 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   (6.21), Windows has the Windows AI APIs on Copilot+ PCs. Linux has nothing built in, so local
   models (6.13) fill that gap.
 - An iPhone companion that shares chats.
+- **Lock with Touch ID** (was 7.5), optional and off by default, locking chat history but not
+  quick answers. Moved here at the start of Phase 7's first review: locking the Mac covers most of
+  what it guards against (someone at your unlocked Mac), a prompt in the hotkey loop costs more
+  than it saves, and it only hides the window, since anything running as you can still open the
+  database while the Keychain is unlocked. Worth doing if screen sharing or a shared Mac makes it
+  matter. Electron's `systemPreferences.promptTouchID` makes it small.

@@ -7,7 +7,15 @@ import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
-import { CACHE_TTL_NAMES, CACHE_TTLS, type CacheTtl } from '@shared/settings'
+import {
+  CACHE_TTL_NAMES,
+  CACHE_TTLS,
+  KEEP_CHATS,
+  KEEP_CHATS_NAMES,
+  keepChatsFor,
+  type CacheTtl,
+  type KeepChats,
+} from '@shared/settings'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import { parseSpendingAmount, spendingLabel, type SpendingPeriod } from '@shared/spending'
@@ -24,6 +32,14 @@ import { formatCost } from '@shared/usage-display'
 import { rangeStart, usageReport } from '@shared/usage-report'
 import { Button } from '@/components/ui/button'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -36,7 +52,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useSpending } from '@/hooks/useSpending'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { formatShortcut, formatTokens, modelName, sameModel } from '@/lib/format'
 import { listOf } from '@shared/format'
@@ -162,6 +178,74 @@ function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string
       />
       <p className="mt-1.5 text-xs text-muted-foreground">Sent with every chat.</p>
     </div>
+  )
+}
+
+/**
+ * Settings → Privacy → Keep chats (7.3): erase chats this long after their last message. A shorter
+ * time that would erase chats now says how many and asks first, since they can't come back.
+ */
+function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: KeepChats) => void }) {
+  const [asking, setAsking] = useState<{ keep: KeepChats; count: number } | null>(null)
+  const pick = async (next: KeepChats): Promise<void> => {
+    const now = keepChatsFor(keep)
+    const then = keepChatsFor(next)
+    // Longer, or forever, erases nothing that wouldn't go anyway.
+    if (then === null || (now !== null && then >= now)) return onChange(next)
+    const count = await api.chats.countUnused(next)
+    if (count === 0) onChange(next)
+    else setAsking({ keep: next, count })
+  }
+  const chats = (n: number): string => `${n} ${n === 1 ? 'chat' : 'chats'}`
+  return (
+    <Row
+      label="Keep chats"
+      hint="Erase chats for good once they’ve had no message for this long, with their attachments. Chats you delete are erased within a day too, rather than after 30 days."
+    >
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline">
+            {KEEP_CHATS_NAMES[keep]}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={keep} onValueChange={(next) => reportErrors(pick(next as KeepChats))}>
+            {KEEP_CHATS.map((k) => (
+              <DropdownMenuRadioItem key={k} value={k}>
+                {KEEP_CHATS_NAMES[k]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={!!asking} onOpenChange={(open) => !open && setAsking(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Erase {chats(asking?.count ?? 0)}?</DialogTitle>
+            <DialogDescription>
+              {asking?.count === 1 ? 'It hasn’t' : 'They haven’t'} had a message in{' '}
+              {KEEP_CHATS_NAMES[asking?.keep ?? 'forever'].toLowerCase()}, so{' '}
+              {asking?.count === 1 ? 'it goes' : 'they go'} now, for good, with {asking?.count === 1 ? 'its' : 'their'}{' '}
+              attachments. Export a chat first to keep a copy.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-row justify-end">
+            <Button variant="secondary" onClick={() => setAsking(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                onChange(asking!.keep)
+                setAsking(null)
+              }}
+            >
+              Erase {chats(asking?.count ?? 0)}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Row>
   )
 }
 
@@ -482,6 +566,7 @@ export function SettingsView() {
           >
             <Switch checked={settings.checkSecrets} onCheckedChange={(checkSecrets) => update({ checkSecrets })} />
           </Row>
+          <KeepChatsRow keep={settings.keepChats} onChange={(keepChats) => update({ keepChats })} />
         </Section>
 
         <Section title="General">
