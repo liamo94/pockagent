@@ -963,6 +963,23 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     then "3:12 · 450 words". Clicking it plays it in Quick Look, and its ⋯ menu shows the
     transcript. ↩ before it's done says to wait for it or remove it, as for a page being fetched. The transcript is saved with the message
     (`extracted_text`), and the audio with it. You can't edit a transcript yet.
+  - **Removing the chip stops it** (7.22, Liam's choices): × on an audio chip that says
+    "Transcribing…", in the composer or a saved prompt's editor, aborts the call, quietly (no
+    toast). The chip's signal goes through `api.attachments.stopTranscribing` (by the id
+    `transcribe` was given) to the AI SDK's `abortSignal`: OpenAI's request is cancelled, and the
+    helper on the Mac is killed. Before, both ran to the end, and OpenAI's was billed.
+  - **A stopped OpenAI call counts once its audio had all gone** (Liam's choice): OpenAI may
+    finish, and charge for, work it has received, and nothing says whether it did. So a call
+    stopped after the upload finished is logged at its estimated cost (`estimated`, like a
+    stopped reply), and spending limits don't run low; one stopped during the upload logs
+    nothing. `watchUpload` sends the request body as a stream and notes when the last of it is
+    taken. OpenAI takes the streamed (chunked) upload as it took the whole one: checked live,
+    three 8-second clips, under $0.002.
+  - **"Downloading French…"** (Liam's choice): while the Mac fetches a language from Apple for
+    the first time, the chip says so, named in your language, then "Transcribing…" once it's
+    installed. The helper's `downloading` line reaches the chip as a `transcription-downloading`
+    event. × stops waiting for it, though macOS may finish the download anyway, which the next
+    one needs.
   - **Formats:** MP3, M4A (Voice Memos), WAV, AAC, FLAC, Ogg (including WhatsApp's `.opus`) and
     WebM. Video waits (8.13).
   - **Size:** the Mac takes anything you can attach. OpenAI takes 25 MB: a bigger file is shrunk first with macOS's `afconvert` to mono

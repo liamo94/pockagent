@@ -82,11 +82,6 @@ code (closing fences, ↩ and Tab inside a code block).
 
 ## Attachments
 
-- **Stop a transcription** (Phase 7). Removing audio while it's being transcribed should stop
-  it, and the chip should say when the Mac is downloading a language first. Today OpenAI's call
-  runs to the end, and is billed.
-  _Idea: cancelling: a model call is a request you can abort, and stopping work nobody will read
-  is what saves the money and the wait._
 - **Video files** (Phase 8). Transcribe a video's soundtrack.
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",

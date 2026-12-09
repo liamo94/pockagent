@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-09: stopping a call (7.22)
+
+- **Cancelling a request stops your wait, not necessarily the provider's work.** A hosted model
+  starts once it has your input, and closing the connection tells it you've gone, which it may or
+  may not act on. Nothing in the API says whether you were charged. So a transcription stopped
+  after its audio had all been uploaded is counted as spent, while one stopped before that, when
+  the provider never had the whole file, isn't. A stopped chat reply is the same, but there the
+  tokens stream back, so you can see how far it got.
+- **A model on your own machine stops when you stop it.** Killing the Mac's transcription process
+  ends the work there and then, and it was free anyway.
+
+See [transcription](concepts/transcription.md#stopping-one).
+
 ## 2026-12-09: checking the defaults (Phase 7 checkpoint review)
 
 - **"Does it think?" and "do you see it?" are two different defaults.** Claude Opus 4.7 hides its

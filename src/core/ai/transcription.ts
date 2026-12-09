@@ -51,6 +51,41 @@ export async function chooseTranscription(
   return options.prefer === 'openai' ? ((await options.provider()) ?? mac) : (mac ?? (await options.provider()))
 }
 
+/** What a transcription says while it works, for the chip that waits on it (7.22). */
+export interface TranscriptionWatch {
+  /**
+   * This Mac is downloading `language` (an identifier like `fr_FR`) from Apple first, once, and
+   * null once it has it.
+   */
+  downloading?: (language: string | null) => void
+  /** Sends a provider's requests, so the Transcriber can tell when the audio has all gone. */
+  fetch?: typeof globalThis.fetch
+}
+
+/**
+ * A fetch that calls `sent` once a request's body has all gone to the network (7.22). The body is
+ * passed on as a stream, and the last of it being taken is the upload finishing. Before that,
+ * stopping means the provider never had the whole audio; after, it may finish and charge for it.
+ */
+export function watchUpload(sent: () => void): typeof globalThis.fetch {
+  return async (input, init) => {
+    const request = new Request(input, init)
+    if (!request.body) {
+      sent()
+      return globalThis.fetch(request)
+    }
+    const body = request.body.pipeThrough(new TransformStream({ flush: () => sent() }))
+    return globalThis.fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body,
+      signal: request.signal,
+      // Node's fetch needs this to send a stream.
+      duplex: 'half',
+    } as RequestInit)
+  }
+}
+
 export interface Transcribed {
   text: string
   info: AudioInfo
@@ -63,8 +98,11 @@ export interface Transcribed {
 export class Transcriber {
   constructor(
     private deps: {
-      /** The model to transcribe this file with (chooseTranscription), or null when nothing can. */
-      model: (name: string) => Promise<TranscriptionChoice | null>
+      /**
+       * The model to transcribe this file with (chooseTranscription), or null when nothing can,
+       * made to tell `watch` how it's going.
+       */
+      model: (name: string, watch: TranscriptionWatch) => Promise<TranscriptionChoice | null>
       /** Shrinks audio to an M4A at speech quality (macOS's afconvert). */
       shrink: (data: Uint8Array, name: string) => Promise<Uint8Array>
       /** How long audio is (macOS's afinfo), or null when it can't tell. Asked last, when no one else knows. */
@@ -82,7 +120,8 @@ export class Transcriber {
   /**
    * Transcribes an audio file you're attaching, for `chatId` ('' for a new chat). `seconds` is how
    * long it is, as the UI read it; the model doesn't always say, and the price depends on it. When
-   * neither knows, `measure` asks; a shrunk copy is an M4A, which it can always read. Throws a
+   * neither knows, `measure` asks; a shrunk copy is an M4A, which it can always read. `signal`
+   * stops it (7.22), and `downloading` hears when the Mac fetches a language first. Throws a
    * sentence to show you.
    */
   async transcribe(input: {
@@ -90,12 +129,18 @@ export class Transcriber {
     data: Uint8Array
     seconds: number | null
     chatId: string
+    signal?: AbortSignal
+    downloading?: (language: string | null) => void
   }): Promise<Transcribed> {
-    const { name } = input
+    const { name, signal } = input
     const type = audioType(name)
     if (!type) throw new Error(`${name} isn’t an audio file pockagent can read.`)
     if (input.data.byteLength > MAX_AUDIO_BYTES) throw new Error(`${name} is too large to attach.`)
-    const choice = await this.deps.model(name)
+    let uploaded = false
+    const choice = await this.deps.model(name, {
+      ...(input.downloading ? { downloading: input.downloading } : {}),
+      fetch: watchUpload(() => (uploaded = true)),
+    })
     if (!choice) {
       throw new Error(
         macReadsAudio(name)
@@ -112,6 +157,7 @@ export class Transcriber {
       }
       sent = { name: name.replace(/\.[^.]+$/, '.m4a'), mediaType: 'audio/mp4', data }
     }
+    signal?.throwIfAborted()
 
     let result: Awaited<ReturnType<typeof transcribe>>
     try {
@@ -119,15 +165,30 @@ export class Transcriber {
       const model =
         this.deps.record?.(choice.model, { ref: choice.ref, label, price: choice.price, seconds: input.seconds }) ??
         choice.model
-      result = await transcribe({ model, audio: sent.data })
+      result = await transcribe({ model, audio: sent.data, ...(signal ? { abortSignal: signal } : {}) })
     } catch (error) {
+      if (signal?.aborted) {
+        // Stopped once the audio had all gone: the provider may finish and charge for it, so it
+        // counts as an estimate, and spending limits don't run low. Before that, nothing went.
+        if (uploaded) {
+          const seconds = input.seconds ?? (await this.deps.measure?.(sent.data, sent.name)) ?? null
+          this.logCall(input.chatId, choice, seconds, true)
+        }
+        throw new Error(`Stopped transcribing ${name}.`, { cause: error })
+      }
       throw new Error(`${name} couldn’t be transcribed. ${describeError(error)}`, { cause: error })
     }
     const seconds =
       input.seconds ?? result.durationInSeconds ?? (await this.deps.measure?.(sent.data, sent.name)) ?? null
+    this.logCall(input.chatId, choice, seconds)
+    const text = result.text.trim()
+    return { text, info: { seconds, words: countWords(text) }, ...sent }
+  }
+
+  private logCall(chatId: string, choice: TranscriptionChoice, seconds: number | null, estimated = false): void {
     this.deps.log({
       at: (this.deps.now ?? Date.now)(),
-      chatId: input.chatId,
+      chatId,
       kind: 'transcription',
       model: choice.ref,
       usage: {
@@ -135,9 +196,8 @@ export class Transcriber {
         outputTokens: 0,
         ...(seconds ? { audioSeconds: seconds } : {}),
         ...(choice.price ? { price: choice.price } : {}),
+        ...(estimated ? { estimated: true as const } : {}),
       },
     })
-    const text = result.text.trim()
-    return { text, info: { seconds, words: countWords(text) }, ...sent }
   }
 }

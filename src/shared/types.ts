@@ -702,5 +702,10 @@ export type AppEvent =
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */
   | { type: 'selection'; text: string }
+  /**
+   * The Mac is downloading a language from Apple before it can transcribe the audio `transcribe`
+   * was given `id` for (7.22). `language` is an identifier like `fr_FR`, and null once it's done.
+   */
+  | { type: 'transcription-downloading'; id: string; language: string | null }
   /** A screenshot from the "Ask about a screenshot" shortcut (⌃⌥S), to ask about in the answer view. */
   | { type: 'screenshot'; image: AttachmentInput }

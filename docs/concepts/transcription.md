@@ -47,6 +47,24 @@ Clicking it plays the audio; its ⋯ menu shows the transcript, which is exactly
 gets. The transcript is saved with the message and goes to the model on every request after, like
 any text file, as `<file name="memo.m4a">…</file>`.
 
+### Stopping one
+
+Removing the chip while it says "Transcribing…" stops the transcription (7.22). The chip's
+signal reaches the AI SDK's `transcribe` as `abortSignal`, the same way Stop reaches a streaming
+reply: the request to OpenAI is cancelled, and the helper running the Mac's model is killed.
+
+Cancelling a request stops your wait, but not necessarily the provider's work. OpenAI starts once
+it has the audio, and may finish (and charge for) a transcription nobody is waiting for. Nothing
+in the API says whether it did. So pockagent watches the upload (`watchUpload`, which sends the
+request body as a stream and notes when the last of it is taken): a call stopped after the audio
+had all gone is logged at its estimated cost, so spending limits don't run low, and one stopped
+before that logs nothing, since OpenAI never had the whole file. On the Mac, stopping is free and
+immediate.
+
+The first time the Mac transcribes a language, it downloads it from Apple, which can take a while.
+The helper says so with a `downloading` line, and the chip says "Downloading French…" until it's
+installed.
+
 Audio in a saved prompt works the same way. It's transcribed once, when you add it in Settings →
 Saved prompts, and its transcript is saved with the prompt. Each time the prompt runs, the message
 gets the audio and that transcript, so running a prompt never pays to transcribe it again. Usage

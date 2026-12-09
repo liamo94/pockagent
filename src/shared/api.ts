@@ -167,10 +167,19 @@ export interface PockagentApi {
     describeDocument(name: string, data: Uint8Array): Promise<DocumentInfo>
     /**
      * Transcribes an audio file you're attaching to `chatId` ('' for a new chat), whose usage it's
-     * logged under. `seconds` is its length, if the UI could read it. Resolves to the attachment,
-     * which may be a smaller copy of the file. Throws a sentence to show you.
+     * logged under. `seconds` is its length, if the UI could read it. `id` names it, for
+     * stopTranscribing and the `transcription-downloading` event. Resolves to the attachment, which
+     * may be a smaller copy of the file. Throws a sentence to show you.
      */
-    transcribe(name: string, data: Uint8Array, seconds: number | null, chatId: string): Promise<AttachmentInput>
+    transcribe(
+      name: string,
+      data: Uint8Array,
+      seconds: number | null,
+      chatId: string,
+      id: string,
+    ): Promise<AttachmentInput>
+    /** Stops transcribing the audio `transcribe` was given `id` for (7.22): its chip was removed. */
+    stopTranscribing(id: string): Promise<void>
     /** What this Mac can transcribe, for Settings → Audio (7.7). Empty off a Mac. */
     transcriptionLanguages(): Promise<TranscriptionLanguages>
     /** What the model reads of a sent attachment: an audio file's transcript, a page's text. Null for one with none. */
@@ -470,6 +479,7 @@ export const API_METHODS = {
     describePdf: true,
     describeDocument: true,
     transcribe: true,
+    stopTranscribing: true,
     transcriptionLanguages: true,
     text: true,
     sendPdfAsText: true,

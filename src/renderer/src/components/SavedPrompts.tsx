@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions } from '@/lib/attachment-actions'
-import { audioToAttachment, fileToAttachment } from '@/lib/attachments'
+import { audioToAttachment, fileToAttachment, type ChipWork } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
 import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useStore } from '@/lib/store'
@@ -110,16 +110,29 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   // Audio being transcribed or an image being described, by a key of its own, shown as a waiting
   // chip until it's saved.
   const [adding, setAdding] = useState<{ key: string; name: string; waiting: string }[]>([])
-  const removed = useRef(new Set<string>())
-  /** Shows a waiting chip while `work` runs, and saves what it makes unless × removed the chip. */
-  const addWhile = async (name: string, waiting: string, work: () => Promise<AttachmentInput>): Promise<void> => {
+  // What × on each waiting chip stops (7.22), by its key.
+  const working = useRef(new Map<string, AbortController>())
+  /** Shows a waiting chip while `work` runs, and saves what it makes unless × removed the chip, which stops it. */
+  const addWhile = async (
+    name: string,
+    waiting: string,
+    work: (chip: Required<ChipWork>) => Promise<AttachmentInput>,
+  ): Promise<void> => {
     const key = crypto.randomUUID()
+    const stop = new AbortController()
+    working.current.set(key, stop)
     setAdding((now) => [...now, { key, name, waiting }])
     try {
-      const attachment = await work()
-      // × on its chip meanwhile: it isn't saved, though the work was paid for.
-      if (!removed.current.has(key)) await api.prompts.addAttachment(prompt.id, attachment)
+      const attachment = await work({
+        signal: stop.signal,
+        waiting: (text) => setAdding((now) => now.map((t) => (t.key === key ? { ...t, waiting: text } : t))),
+      })
+      // × on its chip meanwhile: it isn't saved. Work that couldn't stop (describing) was paid for.
+      if (!stop.signal.aborted) await api.prompts.addAttachment(prompt.id, attachment)
+    } catch (error) {
+      if (!stop.signal.aborted) throw error
     } finally {
+      working.current.delete(key)
       setAdding((now) => now.filter((t) => t.key !== key))
     }
   }
@@ -130,7 +143,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
    * pay to transcribe it again. Logged in Usage with no chat.
    */
   const addAudio = (file: File): Promise<void> =>
-    addWhile(file.name, 'Transcribing…', () => audioToAttachment(file, null))
+    addWhile(file.name, 'Transcribing…', (chip) => audioToAttachment(file, null, chip))
   /**
    * An image is described once, now, for models that can't see (6.37), so a run on one of them
    * reads the description, as it does in a chat (6.29). Saved without one if no model could.
@@ -253,7 +266,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
             name={t.name}
             waiting={t.waiting}
             onRemove={() => {
-              removed.current.add(t.key)
+              working.current.get(t.key)?.abort()
               setAdding((now) => now.filter((other) => other.key !== t.key))
             }}
           />

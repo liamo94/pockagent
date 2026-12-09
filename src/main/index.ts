@@ -317,15 +317,20 @@ async function start(): Promise<void> {
     }),
     providers,
     transcriber: new Transcriber({
-      model: (name) =>
+      model: (name, watch) =>
         chooseTranscription(name, {
           prefer: settings.settings.transcriber,
           // In local-only mode a language the Mac hasn't got can't download (7.6).
           mac:
             process.platform === 'darwin'
-              ? macTranscription(runHelper, settings.settings.transcriptionLanguage, !settings.settings.localOnly)
+              ? macTranscription(
+                  runHelper,
+                  settings.settings.transcriptionLanguage,
+                  !settings.settings.localOnly,
+                  watch.downloading,
+                )
               : null,
-          provider: () => providers.transcriptionModel(),
+          provider: () => providers.transcriptionModel(watch.fetch),
           localOnly: settings.settings.localOnly,
         }),
       shrink: (data, name) => platform.shrinkAudio(data, name),

@@ -91,7 +91,8 @@ export interface Transcription<SignIn> {
   price?: ModelPrice
   /** The most it takes in one request; bigger audio is shrunk first. */
   maxBytes?: number
-  model(signIn: SignIn): TranscriptionModelV4
+  /** `fetch` replaces the one it sends requests with, to see when the audio has gone (7.22). */
+  model(signIn: SignIn, fetch?: typeof globalThis.fetch): TranscriptionModelV4
 }
 
 /**

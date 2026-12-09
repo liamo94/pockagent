@@ -33,6 +33,8 @@ export class MacTranscription implements TranscriptionModelV4 {
     private language: string | null,
     /** Whether a language this Mac hasn't got may download from Apple: not in local-only mode (7.6). */
     private download = true,
+    /** Hears when it does, and null once it has it, for the chip to say so (7.22). */
+    private downloading?: (language: string | null) => void,
   ) {}
 
   async doGenerate(options: TranscriptionModelV4CallOptions) {
@@ -42,12 +44,18 @@ export class MacTranscription implements TranscriptionModelV4 {
       const segments: { text: string; startSecond: number; endSecond: number }[] = []
       let language: string | undefined
       let seconds: number | undefined
+      let downloaded = false
       for await (const line of this.run(
         'transcribe',
         { path, language: this.language, download: this.download },
         options.abortSignal,
       )) {
-        if (line.type === 'segment' && typeof line.text === 'string') {
+        if (line.type === 'downloading' && typeof line.language === 'string') {
+          downloaded = true
+          this.downloading?.(line.language)
+        } else if (line.type === 'start' && downloaded) {
+          this.downloading?.(null)
+        } else if (line.type === 'segment' && typeof line.text === 'string') {
           segments.push({ text: line.text.trim(), startSecond: Number(line.start), endSecond: Number(line.end) })
         } else if (line.type === 'done') {
           if (typeof line.language === 'string') language = line.language
@@ -67,11 +75,16 @@ export class MacTranscription implements TranscriptionModelV4 {
 }
 
 /**
- * This Mac's transcription, in `language` (null for the Mac's own), downloading it if it may. Free,
- * so Usage shows $0.
+ * This Mac's transcription, in `language` (null for the Mac's own), downloading it if it may, and
+ * telling `downloading` when it does. Free, so Usage shows $0.
  */
-export const macTranscription = (run: RunHelper, language: string | null, download = true): TranscriptionChoice => ({
-  model: new MacTranscription(run, language, download),
+export const macTranscription = (
+  run: RunHelper,
+  language: string | null,
+  download = true,
+  downloading?: (language: string | null) => void,
+): TranscriptionChoice => ({
+  model: new MacTranscription(run, language, download, downloading),
   ref: { providerId: 'apple', modelId: 'speech-analyzer' },
   price: { input: 0, output: 0, audioMinute: 0 },
 })
