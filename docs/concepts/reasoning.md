@@ -168,9 +168,12 @@ asks, and each asks in its own words. Without them a reply can think for a while
 | Claude Code | the Agent SDK's `thinking` option, as Anthropic's            | every block empty (7.14)              |
 
 The AI SDK asks at a level for Anthropic and OpenAI, but not at Default, where it sends no setting
-at all and leaves everything to the provider. Anthropic's models from Opus 4.7 on think at Default
-anyway, deciding for themselves how much (adaptive thinking), but leave the text out
-(`display: 'omitted'` is their default). Older Claude models don't think unless asked.
+at all and leaves everything to the provider. The Claude 5 models (Sonnet 5, Opus 5, Haiku 5.5
+and later) think at Default anyway, deciding for themselves how much (adaptive thinking), but
+leave the text out (`display: 'omitted'` is their default). Opus 4.7 and 4.8 leave the text out
+by default too, but don't think at all unless asked, like older Claude models. Those are two
+separate defaults: whether a model thinks, and whether you see it. 7.18 took the second for the
+first and turned Opus 4.7's thinking on at Default; the checkpoint review after it put that back.
 
 So chat replies ask, at every level, wherever the model thinks: `ProviderDefinition.showThinking`
 says how for each provider, and `core/ai/show-thinking.ts` adds it to replies, continues and

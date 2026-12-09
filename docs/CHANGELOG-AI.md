@@ -4,6 +4,31 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-09: Phase 7 checkpoint review (7.8, 7.9, 7.18)
+
+Read against the installed SDKs (`@ai-sdk/anthropic` 4.0.95, `@openrouter/ai-sdk-provider`
+3.1.0, `@ai-sdk/google` 4.0.110), Anthropic's and OpenRouter's docs and models.dev. Nothing was
+sent: request bodies were checked with a fake `fetch`.
+
+- **Opus 4.7 and 4.8 don't think at Default.** 7.18 read "thinks unless told not to" from the AI
+  SDK's `display` default (`omitted` from Opus 4.7), but that's only whether you see the thought.
+  Anthropic's docs: leaving `thinking` out runs adaptive thinking on Sonnet 5, Opus 5, Haiku 5.5
+  and later, and no thinking on Opus 4.7 and 4.8. So 7.18 turned thinking on at Default for those
+  two, on a key and through OpenRouter. `thinksByDefault` is now the Claude 5 models.
+- **OpenRouter gives every tool result the tool message's cache mark.** The AI SDK keeps a step's
+  tool results in one message; `@openrouter/ai-sdk-provider` sends each as a `tool` message of its
+  own with the message's `cache_control`. Four tool calls in a step would make five breakpoints,
+  past Anthropic's (and OpenRouter's) four. `markBreakpoints` now marks the last tool result
+  itself, which `@ai-sdk/anthropic` did anyway. Latent: nothing calls tools until Phase 9.
+- **`session_id` is right**: OpenRouter's docs take it as a top-level body field (or
+  `x-session-id`), up to 256 characters, sticky for 60 minutes of quiet, and not with
+  `provider.order`. The provider spreads `providerOptions.openrouter` into the body, so it arrives.
+- **Long-prompt prices are wider than 7.9 found** (ROADMAP 7.23): models.dev has `cost.tiers` for
+  Haiku 5.5 on a key (5× past 100K), OpenAI's GPT-5.4 and later and GPT-6 (about 2× past 272K) and
+  Gemini 3.1 Pro (2× past 200K). A key returns no billed cost, so spending limits run low there.
+- Gemini's "free tier doesn't include this model" now says to add the key again after turning on
+  billing, since the model stays hidden until then (7.8's `refusedModels`).
+
 ## 2026-12-09: showing every provider's thinking (7.18)
 
 Tried on Haiku 5.5, Sonnet 5.5 and Haiku 4.5 (Anthropic key), gpt-6-luna, Gemini 3.5 Flash (free
@@ -15,7 +40,8 @@ tier) and Haiku 5.5 through OpenRouter, at Default and at a level. $0.0021 paid 
   effort above none. `@ai-sdk/google` 4.0.110 never sends `includeThoughts`. Chat replies now ask
   at Default too (`showThinking`).
 - **Claude from Opus 4.7 on thinks at Default and hides it**: Haiku 5.5 spent 29 thinking tokens
-  and sent an empty thought. Sonnet 5.5 chose not to think on the same question; Haiku 4.5
+  and sent an empty thought. (Wrong for Opus 4.7 and 4.8, which hide it but don't think unless
+  asked: see the checkpoint review above.) Sonnet 5.5 chose not to think on the same question; Haiku 4.5
   doesn't think unless asked.
 - **OpenRouter** sends Claude's thought empty at Default too. `reasoning: { enabled: true }` with
   no effort leaves the thinking to Claude, and OpenRouter then asks for `display: 'summarized'`

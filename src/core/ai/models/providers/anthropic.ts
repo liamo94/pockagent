@@ -6,14 +6,15 @@ import { chatModels } from '../model-lists'
 import { getJson } from './http'
 
 /**
- * Whether a Claude model thinks when the request doesn't say (7.18): Opus 4.7 and every model after
- * it decide for themselves (adaptive thinking), but send the thought empty unless asked for a
- * summary. Older ones think only when asked. `modelId` is Anthropic's (`claude-haiku-5-5`) or
- * OpenRouter's (`anthropic/claude-haiku-5.5`); a date after it is ignored.
+ * Whether a Claude model thinks when the request doesn't say (7.18): the Claude 5 models (Sonnet 5,
+ * Opus 5, Haiku 5.5 and after) decide for themselves (adaptive thinking), but send the thought empty
+ * unless asked for a summary. Opus 4.7 and 4.8 hide it the same way, but only think when asked, so
+ * they aren't: asking at Default would turn their thinking on (the checkpoint review after 7.18).
+ * `modelId` is Anthropic's (`claude-haiku-5-5`) or OpenRouter's (`anthropic/claude-haiku-5.5`).
  */
 export function thinksByDefault(modelId: string): boolean {
-  const version = /claude-[a-z]+-(\d+)(?:[.-](\d))?(?!\d)/.exec(modelId)
-  return !!version && Number(version[1]) + Number(version[2] ?? 0) / 10 >= 4.7
+  const version = /claude-[a-z]+-(\d+)/.exec(modelId)
+  return !!version && Number(version[1]) >= 5
 }
 
 export const anthropic: ApiKeyProvider = {

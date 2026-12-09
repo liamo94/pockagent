@@ -46,16 +46,26 @@ describe('which calls show their thinking', () => {
 })
 
 describe('Anthropic', () => {
-  it('knows which Claude models think when nobody asks: Opus 4.7 and after', () => {
+  it('knows which Claude models think when nobody asks: the Claude 5 models', () => {
     for (const id of [
       'claude-haiku-5-5',
       'claude-sonnet-5',
-      'claude-opus-4-7',
+      'claude-opus-5-5',
       'claude-fable-5-2',
       'anthropic/claude-haiku-5.5',
+      'anthropic/claude-sonnet-5',
     ])
       expect(thinksByDefault(id)).toBe(true)
-    for (const id of ['claude-haiku-4-5-20251001', 'claude-sonnet-4-6', 'claude-opus-4-20250514', 'claude-3-5-sonnet'])
+    // Opus 4.7 and 4.8 hide their thought too, but don't think unless asked.
+    for (const id of [
+      'claude-opus-4-7',
+      'claude-opus-4-8',
+      'anthropic/claude-opus-4.7',
+      'claude-haiku-4-5-20251001',
+      'claude-sonnet-4-6',
+      'claude-opus-4-20250514',
+      'claude-3-5-sonnet',
+    ])
       expect(thinksByDefault(id)).toBe(false)
   })
 
@@ -65,6 +75,8 @@ describe('Anthropic', () => {
       display: 'summarized',
     })
     expect((await bodyOf(anthropic, 'claude-haiku-4-5-20251001', 'provider-default')).thinking).toBeUndefined()
+    // Asking would turn Opus 4.7's thinking on, and Default means what the model does.
+    expect((await bodyOf(anthropic, 'claude-opus-4-7', 'provider-default')).thinking).toBeUndefined()
   })
 
   it('leaves a level and Off to the AI SDK, which already asks at a level', async () => {
@@ -107,5 +119,6 @@ describe('OpenRouter', () => {
     })
     expect((await bodyOf(openrouter, 'anthropic/claude-haiku-5.5', 'high')).reasoning).toEqual({ effort: 'high' })
     expect((await bodyOf(openrouter, 'openai/gpt-6-luna', 'provider-default')).reasoning).toBeUndefined()
+    expect((await bodyOf(openrouter, 'anthropic/claude-opus-4.8', 'provider-default')).reasoning).toBeUndefined()
   })
 })

@@ -114,8 +114,8 @@ Most of the hard parts of this repo come back to the KV cache:
   to the model (see [models on your Mac](models-and-providers.md#models-on-your-mac)).
 - **It's why long prompts cost more to serve.** Every token compares itself with every token
   before it, so reading twice as much is more than twice the work. Some providers charge more per
-  token past a size: Claude Haiku 5.5 on OpenRouter costs five times as much past 100K tokens
-  (ROADMAP.md, 7.23).
+  token past a size: Claude Haiku 5.5 costs five times as much past 100K tokens, and GPT-6 and
+  Gemini 3.1 Pro about twice past 272K and 200K (ROADMAP.md, 7.23).
 
 A big window isn't the same as using it well. Models are better at the start and end of a long
 context than the middle, and get worse at finding things as it fills. That's another reason to

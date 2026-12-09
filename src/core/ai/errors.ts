@@ -100,11 +100,12 @@ export function keyCantUse(error: unknown): boolean {
 
 /**
  * Gemini's free tier, which runs out by the minute and the day rather than by money. A limit of 0
- * is a model the free tier doesn't include at all (7.8 found Gemini's video model so).
+ * is a model the free tier doesn't include at all (7.8 found Gemini's video model so), which is
+ * hidden from then on (keyCantUse) until the key is added again.
  */
 const FREE_TIER: Record<'model-unavailable' | 'rate-limited', string> = {
   'model-unavailable':
-    'Gemini’s free tier doesn’t include this model. Pick another, or turn on billing for the key’s project in Google AI Studio.',
+    'Gemini’s free tier doesn’t include this model. Pick another, or turn on billing for the key’s project in Google AI Studio, then add the key again in Settings to see the model.',
   'rate-limited': 'You’ve used Gemini’s free-tier allowance for this model for now. Wait a minute, or pick another.',
 }
 

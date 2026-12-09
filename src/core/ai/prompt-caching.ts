@@ -28,6 +28,8 @@ export const cacheControl = (ttl: CacheTtl) => ({ type: 'ephemeral', ttl }) as c
 
 export const CACHE_CONTROL = cacheControl('5m')
 
+type CacheMark = ReturnType<typeof cacheControl>
+
 /**
  * Only calls whose beginning another call sends again. A title or summary is a one-off, and
  * writing it to the cache would only add a quarter to its price. A replay sends a reply's chat
@@ -87,12 +89,27 @@ export function markBreakpoints(prompt: LanguageModelV4Prompt, ttl: CacheTtl = '
   // The system prompt is the system messages the prompt starts with: -1 when there's none.
   const firstMessage = prompt.findIndex((message) => message.role !== 'system')
   const systemEnd = (firstMessage === -1 ? prompt.length : firstMessage) - 1
-  const mark = (message: LanguageModelV4Message): LanguageModelV4Message => {
-    const options = message.providerOptions
-    return {
-      ...message,
-      providerOptions: { ...options, anthropic: { ...options?.anthropic, cacheControl: cacheControl(ttl) } },
-    }
-  }
-  return prompt.map((message, i) => (i === systemEnd || i === prompt.length - 1 ? mark(message) : message))
+  return prompt.map((message, i) =>
+    i === systemEnd || i === prompt.length - 1 ? markMessage(message, cacheControl(ttl)) : message,
+  )
+}
+
+/** `part`, or a message, with Anthropic's cache mark in its options. */
+const withMark = <T extends { providerOptions?: SharedV4ProviderOptions }>(part: T, mark: CacheMark): T =>
+  ({
+    ...part,
+    providerOptions: { ...part.providerOptions, anthropic: { ...part.providerOptions?.anthropic, cacheControl: mark } },
+  }) as T
+
+/**
+ * A breakpoint at the end of `message`. A round of tools' results is one message here, but
+ * OpenRouter sends each result as a message of its own and gives each the message's mark: four
+ * tool calls in one step would make five breakpoints, past Anthropic's four, and a refused request.
+ * So the mark goes on the last result, where @ai-sdk/anthropic puts it anyway.
+ */
+function markMessage(message: LanguageModelV4Message, mark: CacheMark): LanguageModelV4Message {
+  if (message.role !== 'tool') return withMark(message, mark)
+  const last = message.content.findLastIndex((part) => part.type === 'tool-result')
+  if (last === -1) return withMark(message, mark)
+  return { ...message, content: message.content.map((part, i) => (i === last ? withMark(part, mark) : part)) }
 }

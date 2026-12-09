@@ -57,7 +57,7 @@ models that really work (done); then 16 (done); and a review at the end (done). 
 review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
 placed them at that review: 8 (done), 9 (done) and 18 (done) in one sitting with the keys, then
 20 and 22, finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
-23 came from 9 and still needs a place.
+23 came from 9 and 24 from the checkpoint review after 18; both still need a place.
 
 20. **A new recovery code.** If the code leaks, anyone with it and a copy of the data folder (a
     backup, an old disk) can read the chats. Make a new key and rekey the database with it
@@ -73,8 +73,18 @@ placed them at that review: 8 (done), 9 (done) and 18 (done) in one sitting with
     prompt size (`pricing.overrides`): Claude Haiku 5.5 costs five times as much per token, cache
     included, once a prompt passes 100K tokens. `ModelPrice` has one price, so the cold-chat note,
     the cost tier and any cost worked out from the price run low for a long chat. What OpenRouter
-    billed is still right. Check whether models.dev says the same for Anthropic and Gemini keys.
-    Found by 9. Concept page: tokens and cost.
+    billed is still right. Checked at the checkpoint review: models.dev has the same for keys,
+    as `cost.tiers` (`{ type: 'context', size }`). Haiku 5.5 five times past 100K on an Anthropic
+    key; about twice past 272K on OpenAI's GPT-5.4 and later and every GPT-6; twice past 200K on
+    Gemini 3.1 Pro. A key has no billed cost, so there the reply's cost, the usage dashboard and
+    spending limits all run low for a long prompt. Read the tiers into `ModelPrice` and price each
+    call by its input. Found by 9. Concept page: tokens and cost.
+24. **A chat's model when the pickers hide it.** The window looks a model up (its price, name,
+    whether it sees images) in the providers' lists (`s.providers`), which have only what the
+    pickers show. A chat on an OpenRouter model you've unticked isn't found: the cold-chat note
+    gives no cost, for one. Main has them all (`ProviderRegistry.models()`, which measures the
+    chat for the nearly-full warning); the window needs them too, for the chats it shows. Found by
+    the checkpoint review.
 
 ## Phase 8: Files and folders
 
