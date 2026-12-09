@@ -12,7 +12,7 @@ import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
-import { encryptInPlace } from '@core/storage/encryption'
+import { ChatsLocked, unlockChats } from '@core/storage/database-key'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { today } from '@shared/placeholders'
@@ -31,11 +31,12 @@ import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
-import { databaseKey } from './database-key'
+import { keychain } from './database-key'
 import { notifyReply, notifySpending } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
+import { askToUnlock } from './unlock-window'
 import { ChatWindow } from './window'
 
 /**
@@ -67,23 +68,38 @@ async function start(): Promise<void> {
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
   // Chats are encrypted (7.4), with a key the Keychain keeps. A plain file from before is
-  // encrypted once, here. If either fails, the chats are left as they are and the app says why.
+  // encrypted once, here. When the key can't be had, a window asks for the recovery code (7.17)
+  // and this tries again; anything else leaves the chats as they are and says why.
   const chatsPath = join(dataDir, 'chats.sqlite')
-  let saved: SqliteChatStore
-  try {
-    const key = await databaseKey(dataDir)
-    encryptInPlace(chatsPath, key)
-    saved = new SqliteChatStore(chatsPath, Date.now, { key })
-  } catch (error) {
-    const wrongKey = (error as { code?: string }).code === 'SQLITE_NOTADB'
-    dialog.showErrorBox(
-      'pockagent can’t open your chats',
-      wrongKey
-        ? `The key in database.key doesn’t open them. They’re still there, encrypted, in ${chatsPath}.`
-        : (error as Error).message,
-    )
-    app.quit()
-    return
+  let saved: SqliteChatStore | null = null
+  let databaseKey = ''
+  // A menu bar app: closing a window never quits it. Only the unlock window could be the last one.
+  app.on('window-all-closed', () => {})
+  while (!saved) {
+    try {
+      const keys = await keychain()
+      try {
+        databaseKey = await unlockChats(dataDir, keys)
+      } catch (error) {
+        if (!(error instanceof ChatsLocked)) throw error
+        nativeTheme.themeSource = settings.settings.appearance
+        const goOn = await askToUnlock({
+          locked: error,
+          dataDir,
+          keychain: keys,
+          theme: settings.settings.theme,
+          // The code came from somewhere you keep it; a fresh start has a new key, not yet saved.
+          onUnlocked: (withCode) => state.setRecoveryCodeSaved(withCode),
+        })
+        if (!goOn) return app.quit()
+        continue
+      }
+      saved = new SqliteChatStore(chatsPath, Date.now, { key: databaseKey })
+    } catch (error) {
+      dialog.showErrorBox('pockagent can’t open your chats', (error as Error).message)
+      app.quit()
+      return
+    }
   }
   // Temporary chats (7.2) live in a second database in memory, never on disk.
   const store = new WithTemporaryChats(saved, new SqliteChatStore(':memory:', Date.now, { temporary: true }))
@@ -283,6 +299,7 @@ async function start(): Promise<void> {
       log: logUsage,
     }),
     settings,
+    databaseKey,
     state,
     commands,
     clipboard,

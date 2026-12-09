@@ -78,7 +78,9 @@ core/
                   WithTemporaryChats puts a second, in-memory SqliteChatStore for temporary
                   chats beside the saved one, behind the same interface. encryption.ts opens
                   the database with its key, and encrypts a plain one once (finishing a run
-                  that was cut off first).
+                  that was cut off first). database-key.ts keeps that key in database.key, with
+                  the Keychain passed in, and says why when it can't unlock the chats;
+                  recovery-code.ts writes the key out as the code you keep, and reads it back.
                   prompt-files.ts reads a saved prompt's files to attach.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
@@ -133,11 +135,13 @@ All in `~/Library/Application Support/pockagent/`:
 | `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                   |
 | `state.json`    | Model lists, window sizes, how to reach Claude Code, ⌘K's recent commands. Safe to delete                                         |
 | `keys.json`     | API keys, encrypted with the macOS Keychain                                                                                       |
-| `database.key`  | The key chats.sqlite is encrypted with, itself encrypted with the Keychain                                                        |
+| `database.key`  | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code      |
 | `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                                                                  |
 
 Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data. A copy
-of `chats.sqlite` needs `database.key` beside it: the database is encrypted (7.4).
+of `chats.sqlite` needs `database.key` beside it: the database is encrypted (7.4). On another Mac
+the Keychain can't read that key, so the app asks for the recovery code (7.17). Starting fresh
+there leaves `chats-locked-<date>.sqlite` (and `database-locked-<date>.key`) in the folder.
 
 ## Adding things
 

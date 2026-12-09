@@ -22,6 +22,8 @@ export interface AppContext {
   /** Turns audio you attach into text (core/ai/transcription.ts). */
   transcriber: Transcriber
   settings: SettingsStore
+  /** The key chats.sqlite is encrypted with (core/storage/database-key.ts), for the recovery code. */
+  databaseKey: string
   /** Things the app remembers, like ⌘K's recent commands (state.json). */
   state: AppState
   commands: CommandRegistry

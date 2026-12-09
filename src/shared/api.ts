@@ -359,12 +359,46 @@ export interface PockagentApi {
      */
     open(kind: PreviewKind, code: string, web: boolean, scripts: boolean): Promise<string>
   }
+  /** The recovery code (7.17): the database key written out, to unlock the chats elsewhere. */
+  privacy: {
+    /** The code, `K7QM-3XPA-…`. Showing it counts as saving it. */
+    recoveryCode(): Promise<string>
+    /** Copies the code, marked concealed so clipboard managers leave it out of their history. */
+    copyRecoveryCode(): Promise<void>
+    /** Whether the code has been shown or copied since this key was made, for Settings' nudge. */
+    recoveryCodeSaved(): Promise<boolean>
+  }
+  /**
+   * The window that opens instead of the app when the chats can't be unlocked at launch
+   * (main/unlock-window.ts). Only that window has it, and the app's window doesn't.
+   */
+  unlock: {
+    problem(): Promise<LockedProblem>
+    /** Unlocks the chats with your recovery code; the app then opens as usual. Throws a sentence to show you. */
+    recover(code: string): Promise<void>
+    /** Moves the chats aside and opens the app with none. Resolves to the name they were given. */
+    startFresh(): Promise<string>
+    quit(): Promise<void>
+  }
   onEvent(listener: (event: AppEvent) => void): () => void
   /** Where a file or folder you dropped is on disk. Runs in the preload script, without main. */
   pathForFile(file: File): string
 }
 
-export type ApiGroups = Omit<PockagentApi, 'onEvent' | 'pathForFile'>
+/** Why the chats couldn't be unlocked, for the unlock window. */
+export interface LockedProblem {
+  reason: 'unreadable' | 'missing' | 'wrong'
+  /** What went wrong, as a sentence. */
+  message: string
+  chatsPath: string
+  /** Settings' theme, for the window to match the app. */
+  theme: string
+}
+
+/** What the app's window can call. */
+export type ApiGroups = Omit<PockagentApi, 'onEvent' | 'pathForFile' | 'unlock'>
+/** What the unlock window can call. */
+export type UnlockApi = PockagentApi['unlock']
 
 /**
  * Every method name, so the preload script can build the bridge. Typecheck fails if one in
@@ -484,7 +518,9 @@ export const API_METHODS = {
   },
   images: { fetch: true },
   previews: { open: true },
-} satisfies { [G in keyof ApiGroups]: Record<keyof ApiGroups[G], true> }
+  privacy: { recoveryCode: true, copyRecoveryCode: true, recoveryCodeSaved: true },
+  unlock: { problem: true, recover: true, startFresh: true, quit: true },
+} satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */
 export const IPC = {

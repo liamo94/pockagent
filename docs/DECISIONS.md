@@ -1605,7 +1605,8 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - **The key** is 32 random bytes, used raw (`PRAGMA key = "x'…'"`), so opening skips
     SQLCipher's passphrase stretching: a random key doesn't need it. It's made on first launch and
     kept in `database.key`, encrypted with safeStorage (the Keychain), as API keys are
-    (`main/database-key.ts`). It's always on: there's no setting, since there's nothing to choose.
+    (`core/storage/database-key.ts`). It's always on: there's no setting, since there's nothing to
+    choose.
   - **A plain file from before is encrypted once, in place,** at launch (`encryptInPlace` in
     `core/storage/encryption.ts`): out of WAL mode, `PRAGMA rekey` rewrites every page encrypted
     over the plain one, and the result has to pass `quick_check` with the same number of chats,
@@ -1618,12 +1619,45 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     the key, with the copy's row counts, the copy is erased; if not, the copy goes back (any
     journal or log beside the file is removed first, since SQLite would apply it to the copy) and
     it's encrypted again. A copy cut short means it stopped before touching the file.
-  - **Without the key, it stops rather than starting over:** if the Keychain can't decrypt
+  - **Without the key, it never starts over by itself:** if the Keychain can't decrypt
     `database.key`, or the key is gone, while the database is encrypted, or the key doesn't open
-    it, the app says so and quits, and the chats stay as they are. It never makes a new key over
-    an encrypted file. When nothing is encrypted yet (the file is plain, empty or missing, with no
-    copy mid-encryption), a key it can't read is replaced with a new one: nothing used it. The key
-    file is written through a temporary file, so a crash can't leave half of it (Review 1).
+    it, the app asks for the recovery code (7.17, below), and the chats stay as they are until you
+    pick. It never makes a new key over an encrypted file. When nothing is encrypted yet (the file
+    is plain, empty or missing, with no copy mid-encryption), a key it can't read is replaced with
+    a new one: nothing used it. The key file is written through a temporary file, so a crash can't
+    leave half of it (Review 1). The logic is `core/storage/database-key.ts`, with the Keychain
+    passed in, so tests can play another Mac; `main/database-key.ts` only hands it safeStorage.
+- **The recovery code** (7.17) is the way out when the Keychain can't help: a new Mac, or a lost
+  Keychain entry. Without it, either loses every chat.
+  - **It's the key itself, written out** (`core/storage/recovery-code.ts`): the 32 bytes plus 3
+    bytes of SHA-256 checksum in Crockford's base32, 56 characters in 14 groups of 4
+    (`QM30-5YZS-…`). There's no I, L, O or U, and typing one of the first three reads as the digit
+    it looks like; case, spaces and dashes don't matter. The checksum catches a typo before
+    anything is tried (one in 16 million gets through, and then the database itself says no). The
+    raw 64-hex key works too. Not a password-protected file: a code in your password manager is one
+    thing to keep rather than a file and a password, and it needs no crypto of our own.
+  - **Settings → Privacy → Recovery code → Show…, or ⌘K → Recovery code…, any time.** Anyone who
+    can open the app can read the chats anyway, so showing it again risks nothing, and you can
+    save it later if you skipped it. Copy marks the clipboard concealed
+    (`org.nspasteboard.ConcealedType`), as password managers do, so clipboard managers leave it out
+    of their history.
+  - **One nudge, no quiz:** the Settings row says "Not saved yet" until the code has been shown or
+    copied once for this key (`recoveryCodeSaved` in state.json). A fresh start makes a new key, so
+    it says so again. It can always be shown again while this Mac works, so checking you typed it
+    down adds friction for little.
+  - **When the chats can't be unlocked at launch,** a small window opens instead of the app
+    (`main/unlock-window.ts`, the app's own page as `#unlock`): it says why (the Keychain can't
+    read the key, the key is missing, or it doesn't open them) and where the chats are, and offers:
+    - **Unlock:** enter the code. Only a code that opens the chats is saved, encrypted for this
+      Mac's Keychain, and the app opens as usual from then on. Moving to a new Mac is copying the
+      data folder across and entering the code once.
+    - **Start fresh…:** asks first, then moves the chats aside, still encrypted, as
+      `chats-locked-<date>.sqlite` (with its log, and `database-locked-<date>.key`), and opens the
+      app with none and a new key. The code still opens the old file: quit, put it back as
+      `chats.sqlite`, and the app asks for the code (the new key doesn't open it).
+    - **Quit,** leaving everything as it was.
+  - Other failures (the Keychain unavailable, a broken file) still show an error box and quit:
+    a code can't fix them.
   - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
     before 7.4 sees "file is not a database". Run older branches with `POCKAGENT_DATA_DIR`.
   - To look inside with another tool (DB Browser for SQLite's SQLCipher mode, the `sqlcipher`

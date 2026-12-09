@@ -6,7 +6,7 @@ import Database from 'better-sqlite3-multiple-ciphers'
  * Encrypting chats.sqlite (7.4). better-sqlite3-multiple-ciphers is better-sqlite3 built with
  * SQLite3 Multiple Ciphers, which encrypts every page of the file. We use its SQLCipher 4 scheme,
  * so tools that read SQLCipher (DB Browser for SQLite, the `sqlcipher` shell) can open the file
- * with the key. The key is 32 random bytes, kept encrypted by the Keychain (main/database-key.ts).
+ * with the key. The key is 32 random bytes, kept encrypted by the Keychain (database-key.ts).
  * A raw key skips SQLCipher's slow passphrase stretching: it's random already.
  */
 
@@ -72,6 +72,15 @@ function checked(path: string, key: string | null): number[] | null {
     return using(path, key, (db) => (db.pragma('quick_check', { simple: true }) === 'ok' ? counts(db) : null), true)
   } catch {
     return null
+  }
+}
+
+/** Whether `key` opens the database at `path`. A wrong key reads as noise: "file is not a database". */
+export function opensWith(path: string, key: string): boolean {
+  try {
+    return using(path, key, (db) => !!db.prepare('SELECT COUNT(*) FROM sqlite_master').get(), true)
+  } catch {
+    return false
   }
 }
 

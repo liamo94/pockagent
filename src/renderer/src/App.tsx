@@ -18,6 +18,7 @@ import { QuickView } from './components/QuickView'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar } from './components/Sidebar'
 import { RememberDialog } from './components/Memory'
+import { RecoveryCodeDialog } from './components/RecoveryCode'
 import { PinDialog } from './components/Pins'
 import { SystemPromptDialog } from './components/SystemPromptDialog'
 import { Welcome } from './components/Welcome'
@@ -128,6 +129,7 @@ export function App() {
       </div>
       <CommandPalette />
       <SystemPromptDialog />
+      <RecoveryCodeDialog />
       <PinDialog />
       <RememberDialog />
       <FolderPicker />
