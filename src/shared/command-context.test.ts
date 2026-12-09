@@ -233,6 +233,13 @@ describe('quickStart', () => {
     expect(quickStart(gone, null).model).toBe(opus)
   })
 
+  it('keeps the setting’s model when it’s one the pickers leave out (7.24)', () => {
+    const routed = { providerId: 'openrouter', modelId: 'unticked/model' } as const
+    const unticked = { ...state, models: [...state.models, { ...routed, name: 'Unticked' } as ModelInfo] }
+    const quick = { ...unticked, settings: { ...state.settings!, quickModel: routed } }
+    expect(quickStart(quick, null).model).toEqual(routed)
+  })
+
   it('follows new chats when the settings say the same', () => {
     const same = { ...state, settings: { ...state.settings!, quickModel: null, quickThinking: null } }
     expect(quickStart(same, null)).toMatchObject({ model: opus, reasoning: 'high' })
@@ -241,19 +248,24 @@ describe('quickStart', () => {
   it('sends Off as the lowest level on a model that can’t turn thinking off, as a chat does', () => {
     const start = quickStart(state, sonnetCode)
     expect(start.reasoning).toBe('none')
-    expect(levelToSend(start.reasoning!, availableModel(providers, sonnetCode))).toBe('low')
+    expect(
+      levelToSend(
+        start.reasoning!,
+        availableModel(
+          providers.flatMap((p) => p.models),
+          sonnetCode,
+        ),
+      ),
+    ).toBe('low')
   })
 
   describe('with a screenshot', () => {
     const mini = { providerId: 'anthropic', modelId: 'mini' }
+    const withMini = [...anthropic.models, { ...mini, name: 'Mini', capabilities: { vision: false } }]
     const blind = {
       ...state,
-      providers: [
-        {
-          ...anthropic,
-          models: [...anthropic.models, { ...mini, name: 'Mini', capabilities: { vision: false } }],
-        },
-      ] as ProviderInfo[],
+      providers: [{ ...anthropic, models: withMini }] as ProviderInfo[],
+      models: withMini,
       settings: { ...state.settings!, newChatPersona: null, quickModel: mini },
       defaultModel: opus,
     }
@@ -271,11 +283,11 @@ describe('quickStart', () => {
     })
 
     it('keeps it when no connected model can see', () => {
+      const onlyMini = [{ ...mini, name: 'Mini', capabilities: { vision: false } }]
       const none = {
         ...blind,
-        providers: [
-          { ...anthropic, models: [{ ...mini, name: 'Mini', capabilities: { vision: false } }] },
-        ] as ProviderInfo[],
+        providers: [{ ...anthropic, models: onlyMini }] as ProviderInfo[],
+        models: onlyMini,
         defaultModel: mini,
       }
       expect(quickModelFor(none, null, true)).toEqual({ model: mini, insteadOf: null })

@@ -312,16 +312,13 @@ export function PromptModel({
   none?: string
 }) {
   const connected = useStore((s) => s.providers).filter((p) => p.connected)
+  // Named from every model, so one you've since left out of the pickers still shows its name (7.24).
+  const models = useStore((s) => s.models)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button size="sm" variant="outline" className="max-w-48 truncate">
-          {value
-            ? modelName(
-                connected.flatMap((p) => p.models),
-                value,
-              )
-            : none}
+          {value ? modelName(models, value) : none}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">

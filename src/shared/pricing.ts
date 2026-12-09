@@ -65,8 +65,11 @@ export function formatPrice(price: ModelPrice): string {
   return `${usd(price.input)} in · ${usd(price.output)} out per million tokens${tiers}`
 }
 
-/** How big a call's prompt was, for its tier: the last call's, for a reply in two goes. */
-export const promptSize = (usage: TokenUsage): number => usage.contextTokens ?? usage.inputTokens
+/**
+ * How big a call's prompt was, for its tier (7.23). For several calls added up, the biggest one's:
+ * their prompts together were never sent at once.
+ */
+export const promptSize = (usage: TokenUsage): number => usage.promptTokens ?? usage.contextTokens ?? usage.inputTokens
 
 /**
  * What a reply cost in USD: what the provider billed when it says (OpenRouter), else at the price

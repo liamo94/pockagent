@@ -10,7 +10,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { api, reportErrors } from '@/lib/api'
+import { formatBytes } from '@/lib/attachments'
 import { useStore } from '@/lib/store'
+
+/** How fast a new code rewrites the chats: measured at about 9.5 seconds a GB on an M-series Mac. */
+const REKEY_BYTES_A_SECOND = 100_000_000
 
 /**
  * The recovery code (7.17), from Settings → Privacy or ⌘K: the key your chats are encrypted with,
@@ -56,6 +60,19 @@ function Steps({
     }
   }, [start])
 
+  // A big database takes a while, and main can do nothing else meanwhile, so the question says so.
+  const [size, setSize] = useState<number | null>(null)
+  const asking = step === 'ask'
+  useEffect(() => {
+    if (!asking) return
+    let current = true
+    void api.privacy.chatsSize().then((s) => current && setSize(s))
+    return () => {
+      current = false
+    }
+  }, [asking])
+  const seconds = size === null ? 0 : Math.round(size / REKEY_BYTES_A_SECOND)
+
   const make = (): void => {
     setStep('making')
     onMaking(true)
@@ -83,6 +100,8 @@ function Steps({
             Your chats get a new key, and your current code stops opening them. A backup from before now (Time Machine,
             a copy of the data folder) still opens only with the current code, so keep that as long as you keep the
             backup.
+            {seconds >= 3 &&
+              ` Your chats take up ${formatBytes(size!)}, so this takes about ${seconds} seconds, and pockagent stops responding until it’s done.`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex-row justify-end">

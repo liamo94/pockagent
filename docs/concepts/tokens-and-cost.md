@@ -189,7 +189,9 @@ your plan covers the cost.
   `context_over_200k`), OpenRouter as `pricing.overrides` (`min_prompt_tokens`), and both become
   `ModelPrice.tiers`. `costOf` picks the tier by the call's prompt (`priceAt`), cache reads and
   writes included, so a reply, the usage log and spending limits all come out right; so does the
-  cold-chat note's next message, by the chat's size. A cache price the tier leaves out goes up as
+  cold-chat note's next message, by the chat's size. A reply made of several calls is judged by
+  the biggest one (`TokenUsage.promptTokens`), never by their input added up: two 60K calls are
+  two prompts under 100K, not one of 120K. A cache price the tier leaves out goes up as
   its input price does. Prices show it ("$0.1 in · $0.5 out per million tokens, 5× past 100K"),
   a reply's cost says which price it was charged, and Chat info's Total says "Past 100K: 5× the
   price per token" once the chat is there.

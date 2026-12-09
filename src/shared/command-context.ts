@@ -73,7 +73,14 @@ export const currentChat = (s: Pick<CommandState, 'chats' | 'currentChatId'>): C
 /** What a new chat's settings are worked out from. */
 type DraftState = Pick<
   CommandState,
-  'draftModel' | 'draftSystemPrompt' | 'draftReasoning' | 'draftPersonaId' | 'personas' | 'providers' | 'settings'
+  | 'draftModel'
+  | 'draftSystemPrompt'
+  | 'draftReasoning'
+  | 'draftPersonaId'
+  | 'personas'
+  | 'providers'
+  | 'models'
+  | 'settings'
 >
 
 /**
@@ -83,7 +90,7 @@ type DraftState = Pick<
  */
 export function newChatStart(s: DraftState): NewChat {
   const fallback = s.draftPersonaId === undefined ? findPersona(s.personas, s.settings?.newChatPersona) : null
-  const from = fallback ? personaSettings(fallback, s.providers).settings : {}
+  const from = fallback ? personaSettings(fallback, s.models).settings : {}
   return {
     model: s.draftModel ?? from.model ?? null,
     systemPrompt: fallback ? (from.systemPrompt ?? null) : s.draftSystemPrompt,
@@ -124,11 +131,11 @@ export function quickModelFor(
 ): { model: ModelRef | null; insteadOf: ModelRef | null } {
   const start = newChatStart(s)
   const setting = s.settings?.quickModel
-  const model = chosen ?? (availableModel(s.providers, setting) ? setting! : start.model)
-  const info = availableModel(s.providers, model ?? s.defaultModel)
+  const model = chosen ?? (availableModel(s.models, setting) ? setting! : start.model)
+  const info = availableModel(s.models, model ?? s.defaultModel)
   if (!images || chosen || !info || seesImages(info)) return { model, insteadOf: null }
   const connected = s.providers.filter((p) => p.connected).flatMap((p) => p.models)
-  const fallback = availableModel(s.providers, start.model ?? s.defaultModel)
+  const fallback = availableModel(s.models, start.model ?? s.defaultModel)
   const sees = [fallback, ...connected].find((m) => m && seesImages(m))
   return sees ? { model: sees, insteadOf: info } : { model, insteadOf: null }
 }

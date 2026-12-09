@@ -1,5 +1,6 @@
 import type { LanguageModelV4Usage, SharedV4ProviderMetadata } from '@ai-sdk/provider'
 import type { LanguageModelUsage, ProviderMetadata } from 'ai'
+import { promptSize } from '@shared/pricing'
 import type { ModelPrice, TokenUsage } from '@shared/types'
 import { estimateTextTokens } from './context/estimate-tokens'
 
@@ -94,8 +95,11 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   // Only while every part was billed: a part without (an estimate) sends the total back to the price.
   const billed = a.billed === undefined && b.billed === undefined ? undefined : (paid(a) ?? NaN) + (paid(b) ?? NaN)
   const context = b.contextTokens
+  const input = a.inputTokens + b.inputTokens
+  // A long prompt's price goes by each call's prompt, not the two together (7.23).
+  const prompt = Math.max(promptSize(a), promptSize(b))
   return {
-    inputTokens: a.inputTokens + b.inputTokens,
+    inputTokens: input,
     outputTokens: a.outputTokens + b.outputTokens,
     ...(reasoning ? { reasoningTokens: reasoning } : {}),
     ...(cached ? { cachedInputTokens: cached } : {}),
@@ -106,6 +110,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
     ...(apiCost ? { apiCost } : {}),
     ...(billed !== undefined && !Number.isNaN(billed) ? { billed } : {}),
     ...(context ? { contextTokens: context } : {}),
+    ...(prompt < input ? { promptTokens: prompt } : {}),
   }
 }
 

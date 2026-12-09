@@ -29,6 +29,8 @@ export interface AppContext {
   databaseKey: () => string
   /** Encrypts chats.sqlite with a new key (7.20), so the old recovery code stops opening it. */
   replaceDatabaseKey: () => Promise<void>
+  /** How big chats.sqlite is, in bytes, for how long replaceDatabaseKey takes. */
+  databaseSize: () => number
   /** Things the app remembers, like ⌘K's recent commands (state.json). */
   state: AppState
   commands: CommandRegistry

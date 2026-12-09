@@ -617,9 +617,9 @@ export const useStore = create<StoreState>()((set, get) => {
 
   /** What picking a persona (or none) changes, on `chatId` or the new chat, and Undo for it. */
   const setPersonaOf = async (chatId: string | null, personaId: string | null): Promise<void> => {
-    const { personas, providers } = get()
+    const { personas, models } = get()
     const persona = findPersona(personas, personaId)
-    const { settings, missingModel } = personaSettings(persona, providers)
+    const { settings, missingModel } = personaSettings(persona, models)
     if (missingModel) toast.error(`${missingModel.modelId} isn’t available, so the chat keeps its model.`)
     const chat = chatId ? get().chats.find((c) => c.id === chatId) : null
     let undo: () => Promise<void> | void
@@ -661,7 +661,7 @@ export const useStore = create<StoreState>()((set, get) => {
     const changed: string[] = []
     let modelChanged = false
     if (prompt.model) {
-      const model = availableModel(get().providers, prompt.model)
+      const model = availableModel(get().models, prompt.model)
       if (model) {
         await setModelOf(chatId, prompt.model)
         changed.push(model.name)

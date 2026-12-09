@@ -252,6 +252,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Bring back chats set aside** (Later). Starting fresh when the chats can't be unlocked moves
   them aside (shipped). Merge them back in with their recovery code, rather than choosing between
   them and the chats made since.
+- **A new recovery code without the wait** (Later). Making one rewrites the whole database on
+  main's thread, about 10 seconds a GB, and the app stops responding meanwhile (the question says
+  so when it's long). Rekey in a worker thread instead, with main's connection reopened on the new
+  key afterwards and writes held back while it runs.
 - **Lock with Touch ID** (Later, optional). Ask before showing chat history. Locking the Mac
   covers most of it, and a prompt would slow the hotkey loop, so it waits for a real need.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for

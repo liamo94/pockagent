@@ -1495,6 +1495,12 @@ export class SqliteChatStore implements ChatStore {
     this.db.pragma('wal_checkpoint(TRUNCATE)')
   }
 
+  /** How big the database is, in bytes: what rekey rewrites, at about 100 MB a second. */
+  size(): number {
+    const pages = this.db.pragma('page_count', { simple: true }) as number
+    return pages * (this.db.pragma('page_size', { simple: true }) as number)
+  }
+
   close(): void {
     this.db.close()
   }

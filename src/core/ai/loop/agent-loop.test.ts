@@ -151,7 +151,7 @@ describe('runAgent', () => {
     const { result, events, usages } = run(model, [addTool])
 
     expect((await result).steps).toBe(2)
-    expect((await result).usage).toEqual({ inputTokens: 20, outputTokens: 10, contextTokens: 10 })
+    expect((await result).usage).toEqual({ inputTokens: 20, outputTokens: 10, contextTokens: 10, promptTokens: 10 })
     // Each call says what it used as it finishes, so a run that stops later keeps them.
     expect(usages).toEqual([
       { inputTokens: 10, outputTokens: 5, contextTokens: 10 },

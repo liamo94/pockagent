@@ -5,7 +5,7 @@ import type { ModelRef, ReasoningLevel, RecordedRequest } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
-import { sameModel } from '@/lib/format'
+import { modelName, sameModel } from '@/lib/format'
 import { useStore } from '@/lib/store'
 
 /** How hard the model thinks first. The AI SDK turns each into the provider's own setting. */
@@ -38,7 +38,8 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
   const [instructions, setInstructions] = useState(() => recordedInstructions(request.call))
   // The requests already listed when you pressed Replay, so the new one can be told apart.
   const [before, setBefore] = useState<Set<string> | null>(null)
-  const chosen = useStore((s) => s.models).find((m) => key(m) === model)
+  const models = useStore((s) => s.models)
+  const chosen = models.find((m) => key(m) === model)
   const thinks = chosen?.capabilities?.reasoning !== false
 
   // Opens the replay as soon as the recorder has it.
@@ -73,7 +74,7 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
         <span className="text-[11px] text-muted-foreground">Model</span>
         <select className={SELECT} value={model} onChange={(e) => setModel(e.target.value)}>
           {!providers.some((p) => p.models.some((m) => sameModel(m, request.model))) && (
-            <option value={key(request.model)}>{request.model.modelId}</option>
+            <option value={key(request.model)}>{modelName(models, request.model)}</option>
           )}
           {providers.map((p) => (
             <optgroup key={p.id} label={p.name}>

@@ -60,6 +60,12 @@ something, and paste the answer back where you were.
     and every lookup by a model's ref reads that; the pickers still list `providers`' models. That
     chat's model picker puts its model first, ticked, with "Not in your list", so you can see what
     it's on and switch away; other chats and new ones don't list it.
+    - **Whether a persona's, saved prompt's or ⌃⌥Q's model is still there** reads `models` too
+      (`availableModel`, final review). One you'd unticked was "isn't available" and left out,
+      though a chat on it ran fine.
+    - **`models` is reloaded on every settings change too,** since local-only mode changes it.
+      Measured at the final review: 454 models are 257 KB and copy in under a millisecond, so that
+      costs nothing you'd notice.
   - **OpenRouter's thinking levels** come from its list (`reasoning.supported_efforts`), so a model
     offers only the levels it takes, Max included where it has it, and no Off for one that has to
     think (158 of its 376 thinking models). Before 7.8 every model was offered Off, and Max went
@@ -435,10 +441,13 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     chat is there. The cold-chat note's cost already uses the chat's tier.
   - **The Cheap/Mid/Pricey label stays on the usual price,** which describes the model for an
     ordinary chat.
-  - The tier goes by the call's prompt: `contextTokens` for a reply, the one call for the usage
-    log. A continued reply saves no `contextTokens`, so its two calls' input together decide, which
-    can price it at the tier when neither call was past it. The usage log, which Usage and
-    spending limits read, has each call on its own, so it's right. Older replies and log entries
+  - The tier goes by the call's prompt, and the usage log, which Usage and spending limits read,
+    has each call on its own, so it's right. A reply can be several calls added up (the agent
+    loop's steps, a Continue, a call that broke off after others finished), and their input
+    together was never one prompt: it keeps the biggest one call's (`promptTokens`), and that
+    decides (final review; before, a continued reply or one that broke off was judged by the sum,
+    and could be priced at the tier when no call was past it). Calls on both sides of the line
+    are all priced at the tier, a little high. Older replies and log entries
     saved their price without tiers and keep their cost. models.dev's cache is fetched again at
     launch for the new field.
 - **Anthropic replies use the prompt cache.** Each reply's request marks a cache breakpoint at the
@@ -1881,7 +1890,13 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     for the first code.
     - **The chats are rekeyed in place,** on the open database (`SqliteChatStore.rekey`): every
       page rewritten with the new key, free ones too, with the write-ahead log emptied before and
-      after, so no page is left on the old key. About a second per 100 MB, and the app waits.
+      after, so no page is left on the old key. It runs on main's thread, which does nothing else
+      meanwhile: about 9.5 seconds a GB, measured at the final review on a 1 GB scratch database
+      (attachments live in the file, so a few hundred MB is ordinary). So past about 3 seconds the
+      question says how big the chats are and how long it takes, and that pockagent stops
+      responding until it's done (`privacy.chatsSize`). The log grows to the file's size while it
+      works, so it needs that much free disk; without it the rekey fails and the old key stays.
+      Moving it off main's thread waits (ROADMAP Later).
     - **In WAL mode, a crash leaves one key or the other.** The rewrite only counts once it
       commits, so a run killed partway leaves the file whole on the old key, and one killed after
       leaves it whole on the new. 7.4's rollback journal would leave a hot journal instead, which a
@@ -1890,6 +1905,10 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
       chats open with it (`replaceKey`). A crash between the two leaves both, and the next launch
       keeps whichever opens the chats (`finishNewKey`). One the Keychain can't read is left for
       the recovery code to settle, and Start fresh moves it aside with the rest.
+    - **The code counts as unsaved while it's made** (final review): a crash after the chats are
+      on the new key, before its code is shown, keeps that key at the next launch, so Settings
+      says to save the code rather than trusting the old one you have. A rekey that fails puts
+      back what it was.
   - Other failures (the Keychain unavailable, a broken file) still show an error box and quit:
     a code can't fix them.
   - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
