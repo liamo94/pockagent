@@ -77,9 +77,15 @@ export class StudioLoads {
     }
   }
 
-  /** Unloads every model pockagent loaded, for quitting. Never throws, and gives up after 2 seconds. */
+  /**
+   * Unloads every model pockagent loaded, for quitting, with one still loading unloaded once it's
+   * done. Never throws, and gives up after 2 seconds.
+   */
   async release(): Promise<void> {
-    await Promise.all([...this.ours.entries()].map(([key, mine]) => this.unload(key, mine, RELEASE_WAIT)))
+    const deadline = AbortSignal.timeout(RELEASE_WAIT)
+    const timeUp = new Promise<void>((done) => deadline.addEventListener('abort', () => done(), { once: true }))
+    await Promise.race([Promise.allSettled(this.loading.values()), timeUp])
+    await Promise.all([...this.ours.entries()].map(([key, mine]) => this.unload(key, mine, deadline)))
   }
 
   private async ensureLoaded(url: string, model: string, key: string): Promise<void> {
@@ -119,14 +125,9 @@ export class StudioLoads {
     mine.timer.unref?.()
   }
 
-  private async unload(key: string, mine: Ours, wait?: number): Promise<void> {
+  private async unload(key: string, mine: Ours, signal?: AbortSignal): Promise<void> {
     this.forget(key)
-    await postJson(
-      `${mine.url}/api/v1/models/unload`,
-      { instance_id: mine.instance },
-      {},
-      wait ? AbortSignal.timeout(wait) : undefined,
-    ).catch(() => {
+    await postJson(`${mine.url}/api/v1/models/unload`, { instance_id: mine.instance }, {}, signal).catch(() => {
       // Unloaded already, or LM Studio has gone.
     })
   }

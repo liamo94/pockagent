@@ -74,6 +74,7 @@ export class QuickChats {
   /**
    * What `{{clipboard}}` becomes: read only for a prompt that has it, and never a password. A
    * secret in it is masked (7.16), since no composer shows it here to stop on, and a toast says so.
+   * With Check for secrets off, it goes as it is.
    */
   private async placeholderClipboard(prompt: string): Promise<string> {
     if (!placeholdersIn(prompt).has('clipboard')) return ''
@@ -83,7 +84,7 @@ export class QuickChats {
       this.deps.emit({ type: 'toast', kind: 'info', message })
       return ''
     }
-    const secrets = findSecrets(text)
+    const secrets = this.deps.settings.settings.checkSecrets ? findSecrets(text) : []
     if (secrets.length === 0) return text
     const message = `Masked ${describeSecrets([{ where: 'the clipboard', secrets }])}.`
     this.deps.emit({ type: 'toast', kind: 'info', message })

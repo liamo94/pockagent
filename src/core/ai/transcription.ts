@@ -1,6 +1,7 @@
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
 import { transcribe } from 'ai'
 import { audioType, countWords, macReadsAudio, MAX_AUDIO_BYTES } from '@shared/audio'
+import { LOCAL_ONLY } from '@shared/local-only'
 import type { AudioInfo, ModelPrice, ModelRef, RequestLabel } from '@shared/types'
 import { describeError } from './errors'
 import type { LogUsage } from './usage-meter'
@@ -25,7 +26,8 @@ export interface TranscriptionChoice {
 /**
  * Who transcribes `name` (7.7): this Mac, unless Settings says OpenAI. The Mac can't read Ogg or
  * WebM, so those go to OpenAI. Either way, when the one asked for can't, the other does. Null when
- * neither can: not a Mac, or a file it can't read, and no OpenAI key.
+ * neither can: not a Mac, or a file it can't read, and no OpenAI key. In local-only mode (7.6) it's
+ * always the Mac, and a file it can't read throws a sentence that says why.
  */
 export async function chooseTranscription(
   name: string,
@@ -35,9 +37,17 @@ export async function chooseTranscription(
     mac: TranscriptionChoice | null
     /** A connected provider's (OpenAI's), or null. */
     provider: () => Promise<TranscriptionChoice | null>
+    /** Local-only mode is on: only the Mac. */
+    localOnly?: boolean
   },
 ): Promise<TranscriptionChoice | null> {
   const mac = options.mac && macReadsAudio(name) ? options.mac : null
+  if (options.localOnly) {
+    if (mac) return mac
+    throw new Error(
+      `This Mac can’t read ${name}, and ${LOCAL_ONLY}, so it can’t go to OpenAI. Save it as M4A or MP3, then attach that.`,
+    )
+  }
   return options.prefer === 'openai' ? ((await options.provider()) ?? mac) : (mac ?? (await options.provider()))
 }
 

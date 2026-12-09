@@ -37,7 +37,7 @@ _Idea_ line says what it is.
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
   marks, work only when the router passes them through._
-- **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 7). macOS 27's
+- **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 9). macOS 27's
   Foundation Models framework takes images, reasons, calls tools and reaches Private Cloud
   Compute; pockagent sends it text only.
   _Idea: one framework, two models: a small one on the device and a bigger one on Apple's
@@ -81,6 +81,11 @@ code (closing fences, ↩ and Tab inside a code block).
 
 ## Attachments
 
+- **Stop a transcription** (Phase 7). Removing audio while it's being transcribed should stop
+  it, and the chip should say when the Mac is downloading a language first. Today OpenAI's call
+  runs to the end, and is billed.
+  _Idea: cancelling: a model call is a request you can abort, and stopping work nobody will read
+  is what saves the money and the wait._
 - **Video files** (Phase 8). Transcribe a video's soundtrack.
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
@@ -258,7 +263,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Privacy and security
 
-- **Bring back chats set aside** (Phase 7). Starting fresh when the chats can't be unlocked moves
+- **Bring back chats set aside** (Later). Starting fresh when the chats can't be unlocked moves
   them aside (shipped). Merge them back in with their recovery code, rather than choosing between
   them and the chats made since.
 - **A new recovery code** (Phase 7). Rekey the database if the code leaks, so it stops opening the

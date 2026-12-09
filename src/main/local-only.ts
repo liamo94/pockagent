@@ -13,7 +13,7 @@ export function guardNetwork(isOn: () => boolean): void {
   globalThis.fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (isOn() && !isLocalAddress(url)) {
-      return Promise.reject(new TypeError(`${LOCAL_ONLY}: pockagent won’t reach ${new URL(url).host}.`))
+      return Promise.reject(new TypeError(`${LOCAL_ONLY}: pockagent won’t reach ${URL.parse(url)?.host ?? url}.`))
     }
     return fetch(input, init)
   }

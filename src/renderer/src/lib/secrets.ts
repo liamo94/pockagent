@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react'
 import { Masks, findSecrets, maskSecrets, type Secret, type SecretsIn } from '@shared/secrets'
-import type { DraftAttachment } from './store'
+import { useStore, type DraftAttachment } from './store'
 
 /**
  * Checking what you send for secrets (shared/secrets.ts), and the masks each chat has used. The
@@ -110,19 +110,21 @@ export interface SaveStop {
  * `attempt` saves text with no secrets, and otherwise shows what it found, without saving. Saving
  * the same text again masks it, as Mask and save does; Save anyway saves it as it is, and Edit
  * selects the first secret in `field`. `where` names it in the bar ("the pin"). The masks are the
- * chat's when there is one, so pasting a reply back puts the secrets back.
+ * chat's when there is one (null for the new chat's), so pasting a reply back puts the secrets
+ * back. With Check for secrets off, it saves without looking.
  */
 export function useSecretsBeforeSave(
   where: string,
   options: { chatId?: string | null; field?: RefObject<HTMLTextAreaElement | HTMLInputElement | null> } = {},
 ): { attempt: (text: string, save: (text: string) => void) => void; stop: SaveStop | null } {
+  const checks = useStore((s) => s.settings?.checkSecrets ?? true)
   const [shown, setShown] = useState<{ text: string; secrets: Secret[]; save: (text: string) => void } | null>(null)
   const ownMasks = useRef(new Masks())
-  const masks = (): Masks => (options.chatId ? masksFor(options.chatId) : ownMasks.current)
+  const masks = (): Masks => (options.chatId !== undefined ? masksFor(options.chatId) : ownMasks.current)
   const masked = (text: string, secrets: Secret[]): string => maskSecrets(text, secrets, masks())
 
   const attempt = (text: string, save: (text: string) => void): void => {
-    const secrets = findSecrets(text)
+    const secrets = checks ? findSecrets(text) : []
     if (secrets.length === 0) {
       setShown(null)
       return save(text)

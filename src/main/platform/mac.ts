@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { app, clipboard, ClipboardItem, desktopCapturer, systemPreferences } from 'electron'
+import { withAudioFile } from '@core/lib/audio-files'
 import { copySelection, type Copied, type SelectionClipboard } from '@core/selection/copy-selection'
 import { afinfoSeconds } from '@shared/audio'
 import { isPrivateClipboard } from '../clipboard'
@@ -149,33 +150,22 @@ export const mac: Platform = {
     }
   },
   shrinkAudio: async (data, name) => {
-    const dir = await mkdtemp(join(app.getPath('temp'), 'pockagent-audio-'))
     try {
-      const from = join(dir, `in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`)
-      const to = join(dir, 'out.m4a')
-      await writeFile(from, data)
-      // AAC at 24 kbps, one channel, 16 kHz: what speech needs, and what transcription models
-      // listen at anyway.
-      await run('afconvert', ['-f', 'm4af', '-d', 'aac@16000', '-c', '1', '-b', '24000', from, to])
-      return new Uint8Array(await readFile(to))
+      return await withAudioFile(`in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`, data, async (from, folder) => {
+        const to = join(folder, 'out.m4a')
+        // AAC at 24 kbps, one channel, 16 kHz: what speech needs, and what transcription models
+        // listen at anyway.
+        await run('afconvert', ['-f', 'm4af', '-d', 'aac@16000', '-c', '1', '-b', '24000', from, to])
+        return new Uint8Array(await readFile(to))
+      })
     } catch (error) {
       throw new Error(`${name} couldn’t be made small enough to transcribe.`, { cause: error })
-    } finally {
-      await rm(dir, { recursive: true, force: true })
     }
   },
-  audioSeconds: async (data, name) => {
-    const dir = await mkdtemp(join(app.getPath('temp'), 'pockagent-audio-'))
-    try {
-      const file = join(dir, `in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`)
-      await writeFile(file, data)
-      return afinfoSeconds((await run('afinfo', [file])).stdout)
-    } catch {
-      return null // a format it doesn't read, like Ogg
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  },
+  audioSeconds: (data, name) =>
+    withAudioFile(`in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`, data, async (file) =>
+      afinfoSeconds((await run('afinfo', [file])).stdout),
+    ).catch(() => null), // a format it doesn't read, like Ogg
   quarantine: async (path) => {
     // Flags, then when (seconds since 1970, in hex), then who. Gatekeeper checks it the first time
     // the file, or an app or script in it, is opened.

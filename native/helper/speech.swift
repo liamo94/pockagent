@@ -10,6 +10,8 @@ enum Transcription {
   struct Request: Decodable {
     let path: String
     let language: String?
+    /// Whether a language this Mac hasn't got may download from Apple. False in local-only mode.
+    let download: Bool?
   }
 
   /// `{ type: 'languages', current, languages: [{ id, name, installed }] }`: what it can transcribe,
@@ -39,6 +41,12 @@ enum Transcription {
     do {
       // A language used for the first time downloads from Apple, once.
       if let download = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        if request.download == false {
+          let name = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+          fail(
+            "model-unavailable",
+            "\(name) isn’t on this Mac yet, and Local only is on. Turn it off to download \(name) from Apple, once.")
+        }
         emit(["type": "downloading", "language": locale.identifier])
         try await download.downloadAndInstall()
       }

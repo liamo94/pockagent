@@ -137,7 +137,7 @@ export const settingsSchema = z
     transcriber: z.enum(['mac', 'openai']).default('mac').catch('mac'),
     /** The language this Mac transcribes in, like `fr_FR`. Null for the Mac's own. */
     transcriptionLanguage: z.string().nullable().default(null).catch(null),
-    /** Stop before sending keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
+    /** Stop before sending or saving keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
     checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */
     clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('show').catch('show'),

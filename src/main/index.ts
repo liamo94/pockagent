@@ -17,6 +17,7 @@ import { SettingsStore } from '@core/settings/settings-store'
 import { ChatsLocked, unlockChats } from '@core/storage/database-key'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
+import { clearAudioFiles } from '@core/lib/audio-files'
 import { today } from '@shared/placeholders'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
@@ -317,9 +318,13 @@ async function start(): Promise<void> {
       model: (name) =>
         chooseTranscription(name, {
           prefer: settings.settings.transcriber,
+          // In local-only mode a language the Mac hasn't got can't download (7.6).
           mac:
-            process.platform === 'darwin' ? macTranscription(runHelper, settings.settings.transcriptionLanguage) : null,
+            process.platform === 'darwin'
+              ? macTranscription(runHelper, settings.settings.transcriptionLanguage, !settings.settings.localOnly)
+              : null,
           provider: () => providers.transcriptionModel(),
+          localOnly: settings.settings.localOnly,
         }),
       shrink: (data, name) => platform.shrinkAudio(data, name),
       measure: (data, name) => platform.audioSeconds(data, name),
@@ -342,8 +347,9 @@ async function start(): Promise<void> {
   }
   serveAttachments(store)
   previews.serve()
-  // Copies opened before a crash or a forced quit.
+  // Copies opened, and audio being transcribed, before a crash or a forced quit.
   clearCopies()
+  clearAudioFiles()
   serveApi(createApi(ctx), chatWindow.win.webContents)
 
   applySettings(settings.settings)
@@ -371,5 +377,6 @@ async function start(): Promise<void> {
     clearInterval(purgeTimer)
     store.close()
     clearCopies()
+    clearAudioFiles()
   })
 }

@@ -46,14 +46,17 @@ they finished the phase (done). Trying group C's providers for real moved to Pha
 Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
 Intelligence without trying them against the real thing: trying each for real, and what waits on
 that. Tasks 14 and 15 were follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
-ask before using one. 8 and 9 wait for Gemini and OpenRouter keys.
+ask before using one. 8 and 9 wait for Gemini and OpenRouter keys, which Liam is getting now
+(OpenRouter up to $1, for 9's paid Claude calls).
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
 17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done), then 13 and 7 (done) next to each other since both need a
 Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
-models that really work (done); then 16 (done); and a review at the end. 16 came from 1 and 17 from 4, placed by the first
-review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are still to decide.
+models that really work (done); then 16 (done); and a review at the end (done). 16 came from 1 and 17 from 4, placed by the first
+review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
+placed them at that review: 8, 9 and 18 in one sitting with the keys, then 20 and 22, finish the
+phase; 19 moved to Later and 21 to Phase 9 (9.23).
 
 8. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
    Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
@@ -72,19 +75,16 @@ review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are sti
     whether a reply shows its thinking, and for Claude Code that default was to send it empty
     (7.14). Send a chat at Default on the newest models (ask first, it costs a little) and, if the
     thought is empty, ask for the summary there too. Found by 7.14. Concept page: reasoning.
-19. **Bring back chats set aside.** Starting fresh when the app can't unlock the chats (7.17) moves
-    them aside as `chats-locked-<date>.sqlite`. Putting that back means giving up the chats made
-    since. Offer to merge it instead: enter its recovery code, and its chats join the ones you have
-    (same IDs, so nothing doubles). Found by 7.17.
 20. **A new recovery code.** If the code leaks, anyone with it and a copy of the data folder (a
     backup, an old disk) can read the chats. Make a new key and rekey the database with it
     (`PRAGMA rekey`, as 7.4's encryptInPlace does), so the old code stops opening this file. Old
     backups stay readable with the old code, which the dialog should say. Found by 7.17.
-21. **What Apple's framework added in macOS 27.** The Foundation Models framework there takes
-    images in a transcript (attachments), has a model that reasons, calls tools, and reaches
-    Private Cloud Compute, Apple's bigger model on its servers (`PrivateCloudComputeLanguageModel`).
-    The helper uses none of it yet: Apple Intelligence gets text only. Try each, and offer what
-    works, keeping the on-device model where macOS 26 is all there is. Found by 7.13.
+22. **Stop a transcription.** Removing an audio chip while it says "Transcribing…" leaves the
+    transcription running: OpenAI's call (which is billed) or the helper on the Mac. Pass an abort
+    signal from the chip through `api.attachments.transcribe` to `transcribe`, as Stop does for a
+    reply. And say "Downloading French…" while the Mac fetches a language for the first time: the
+    helper already writes a `downloading` line, which nothing reads. Found by the review at the
+    end. Concept page: transcription.
 
 ## Phase 8: Files and folders
 
@@ -200,6 +200,13 @@ and recovery better than we would.
 22. **Act on a structured reply.** A reply shape (6.11) makes a reply data. Let a shape name an
     action for its card: an Event adds to Calendar, a contact to Contacts, a list to Reminders,
     through the same approvals as tools. Concept page: structured output.
+23. **What Apple's framework added in macOS 27** (was 7.21). The Foundation Models framework
+    there takes images in a transcript (attachments), has a model that reasons, calls tools, and
+    reaches Private Cloud Compute, Apple's bigger model on its servers
+    (`PrivateCloudComputeLanguageModel`). The helper uses none of it yet: Apple Intelligence gets
+    text only. Try each, and offer what works, keeping the on-device model where macOS 26 is all
+    there is. Private Cloud Compute leaves the Mac, so decide how it sits with local-only mode
+    (7.6). Found by 7.13; moved here at Phase 7's end review, with the other tools work.
 
 ## Phase 10: Context from your Mac
 
@@ -371,3 +378,8 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   than it saves, and it only hides the window, since anything running as you can still open the
   database while the Keychain is unlocked. Worth doing if screen sharing or a shared Mac makes it
   matter. Electron's `systemPreferences.promptTouchID` makes it small.
+- **Bring back chats set aside** (was 7.19). Starting fresh when the app can't unlock the chats
+  (7.17) moves them aside as `chats-locked-<date>.sqlite`. Putting that back means giving up the
+  chats made since. Offer to merge it instead: enter its recovery code, and its chats join the
+  ones you have (same IDs, so nothing doubles). Moved here at Phase 7's end review: it needs a
+  lost Keychain and a Start fresh, and putting the file back already works.

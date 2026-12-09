@@ -199,4 +199,12 @@ describe('chooseTranscription', () => {
     expect(await pick('voice.ogg', 'mac')).toBe(openai)
     expect(await pick('clip.webm', 'mac', false)).toBeNull()
   })
+
+  it('uses only this Mac in local-only mode, and says why a file it can’t read can’t go', async () => {
+    const provider = async () => openai
+    expect(await chooseTranscription('memo.m4a', { prefer: 'openai', mac, provider, localOnly: true })).toBe(mac)
+    await expect(chooseTranscription('voice.ogg', { prefer: 'mac', mac, provider, localOnly: true })).rejects.toThrow(
+      'Local only is on, so it can’t go to OpenAI',
+    )
+  })
 })
