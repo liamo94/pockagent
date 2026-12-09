@@ -65,6 +65,7 @@ import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
 import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
+import { useRecoveryCodeSaved } from './RecoveryCode'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { ShownModels } from './ShownModels'
@@ -245,6 +246,29 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </Row>
+  )
+}
+
+/**
+ * Settings → Privacy → Recovery code (7.17). Says it isn't saved yet until you've shown or copied
+ * it once, since without it a new Mac can't read your chats.
+ */
+function RecoveryCodeRow() {
+  const saved = useRecoveryCodeSaved()
+  const show = useStore((s) => s.setRecoveryCodeOpen)
+  return (
+    <Row
+      label="Recovery code"
+      hint={
+        saved === false
+          ? 'Not saved yet. Your chats can only be read with it on a new Mac, or if the Keychain loses their key'
+          : 'Unlocks your chats on a new Mac, or if the Keychain loses their key'
+      }
+    >
+      <Button size="sm" variant="outline" onClick={() => show(true)}>
+        Show…
+      </Button>
     </Row>
   )
 }
@@ -567,6 +591,7 @@ export function SettingsView() {
             <Switch checked={settings.checkSecrets} onCheckedChange={(checkSecrets) => update({ checkSecrets })} />
           </Row>
           <KeepChatsRow keep={settings.keepChats} onChange={(keepChats) => update({ keepChats })} />
+          <RecoveryCodeRow />
         </Section>
 
         <Section title="General">

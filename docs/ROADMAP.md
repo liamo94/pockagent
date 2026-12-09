@@ -50,10 +50,10 @@ ask before using one. 8 and 9 wait for Gemini and OpenRouter keys.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
-17, since losing the Keychain entry loses every chat; then the local ones, 10, 11 and 12, with 7
+17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done) and 12, with 7
 and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
 really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
-review. 18 came from 14, and its place is still to decide.
+review. 18 came from 14, and 19 and 20 from 17; their places are still to decide.
 
 6. **Local-only mode.** Only local models, and no other network calls, including titles and
    models.dev. Needs 6.13, and 7.7 for audio.
@@ -72,15 +72,6 @@ review. 18 came from 14, and its place is still to decide.
    through, so Claude there could cache like it does on an Anthropic key: set `cacheBreakpoints`
    for its `anthropic/…` models, which needs the flag per model rather than per provider. Gemini
    caches implicitly, as OpenAI does. Concept page: prompt caching.
-10. **Try Ollama and LM Studio for real.** 6.13 is tested only against made-up responses. With a
-    small model pulled in each (free): connect, send a chat, an image to a vision model, Off and
-    on for a thinking model, a chat longer than its window (compaction before Ollama would drop
-    the start), quit the app and use Start, and LM Studio's model list (does `/api/v0/models` give
-    `loaded_context_length`?). Fix what differs.
-11. **LM Studio's window.** Its OpenAI-style API can't ask for a bigger window, so a model it
-    loads on demand gets its default (4K unless changed in LM Studio). Its own API (or `lms load
-    --context-length`) can load a model with one. Ask for the same as Ollama: the model's own, up
-    to 32K. Concept page: models and providers.
 12. **Try Apple Intelligence for real.** Make the "Ask pockagent" shortcut from 6.21's steps and
     check them: does Use Model take the input file as its request, what do `shortcuts run`'s
     errors say (no shortcut, Apple Intelligence off, too long), how long a reply takes, and how
@@ -99,16 +90,19 @@ review. 18 came from 14, and its place is still to decide.
     that go as text. Pins, memory facts, system prompts and personas are sent too, with every
     message of a chat, and ⌃⌥A's saved prompts fill in `{{clipboard}}` in main, where the window
     never sees it. Check each as it's saved (or filled in), with the same masks. Found by 7.1.
-17. **Moving or recovering the database key.** The chats can only be read with `database.key`,
-    which only this Mac's Keychain can decrypt (7.4). Moving to a new Mac without the Keychain, or
-    losing the Keychain entry, loses every chat. Offer a way out: show the key once to write down,
-    or export it with a password, and a way to give it back when the app can't unlock the chats.
-    Found by 7.4.
 18. **Thinking at Default on an Anthropic key.** The AI SDK sends `display: 'summarized'` only
     with a level. At Default it sends no `thinking` at all, so the API's own default decides
     whether a reply shows its thinking, and for Claude Code that default was to send it empty
     (7.14). Send a chat at Default on the newest models (ask first, it costs a little) and, if the
     thought is empty, ask for the summary there too. Found by 7.14. Concept page: reasoning.
+19. **Bring back chats set aside.** Starting fresh when the app can't unlock the chats (7.17) moves
+    them aside as `chats-locked-<date>.sqlite`. Putting that back means giving up the chats made
+    since. Offer to merge it instead: enter its recovery code, and its chats join the ones you have
+    (same IDs, so nothing doubles). Found by 7.17.
+20. **A new recovery code.** If the code leaks, anyone with it and a copy of the data folder (a
+    backup, an old disk) can read the chats. Make a new key and rekey the database with it
+    (`PRAGMA rekey`, as 7.4's encryptInPlace does), so the old code stops opening this file. Old
+    backups stay readable with the old code, which the dialog should say. Found by 7.17.
 
 ## Phase 8: Files and folders
 

@@ -158,6 +158,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'chat-info': () => useStore.getState().openPalette('info'),
   'edit-system-prompt': () => useStore.getState().setSystemPromptOpen(true),
+  'show-recovery-code': () => useStore.getState().setRecoveryCodeOpen(true),
   'attach-clipboard': () => reportErrors(attachClipboard(useStore.getState().currentChatId)),
   'attach-file': () => reportErrors(chooseFiles()),
   'attach-screenshot': () => reportErrors(attachScreenshot()),

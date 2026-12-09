@@ -27,6 +27,11 @@ it into each provider's own setting:
 - **Ollama** takes `think`, only true or false, so its thinking models offer Off and Medium (on).
   Its AI SDK provider sends `false` unless given a level, so for Default pockagent sends `true` to
   a model that thinks (`ollamaParams`).
+- **LM Studio** takes `reasoning_effort` on its OpenAI-style API, but only as on or off: `none`
+  turns thinking off, and any other level leaves it on. So its thinking models offer Off and
+  Medium too. The thinking comes back in `reasoning_content`, a field OpenAI's own API doesn't
+  have, so `@ai-sdk/openai` drops it; `@ai-sdk/openai-compatible`, made for servers that copy
+  OpenAI's API, reads it.
 - **Claude Code** takes `effort`, set on the run through the Agent SDK (`--effort` on the command
   line). With no level given it picks its own, Medium on the 5.5 models. Off is a separate
   switch, the SDK's `thinking: { type: 'disabled' }` (`--thinking=disabled`), and only some

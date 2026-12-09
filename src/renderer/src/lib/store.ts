@@ -162,6 +162,8 @@ interface State {
   draftTemporary: boolean
   /** The "System prompt…" dialog is open, for the chat on screen. */
   systemPromptOpen: boolean
+  /** The recovery code (7.17) is showing, from Settings → Privacy or ⌘K. */
+  recoveryCodeOpen: boolean
   /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
   folderPicker: { draft: string; key: number } | null
   /** What the model reads of an attachment, open to read: a transcript, a page's text, a folder's tree. */
@@ -342,6 +344,8 @@ interface Actions {
   actOnSelection(choice: SelectionChoice, mask?: boolean): Promise<void>
   /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
   setSystemPromptOpen(open: boolean): void
+  /** Shows or hides the recovery code. Showing it closes ⌘K. */
+  setRecoveryCodeOpen(open: boolean): void
   /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
   setFolderPicker(picker: { draft: string; key: number } | null): void
   /** Shows what the model reads of an attachment, or closes it (null). */
@@ -816,6 +820,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftPersonaId: undefined,
     draftTemporary: false,
     systemPromptOpen: false,
+    recoveryCodeOpen: false,
     folderPicker: null,
     attachmentText: null,
     messages: {},
@@ -1142,6 +1147,10 @@ export const useStore = create<StoreState>()((set, get) => {
     setSystemPromptOpen(open) {
       set(open ? { systemPromptOpen: true, palette: null } : { systemPromptOpen: false })
       if (!open) get().focusComposer()
+    },
+
+    setRecoveryCodeOpen(open) {
+      set(open ? { recoveryCodeOpen: true, palette: null } : { recoveryCodeOpen: false })
     },
 
     async setProvider(providerId) {

@@ -51,6 +51,20 @@ export class ClipboardOffers {
     this.handled = signature(text)
   }
 
+  /**
+   * Puts a secret on the clipboard (the recovery code), marked concealed as password managers do,
+   * so clipboard managers leave it out of their history and the clipboard chip never offers it.
+   */
+  async writeSecret(text: string): Promise<void> {
+    try {
+      await clipboard.write([new ClipboardItem({ 'text/plain': text, [osType('org.nspasteboard.ConcealedType')]: '' })])
+    } catch {
+      // Copied without the mark is still copied.
+      await clipboard.writeText(text)
+    }
+    this.handled = signature(text)
+  }
+
   /** Puts a PNG on the clipboard (a diagram, for Copy as image) without offering it back to you. */
   async writeImage(png: Uint8Array): Promise<void> {
     await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })])
@@ -67,11 +81,14 @@ const signature = (value: string | Buffer): string => createHash('sha1').update(
  */
 const PRIVATE_TYPES = ['org.nspasteboard.ConcealedType', 'org.nspasteboard.TransientType']
 
+/** How Electron names a macOS pasteboard type that has no MIME type. */
+const osType = (type: string): string => `electron application/osclipboard;format="${type}"`
+
 export async function isPrivateClipboard(): Promise<boolean> {
   const found = await Promise.all(
     PRIVATE_TYPES.map((type) =>
       // If this check isn't supported, carry on as before rather than breaking the clipboard chip.
-      clipboard.has(`electron application/osclipboard;format="${type}"`).catch(() => false),
+      clipboard.has(osType(type)).catch(() => false),
     ),
   )
   return found.includes(true)

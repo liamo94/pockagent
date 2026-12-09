@@ -250,6 +250,7 @@ export const COMMANDS = [
   { id: 'hide-window', title: 'Hide window', runsIn: 'main', shortcut: 'Command+W' },
   { id: 'open-settings', title: 'Settings…', runsIn: 'window', shortcut: 'Command+,' },
   { id: 'show-shortcuts', title: 'Keyboard shortcuts…', runsIn: 'window', shortcut: 'Command+/' },
+  { id: 'show-recovery-code', title: 'Recovery code…', runsIn: 'window' },
   {
     id: 'choose-appearance',
     title: 'Appearance…',

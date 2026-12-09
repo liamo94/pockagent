@@ -1,0 +1,117 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import type { LockedProblem } from '@shared/api'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { api } from '@/lib/api'
+import { Mascot } from './Mascot'
+
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+/**
+ * What opens instead of the app when the chats can't be unlocked at launch (7.17,
+ * main/unlock-window.ts): enter the recovery code, start fresh with the chats moved aside, or quit.
+ * The chats stay as they are until you pick.
+ */
+export function UnlockView() {
+  const [problem, setProblem] = useState<LockedProblem | null>(null)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [freshening, setFreshening] = useState(false)
+
+  useEffect(() => {
+    void api.unlock.problem().then(setProblem)
+    const dark = (): void => void document.documentElement.classList.toggle('dark', darkQuery.matches)
+    dark()
+    darkQuery.addEventListener('change', dark)
+    return () => darkQuery.removeEventListener('change', dark)
+  }, [])
+  useEffect(() => {
+    if (problem) document.documentElement.dataset.theme = problem.theme
+  }, [problem])
+
+  const run = async (call: () => Promise<unknown>): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      await call()
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+  const unlock = (event: FormEvent): void => {
+    event.preventDefault()
+    if (code.trim()) void run(() => api.unlock.recover(code))
+  }
+
+  if (!problem) return null
+  const folder = problem.chatsPath.replace(/\/[^/]*$/, '')
+  return (
+    <div className="flex h-screen flex-col gap-4 bg-background p-6 text-sm text-foreground">
+      <div className="flex items-center gap-3">
+        <Mascot className="w-9 shrink-0" />
+        <h1 className="text-base font-semibold">pockagent can’t unlock your chats</h1>
+      </div>
+      {freshening ? (
+        <>
+          <p>Start with no chats?</p>
+          <p className="text-muted-foreground">
+            Your chats move aside, still encrypted, as <span className="font-mono text-xs">chats-locked-…sqlite</span>{' '}
+            in <span className="font-mono text-xs break-all">{folder}</span>. Your recovery code still opens them later:
+            quit pockagent, put the file back as chats.sqlite, and enter the code when it asks.
+          </p>
+          {error && <p className="text-destructive">{error}</p>}
+          <div className="mt-auto flex justify-end gap-2">
+            <Button variant="secondary" disabled={busy} onClick={() => setFreshening(false)}>
+              Back
+            </Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void run(() => api.unlock.startFresh())}>
+              Start fresh
+            </Button>
+          </div>
+        </>
+      ) : (
+        <form onSubmit={unlock} className="flex flex-1 flex-col gap-4">
+          <p>
+            {problem.message}{' '}
+            {problem.reason === 'unreadable' && 'That happens on a new Mac, or after a Keychain reset. '}
+            Your chats are still there, encrypted, in{' '}
+            <span className="font-mono text-xs break-all">{problem.chatsPath}</span>.
+          </p>
+          <label className="flex flex-col gap-1.5">
+            <span>Enter your recovery code to unlock them:</span>
+            <Input
+              autoFocus
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value)
+                setError(null)
+              }}
+              placeholder="XXXX-XXXX-XXXX-…"
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={!!error}
+              className="font-mono"
+            />
+          </label>
+          {error && <p className="-mt-2 text-destructive">{error}</p>}
+          <p className="text-xs text-muted-foreground">
+            It’s in Settings → Privacy on the Mac these chats came from, if you didn’t save it.
+          </p>
+          <div className="mt-auto flex gap-2">
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => void run(() => api.unlock.quit())}>
+              Quit
+            </Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setFreshening(true)}>
+              Start fresh…
+            </Button>
+            <Button type="submit" className="ml-auto" disabled={busy || !code.trim()}>
+              Unlock
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}

@@ -87,6 +87,7 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
  * - Gemini: `generationConfig.thinkingConfig`, with `thinkingLevel` for Gemini 3 and later, and
  *   `thinkingBudget` before that (0 is off).
  * - Ollama: `think`, only on or off. On counts as Medium, the level its picker offers for it.
+ * - LM Studio: `reasoning_effort`, which it takes only as `none` or on.
  * - Claude Code and Mock: `effort` and `reasoning_effort`, which we put in the bodies they report,
  *   and Claude Code's Off as Anthropic's `thinking.type: 'disabled'`.
  *

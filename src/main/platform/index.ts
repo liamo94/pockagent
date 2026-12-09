@@ -15,8 +15,11 @@ export interface Platform {
   paste(): Promise<void>
   /** Opens a file in the app with this ID (macOS: bundle ID), wherever it's installed. Rejects if it can't. */
   openWith(path: string, appId: string): Promise<void>
-  /** Opens an app by its name (Ollama), wherever it's installed. Rejects if there's none. */
-  openApp(name: string): Promise<void>
+  /**
+   * Starts an app: runs `command` if it's given and works, else opens the app by its name (Ollama),
+   * wherever it's installed. Rejects if there's none.
+   */
+  openApp(name: string, command?: string[]): Promise<void>
   /**
    * The text selected in the frontmost app, or null. Needs the same access as paste. Throws a
    * readable error when it can't try, like a password on the clipboard.

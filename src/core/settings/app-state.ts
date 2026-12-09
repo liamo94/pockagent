@@ -19,6 +19,11 @@ interface State {
   recentCommands: string[]
   /** The last spending warning (core/ai/spending-limit.ts), so a restart doesn't give it again. */
   spendingWarned: SpendingWarned | null
+  /**
+   * The recovery code (7.17) was shown or copied since the database key was made, so Settings
+   * stops saying it isn't saved. Deleting state.json brings that back, which is harmless.
+   */
+  recoveryCodeSaved: boolean
 }
 
 const MAX_RECENT_COMMANDS = 10
@@ -29,6 +34,7 @@ const DEFAULT_STATE: State = {
   connections: {},
   recentCommands: [],
   spendingWarned: null,
+  recoveryCodeSaved: false,
 }
 
 export class AppState {
@@ -91,6 +97,15 @@ export class AppState {
 
   setSpendingWarned(warned: SpendingWarned): void {
     this.state.spendingWarned = warned
+    this.save()
+  }
+
+  recoveryCodeSaved(): boolean {
+    return this.state.recoveryCodeSaved === true
+  }
+
+  setRecoveryCodeSaved(saved: boolean): void {
+    this.state.recoveryCodeSaved = saved
     this.save()
   }
 

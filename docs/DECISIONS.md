@@ -34,8 +34,9 @@ something, and paste the answer back where you were.
     What a call cost is what OpenRouter says it billed (`TokenUsage.billed`), not the list price.
     No cache breakpoints yet, so Claude through OpenRouter doesn't use the prompt cache.
 - **Local models** (6.13): Ollama and LM Studio, apps that run open models on your Mac, free and
-  private. **Untested against the real apps**: their code is tested against made-up responses
-  in the shapes their docs give, and ROADMAP has a task to try both.
+  private. Tried against the real apps in 7.10 (Ollama 0.40.21, LM Studio 0.4.30, small Qwen 3,
+  Gemma 3 and SmolLM2 models): chats, thinking Off and on, an image, a chat four times its
+  window, and Start after quitting each.
   - A third sign-in type, `local` (`LocalProvider` in `definition.ts`): no key, just an address.
     Connect looks for the app at its usual one (Ollama `http://localhost:11434`, LM Studio
     `http://localhost:1234`), which the field beside it can change, for another port or a machine
@@ -43,22 +44,40 @@ something, and paste the answer back where you were.
   - **When it isn't running**, it stays connected and its models stay in the pickers. A reply says
     "Ollama isn't running. Open it, then try again." with Start beside Retry. Start opens the app
     in the background (`open -g -a`) and waits up to 10 seconds for it to answer. Settings says
-    "Not running", with Start. LM Studio's message adds that its server has to be on.
+    "Not running", with Start. LM Studio's message adds that its server has to be on. Its Start
+    runs `lms server start` first (`~/.lmstudio/bin`, installed with it): that turns the server on
+    whether or not the app is open, which opening the app doesn't.
   - **The window.** Ollama runs a model with a small window unless asked (4K on many installs) and
     quietly drops the start of a longer prompt. pockagent asks for the model's own window (from
     `/api/show`), up to 32K (`num_ctx`), and treats that as its limit, so compaction and the bar
-    work. A quarter of it, up to 8K, is kept for the reply. LM Studio picks the window when it
-    loads a model, and its OpenAI-style API can't ask for more, so the limit is the window it's
-    loaded with, or the 4K it loads with by default.
+    work. A quarter of it, up to 8K, is kept for the reply, and Ollama is asked to stop there
+    (`num_predict`): unasked, it never stops a small model that repeats itself, but drops the
+    start of the window and writes on.
+  - **LM Studio's window** (7.11). LM Studio picks the window when it loads a model, and its
+    OpenAI-style API can't ask for one: a model it loads on demand gets its default (8K, 4K before
+    0.4). So before each request pockagent loads a model that isn't loaded itself, through LM
+    Studio's own API (`/api/v1/models/load`), with the same window as Ollama's: the model's own,
+    up to 32K (`lm-studio-loads.ts`). A model that's loaded already, by you or another app, is
+    used with the window it has, which is then the limit. A model LM Studio can't load (not
+    enough memory) fails the reply with LM Studio's reason. On an LM Studio before 0.4, which has
+    no such API, it loads on demand as before, and the limit is 4K.
+  - **Unloading what pockagent loaded**, as LM Studio does with its own on-demand loads (Liam's
+    choice): one at a time, so loading another unloads the last once no reply is using it, and
+    unloaded after an hour unused. LM Studio's load takes no time limit, so pockagent times the
+    hour itself, and unloads its model when you quit pockagent (quitting waits up to 2 seconds for
+    it). A model you loaded yourself is never unloaded.
   - **Labels.** Their models say "On this Mac" where others have a price, and their replies cost
     $0. A local model is the default for new chats only when nothing else is connected. Their
     chats' size is always estimated: Ollama's input count can leave out what it kept from the
     last request.
-  - **Thinking.** Ollama takes thinking only on or off, so its thinking models offer Off and
-    Medium (on). Default leaves a thinking model thinking: the AI SDK provider would send
-    `think: false`. LM Studio's models show no thinking picker.
+  - **Thinking.** Both take thinking only on or off, so their thinking models offer Off and
+    Medium (on), and their thinking shows like any other model's. Default leaves a thinking model
+    thinking: Ollama's AI SDK provider would send `think: false`. LM Studio says which models think
+    in its own model list (`/api/v1/models`, from 0.4), and Off is `reasoning_effort: none`.
   - Ollama's own API (through `ollama-ai-provider-v2`), since its OpenAI-style one can't set the
-    window. LM Studio through `@ai-sdk/openai`'s Chat Completions, pointed at its server.
+    window; images go to it as base64, since the provider fails on them as bytes. LM Studio
+    through `@ai-sdk/openai-compatible`, pointed at its server: `@ai-sdk/openai` drops the
+    `reasoning_content` its thinking comes in.
   - Embedding models are left out. Pulling or loading models happens in the apps, not here.
 - **Apple Intelligence** (6.21), the on-device model, through Shortcuts' "Use Model" action rather
   than a Swift helper (`core/ai/harness/shortcuts/model.ts`, `providers/apple.ts`). **Untested
@@ -1605,7 +1624,8 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - **The key** is 32 random bytes, used raw (`PRAGMA key = "x'…'"`), so opening skips
     SQLCipher's passphrase stretching: a random key doesn't need it. It's made on first launch and
     kept in `database.key`, encrypted with safeStorage (the Keychain), as API keys are
-    (`main/database-key.ts`). It's always on: there's no setting, since there's nothing to choose.
+    (`core/storage/database-key.ts`). It's always on: there's no setting, since there's nothing to
+    choose.
   - **A plain file from before is encrypted once, in place,** at launch (`encryptInPlace` in
     `core/storage/encryption.ts`): out of WAL mode, `PRAGMA rekey` rewrites every page encrypted
     over the plain one, and the result has to pass `quick_check` with the same number of chats,
@@ -1618,12 +1638,45 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     the key, with the copy's row counts, the copy is erased; if not, the copy goes back (any
     journal or log beside the file is removed first, since SQLite would apply it to the copy) and
     it's encrypted again. A copy cut short means it stopped before touching the file.
-  - **Without the key, it stops rather than starting over:** if the Keychain can't decrypt
+  - **Without the key, it never starts over by itself:** if the Keychain can't decrypt
     `database.key`, or the key is gone, while the database is encrypted, or the key doesn't open
-    it, the app says so and quits, and the chats stay as they are. It never makes a new key over
-    an encrypted file. When nothing is encrypted yet (the file is plain, empty or missing, with no
-    copy mid-encryption), a key it can't read is replaced with a new one: nothing used it. The key
-    file is written through a temporary file, so a crash can't leave half of it (Review 1).
+    it, the app asks for the recovery code (7.17, below), and the chats stay as they are until you
+    pick. It never makes a new key over an encrypted file. When nothing is encrypted yet (the file
+    is plain, empty or missing, with no copy mid-encryption), a key it can't read is replaced with
+    a new one: nothing used it. The key file is written through a temporary file, so a crash can't
+    leave half of it (Review 1). The logic is `core/storage/database-key.ts`, with the Keychain
+    passed in, so tests can play another Mac; `main/database-key.ts` only hands it safeStorage.
+- **The recovery code** (7.17) is the way out when the Keychain can't help: a new Mac, or a lost
+  Keychain entry. Without it, either loses every chat.
+  - **It's the key itself, written out** (`core/storage/recovery-code.ts`): the 32 bytes plus 3
+    bytes of SHA-256 checksum in Crockford's base32, 56 characters in 14 groups of 4
+    (`QM30-5YZS-…`). There's no I, L, O or U, and typing one of the first three reads as the digit
+    it looks like; case, spaces and dashes don't matter. The checksum catches a typo before
+    anything is tried (one in 16 million gets through, and then the database itself says no). The
+    raw 64-hex key works too. Not a password-protected file: a code in your password manager is one
+    thing to keep rather than a file and a password, and it needs no crypto of our own.
+  - **Settings → Privacy → Recovery code → Show…, or ⌘K → Recovery code…, any time.** Anyone who
+    can open the app can read the chats anyway, so showing it again risks nothing, and you can
+    save it later if you skipped it. Copy marks the clipboard concealed
+    (`org.nspasteboard.ConcealedType`), as password managers do, so clipboard managers leave it out
+    of their history.
+  - **One nudge, no quiz:** the Settings row says "Not saved yet" until the code has been shown or
+    copied once for this key (`recoveryCodeSaved` in state.json). A fresh start makes a new key, so
+    it says so again. It can always be shown again while this Mac works, so checking you typed it
+    down adds friction for little.
+  - **When the chats can't be unlocked at launch,** a small window opens instead of the app
+    (`main/unlock-window.ts`, the app's own page as `#unlock`): it says why (the Keychain can't
+    read the key, the key is missing, or it doesn't open them) and where the chats are, and offers:
+    - **Unlock:** enter the code. Only a code that opens the chats is saved, encrypted for this
+      Mac's Keychain, and the app opens as usual from then on. Moving to a new Mac is copying the
+      data folder across and entering the code once.
+    - **Start fresh…:** asks first, then moves the chats aside, still encrypted, as
+      `chats-locked-<date>.sqlite` (with its log, and `database-locked-<date>.key`), and opens the
+      app with none and a new key. The code still opens the old file: quit, put it back as
+      `chats.sqlite`, and the app asks for the code (the new key doesn't open it).
+    - **Quit,** leaving everything as it was.
+  - Other failures (the Keychain unavailable, a broken file) still show an error box and quit:
+    a code can't fix them.
   - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
     before 7.4 sees "file is not a database". Run older branches with `POCKAGENT_DATA_DIR`.
   - To look inside with another tool (DB Browser for SQLite's SQLCipher mode, the `sqlcipher`

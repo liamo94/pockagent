@@ -33,10 +33,6 @@ _Idea_ line says what it is.
   did until it asked.
   _Idea: whether you see a model's thinking is a setting of the request, and leaving it out
   leaves it to the provider._
-- **A bigger window for LM Studio models** (Phase 7). A model LM Studio loads for pockagent gets
-  its default window, often 4K, so chats compact early.
-  _Idea: a local model's window costs memory, so the app running it picks one; asking for a
-  bigger one trades memory for a longer chat._
 - **Prompt caching for Claude through OpenRouter** (Phase 7). Claude there doesn't use the prompt
   cache yet, so a long chat costs more than on an Anthropic key.
   _Idea: a router forwards your request, so a provider's own features, like Anthropic's cache
@@ -273,9 +269,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
   network call, including titles and models.dev. For work you can't send to a provider. Needs local
   models (Phase 6).
-- **Recover the database key** (Phase 7). Chats are encrypted with a key only this Mac's
-  Keychain can unlock (shipped). A way to move it to a new Mac, or give it back, so losing the
-  Keychain doesn't lose every chat.
+- **Bring back chats set aside** (Phase 7). Starting fresh when the chats can't be unlocked moves
+  them aside (shipped). Merge them back in with their recovery code, rather than choosing between
+  them and the chats made since.
+- **A new recovery code** (Phase 7). Rekey the database if the code leaks, so it stops opening the
+  chats. Backups made before still open with the old one.
 - **Lock with Touch ID** (Later, optional). Ask before showing chat history. Locking the Mac
   covers most of it, and a prompt would slow the hotkey loop, so it waits for a real need.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for

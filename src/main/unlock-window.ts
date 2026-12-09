@@ -1,0 +1,89 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { app, BrowserWindow } from 'electron'
+import { recoverKey, setAside, type ChatsLocked, type Keychain } from '@core/storage/database-key'
+import { serveApi } from './ipc'
+
+interface Unlocking {
+  locked: ChatsLocked
+  dataDir: string
+  keychain: Keychain
+  /** Settings' theme, so the window looks like the app. */
+  theme: string
+  /** The chats were unlocked with the code (true), or moved aside for a fresh start (false). */
+  onUnlocked: (withCode: boolean) => void
+}
+
+/**
+ * What opens instead of the app when the chats can't be unlocked at launch (7.17): a small window
+ * that takes your recovery code, starts fresh with the chats moved aside, or quits. The UI is the
+ * app's own page, shown as `#unlock` (renderer/src/components/UnlockView.tsx). Resolves to
+ * whether to go on and open the app, once the code saved the key or the chats were moved aside.
+ */
+export function askToUnlock({ locked, dataDir, keychain, theme, onUnlocked }: Unlocking): Promise<boolean> {
+  return new Promise((resolve) => {
+    const win = new BrowserWindow({
+      width: 480,
+      height: 420,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      title: 'Unlock your chats',
+      show: false,
+      webPreferences: {
+        preload: join(import.meta.dirname, '../preload/index.cjs'),
+        sandbox: true,
+        contextIsolation: true,
+      },
+    })
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    win.webContents.on('will-navigate', (event) => event.preventDefault())
+
+    let done = false
+    // After the call that ended it has answered, so the page isn't left waiting.
+    const finish = (goOn: boolean): void => {
+      if (done) return
+      done = true
+      setImmediate(() => {
+        stop()
+        if (!win.isDestroyed()) win.destroy()
+        resolve(goOn)
+      })
+    }
+    const stop = serveApi(
+      {
+        unlock: {
+          problem: async () => ({
+            reason: locked.reason,
+            message: locked.message,
+            chatsPath: locked.chatsPath.replace(homedir(), '~'),
+            theme,
+          }),
+          recover: async (code) => {
+            await recoverKey(dataDir, String(code), keychain)
+            onUnlocked(true)
+            finish(true)
+          },
+          startFresh: async () => {
+            const name = setAside(dataDir)
+            onUnlocked(false)
+            finish(true)
+            return name
+          },
+          quit: async () => finish(false),
+        },
+      },
+      win.webContents,
+    )
+    win.on('closed', () => finish(false))
+
+    if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#unlock`)
+    else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'), { hash: 'unlock' })
+    win.once('ready-to-show', () => {
+      win.show()
+      // pockagent has no Dock icon, so macOS won't bring a new window forward by itself.
+      app.focus({ steal: true })
+    })
+  })
+}
