@@ -153,6 +153,11 @@ export interface PockagentApi {
     defaultModel(): Promise<ModelRef | null>
     /** Every model a provider has, for one whose pickers list only some (OpenRouter). */
     allModels(providerId: ProviderId): Promise<ModelInfo[]>
+    /**
+     * Every model the connected providers have, the ones the pickers leave out too (7.24): for
+     * looking up a chat's model (its name, price, what it reads) when you've unticked it.
+     */
+    models(): Promise<ModelInfo[]>
     /** The models the pickers list for such a provider, by ID, or null to go back to its short list. */
     showModels(providerId: ProviderId, modelIds: string[] | null): Promise<void>
   }
@@ -472,6 +477,7 @@ export const API_METHODS = {
     refreshModels: true,
     defaultModel: true,
     allModels: true,
+    models: true,
     showModels: true,
   },
   settings: { get: true, update: true },

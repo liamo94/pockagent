@@ -446,7 +446,7 @@ function runAction(action: ErrorAction): void {
 function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: Message) => MessageBox }) {
   const expanded = useStore((s) => s.expanded)
   const busy = useBusy(pair[0].chatId)
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const [tab, setTab] = useState(0)
   // The one you select (⌥↑) or find (⌘F) comes to the front, since only the front tab is on the page.
   const wanted = useStore((s) => pair.findIndex((m) => m.id === s.selectedMessageId || m.id === s.foundMessageId))
@@ -734,14 +734,13 @@ function AssistantMessage({
   canRerun: boolean
   canPaste: boolean
 }) {
-  const providers = useStore((s) => s.providers)
   const chat = useCurrentChat()
   const chatModel = chat?.model
   const action = message.errorAction
   const streaming = message.status === 'streaming'
   const status = useChatStatus(message.chatId)
   const retry = streaming && status?.type === 'replying' ? status.retry : undefined
-  const models = providers.flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const text = messageText(message)
   const copies = structuredCopies(message)
   const recording = useRecording()
@@ -865,7 +864,7 @@ function AssistantMessage({
  */
 function SummaryDivider({ message }: { message?: Message }) {
   const [open, setOpen] = useFold(foldKey(message?.id ?? ''))
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const usage = message ? usageLabel(message.usage) : null
   const label = (
     <span className="flex items-center gap-1.5">

@@ -377,15 +377,10 @@ export function SettingsView() {
   const recording = useRecording()
   // ⌃⌥S's screenshot goes to a model that can see it, when the quick-answer one can't.
   const swap = useStore(useShallow((s) => quickModelFor(s, null, true)))
+  const models = useStore((s) => s.models)
   if (!settings) return null
   const screenshotSwap = swap.insteadOf
-    ? ` ${modelName(
-        providers.flatMap((p) => p.models),
-        swap.insteadOf,
-      )} can’t see images, so ⌃⌥S uses ${modelName(
-        providers.flatMap((p) => p.models),
-        swap.model,
-      )}.`
+    ? ` ${modelName(models, swap.insteadOf)} can’t see images, so ⌃⌥S uses ${modelName(models, swap.model)}.`
     : ''
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)

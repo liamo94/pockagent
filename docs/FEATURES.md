@@ -28,10 +28,6 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **A chat's model when the pickers hide it** (Phase 7). A chat on an OpenRouter
-  model you've unticked in Choose models isn't found when the window looks it up: the cold-chat
-  note says no cost, and its name and whether it sees images go unknown. The window only knows
-  the models the pickers list.
 - **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 9). macOS 27's
   Foundation Models framework takes images, reasons, calls tools and reaches Private Cloud
   Compute; pockagent sends it text only.

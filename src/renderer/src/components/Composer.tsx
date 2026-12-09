@@ -870,7 +870,7 @@ function AttachMenu() {
 function TokenCounter({ chatId }: { chatId: string | null }) {
   const { text, attachments } = useDraft(chatId)
   const chat = useCurrentChat()
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chatId ? s.contextSize.size : null))
   const pdfs = usePdfSending(attachments)
   const count = composerCount({
@@ -907,7 +907,7 @@ function usePdfSending(attachments: DraftAttachment[]): {
   sending: (attachment: DraftAttachment, onToggle?: () => void) => PdfSending | undefined
 } {
   const model = useCurrentModel()
-  const limit = useStore((s) => pdfPageLimit(s.providers.flatMap((p) => p.models).find((m) => sameModel(m, model))))
+  const limit = useStore((s) => pdfPageLimit(s.models.find((m) => sameModel(m, model))))
   const pdfs = attachments.filter((a) => a.input.kind === 'pdf')
   const info = (a: DraftAttachment): PdfInfo => a.input.pdf ?? { pages: 1, chars: 0 }
   const going = pdfsGoing(

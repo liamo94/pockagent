@@ -47,7 +47,13 @@ export interface CommandState {
   /** What's pinned to each chat that's been opened. */
   pins: Record<string, Pin[]>
   defaultModel: ModelRef | null
+  /** Each provider with the models the pickers list. */
   providers: ProviderInfo[]
+  /**
+   * Every model the connected providers have, the ones the pickers leave out too (7.24): what to
+   * look a chat's model up in, since a chat can be on one you've since unticked.
+   */
+  models: ModelInfo[]
   settings: Settings | null
   expanded: boolean
   pinned: boolean
@@ -127,7 +133,7 @@ export function quickModelFor(
   return sees ? { model: sees, insteadOf: info } : { model, insteadOf: null }
 }
 
-type CurrentState = Pick<CommandState, 'chats' | 'currentChatId' | 'defaultModel'> & DraftState
+type CurrentState = Pick<CommandState, 'chats' | 'currentChatId' | 'defaultModel' | 'models'> & DraftState
 
 /** The model the header shows: the chat's, the one picked for a new chat, or the default. */
 export const currentModel = (s: CurrentState): ModelRef | null =>
@@ -139,7 +145,7 @@ export const currentProvider = (s: CurrentState): ProviderInfo | null =>
 
 /** What's known about the model the header shows: its price, limits and whether it thinks. */
 export const currentModelInfo = (s: CurrentState): ModelInfo | null =>
-  currentProvider(s)?.models.find((m) => sameModel(m, currentModel(s))) ?? null
+  (currentProvider(s)?.connected && s.models.find((m) => sameModel(m, currentModel(s)))) || null
 
 /** The thinking level the composer shows: the chat's, the one picked for a new chat, or Settings'. */
 export const currentReasoning = (s: CurrentState): ReasoningLevel =>
@@ -196,7 +202,7 @@ export function commandContext(s: CommandState): CommandContext {
     lastReply: (reply && (structured?.json ?? messageText(reply))) || null,
     lastReplyCard: structured?.card ?? null,
     providerName: provider?.name ?? null,
-    modelName: provider ? modelName(provider.models, currentModel(s)) : null,
+    modelName: provider ? modelName(s.models, currentModel(s)) : null,
     thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
     branched: branchAt(messages, s.selectedMessageId),
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,

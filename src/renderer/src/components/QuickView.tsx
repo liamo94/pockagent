@@ -269,7 +269,7 @@ function QuickModel() {
   const setQuickModel = useStore((s) => s.setQuickModel)
   const shot = useStore((s) => !!s.quickShot)
   const model = useStore((s) => quickModelFor(s, s.quickModel, shot).model ?? s.defaultModel)
-  const models = providers.flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   if (!model) return null
   return (
     <DropdownMenu>
@@ -312,7 +312,7 @@ function QuickModel() {
  * one can't see images (quickModelFor), or when the model picked here can't see it.
  */
 function UnseenNote() {
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const { model, insteadOf } = useStore(useShallow((s) => quickModelFor(s, s.quickModel, true)))
   const blind = !insteadOf && model && !seesImages(models.find((m) => sameModel(m, model)))
   if (!insteadOf && !blind) return null
@@ -416,7 +416,7 @@ function QuickAnswer() {
   const reply = useStore((s) => (quickChat.chatId ? s.messages[quickChat.chatId] : undefined))?.findLast(
     (m) => m.role === 'assistant',
   )
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const ready = useStore(showsQuickAnswer)
   const [held, setHeld] = useState(false)
   const [hovered, setHovered] = useState(false)

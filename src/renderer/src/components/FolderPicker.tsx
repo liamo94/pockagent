@@ -118,8 +118,8 @@ function Picker({
   const [error, setError] = useState<string | null>(null)
   const { children, below } = useMemo(() => indexFolder(listing.entries), [listing])
   const model = useCurrentModel()
-  const info = useStore((s) => s.providers.flatMap((p) => p.models).find((m) => sameModel(m, model)))
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const info = useStore((s) => s.models.find((m) => sameModel(m, model)))
+  const models = useStore((s) => s.models)
   const limit = folderTokenLimit(info)
 
   const files = listing.entries.filter((e) => ticked.has(e.path))

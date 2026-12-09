@@ -11,5 +11,6 @@ export const providersApi = ({ providers }: AppContext): ApiGroups['providers'] 
   refreshModels: () => providers.refreshModels(),
   defaultModel: () => providers.defaultModel(),
   allModels: (providerId) => providers.allModels(providerId),
+  models: () => providers.models(),
   showModels: async (providerId, modelIds) => providers.showModels(providerId, modelIds),
 })

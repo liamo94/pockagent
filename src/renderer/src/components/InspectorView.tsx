@@ -66,7 +66,7 @@ function Code({ children }: { children: string }) {
 }
 
 function RequestRow({ request, selected }: { request: RequestSummary; selected: boolean }) {
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const chat = useStore((s) => s.chats.find((c) => c.id === request.label.chatId))
   const cost = usageLabel(request.usage ?? null)
   const cacheHit = request.usage && cacheHitLabel(request.usage)
@@ -395,7 +395,7 @@ function DiffTab({ request }: { request: RecordedRequest }) {
 
 /** One side of Compare: a request's model, timings, usage, reply and thinking. */
 function ReplyColumn({ heading, request }: { heading: string; request: RecordedRequest }) {
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const { firstWords, total } = requestTimings(request)
   const { text, reasoning } = replyOf(request)
   const { usage } = request
@@ -514,7 +514,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
       },
     )
   }
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
   const { usage } = request
   const cost = usageLabel(usage ?? null)

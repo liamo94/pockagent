@@ -31,7 +31,7 @@ export function useContextWarning() {
 export function ContextWarning() {
   const chat = useCurrentChat()
   const messages = useCurrentMessages()
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const busy = useBusy(chat?.id)
   const size = useContextWarning()
   if (!chat || !size) return null

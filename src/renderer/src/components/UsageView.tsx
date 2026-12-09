@@ -173,7 +173,7 @@ export function UsageView() {
   const [range, setRange] = useState<UsageRange>('month')
   // Kept with the range they were loaded for, so a slow load for the last range can't stand in.
   const [loaded, setLoaded] = useState<{ range: UsageRange; entries: UsageEntry[] } | null>(null)
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const limit = useStore((s) => s.settings?.spendingLimit ?? null)
   const spending = useSpending()
 

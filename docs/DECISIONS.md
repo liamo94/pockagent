@@ -52,6 +52,14 @@ something, and paste the answer back where you were.
     to the short list (`settings.shownModels`). What a call cost is what OpenRouter says it billed
     (`TokenUsage.billed`), not the list price: $0 for `:free`. The inspector keeps it too, since
     7.9 (it priced OpenRouter's calls itself before, and a 1-hour cache write at the 5-minute rate).
+  - **A chat on a model you've unticked still knows it** (7.24, Liam's choices). The window looked
+    a model up (its name, price, whether it sees images, its limits) in the pickers' lists, so a
+    chat on an OpenRouter model you'd since unticked showed its ID, and the cold-chat note gave no
+    cost. Now the window also gets every model main knows (`api.providers.models()`, the whole
+    OpenRouter list, about 400 models, reloaded when providers change) as the store's `models`,
+    and every lookup by a model's ref reads that; the pickers still list `providers`' models. That
+    chat's model picker puts its model first, ticked, with "Not in your list", so you can see what
+    it's on and switch away; other chats and new ones don't list it.
   - **OpenRouter's thinking levels** come from its list (`reasoning.supported_efforts`), so a model
     offers only the levels it takes, Max included where it has it, and no Off for one that has to
     think (158 of its 376 thinking models). Before 7.8 every model was offered Off, and Max went

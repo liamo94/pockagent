@@ -23,7 +23,7 @@ export function ColdCacheNote() {
   const chat = useCurrentChat()
   const messages = useCurrentMessages()
   const ttl = useStore((s) => s.settings?.cacheTtl ?? '1h')
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chat?.id ? s.contextSize.size : null))
   const busy = useBusy(chat?.id)
   const warned = useContextWarning() !== null

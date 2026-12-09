@@ -37,9 +37,20 @@ const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
 
 /**
  * A model with its cost label and what it's good for. Hover shows the exact price, and `note` what
- * it can't do with the open chat (modelFitNote), marked with ⚠ so you know to look.
+ * it can't do with the open chat (modelFitNote), marked with ⚠ so you know to look. `unlisted`: the
+ * chat is on it, but you've left it out of the pickers (7.24).
  */
-export function ModelRow({ model, selected, note }: { model: ModelInfo; selected: boolean; note?: string | null }) {
+export function ModelRow({
+  model,
+  selected,
+  note,
+  unlisted = false,
+}: {
+  model: ModelInfo
+  selected: boolean
+  note?: string | null
+  unlisted?: boolean
+}) {
   const tier =
     model.billing === 'plan'
       ? 'Your plan'
@@ -67,6 +78,7 @@ export function ModelRow({ model, selected, note }: { model: ModelInfo; selected
         {tier && <span className={cn('shrink-0 text-[11px]', TIER_STYLE[tier])}>{tier}</span>}
         {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
       </div>
+      {unlisted && <span className="text-[11px] text-muted-foreground">Not in your list</span>}
       {model.about && <span className="line-clamp-2 text-[11px] text-muted-foreground">{model.about}</span>}
     </div>
   )
@@ -125,7 +137,7 @@ export function ProviderPicker() {
 
 /** A persona with what it sets, or None. */
 export function PersonaRow({ persona, selected }: { persona: Persona | null; selected: boolean }) {
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <div className="flex items-center gap-2">
@@ -230,12 +242,19 @@ export function useModelFit(): (model: ModelInfo) => string | null {
   return (model) => modelFitNote(model, { tokens, images })
 }
 
-/** The current provider's models, with cost labels. */
+/**
+ * The current provider's models, with cost labels. A chat on one you've since left out of the
+ * pickers (Settings → Choose models) has it first, marked, so you see what it's on (7.24).
+ */
 export function ModelPicker() {
   const setModel = useStore((s) => s.setModel)
   const current = useCurrentModel()
   const provider = useCurrentProvider()
-  const models = provider?.models ?? []
+  const listed = provider?.models ?? []
+  const unlisted = useStore((s) =>
+    listed.some((m) => sameModel(m, current)) ? undefined : s.models.find((m) => sameModel(m, current)),
+  )
+  const models = unlisted ? [unlisted, ...listed] : listed
   const fit = useModelFit()
 
   return (
@@ -244,7 +263,12 @@ export function ModelPicker() {
       <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-80 overflow-y-auto">
         {models.map((model) => (
           <DropdownMenuItem key={model.modelId} onSelect={() => void setModel(model)}>
-            <ModelRow model={model} selected={sameModel(model, current)} note={fit(model)} />
+            <ModelRow
+              model={model}
+              selected={sameModel(model, current)}
+              note={fit(model)}
+              unlisted={model === unlisted}
+            />
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
@@ -264,7 +288,7 @@ export function ModelPicker() {
 export function AlongsidePicker() {
   const alongside = useStore((s) => s.alongside[s.currentChatId ?? ''] ?? null)
   const setAlongside = useStore((s) => s.setAlongside)
-  const models = useStore((s) => s.providers).flatMap((p) => p.models)
+  const models = useStore((s) => s.models)
   if (!alongside) return null
   return (
     <div className="flex min-w-0 shrink items-center text-xs text-muted-foreground">
