@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
 import { personaSummary } from '@shared/personas'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
@@ -14,8 +14,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
+import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useStore } from '@/lib/store'
 import { PromptModel } from './SavedPrompts'
+import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
 /**
@@ -70,6 +72,8 @@ function PersonaEditor({ persona, close }: { persona: Persona; close: () => void
   const [name, setName] = useState(persona.name)
   const [systemPrompt, setSystemPrompt] = useState(persona.systemPrompt)
   const update = (patch: PersonaPatch): void => reportErrors(api.personas.update(persona.id, patch))
+  const field = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('the persona’s system prompt', { field })
 
   return (
     <div className="flex flex-col gap-3 px-3.5 py-3">
@@ -83,13 +87,21 @@ function PersonaEditor({ persona, close }: { persona: Persona; close: () => void
         className="font-medium"
       />
       <Textarea
+        ref={field}
         aria-label="System prompt"
         value={systemPrompt}
         onChange={(e) => setSystemPrompt(e.target.value)}
-        onBlur={() => systemPrompt !== persona.systemPrompt && update({ systemPrompt })}
+        onBlur={() =>
+          systemPrompt !== persona.systemPrompt &&
+          secrets.attempt(systemPrompt, (saved) => {
+            setSystemPrompt(saved)
+            update({ systemPrompt: saved })
+          })
+        }
         placeholder="Who it is and how it answers. e.g. You are a careful editor. Keep the writer's voice; point out what's unclear."
         className="min-h-24 text-sm"
       />
+      <SaveSecretsBar stop={secrets.stop} />
       <p className="-mt-1.5 text-xs text-muted-foreground">
         Becomes the chat’s own system prompt, in place of your custom instructions.
       </p>

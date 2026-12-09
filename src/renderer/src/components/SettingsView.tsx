@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
@@ -58,6 +58,7 @@ import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { formatShortcut, formatTokens, modelName, sameModel } from '@/lib/format'
 import { listOf } from '@shared/format'
+import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
@@ -68,6 +69,7 @@ import { PromptModel, SavedPrompts } from './SavedPrompts'
 import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
 import { useRecoveryCodeSaved } from './RecoveryCode'
+import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { ShownModels } from './ShownModels'
@@ -169,16 +171,20 @@ function SpendingLimitRow() {
 
 function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string) => void }) {
   const [draft, setDraft] = useState(value)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('your custom instructions', { field })
   return (
     <div className="px-3.5 py-2.5">
       <div className="mb-1.5">Custom instructions</div>
       <Textarea
+        ref={field}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => draft !== value && onSave(draft)}
+        onBlur={() => draft !== value && secrets.attempt(draft, onSave)}
         placeholder="e.g. Be concise. I write TypeScript and use macOS."
         className="min-h-20 text-sm"
       />
+      <SaveSecretsBar stop={secrets.stop} className="mt-1.5" />
       <p className="mt-1.5 text-xs text-muted-foreground">Sent with every chat.</p>
     </div>
   )

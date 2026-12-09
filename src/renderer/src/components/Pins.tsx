@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { PinIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 import { pinsLevel } from '@shared/capabilities'
 import { pinTokens } from '@shared/pins'
@@ -15,8 +15,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
+import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useCurrentModelInfo, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { SaveSecretsBar } from './SecretsBar'
 
 const NO_PINS: Pin[] = []
 
@@ -111,12 +113,16 @@ function PinEditor({ chatId, pin, close }: { chatId: string; pin: Pin | undefine
   const unpin = useStore((s) => s.unpin)
   const [name, setName] = useState(pin?.name ?? '')
   const [text, setText] = useState(pin?.text ?? '')
+  const field = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('the pin', { chatId, field })
   const save = (): void => {
     if (!text.trim()) return
-    if (pin) {
-      if (name !== pin.name || text !== pin.text) reportErrors(api.pins.update(pin.id, { name, text }))
-    } else reportErrors(api.pins.add(chatId, { name: name || 'Note', text, messageId: null }))
-    close()
+    secrets.attempt(text, (text) => {
+      if (pin) {
+        if (name !== pin.name || text !== pin.text) reportErrors(api.pins.update(pin.id, { name, text }))
+      } else reportErrors(api.pins.add(chatId, { name: name || 'Note', text, messageId: null }))
+      close()
+    })
   }
   return (
     <>
@@ -129,6 +135,7 @@ function PinEditor({ chatId, pin, close }: { chatId: string; pin: Pin | undefine
       </DialogHeader>
       <Input aria-label="Name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
       <Textarea
+        ref={field}
         autoFocus
         aria-label="Pinned text"
         value={text}
@@ -142,6 +149,7 @@ function PinEditor({ chatId, pin, close }: { chatId: string; pin: Pin | undefine
         placeholder="e.g. We’re on Postgres 16 and Node 24. Answer in British English."
         className="max-h-[50vh] min-h-32 text-sm"
       />
+      <SaveSecretsBar stop={secrets.stop} />
       <DialogFooter className="flex-row justify-end">
         {pin && (
           <Button

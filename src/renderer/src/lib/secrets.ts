@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Masks, findSecrets, maskSecrets, type SecretsIn } from '@shared/secrets'
+import { useRef, useState, type RefObject } from 'react'
+import { Masks, findSecrets, maskSecrets, type Secret, type SecretsIn } from '@shared/secrets'
 import type { DraftAttachment } from './store'
 
 /**
@@ -95,3 +95,60 @@ export function useSecretsStop(): {
 /** What's about to be sent, to tell whether it changed since the bar showed. */
 export const sendSignature = (text: string, attachments: DraftAttachment[] = []): string =>
   `${text}\u0000${attachments.map((p) => p.key).join(',')}`
+
+/** What useSecretsBeforeSave shows: what was found, and the choices. Null while there's nothing to say. */
+export interface SaveStop {
+  found: SecretsIn[]
+  mask: () => void
+  saveAnyway: () => void
+  edit: () => void
+}
+
+/**
+ * Checking text for secrets before it's saved somewhere that goes with every message of a chat
+ * (7.16): a pin, a memory fact, a system prompt, a persona's. Like sending (7.1), it stops once:
+ * `attempt` saves text with no secrets, and otherwise shows what it found, without saving. Saving
+ * the same text again masks it, as Mask and save does; Save anyway saves it as it is, and Edit
+ * selects the first secret in `field`. `where` names it in the bar ("the pin"). The masks are the
+ * chat's when there is one, so pasting a reply back puts the secrets back.
+ */
+export function useSecretsBeforeSave(
+  where: string,
+  options: { chatId?: string | null; field?: RefObject<HTMLTextAreaElement | HTMLInputElement | null> } = {},
+): { attempt: (text: string, save: (text: string) => void) => void; stop: SaveStop | null } {
+  const [shown, setShown] = useState<{ text: string; secrets: Secret[]; save: (text: string) => void } | null>(null)
+  const ownMasks = useRef(new Masks())
+  const masks = (): Masks => (options.chatId ? masksFor(options.chatId) : ownMasks.current)
+  const masked = (text: string, secrets: Secret[]): string => maskSecrets(text, secrets, masks())
+
+  const attempt = (text: string, save: (text: string) => void): void => {
+    const secrets = findSecrets(text)
+    if (secrets.length === 0) {
+      setShown(null)
+      return save(text)
+    }
+    if (shown?.text !== text) return setShown({ text, secrets, save })
+    setShown(null)
+    save(masked(text, secrets))
+  }
+  const stop: SaveStop | null = shown && {
+    found: [{ where, secrets: shown.secrets }],
+    mask: () => {
+      setShown(null)
+      shown.save(masked(shown.text, shown.secrets))
+    },
+    saveAnyway: () => {
+      setShown(null)
+      shown.save(shown.text)
+    },
+    edit: () => {
+      const field = options.field?.current
+      const first = shown.secrets[0]
+      setShown(null)
+      if (!field || !first) return
+      field.focus()
+      field.setSelectionRange(first.start, first.end)
+    },
+  }
+  return { attempt, stop }
+}

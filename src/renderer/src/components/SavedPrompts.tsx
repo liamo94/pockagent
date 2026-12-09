@@ -20,10 +20,12 @@ import { api, reportErrors } from '@/lib/api'
 import { attachmentActions } from '@/lib/attachment-actions'
 import { audioToAttachment, fileToAttachment } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
+import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useStore } from '@/lib/store'
 import { AttachmentChip } from './AttachmentChip'
 import { ModelRow } from './ModelPicker'
 import { ReplyShapeEditor } from './ReplyShape'
+import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
 /** Settings → Saved prompts: prompts you send often, each with its own model, system prompt and files. */
@@ -102,6 +104,8 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   const [name, setName] = useState(prompt.name)
   const [text, setText] = useState(prompt.text)
   const [systemPrompt, setSystemPrompt] = useState(prompt.systemPrompt)
+  const systemField = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('the prompt’s system prompt', { field: systemField })
   const fileInput = useRef<HTMLInputElement>(null)
   // Audio being transcribed or an image being described, by a key of its own, shown as a waiting
   // chip until it's saved.
@@ -209,14 +213,22 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
         </div>
         {systemPrompt !== null && (
           <Textarea
+            ref={systemField}
             aria-label="System prompt"
             value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)}
-            onBlur={() => systemPrompt !== prompt.systemPrompt && update({ systemPrompt })}
+            onBlur={() =>
+              systemPrompt !== prompt.systemPrompt &&
+              secrets.attempt(systemPrompt, (saved) => {
+                setSystemPrompt(saved)
+                update({ systemPrompt: saved })
+              })
+            }
             placeholder="None: the model gets no instructions."
             className="min-h-20 text-sm"
           />
         )}
+        <SaveSecretsBar stop={secrets.stop} />
       </div>
 
       <ReplyShapeEditor shape={prompt.shape} onChange={(shape) => update({ shape })} />

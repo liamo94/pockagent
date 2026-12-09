@@ -258,9 +258,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Privacy and security
 
-- **Check the rest of what's sent for secrets** (Phase 7). Sending checks your messages and text
-  attachments for keys and passwords (shipped). Pins, memory, system prompts and personas go with
-  every message of a chat too, and aren't checked yet.
 - **Bring back chats set aside** (Phase 7). Starting fresh when the chats can't be unlocked moves
   them aside (shipped). Merge them back in with their recovery code, rather than choosing between
   them and the chats made since.

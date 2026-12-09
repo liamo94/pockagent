@@ -550,6 +550,17 @@ config.apiKey`, `apiKey: process.env.KEY!`, `token = getToken()`, a template lik
     app is open (`renderer/src/lib/secrets.ts`), so a reply that says `OPENAI_API_KEY=[OpenAI
 key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces your
     selection. Copy doesn't, since a copy can go anywhere. After a restart the masks stay masks.
+  - **What goes with every message is checked as it's saved** (7.16, Liam's choices): a pin you
+    write, a memory fact (Remember… and Settings → Memory), your custom instructions, a chat's
+    system prompt, a persona's, and a saved prompt's. Saving stops once with the same bar ("Found
+    an OpenAI key in the pin, which would go with every message. Mask before saving?"): Mask and
+    save, Save anyway, or Edit, which selects the secret. Nothing is saved until you choose, and
+    saving the same text again masks it, as ↩ does (`useSecretsBeforeSave`). A pin or a chat's
+    system prompt uses the chat's masks, so pasting a reply back puts the secret back. Pinning a
+    message isn't checked: it's in the chat already.
+  - **⌃⌥A's `{{clipboard}}` is masked without stopping** (7.16), since main fills it in and no
+    composer shows it: a toast says so ("Masked an OpenAI key in the clipboard."). Its masks live
+    in main, so pasting that reply back leaves them as masks.
 - **Local-only mode** (7.6): only models on this Mac or your network, and nothing sent over the
   internet, for work you can't send to a provider (`shared/local-only.ts`). Liam's choices:
   - **On and off** from Settings → Privacy → Local only, ⌘K (Turn local only on/off) and the menu
