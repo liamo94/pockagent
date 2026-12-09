@@ -52,8 +52,9 @@ The order agreed at the start of the phase, one PR a task: the privacy tasks 1 t
 Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
 17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done), then 13 and 7 (done) next to each other since both need a
 Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
-models that really work (done); then 16 (done); and a review at the end. 16 came from 1 and 17 from 4, placed by the first
-review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are still to decide.
+models that really work (done); then 16 (done); and a review at the end (done). 16 came from 1 and 17 from 4, placed by the first
+review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end; their
+places are still to decide.
 
 8. **Try Gemini and OpenRouter with real keys.** 6.12 is tested only against made-up responses.
    Both have free tiers (a Google AI Studio key; OpenRouter's `:free` models), so this costs
@@ -85,6 +86,12 @@ review. 18 came from 14, 19 and 20 from 17, and 21 from 13; their places are sti
     Private Cloud Compute, Apple's bigger model on its servers (`PrivateCloudComputeLanguageModel`).
     The helper uses none of it yet: Apple Intelligence gets text only. Try each, and offer what
     works, keeping the on-device model where macOS 26 is all there is. Found by 7.13.
+22. **Stop a transcription.** Removing an audio chip while it says "Transcribing…" leaves the
+    transcription running: OpenAI's call (which is billed) or the helper on the Mac. Pass an abort
+    signal from the chip through `api.attachments.transcribe` to `transcribe`, as Stop does for a
+    reply. And say "Downloading French…" while the Mac fetches a language for the first time: the
+    helper already writes a `downloading` line, which nothing reads. Found by the review at the
+    end. Concept page: transcription.
 
 ## Phase 8: Files and folders
 

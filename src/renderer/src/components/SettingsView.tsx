@@ -268,7 +268,11 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
   const [languages, setLanguages] = useState<TranscriptionLanguages | null>(null)
   useEffect(() => {
     let current = true
-    void api.attachments.transcriptionLanguages().then((l) => current && setLanguages(l))
+    // Without the helper there's no list, and no Language row.
+    api.attachments.transcriptionLanguages().then(
+      (l) => current && setLanguages(l),
+      () => {},
+    )
     return () => {
       current = false
     }
@@ -684,8 +688,8 @@ export function SettingsView() {
             <Switch checked={settings.localOnly} onCheckedChange={(localOnly) => update({ localOnly })} />
           </Row>
           <Row
-            label="Check for secrets before sending"
-            hint="API keys, tokens, passwords and private keys in what you send. Sending stops once to offer masking them"
+            label="Check for secrets"
+            hint="API keys, tokens, passwords and private keys in what you send, and in pins, memory, system prompts and personas. Sending or saving stops once to offer masking them"
           >
             <Switch checked={settings.checkSecrets} onCheckedChange={(checkSecrets) => update({ checkSecrets })} />
           </Row>

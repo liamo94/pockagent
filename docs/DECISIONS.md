@@ -65,7 +65,8 @@ something, and paste the answer back where you were.
     choice): one at a time, so loading another unloads the last once no reply is using it, and
     unloaded after an hour unused. LM Studio's load takes no time limit, so pockagent times the
     hour itself, and unloads its model when you quit pockagent (quitting waits up to 2 seconds for
-    it). A model you loaded yourself is never unloaded.
+    it, and for a load under way to finish first, which Review 2 added). A model you loaded
+    yourself is never unloaded.
   - **Labels.** Their models say "On this Mac" where others have a price, and their replies cost
     $0. A local model is the default for new chats only when nothing else is connected. Their
     chats' size is always estimated: Ollama's input count can leave out what it kept from the
@@ -514,8 +515,8 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   Keychain doesn't freeze the app.
 - All model calls run in the main process. The UI never sees a key.
 - First run shows an inline form to add a key, and the key is tested before it's saved.
-- **Secrets are found before they're sent** (7.1, Settings → Privacy → Check for secrets before
-  sending, on by default). Pasting a `.env`, a config or a log is the easiest way to send a key to
+- **Secrets are found before they're sent** (7.1, Settings → Privacy → Check for secrets, on by
+  default; it covers 7.16's checks on saving too). Pasting a `.env`, a config or a log is the easiest way to send a key to
   a provider by mistake.
   - **What's checked:** the text you send. Your message (with what you pasted), a message you edit,
     and every attachment that goes as text: text files, the clipboard, a folder's ticked files and
@@ -561,6 +562,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **⌃⌥A's `{{clipboard}}` is masked without stopping** (7.16), since main fills it in and no
     composer shows it: a toast says so ("Masked an OpenAI key in the clipboard."). Its masks live
     in main, so pasting that reply back leaves them as masks.
+  - **The one switch covers both:** with Check for secrets off, saving doesn't stop and
+    `{{clipboard}}` isn't masked. 7.16 shipped looking anyway; Review 2 fixed it.
 - **Local-only mode** (7.6): only models on this Mac or your network, and nothing sent over the
   internet, for work you can't send to a provider (`shared/local-only.ts`). Liam's choices:
   - **On and off** from Settings → Privacy → Local only, ⌘K (Turn local only on/off) and the menu
@@ -578,12 +581,17 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **Each feature that goes online stops**: models.dev's prices and the internet providers' model
     lists aren't refreshed, a link isn't fetched ("pockagent won't fetch pages from the internet"),
     a preview can't load from the web, exact counting is off, and audio is always transcribed on
-    the Mac (an Ogg or WebM file, which the Mac can't read, can't be transcribed).
+    the Mac (an Ogg or WebM file, which the Mac can't read, can't be transcribed, and says so
+    rather than asking for an OpenAI key). A language the Mac hasn't downloaded yet waits until
+    it's off: the helper is a program of its own, which the guard below doesn't see.
   - **And underneath, main refuses the rest** (`main/local-only.ts`, Liam's choice): `fetch` in
     main, which the AI SDK and our own code use, rejects an address that isn't local, and every
     Electron session cancels one from the app's pages. That's a catch-all for anything missed.
     Opening a link in your browser still works: that's the browser, not pockagent. Claude Code
-    runs as its own program, so it's stopped by not running it.
+    runs as its own program, so it's stopped by not running it, and the Swift helper is told not
+    to download.
+  - **A reply already streaming when it's turned on finishes.** Its request went before, and
+    only its answer is still arriving; the next one is refused.
 
 ## Opening and the window
 
@@ -852,7 +860,10 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **This Mac transcribes, unless Settings → Audio says OpenAI** (Liam's choice): free, private,
     and fast (9 seconds of speech in 0.4 s). Through the Swift helper's `transcribe`
     (`core/ai/harness/helper/mac-transcription.ts`), which reads the audio from a file: it's
-    written to the temp folder while it works, and deleted after. No permission prompt.
+    written to the temp folder while it works, readable only by you, and deleted after. No
+    permission prompt. Every such file (afconvert and afinfo use them too) goes in one folder,
+    `pockagent-audio`, emptied at launch and quit as well, so a crash mid-transcription doesn't
+    leave your audio behind (`core/lib/audio-files.ts`, Review 2).
     `chooseTranscription` picks per file: macOS can't read Ogg or WebM, so those go to OpenAI,
     and whichever was asked for, the other does it when that one can't. Neither (an Ogg file with
     no key) says to save it as M4A or MP3, or add a key. In dev, Mock transcribes when there's no
@@ -860,7 +871,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **The Mac has to be told the language**: it can't hear it, and audio in another one comes out
     garbled. It uses the Mac's own (English (UK) here) unless Settings → Audio → Language picks
     one of Apple's 45, by name (Liam's choice). One it hasn't used downloads from Apple the first
-    time, once: German took 8 seconds. OpenAI hears the language itself.
+    time, once: German took 8 seconds. OpenAI hears the language itself. In local-only mode it
+    doesn't download: the helper is told not to, and says to turn Local only off for it (Review
+    2 found the download went around main's guard, which only sees main's own requests).
   - **`gpt-transcribe`, not `gpt-4o-mini-transcribe`:** OpenAI shuts the `gpt-4o-*-transcribe`
     models and `whisper-1` down on 26 February 2027.
   - **Transcribed when you attach,** once, since it costs money: the chip says "Transcribing…",
@@ -1783,7 +1796,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **A notification says nothing of it** ("Temporary chat: Your reply is ready."): macOS keeps
     what notifications say in Notification Center, on disk.
   - What you do on purpose still writes: Export, Open in editor, Fork and Move to new chat (both
-    make a saved chat), and an attachment you open (a copy in the temp folder, cleared at quit).
+    make a saved chat), an attachment you open (a copy in the temp folder, cleared at quit), and
+    audio you attach, written to the temp folder while the Mac transcribes it (7.7), deleted after
+    and cleared at launch and quit.
     Apple Intelligence takes the chat on the helper's stdin, so nothing is written. Claude Code runs with `persistSession: false`, so it
     keeps no transcript. Images and previews come over the app's own schemes, which Chromium
     doesn't cache on disk (Review 1 checked the data folder).

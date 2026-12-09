@@ -4,12 +4,6 @@ import { Button } from '@/components/ui/button'
 import type { SaveStop } from '@/lib/secrets'
 import { cn } from '@/lib/utils'
 
-/**
- * What the first ↩ found before sending (7.1): which secrets, and where. ↩ again (or Mask and send)
- * masks them, Send anyway sends them as they are, and Edit goes back to the text. Without
- * `onMask`, they're masked when you pick what to do (⌃⌥A's actions), and the bar only says so.
- * `saving`: the same before saving something that goes with every message (7.16).
- */
 /** SecretsBar for useSecretsBeforeSave's stop, or nothing while there isn't one. */
 export function SaveSecretsBar({ stop, className }: { stop: SaveStop | null; className?: string }) {
   if (!stop) return null
@@ -25,6 +19,12 @@ export function SaveSecretsBar({ stop, className }: { stop: SaveStop | null; cla
   )
 }
 
+/**
+ * What the first ↩ found before sending (7.1): which secrets, and where. ↩ again (or Mask and send)
+ * masks them, Send anyway sends them as they are, and Edit goes back to the text. Without
+ * `onMask`, they're masked when you pick what to do (⌃⌥A's actions), and the bar only says so.
+ * `saving`: the same before saving something that goes with every message (7.16).
+ */
 export function SecretsBar({
   found,
   onMask,

@@ -118,6 +118,15 @@ describe('StudioLoads', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it('unloads on quit a model that was still loading', async () => {
+    const { calls } = studio(models)
+    const loads = new StudioLoads()
+    const begun = loads.begin(URL, 'qwen')
+    await loads.release()
+    expect(calls).toEqual(['load qwen 32768', 'unload qwen'])
+    ;(await begun)()
+  })
+
   it('says why LM Studio couldn’t load a model', async () => {
     studio(models)
     await expect(new StudioLoads().begin(URL, 'huge')).rejects.toThrow(

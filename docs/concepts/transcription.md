@@ -32,7 +32,8 @@ The catch is **language**. A hosted model like `gpt-transcribe` listens first an
 language itself. SpeechAnalyzer is a model per language, and has to be told which: given German
 while expecting English, it heard "Guten Norden, Peuter is das wetter schön". So it uses your
 Mac's language unless you pick another, and a language it hasn't used before downloads from
-Apple once, like a dictionary for a spell checker.
+Apple once, like a dictionary for a spell checker. That download is the one time the Mac's
+transcription goes online, so local-only mode waits for it.
 
 Some newer models do hear audio directly (Gemini, OpenAI's audio models), and hear tone and
 background sound a transcript loses. None of the providers pockagent has can take audio in a chat

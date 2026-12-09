@@ -6,7 +6,7 @@ import { macLanguages, MacTranscription } from './mac-transcription'
 
 describe('MacTranscription', () => {
   it('hands the helper the audio as a file, in the language asked for, and deletes it after', async () => {
-    let asked: { path: string; language: string | null } | null = null
+    let asked: { path: string; language: string | null; download: boolean } | null = null
     let heard: number[] = []
     const run: RunHelper = async function* (command, request) {
       expect(command).toBe('transcribe')
@@ -27,7 +27,18 @@ describe('MacTranscription', () => {
     expect(result.durationInSeconds).toBe(4)
     expect(heard).toEqual([1, 2, 3])
     expect(asked!.language).toBe('fr_FR')
+    expect(asked!.download).toBe(true)
     expect(existsSync(asked!.path)).toBe(false)
+  })
+
+  it('tells the helper not to download a language in local-only mode', async () => {
+    let download: unknown
+    const run: RunHelper = async function* (_command, request) {
+      download = (request as { download: boolean }).download
+      yield { type: 'done' } as HelperLine
+    }
+    await transcribe({ model: new MacTranscription(run, 'de_DE', false), audio: new Uint8Array([1]) })
+    expect(download).toBe(false)
   })
 
   it('deletes the audio when the helper fails too', async () => {

@@ -36,7 +36,7 @@ function setup({ clipboard = 'COPIED' as string | null } = {}) {
     clipboardText,
     date: () => 'Monday, 7 December 2026',
   })
-  return { store, send, quick, events, clipboardText }
+  return { store, send, quick, events, clipboardText, settings }
 }
 
 describe('QuickChats', () => {
@@ -156,6 +156,18 @@ describe('QuickChats', () => {
     expect(events).toContainEqual(
       expect.objectContaining({ type: 'toast', message: 'Masked an OpenAI key in the clipboard.' }),
     )
+  })
+
+  it('leaves the clipboard as it is with Check for secrets off', async () => {
+    const key = `sk-proj-${'a1B2c3D4e5'.repeat(4)}`
+    const { store, quick, events, settings } = setup({ clipboard: `OPENAI_API_KEY=${key}` })
+    settings.update({ checkSecrets: false })
+    const prompt = await store.createPrompt('Check')
+    await store.updatePrompt(prompt.id, { text: 'Is this config right? {{clipboard}}' })
+    const chatId = await quick.act('x', { kind: 'prompt', promptId: prompt.id }, defaults)
+    const [message] = await store.listMessages(chatId)
+    expect(messageText(message!)).toContain(key)
+    expect(events).toEqual([])
   })
 
   it('keeps the chat’s model when the prompt’s isn’t available, and says so', async () => {

@@ -109,10 +109,6 @@ function Title() {
   )
 }
 
-/**
- * Temporary chats (7.2). A new chat has a switch to make it one before you send; a temporary
- * chat says it is, with Keep to save it for good. It's in memory only, and gone once you leave it.
- */
 /** Says local-only mode is on (7.6): only models on this Mac or your network. Clicking it turns it off. */
 function LocalOnlyChip() {
   const on = useStore((s) => s.settings?.localOnly)
@@ -129,6 +125,10 @@ function LocalOnlyChip() {
   )
 }
 
+/**
+ * Temporary chats (7.2). A new chat has a switch to make it one before you send; a temporary
+ * chat says it is, with Keep to save it for good. It's in memory only, and gone once you leave it.
+ */
 function TemporaryChip() {
   const chat = useCurrentChat()
   const draftTemporary = useStore((s) => s.draftTemporary)
