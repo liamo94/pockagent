@@ -46,10 +46,10 @@ they finished the phase (done). Trying group C's providers for real moved to Pha
 Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
 Intelligence without trying them against the real thing: trying each for real, and what waits on
 that. Tasks 14 and 15 were follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
-ask before using one.
+ask before using one. 8 and 9 wait for Gemini and OpenRouter keys.
 
 The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
-Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), 8 and 9; then
+Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
 17, since losing the Keychain entry loses every chat; then the local ones, 10, 11 and 12, with 7
 and 13 next to each other since both need a Swift helper, and 6, since it needs local models that
 really work; then 16; and a review at the end. 16 came from 1 and 17 from 4, placed by the first
