@@ -69,12 +69,14 @@ import {
   useShortcutHint,
 } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
+import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { attachmentMenu, DescribedBadge, pdfWhyText } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
+import { SecretsBar } from './SecretsBar'
 
 /**
  * A message's attachments as they show: a folder is one chip with the files ticked in it, which
@@ -293,8 +295,18 @@ function UserMessage({
   onListed: () => void
 }) {
   const text = messageText(message)
-  const edit = useInlineEdit(text, (draft) => reportErrors(api.messages.edit(message.chatId, message.id, draft)))
+  const saveEdit = (draft: string): void => reportErrors(api.messages.edit(message.chatId, message.id, draft))
+  const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
+  const secretsStop = useSecretsStop()
+  // As the composer does: the first Send says what secrets it found, the next masks them.
+  const edit = useInlineEdit(text, saveEdit, (draft) => {
+    const found = checkSecrets ? secretsIn(draft.trim()) : []
+    if (secretsStop.stops(sendSignature(draft.trim()), found)) return null
+    secretsStop.dismiss()
+    return found.length > 0 ? maskDraft(message.chatId, draft, []).text : draft
+  })
   const editing = edit.draft !== null
+  const secretsShown = editing ? secretsStop.shownFor(sendSignature(edit.draft!.trim())) : null
 
   // Back to the composer once you save or cancel, rather than leaving the keyboard nowhere.
   const wasEditing = useRef(false)
@@ -337,6 +349,17 @@ function UserMessage({
               onChange={(e) => edit.setDraft(e.target.value)}
               onKeyDown={edit.onKeyDown}
             />
+            {secretsShown && (
+              <SecretsBar
+                found={secretsShown}
+                onMask={edit.save}
+                onSendAnyway={() => {
+                  saveEdit(edit.draft!)
+                  edit.cancel()
+                }}
+                className="mt-1.5"
+              />
+            )}
             <div className="mt-1.5 flex justify-end gap-1.5">
               <Button size="sm" variant="ghost" onClick={edit.cancel}>
                 Cancel

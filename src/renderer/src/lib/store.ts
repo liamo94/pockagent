@@ -52,6 +52,7 @@ import { chatsToKeep, finishChatCycle, stepChatCycle, touchRecent, type ChatCycl
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
 import { shrinkImage } from './attachments'
+import { keepMasks, maskForNewChat, moveMasks } from './secrets'
 
 export type View = 'chat' | 'settings' | 'inspector' | 'usage'
 
@@ -157,6 +158,8 @@ interface State {
    * pick, while Settings' persona for new chats fills in the rest (newChatStart).
    */
   draftPersonaId: string | null | undefined
+  /** The new chat is a temporary one (7.2): in memory only, gone once you leave it. */
+  draftTemporary: boolean
   /** The "System prompt…" dialog is open, for the chat on screen. */
   systemPromptOpen: boolean
   /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
@@ -321,7 +324,8 @@ interface Actions {
    * Asks a quick question in a new chat, for the answer view, and opens that chat. With ⌃⌥S's
    * screenshot waiting, the question is about it, and the shot goes with it.
    */
-  askQuick(question: string): Promise<void>
+  /** `mask`: send it with its secrets masked (lib/secrets.ts). */
+  askQuick(question: string, mask?: boolean): Promise<void>
   setQuickQuestion(question: string): void
   /** Picks the model for this one quick answer, or null for Settings'. */
   setQuickModel(model: ModelRef | null): void
@@ -334,7 +338,8 @@ interface Actions {
    * Sends the selection to a new chat with what you picked to do with it: a built-in action or a
    * saved prompt (with its model, system prompt and files). Main writes the message.
    */
-  actOnSelection(choice: SelectionChoice): Promise<void>
+  /** `mask`: send the selection with its secrets masked (lib/secrets.ts). */
+  actOnSelection(choice: SelectionChoice, mask?: boolean): Promise<void>
   /** Opens or closes the "System prompt…" dialog. Opening closes ⌘K. */
   setSystemPromptOpen(open: boolean): void
   /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
@@ -361,6 +366,12 @@ interface Actions {
   deleteChat(chat: Chat): void
   /** Brings back a deleted chat, opening it if `open`. */
   restoreChat(chat: Chat, open: boolean): Promise<void>
+  /** Opens a new temporary chat (⇧⌘N), leaving the one on screen. */
+  newTemporaryChat(): void
+  /** Makes the new chat temporary or not: the header's toggle. */
+  setDraftTemporary(temporary: boolean): void
+  /** Saves a temporary chat for good, so it's an ordinary chat from now on. */
+  keepChat(chat: Chat): Promise<void>
   /**
    * Selects the message before (-1) or after (1) the selected one; from none, -1 picks the last.
    * Going past the last message goes back to the composer.
@@ -557,6 +568,19 @@ export const useStore = create<StoreState>()((set, get) => {
     set({ quickChat: { ...quickChat, chatId } })
     await get().openChat(chatId)
     return chatId
+  }
+
+  /**
+   * Ends a temporary chat you've left: it's deleted, and main erases it for good once Undo has had
+   * its time (core/storage/with-temporary-chats.ts). Undo opens it again.
+   */
+  const leaveTemporary = (chat: Chat): void => {
+    // A message queued behind its reply has nowhere to go.
+    takeQueued(chat.id)
+    reportErrors(api.chats.delete(chat.id))
+    toast('Temporary chat deleted.', {
+      action: { label: 'Undo', onClick: () => reportErrors(get().restoreChat(chat, true)) },
+    })
   }
 
   /** Replaces the answer view's screenshot, letting go of the old one's thumbnail. */
@@ -790,6 +814,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftSystemPrompt: null,
     draftReasoning: null,
     draftPersonaId: undefined,
+    draftTemporary: false,
     systemPromptOpen: false,
     folderPicker: null,
     attachmentText: null,
@@ -847,7 +872,12 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     async openChat(chatId) {
+      // Leaving a temporary chat ends it, unless it's being deleted already (⌘⌫).
+      const left = get().chats.find((c) => c.id === get().currentChatId && c.temporary)
+      if (left && left.id !== chatId && get().deletedChat?.id !== left.id) leaveTemporary(left)
       set((s) => ({
+        // ⌘N starts an ordinary chat; ⇧⌘N turns this on after.
+        draftTemporary: false,
         currentChatId: chatId,
         view: 'chat',
         palette: null,
@@ -1000,7 +1030,8 @@ export const useStore = create<StoreState>()((set, get) => {
     setQuickQuestion: (quickQuestion) => set({ quickQuestion }),
     setQuickModel: (quickModel) => set({ quickModel }),
 
-    async askQuick(question) {
+    async askQuick(asked, mask = false) {
+      const { text: question, masks } = mask ? maskForNewChat(asked) : { text: asked, masks: null }
       rememberFrom(question)
       const quickShot = get().quickShot
       // The answer shows at once, so a second ↩ can't ask again while the shot is being shrunk.
@@ -1017,7 +1048,11 @@ export const useStore = create<StoreState>()((set, get) => {
         }
       }
       const start = quickStart(get(), get().quickModel, !!image)
-      const ask = async (): Promise<string> => api.quick.ask(question, start, image ? [image] : [])
+      const ask = async (): Promise<string> => {
+        const chatId = await api.quick.ask(question, start, image ? [image] : [])
+        if (masks) keepMasks(chatId, masks)
+        return chatId
+      }
       // The shot and the question are kept until the chat has started, so a failed ask goes back to them.
       if (await startQuick(quickChat, ask)) {
         if (get().quickShot === quickShot) setQuickShot(null)
@@ -1041,7 +1076,7 @@ export const useStore = create<StoreState>()((set, get) => {
       get().focusComposer()
     },
 
-    async actOnSelection(choice) {
+    async actOnSelection(choice, mask = false) {
       const selection = get().selection
       if (!selection) return
       const translateTo = get().settings?.translateTo ?? 'English'
@@ -1053,7 +1088,12 @@ export const useStore = create<StoreState>()((set, get) => {
       const quickChat = { chatId: null, asked, replaces }
       set({ quickChat })
       const start = quickStart(get(), get().quickModel)
-      const chatId = await startQuick(quickChat, () => api.quick.act(selection.text, choice, start))
+      const { text, masks } = mask ? maskForNewChat(selection.text) : { text: selection.text, masks: null }
+      const chatId = await startQuick(quickChat, async () => {
+        const id = await api.quick.act(text, choice, start)
+        if (masks) keepMasks(id, masks)
+        return id
+      })
       // Unless you've selected something else since.
       if (chatId && get().selection === selection) set({ selection: { ...selection, chatId, replaces } })
     },
@@ -1116,8 +1156,9 @@ export const useStore = create<StoreState>()((set, get) => {
       let chatId = to
       if (!chatId) {
         // A new chat is only saved once you send something.
-        const chat = await api.chats.create(newChatStart(get()))
+        const chat = await api.chats.create({ ...newChatStart(get()), temporary: get().draftTemporary })
         chatId = chat.id
+        moveMasks(null, chat.id)
         set((s) => ({
           // A second model picked for the new chat stays with it.
           alongside: moveKey(s.alongside, '', chat.id),
@@ -1126,6 +1167,7 @@ export const useStore = create<StoreState>()((set, get) => {
           draftSystemPrompt: null,
           draftReasoning: null,
           draftPersonaId: undefined,
+          draftTemporary: false,
           messages: { ...s.messages, [chat.id]: [] },
           recentChatIds: touchRecent(s.recentChatIds, chat.id),
         }))
@@ -1190,6 +1232,20 @@ export const useStore = create<StoreState>()((set, get) => {
         // Undo puts you back where you were.
         action: { label: 'Undo', onClick: () => reportErrors(get().restoreChat(chat, wasOpen)) },
       })
+    },
+
+    newTemporaryChat() {
+      void get().openChat(null)
+      set({ draftTemporary: true })
+    },
+
+    setDraftTemporary: (draftTemporary) => set({ draftTemporary }),
+
+    async keepChat(chat) {
+      await api.chats.keep(chat.id)
+      // At once, not when the list reloads: leaving it meanwhile mustn't delete it as temporary.
+      set((s) => ({ chats: s.chats.map((c) => (c.id === chat.id ? { ...c, temporary: false } : c)) }))
+      toast(`Kept “${chat.title}”. It’s in your chats now.`)
     },
 
     async restoreChat(chat, open) {

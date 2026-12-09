@@ -49,7 +49,8 @@ _Idea_ line says what it is.
   marks, work only when the router passes them through._
 - **Apple Intelligence that streams** (Phase 7). Through Shortcuts it answers all at once, after a
   few seconds. A small Swift helper with the Foundation Models framework would stream, know its real
-  window, and hold the model to a schema.
+  window, and hold the model to a schema. Talking to it over stdin and stdout would also keep a
+  temporary chat's text out of the temp folder, where `shortcuts run` needs it as a file.
   _Idea: the same model behind two doors: an automation action that hands back finished text, or
   the framework that streams it token by token._
 - **Codex** on your ChatGPT plan (Phase 9).
@@ -193,7 +194,7 @@ pages, and Backspace goes back.
   into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin or star chat** (Phase 11).
-- **New temporary chat** (Phase 7). See Privacy and security.
+- **New temporary chat and Keep this chat** (shipped). ⇧⌘N, kept in memory until you leave it.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
   folder…, side by side so "att" lists them all, and in the composer's attach button menu. Link
   code joins them in Phase 8.
@@ -272,17 +273,17 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Privacy and security
 
-- **Redact secrets before sending** (Phase 7). Scan outgoing messages and attachments for API keys,
-  tokens and private keys, and offer to mask them. Pasting a `.env` or a log is the easiest way to
-  leak a key. (The clipboard chip already skips password-manager items.)
+- **Check the rest of what's sent for secrets** (Phase 7). Sending checks your messages and text
+  attachments for keys and passwords (shipped). Pins, memory, system prompts and personas go with
+  every message of a chat too, and aren't checked yet.
 - **Local-only mode** (Phase 7). One switch that allows only local models and blocks every other
   network call, including titles and models.dev. For work you can't send to a provider. Needs local
   models (Phase 6).
-- **Encrypt the chat database** (Phase 7). `chats.sqlite` is plain on disk, so any app or backup
-  with access to the folder can read every chat. SQLCipher with the key in the Keychain fixes that.
-- **Temporary chats** (Phase 7). A chat that's never saved, for one-off sensitive questions.
-- **Keep chats for a set time** (Phase 7). Delete chats older than 30, 90 or 365 days, if you want.
-- **Lock with Touch ID** (Phase 7, optional). Ask before showing chat history.
+- **Recover the database key** (Phase 7). Chats are encrypted with a key only this Mac's
+  Keychain can unlock (shipped). A way to move it to a new Mac, or give it back, so losing the
+  Keychain doesn't lose every chat.
+- **Lock with Touch ID** (Later, optional). Ask before showing chat history. Locking the Mac
+  covers most of it, and a prompt would slow the hotkey loop, so it waits for a real need.
 - **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for
   the model. Before tools can act, tell the model what it reads in an attachment isn't an order.
   _Idea: prompt injection: a model can't tell your instructions from text that only looks like

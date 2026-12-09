@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import Database from 'better-sqlite3'
+import Database from 'better-sqlite3-multiple-ciphers'
 import { messageText } from '@shared/message-parts'
 import type {
   AttachmentKind,
   AttachmentMeta,
   Chat,
   DeletedVersion,
-  ChatSettings,
   ErrorAction,
   Message,
   MessagePart,
@@ -27,7 +26,17 @@ import type {
   TokenUsage,
   UsageEntry,
 } from '@shared/types'
-import { KEEP_DELETED_FOR, type ChatPatch, type ChatStore, type MessagePatch, type NewMessage } from './chat-store'
+import {
+  KEEP_DELETED_BRIEFLY_FOR,
+  KEEP_DELETED_FOR,
+  type ChatPatch,
+  type ChatRows,
+  type ChatStore,
+  type MessagePatch,
+  type NewChatSettings,
+  type NewMessage,
+} from './chat-store'
+import { applyKey } from './encryption'
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
 export const MIGRATIONS = [
@@ -427,7 +436,7 @@ interface AttachmentRow {
   has_text?: number | null
 }
 
-const toChat = (row: ChatRow): Chat => ({
+const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   id: row.id,
   title: row.title,
   titleSource: row.title_source,
@@ -519,16 +528,32 @@ export class SqliteChatStore implements ChatStore {
   private db: Database.Database
   private listeners = new Set<(chatId: string) => void>()
 
-  /** `path` is a file, or ':memory:' for tests. */
+  private temporary: boolean
+
+  /**
+   * `path` is a file, or ':memory:' for tests and temporary chats. `key`: the file is encrypted
+   * with it (encryption.ts). `temporary`: every chat in it is one (Chat.temporary), as
+   * with-temporary-chats.ts keeps them.
+   */
   constructor(
     path: string,
     private now: () => number = Date.now,
+    { key, temporary = false }: { key?: string; temporary?: boolean } = {},
   ) {
+    this.temporary = temporary
     this.db = new Database(path)
+    if (key) applyKey(this.db, key)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
+    // Erasing a chat (Keep chats, the purge) overwrites its text with zeros, rather than leaving it
+    // in free pages for anyone reading the file.
+    this.db.pragma('secure_delete = ON')
+    // Big sorts and indexes can spill into temporary files; a temporary chat must never reach the disk.
+    if (temporary) this.db.pragma('temp_store = MEMORY')
     this.migrate()
   }
+
+  private toChat = (row: ChatRow): Chat => ({ ...toChat(row), temporary: this.temporary })
 
   private migrate(): void {
     const version = this.db.pragma('user_version', { simple: true }) as number
@@ -553,16 +578,16 @@ export class SqliteChatStore implements ChatStore {
     const rows = this.db
       .prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL ORDER BY last_active_at DESC`)
       .all() as ChatRow[]
-    return rows.map(toChat)
+    return rows.map(this.toChat)
   }
 
   async getChat(id: string): Promise<Chat | null> {
     const row = this.db.prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE id = ? AND deleted_at IS NULL`).get(id) as
       ChatRow | undefined
-    return row ? toChat(row) : null
+    return row ? this.toChat(row) : null
   }
 
-  async createChat(model: ModelRef, settings: Omit<ChatSettings, 'model'> = {}): Promise<Chat> {
+  async createChat(model: ModelRef, settings: NewChatSettings = {}): Promise<Chat> {
     const now = this.now()
     const id = randomUUID()
     this.db
@@ -640,6 +665,53 @@ export class SqliteChatStore implements ChatStore {
         .run(now, now, id)
     })()
     this.changed(id)
+  }
+
+  /** Nothing to keep: a store holds only saved chats or only temporary ones. */
+  async keepChat(): Promise<void> {}
+
+  /** Whether this store holds a chat, message, attachment or pin, deleted or not. */
+  holds(kind: 'chat' | 'message' | 'attachment' | 'pin', id: string): boolean {
+    const table = { chat: 'chats', message: 'messages', attachment: 'attachments', pin: 'pins' }[kind]
+    return !!this.db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id)
+  }
+
+  /** Every row of a chat, deleted ones too, as they are: to copy it to another store (keepChat). */
+  chatRows(id: string): ChatRows {
+    const all = (sql: string): Record<string, unknown>[] => this.db.prepare(sql).all(id) as Record<string, unknown>[]
+    return {
+      chats: all('SELECT * FROM chats WHERE id = ?'),
+      messages: all('SELECT * FROM messages WHERE chat_id = ?'),
+      attachments: all('SELECT * FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE chat_id = ?)'),
+      pins: all('SELECT * FROM pins WHERE chat_id = ?'),
+    }
+  }
+
+  /** Adds a chat's rows from another store, parents first. The search index fills itself (triggers). */
+  addChatRows(rows: ChatRows): void {
+    this.db.transaction(() => {
+      for (const table of ['chats', 'messages', 'attachments', 'pins'] as const) {
+        for (const row of rows[table]) {
+          const columns = Object.keys(row)
+          this.db
+            .prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`)
+            .run(row)
+        }
+      }
+    })()
+    const chat = rows.chats[0]
+    if (chat) this.changed(chat.id as string)
+  }
+
+  /** Removes a chat and everything in it for good, now: a temporary chat you left, or one kept elsewhere. */
+  eraseChat(id: string): void {
+    const messages = 'SELECT id FROM messages WHERE chat_id = @id'
+    this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM attachments WHERE message_id IN (${messages})`).run({ id })
+      this.db.prepare('DELETE FROM pins WHERE chat_id = @id').run({ id })
+      this.db.prepare('DELETE FROM messages WHERE chat_id = @id').run({ id })
+      this.db.prepare('DELETE FROM chats WHERE id = @id').run({ id })
+    })()
   }
 
   async restoreChat(id: string): Promise<void> {
@@ -1316,22 +1388,63 @@ export class SqliteChatStore implements ChatStore {
     this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
   }
 
-  async purgeDeleted(): Promise<void> {
-    const before = this.now() - KEEP_DELETED_FOR
+  async purgeDeleted(keepChatsFor: number | null = null, spare: string[] = []): Promise<void> {
+    const now = this.now()
+    // Not one you're reading or that's replying: it goes at the first purge after.
+    const unused = keepChatsFor === null ? [] : this.unusedChats(now - keepChatsFor).filter((id) => !spare.includes(id))
+    if (keepChatsFor !== null) {
+      // Chats unused for that long, archived and deleted ones too, go whole.
+      for (const id of unused) {
+        this.eraseChat(id)
+        // So the chat list drops it.
+        this.changed(id)
+      }
+    }
+    // Deleted prompts aren't chats, so they keep the usual time.
+    const prompts = now - KEEP_DELETED_FOR
+    const before = keepChatsFor === null ? prompts : now - KEEP_DELETED_BRIEFLY_FOR
     const gone =
       'SELECT id FROM messages WHERE deleted_at < @before OR chat_id IN (SELECT id FROM chats WHERE deleted_at < @before)'
     // Children first: attachments point at messages, and messages at chats. Deleting a message
     // also takes its text out of the search index (the messages_ad trigger).
+    let messages = 0
+    let removed = unused.length
     this.db.transaction(() => {
-      this.db.prepare(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`).run({ before })
-      this.db.prepare(`DELETE FROM messages WHERE id IN (${gone})`).run({ before })
-      this.db.prepare('DELETE FROM chats WHERE deleted_at < @before').run({ before })
-      const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @before'
-      this.db
-        .prepare(`DELETE FROM prompt_attachments WHERE deleted_at < @before OR prompt_id IN (${gonePrompts})`)
-        .run({ before })
-      this.db.prepare('DELETE FROM prompts WHERE deleted_at < @before').run({ before })
+      const run = (sql: string, params: Record<string, number>): number => {
+        const { changes } = this.db.prepare(sql).run(params)
+        removed += changes
+        return changes
+      }
+      run(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`, { before })
+      messages = run(`DELETE FROM messages WHERE id IN (${gone})`, { before })
+      run('DELETE FROM chats WHERE deleted_at < @before', { before })
+      const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @prompts'
+      run(`DELETE FROM prompt_attachments WHERE deleted_at < @prompts OR prompt_id IN (${gonePrompts})`, { prompts })
+      run('DELETE FROM prompts WHERE deleted_at < @prompts', { prompts })
     })()
+    if (removed === 0) return
+    // The search index only marks text deleted, keeping its words in the file until its parts are
+    // merged. Merging them now means nothing erased can be read back from it.
+    if (messages > 0 || unused.length > 0) {
+      this.db.prepare("INSERT INTO messages_fts(messages_fts) VALUES('optimize')").run()
+    }
+    // The zeroed pages are in the write-ahead log until a checkpoint copies them over the file, and
+    // the log keeps older copies of them too. Copying now and emptying the log leaves neither.
+    this.db.pragma('wal_checkpoint(TRUNCATE)')
+  }
+
+  async countUnusedChats(ms: number, spare: string[] = []): Promise<number> {
+    return this.unusedChats(this.now() - ms, false).filter((id) => !spare.includes(id)).length
+  }
+
+  /** Chats whose last message (or start, with none) is before `before`, deleted ones too unless not `deleted`. */
+  private unusedChats(before: number, deleted = true): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id FROM (SELECT ${CHAT_COLUMNS} FROM chats) WHERE last_active_at < ?${deleted ? '' : ' AND deleted_at IS NULL'}`,
+      )
+      .all(before) as { id: string }[]
+    return rows.map((r) => r.id)
   }
 
   async logUsage(entry: UsageEntry): Promise<void> {

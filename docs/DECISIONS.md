@@ -473,6 +473,42 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   Keychain doesn't freeze the app.
 - All model calls run in the main process. The UI never sees a key.
 - First run shows an inline form to add a key, and the key is tested before it's saved.
+- **Secrets are found before they're sent** (7.1, Settings → Privacy → Check for secrets before
+  sending, on by default). Pasting a `.env`, a config or a log is the easiest way to send a key to
+  a provider by mistake.
+  - **What's checked:** the text you send. Your message (with what you pasted), a message you edit,
+    and every attachment that goes as text: text files, the clipboard, a folder's ticked files and
+    a saved prompt's text. Not images, audio, pages from links (public already), or PDFs and
+    Office files, whose text is only read in main as the message goes. Every chat and model,
+    local ones too: a chat can switch to a cloud model, or rerun on one, later.
+  - **What counts** (`shared/secrets.ts`): known formats (OpenAI, Anthropic, OpenRouter, GitHub,
+    GitLab, AWS, Google, Slack, Stripe, Hugging Face, npm, Groq, xAI, SendGrid, JWTs), private
+    key blocks, the token after `Bearer` or `Authorization: Basic`, the password in a link like
+    `postgres://user:pw@host` or `redis://:pw@host`, and the value of a `NAME=value`, `name:
+value` or `"name": "value"` whose name ends in secret, token, password, passphrase or a kind
+    of key (API, access, private, encryption, master, signing…). Placeholders (`your-key-here`,
+    `<token>`, `${TOKEN}`) don't count, and nor does code: `password = userPassword`, `apiKey =
+config.apiKey`, `apiKey: process.env.KEY!`, `token = getToken()`, a template like
+    `` `Bearer ${token}` ``, or a count like `max_token: 128000`. A value is looked in too, so
+    `jdbc:…?user=root&password=…` finds the password (up to the next `&`), and a mask (`[password]`)
+    is never found again, so masked text stays clean. Nothing is guessed from how random a string
+    looks, since hashes, IDs and commit SHAs look random too. It's in `shared/` rather than `core/`
+    because the composer runs it before anything leaves the window. Review 1 found the mask, value
+    and code cases.
+  - **↩ stops once,** as it does for an `@path` you pasted. A bar above the composer says what it
+    found and where ("an OpenAI key and a password in your message"). ↩ again, or Mask and send,
+    masks them; Send anyway sends them as they are; Edit goes back with the first secret
+    selected. Changing what you'd send hides the bar, and the next ↩ checks again. The quick
+    answer box and an edited message stop the same way.
+  - **⌃⌥A shows the bar as the picker opens,** since you see it before you pick: the action sends
+    the selection masked, or as it is after Send anyway.
+  - **A mask says what it stood for:** `[OpenAI key]`, then `[OpenAI key 2]` for a different one
+    in the same chat. It replaces the secret in the saved message and attachment too, so what you
+    see is what was sent and the secret never reaches the database.
+  - **Pasting a reply back puts the secrets back.** Each chat's masks are kept in memory while the
+    app is open (`renderer/src/lib/secrets.ts`), so a reply that says `OPENAI_API_KEY=[OpenAI
+key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces your
+    selection. Copy doesn't, since a copy can go anywhere. After a restart the masks stay masks.
 
 ## Opening and the window
 
@@ -1551,6 +1587,90 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - Every record has created, updated and deleted timestamps.
   - Deletes are soft, and purged for good (attachments and search index included) 30 days later.
     The purge runs at launch and once a day.
+- **chats.sqlite is encrypted** (7.4) with SQLCipher 4's scheme, through
+  `better-sqlite3-multiple-ciphers` (better-sqlite3 built with SQLite3 Multiple Ciphers, same API,
+  same prebuilt Node-API binaries), in place of `better-sqlite3`. Every page is encrypted, the
+  write-ahead log too, so any app or backup that can read the folder sees noise.
+  - **The key** is 32 random bytes, used raw (`PRAGMA key = "x'…'"`), so opening skips
+    SQLCipher's passphrase stretching: a random key doesn't need it. It's made on first launch and
+    kept in `database.key`, encrypted with safeStorage (the Keychain), as API keys are
+    (`main/database-key.ts`). It's always on: there's no setting, since there's nothing to choose.
+  - **A plain file from before is encrypted once, in place,** at launch (`encryptInPlace` in
+    `core/storage/encryption.ts`): out of WAL mode, `PRAGMA rekey` rewrites every page encrypted
+    over the plain one, and the result has to pass `quick_check` with the same number of chats,
+    messages and attachments. A copy is kept while that runs and put back if it fails; after, the
+    copy is overwritten with zeros and deleted, so no plain copy is left behind (as far as a
+    copy-on-write disk allows: FileVault covers the rest). The app has never been released, so
+    this only matters for our own data.
+  - **A run cut off partway** (a crash, a power cut) leaves its copy, `chats.sqlite.encrypting`,
+    and the next launch finishes the job first (Review 1): if the file opens whole, plain or with
+    the key, with the copy's row counts, the copy is erased; if not, the copy goes back (any
+    journal or log beside the file is removed first, since SQLite would apply it to the copy) and
+    it's encrypted again. A copy cut short means it stopped before touching the file.
+  - **Without the key, it stops rather than starting over:** if the Keychain can't decrypt
+    `database.key`, or the key is gone, while the database is encrypted, or the key doesn't open
+    it, the app says so and quits, and the chats stay as they are. It never makes a new key over
+    an encrypted file. When nothing is encrypted yet (the file is plain, empty or missing, with no
+    copy mid-encryption), a key it can't read is replaced with a new one: nothing used it. The key
+    file is written through a temporary file, so a crash can't leave half of it (Review 1).
+  - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
+    before 7.4 sees "file is not a database". Run older branches with `POCKAGENT_DATA_DIR`.
+  - To look inside with another tool (DB Browser for SQLite's SQLCipher mode, the `sqlcipher`
+    shell): decrypt `database.key` with safeStorage, then `PRAGMA cipher = 'sqlcipher'; PRAGMA
+legacy = 4; PRAGMA key = "x'<key>'"`.
+- **Keep chats for a set time** (7.3, Settings → Privacy → Keep chats): Forever (the default), 30
+  days, 90 days or 1 year, counted from a chat's last message, so a chat you still use is never
+  erased however old it is.
+  - **Past that, a chat is erased for good** at the next purge, archived ones too, with its
+    attachments, pins and search entry. Its usage log stays (no text), so what was spent still counts.
+  - **What you delete goes sooner too:** with a period set, deleted chats and messages are erased
+    at the first purge once they've been deleted an hour (`KEEP_DELETED_BRIEFLY_FOR`), rather than
+    30 days later, so nothing you deleted outlives the setting. The hour leaves Undo and "Reopen
+    deleted chat" their time. Deleted saved prompts keep the usual 30 days: they aren't chats.
+  - **A shorter time asks first** when it would erase chats now ("Erase 42 chats?", Cancel
+    focused), and is applied at once when you confirm. A longer one, or Forever, just applies.
+  - **Erased means unreadable from the file:** `secure_delete` overwrites deleted rows with zeros,
+    and after removing anything the purge optimizes the full-text index, which otherwise only marks
+    a row deleted and keeps its words until its segments merge. Then it checkpoints the write-ahead
+    log and empties it (`wal_checkpoint(TRUNCATE)`): the zeroed pages only reach the file at a
+    checkpoint, and the log keeps older copies of them until then (Review 1). Tests read the file
+    back to check, the encrypted one too, decrypting its pages with the key: encryption doesn't
+    change what `secure_delete` leaves, it just encrypts the zeros.
+  - **Not the chat on screen, or one replying:** the purge (daily, or when you shorten Keep chats)
+    leaves those, and the count in "Erase 42 chats?" doesn't include them. They go at the first
+    purge after, if still unused. Before Review 1, a chat you were reading could vanish under you,
+    and your next message failed.
+- **Temporary chats** (7.2) are kept in memory only: a second SQLite database opened as
+  `:memory:` (with `temp_store = MEMORY`, so big sorts don't spill to temp files either).
+  `WithTemporaryChats` (`core/storage/with-temporary-chats.ts`) puts it and `chats.sqlite` behind
+  the one `ChatStore`, and sends each call to the store holding the chat, message, attachment or
+  pin it names. Nothing of the chat reaches the disk, and quitting (or a crash) takes it with it.
+  - **Starting one:** the "Temporary" switch in a new chat's header, before you send, or ⌘K "New
+    temporary chat" (⇧⌘N). The header and the empty chat say it's temporary. ⌘N starts an
+    ordinary chat again.
+  - **It ends when you leave it,** one at a time: opening another chat, ⌘N or ⇧⌘N deletes it, and
+    the toast's Undo opens it again. Main erases it for good 30 seconds later, once Undo has had
+    its time. Quick answers open a chat of their own, so they count as leaving it too.
+  - **No list shows it:** not the sidebar, ⌘K's chats, ⌃Tab or ⌘1–9 (`isListed` in
+    `shared/recent-chats.ts`), and search and ↑'s history only read saved chats. It can't be
+    archived.
+  - **Keep this chat** (the header's bookmark, or ⌘K) copies its rows to `chats.sqlite` as they are,
+    under the same ID, branches, attachments and pins included, and it's an ordinary chat from then on.
+  - **It still reads your memory,** and "remember …" still saves the fact, since you asked for
+    that. Prompts, personas and memory live in the saved store. Its usage is logged (tokens, model
+    and chat ID, no text), so the dashboard and spending limits count it. It gets a title as any
+    chat does.
+  - **A notification says nothing of it** ("Temporary chat: Your reply is ready."): macOS keeps
+    what notifications say in Notification Center, on disk.
+  - What you do on purpose still writes: Export, Open in editor, Fork and Move to new chat (both
+    make a saved chat), and an attachment you open (a copy in the temp folder, cleared at quit).
+    Apple Intelligence takes the chat through a file in the temp folder while it answers (all
+    `shortcuts run` takes), deleted after. Claude Code runs with `persistSession: false`, so it
+    keeps no transcript. Images and previews come over the app's own schemes, which Chromium
+    doesn't cache on disk (Review 1 checked the data folder).
+  - **Undo after the erase** says the chat is gone rather than opening an empty one: hovering the
+    toast keeps it up past its 30 seconds. Keep changes the chat list at once, so leaving right
+    after can't delete it as temporary (Review 1).
 - The chat list is sorted by each chat's newest message, not `updated_at`. Renaming or restoring a chat
   has to change `updated_at` for sync, and shouldn't move it to the top.
 
@@ -1578,7 +1698,7 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 ## Tech
 
 - **App:** Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, pnpm.
-- **Libraries:** Vercel AI SDK, better-sqlite3, zustand.
+- **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand.
 - **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.

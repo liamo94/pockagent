@@ -84,6 +84,20 @@ export const CACHE_TTLS = ['5m', '1h'] as const
 export type CacheTtl = (typeof CACHE_TTLS)[number]
 export const CACHE_TTL_NAMES: Record<CacheTtl, string> = { '5m': '5 minutes', '1h': '1 hour' }
 
+/** How long chats are kept after their last message (7.3), then erased for good. */
+export const KEEP_CHATS = ['forever', '30d', '90d', '1y'] as const
+export type KeepChats = (typeof KEEP_CHATS)[number]
+export const KEEP_CHATS_NAMES: Record<KeepChats, string> = {
+  forever: 'Forever',
+  '30d': '30 days',
+  '90d': '90 days',
+  '1y': '1 year',
+}
+const DAY = 24 * 60 * 60 * 1000
+/** How long a chat is kept after its last message, or null for forever. */
+export const keepChatsFor = (keep: KeepChats): number | null =>
+  ({ forever: null, '30d': 30 * DAY, '90d': 90 * DAY, '1y': 365 * DAY })[keep]
+
 export const settingsSchema = z
   .object({
     defaultModel: modelRef.nullable().default(null).catch(null),
@@ -115,6 +129,10 @@ export const settingsSchema = z
     /** Shortcuts inside the window per command ID. */
     windowShortcuts: OWN_SHORTCUTS.windowShortcuts,
     notifications: z.boolean().default(true).catch(true),
+    /** Erase chats this long after their last message (core/storage/sqlite-chat-store.ts purgeDeleted). */
+    keepChats: z.enum(KEEP_CHATS).default('forever').catch('forever'),
+    /** Stop before sending keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
+    checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */
     clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('show').catch('show'),
     launchAtLogin: z.boolean().default(false).catch(false),

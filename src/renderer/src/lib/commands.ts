@@ -22,6 +22,7 @@ import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { chooseFolder } from './folders'
 import { formatShortcut, modelName } from './format'
+import { restoreSecrets } from './secrets'
 import { useStore } from './store'
 
 /** Puts text on the clipboard and says so, e.g. "Reply copied." */
@@ -31,8 +32,14 @@ export const copyText = (text: string, done: string): void =>
     (error: Error) => toast.error(error.message),
   )
 
+/**
+ * A reply going back where its secrets came from gets them back: a key masked as `[OpenAI key]`
+ * when you sent it is pasted as the key itself (lib/secrets.ts).
+ */
+const unmasked = (text: string): string => restoreSecrets(useStore.getState().currentChatId, text)
+
 /** Pastes text into the app you came from (⌘V there), hiding the window. */
-export const pasteBack = (text: string): void => reportErrors(api.window.pasteBack(text))
+export const pasteBack = (text: string): void => reportErrors(api.window.pasteBack(unmasked(text)))
 
 /**
  * Copies a reply both as its Markdown and as formatted text (shared/formatted.ts): the app it's
@@ -45,8 +52,10 @@ export const copyReply = (markdown: string, done = 'Reply copied.'): void =>
   )
 
 /** Pastes a reply into the app you came from, as Markdown and formatted text, for it to pick. */
-export const pasteReply = (markdown: string): void =>
-  reportErrors(api.window.pasteBack(markdown, markdownToHtml(markdown)))
+export const pasteReply = (markdown: string): void => {
+  const restored = unmasked(markdown)
+  reportErrors(api.window.pasteBack(restored, markdownToHtml(restored)))
+}
 
 /**
  * Deletes the version of a message on screen and what's below it (6.28), showing the one before
@@ -217,6 +226,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'find-in-chat': () => useStore.getState().openFind(),
   'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
+  'new-temporary-chat': () => useStore.getState().newTemporaryChat(),
+  'keep-chat': (ctx) => reportErrors(useStore.getState().keepChat(ctx.chat!)),
   'unarchive-chat': (ctx) => useStore.getState().unarchive(ctx.chat!),
   'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),
   'copy-summary': (ctx) =>

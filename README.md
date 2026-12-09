@@ -52,7 +52,7 @@ accounts and sync, per-chat system prompts, alternate reply branches, per-messag
 
 ## How it's built
 
-Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, the Vercel AI SDK, SQLite (better-sqlite3).
+Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, the Vercel AI SDK, SQLite (better-sqlite3-multiple-ciphers, encrypted).
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is laid out, what happens when you send a message,
   and where to add a provider, tool, command or setting.

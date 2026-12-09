@@ -2,7 +2,9 @@ import { useRef, type HTMLAttributes } from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  BookmarkPlusIcon,
   LoaderCircleIcon,
+  MessageCircleDashedIcon,
   Maximize2Icon,
   Minimize2Icon,
   PinIcon,
@@ -83,12 +85,13 @@ function useTitleDrag(): HTMLAttributes<HTMLElement> {
 /** The chat's name (double-click to rename, drag to move the window), plus new chat, pin and expand. The model is picked in the composer. */
 function Title() {
   const chat = useCurrentChat()
+  const temporary = useStore((s) => s.draftTemporary)
   const drag = useTitleDrag()
   const rename = useInlineEdit(chat?.title ?? '', (title) => {
     if (chat) void api.chats.rename(chat.id, title)
   })
 
-  if (!chat) return <span className="truncate font-medium">New chat</span>
+  if (!chat) return <span className="truncate font-medium">{temporary ? 'Temporary chat' : 'New chat'}</span>
   if (rename.draft !== null) {
     return <InlineEdit edit={rename} autoFocus className="min-w-0 flex-1 px-1.5 py-0.5 font-medium" />
   }
@@ -102,6 +105,50 @@ function Title() {
     >
       {chat.title}
     </span>
+  )
+}
+
+/**
+ * Temporary chats (7.2). A new chat has a switch to make it one before you send; a temporary
+ * chat says it is, with Keep to save it for good. It's in memory only, and gone once you leave it.
+ */
+function TemporaryChip() {
+  const chat = useCurrentChat()
+  const draftTemporary = useStore((s) => s.draftTemporary)
+  const setDraftTemporary = useStore((s) => s.setDraftTemporary)
+  const hint = useShortcutHint('new-temporary-chat')
+  const about = 'Kept in memory only, never saved, and gone once you leave it'
+  const chip = 'ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] [app-region:no-drag]'
+  if (chat && !chat.temporary) return null
+  if (chat)
+    return (
+      <>
+        <span title={about} className={cn(chip, 'border-dashed border-teal/60 text-teal')}>
+          <MessageCircleDashedIcon className="size-3" /> Temporary
+        </span>
+        <IconButton label="Keep this chat: save it to your chats" onClick={() => runCommand('keep-chat')}>
+          <BookmarkPlusIcon className="size-4" />
+        </IconButton>
+      </>
+    )
+  return (
+    <button
+      type="button"
+      aria-pressed={draftTemporary}
+      title={`${about}${hint}`}
+      onClick={() => {
+        setDraftTemporary(!draftTemporary)
+        useStore.getState().focusComposer()
+      }}
+      className={cn(
+        chip,
+        draftTemporary
+          ? 'border-dashed border-teal/60 text-teal'
+          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+      )}
+    >
+      <MessageCircleDashedIcon className="size-3" /> Temporary
+    </button>
   )
 }
 
@@ -178,6 +225,7 @@ export function Header() {
         ) : (
           <>
             <Title />
+            {showChatControls && <TemporaryChip />}
             <ChatCost />
           </>
         )}
@@ -185,6 +233,7 @@ export function Header() {
       {showChatControls && !expanded && <RunningChats />}
       {showChatControls &&
         chat &&
+        !chat.temporary &&
         (chat.archivedAt ? (
           <IconButton label="Unarchive" onClick={() => runCommand('unarchive-chat')}>
             <ArchiveRestoreIcon className="size-4" />

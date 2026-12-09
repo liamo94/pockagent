@@ -75,6 +75,10 @@ core/
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
                   reports every write, so ChatService can tell the UI the chat list changed.
+                  WithTemporaryChats puts a second, in-memory SqliteChatStore for temporary
+                  chats beside the saved one, behind the same interface. encryption.ts opens
+                  the database with its key, and encrypts a plain one once (finishing a run
+                  that was cut off first).
                   prompt-files.ts reads a saved prompt's files to attach.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
@@ -87,7 +91,9 @@ core/
 
 ## What happens when you send a message
 
-1. The composer calls `api.messages.send`. The preload script turns that into one IPC call.
+1. The composer looks for keys and passwords in your message and its text attachments
+   (`shared/secrets.ts`), and stops once to offer masking them. Then it calls
+   `api.messages.send`. The preload script turns that into one IPC call.
 2. `main/api/messages.ts` checks the attachments and calls `ChatService.send`.
 3. `ChatService` saves your message and starts `ChatRunner` for the reply. The chat's status
    (`shared/chat-status.ts`) becomes `replying`; the UI, the chat list and the menu bar icon all
@@ -121,15 +127,17 @@ core/
 
 All in `~/Library/Application Support/pockagent/`:
 
-| File            | What                                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| `chats.sqlite`  | Chats, messages with their parts, attachments, saved prompts, a full-text search index    |
-| `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults           |
-| `state.json`    | Model lists, window sizes, how to reach Claude Code, ⌘K's recent commands. Safe to delete |
-| `keys.json`     | API keys, encrypted with the macOS Keychain                                               |
-| `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                          |
+| File            | What                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `chats.sqlite`  | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory |
+| `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                   |
+| `state.json`    | Model lists, window sizes, how to reach Claude Code, ⌘K's recent commands. Safe to delete                                         |
+| `keys.json`     | API keys, encrypted with the macOS Keychain                                                                                       |
+| `database.key`  | The key chats.sqlite is encrypted with, itself encrypted with the Keychain                                                        |
+| `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                                                                  |
 
-Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data.
+Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data. A copy
+of `chats.sqlite` needs `database.key` beside it: the database is encrypted (7.4).
 
 ## Adding things
 
