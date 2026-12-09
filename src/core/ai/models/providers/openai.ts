@@ -3,6 +3,7 @@ import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import { MAX_TRANSCRIBE_BYTES, TRANSCRIPTION_MODEL, TRANSCRIPTION_PRICE } from '@shared/audio'
 import { strictSchema } from '@shared/structured'
+import { withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
 import { chatModels } from '../model-lists'
 import { getJson } from './http'
@@ -46,6 +47,9 @@ export const openai: ApiKeyProvider = {
       model: createOpenAI({ apiKey: key, fetch })(modelId),
       middleware: { specificationVersion: 'v4', transformParams: async ({ params }) => strictWhenItCan(params) },
     }),
+  // A reasoning summary, which the AI SDK asks for only with a level. Not at Off, which has none.
+  showThinking: (params) =>
+    params.reasoning === 'none' ? params : withProviderOptions(params, 'openai', { reasoningSummary: 'detailed' }),
   transcription: {
     modelId: TRANSCRIPTION_MODEL,
     price: TRANSCRIPTION_PRICE,

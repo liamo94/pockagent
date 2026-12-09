@@ -1,5 +1,6 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import type { ModelInfo } from '@shared/types'
+import { withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
 import { chatModels } from '../model-lists'
 import { getJson } from './http'
@@ -100,6 +101,11 @@ export const gemini: ApiKeyProvider = {
     return geminiModels(listed)
   },
   languageModel: (key, modelId, fetch) => createGoogleGenerativeAI({ apiKey: key, fetch })(modelId),
+  // Gemini's thoughts come only with `includeThoughts`, beside the level the AI SDK works out.
+  showThinking: (params) =>
+    params.reasoning === 'none'
+      ? params
+      : withProviderOptions(params, 'google', { thinkingConfig: { includeThoughts: true } }),
   // https://ai.google.dev/api/tokens: the reply's whole request, wrapped, at `:countTokens`.
   tokenCounter: {
     url: (replyUrl) => replyUrl.replace(/:\w+(\?.*)?$/, ':countTokens'),

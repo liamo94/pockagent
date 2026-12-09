@@ -55,19 +55,10 @@ Touch ID, moved to Later); a review (done); then one sitting with keys and the C
 Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
 models that really work (done); then 16 (done); and a review at the end (done). 16 came from 1 and 17 from 4, placed by the first
 review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
-placed them at that review: 8 (done), 9 (done) and 18 in one sitting with the keys, then 20 and
-22, finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
+placed them at that review: 8 (done), 9 (done) and 18 (done) in one sitting with the keys, then
+20 and 22, finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
 23 came from 9 and still needs a place.
 
-18. **Show thinking wherever the provider offers a summary.** Each provider only sends its
-    model's thinking when asked, and pockagent doesn't always ask. Anthropic: the AI SDK sends
-    `display: 'summarized'` only with a level, so at Default the API's own default decides, and
-    for Claude Code that was to send it empty (7.14). Gemini: thoughts come only with
-    `thinkingConfig.includeThoughts`, which nothing sends, so 7.8 saw none at any level. OpenAI:
-    reasoning summaries need `reasoningSummary`. One rule for all three, as 7.14 chose for Claude
-    Code: chat replies ask for the summary, side jobs don't. Send a chat at Default and at a level
-    on each (ask first, it costs a little). Found by 7.14, widened by 7.8 (Liam's choice). Concept
-    page: reasoning.
 20. **A new recovery code.** If the code leaks, anyone with it and a copy of the data folder (a
     backup, an old disk) can read the chats. Make a new key and rekey the database with it
     (`PRAGMA rekey`, as 7.4's encryptInPlace does), so the old code stops opening this file. Old

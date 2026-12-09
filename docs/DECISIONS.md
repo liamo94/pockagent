@@ -200,6 +200,23 @@ something, and paste the answer back where you were.
     thinks), so the thought says "Thinking…" from the moment thinking starts, for every provider.
     Asked whether to make it a setting, Liam chose always on. Titles, summaries and recaps don't
     ask, since nothing shows their thinking. A thought that never said anything isn't saved.
+  - **Every provider's chat replies ask for the thinking too** (7.18, the same rule, Liam's
+    choices), at every level, Default included, where the model thinks
+    (`ProviderDefinition.showThinking`, `core/ai/show-thinking.ts`). Before, the AI SDK asked only
+    at a level, and Gemini never. Anthropic: at Default, a model from Opus 4.7 on
+    (`thinksByDefault`) gets `thinking: { type: 'adaptive', display: 'summarized' }` with no
+    effort, the thinking it does anyway, shown; Haiku 5.5 had sent its thought empty. Older
+    models think only when asked, so they get nothing. OpenAI: `reasoningSummary: 'detailed'`,
+    what the SDK sends at a level (Liam's pick over auto and concise). Gemini:
+    `thinkingConfig.includeThoughts`. OpenRouter (checked, and empty for Claude at Default): its
+    Claude gets `reasoning: { enabled: true }` at Default, which leaves the effort to Claude, and
+    OpenRouter then asks for the summary itself; its other models already send what they have.
+    Not at Off. Tried on 2026-12-09 for $0.0021: Claude and OpenRouter's Claude now show a
+    thought at Default every time. OpenAI's and Gemini's summaries are best effort: gpt-6-luna
+    wrote one at Default in 1 run of 3 (the one that thought longest) and at Low and Medium each
+    time, and Gemini 3.5 Flash in 1 of 2 at Default and 0 of 2 at Low, with the same request.
+    Only Haiku 5.5, Sonnet 5.5 and Haiku 4.5 were tried on Anthropic; the 4.7 line is the AI
+    SDK's (`display` defaults to `omitted` from Opus 4.7).
   - New chats start from Settings → Chat → Thinking (`newChatThinking`), Default unless you change
     it. Quick answers start there too. Picking a level in a new chat before its first message
     keeps it for that chat, as the model does.

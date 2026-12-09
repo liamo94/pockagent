@@ -13,6 +13,7 @@ import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
 import { repeats, withCacheBreakpoints, withSession } from '../prompt-caching'
+import { withThinkingShown } from '../show-thinking'
 import type { RequestRecorder } from '../recorder'
 import { meterUsage, type LogUsage } from '../usage-meter'
 import type { ModelCatalogue } from './catalogue'
@@ -289,8 +290,8 @@ export class ProviderRegistry {
   /**
    * The model to call, its usage logged and recorded (when that's on) under `label`, which says
    * what the call is for. A per-token model's price goes with both, so its cost can be shown. For a
-   * model that needs them, cache breakpoints, and a router's session, are added outside the
-   * recorder, so the record shows them.
+   * model that needs them, cache breakpoints, a router's session and the ask for its thinking are
+   * added outside the recorder, so the record shows them.
    */
   async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
@@ -309,7 +310,13 @@ export class ProviderRegistry {
       this.logUsage,
     )
     const recorded = this.recorder.wrap(metered, { ref, label, price, ...(diagnoser ? { diagnoser } : {}) })
-    const routed = provider.sameHost ? withSession(recorded, label, provider.sameHost(label.chatId)) : recorded
+    // A chat reply asks for the thinking, where the model thinks (7.18).
+    const ask = provider.showThinking
+    const shown =
+      ask && this.thinks(provider, ref)
+        ? withThinkingShown(recorded, label, (params) => ask(params, ref.modelId))
+        : recorded
+    const routed = provider.sameHost ? withSession(shown, label, provider.sameHost(label.chatId)) : shown
     const marks = provider.cacheBreakpoints
     return (typeof marks === 'function' ? marks(ref.modelId) : marks)
       ? withCacheBreakpoints(routed, label, this.settings.settings.cacheTtl)
@@ -461,6 +468,12 @@ export class ProviderRegistry {
     return (
       this.catalogue.get(ref).price ?? this.state.models(provider.id).find((m) => sameModel(m, ref))?.price ?? undefined
     )
+  }
+
+  /** Whether the model thinks, as models.dev or the provider's own list says. */
+  private thinks(provider: ProviderDefinition, ref: ModelRef): boolean {
+    const listed = this.state.models(provider.id).find((m) => sameModel(m, ref))
+    return (this.catalogue.get(ref).capabilities?.reasoning ?? listed?.capabilities?.reasoning) === true
   }
 
   private find(providerId: ProviderId): ProviderDefinition {

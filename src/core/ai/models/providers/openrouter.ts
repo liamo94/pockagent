@@ -4,7 +4,9 @@ import { wrapLanguageModel } from 'ai'
 import { isRouterClaude } from '@shared/cache-warmth'
 import { strictSchema } from '@shared/structured'
 import type { ModelInfo, ModelPrice, ReasoningLevel } from '@shared/types'
+import { atDefault, withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
+import { thinksByDefault } from './anthropic'
 import { getJson } from './http'
 
 /** What OpenRouter's model list says about each model. Prices are strings, in USD a token. */
@@ -198,6 +200,12 @@ export const openrouter: ApiKeyProvider = {
   // Each host keeps its own cache, so a chat stays on one: the chat's id, which says nothing about
   // what's in it. OpenRouter keeps it there until it's been quiet for an hour.
   sameHost: (chatId) => ({ openrouter: { session_id: chatId } }),
+  // Claude here thinks at Default too, and its thought comes back empty (7.18). Turning reasoning
+  // on without an effort leaves the thinking to Claude, and OpenRouter then asks for the summary.
+  showThinking: (params, modelId) =>
+    atDefault(params) && isRouterClaude(modelId) && thinksByDefault(modelId)
+      ? withProviderOptions(params, 'openrouter', { reasoning: { enabled: true } })
+      : params,
   async listModels(key) {
     const auth = { Authorization: `Bearer ${key}` }
     // The model list is public, so it can't tell a bad key. This can.

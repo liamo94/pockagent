@@ -1,4 +1,9 @@
-import type { LanguageModelV4, SharedV4ProviderOptions, TranscriptionModelV4 } from '@ai-sdk/provider'
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  SharedV4ProviderOptions,
+  TranscriptionModelV4,
+} from '@ai-sdk/provider'
 import type { ModelInfo, ModelPrice, ProviderId } from '@shared/types'
 import type { TokenCounter } from '../count-tokens'
 
@@ -33,6 +38,14 @@ interface Base {
    * `session_id`). `chatId` names the chat.
    */
   sameHost?(chatId: string): SharedV4ProviderOptions
+  /**
+   * A chat reply's call, asking for the model's thinking to come back as text
+   * (core/ai/show-thinking.ts). Each provider sends it only when asked: Anthropic's newest models
+   * think at Default but send the thought empty, OpenAI sends a summary only with
+   * `reasoning.summary`, Gemini thoughts only with `includeThoughts`. Only for a model that thinks.
+   * `params.reasoning` is already a level it takes.
+   */
+  showThinking?(params: LanguageModelV4CallOptions, modelId: string): LanguageModelV4CallOptions
   /**
    * The provider can say why a request missed the cache (core/ai/cache-diagnosis.ts), so recorded
    * replies ask it. Anthropic can.

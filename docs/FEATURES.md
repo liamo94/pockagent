@@ -28,11 +28,6 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Show every provider's thinking** (Phase 7). Anthropic at Default, Gemini and OpenAI only send
-  a summary of their thinking when asked, and pockagent doesn't ask, so a reply that thought for
-  a while shows nothing of it.
-  _Idea: whether you see a model's thinking is a setting of the request, and leaving it out
-  leaves it to the provider._
 - **Prices for long prompts** (Phase 7, not yet placed). Some models cost more per token once a
   prompt passes a size (Claude Haiku 5.5 five times as much past 100K tokens on OpenRouter), and
   pockagent knows one price, so its estimates for a long chat run low.
