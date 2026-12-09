@@ -2,7 +2,7 @@ import type { JSONValue, LanguageModelV4, LanguageModelV4CallOptions } from '@ai
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { wrapLanguageModel } from 'ai'
 import { strictSchema } from '@shared/structured'
-import type { ModelInfo, ModelPrice } from '@shared/types'
+import type { ModelInfo, ModelPrice, ReasoningLevel } from '@shared/types'
 import type { ApiKeyProvider } from '../definition'
 import { getJson } from './http'
 
@@ -18,6 +18,8 @@ interface RouterModel {
   pricing?: { prompt?: string; completion?: string; input_cache_read?: string; input_cache_write?: string }
   top_provider?: { max_completion_tokens?: number | null }
   supported_parameters?: string[]
+  /** How it thinks: whether it can stop, and the efforts it takes (`none` among them when it can). */
+  reasoning?: { mandatory?: boolean; supported_efforts?: string[] }
 }
 
 /** USD a token, as OpenRouter writes it, to USD a million tokens, as ModelPrice has it. */
@@ -38,6 +40,21 @@ function priceOf(m: RouterModel): ModelPrice | undefined {
     ...(cacheRead !== undefined ? { cacheRead } : {}),
     ...(cacheWrite !== undefined ? { cacheWrite } : {}),
   }
+}
+
+/** OpenRouter's own scale, for a model that thinks without saying which efforts it takes. */
+const ROUTER_EFFORTS: ReasoningLevel[] = ['none', 'low', 'medium', 'high', 'xhigh']
+const LEVELS = new Set<string>(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+
+/**
+ * The thinking levels a model takes, from what the list says (7.8): its efforts, or OpenRouter's
+ * scale, without Off for one that has to think. A title asks for the least, which for such a model
+ * is its lowest rather than an Off it refuses.
+ */
+function routerLevels(m: RouterModel): ReasoningLevel[] {
+  const efforts = (m.reasoning?.supported_efforts ?? []).filter((e): e is ReasoningLevel => LEVELS.has(e))
+  if (efforts.length) return efforts
+  return m.reasoning?.mandatory ? ROUTER_EFFORTS.filter((e) => e !== 'none') : ROUTER_EFFORTS
 }
 
 /** Models that take text and write only text: chat models, not image or audio ones. */
@@ -69,6 +86,7 @@ export function routerModels(listed: RouterModel[]): ModelInfo[] {
           vision: inputs.includes('image'),
           pdf: inputs.includes('file'),
           reasoning: !!m.supported_parameters?.includes('reasoning'),
+          ...(m.supported_parameters?.includes('reasoning') ? { reasoningLevels: routerLevels(m) } : {}),
           tools: !!m.supported_parameters?.includes('tools'),
           // A host without it ignores the schema, so the reply shape is asked for in words.
           structuredOutput: !!m.supported_parameters?.includes('structured_outputs'),
@@ -79,14 +97,16 @@ export function routerModels(listed: RouterModel[]): ModelInfo[] {
 
 /**
  * What the picker lists until you choose: from each maker, its newest model of each kind here,
- * flagship and cheap. Free (`:free`) and other variants aren't on it; Settings adds them.
+ * flagship and cheap. Free (`:free`) and other variants aren't on it; Settings adds them. The names
+ * change with each family: 7.8 found GPT-6's Astra (flagship), Sol, Terra and Luna (cheap), and
+ * Gemini 4's Argon (flagship), so a new family may need its names here.
  */
 const SHORT_LIST: [maker: string, kind: RegExp, not?: RegExp][] = [
   ['anthropic', /sonnet/],
   ['anthropic', /haiku/],
-  ['openai', /^gpt-\d/, /mini|nano|pro|codex|oss|chat|audio|search|image/],
-  ['openai', /^gpt-\d.*mini/, /audio|search/],
-  ['google', /^gemini-.*-pro/, /image|tts/],
+  ['openai', /^gpt-\d/, /mini|nano|pro|codex|oss|chat|audio|search|image|cyber|sol|terra|luna/],
+  ['openai', /^gpt-\d.*(mini|luna)/, /audio|search|pro/],
+  ['google', /^gemini-.*-(pro|argon)/, /image|tts|customtools/],
   ['google', /^gemini-.*-flash/, /lite|image|tts/],
   ['deepseek', /./, /distill|prover/],
   ['qwen', /^qwen/, /vl|coder|math|guard|embed/],
@@ -106,12 +126,11 @@ export function routerShortList(models: ModelInfo[]): string[] {
 
 /**
  * OpenRouter's provider ignores the AI SDK's thinking level and takes its own `reasoning`
- * setting, so the level goes there. It has no Max: Extra high is its top.
+ * setting, so the level goes there, already one the model takes (routerLevels, levelToSend).
  */
 export function withReasoning(params: LanguageModelV4CallOptions): LanguageModelV4CallOptions {
-  const level = params.reasoning
-  if (!level || level === 'provider-default') return params
-  const effort = level === 'max' ? 'xhigh' : level
+  const effort = params.reasoning
+  if (!effort || effort === 'provider-default') return params
   const own = (params.providerOptions?.openrouter ?? {}) as Record<string, unknown>
   return { ...params, providerOptions: { ...params.providerOptions, openrouter: { ...own, reasoning: { effort } } } }
 }
@@ -136,11 +155,23 @@ export function strictWhenItCan(params: LanguageModelV4CallOptions): LanguageMod
   }
 }
 
+/**
+ * OpenRouter sends a request to any host serving the model, and some ignore a JSON schema. With a
+ * reply shape, it may only go to one that takes it (`provider.require_parameters`), Liam's choice
+ * at 7.8: fewer hosts, but the shape holds.
+ */
+export function schemaRequired(params: LanguageModelV4CallOptions): LanguageModelV4CallOptions {
+  if (params.responseFormat?.type !== 'json' || !params.responseFormat.schema) return params
+  const own = (params.providerOptions?.openrouter ?? {}) as Record<string, unknown>
+  const provider = { ...(own.provider as Record<string, unknown> | undefined), require_parameters: true }
+  return { ...params, providerOptions: { ...params.providerOptions, openrouter: { ...own, provider } } }
+}
+
 const API = 'https://openrouter.ai/api/v1'
 
 /**
- * Hundreds of models from every maker, through one key and one bill. Untested against the real API
- * so far: see docs/DECISIONS.md.
+ * Hundreds of models from every maker, through one key and one bill. Tried with a real key in 7.8:
+ * see docs/DECISIONS.md.
  */
 export const openrouter: ApiKeyProvider = {
   id: 'openrouter',
@@ -166,7 +197,7 @@ export const openrouter: ApiKeyProvider = {
       }),
       middleware: {
         specificationVersion: 'v4',
-        transformParams: async ({ params }) => strictWhenItCan(withReasoning(params)),
+        transformParams: async ({ params }) => schemaRequired(strictWhenItCan(withReasoning(params))),
       },
     }),
 }

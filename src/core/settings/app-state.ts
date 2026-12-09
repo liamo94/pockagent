@@ -24,6 +24,11 @@ interface State {
    * stops saying it isn't saved. Deleting state.json brings that back, which is harmless.
    */
   recoveryCodeSaved: boolean
+  /**
+   * Models a provider said your key can't use (7.8), like Gemini's retired ones, by provider: the
+   * pickers and side jobs leave them out until the key changes.
+   */
+  refusedModels: Partial<Record<ProviderId, string[]>>
 }
 
 const MAX_RECENT_COMMANDS = 10
@@ -35,6 +40,7 @@ const DEFAULT_STATE: State = {
   recentCommands: [],
   spendingWarned: null,
   recoveryCodeSaved: false,
+  refusedModels: {},
 }
 
 export class AppState {
@@ -106,6 +112,17 @@ export class AppState {
 
   setRecoveryCodeSaved(saved: boolean): void {
     this.state.recoveryCodeSaved = saved
+    this.save()
+  }
+
+  refusedModels(providerId: ProviderId): string[] {
+    return this.state.refusedModels[providerId] ?? []
+  }
+
+  /** Null forgets them all, for a new key. */
+  setRefusedModels(providerId: ProviderId, modelIds: string[] | null): void {
+    if (modelIds) this.state.refusedModels[providerId] = modelIds
+    else delete this.state.refusedModels[providerId]
     this.save()
   }
 

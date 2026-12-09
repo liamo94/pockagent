@@ -69,6 +69,17 @@ export function levelToSend(level: ReasoningLevel, model: Pick<ModelInfo, 'capab
 export const leastThinking = (model: Pick<ModelInfo, 'capabilities'> | undefined): ReasoningLevel =>
   levelToSend('none', model)
 
+/** What a side job adds to its longest reply for a model that thinks even at its least. */
+export const THINKING_ROOM = 1024
+
+/**
+ * The longest reply for a side job wanting `answer` tokens at `level` (leastThinking): more for a
+ * model that can't stop thinking, since the thinking counts towards it. 7.8 found a title's 30
+ * tokens all spent thinking on an OpenRouter model that has to think, and no title written.
+ */
+export const roomFor = (answer: number, level: ReasoningLevel): number =>
+  level === 'none' || level === 'provider-default' ? answer : answer + THINKING_ROOM
+
 const isLevel = (value: unknown): value is ReasoningLevel =>
   typeof value === 'string' && (ORDER as string[]).includes(value)
 

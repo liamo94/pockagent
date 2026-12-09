@@ -1,6 +1,6 @@
 import { APICallError, RetryError, StreamProviderError } from 'ai'
 import { describe, expect, it } from 'vitest'
-import { classifyError, describeError, errorAction } from './errors'
+import { classifyError, describeError, errorAction, keyCantUse } from './errors'
 
 /** A failed HTTP request with the body the provider sent, which is what the SDK throws. */
 const apiError = (statusCode: number, body: object | string) =>
@@ -22,7 +22,34 @@ const gemini = (code: number, status: string, message: string) => ({ error: { co
 
 const kindOf = (error: unknown) => classifyError(error).kind
 
+// What Gemini said on 7.8's free-tier key (2026-12-09), shortened.
+const freeTier = (limit: number) =>
+  apiError(
+    429,
+    gemini(
+      429,
+      'RESOURCE_EXHAUSTED',
+      `You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: ${limit}, model: gemini-omni-1.2-flash`,
+    ),
+  )
+const retired = apiError(
+  404,
+  gemini(
+    404,
+    'NOT_FOUND',
+    'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite.',
+  ),
+)
+
 describe('classifyError', () => {
+  it('reads Gemini’s free-tier quota as a model it doesn’t include, or a limit to wait out, not credit', () => {
+    expect(classifyError(freeTier(0))).toEqual({
+      kind: 'model-unavailable',
+      message: expect.stringContaining('free tier doesn’t include this model'),
+    })
+    expect(kindOf(freeTier(15))).toBe('rate-limited')
+  })
+
   it('reads Gemini’s and OpenRouter’s ways of saying it', () => {
     expect(
       kindOf(
@@ -187,5 +214,22 @@ describe('errorAction', () => {
     expect(errorAction('rate-limited', null)).toBeNull()
     expect(errorAction('dropped', null)).toBeNull()
     expect(errorAction('out-of-credit', null)).toBeNull()
+  })
+})
+
+describe('keyCantUse', () => {
+  it('is a model the key can never use, not one that can’t answer now', () => {
+    expect(keyCantUse(retired)).toBe(true)
+    expect(keyCantUse(freeTier(0))).toBe(true)
+    expect(keyCantUse(freeTier(15))).toBe(false)
+    expect(keyCantUse(apiError(503, gemini(503, 'UNAVAILABLE', 'The model is overloaded.')))).toBe(false)
+  })
+
+  it('isn’t OpenRouter finding no host for the request', () => {
+    const noHost = apiError(404, {
+      error: { code: 404, message: 'No endpoints found that can handle the requested parameters.' },
+    })
+    expect(kindOf(noHost)).toBe('model-unavailable')
+    expect(keyCantUse(noHost)).toBe(false)
   })
 })

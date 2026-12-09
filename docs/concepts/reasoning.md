@@ -23,7 +23,10 @@ it into each provider's own setting:
   later, a `thinkingBudget` in tokens before that, where 0 is off.
 - **OpenRouter** takes `reasoning.effort` and passes it on to each model in its own terms. Its AI SDK
   provider doesn't read the SDK's `reasoning` option, so a small middleware moves the level into
-  OpenRouter's own provider option (`withReasoning`). Max goes as `xhigh`, its top.
+  OpenRouter's own provider option (`withReasoning`). Its model list says which efforts each
+  model takes (`reasoning.supported_efforts`), Max on some, and whether it has to think, so
+  pockagent offers only those levels: a model that can't stop gets no Off, and refuses one with
+  "Reasoning is mandatory".
 - **Ollama** takes `think`, only true or false, so its thinking models offer Off and Medium (on).
   Its AI SDK provider sends `false` unless given a level, so for Default pockagent sends `true` to
   a model that thinks (`ollamaParams`).
@@ -57,6 +60,10 @@ Titles, summaries, recaps and image descriptions ask for the least thinking the 
 gets 30 tokens. A model that thinks by default, like gpt-5-nano (Medium), could spend all 30
 thinking and write no title at all. gpt-5-nano can't turn thinking off, so the SDK raises Off to
 its lowest, Minimal, as the stepping rule above says. A model that can't think is sent nothing.
+
+Even Minimal thinks a little, and that still counts against the cap: on OpenRouter, a title on a
+model that has to think spent 28 of its 30 tokens thinking and stopped with no title (7.8). So a
+side job on a model whose least is above Off gets room for it, 1,024 tokens more (`roomFor`).
 
 ### Turning Claude Code's thinking off
 

@@ -17,10 +17,13 @@ interface GeminiModel {
 }
 
 /**
- * Gemini's list also has embedding, image, speech and live models, older snapshots (`-001`, dated
- * previews) and aliases that repeat a model (`-latest`). Keep the chat models, once each.
+ * Gemini's list also has embedding, image, video, speech and live models, older snapshots (`-001`,
+ * dated previews), aliases that repeat a model (`-latest`) and variants tuned for one job
+ * (`-customtools`). Keep the chat models, once each. Trying it for real (7.8) found Nano Banana
+ * (images), Omni (video) and Transcribe there under names the rest didn't catch.
  */
-const SKIP = /(embedding|image|tts|live|audio|robotics|computer-use|aqa|learnlm|-exp|-latest$|-\d{3}$|-\d{2}-\d{2,4}$)/
+const SKIP =
+  /(embedding|image|tts|live|audio|robotics|computer-use|aqa|learnlm|nano-banana|omni|transcribe|customtools|-exp|-latest$|-\d{3}$|-\d{2}-\d{2,4}$)/
 export const isGeminiChatModel = (model: GeminiModel): boolean => {
   const id = model.name.replace(/^models\//, '')
   return id.startsWith('gemini-') && !SKIP.test(id) && !!model.supportedGenerationMethods?.includes('generateContent')
@@ -34,7 +37,11 @@ const versionOf = (id: string): number => Number(/^gemini-(\d+(?:\.\d+)?)/.exec(
  * (ProviderRegistry), so these limits are for the ones it doesn't yet.
  */
 export function geminiModels(listed: GeminiModel[]): ModelInfo[] {
-  const kept = listed.filter(isGeminiChatModel)
+  const ids = new Set(listed.map((m) => m.name))
+  // A preview stays listed after its release: keep the released one.
+  const released = (m: GeminiModel): boolean =>
+    m.name.endsWith('-preview') && ids.has(m.name.slice(0, -'-preview'.length))
+  const kept = listed.filter((m) => isGeminiChatModel(m) && !released(m))
   const raw = kept.map((m) => {
     const id = m.name.replace(/^models\//, '')
     return { id, name: m.displayName, created: versionOf(id) }
@@ -62,8 +69,8 @@ export function geminiModels(listed: GeminiModel[]): ModelInfo[] {
 const API = 'https://generativelanguage.googleapis.com/v1beta'
 
 /**
- * Google's Gemini models, with a key from Google AI Studio. Untested against the real API so far:
- * see docs/DECISIONS.md.
+ * Google's Gemini models, with a key from Google AI Studio. Tried with a real key in 7.8: see
+ * docs/DECISIONS.md.
  */
 export const gemini: ApiKeyProvider = {
   id: 'gemini',

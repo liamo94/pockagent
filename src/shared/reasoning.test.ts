@@ -5,7 +5,9 @@ import {
   levelToSend,
   recordedReasoning,
   requestThinking,
+  roomFor,
   sentReasoning,
+  THINKING_ROOM,
   thinkingLevels,
   thinkingNote,
 } from './reasoning'
@@ -140,5 +142,13 @@ describe('requestThinking', () => {
     expect(requestThinking({ reasoning: 'provider-default' }, {})).toBeNull()
     expect(requestThinking({}, {})).toBeNull()
     expect(recordedReasoning({})).toBe('provider-default')
+  })
+})
+
+describe('roomFor', () => {
+  it('leaves room for thinking only where a side job can’t turn it off', () => {
+    expect(roomFor(30, 'none')).toBe(30)
+    expect(roomFor(30, 'provider-default')).toBe(30)
+    expect(roomFor(30, 'minimal')).toBe(30 + THINKING_ROOM)
   })
 })

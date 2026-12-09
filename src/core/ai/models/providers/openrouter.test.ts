@@ -1,7 +1,7 @@
 import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { generateText, jsonSchema, Output } from 'ai'
 import { describe, expect, it } from 'vitest'
-import { openrouter, routerModels, routerShortList, strictWhenItCan, withReasoning } from './openrouter'
+import { openrouter, routerModels, routerShortList, schemaRequired, strictWhenItCan, withReasoning } from './openrouter'
 
 const text = { input_modalities: ['text'], output_modalities: ['text'] }
 
@@ -35,9 +35,33 @@ describe('routerModels', () => {
       price: { input: 3, output: 15, cacheRead: 0.3 },
       about: 'Balanced.',
       limits: { context: 1_000_000, output: 64_000 },
-      capabilities: { vision: true, pdf: true, reasoning: true, tools: true, structuredOutput: true },
+      capabilities: {
+        vision: true,
+        pdf: true,
+        reasoning: true,
+        reasoningLevels: ['none', 'low', 'medium', 'high', 'xhigh'],
+        tools: true,
+        structuredOutput: true,
+      },
     })
     expect(models[0]!.capabilities?.structuredOutput).toBe(false)
+  })
+})
+
+describe('routerModels’ thinking levels (7.8)', () => {
+  const thinker = (reasoning: object) =>
+    routerModels([{ id: 'meta/muse', architecture: text, supported_parameters: ['reasoning'], reasoning }])[0]!
+      .capabilities?.reasoningLevels
+
+  it('takes the efforts the list gives, so a model that has to think offers no Off', () => {
+    expect(thinker({ mandatory: true, supported_efforts: ['max', 'high', 'low', 'minimal'] })).toEqual([
+      'max',
+      'high',
+      'low',
+      'minimal',
+    ])
+    expect(thinker({ mandatory: true })).toEqual(['low', 'medium', 'high', 'xhigh'])
+    expect(thinker({})).toEqual(['none', 'low', 'medium', 'high', 'xhigh'])
   })
 })
 
@@ -71,6 +95,46 @@ describe('routerShortList', () => {
   })
 })
 
+describe('routerShortList on OpenRouter’s real list (7.8)', () => {
+  it('finds GPT-6’s and Gemini 4’s flagship and cheap models by their names', () => {
+    const ids = [
+      'openai/gpt-6.2-astra-pro',
+      'openai/gpt-6.2-astra',
+      'openai/gpt-6.2-sol',
+      'openai/gpt-6-luna-pro',
+      'openai/gpt-6-luna',
+      'openai/gpt-5.6-cyber',
+      'openai/gpt-5.4-mini',
+      'google/gemini-4-argon',
+      'google/gemini-3.8-flash',
+      'google/gemini-3.1-pro-preview-customtools',
+      'google/gemini-3.1-pro-preview',
+    ]
+    const models = ids.map((modelId) => ({ providerId: 'openrouter', modelId, name: modelId }))
+    expect(routerShortList(models)).toEqual([
+      'openai/gpt-6.2-astra',
+      'openai/gpt-6-luna',
+      'google/gemini-4-argon',
+      'google/gemini-3.8-flash',
+    ])
+  })
+})
+
+describe('schemaRequired', () => {
+  it('sends a reply shape only to hosts that take a schema, and leaves other requests alone', () => {
+    const plain = { prompt: [], providerOptions: { openrouter: { user: 'x' } } } as LanguageModelV4CallOptions
+    expect(schemaRequired(plain)).toEqual(plain)
+    const shaped = {
+      ...plain,
+      responseFormat: { type: 'json', schema: { type: 'object' } },
+    } as LanguageModelV4CallOptions
+    expect(schemaRequired(shaped).providerOptions?.openrouter).toEqual({
+      user: 'x',
+      provider: { require_parameters: true },
+    })
+  })
+})
+
 describe('withReasoning', () => {
   const params = (reasoning?: LanguageModelV4CallOptions['reasoning']) =>
     ({
@@ -79,12 +143,12 @@ describe('withReasoning', () => {
       providerOptions: { openrouter: { user: 'x' } },
     }) as LanguageModelV4CallOptions
 
-  it('passes the thinking level as OpenRouter’s own setting, Max as its top', () => {
+  it('passes the thinking level as OpenRouter’s own setting', () => {
     expect(withReasoning(params('low')).providerOptions).toEqual({
       openrouter: { user: 'x', reasoning: { effort: 'low' } },
     })
     expect(withReasoning(params('none')).providerOptions?.openrouter).toMatchObject({ reasoning: { effort: 'none' } })
-    expect(withReasoning(params('max')).providerOptions?.openrouter).toMatchObject({ reasoning: { effort: 'xhigh' } })
+    expect(withReasoning(params('max')).providerOptions?.openrouter).toMatchObject({ reasoning: { effort: 'max' } })
   })
 
   it('leaves the model’s default alone', () => {
@@ -127,5 +191,6 @@ describe('strictWhenItCan', () => {
       type: 'json_schema',
       json_schema: { name: 'Event', schema: loose, strict: false },
     })
+    expect(bodies[0]!.provider).toEqual({ require_parameters: true })
   })
 })

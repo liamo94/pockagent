@@ -69,7 +69,9 @@ Three things work differently (`core/ai/models/providers/openrouter.ts`):
   strings, and are turned into dollars a million tokens like the rest.
 - **Too many models for a picker.** The pickers list a short list (each big maker's newest
   flagship and cheap model) until you choose your own in Settings. The rest are still known, so a
-  chat on one you've since hidden keeps its limits and price.
+  chat on one you've since hidden keeps its limits and price. But only what's listed is picked for
+  a side job, like a title: otherwise "the cheapest small model" is any of hundreds, from a maker
+  you never chose, who then reads your chat (7.8 found titles going to one).
 - **It says what each call cost.** Its usage accounting returns the real cost, since the host it
   picked may not charge the listed price. That's saved as `TokenUsage.billed`, which wins over
   working it out from the price (see [tokens and cost](tokens-and-cost.md#what-we-record)).
@@ -77,6 +79,11 @@ Three things work differently (`core/ai/models/providers/openrouter.ts`):
 Gemini (`providers/gemini.ts`) is an ordinary provider, but its list has no dates, so the version
 in each name sorts it, and its free tier lets Google use what you send to improve its products,
 which the key form says.
+
+A provider's list isn't always what your key can use. Gemini still lists its 2.5 models after
+retiring them for new keys, and a free-tier key can't use every model listed. The only way to
+find out is to call one, so pockagent hides a model once its provider says your key can't use
+it, until the key changes (`keyCantUse` in `core/ai/errors.ts`).
 
 ## Models on your Mac
 
@@ -130,4 +137,5 @@ plan), it takes the first by name. Summaries, recaps and image descriptions use 
 chat too long for it in chunks (see [context](context.md#summarising)), and all of them ask it to
 think as little as it can (see [reasoning](reasoning.md#side-jobs-think-as-little-as-they-can)). A
 model on your Mac is the exception: a second one would have to load into memory beside it, so the
-chat's own model names it.
+chat's own model names it. And it only picks from the models the pickers list, so a router's
+hundreds aren't candidates.

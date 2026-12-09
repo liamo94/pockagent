@@ -49,7 +49,14 @@ interface Deps {
   store: ChatStore
   providers: Pick<
     ProviderRegistry,
-    'languageModel' | 'models' | 'defaultModel' | 'billingUrl' | 'counting' | 'countTokens' | 'holdsToSchema'
+    | 'languageModel'
+    | 'models'
+    | 'listedModels'
+    | 'defaultModel'
+    | 'billingUrl'
+    | 'counting'
+    | 'countTokens'
+    | 'holdsToSchema'
   >
   settings: SettingsStore
   emit: (event: AppEvent) => void
@@ -328,8 +335,11 @@ export class ChatService {
   async describeImage(chatId: string, image: { mediaType: string; data: Uint8Array }): Promise<string> {
     const { store, providers } = this.deps
     const chat = chatId ? await store.getChat(chatId) : null
+    const describer = pickDescriber(await providers.listedModels(), [
+      await providers.defaultModel(),
+      chat?.model ?? null,
+    ])
     const models = await providers.models()
-    const describer = pickDescriber(models, [await providers.defaultModel(), chat?.model ?? null])
     if (!describer) throw new Error('No connected model can see images, so none can describe this one.')
     const description = await describeImage(
       await providers.languageModel(describer, { kind: 'description', chatId }),

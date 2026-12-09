@@ -25,6 +25,20 @@ describe('geminiModels', () => {
     expect(models[0]!.name).toBe('Gemini 3.1 Pro')
   })
 
+  it('leaves out what 7.8 found in the real list that isn’t for chat, and a preview once it’s released', () => {
+    const models = geminiModels([
+      model('gemini-4-argon'),
+      model('gemini-3.1-flash-lite'),
+      model('gemini-3.1-flash-lite-preview'),
+      model('gemini-3.1-pro-preview'),
+      model('gemini-3.1-pro-preview-customtools'),
+      model('gemini-nano-banana-3'),
+      model('gemini-omni-1.2-flash'),
+      model('gemini-3.5-transcribe'),
+    ])
+    expect(models.map((m) => m.modelId)).toEqual(['gemini-4-argon', 'gemini-3.1-flash-lite', 'gemini-3.1-pro-preview'])
+  })
+
   it('takes its limits and thinking from the list, for models models.dev doesn’t have yet', () => {
     const [m] = geminiModels([
       model('gemini-3-flash', {

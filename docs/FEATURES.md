@@ -28,9 +28,9 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Thinking at Default on an Anthropic key** (Phase 7). At the Default level nothing asks for
-  the thinking to be shown, so the newest models may reply with an empty thought, as Claude Code
-  did until it asked.
+- **Show every provider's thinking** (Phase 7). Anthropic at Default, Gemini and OpenAI only send
+  a summary of their thinking when asked, and pockagent doesn't ask, so a reply that thought for
+  a while shows nothing of it.
   _Idea: whether you see a model's thinking is a setting of the request, and leaving it out
   leaves it to the provider._
 - **Prompt caching for Claude through OpenRouter** (Phase 7). Claude there doesn't use the prompt
