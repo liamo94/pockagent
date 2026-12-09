@@ -83,7 +83,8 @@ core/
                   chats beside the saved one, behind the same interface. encryption.ts opens
                   the database with its key, and encrypts a plain one once (finishing a run
                   that was cut off first). database-key.ts keeps that key in database.key, with
-                  the Keychain passed in, and says why when it can't unlock the chats;
+                  the Keychain passed in, says why when it can't unlock the chats, and swaps in
+                  a new one when you make a new recovery code;
                   recovery-code.ts writes the key out as the code you keep, and reads it back.
                   prompt-files.ts reads a saved prompt's files to attach.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for

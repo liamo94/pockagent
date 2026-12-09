@@ -253,6 +253,7 @@ export const COMMANDS = [
   { id: 'open-settings', title: 'Settings…', runsIn: 'window', shortcut: 'Command+,' },
   { id: 'show-shortcuts', title: 'Keyboard shortcuts…', runsIn: 'window', shortcut: 'Command+/' },
   { id: 'show-recovery-code', title: 'Recovery code…', runsIn: 'window' },
+  { id: 'new-recovery-code', title: 'New recovery code…', runsIn: 'window' },
   {
     id: 'toggle-local-only',
     title: 'Turn local only on',

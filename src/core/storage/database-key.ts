@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { encryptInPlace, mayBeEncrypted, newDatabaseKey, opensWith } from './encryption'
 import { keyFromRecoveryCode } from './recovery-code'
@@ -38,6 +38,8 @@ export class ChatsLocked extends Error {
 }
 
 const keyPath = (dataDir: string): string => join(dataDir, 'database.key')
+/** A new key (7.20) waits here while the chats are rekeyed with it, then replaces database.key. */
+const newKeyPath = (dataDir: string): string => join(dataDir, 'database.key.new')
 const chatsPath = (dataDir: string): string => join(dataDir, 'chats.sqlite')
 
 /**
@@ -47,6 +49,7 @@ const chatsPath = (dataDir: string): string => join(dataDir, 'chats.sqlite')
  */
 export async function unlockChats(dataDir: string, keychain: Keychain): Promise<string> {
   const chats = chatsPath(dataDir)
+  await finishNewKey(dataDir, keychain)
   const key = await readKey(dataDir, keychain)
   encryptInPlace(chats, key)
   if (existsSync(chats) && !opensWith(chats, key)) throw new ChatsLocked('wrong', chats)
@@ -79,8 +82,7 @@ async function readKey(dataDir: string, keychain: Keychain): Promise<string> {
 }
 
 /** Through a temporary file, so a crash can't leave half a key behind. */
-async function saveKey(dataDir: string, key: string, keychain: Keychain): Promise<void> {
-  const path = keyPath(dataDir)
+async function saveKey(dataDir: string, key: string, keychain: Keychain, path = keyPath(dataDir)): Promise<void> {
   const temp = `${path}.tmp`
   writeFileSync(temp, (await keychain.encrypt(key)).toString('base64'), { mode: 0o600 })
   renameSync(temp, path)
@@ -100,6 +102,51 @@ export async function recoverKey(dataDir: string, code: string, keychain: Keycha
     throw new Error('That recovery code doesn’t open these chats. Is it from another copy of pockagent?')
   }
   await saveKey(dataDir, key, keychain)
+  rmSync(newKeyPath(dataDir), { force: true })
+}
+
+/**
+ * Encrypts the chats with a new key (7.20), so the old recovery code stops opening them. `rekey`
+ * rewrites the open database with it (SqliteChatStore.rekey). The key is saved before that, as
+ * database.key.new, and only replaces database.key once the chats are on it: a crash in between
+ * leaves both, and the next launch keeps the one that opens them (finishNewKey). Returns the key.
+ */
+export async function replaceKey(dataDir: string, keychain: Keychain, rekey: (key: string) => void): Promise<string> {
+  const key = newDatabaseKey()
+  const pending = newKeyPath(dataDir)
+  await saveKey(dataDir, key, keychain, pending)
+  let failed: unknown = null
+  try {
+    rekey(key)
+  } catch (error) {
+    failed = error
+  }
+  // Even if it threw, it may have got as far as committing: the file says which key it's on.
+  if (!opensWith(chatsPath(dataDir), key)) {
+    rmSync(pending, { force: true })
+    throw failed ?? new Error('Your chats didn’t open with their new key, so they keep the old one.')
+  }
+  renameSync(pending, keyPath(dataDir))
+  return key
+}
+
+/**
+ * After a new key was cut off partway: database.key.new replaces database.key if the chats are on
+ * it already (the rekey got as far as committing), and goes if they aren't. One the Keychain can't
+ * read stays, since it may be the only key to them, for the recovery code to settle.
+ */
+async function finishNewKey(dataDir: string, keychain: Keychain): Promise<void> {
+  const pending = newKeyPath(dataDir)
+  if (!existsSync(pending)) return
+  let key: string
+  try {
+    key = (await keychain.decrypt(Buffer.from(readFileSync(pending, 'utf8'), 'base64'))).result
+  } catch {
+    return
+  }
+  const chats = chatsPath(dataDir)
+  if (existsSync(chats) && opensWith(chats, key)) renameSync(pending, keyPath(dataDir))
+  else rmSync(pending, { force: true })
 }
 
 /** What a locked database and its key are moved to by setAside. */
@@ -127,7 +174,9 @@ export function setAside(dataDir: string, now = new Date()): string {
     const from = join(dataDir, file)
     if (existsSync(from)) renameSync(from, join(dataDir, file.replace('chats', name)))
   }
-  const key = keyPath(dataDir)
-  if (existsSync(key)) renameSync(key, join(dataDir, `${name.replace('chats', 'database')}.key`))
+  for (const file of ['database.key', 'database.key.new']) {
+    const from = join(dataDir, file)
+    if (existsSync(from)) renameSync(from, join(dataDir, file.replace('database', name.replace('chats', 'database'))))
+  }
   return `${name}.sqlite`
 }

@@ -1827,6 +1827,23 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
       app with none and a new key. The code still opens the old file: quit, put it back as
       `chats.sqlite`, and the app asks for the code (the new key doesn't open it).
     - **Quit,** leaving everything as it was.
+  - **A new code** (7.20, Liam's choices), for one that leaked: New code… in the Recovery code
+    dialog, or ⌘K → New recovery code…. It asks first, Cancel focused: the current code stops
+    opening the chats, and a backup from before (Time Machine, a copy of the data folder) still
+    opens only with it, so keep it as long as you keep the backup. Then the dialog shows the new
+    code and says to replace the old one in your password manager. Showing it counts as saved, as
+    for the first code.
+    - **The chats are rekeyed in place,** on the open database (`SqliteChatStore.rekey`): every
+      page rewritten with the new key, free ones too, with the write-ahead log emptied before and
+      after, so no page is left on the old key. About a second per 100 MB, and the app waits.
+    - **In WAL mode, a crash leaves one key or the other.** The rewrite only counts once it
+      commits, so a run killed partway leaves the file whole on the old key, and one killed after
+      leaves it whole on the new. 7.4's rollback journal would leave a hot journal instead, which a
+      read-only check can't open with either key (tried by killing a 200 MB rekey at random).
+    - **The new key is saved first,** as `database.key.new`, and replaces `database.key` once the
+      chats open with it (`replaceKey`). A crash between the two leaves both, and the next launch
+      keeps whichever opens the chats (`finishNewKey`). One the Keychain can't read is left for
+      the recovery code to settle, and Start fresh moves it aside with the rest.
   - Other failures (the Keychain unavailable, a broken file) still show an error box and quit:
     a code can't fix them.
   - **Older builds can't open it.** Once a build with this has run on a data folder, a build from

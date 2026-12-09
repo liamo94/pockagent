@@ -40,6 +40,33 @@ describe('encryption', () => {
     key = newDatabaseKey()
   })
 
+  it('rekeys every page, free ones too, so the old key reads nothing (7.20)', async () => {
+    let now = Date.now()
+    const store = new SqliteChatStore(path, () => now, { key })
+    const chat = await store.createChat(model)
+    for (let i = 0; i < 50; i++) {
+      await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts(`zebracorn ${'plans '.repeat(200)}`) })
+    }
+    // A chat erased for good leaves free pages behind.
+    const gone = await store.createChat(model)
+    for (let i = 0; i < 20; i++) {
+      await store.addMessage({ chatId: gone.id, role: 'user', parts: textParts('x'.repeat(2000)) })
+    }
+    await store.deleteChat(gone.id)
+    now += 31 * 24 * 60 * 60 * 1000
+    await store.purgeDeleted()
+    expect(decrypted(path, key)).toContain('zebracorn')
+
+    const next = newDatabaseKey()
+    store.rekey(next)
+    expect((await store.listChats()).map((c) => c.id)).toEqual([chat.id])
+    store.close()
+    expect(existsSync(`${path}-wal`) ? statSync(`${path}-wal`).size : 0).toBe(0)
+    expect(decrypted(path, next)).toContain('zebracorn')
+    expect(decrypted(path, key)).not.toContain('zebracorn')
+    expect(decrypted(path, key)).not.toContain('SQLite format 3')
+  })
+
   it('keeps a new database encrypted, readable only with its key', async () => {
     const store = new SqliteChatStore(path, Date.now, { key })
     const chat = await store.createChat(model)

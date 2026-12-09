@@ -359,7 +359,7 @@ function RecoveryCodeRow() {
           : 'Unlocks your chats on a new Mac, or if the Keychain loses their key'
       }
     >
-      <Button size="sm" variant="outline" onClick={() => show(true)}>
+      <Button size="sm" variant="outline" onClick={() => show('show')}>
         Show…
       </Button>
     </Row>

@@ -15,22 +15,37 @@ import { useStore } from '@/lib/store'
 /**
  * The recovery code (7.17), from Settings → Privacy or ⌘K: the key your chats are encrypted with,
  * to keep somewhere safe. It unlocks them on a new Mac, or here if the Keychain loses their key.
+ * New code… (or ⌘K → New recovery code…) rekeys them, for a code that leaked (7.20).
  */
 export function RecoveryCodeDialog() {
   const open = useStore((s) => s.recoveryCodeOpen)
   const setOpen = useStore((s) => s.setRecoveryCodeOpen)
+  // Closing while the chats are being rekeyed would lose the only sight of the new code.
+  const [making, setMaking] = useState(false)
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="gap-3 bg-popover p-4 sm:max-w-md">
-        {open && <Code close={() => setOpen(false)} />}
+    <Dialog open={!!open} onOpenChange={(o) => !o && !making && setOpen(false)}>
+      <DialogContent className="gap-3 bg-popover p-4 sm:max-w-md" showCloseButton={!making}>
+        {open && <Steps start={open} close={() => setOpen(false)} onMaking={setMaking} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function Code({ close }: { close: () => void }) {
+type Step = 'show' | 'ask' | 'making' | 'made'
+
+function Steps({
+  start,
+  close,
+  onMaking,
+}: {
+  start: 'show' | 'new'
+  close: () => void
+  onMaking: (making: boolean) => void
+}) {
+  const [step, setStep] = useState<Step>(start === 'new' ? 'ask' : 'show')
   const [code, setCode] = useState<string | null>(null)
   useEffect(() => {
+    if (start !== 'show') return
     let current = true
     api.privacy.recoveryCode().then(
       (c) => current && setCode(c),
@@ -39,16 +54,63 @@ function Code({ close }: { close: () => void }) {
     return () => {
       current = false
     }
-  }, [])
+  }, [start])
+
+  const make = (): void => {
+    setStep('making')
+    onMaking(true)
+    api.privacy
+      .newRecoveryCode()
+      .then(
+        (c) => {
+          setCode(c)
+          setStep('made')
+        },
+        (error: Error) => {
+          toast.error(error.message)
+          close()
+        },
+      )
+      .finally(() => onMaking(false))
+  }
+
+  if (step === 'ask' || step === 'making') {
+    return (
+      <>
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-base">Make a new recovery code?</DialogTitle>
+          <DialogDescription>
+            Your chats get a new key, and your current code stops opening them. A backup from before now (Time Machine,
+            a copy of the data folder) still opens only with the current code, so keep that as long as you keep the
+            backup.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="flex-row justify-end">
+          <Button
+            variant="secondary"
+            autoFocus
+            disabled={step === 'making'}
+            onClick={() => (start === 'new' ? close() : setStep('show'))}
+          >
+            Cancel
+          </Button>
+          <Button disabled={step === 'making'} onClick={make}>
+            {step === 'making' ? 'Making a new code…' : 'Make new code'}
+          </Button>
+        </DialogFooter>
+      </>
+    )
+  }
 
   const groups = code?.split('-') ?? []
   return (
     <>
       <DialogHeader className="text-left">
-        <DialogTitle className="text-base">Recovery code</DialogTitle>
+        <DialogTitle className="text-base">{step === 'made' ? 'New recovery code' : 'Recovery code'}</DialogTitle>
         <DialogDescription>
-          Your chats are encrypted with a key only this Mac’s Keychain can read. This code is that key. Keep it in your
-          password manager: on a new Mac, copy pockagent’s data folder across and enter it there.
+          {step === 'made'
+            ? 'Your chats are on a new key, and this is its code. Replace the old code in your password manager with it.'
+            : 'Your chats are encrypted with a key only this Mac’s Keychain can read. This code is that key. Keep it in your password manager: on a new Mac, copy pockagent’s data folder across and enter it there.'}
         </DialogDescription>
       </DialogHeader>
       <div className="select-text rounded-md bg-muted px-3 py-2.5 text-center font-mono text-sm tracking-wide">
@@ -65,6 +127,11 @@ function Code({ close }: { close: () => void }) {
         Anyone with this code and a copy of your data folder can read your chats.
       </p>
       <DialogFooter className="flex-row justify-end">
+        {step === 'show' && (
+          <Button variant="ghost" className="mr-auto" onClick={() => setStep('ask')}>
+            New code…
+          </Button>
+        )}
         <Button
           variant="secondary"
           disabled={!code}

@@ -26,7 +26,9 @@ export interface AppContext {
   helper: RunHelper
   settings: SettingsStore
   /** The key chats.sqlite is encrypted with (core/storage/database-key.ts), for the recovery code. */
-  databaseKey: string
+  databaseKey: () => string
+  /** Encrypts chats.sqlite with a new key (7.20), so the old recovery code stops opening it. */
+  replaceDatabaseKey: () => Promise<void>
   /** Things the app remembers, like ⌘K's recent commands (state.json). */
   state: AppState
   commands: CommandRegistry

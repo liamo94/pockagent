@@ -158,7 +158,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'chat-info': () => useStore.getState().openPalette('info'),
   'edit-system-prompt': () => useStore.getState().setSystemPromptOpen(true),
-  'show-recovery-code': () => useStore.getState().setRecoveryCodeOpen(true),
+  'show-recovery-code': () => useStore.getState().setRecoveryCodeOpen('show'),
+  'new-recovery-code': () => useStore.getState().setRecoveryCodeOpen('new'),
   'toggle-local-only': (ctx) =>
     reportErrors(
       api.settings
