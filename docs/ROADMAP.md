@@ -83,10 +83,8 @@ each extra key its own provider.
     file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
     typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
     and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
-    result (⌘↩), typed arguments with asking from ⌘K (8.15e), and every setting (8.15f). Left
-    for group C:
-    - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
-      price and limits, beside the list.
+    result (⌘↩), typed arguments with asking from ⌘K (8.15e), every setting (8.15f), and
+    previews beside the list in the expanded window (8.15g). All done.
 16. **More than one key or account per provider** (Liam, before Phase 8). Done: several API keys
     per provider (8.16a) and a second Claude Code login (8.16b). Each extra key or login is a
     provider of its own, "Anthropic · Work" or "Claude Code · Work", with its own models, usage

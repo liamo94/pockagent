@@ -2038,6 +2038,18 @@ all.
     reach before (8.15a left them for here).
   - What a row is comes from its value (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`,
     `targetOf` in `shared/palette-targets.ts`); the actions are in `palette/actions.tsx`.
+- **Previews in ⌘K** (8.15g, `palette/preview.tsx`). Liam's choices, all as recommended: in the
+  expanded window only, ⌘K widens with a pane beside the list previewing the highlighted row; the
+  small window keeps the narrow list. Always on there.
+  - **A chat:** its title, project or folder, model and when it was last active, then its last
+    four messages, each cut to four lines. A search hit in an older message shows that message,
+    marked, and the one after it (its row's value names the message: `chat:<id>@<message>`).
+    The messages are fetched, as a chat you haven't opened isn't loaded.
+  - **A model:** its price (or "Your plan", "Free, on this Mac"), limits, whether it thinks, sees
+    images and reads PDFs, and its description.
+  - **A saved prompt:** its text, model, own system prompt, reply shape and files. **A persona:**
+    its system prompt, model and thinking.
+  - Not settings or commands: their rows say enough.
 - **Every setting in ⌘K** (8.15f, `shared/setting-entries.ts`, `palette/settings-page.tsx`). Liam's
   choices, all as recommended:
   - **Typing a setting's name or a word about it** ("cache", "wrap", "dark") lists it under
