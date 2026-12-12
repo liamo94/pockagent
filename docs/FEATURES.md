@@ -209,6 +209,8 @@ How the palette itself works:
 
 - **Fuzzy matching.** "nwc" and "chat new" both find "New chat", "setings" finds Settings, and
   aliases like "dark" find Appearance (`shared/fuzzy.ts`).
+- **Actions on a result** (shipped). ⌘↩ or → on a chat, model or saved prompt lists what you can
+  do with it; a selected message has "Actions for selected message…".
 - **Scopes** (shipped). `>`, `@`, `/` or `#` first narrows ⌘K to commands, chats, saved prompts or
   models, shown as a chip that Backspace takes away.
 - **Suggested first** (shipped). Before you type, up to three commands that fit the moment: Stop,

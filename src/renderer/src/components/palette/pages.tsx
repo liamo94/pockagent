@@ -3,6 +3,7 @@ import type { PalettePage } from '@/lib/store'
 import { ChatInfoPage } from '../ChatInfoPage'
 import { ShortcutsPage } from '../ShortcutsPage'
 import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage } from './chat-pages'
+import { MessageActionsPage } from './actions'
 import { ChatPage, RunningPage } from './chats'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
@@ -38,4 +39,5 @@ export const PAGES: Record<PalettePage, Page> = {
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },
   link: { placeholder: 'Paste or type a link…', Body: LinkPage, empty: 'A link to a web page, like example.com/post.' },
+  message: { placeholder: 'Search actions…', Body: MessageActionsPage },
 }

@@ -1766,6 +1766,22 @@ all.
   selected in another app (⌃⌥A), and the selected message's Rerun with model, Fork from here and
   Delete this version. They're left out of the Commands below, so nothing shows twice. Not mixed
   into the list: a heading says why they're first (`suggestedCommands` in `shared/commands.ts`).
+- **A result in ⌘K has actions** (8.15d), like Raycast's action panel: ↩ does the main thing, and
+  ⌘↩ (or →, when the cursor is at the end of the search) lists what else you can do with it. The
+  highlighted row shows "⌘↩". Backspace in an empty search goes back to the list, with what you'd
+  typed.
+  - **A chat:** open, rename (opens it first), archive or unarchive, fork the whole chat, export,
+    open in your editor, delete (with Undo).
+  - **A model:** use it in this chat, make it the default for new chats, answer side by side with
+    it, rerun the reply with it.
+  - **A saved prompt:** run it, edit it (Settings opens with its editor showing), copy its text.
+  - **The selected message** (⌥↑) has an "Actions for selected message…" page, also suggested
+    first while one is selected: copy and paste it in each form its buttons offer (Markdown, JSON
+    for a structured reply, plain text), edit, regenerate or retry, rerun with a model, pin,
+    remember, fork from it, delete the version. These were the per-message buttons ⌘K couldn't
+    reach before (8.15a left them for here).
+  - What a row is comes from its value (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`,
+    `targetOf` in `shared/palette-targets.ts`); the actions are in `palette/actions.tsx`.
 - **⌘K shows five chats; "Open chat…" shows 200.** Before you type, the top level lists the
   five most recent chats under the commands; as you type, the five best full-text matches. "Open
   chat…" is a page with only chats: the 200 newest that aren't archived, then "Type to search

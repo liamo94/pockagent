@@ -2,12 +2,14 @@ import { CpuIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
 import { commandLabel, findCommand, paletteCommands, suggestedCommands, type PaletteCommandId } from '@shared/commands'
 import { pickKey } from '@shared/frecency'
+import { modelValue } from '@shared/palette-targets'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { formatShortcut, sameModel } from '@/lib/format'
 import { useCurrentModel, useStore } from '@/lib/store'
 import { ModelRow, useModelFit } from '../ModelPicker'
 import { PromptList } from './chat-pages'
+import { ActionsHint } from './actions'
 import { ChatList } from './chats'
 import { commandIcon } from './icons'
 import type { PageProps } from './pages'
@@ -124,7 +126,7 @@ function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
       {shown.map(({ model, provider }) => (
         <CommandItem
           key={`${provider.id}:${model.modelId}`}
-          value={`model:${provider.id}:${model.modelId}`}
+          value={modelValue(model)}
           onSelect={() =>
             close(() => {
               addPick(pickKey.model(model))
@@ -135,6 +137,7 @@ function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
           <CpuIcon />
           <ModelRow model={model} selected={sameModel(model, currentModel)} note={fit(model)} />
           {connected.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>}
+          <ActionsHint />
         </CommandItem>
       ))}
     </CommandGroup>

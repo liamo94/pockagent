@@ -554,6 +554,12 @@ export const COMMANDS = [
     repeats: true,
   },
   {
+    id: 'message-actions',
+    title: 'Actions for selected message…',
+    runsIn: 'window',
+    when: (ctx) => ctx.messageSelected,
+  },
+  {
     id: 'select-next-message',
     title: 'Select next message',
     runsIn: 'window',
@@ -769,10 +775,11 @@ const SUGGESTIONS: [PaletteCommandId, (ctx: CommandContext) => boolean][] = [
   ['regenerate-reply', (ctx) => ctx.messages.at(-1)?.status === 'error'],
   ['continue-reply', () => true],
   ['paste-last-reply', (ctx) => ctx.replacing],
-  // The selected message's own: rerun, fork and delete act on it rather than the last.
+  // The selected message's own: all its actions, then rerun and fork, which act on it rather
+  // than the last.
+  ['message-actions', () => true],
   ['rerun-with-model', (ctx) => ctx.messageSelected],
   ['fork-chat', (ctx) => ctx.messageSelected],
-  ['delete-version', (ctx) => ctx.messageSelected],
 ]
 
 /** Up to three commands that fit the moment, for ⌘K's Suggested group before you type. */

@@ -11,6 +11,7 @@ import { timeAgo } from '@/lib/format'
 import { useChatStatus, useStore } from '@/lib/store'
 import { Highlight } from '../Highlight'
 import { StatusDot } from '../StatusDot'
+import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
@@ -124,6 +125,7 @@ function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
           </div>
         )}
       </div>
+      <ActionsHint />
       {chat.archived && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
       <StatusDot status={status ?? undefined} />
       <span className="text-xs text-muted-foreground">

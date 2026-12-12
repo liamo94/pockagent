@@ -1,0 +1,29 @@
+import type { ModelRef } from './types'
+
+/** A ⌘K result you can act on with ⌘↩ or →, or the message selected with ⌥↑. */
+export type ActionTarget =
+  | { kind: 'chat'; id: string }
+  | { kind: 'model'; model: ModelRef }
+  | { kind: 'prompt'; id: string }
+  | { kind: 'message'; id: string }
+
+/**
+ * The result a row's value names (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`), or
+ * null for rows without actions, like commands.
+ */
+export function targetOf(value: string | null | undefined): ActionTarget | null {
+  const at = value?.indexOf(':') ?? -1
+  if (!value || at < 0) return null
+  const kind = value.slice(0, at)
+  const id = value.slice(at + 1)
+  if (kind === 'chat' && id !== 'more') return { kind, id }
+  if (kind === 'prompt') return { kind, id }
+  // A provider ID has no slash; a model ID can (OpenRouter's `anthropic/claude-…`).
+  const slash = id.indexOf('/')
+  if (kind === 'model' && slash > 0)
+    return { kind, model: { providerId: id.slice(0, slash), modelId: id.slice(slash + 1) } }
+  return null
+}
+
+/** The row value `targetOf` reads for a model. */
+export const modelValue = (model: ModelRef): string => `model:${model.providerId}/${model.modelId}`

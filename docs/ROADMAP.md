@@ -108,10 +108,8 @@ each extra key its own provider.
     label, a command that doesn't apply says why once you search for it, and the palette is one
     file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
     typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
-    and so are scopes (`>` `@` `/` `#`) and a Suggested group before you type. Then:
-    - **Actions on a result:** → or ⌘↩ on a chat opens its menu (rename, pin, archive, export,
-      fork, delete), on a model its own (make default, side by side), on a saved prompt edit or
-      run. Like Raycast's action panel, so a result is a noun you then act on.
+    and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
+    result (⌘↩). Left for group C:
     - **Typed arguments:** "Rename to …", "Remember …", "Ask Haiku …": Tab after a command takes
       the rest of the line as its input, instead of opening a page for it.
     - **Ask from ⌘K:** when nothing matches, the last row sends what you typed as a new chat or a

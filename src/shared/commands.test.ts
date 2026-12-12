@@ -346,6 +346,6 @@ describe('suggestedCommands', () => {
   it('suggests pasting a reply that replaces your selection, and the selected message’s actions, three at most', () => {
     expect(suggestedCommands({ ...withReply(reply('complete')), replacing: true })).toEqual(['paste-last-reply'])
     const selected = { ...withReply(reply('complete')), messageSelected: true, replacing: true }
-    expect(suggestedCommands(selected)).toEqual(['paste-last-reply', 'rerun-with-model', 'fork-chat'])
+    expect(suggestedCommands(selected)).toEqual(['paste-last-reply', 'message-actions', 'rerun-with-model'])
   })
 })

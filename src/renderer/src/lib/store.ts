@@ -75,6 +75,7 @@ export type PalettePage =
   | 'info'
   | 'prompt'
   | 'link'
+  | 'message'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -284,6 +285,9 @@ interface Actions {
   setView(view: View): void
   /** Opens Settings, with the add-key form showing if `addingKey`. Closes ⌘K. */
   openSettings(addingKey?: boolean): void
+  /** The saved prompt Settings opens with its editor showing, from ⌘K's actions. */
+  promptToEdit: string | null
+  editPrompt(promptId: string | null): void
   setAddingKey(adding: boolean): void
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
   openInspector(messageId?: string): void
@@ -975,6 +979,9 @@ export const useStore = create<StoreState>()((set, get) => {
     setView: (view) => set({ view }),
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
+    promptToEdit: null,
+    editPrompt: (promptId) =>
+      set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
     setAddingKey: (addingKey) => set({ addingKey }),
     openUsage: () => set({ view: 'usage', palette: null }),
     openInspector: (messageId) => {

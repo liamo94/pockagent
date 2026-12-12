@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRightIcon, PaperclipIcon, PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
@@ -31,7 +31,13 @@ import { ConfirmButton, Row, Section } from './SettingsParts'
 /** Settings → Saved prompts: prompts you send often, each with its own model, system prompt and files. */
 export function SavedPrompts() {
   const prompts = useStore((s) => s.prompts)
-  const [open, setOpen] = useState<string | null>(null)
+  // Opened from ⌘K's "Edit in Settings": that prompt's editor shows, scrolled to.
+  const [open, setOpen] = useState<string | null>(() => useStore.getState().promptToEdit)
+  useEffect(() => {
+    if (!open || open !== useStore.getState().promptToEdit) return
+    useStore.getState().editPrompt(null)
+    document.querySelector(`[data-prompt-id="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'center' })
+  }, [open])
   const create = (): void => reportErrors(api.prompts.create('New prompt').then((prompt) => setOpen(prompt.id)))
 
   return (
@@ -172,7 +178,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   }
 
   return (
-    <div className="flex flex-col gap-3 px-3.5 py-3">
+    <div data-prompt-id={prompt.id} className="flex flex-col gap-3 px-3.5 py-3">
       <Input
         autoFocus={prompt.text === ''}
         aria-label="Name"
