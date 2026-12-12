@@ -336,4 +336,4 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   ChatGPT, T3 Code or claude/codex in Ghostty, in its folder, ready to send. #188
 - **8.15e Typed arguments and Ask from ⌘K:** Tab makes Rename, Remember, Pin note, Attach page,
   Link folder or a model a chip to type into ("rename Tax notes" works too), and the last row asks
-  what you typed. #PR
+  what you typed. #189
