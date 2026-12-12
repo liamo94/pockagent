@@ -91,6 +91,7 @@ core/
                   `cd` takes one, and lists recent folders from your chats and from Claude Code's
                   and Codex's session files. mention-search.ts is the composer's `@` menu (8.2):
                   fuzzy over the folder's files, or folder by folder for a path.
+                  linked-code.ts reads a text file's lines for Link code (8.3).
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
   lib/            Small helpers, like atomic JSON file writes, safe names for attachment copies

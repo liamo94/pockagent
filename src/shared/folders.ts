@@ -210,13 +210,15 @@ export function folderChangedTo(
 
 /**
  * The `@` being typed at `caret`, for the `@` menu (8.2): where the `@` is and what's typed after it
- * so far, quoted (`@"My Fo`) or not. Null when the caret isn't in one, or it's a link.
+ * so far, quoted (`@"My Fo`) or not. Null when the caret isn't in one, it's a link, or lines are
+ * being typed after the path (`@src/app.ts:30`, Link code), where the menu has nothing to offer.
  */
 export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
   const match = /(^|[\s`(])@(?:"([^"\n]*)|([^\s`"]*))$/.exec(text.slice(0, caret))
   if (!match) return null
   const query = match[2] ?? match[3] ?? ''
-  return /^https?:/i.test(query) ? null : { start: match.index + match[1]!.length, query }
+  if (/^https?:/i.test(query) || /:\d*(-\d*)?$/.test(query)) return null
+  return { start: match.index + match[1]!.length, query }
 }
 
 /**

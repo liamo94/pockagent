@@ -198,6 +198,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'attach-page': () => useStore.getState().openPalette('link'),
   'attach-folder': () => reportErrors(chooseFolder()),
   'link-folder': () => useStore.getState().openPalette('folder'),
+  'link-code': () => useStore.getState().setLinkCodeOpen(true),
   'unlink-folder': () => reportErrors(useStore.getState().setFolder(null)),
   'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),

@@ -233,6 +233,11 @@ It's also where the composer's `@` menu searches (8.2): typing `@chatserv` lists
 `src/core/chats/chat-service.ts` from the linked folder, the way Claude Code's `@` does. Picking
 one attaches it as above; the menu only saves you typing the path.
 
+A few lines can go instead of a whole file (Link code, 8.3): `@src/app.ts:30-40` attaches
+lines 30 to 40, each after its number, as `<file name="src/app.ts:30-40">`. Ten lines instead of
+a 2,000-line file keeps the context small and says exactly where to look, and the numbers let
+the model point back at "line 34" in terms you can find in your editor.
+
 The folder can change as the chat goes, and each message keeps the one it was written in, so a
 later message's `@src/app.ts` and an earlier one's can mean different files without either
 being wrong.

@@ -53,9 +53,6 @@ nothing by itself; Claude Code keeps running in an empty folder until Phase 9 de
 runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
 each extra key its own provider.
 
-3. **Link code.** `@path:30` and `@path:30-40` in the composer and in pasted text, plus a "Link code"
-   dialog with a preview, listed in ⌘K with the other Attach commands (4.16). The lines are copied
-   with their numbers when you send.
 4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text. The link shows as
    a chip that opens the chat, the linked chat lists what links to it, and "New chat linked to
    this one" starts one in a step.

@@ -79,6 +79,7 @@ import {
   Undo2Icon,
   WifiOffIcon,
   XIcon,
+  TextSelectIcon,
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
 import type { Appearance } from '@shared/types'
@@ -156,6 +157,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'attach-page': <GlobeIcon />,
   'attach-folder': <FolderPlusIcon />,
   'link-folder': <FolderSymlinkIcon />,
+  'link-code': <TextSelectIcon />,
   'unlink-folder': <FolderXIcon />,
   'choose-shape': <BracesIcon />,
   'run-prompt': <BookTextIcon />,

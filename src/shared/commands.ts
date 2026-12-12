@@ -657,6 +657,8 @@ export const COMMANDS = [
   },
   { id: 'attach-page', title: 'Attach page…', runsIn: 'window', aliases: ['url', 'website', 'link'] },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
+  // A few lines of a file, with their numbers (8.3).
+  { id: 'link-code', title: 'Link code…', runsIn: 'window', aliases: ['attach lines', 'snippet', 'line numbers'] },
   // The chat's working folder (8.1): where @ paths and ! commands start. Nothing is sent.
   {
     id: 'link-folder',

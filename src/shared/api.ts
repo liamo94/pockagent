@@ -264,6 +264,11 @@ export interface PockagentApi {
     pick(): Promise<string | null>
     /** What the composer's `@` menu lists for what's typed after `@`, from the chat's folder (8.2). */
     mentions(query: string, from: string | null): Promise<MentionItem[]>
+    /**
+     * A text file's lines, for Link code (8.3), at a path from the chat's folder, named by its
+     * path in that folder (or its own name outside it). Null when there's no file there.
+     */
+    code(path: string, from: string | null): Promise<{ name: string; lines: string[] } | null>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -536,6 +541,7 @@ export const API_METHODS = {
     find: true,
     pick: true,
     mentions: true,
+    code: true,
   },
   clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
   window: {

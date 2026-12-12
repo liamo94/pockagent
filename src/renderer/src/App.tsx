@@ -9,6 +9,7 @@ import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { FindBar } from './components/FindBar'
 import { FolderPicker } from './components/FolderPicker'
+import { LinkCodeDialog } from './components/LinkCodeDialog'
 import { Header } from './components/Header'
 import { InspectorView } from './components/InspectorView'
 import { UsageView } from './components/UsageView'
@@ -129,6 +130,7 @@ export function App() {
       </div>
       <CommandPalette />
       <SystemPromptDialog />
+      <LinkCodeDialog />
       <RecoveryCodeDialog />
       <PinDialog />
       <RememberDialog />

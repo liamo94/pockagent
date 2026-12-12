@@ -8,6 +8,16 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: line numbers (8.3 Link code)
+
+- **A model can't count lines, so give it the numbers.** It reads tokens, not lines, and a
+  newline is just another token, so "line 34 of what I pasted" is a guess it can get wrong by a
+  few. Link code writes each line after its file line number (` 34 | …`), the way Claude Code's
+  file tool returns `cat -n` output, so the model reads the number rather than counting, and
+  "line 34" in its reply is line 34 in your editor.
+
+See [context](concepts/context.md#a-chats-working-folder).
+
 ## 2026-12-12: a working folder (8.1 Link folder)
 
 - **A model sees no folder; a harness picks one for it.** Linking a folder to a chat sends the
