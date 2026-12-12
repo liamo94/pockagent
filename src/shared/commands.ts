@@ -36,6 +36,8 @@ export interface CommandContext {
   previousModel: ModelInfo | null
   /** The folder the chat on screen is linked to (8.1), or a new chat's, as a full path. */
   folder: string | null
+  /** How many chats link the chat on screen in (8.4). */
+  linkedFrom: number
   /** Your next messages go to a second model too, side by side (6.9). */
   alongside: boolean
   /** A message is waiting for the chat's reply to finish. */
@@ -657,6 +659,30 @@ export const COMMANDS = [
   },
   { id: 'attach-page', title: 'Attach page…', runsIn: 'window', aliases: ['url', 'website', 'link'] },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
+  // Another chat into this one, as its summary or full text (8.4).
+  {
+    id: 'link-chat',
+    title: 'Link a chat…',
+    runsIn: 'window',
+    when: (ctx) => ctx.view === 'chat',
+    aliases: ['bring in chat', 'other chat', 'reference chat'],
+  },
+  {
+    id: 'new-linked-chat',
+    title: 'New chat linked to this one',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && hasMessages(ctx),
+    why: () => 'no messages yet',
+    aliases: ['follow up', 'continue in new chat'],
+  },
+  {
+    id: 'linked-from',
+    title: 'Chats that link here…',
+    label: (ctx) => `Chats that link here (${ctx.linkedFrom})…`,
+    runsIn: 'window',
+    when: (ctx) => ctx.linkedFrom > 0,
+    aliases: ['backlinks'],
+  },
   // A few lines of a file, with their numbers (8.3).
   { id: 'link-code', title: 'Link code…', runsIn: 'window', aliases: ['attach lines', 'snippet', 'line numbers'] },
   // The chat's working folder (8.1): where @ paths and ! commands start. Nothing is sent.

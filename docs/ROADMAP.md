@@ -53,9 +53,6 @@ nothing by itself; Claude Code keeps running in an empty folder until Phase 9 de
 runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
 each extra key its own provider.
 
-4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text. The link shows as
-   a chip that opens the chat, the linked chat lists what links to it, and "New chat linked to
-   this one" starts one in a step.
 6. **Projects.** Chats that share instructions, files and a folder. Decide first whether a project
    is a folder, as in Claude Code, where every chat linked to that folder is in it, or a group that
    may have a folder, as in Claude's Projects. A folder suits coding chats and a group suits the
@@ -312,6 +309,9 @@ screen.
     message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
     in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
     top level's five.
+  - **A linked chat that has moved on** (from 8.4). A link's summary is written once, so a chat
+    that has carried on since sends an old summary. Say so on the chip ("5 new messages since")
+    and offer "Write the summary again" there, rather than only in its menu.
   - **Longer `!` commands** (from 8.5). `SHELL_TIMEOUT_MS` in `core/shell/shell-command.ts` stops
     every command after 30 seconds, too short for `pnpm test` or a build. Let one run longer
     when you ask, with its chip showing the time so far.

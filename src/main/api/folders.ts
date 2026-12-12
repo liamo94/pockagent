@@ -24,6 +24,7 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
   const mentions = mentionSearch({
     home: homedir(),
     recent: async () => recentFolders(homedir(), await store.listChats()),
+    chats: async () => (await store.listChats()).filter((c) => !c.temporary),
   })
 
   /** Lists a folder, under a new handle, or the one it has when listing it again (`relist`). */

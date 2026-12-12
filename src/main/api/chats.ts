@@ -33,6 +33,16 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   setFolder: async (chatId, folder) => {
     await store.updateChat(chatId, { folder })
   },
+  linkText: async (chatId, form) => {
+    const chat = await store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    const text =
+      form === 'summary'
+        ? await chats.summarise(chatId)
+        : (await chatAsMarkdown(store, await providers.models(), chatId)).markdown
+    return { title: chat.title, text }
+  },
+  linkedFrom: (chatId) => store.linkedFrom(chatId),
   // A system prompt you set yourself is no longer the persona's.
   setSystemPrompt: async (chatId, systemPrompt) => {
     await store.updateChat(chatId, { systemPrompt, personaId: null })

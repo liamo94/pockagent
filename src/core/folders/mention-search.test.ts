@@ -72,6 +72,22 @@ describe('mentionSearch', () => {
     expect(paths(await search('notes', null))).toEqual(['~/notes.txt'])
   })
 
+  it('offers a few chats whose titles match a word, after the files', async () => {
+    const { home: h, repo } = home()
+    const chats = async () => [
+      { id: 'c1', title: 'Titler ideas' },
+      { id: 'c2', title: 'Holiday' },
+    ]
+    const search = mentionSearch({ home: h, recent: async () => [], chats })
+    const items = await search('titler', repo)
+    expect(items.map((i) => i.chat?.id ?? i.path)).toEqual(['src/core/chats/titler.ts', 'c1'])
+    expect(items[1]).toMatchObject({ name: 'Titler ideas', where: 'Chat' })
+    // Not for one letter, a path, or before you type.
+    expect((await search('t', repo)).some((i) => i.chat)).toBe(false)
+    expect((await search('src/', repo)).some((i) => i.chat)).toBe(false)
+    expect((await search('', repo)).some((i) => i.chat)).toBe(false)
+  })
+
   it('reuses a folder’s listing for a while, then looks again', async () => {
     const { home: h, repo } = home()
     let now = 0

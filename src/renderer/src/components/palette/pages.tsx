@@ -4,7 +4,7 @@ import { ChatInfoPage } from '../ChatInfoPage'
 import { ShortcutsPage } from '../ShortcutsPage'
 import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage } from './chat-pages'
 import { MessageActionsPage } from './actions'
-import { ChatPage, RunningPage } from './chats'
+import { ChatPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
@@ -42,4 +42,6 @@ export const PAGES: Record<PalettePage, Page> = {
   link: { placeholder: 'Paste or type a link…', Body: LinkPage, empty: 'A link to a web page, like example.com/post.' },
   message: { placeholder: 'Search actions…', Body: MessageActionsPage },
   folder: { placeholder: 'Search folders, or type a path…', Body: FolderPage },
+  'link-chat': { placeholder: 'Link a chat into this one…', Body: LinkChatPage },
+  'linked-from': { placeholder: 'Search chats that link here…', Body: LinkedFromPage },
 }

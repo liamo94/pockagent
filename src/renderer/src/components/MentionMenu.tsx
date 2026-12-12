@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { FileIcon, FolderIcon } from 'lucide-react'
+import { FileIcon, FolderIcon, MessagesSquareIcon } from 'lucide-react'
 import { mentionAt, mentionFor, replaceMention } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
 import { api } from '@/lib/api'
@@ -18,6 +18,7 @@ export function useMentionMenu({
   chatId,
   setText,
   attach,
+  linkChat,
 }: {
   text: string
   caret: number | null
@@ -26,6 +27,8 @@ export function useMentionMenu({
   setText: (text: string, caret: number) => void
   /** Attaches what's at a path, as a typed `@path` does. */
   attach: (path: string) => void
+  /** Links another chat into the draft (8.4). */
+  linkChat: (chatId: string) => void
 }) {
   const at = caret === null ? null : mentionAt(text, caret)
   const from = folderOf(chatId)
@@ -50,11 +53,20 @@ export function useMentionMenu({
     }
   }, [query, from])
   // What was found for an earlier key stays until this one's comes, so the menu doesn't flicker.
-  const items = at && at.start !== closedAt ? found.items : []
+  // A chat can't link itself.
+  const items = at && at.start !== closedAt ? found.items.filter((i) => !i.chat || i.chat.id !== chatId) : []
   const picked = items[Math.min(index, items.length - 1)]
 
   const write = (item: MentionItem, attaching: boolean): void => {
     if (!at || caret === null) return
+    // A chat is linked either way, and its title, quoted, takes the place of what you typed.
+    if (item.chat) {
+      const space = /^\s/.test(text.slice(caret)) ? '' : ' '
+      const replaced = replaceMention(text, at.start, caret, `“${item.name}”${space}`)
+      setText(replaced.text, replaced.caret + (space ? 0 : 1))
+      setIndex(0)
+      return linkChat(item.chat.id)
+    }
     const written = attaching ? mentionFor(item.path) : mentionFor(item.dir ? `${item.path}/` : item.path)
     // Attaching ends the mention with a space, unless one follows already.
     const space = attaching && !/^\s/.test(text.slice(caret)) ? ' ' : ''
@@ -119,7 +131,7 @@ export function MentionMenu({
     >
       {items.map((item, index) => (
         <div
-          key={`${item.where}/${item.path}`}
+          key={item.chat ? `chat:${item.chat.id}` : `${item.where}/${item.path}`}
           id={mentionOptionId(index)}
           role="option"
           aria-selected={item === picked}
@@ -133,7 +145,9 @@ export function MentionMenu({
             item === picked && 'bg-accent',
           )}
         >
-          {item.dir ? (
+          {item.chat ? (
+            <MessagesSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : item.dir ? (
             <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />

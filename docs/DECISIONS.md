@@ -1114,6 +1114,22 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     - **The "Link code…" dialog** (⌘K, and Code lines… in the attach menu): find the file as the
       `@` menu does, then click a line in the preview to start there and ⇧-click to end, or type
       the numbers. It shows the first 10,000 lines; later ones take typed numbers.
+- **A message can link another chat** (8.4, `renderer/src/lib/link-chat.ts`, `ChatService.summarise`).
+  - **On the message, like a file:** a chip in the composer that goes with that message and stays
+    in its history, so it's clear what the model got when. Not on the chat, sent every time.
+  - **As its summary by default,** written by the small summary model when you link it (one small
+    call, logged under the linked chat; the chip says "Summarising…" meanwhile), and saved with
+    the link, so it isn't written again unless you ask. The chip's menu sends the full text
+    instead (the chat as Markdown, as Export writes it, up to half the model's room) or writes the
+    summary again. The model gets `<chat title="Lisbon plans" form="summary">`.
+  - **Three ways in:** ⌘K's Link a chat… (every chat but this one), the `@` menu (a typed word
+    lists up to three chats whose titles match, after the files; picking one writes its title in
+    quotes where the `@` was), and "New chat linked to this one", which opens a new chat with
+    this one's chip ready and its folder.
+  - **The chip opens the chat.** A linked chat lists what links to it: "Linked from" in Chat info,
+    and ⌘K's "Chats that link here (2)…" while there are any (`linkedFrom` in the chat store, from
+    each link's `chatId`).
+  - Saved prompts can't hold a linked chat yet, as with folders and pages.
 - **`!` commands run on your Mac and attach what they print** (8.5, `core/shell/shell-command.ts`,
   `renderer/src/lib/shell.ts`), like Claude Code's bash mode: `!git diff`, then ask about it.
   - **↩ runs it; it doesn't send.** The `!git diff` line leaves the text box and a chip with its

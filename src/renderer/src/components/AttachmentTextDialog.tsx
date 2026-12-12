@@ -1,4 +1,4 @@
-import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, ImageIcon } from 'lucide-react'
+import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, ImageIcon, MessagesSquareIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useStore, type AttachmentTextKind } from '@/lib/store'
 
@@ -7,6 +7,11 @@ const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: stri
     icon: AudioLinesIcon,
     about: 'The model reads this transcript in place of the audio.',
     empty: 'No speech was found in it.',
+  },
+  chat: {
+    icon: MessagesSquareIcon,
+    about: 'What the model reads of the linked chat: its summary, or all of it as Markdown.',
+    empty: 'The chat had nothing in it.',
   },
   page: {
     icon: GlobeIcon,

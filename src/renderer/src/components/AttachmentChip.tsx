@@ -6,6 +6,7 @@ import {
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
+  MessagesSquareIcon,
   TerminalIcon,
   LoaderCircleIcon,
   ScanTextIcon,
@@ -17,7 +18,7 @@ import { commandOf } from '@shared/shell-commands'
 import { pageSummary } from '@shared/pages'
 import type { PdfWhy } from '@shared/pdf'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
-import type { AudioInfo, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
+import type { AudioInfo, ChatLink, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { AttachmentActions } from '@/lib/attachment-actions'
@@ -97,6 +98,7 @@ export function AttachmentChip({
   document,
   audio,
   page,
+  chat,
   waiting,
   unseen,
   described,
@@ -120,6 +122,8 @@ export function AttachmentChip({
   audio?: AudioInfo
   /** A page's site and words. */
   page?: PageInfo
+  /** A linked chat (8.4): its title is the name, and whether its summary or full text goes. */
+  chat?: ChatLink
   /** What it's doing while it can't be sent yet: "Transcribing…", "Fetching…". */
   waiting?: string
   /** Opening it, and its ⋯ menu. None while it's still `waiting`. */
@@ -132,7 +136,15 @@ export function AttachmentChip({
   const lines = linkedLines(name)
   // What a `!` command printed (8.5): named after the command.
   const command = commandOf(name)
-  const Icon = audio ? AudioLinesIcon : page ? GlobeIcon : command !== null ? TerminalIcon : FileTextIcon
+  const Icon = audio
+    ? AudioLinesIcon
+    : page
+      ? GlobeIcon
+      : chat
+        ? MessagesSquareIcon
+        : command !== null
+          ? TerminalIcon
+          : FileTextIcon
   const open = waiting ? undefined : actions?.open
   const menu = attachmentMenu(name, waiting ? undefined : actions, 'absolute -top-1.5 right-4')
   return menu.wrap(
@@ -155,7 +167,7 @@ export function AttachmentChip({
           title={actions?.openLabel}
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
-            pdf || document || audio || page || waiting || lines || command !== null ? 'max-w-60' : 'max-w-40',
+            pdf || document || audio || page || chat || waiting || lines || command !== null ? 'max-w-60' : 'max-w-40',
             'relative flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
             open && 'cursor-default hover:border-teal',
           )}
@@ -171,6 +183,11 @@ export function AttachmentChip({
           <div className="relative min-w-0" title={lines ? name : undefined}>
             <div className={cn('truncate', command !== null && 'font-mono')}>{lines?.file ?? command ?? name}</div>
             {command !== null && !waiting && <div className="truncate text-muted-foreground">Command output</div>}
+            {chat && !waiting && (
+              <div className="truncate text-muted-foreground">
+                Chat · {chat.form === 'full' ? 'full text' : 'summary'}
+              </div>
+            )}
             {lines && <div className="truncate text-muted-foreground">{rangeLabel(lines.range)}</div>}
             {pdf && <PdfLine pdf={pdf} />}
             {document && (

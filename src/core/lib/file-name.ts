@@ -36,7 +36,7 @@ export function attachmentFileName(name: string, mediaType: string, kind?: Attac
       .slice(0, 200) || 'Attachment'
   const extension = EXTENSIONS[mediaType]
   const named =
-    kind === 'page'
+    kind === 'page' || kind === 'chat'
       ? /\.md$/i.test(base)
         ? base
         : `${base}.md`

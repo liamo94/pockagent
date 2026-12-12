@@ -27,6 +27,7 @@ const base: CommandContext = {
   modelName: null,
   previousModel: null,
   folder: null,
+  linkedFrom: 0,
   alongside: false,
   queued: false,
   recording: false,
@@ -96,6 +97,7 @@ describe('COMMANDS', () => {
       'Attach screenshot',
       'Attach page…',
       'Attach folder…',
+      'Link a chat…',
       'Link code…',
       'Link folder…',
       'Reply shape…',
@@ -166,6 +168,8 @@ describe('COMMANDS', () => {
       'Attach screenshot',
       'Attach page…',
       'Attach folder…',
+      'Link a chat…',
+      'New chat linked to this one',
       'Link code…',
       'Link folder…',
       'Reply shape…',
@@ -305,6 +309,12 @@ describe('paletteCommands', () => {
     expect(labels([], 'preferences')[0]).toBe('Settings…')
     expect(labels([], 'setings')[0]).toBe('Settings…')
     expect(labels([], 'nwc')[0]).toBe('New chat')
+  })
+
+  it('lists the chats that link here only when there are some', () => {
+    const ids = (ctx: CommandContext): string[] => paletteCommands(ctx, 'link').map((c) => c.id)
+    expect(ids(base)).not.toContain('linked-from')
+    expect(paletteCommands({ ...base, linkedFrom: 2 }, 'link here')[0]?.label).toBe('Chats that link here (2)…')
   })
 
   it('links a folder, and names the one linked', () => {

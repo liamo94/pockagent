@@ -319,3 +319,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   trees listed again, and one that's gone stops ↩ once. #180
 - **8.5 `!` commands:** a typed `!git diff` runs in the chat's folder and attaches what it prints;
   asked once per folder, listed in Settings → Privacy. #181
+- **8.4 Link other chats:** a chip on your message with another chat's summary (or full text), from
+  ⌘K, the `@` menu or "New chat linked to this one"; Chat info lists what links here. #182

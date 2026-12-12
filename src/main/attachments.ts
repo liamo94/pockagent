@@ -24,6 +24,7 @@ const LIMITS = {
   folder: MAX_TEXT_BYTES,
   audio: MAX_TRANSCRIBE_BYTES,
   page: MAX_TEXT_BYTES,
+  chat: MAX_TEXT_BYTES,
 }
 
 /**
@@ -49,7 +50,7 @@ export function serveAttachments(store: ChatStore): void {
 export function checkAttachments(attachments: AttachmentInput[]): void {
   for (const a of attachments) {
     if (!Object.hasOwn(LIMITS, a.kind))
-      throw new Error('Only images, PDFs, Office files, audio, text files, folders and pages can be attached.')
+      throw new Error('Only images, PDFs, Office files, audio, text files, folders, pages and chats can be attached.')
     if (a.data.byteLength > LIMITS[a.kind]) throw new Error(`${a.name} is too large to attach.`)
     if (a.kind === 'pdf' && a.mediaType !== 'application/pdf') throw new Error(`${a.name} isn’t a PDF.`)
     if (a.kind === 'audio' && !a.audio) throw new Error(`${a.name} hasn’t been transcribed.`)
@@ -57,6 +58,7 @@ export function checkAttachments(attachments: AttachmentInput[]): void {
     if (a.kind === 'page' && !(a.page && isWebUrl(a.page.url) && a.mediaType === 'text/markdown'))
       throw new Error(`${a.name} has no link.`)
     if (a.kind === 'folder' && a.mediaType !== 'text/plain') throw new Error(`${a.name} isn’t a folder’s tree.`)
+    if (a.kind === 'chat' && !(a.chat && a.mediaType === 'text/markdown')) throw new Error(`${a.name} isn’t a chat.`)
     if (a.kind === 'document' && !documentFormat(a.name))
       throw new Error(`${a.name} isn’t a Word, Excel or PowerPoint file.`)
   }

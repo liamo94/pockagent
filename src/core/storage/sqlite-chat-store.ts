@@ -245,6 +245,8 @@ export const MIGRATIONS = [
   ALTER TABLE chats ADD COLUMN folder TEXT;
   ALTER TABLE messages ADD COLUMN folder TEXT;
   `,
+  // Another chat linked into a message (8.4): its ID, title and form, as JSON. Its text is the data.
+  `ALTER TABLE attachments ADD COLUMN chat TEXT;`,
 ]
 
 /**
@@ -449,6 +451,7 @@ interface AttachmentRow {
   document?: string | null
   audio?: string | null
   page?: string | null
+  chat?: string | null
   /** 1 when it has text beside it: for an image, a description. */
   has_text?: number | null
 }
@@ -510,6 +513,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   ...(row.document ? { document: JSON.parse(row.document) as AttachmentMeta['document'] } : {}),
   ...(row.audio ? { audio: JSON.parse(row.audio) as AttachmentMeta['audio'] } : {}),
   ...(row.page ? { page: JSON.parse(row.page) as AttachmentMeta['page'] } : {}),
+  ...(row.chat ? { chat: JSON.parse(row.chat) as AttachmentMeta['chat'] } : {}),
   ...(row.kind === 'image' && row.has_text ? { described: true } : {}),
 })
 
@@ -789,7 +793,7 @@ export class SqliteChatStore implements ChatStore {
     const rows = ids.map((id) => tree.row(id)!)
     const attachments = this.db
       .prepare(
-        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page,
+        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page, a.chat,
            a.extracted_text IS NOT NULL AS has_text FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
@@ -858,7 +862,8 @@ export class SqliteChatStore implements ChatStore {
     if (!row) throw new Error(`No message ${id}`)
     const attachments = this.db
       .prepare(
-        `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, extracted_text IS NOT NULL AS has_text
+        `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, chat,
+           extracted_text IS NOT NULL AS has_text
          FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`,
       )
       .all(id) as AttachmentRow[]
@@ -927,8 +932,9 @@ export class SqliteChatStore implements ChatStore {
         )
       const insertAttachment = this.db.prepare(
         `INSERT INTO attachments
-           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, extracted_text, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, extracted_text,
+            created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       for (const a of input.attachments ?? []) {
         insertAttachment.run(
@@ -943,6 +949,7 @@ export class SqliteChatStore implements ChatStore {
           a.document ? JSON.stringify(a.document) : null,
           a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
           a.page ? JSON.stringify(a.page) : null,
+          a.chat ? JSON.stringify(a.chat) : null,
           a.text ?? null,
           now,
           now,
@@ -990,8 +997,9 @@ export class SqliteChatStore implements ChatStore {
       .all(fromId) as { id: string }[]
     const copy = this.db.prepare(
       `INSERT INTO attachments
-         (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, extracted_text, created_at, updated_at)
-       SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, extracted_text, ?, ?
+         (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, extracted_text,
+          created_at, updated_at)
+       SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, chat, extracted_text, ?, ?
        FROM attachments WHERE id = ?`,
     )
     for (const { id } of ids) copy.run(randomUUID(), toId, now, now, id)
@@ -1185,6 +1193,23 @@ export class SqliteChatStore implements ChatStore {
     }
     // Active chats first, each part keeping its order: title matches, then by rank.
     return [...results.values()].sort((a, b) => Number(a.archived) - Number(b.archived))
+  }
+
+  async linkedFrom(chatId: string): Promise<{ id: string; title: string }[]> {
+    return this.db
+      .prepare(
+        `SELECT chats.id, chats.title, MAX(m.created_at) AS at FROM attachments a
+         JOIN messages m ON m.id = a.message_id
+         JOIN chats ON chats.id = m.chat_id
+         WHERE a.kind = 'chat' AND json_extract(a.chat, '$.chatId') = ? AND chats.id != ?
+           AND a.deleted_at IS NULL AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
+         GROUP BY chats.id ORDER BY at DESC`,
+      )
+      .all(chatId, chatId)
+      .map((row) => {
+        const { id, title } = row as { id: string; title: string }
+        return { id, title }
+      })
   }
 
   async listSentTexts(limit: number): Promise<string[]> {

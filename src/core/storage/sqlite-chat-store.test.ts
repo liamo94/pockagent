@@ -373,6 +373,36 @@ describe('SqliteChatStore', () => {
     expect(fromDraft.previousModel).toEqual(other)
   })
 
+  it('keeps a linked chat on its message, and lists the chats that link to one', async () => {
+    const linked = await store.createChat(model)
+    const link = (title: string) => ({
+      kind: 'chat' as const,
+      name: title,
+      mediaType: 'text/markdown',
+      data: new TextEncoder().encode('A summary.'),
+      chat: { chatId: linked.id, title, form: 'summary' as const },
+    })
+    const first = await store.createChat(model)
+    const message = await store.addMessage({
+      chatId: first.id,
+      role: 'user',
+      parts: textParts('see'),
+      attachments: [link('Plans')],
+    })
+    expect(message.attachments[0]).toMatchObject({
+      kind: 'chat',
+      chat: { chatId: linked.id, title: 'Plans', form: 'summary' },
+    })
+    const second = await store.createChat(model)
+    await store.addMessage({ chatId: second.id, role: 'user', parts: textParts('again'), attachments: [link('Plans')] })
+    await store.updateChat(second.id, { title: 'Second' })
+    // Linking itself doesn't count.
+    await store.addMessage({ chatId: linked.id, role: 'user', parts: textParts('me'), attachments: [link('Plans')] })
+    expect((await store.linkedFrom(linked.id)).map((c) => c.id)).toEqual([second.id, first.id])
+    await store.deleteMessagesFrom(first.id, message.id)
+    expect(await store.linkedFrom(linked.id)).toEqual([{ id: second.id, title: 'Second' }])
+  })
+
   it('keeps the folder a chat is linked to, and the one each message was written in', async () => {
     const chat = await store.createChat(model, { folder: '/dev/mono' })
     expect(chat.folder).toBe('/dev/mono')

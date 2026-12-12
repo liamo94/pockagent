@@ -24,6 +24,7 @@ import { chooseFolder } from './folders'
 import { formatShortcut, modelName } from './format'
 import { restoreSecrets } from './secrets'
 import { useStore } from './store'
+import { newLinkedChat } from './link-chat'
 
 /** Puts text on the clipboard and says so, e.g. "Reply copied." */
 export const copyText = (text: string, done: string): void =>
@@ -199,6 +200,9 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'attach-folder': () => reportErrors(chooseFolder()),
   'link-folder': () => useStore.getState().openPalette('folder'),
   'link-code': () => useStore.getState().setLinkCodeOpen(true),
+  'link-chat': () => useStore.getState().openPalette('link-chat'),
+  'new-linked-chat': () => reportErrors(newLinkedChat()),
+  'linked-from': () => useStore.getState().openPalette('linked-from'),
   'unlink-folder': () => reportErrors(useStore.getState().setFolder(null)),
   'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),

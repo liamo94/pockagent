@@ -38,6 +38,8 @@ export interface CommandState {
   draftPreviousModel: ModelRef | null
   /** The folder a new chat is linked to before its first message (8.1). */
   draftFolder: string | null
+  /** The chats that link each opened chat in (8.4). */
+  linkedFrom: Record<string, unknown[]>
   /** A new chat's own system prompt, set before its first message. Null uses your custom instructions. */
   draftSystemPrompt: string | null
   /** The thinking level picked for a new chat before its first message. Null is Settings' level. */
@@ -241,6 +243,7 @@ export function commandContext(s: CommandState): CommandContext {
     modelName: provider ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
     folder: onScreen ? currentFolder(s) : null,
+    linkedFrom: onScreen && s.currentChatId ? (s.linkedFrom[s.currentChatId]?.length ?? 0) : 0,
     alongside: onScreen && !!s.alongside[s.currentChatId ?? ''],
     queued: onScreen && !!s.currentChatId && !!s.queued[s.currentChatId],
     recording: s.settings?.recordRequests ?? false,

@@ -257,7 +257,17 @@ export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
  * A 'folder' is its file tree as text; the files ticked in it are attachments of their own. 'audio'
  * goes as its transcript, and a 'page' (from a link) as its article in Markdown.
  */
-export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio' | 'page'
+export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio' | 'page' | 'chat'
+
+/**
+ * Another chat linked into a message (8.4): which one, its title then, and whether its summary or
+ * its full text goes. The text itself is the attachment's data.
+ */
+export interface ChatLink {
+  chatId: string
+  title: string
+  form: 'summary' | 'full'
+}
 
 /** A page from a link (shared/pages.ts): where it was, its title, and how much text it had. */
 export interface PageInfo {
@@ -312,6 +322,8 @@ export interface AttachmentMeta {
   audio?: AudioInfo
   /** A page's link and title. */
   page?: PageInfo
+  /** A linked chat (8.4). */
+  chat?: ChatLink
   /** An image described for models that can't see (6.29): they read the description in its place. */
   described?: boolean
 }
@@ -655,6 +667,8 @@ export interface AttachmentInput {
   audio?: AudioInfo & { transcript: string }
   /** A page's link and title. Its Markdown is the data. */
   page?: PageInfo
+  /** A linked chat (8.4). Its summary or full text is the data. */
+  chat?: ChatLink
   /** An image's description, written when you asked, for models that can't see (6.29). */
   description?: string
 }
@@ -754,4 +768,6 @@ export interface MentionItem {
   dir: boolean
   /** Where it is, to tell two of the same name apart. */
   where: string
+  /** A chat to link instead (8.4), whose title is the name. */
+  chat?: { id: string }
 }

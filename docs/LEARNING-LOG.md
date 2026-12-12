@@ -8,6 +8,16 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: another chat as context (8.4 Link other chats)
+
+- **An attachment is paid for on every turn, not once.** A model has no memory between requests:
+  each one sends the whole history again, attachments included, until compaction summarises the
+  older part. So linking a long chat in full costs its tokens on every later message in this
+  chat. A summary is the usual answer: lossy, but a few hundred tokens instead of tens of
+  thousands, and written once by a small model rather than re-read by the big one each time.
+
+See [context](concepts/context.md#other-chats) and [compaction](concepts/compaction.md).
+
 ## 2026-12-12: a tool result by hand (8.5 `!` commands)
 
 - **A tool result is just text about what happened.** `!git diff` attaches the command, where it

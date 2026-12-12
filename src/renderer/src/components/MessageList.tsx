@@ -21,6 +21,7 @@ import {
   PencilIcon,
   PinIcon,
   RotateCcwIcon,
+  MessagesSquareIcon,
   ScanSearchIcon,
   TerminalIcon,
   Trash2Icon,
@@ -249,6 +250,9 @@ function describeSent(
       title: pdfWhyText(pdf.why, pdf.limit) + scan,
     }
   }
+  // Another chat linked in (8.4).
+  if (a.kind === 'chat')
+    return { icon: MessagesSquareIcon, detail: a.chat?.form === 'full' ? 'Chat · full text' : 'Chat · summary' }
   // What a `!` command printed (8.5).
   if (commandOf(a.name) !== null) return { icon: TerminalIcon, detail: 'Command output' }
   // Lines of a file (Link code, 8.3) say which, rather than how big they are.

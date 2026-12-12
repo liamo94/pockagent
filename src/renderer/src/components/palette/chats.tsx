@@ -8,6 +8,7 @@ import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
+import { linkChat } from '@/lib/link-chat'
 import { useChatStatus, useStore } from '@/lib/store'
 import { Highlight } from '../Highlight'
 import { StatusDot } from '../StatusDot'
@@ -59,7 +60,19 @@ function byPicks(results: SearchResult[], rank: (key: string) => number): Search
  * Chats matching the search (titles and messages), else the newest: a few at the top level, all
  * of them on the "Open chat…" page (`all`).
  */
-export function ChatList({ query, close, all = false }: PageProps & { all?: boolean }) {
+export function ChatList({
+  query,
+  close,
+  all = false,
+  onPick = openRow,
+  leaveOut,
+}: PageProps & {
+  all?: boolean
+  /** What picking a chat does, if not opening it. */
+  onPick?: (row: ChatRow) => void | Promise<void>
+  /** A chat not to list, like the one a link would go into. */
+  leaveOut?: string | null
+}) {
   const chats = useStore((s) => s.chats)
   const rank = usePickRank()
   const results = useSearch(query)
@@ -73,13 +86,14 @@ export function ChatList({ query, close, all = false }: PageProps & { all?: bool
         archived: r.archived,
       }))
     : chats.filter(isListed).map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
-  const shown = rows.slice(0, all ? PAGE_CHATS : TOP_LEVEL_CHATS)
+  const listed = rows.filter((r) => r.id !== leaveOut)
+  const shown = listed.slice(0, all ? PAGE_CHATS : TOP_LEVEL_CHATS)
   if (shown.length === 0) return null
-  const more = all ? rows.length - shown.length : 0
+  const more = all ? listed.length - shown.length : 0
   return (
     <CommandGroup heading={results ? 'Matching chats' : all ? 'Chats' : 'Recent chats'}>
       {shown.map((c) => (
-        <ChatItem key={c.id} chat={c} onSelect={() => close(() => void openRow(c))} />
+        <ChatItem key={c.id} chat={c} onSelect={() => close(() => void onPick(c))} />
       ))}
       {more > 0 && (
         <CommandItem value="chat:more" disabled>
@@ -91,6 +105,29 @@ export function ChatList({ query, close, all = false }: PageProps & { all?: bool
 }
 
 export const ChatPage = (props: PageProps) => <ChatList {...props} all />
+
+/** Link a chat… (8.4): picking one links it into the chat on screen's draft, as its summary. */
+export function LinkChatPage(props: PageProps) {
+  const chatId = useStore((s) => s.currentChatId)
+  return <ChatList {...props} all leaveOut={chatId} onPick={(row) => linkChat(row.id, chatId)} />
+}
+
+/** Chats that link here… (8.4): the chats whose messages link the one on screen in. */
+export function LinkedFromPage({ query, close }: PageProps) {
+  const linkedFrom = useStore((s) => (s.currentChatId ? s.linkedFrom[s.currentChatId] : undefined))
+  const chats = useStore((s) => s.chats)
+  const shown = fuzzySort(linkedFrom ?? [], query, (c) => c.title)
+  if (shown.length === 0) return null
+  return (
+    <CommandGroup heading="Chats that link here">
+      {shown.map((c) => {
+        const chat = chats.find((x) => x.id === c.id)
+        const row = { id: c.id, title: chat?.title ?? c.title, snippet: null, lastActiveAt: chat?.lastActiveAt ?? 0 }
+        return <ChatItem key={c.id} chat={row} onSelect={() => close(() => void openRow(row))} />
+      })}
+    </CommandGroup>
+  )
+}
 
 /** Chats with a reply or a summary running. */
 export function RunningPage({ query, close }: PageProps) {

@@ -188,6 +188,26 @@ describe('buildContext', () => {
     ])
   })
 
+  it('sends a linked chat under its title, saying whether it’s a summary', async () => {
+    const chat = {
+      id: 'c',
+      kind: 'chat' as const,
+      name: 'Plans',
+      mediaType: 'text/markdown',
+      size: 10,
+      chat: { chatId: 'x', title: 'Plans', form: 'summary' as const },
+    }
+    const { messages } = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Go on' }], { attachments: [chat] })],
+      systemPrompt: '',
+      loadAttachment: async () => ({ mediaType: 'text/markdown', data: new TextEncoder().encode('We chose Lisbon.') }),
+    })
+    expect(messages[0]!.content).toEqual([
+      { type: 'text', text: '<chat title="Plans" form="summary">\nWe chose Lisbon.\n</chat>' },
+      { type: 'text', text: 'Go on' },
+    ])
+  })
+
   it('sends audio as its transcript', async () => {
     const audio = { id: 'a', kind: 'audio' as const, name: 'memo.m4a', mediaType: 'audio/mp4', size: 3 }
     const { messages } = await buildContext({

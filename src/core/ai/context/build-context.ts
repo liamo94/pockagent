@@ -3,7 +3,7 @@ import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
 import { messageText } from '@shared/message-parts'
 import { noPdfText, pdfsAsFiles, sentPdfs } from '@shared/pdf'
-import type { AttachmentMeta, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
+import type { AttachmentMeta, ChatLink, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -125,6 +125,13 @@ const inlineFolder = (name: string, tree: string): string => `<folder name="${at
 const inlinePage = (page: PageInfo, text: string): string =>
   `<page url="${attribute(page.url)}" title="${attribute(page.title)}">\n${text}\n</page>`
 
+/**
+ * Another chat linked into this one (8.4): its summary, or its full text as Markdown, under its
+ * title, so the model can tell it apart from what's said here.
+ */
+const inlineChat = (chat: ChatLink, text: string): string =>
+  `<chat title="${attribute(chat.title)}" form="${chat.form === 'full' ? 'full text' : 'summary'}">\n${text}\n</chat>`
+
 /** An image's description, for a model that can't see it (describe-image.ts). */
 const inlineImage = (name: string, description: string): string =>
   `<image name="${attribute(name)}">\n${description}\n</image>`
@@ -134,7 +141,8 @@ export const isInlinedFile = (text: string): boolean =>
   (text.startsWith('<file name="') && text.endsWith('</file>')) ||
   (text.startsWith('<image name="') && text.endsWith('</image>')) ||
   (text.startsWith('<folder name="') && text.endsWith('</folder>')) ||
-  (text.startsWith('<page url="') && text.endsWith('</page>'))
+  (text.startsWith('<page url="') && text.endsWith('</page>')) ||
+  (text.startsWith('<chat title="') && text.endsWith('</chat>'))
 
 /**
  * Text files are inlined as text, a folder as its file tree, audio as its transcript and a page as
@@ -170,6 +178,8 @@ async function userMessage(
       content.push({ type: 'text', text: inlinePage(a.page, new TextDecoder().decode(stored.data)) })
     else if (a.kind === 'folder')
       content.push({ type: 'text', text: inlineFolder(a.name, new TextDecoder().decode(stored.data)) })
+    else if (a.kind === 'chat' && a.chat)
+      content.push({ type: 'text', text: inlineChat(a.chat, new TextDecoder().decode(stored.data)) })
     else {
       const body = new TextDecoder().decode(stored.data)
       content.push({ type: 'text', text: inlineFile(a.name, body) })

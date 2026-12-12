@@ -35,6 +35,7 @@ const base: CommandState = {
   draftModel: null,
   draftPreviousModel: null,
   draftFolder: null,
+  linkedFrom: {},
   draftSystemPrompt: null,
   draftReasoning: null,
   draftPersonaId: undefined,
