@@ -3,7 +3,9 @@
 Everything we want to build after v1, in the order we plan to build it, split into small tasks.
 [FEATURES.md](FEATURES.md) says what each feature is and why it matters; this file says when, and
 in what steps. Phases are a guide, not a contract: pull things forward when they turn out to be
-cheap. When a task ships, describe it in [DECISIONS.md](DECISIONS.md) and delete it here.
+cheap. When a task ships, describe it in [DECISIONS.md](DECISIONS.md), add it to
+[HISTORY.md](HISTORY.md) with its PR, and delete it here. A task that moves or is dropped gets a
+line in HISTORY.md too. HISTORY.md keeps every finished phase: its order, reviews and tasks.
 
 Add ideas we missed as we go. When a task turns up something worth doing later (a follow-up, a
 bug, a better way), add it to [FEATURES.md](FEATURES.md) and give it a task here in the phase it
@@ -24,42 +26,13 @@ to each other. "Concept page" means the change adds or updates a page in
 2. **Phases 4 to 6 improve the everyday loop.** Phase 4, done, made the quick loop faster:
    selected text, screenshots, quick answers and every kind of attachment. Phase 5, done, made
    replies render better and stay fast: diagrams, maths, previews, images and formatted copy.
-   Phase 6 covers control over the model and its context.
+   Phase 6, done, gave control over the model and its context.
 3. **Phase 7, done, added privacy before Phase 8 starts pulling files into chats,** and Phase 9
    lets the model act through tools.
 4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
-
-## Phase 6: Model and context controls
-
-The order agreed at the start of the phase, one PR a task: a review (done, after 1 to 9 and 24);
-then 10, 12, 13, 11, 21 and 28 (done); then 23 with 22, 25 with 26, 18, 29 and 34 (done); a second
-review (done); then the experiments with real keys (14, 15, 16, 17, 19 and 27), 20 and 37 (done);
-and a review at the end (done). 38 and 39 came from the experiments and 40 from that review;
-they finished the phase (done). Trying group C's providers for real moved to Phase 7 (7.8 to
-7.13), and two follow-ups went there too (7.14 and 7.15). Every Phase 6 task has shipped.
-
-## Phase 7: Privacy
-
-Tasks 8 to 13 came from Phase 6, which built Gemini, OpenRouter, Ollama, LM Studio and Apple
-Intelligence without trying them against the real thing: trying each for real, and what waits on
-that. Tasks 14 and 15 were follow-ups from Phase 6's last tasks. All are free, but 8 needs keys, so
-ask before using one. Liam added Gemini and OpenRouter keys at the end review; 8 used only free
-models (done), and 9 had up to $1 on OpenRouter for its paid Claude calls (done, $0.0016).
-
-The order agreed at the start of the phase, one PR a task: the privacy tasks 1 to 4 (done; 5,
-Touch ID, moved to Later); a review (done); then one sitting with keys and the Claude Code plan for 15 and 14 (done), with 8 and 9 put off until there are Gemini and OpenRouter keys to try them with, to be placed again then; then
-17, since losing the Keychain entry lost every chat (done); then the local ones, 10 and 11 (done), then 13 and 7 (done) next to each other since both need a
-Swift helper (12, trying the shortcut, was dropped when 13 replaced it), and 6, since it needs local
-models that really work (done); then 16 (done); and a review at the end (done). 16 came from 1 and 17 from 4, placed by the first
-review. 18 came from 14, 19 and 20 from 17, 21 from 13, and 22 from the review at the end. Liam
-placed them at that review: 8 (done), 9 (done) and 18 (done) in one sitting with the keys, then
-20 (done) and 22 (done), finish the phase; 19 moved to Later and 21 to Phase 9 (9.23). 8 widened 18 to every provider.
-23 came from 9 and 24 from a checkpoint review after 18 (done). Both stayed in this phase, after 20
-and 22: 23 because spending limits on a key ran low without it, and 24 since it's small and also
-about a chat's cost (both done). Every Phase 7 task has shipped.
 
 ## Phase 8: Files and folders
 

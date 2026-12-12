@@ -1,0 +1,290 @@
+# History
+
+Every roadmap task we've finished, moved or dropped, phase by phase, with the PR that did it.
+[ROADMAP.md](ROADMAP.md) lists only what's left, and [DECISIONS.md](DECISIONS.md) says how the app
+works now; this says what we built, in what order, and when. Git has the rest: `gh pr view <n>`
+shows a PR's full description.
+
+When a task ships, add it here under its phase, with its PR, in the same PR that ships it. A task
+that moves or is dropped gets a line too, saying where it went and why.
+
+Task numbers stay as the roadmap gave them. A few were reused after their first task shipped or
+moved (Phase 2's while its list was still settling, 3.11, 4.25, 7.8 and 7.18); each line here is
+the task as it was when it was done.
+
+## Before the roadmap (November to 3 December 2026)
+
+- **Architecture overhaul:** the `core/` layer, message parts, the agent loop, providers as data.
+  #1
+- **Fixes from the first code review:** bugs, smaller issues and layout. #2
+- **The feature catalogue** (FEATURES.md), and the roadmap broken into numbered tasks. #3, #4
+
+## Phase 0: Finish PR #2 (3 December 2026)
+
+PR #2 merged before it was tried in the running app, so this phase checked it and cleared what its
+review found.
+
+- **0.1 Check PR #2 in the app.** Tried with the Mock provider on a copy of the data, which found
+  three bugs (fixed in #9). The checks a script couldn't reach (real keypresses, the global
+  hotkeys) were left for trying by hand, and the phase was marked done in #10.
+- **0.2 Keep a restored chat's place:** the list sorts by each chat's newest message. #5
+- **0.3 Run the 30-day purge once a day,** not only at launch. #5
+- **0.4 Test `ChatRunner`'s run-registry guard.** #5
+- **0.5 Switch to `safeStorage.decryptStringAsync`,** which made `SecretStore` async. #5
+- **0.6 Set our own app menu,** replacing Electron's default (its ⌘R reloaded the window). #5
+
+Also in this phase, added to the plan in #6 and #8: **Archive chats, and a running status you can
+see** (briefly tasks 2.7 and 2.10). #7
+
+## Phase 1: Reliable chat (3 to 4 December 2026)
+
+Long chats keep working, and errors say what to do next. One PR a task, then a review.
+
+- **1.1 Mock provider in dev mode:** scripted replies and errors on demand, pulled forward so
+  Phase 0 could be tried for free. #9
+- **1.2 Per-chat drafts.** #10
+- **1.3 Map raw provider errors** and **1.4 Errors with an action:** errors sorted by kind, with a
+  fix offered beside each. #11
+- **1.5 Retry with backoff,** showing the wait. #12
+- **1.6 Continue a cut-off reply** in place. #13
+- **1.7 Store each model's context limit** from models.dev. #14
+- **1.8 Estimate tokens** for a context. #15
+- **1.9 Warn near the limit,** above the composer. #16
+- **1.10 Summariser:** a cheap model sums up a run of messages. #17
+- **1.11 Compaction:** long chats summarise their older messages. #18
+- **1.12 Compact and Copy summary in ⌘K.** #19
+- **1.13 Review** of the phase. #20
+
+Then a refactor from an architecture review, in four PRs (see
+[REFACTOR_LOG.md](REFACTOR_LOG.md)): quick fixes #21, one status per chat #22, main pushes what it
+knows #23, a UI tidy-up #24.
+
+## Phase 2: Keyboard and ⌘K (4 to 5 December 2026)
+
+Every command in one list, reachable from the keyboard. #30 fixed the task numbers so they no
+longer shift as tasks ship.
+
+- **2.1 Every command in the registry** and **2.2 ⌘K reads the registry.** #25
+- **2.3 In-window shortcuts read the command list,** and Settings can change them. #26
+- **2.4 Fuzzy matching and recently used first.** #27
+- **2.5 Search models and chats from the top level,** and an "Open chat…" page. #28
+- **2.6 Chat actions, 2.7 Copy and 2.9 Getting around in ⌘K.** #29
+- **2.8 App actions in ⌘K.** #30
+- **2.10 Export chat** and Open in editor. #31
+- **2.11 Quick switching:** ⌃Tab and ⌘1 to ⌘9. #32
+- **2.12 Shortcut cheat sheet** on ⌘/. #33
+- **2.13 Default shortcuts for the new commands:** ⌘⇧C, ⌘R, ⌘\\, ⌘⌫. #34
+- **2.14 Move between messages** with ⌥↑ and ⌥↓, then C, E, R. #35
+- **2.15 Find in chat** on ⌘F, with the CSS Custom Highlight API. #36
+- **2.16 Message actions show on focus,** not only on hover. #37
+- **Review** of the phase. #38
+
+## Phase 3: Tokens, cost and the inspector (5 to 6 December 2026)
+
+See exactly what goes to the model and what it costs. The order agreed first: a Phase 2
+carry-over (a toast when a global shortcut fails, #39), 3.11, the usage groundwork (#41), then
+3.6, 3.1, 3.2 with 3.3, 3.9, 3.4, 3.7, 3.8, 3.5 and 3.10. Reviews after 3.1 to 3.3 and at the end.
+
+- **3.11 Limits for Claude Code's models.** #40
+- **Usage groundwork:** prices saved with usage, cache writes counted, broken-off replies
+  estimated. #41
+- **3.6 Tokens and cost on each message,** and the chat's total. #42
+- **3.1 Record each request,** in memory. #43
+- **3.2 Inspector panel** and **3.3 Raw stream view.** #44
+- **Review** of 3.1 to 3.3. #45
+- **3.9 Prompt caching:** Anthropic cache breakpoints. #46
+- **3.4 Prompt diff** in the inspector. #47
+- **3.7 Chat info in ⌘K.** #48
+- **3.8 Token counter in the composer,** and exact counts in Chat info. #49
+- **3.5 Replay a request** from the inspector. #50
+- **3.15 Tell the model it has no tools.** #51
+- **3.16 The biggest messages in Chat info.** #52
+- **3.17 How far off the estimate runs:** our estimate beside the provider's count. #53
+- **3.18 Compare a replay's reply with the original,** and stop one. #54
+- **3.10 Usage:** every model call logged, and a dashboard. #55
+- **Review** of the phase. #56
+- **Moved:** 3.11 (reused: check Claude Code's too-long refusal), 3.12 why a request missed the
+  cache, 3.13 keep the cache across a pause and 3.14 automatic caching went to Phase 6 as 6.14 to
+  6.17, to try together with real keys.
+
+Then Liam's new ideas went into the plan (#57).
+
+## Phase 4: Faster quick loop (6 to 7 December 2026)
+
+The order agreed first: 4.7 with 4.8, 4.1 (with a per-chat system prompt, pulled forward from
+6.2), 4.2, 4.3, 4.4, a review, then 4.5, 4.6, 4.10 to 4.15 and 4.16 last. Reviews came after 4.4,
+after 4.11, after 4.12 to 4.15, and twice at the end.
+
+- **4.7 Message history** and **4.8 Queue a message:** ↑ recalls sent messages, and a message can
+  wait behind a reply. #58
+- **4.1 Saved prompts:** first a chat's own system prompt (#59), then saved prompts in Settings
+  (#60).
+- **4.2 Slash commands:** saved prompts from a / menu and ⌘K. #61
+- **4.3 Act on selected text** in any app (⌃⌥A). #62
+- **4.4 Screenshot to ask** (⌃⌥S). #63
+- **Review** of 4.1 to 4.8. #64
+- **4.5 Paste options:** plain text, only the code, any reply. #65
+- **4.6 Quick answer mode** (⌃⌥Q), with ⌃⌥A in the same view. #66
+- **4.10 PDFs:** the file to models that read them, the text to the rest. #67
+- **4.11 Office files and CSV,** as text. #68
+- **Review** of 4.5 to 4.11. #69
+- **4.12 Folders,** as a file tree plus the files you tick. #70 (with 4.25, what an `@path` tells
+  the model)
+- **4.13 Audio,** transcribed when you attach it. #71
+- **4.14 A page from a link,** attached as its article. #72
+- **4.15 Open an attachment:** Quick Look, its text, its app. #73
+- **Review** of 4.12 to 4.15. #74
+- **4.16 Attach… in ⌘K.** #75
+- **End-of-phase review** (#76), which also fixed 4.18 (know when ⌘C copied nothing), 4.24 (the
+  answer view's fade hands focus back only if it has it), 4.32 (quarantine copies opened in their
+  app), 4.33 (the length of audio the window can't read), 4.34 (notice when Quick Look closes),
+  4.35 (links in a page's tables) and the tip part of 4.23 (save old Office files in a format we
+  read).
+- **4.31 Open a message's attachment from the keyboard** (O). #77
+- **4.36 The attach button offers every way.** #78
+- **4.17 Placeholders in saved prompts.** #79
+- **4.20 Ask about a screenshot in the answer view.** #80
+- **Second end-of-phase review,** of #77 to #80. #81
+- **Dropped:** 4.37 switching apps from the keyboard: Liam checked that ⌘Tab hides the window,
+  as a click does (#77).
+- **Moved** at the end-of-phase review (#76): 4.9 format your own messages → 5.12; 4.19 a model for
+  quick answers → 6.24; 4.28 transcriptions in the inspector → 6.25; 4.29 audio in saved prompts →
+  6.26; 4.21 scans → 8.9; 4.22 pictures in Office files → 8.10; 4.23 more document formats → 8.11;
+  4.25 ticked files as they are when you send → 8.12; 4.26 video files → 8.13; 4.27 who said what
+  → 8.14; 4.30 pages that need JavaScript → 9.20.
+
+Then Liam's ideas before Phase 5 (#82), and window polish from the Ongoing list: quieter numbers,
+a margin round the window, drag by the title, and the Mangle theme (#83).
+
+## Phase 5: Better replies (7 to 8 December 2026)
+
+The order agreed first: 5.1, 5.2, 5.3, 5.4, 5.8, 5.5, a review, then 5.6, 5.10, 5.7, 5.9, 5.12,
+5.13 with 5.14, 5.11, and a review at the end. The mid-phase review put its follow-ups 5.16, 5.15
+and 5.17 before 5.6.
+
+- **5.1 Cheaper streaming:** finished Markdown blocks render once, deltas apply once a frame. #84
+- **5.2 Long chats:** only the messages on screen render. #85
+- **5.3 Code block wrap toggle.** #86
+- **5.4 Tables** that fit, with copy and paste as Markdown, TSV or CSV. #87
+- **5.8 Links** that say where they go. #88
+- **5.5 Maths** with KaTeX. #89
+- **Review** of 5.1 to 5.5 and 5.8. #90
+- **5.16 Keep what you opened in a message** while you scroll. #91
+- **5.15 Long code blocks while they stream,** a run of lines at a time. #92
+- **5.17 Display maths that hugs its `$$`.** #93
+- **5.6 Mermaid diagrams,** drawn once their block is finished. #94
+- **5.10 HTML and SVG preview** in a sandboxed frame. #95
+- **5.7 Images in replies:** data: images at once, web images on click. #96
+- **5.9 Copy and paste as formatted text** and Markdown at once. #97
+- **5.12 Format your own messages:** Markdown, a preview, help typing code. #98
+- **5.14 The shot in a screenshot's quick answer.** #99
+- **5.13 Shrink images without waiting:** dropped, since shrinking measured about 50 ms; the slow
+  case was from before 5.1. #99
+- **5.11 Read PDFs and Office files off the main thread:** Office files in a worker thread, PDFs
+  measured and left in main. #100
+- **End-of-phase review.** #101
+- **5.18 Links in a preview** and **5.19 WebRTC in a preview:** a preview's scripts run once you
+  ask, and its links open. #102
+
+Then exporting part of a chat, a vault and the release steps went into the plan (#103), and the
+clipboard chip switch (then numbered 7.8: turn the clipboard chip off) shipped early, at Liam's
+request (#104).
+
+## Phase 6: Model and context controls (8 December 2026)
+
+The order agreed first, one PR a task: group A (6.1, 6.2, 6.24, 6.3, 6.4) and group B (6.5, 6.6,
+6.8, 6.7, 6.9), then Review 1; group C (6.10, 6.12, 6.13, 6.11, 6.21, then 6.28), reviewed on its
+own; group D (6.23 with 6.22, 6.25 with 6.26, 6.18, then 6.29 and 6.34), then Review 2; group E,
+the experiments with real keys (6.27, 6.19, 6.15, 6.16 with 6.17, 6.20, then 6.37), then the
+end-of-phase review; and 6.38 to 6.40 to finish.
+
+- **6.1 Reasoning controls:** each chat has a thinking level, and replies say what was sent. #105
+- **6.2 Personas:** a system prompt with the model and thinking level it suits. (The per-chat
+  system prompt half went to 4.1.) #106
+- **6.24 A model for quick answers,** with its own thinking level. #107
+- **6.3 Pinned context:** a note or a message's text, sent with every request. #108
+- **6.4 Memory across chats.** #109
+- **6.5 Edit any message,** which starts a branch beside it. #110
+- **6.6 Alternate reply branches:** regenerate any reply as another version, and keep a replay as a
+  reply. #111
+- **6.8 Rerun with model,** as another version. #112
+- **6.7 Fork from a message, and Move to a new chat,** with summaries in chunks. #113
+- **6.9 Side by side:** a second model answers each message too. #114
+- **Review 1** of groups A and B. #115
+- **6.10 Capability checks** before sending. #116
+- **6.12 Gemini and OpenRouter,** built against mocked responses. #117
+- **6.13 Local models:** Ollama and LM Studio, built against mocked responses. #118
+- **6.11 Structured output:** saved prompts with a reply shape. #119
+- **6.21 Apple Intelligence,** through Shortcuts (later replaced by 7.13's Swift helper). #120
+- **6.28 Delete a branch.** #121
+- **Review** of group C. #122
+- **6.22 Switch a sent PDF to text** and **6.23 Chat info's biggest messages, as they're sent.**
+  #123
+- **6.25 Transcriptions in the inspector** and **6.26 Audio in saved prompts.** #124
+- **6.18 A spending limit.** #125
+- **6.29 Describe images for models that can't see.** #126
+- **6.34 A reply shape for any message.** #127
+- **Review 2** of group D. #128
+- **6.27 The effort Claude Code really used,** with 6.14's findings (Claude Code's too-long
+  refusal already reads as too long). #129
+- **6.19 Find where tokens go to waste:** Claude Code reads the chat from its cache, and its side
+  call is gone. #130
+- **6.15 Why a request missed the cache,** in the inspector. #131
+- **6.16 Keep the cache across a pause:** the prompt cache kept for an hour, with 6.17's findings
+  (automatic caching alone lost the system prompt's cache after an edit, so our breakpoints stay
+  and there's no switch). #132
+- **6.20 Coming back to a long chat:** what the next message will cost. #133
+- **6.37 Describe a saved prompt's images** when you add them. #134
+- **End-of-phase review.** #135
+- **6.38 Titles from the cheapest small model.** #136
+- **6.39 Off for Claude Code.** #137
+- **6.40 A transcript note for every Claude Code call.** #138
+- **Moved** at the group C review (#122): the tries against the real thing and what waited on them
+  went to Phase 7: 6.30 try Gemini and OpenRouter with real keys → 7.8; 6.31 prompt caching for
+  Claude through OpenRouter → 7.9; 6.32 try Ollama and LM Studio for real → 7.10; 6.33 LM Studio's
+  window → 7.11; 6.35 try Apple Intelligence for real → 7.12; 6.36 a Swift helper for Apple
+  Intelligence → 7.13.
+
+## Phase 7: Privacy (8 to 9 December 2026)
+
+The order agreed first: the privacy tasks 7.1 to 7.4, Review 1; one sitting with keys and the
+Claude Code plan (7.15, 7.14, 7.8, 7.9); the local ones (7.10 to 7.13 and 7.7, then 7.6); and an
+end-of-phase review. 7.8 and 7.9 waited for Gemini and OpenRouter keys, so 7.17 and the local
+tasks came first. 7.8 to 7.13 came from Phase 6, which built those providers without trying them
+for real. Liam added Gemini and OpenRouter keys at Review 2: 7.8 used only free models, and 7.9 had
+up to $1 on OpenRouter for its paid Claude calls (it spent $0.0016). Reviews ended up after 7.1 to 7.4, after 7.6 to 7.17, after 7.8, 7.9 and 7.18,
+and at the end.
+
+- **7.1 Redact secrets before sending:** find them, and offer to mask them. #139
+- **7.2 Temporary chats,** kept in memory until you leave them. #140
+- **7.3 Keep chats for a set time,** then erase them for good. #141
+- **7.4 Encrypt the chat database,** with the key in the Keychain. #142
+- **Review 1** of 7.1 to 7.4. #143
+- **7.15 A recap in the right voice.** #144
+- **7.14 Claude Code's thinking in the reply.** #145
+- **7.17 Moving or recovering the database key:** a recovery code. #146
+- **7.10 Try Ollama and LM Studio for real.** #147
+- **7.11 LM Studio's window:** pockagent loads and unloads its own model. #148
+- **7.13 A Swift helper for Apple Intelligence.** #149
+- **7.7 Transcribe on your Mac.** #150
+- **7.6 Local-only mode.** #151
+- **7.16 Check the rest of what's sent for secrets:** pins, memory, system prompts, personas. #152
+- **Review 2** of 7.6 to 7.17. #153
+- **7.8 Try Gemini and OpenRouter with real keys.** #154
+- **7.9 Prompt caching for Claude through OpenRouter.** #155
+- **How a model works,** a concept page, and the learning log. #156
+- **7.18 Show thinking wherever the provider offers a summary** (first: thinking at Default on an
+  Anthropic key). #157
+- **Checkpoint review** of 7.8, 7.9 and 7.18. #158
+- **7.20 A new recovery code.** #159
+- **7.22 Stop a transcription.** #160
+- **7.23 Prices for long prompts.** #161
+- **7.24 A chat's model when the pickers hide it.** #162
+- **Final review** of 7.20 to 7.24. #163
+- **Moved or dropped:** 7.5 lock with Touch ID → Later (at the start of Review 1); 7.12 try Apple
+  Intelligence through Shortcuts, dropped when the Swift helper (7.13) replaced Shortcuts; 7.19
+  bring back chats set aside → Later and 7.21 what Apple's framework added in macOS 27 → 9.23 (both
+  at Review 2).
+
+Then ⌘K, several keys per provider and back from Settings went into the plan (#164), and Liam's
+ideas before Phase 8 (#165).

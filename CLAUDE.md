@@ -12,6 +12,7 @@ A macOS menu bar chat app (Electron + React + Vercel AI SDK). Start with `docs/A
   `POCKAGENT_DATA_DIR=/tmp/somewhere pnpm dev` with a copy. `chats.sqlite` is encrypted, so copy
   `database.key` with it.
 - Product decisions live in `docs/DECISIONS.md`. Update them there when they change.
+- When a roadmap task ships, moves or is dropped, add a line to `docs/HISTORY.md` with its PR.
 
 ## This repo is also for learning
 
