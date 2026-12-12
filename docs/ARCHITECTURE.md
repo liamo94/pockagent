@@ -139,7 +139,7 @@ All in `~/Library/Application Support/pockagent/`:
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `chats.sqlite`  | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory |
 | `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                   |
-| `state.json`    | Model lists, window sizes and pinning, how to reach Claude Code, ⌘K's recent commands. Safe to delete                             |
+| `state.json`    | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K. Safe to delete                              |
 | `keys.json`     | API keys, encrypted with the macOS Keychain                                                                                       |
 | `database.key`  | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code      |
 | `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                                                                  |
@@ -181,7 +181,9 @@ API.
 `renderer/src/lib/store.ts` and an entry to `PAGES` in `components/palette/pages.tsx`: its
 placeholder and a component that takes the search and `close`. The command opens it with
 `openPalette(page)`. Pages live in `components/palette/`, grouped by what they pick (models, the
-chat, chats); the top level, before you open a page, is `palette/top-level.tsx`.
+chat, chats); the top level, before you open a page, is `palette/top-level.tsx`. What ⌘↩ offers on
+a result is in `palette/actions.tsx`; a new kind of result needs a row value `targetOf` reads
+(`shared/palette-targets.ts`).
 
 **A global shortcut.** Give the command a `globalShortcut` (its default, or `''` for none).
 Settings lists it automatically. Shortcuts are written the way `toAccelerator`

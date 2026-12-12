@@ -1363,11 +1363,11 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 - **No alternate reply branches** yet, though storage is ready for them.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
-  search, and are never purged.
+  search, and are never purged. Sending a message in one brings it back to the list.
   - **Search lists active chats first,** then archived ones, each by how well they match (title
     matches first), in the sidebar and ⌘K, with an Archived icon on those rows. Archived chats
     are put last inside each query too, before its limit (20 title matches, 50 message matches),
-    so a pile of old archived matches can't push the chat you use out of the results. Sending a message in one brings it back to the list.
+    so a pile of old archived matches can't push the chat you use out of the results.
 - **Long chats stay fast.** Only the messages on screen, and three either side, are on the page
   (`MessageList`, with `@tanstack/react-virtual`). The rest are placeholders of their measured
   height, or a guess from their length until they've been shown. In a chat of 1,000 messages,
@@ -1714,14 +1714,16 @@ all.
     (a saved shortcut, a list row) goes through `isCommandId` first.
   - **Every button that acts on the chat or the app has a command** (8.15's audit). That added
     Jump to latest message, Edit queued message, Stop side by side and Turn request recording on
-    or off. Buttons on one message or one attachment (Copy as JSON, Save image, Describe) wait for
-    8.15's action panel, where they belong on the selected item, and Settings rows wait for "every
-    setting reachable".
+    or off. Buttons on one message (Copy as JSON) moved to 8.15d's actions for the selected
+    message. Ones on a table, image or attachment inside it (Copy as CSV, Save image, Describe)
+    still have only their buttons (Ongoing), and Settings rows wait for "every setting reachable".
   - **A command that doesn't apply says why, once you search for it** (`why`). Typing "compact"
     in a short chat lists "Compact chat · needs a longer chat", dimmed, after the commands that
-    apply, rather than nothing. Before you type the list stays as it was, and only commands with a
-    reason worth reading have one (no reply yet, nothing pinned, only in the expanded window, the
-    model doesn't think). None show while Settings covers the chat, where every chat command would
+    apply, rather than nothing. Searching for it means two letters or more, each word starting
+    one of its words or a typo of one (`startsWords` in `shared/fuzzy.ts`): in Review 1, "e" added
+    17 dimmed rows and "cop" added Compact chat, by letters picked out of it. Before you type the
+    list stays as it was, and only commands with a reason worth reading have one (no reply yet,
+    nothing pinned, only in the expanded window, the model doesn't think). None show while Settings covers the chat, where every chat command would
     say the same. The row uses the command's name, since a label can read what only exists while
     it applies ("Next branch (2 of 3)").
   - A title ends with "…" when it opens something to pick from or type into first (a ⌘K page,
@@ -1732,20 +1734,63 @@ all.
   - A toggle's icon in ⌘K shows what it will do, like its title: Collapse has the collapse icon.
   - Whether a message can be edited or rerun is decided in one place (`shared/message-actions.ts`)
     for its buttons, the keys for a selected message and ⌘K.
-- **⌘K matches fuzzily and lists what you picked recently first.** Each word you type has to
-  match, in any order: as a whole word, or as letters in order that start at a word ("nwc" for New
-  chat). Matches at the start of the title rank highest. Before you type, the commands you last
-  picked come first; once you type, the best match does, with recent first among equal matches.
-  The provider and model lists match the same way. Chats still come from full-text search.
-  - A command matches by its name as well as what it says now, so "choose provider" finds
-    "Provider: Anthropic" (before, a label hid the name from search).
-  - Only picks in ⌘K count as recent, not shortcuts. A command you run by shortcut doesn't need
-    to be near the top of ⌘K.
-  - The last 10 are kept in `state.json`.
-- **⌘K shows five chats; "Open chat…" shows them all.** Before you type, the top level lists the
+- **⌘K matches fuzzily, forgives typos, and ranks what you pick often and lately first**
+  (8.15b). Each word you type has to match, in any order (`shared/fuzzy.ts`):
+  - **Through `nearmatch`** (Liam's own small library, no dependencies): at the start of the text
+    best, then at the start of a word, then inside one, then with a typo, ignoring case and
+    accents. A typo is one letter added, dropped, changed or swapped; words of 5 to 8 letters may
+    have one and longer words two, so "setings" and "regnerate" work while "pin" never matches
+    "pun". An exact match always beats a typo.
+  - **Failing that, as letters in order that start at a word** ("nwc" for New chat), ranked below
+    every match above, and only within one field (below), never across them.
+  - **A command matches by what it says now, its name and its aliases,** each its own field, so
+    "choose provider" finds "Provider: Anthropic" and "dark" finds Appearance. The aliases are a
+    built-in list on each command (`aliases` in `shared/commands.ts`); a test keeps any word from
+    belonging to two commands, or repeating the command's own name.
+  - **Picks are scored by how often and how lately** (`shared/frecency.ts`): each pick adds 1 to a
+    score that halves every three and a half days, so a command you use daily stays near the top
+    and one you stopped using fades over a week or two. Only picks in ⌘K count, not shortcuts or
+    buttons: a command you have a key for doesn't need to be near the top. Kept in `state.json`
+    (up to 300, faded ones dropped); the last-10 list older versions kept carries over.
+  - **Before you type,** the commands you've picked most come first, then the rest in their
+    order. **Once you type,** the best match comes first and the score only breaks ties, so a
+    favourite never jumps above a better match. Models and saved prompts rank the same way, and
+    so do chats within each kind of search match (titles, then messages, then archived); before
+    you type, chats stay newest first. "Model: …" keeps the provider's order until you type.
+- **A prefix narrows ⌘K to one kind of thing** (8.15c): `>` commands, `@` chats, `/` saved
+  prompts, `#` models, typed as the first character. It becomes a chip before the search ("Chats"),
+  the rest of what you type searches only that kind, and the whole list shows rather than the top
+  five (chats up to "Open chat…"'s 200). Backspace in an empty search takes the chip away. `/`
+  matches the composer, where it lists saved prompts too. The cheat sheet lists the four.
+- **⌘K suggests what fits the moment** (8.15c). Before you type, a Suggested group of up to three
+  sits above the commands, only when one fits, most pressing first: Stop while a reply runs, Retry
+  after an error, Continue a cut-off reply, Paste last reply when it's meant to replace text you
+  selected in another app (⌃⌥A), and for the selected message, Actions for selected message…,
+  Rerun with model and Fork from here. They're left out of the Commands below, so nothing shows
+  twice. Not mixed into the list: a heading says why they're first (`suggestedCommands` in
+  `shared/commands.ts`).
+- **A result in ⌘K has actions** (8.15d), like Raycast's action panel: ↩ does the main thing, and
+  ⌘↩ (or →, when the cursor is at the end of the search) lists what else you can do with it. The
+  highlighted row shows "⌘↩". Backspace in an empty search goes back to the list, with what you'd
+  typed.
+  - **A chat:** open, rename (opens it first), archive or unarchive, fork the whole chat, export,
+    open in your editor, delete (with Undo).
+  - **A model:** use it in this chat, make it the default for new chats, answer side by side with
+    it, rerun the reply with it.
+  - **A saved prompt:** run it, edit it (Settings opens with its editor showing), copy its text.
+  - **The selected message** (⌥↑) has an "Actions for selected message…" page, also suggested
+    first while one is selected: copy and paste it in each form its buttons offer (Markdown, JSON
+    for a structured reply, plain text), edit, regenerate or retry, rerun with a model, pin,
+    remember, fork from it, delete the version. These were the per-message buttons ⌘K couldn't
+    reach before (8.15a left them for here).
+  - What a row is comes from its value (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`,
+    `targetOf` in `shared/palette-targets.ts`); the actions are in `palette/actions.tsx`.
+- **⌘K shows five chats; "Open chat…" shows 200.** Before you type, the top level lists the
   five most recent chats under the commands; as you type, the five best full-text matches. "Open
-  chat…" is a page with only chats: every chat that isn't archived, newest first, and every match
-  once you type.
+  chat…" is a page with only chats: the 200 newest that aren't archived, then "Type to search
+  4,800 older chats", and every match once you type. Rendering every row cost about 0.1 ms a chat:
+  with 5,000 chats the page took 440 ms to open and 80 ms a key, and now takes 56 ms and 8 ms.
+  The top level stayed fast throughout (8 ms a key). Measured in the built app (8.15b).
 - **⌘K has the chat's actions:** Regenerate (Retry after an error), Continue, Edit last message,
   Rename, Delete, and Copy last reply, last code block, or the whole chat as Markdown. Each shows
   only when its button would: nothing to rerun or edit while a reply runs, and Continue only after
@@ -1794,6 +1839,10 @@ all.
   in the list are for the list, not the message (they used to reach it, so C copied it). Esc, or
   ⌥↓ past the last message, goes back to the composer; so does saving or cancelling an edit.
   Clicking elsewhere lets go of the selection.
+  - **⌘K keeps it,** so its commands for "the selected message, else the last" (Fork from here,
+    Rerun with model, Previous and Next branch) act on it, and the message gets the keyboard back
+    when ⌘K closes. Before 8.15c, opening ⌘K took the keyboard away and that let go of it, so those
+    commands always acted on the last message. Any dialog keeps it the same way.
   - ⌥↑ from the composer starts at the last message. With a draft in the composer, ⌥↑ moves the
     cursor instead (see above).
   - The letters follow the key's position, like shortcuts. They're not commands, since a shortcut
@@ -2032,7 +2081,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 ## Tech
 
 - **App:** Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, pnpm.
-- **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand.
+- **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand,
+  nearmatch (typo-tolerant matching for ⌘K, 8.15b; pinned to an exact version while it's 0.x).
 - **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.

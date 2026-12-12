@@ -106,27 +106,18 @@ each extra key its own provider.
     (Link folder, Link chats, Continue on…), so its foundations go first. The audit is done:
     every chat- and app-level button has a command, ⌘K finds a command by its name as well as its
     label, a command that doesn't apply says why once you search for it, and the palette is one
-    file per page (`components/palette/`). Then:
-    - **Ranking** by how often and how recently you pick something (recent commands are saved
-      already), with aliases so "dark", "theme" and "night" all find Appearance, and typo
-      tolerance.
-    - **Suggested first:** with nothing typed, what fits the moment: Stop while a reply runs,
-      Retry after an error, the selected message's actions, Paste reply after ⌃⌥A.
-    - **Actions on a result:** → or ⌘↩ on a chat opens its menu (rename, pin, archive, export,
-      fork, delete), on a model its own (make default, side by side), on a saved prompt edit or
-      run. Like Raycast's action panel, so a result is a noun you then act on.
+    file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
+    typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
+    and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
+    result (⌘↩). Left for group C:
     - **Typed arguments:** "Rename to …", "Remember …", "Ask Haiku …": Tab after a command takes
       the rest of the line as its input, instead of opening a page for it.
     - **Ask from ⌘K:** when nothing matches, the last row sends what you typed as a new chat or a
       quick answer.
     - **Every setting reachable:** typing a setting's name ("cache", "notifications") jumps to
       its row in Settings, or flips a switch in place.
-    - **Scopes:** a prefix narrows the list (`>` commands, `@` chats, `/` saved prompts, `#`
-      models), shown as a chip you can Backspace away.
     - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
       price and limits, beside the list.
-    - **Fast with a long history:** virtualize long pages and keep typing smooth with thousands of
-      chats.
 16. **More than one key or account per provider** (Liam, before Phase 8; design first). A work
     and a personal Anthropic key, two OpenRouter keys with their own budgets, a free and a paid
     Gemini key, two Claude Code logins. Decide first:
@@ -335,6 +326,16 @@ screen.
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
 - **Better UX:**
   - Keep each chat's scroll position when you switch away and back.
+  - **More than 20 matching chats** (from 8.15b). Search returns at most 20 title matches and 50
+    message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
+    in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
+    top level's five.
+  - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for
+    selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
+    CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
+    attachment's Describe (`AttachmentChip.tsx`). Add them there, one group per table or image.
+  - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
+    them in each row, the way search snippets already mark theirs.
   - **Starred models on keys** (from switching models by key, Phase 8). Star models in the
     picker and give them ⌘⌥1 to ⌘⌥9, for moving between more than the two ⌃⌘M swaps. Check the
     keys against macOS and our menu first.

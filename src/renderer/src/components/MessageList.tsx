@@ -1081,9 +1081,14 @@ export function MessageList({ messages }: { messages: Message[] }) {
     'data-selected': m.id === selectedId || undefined,
     tabIndex: -1,
     onKeyDown: (e) => onMessageKey(e, m, i),
-    // Clicking elsewhere, or editing it, lets go of the selection. Its list of
-    // attachments doesn't; the message gets the keyboard back when that closes.
-    onBlur: () => m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false),
+    // Clicking elsewhere, or editing it, lets go of the selection. Its list of attachments
+    // doesn't, nor ⌘K or another dialog, whose commands act on it; the message gets the keyboard
+    // back when they close.
+    onBlur: (e) =>
+      m.id === useStore.getState().selectedMessageId &&
+      m.id !== listing &&
+      !(e.relatedTarget instanceof Element && e.relatedTarget.closest('[role="dialog"]')) &&
+      clearSelected(false),
   })
 
   const renderRow = (row: Row) => {
