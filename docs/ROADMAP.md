@@ -223,6 +223,11 @@ and recovery better than we would.
     text only. Try each, and offer what works, keeping the on-device model where macOS 26 is all
     there is. Private Cloud Compute leaves the Mac, so decide how it sits with local-only mode
     (7.6). Found by 7.13; moved here at Phase 7's end review, with the other tools work.
+24. **Share setup with Claude Code** (Liam: keeping in step with your agents). Read the MCP
+    servers, skills and plugins you've set up for Claude Code (`~/.claude.json`, `~/.claude/skills`,
+    and a folder's `.mcp.json` and `.claude/skills`) rather than adding them again in Settings, and
+    watch those files so a change shows up without a restart. Decide whether pockagent only reads
+    them or can change them too. Concept pages: MCP, skills.
 
 ## Phase 10: Context from your Mac
 
@@ -234,6 +239,18 @@ and recovery better than we would.
 4. **Voice input,** and reading replies aloud.
 5. **Use pockagent from elsewhere:** a `pockagent://` URL scheme and a Shortcuts action.
 6. **Suggestions in an empty chat,** from the clipboard or the app you came from.
+7. **Spotlight, Raycast and Alfred** (Liam). Ask pockagent from the launcher you already use.
+   Raycast and Alfred extensions can call the URL scheme (10.5) or the command-line tool (10.8).
+   Spotlight in macOS 26 runs apps' App Intents, which need native code in the app bundle (an App
+   Intents extension): check whether the Swift helper's build (Apple Intelligence, 6.21) can make
+   one, which would give Shortcuts actions too. Listing chats in Spotlight's own search (Core
+   Spotlight) would copy their text into macOS's index, outside the encrypted database (7.4), so
+   that's off by default and titles only, if we do it at all.
+8. **A command-line tool** (Liam). `pockagent ask "…"` prints the reply, piped input goes as an
+   attachment (`git diff | pockagent ask "review this"`), `--model` picks the model and `--chat`
+   carries on a chat; `pockagent open` shows one. It talks to the running app over a local socket
+   in the data folder that only you can open, rather than reading keys and the database itself:
+   those are locked to the app through the Keychain. Its chats go in your history like any other.
 
 ## Phase 11: Organizing chats
 
@@ -268,6 +285,17 @@ and recovery better than we would.
     with front matter (chat title, model, date) and a way back to the chat. A "Saved…" page in ⌘K
     searches it; decide whether chat search does too. An Obsidian vault should work as one as it
     is. Goes with 11.10.
+12. **Bookmarks** (Liam). Bookmark a reply, one of your messages or an image in one, and find them
+    on a "Bookmarks…" page in ⌘K that opens the chat at that message. A bookmark points into the
+    chat, where the vault (11.11) keeps a copy outside the app; one could lead to the other.
+    Starring (11.1) covers whole chats. The header's bookmark icon already means Keep this chat
+    (temporary chats), so one of them needs another icon. Decide what a bookmark does when its
+    message is edited, regenerated or erased (7.3).
+13. **Archive by itself** (Liam). Settings → Archive chats: Never (the default), or after 7, 30 or
+    90 days without a message. Pinned chats (11.1), and ones with a draft, a queued message or a
+    running reply, stay. It runs with the purge (at launch and once a day), and a toast says how
+    many went, with Undo. Archived chats stay in search, below active ones (see Fix first), and
+    sending a message in one already brings it back.
 
 ## Ongoing: accessibility
 
@@ -288,6 +316,19 @@ screen.
     when no menu or dialog is open, but nothing says so. Make ⌘, a toggle (again goes back), add
     ⌘[ as Back for every view that covers the chat (Settings, Usage, the inspector), and show both
     on the "Back to chat" button's tooltip and in the shortcut sheet.
+  - **Switch models in a key** (Liam, before Phase 8). Changing model takes the picker or ⌘K →
+    Model: …, and Choose model has no default shortcut. Give it one, and add "Previous model",
+    which swaps the chat between its model and the one before, the way ⌃Tab does for chats, with a
+    toast naming the model. Later, starred models could get ⌘⌥1 to ⌘⌥9. Check the keys against
+    macOS and our menu, as the other defaults were.
+  - **Remember Pin window** (Liam). Pinning lives in `ChatWindow`'s memory (`pinned` in
+    `main/window.ts`), so quitting unpins it. Save it in `state.json` with the window sizes, and
+    restore it at launch.
+  - **Active chats first in search** (Liam). Search ranks archived chats with the rest (`ORDER BY
+    rank LIMIT 50` in `core/storage/sqlite-chat-store.ts`), so an old archived chat can come above
+    the one you use, and enough archived matches push active ones past the 50. List active chats
+    first, then archived ones, each by rank, in the sidebar and ⌘K, keeping the Archived icon on
+    those rows. Matters more once chats archive by themselves (11.13).
   - **No default shortcut for Delete chat.** ⌘⌫ deletes the chat from an empty composer, and it's
     easy to hit by accident there: you clear a line, press it once more out of habit, and the chat
     goes. Undo helps, but only for a few seconds. Remove the default, so Delete stays in ⌘K and the
@@ -326,6 +367,11 @@ screen.
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
 - **Better UX:**
   - Keep each chat's scroll position when you switch away and back.
+  - **Window size from the keyboard** (Liam). A "Window size: …" page in ⌘K (small, medium, large,
+    or a share of the screen such as 60%), "size 60%" typed straight in once ⌘K takes arguments
+    (8.15), and a pair of keys that grow and shrink it a step at a time. Sizes stay separate for
+    the small and expanded window, as they are now (`state.json`). Not ⌘+ and ⌘−, which belong to
+    text size (Accessibility): ⌥⌘= and ⌥⌘− perhaps, checked first.
   - Empty states that help: a new chat suggests what to try, no search results offers to clear the
     search, no providers goes straight to adding one.
   - Loading states for model lists, key tests and Claude Code's slow start (about 1.5 seconds), so
@@ -358,6 +404,16 @@ screen.
 - **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back.
 - **Faster first words:** warm up connections when the window opens.
 
+## Ongoing: providers and models
+
+Add a provider when it's worth it, each in its own small PR (`core/ai/models/providers/`).
+
+- **xAI (Grok)** (Liam). Grok models already work through OpenRouter (tick them in its Choose
+  models). A direct provider would use your xAI key, through `@ai-sdk/xai`. Check its models.dev
+  entry for prices and long-prompt tiers (7.23), how its reasoning effort maps to our Thinking
+  levels, and whether its prompt cache needs anything from us. Its web and X search tools wait for
+  Phase 9.
+
 ## Ongoing: learning
 
 The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
@@ -367,6 +423,11 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 - Add what each task taught about how models work to [LEARNING-LOG.md](LEARNING-LOG.md).
 - Add a concept page with each new idea we build. The tasks above say which.
 - When upgrading the AI SDK or Agent SDK, read their changelogs and note what's new and worth trying.
+- **Keep up with the harnesses** (Liam). Claude Code, the Agent SDK, Codex and the AI SDK change
+  every few weeks, and pockagent leans on how they behave (the CLI's flags and model list, what it
+  sends). A weekly scheduled check that reads their release notes against what we rely on and
+  opens an issue when something touches us, plus a short run against the real CLI before we
+  upgrade it. Each issue ends as a CHANGELOG-AI entry or a task here.
 
 ## Before a public release
 
@@ -413,3 +474,9 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   chats made since. Offer to merge it instead: enter its recovery code, and its chats join the
   ones you have (same IDs, so nothing doubles). Moved here at Phase 7's end review: it needs a
   lost Keychain and a Start fresh, and putting the file back already works.
+- **Plugins for pockagent itself** (Liam). 9.9 installs Claude Code's plugins: commands, skills and
+  MCP servers, which run as their own processes. Plugins that change the app (⌘K commands, a
+  renderer for a file type, a provider, a panel) would run their code inside an app holding your
+  keys and decrypted chats, so they'd need a sandboxed process, a narrow API and a way to decide
+  which to trust. Wait until MCP, skills, saved prompts and the URL scheme show what's still
+  missing.

@@ -38,6 +38,10 @@ _Idea_ line says what it is.
   project, with Usage and spending limits per account.
   _Idea: the prompt cache belongs to the account (the organisation), so the same chat on another
   key starts cold and pays full price once._
+- **Switch models in a key** (Ongoing). A default shortcut for Choose model, and "Previous model"
+  to swap back and forth between two, the way ⌃Tab does for chats.
+- **xAI (Grok)** (Ongoing). Grok works through OpenRouter today; a direct provider would take an
+  xAI key.
 - **Codex** on your ChatGPT plan (Phase 9).
 - **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
@@ -108,6 +112,12 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
+- **Active chats first in search** (Ongoing). Archived chats stay searchable but come after the
+  ones you use, so an old archived match can't push them down or past the 50 results.
+- **Archive by itself** (Phase 11). Chats without a message for 7, 30 or 90 days move to Archived,
+  set in Settings and off by default, skipping pinned chats and ones with a draft.
+- **Bookmarks** (Phase 11). Bookmark a reply, a message or an image, and jump back to it from a
+  "Bookmarks…" page in ⌘K. A pointer into the chat, where the vault keeps a copy.
 - **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
   for backups, and import ChatGPT and Claude exports so your history can live in one place.
 - **Export part of a chat** (Phase 11). ⌘K → Export… asks what: the last reply, the message
@@ -256,6 +266,15 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   should be able to check what an agent did on your behalf.
 - **Use pockagent from elsewhere** (Phase 10). A Shortcuts action and a URL scheme
   (`pockagent://ask?q=...`), so other apps and scripts can start a chat.
+- **Spotlight, Raycast and Alfred** (Phase 10). Ask from the launcher you already use: extensions
+  for Raycast and Alfred, and App Intents for Spotlight and Shortcuts.
+- **A command-line tool** (Phase 10). `git diff | pockagent ask "review this"` prints the reply
+  and keeps the chat in your history. It goes through the running app, which holds the keys.
+- **Share setup with Claude Code** (Phase 9). Use the MCP servers, skills and plugins you've set
+  up for Claude Code, and pick up changes to them, rather than setting them up twice.
+- **Plugins for pockagent itself** (Later). Plugins that add commands, renderers or panels to the
+  app, beyond Claude Code's plugins (Phase 9). They'd run inside an app holding your keys and
+  chats, so they wait until MCP and skills show what's missing.
 
 ## Privacy and security
 
@@ -302,6 +321,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   image to a saved prompt (6.37) tries too, and says so in a toast for each image: skip it then.
 - **Onboarding** (Ongoing).
 - **Settings, themes, fonts and window options** (Ongoing).
+- **Window size from the keyboard** (Ongoing). Sizes in ⌘K ("Window size: 60%"), and a pair of
+  keys that grow and shrink the window a step at a time.
+- **Remember Pin window** (Ongoing). Pin window is forgotten when you quit; keep it.
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
   where you left it, or centred. Further: remember a place per screen, or open beside the text
   you're working in.
@@ -316,6 +338,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   chat's size starting from the provider's count, and Count exactly never show with it. A Mock
   model with a price, cache reads and writes in its usage, and a counting endpoint would let every
   Phase 3 screen be checked for free.
+- **Keep up with the harnesses** (Ongoing). A weekly check of Claude Code's, Codex's and the SDKs'
+  release notes against what pockagent relies on, opening an issue when something changes.
 - **Paste back without pasting, for tests** (Ongoing). A dev-only switch that records what paste
   back would paste instead of pressing ⌘V, so a Playwright run can't paste into another app by
   mistake.
