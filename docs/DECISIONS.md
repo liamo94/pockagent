@@ -1291,6 +1291,34 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **Claude Code still runs in its empty folder** (`harness/claude-code/cli.ts`). Running it in
     the linked one would load the repo's own settings, hooks included, and let its tools reach the
     files, so it waits for Phase 9's tools and approvals (9.12).
+- **Projects are folders** (8.6, `shared/projects.ts`): a folder you named and gave instructions,
+  the way Claude Code works on a folder, not a group of chats as in Claude's Projects. A chat
+  linked to the folder, or to a folder inside it, is in the project; with one project inside
+  another, the closest wins. So a chat joins and leaves a project as its folder changes, and Fork
+  keeps it in. Liam's choices, all as recommended, bar the first:
+  - **You make a folder a project,** from ⌘K's "Make folder a project…" or Link folder's page,
+    which names it after the folder and opens its settings. **Except agent folders,** Liam's
+    addition: linking a folder that Claude Code or Codex already works in (it has a CLAUDE.md or
+    AGENTS.md, or their session files name it, as recent folders read them) makes it a project
+    then, named after the folder, with its CLAUDE.md sent. Nothing appears until you link it, so
+    the list holds folders you use here.
+  - **Settings → Projects** holds each one: name, folder (with Relink, and "Folder missing" when
+    it's gone), instructions, pinned notes, the CLAUDE.md switch, and the model, thinking and
+    persona new chats start with. The model picks the account too (8.16). ⌘K's "Project
+    settings: mangle" opens the chat's. The header's folder chip shows the project's name.
+  - **What it sends:** its instructions and notes, in the system prompt after yours, as one
+    `<project name="…">` block (`projectText` in `core/ai/context/build-context.ts`). Not its
+    folder's path, as linking sends none. The folder's **CLAUDE.md and AGENTS.md** go too only
+    with the project's switch on, off by default but on for an agent folder made by itself: they
+    were written for coding agents ("run pnpm test"), noise in most chats. They're read again at
+    each send, and one that's a copy of the other goes once (`core/folders/projects.ts`).
+  - **New chats:** ⌘K's "New chat in project…" starts one linked to its folder, with its model,
+    thinking and persona, and a toast says which. ⌘N still starts with no folder. Linking a
+    folder inside a project to a new chat before its first message takes its defaults too. A chat
+    that's already going keeps its own; only the instructions and notes change for it.
+  - **Deleting a project** leaves its chats and their folders as they are; they stop getting its
+    instructions. Chat info has a Project line.
+  - Projects are kept in the encrypted database (`projects`), the notes as JSON in their row.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
   prompt (`renderer/src/lib/attachment-actions.ts`).
   - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):

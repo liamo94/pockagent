@@ -71,6 +71,7 @@ import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
 import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
+import { Projects } from './Projects'
 import { useRecoveryCodeSaved } from './RecoveryCode'
 import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
@@ -574,6 +575,7 @@ export function SettingsView() {
         <MemorySettings />
 
         <Personas />
+        <Projects />
 
         <SavedPrompts />
 

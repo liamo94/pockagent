@@ -20,11 +20,12 @@ _Idea_ line says what it is.
   opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
   for good still count, under "Deleted chats".
 - **Per-app context** (Phase 10): where you came from, and a default persona per app.
-- **Projects** (Phase 8). A group of chats that share instructions, files and a folder, like
-  Claude's Projects. It builds on Link folder, and should be designed alongside folders and tags
-  (Phase 11). The open question is whether a project is a folder, the way Claude Code works on a
-  path, or a group that may have one. Liam leans to the first: folders you link are remembered as
-  projects, to pick again in a few keys.
+- **Projects** (shipped, 8.6). A folder with instructions, pinned notes and defaults for new
+  chats, sent to every chat linked to it or a folder inside it; a folder Claude Code or Codex
+  works in becomes one when you link it.
+- **CLAUDE.md files further down** (Ongoing). A chat in a project's subfolder could get that
+  folder's CLAUDE.md too, as Claude Code does.
+- **A project's notes in the pin strip** (Ongoing), beside the chat's own pins.
 
 ## Models
 

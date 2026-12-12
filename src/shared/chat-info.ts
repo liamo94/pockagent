@@ -50,6 +50,8 @@ export function chatInfoGroups(input: {
   modelName: string
   /** Which API key the chat bills (8.16a), "Anthropic · Work". None for a provider without one. */
   account?: string
+  /** The project the chat is in (8.6), by name. */
+  project?: string
   /** Null until main has worked it out. */
   info: ChatInfo | null
   /** The provider's exact count of the next request, once you've asked for it. */
@@ -69,6 +71,7 @@ export function chatInfoGroups(input: {
   const about: InfoRow[] = [
     { id: 'model', label: 'Model', value: input.modelName },
     ...(input.account ? [{ id: 'account', label: 'Account', value: input.account }] : []),
+    ...(input.project ? [{ id: 'project', label: 'Project', value: input.project }] : []),
     { id: 'started', label: 'Started', value: timeAgo(chat.createdAt, now) },
     { id: 'active', label: 'Last active', value: timeAgo(chat.lastActiveAt, now) },
     {

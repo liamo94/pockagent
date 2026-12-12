@@ -25,6 +25,7 @@ import { formatShortcut, modelName } from './format'
 import { restoreSecrets } from './secrets'
 import { useStore } from './store'
 import { newLinkedChat } from './link-chat'
+import { makeProject } from './projects'
 
 /** Puts text on the clipboard and says so, e.g. "Reply copied." */
 export const copyText = (text: string, done: string): void =>
@@ -204,6 +205,9 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'new-linked-chat': () => reportErrors(newLinkedChat()),
   'linked-from': () => useStore.getState().openPalette('linked-from'),
   'unlink-folder': () => reportErrors(useStore.getState().setFolder(null)),
+  'make-project': (ctx) => reportErrors(makeProject(ctx.folder)),
+  'project-settings': (ctx) => ctx.project && useStore.getState().editProject(ctx.project.id),
+  'new-chat-in-project': () => useStore.getState().openPalette('projects'),
   'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),

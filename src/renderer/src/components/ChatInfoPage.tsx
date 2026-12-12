@@ -75,6 +75,7 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
     messages,
     modelName: ctx.modelName ?? chat.model.modelId,
     ...(keyed && ctx.providerName ? { account: ctx.providerName } : {}),
+    ...(ctx.project ? { project: ctx.project.name } : {}),
     info: info?.chatId === chat.id ? info.info : null,
     exact: exact?.key === key ? exact.tokens : null,
     pdfPages: pdfPageLimit(modelInfo ?? undefined),

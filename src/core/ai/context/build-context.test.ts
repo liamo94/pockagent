@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Message, MessagePart } from '@shared/types'
 import { PROMPTS } from '../prompts'
-import { buildContext, memoryText, pinnedText } from './build-context'
+import { buildContext, memoryText, pinnedText, projectText } from './build-context'
 import { estimateBreakdown } from './estimate-tokens'
 
 let nextId = 0
@@ -232,6 +232,40 @@ describe('buildContext', () => {
     // First, where it never changes, so the prompt cache still matches after a summary arrives.
     expect(toolless.instructions).toBe(`${PROMPTS.noTools}\n\nBe brief.`)
     expect((await build(messages, 'Be brief.')).instructions).toBe('Be brief.')
+  })
+
+  it('sends the chat’s project after the system prompt and before your memory (8.6)', async () => {
+    const context = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Hi' }])],
+      systemPrompt: 'Be brief.',
+      loadAttachment: async () => null,
+      memory: [{ text: 'I use pnpm.' }],
+      project: {
+        name: 'pock"agent',
+        instructions: ' Answer as a maintainer. ',
+        notes: [
+          { name: 'Style', text: 'British spelling.' },
+          { name: 'Empty', text: ' ' },
+        ],
+        files: [{ name: 'CLAUDE.md', text: 'Run pnpm test.' }],
+      },
+    })
+    expect(context.instructions).toBe(
+      [
+        'Be brief.',
+        PROMPTS.project,
+        [
+          '<project name="pock&quot;agent">',
+          '<instructions>\nAnswer as a maintainer.\n</instructions>',
+          '<pinned name="Style">\nBritish spelling.\n</pinned>',
+          '<file name="CLAUDE.md">\nRun pnpm test.\n</file>',
+          '</project>',
+        ].join('\n'),
+        PROMPTS.memory,
+        '<memory>\n- I use pnpm.\n</memory>',
+      ].join('\n\n'),
+    )
+    expect(projectText({ name: 'Empty', instructions: ' ', notes: [], files: [] })).toBe('')
   })
 
   it('sends your memory after the system prompt and before the chat’s pins', async () => {

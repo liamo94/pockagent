@@ -6,6 +6,7 @@ import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
 import { availableModel, modelName, sameModel } from './model-ref'
 import { findPersona, personaSettings } from './personas'
+import { projectOf } from './projects'
 import { canThink, levelToSend, thinkingName } from './reasoning'
 import type {
   Chat,
@@ -16,6 +17,7 @@ import type {
   NewChat,
   Persona,
   Pin,
+  Project,
   ProviderInfo,
   ReasoningLevel,
   SavedPrompt,
@@ -51,6 +53,8 @@ export interface CommandState {
    */
   draftPersonaId: string | null | undefined
   personas: Persona[]
+  /** Your projects (8.6). */
+  projects: Project[]
   /** What's pinned to each chat that's been opened. */
   pins: Record<string, Pin[]>
   defaultModel: ModelRef | null
@@ -253,6 +257,8 @@ export function commandContext(s: CommandState): CommandContext {
     modelName: providerName ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
     folder: onScreen ? currentFolder(s) : null,
+    project: onScreen ? projectOf(currentFolder(s), s.projects) : null,
+    projects: s.projects.length,
     linkedFrom: onScreen && s.currentChatId ? (s.linkedFrom[s.currentChatId]?.length ?? 0) : 0,
     alongside: onScreen && !!s.alongside[s.currentChatId ?? ''],
     queued: onScreen && !!s.currentChatId && !!s.queued[s.currentChatId],

@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: instructions that come from a place (8.6 Projects)
+
+- **Where instructions sit in the prompt matters as much as what they say.** A project's
+  instructions go in the system prompt, above the conversation, so every reply sees them and
+  compaction never summarises them away. They go after your own instructions and before memory,
+  pins and any summary, because a prompt cache matches a request's start up to the first thing
+  that differs: what changes least goes first. And instructions written for one kind of model
+  (CLAUDE.md, for an agent with a shell) can mislead another, so they come with a line saying
+  what they're for.
+
+See [context](concepts/context.md#projects) and [prompt caching](concepts/prompt-caching.md).
+
 ## 2026-12-12: a login is a token in a folder (8.16b second Claude Code login)
 
 - **A subscription is reached by signing in, not by a key.** An API key is a password you paste;

@@ -13,6 +13,7 @@ import { privacyApi } from './privacy'
 import { memoryApi } from './memory'
 import { personasApi } from './personas'
 import { pinsApi } from './pins'
+import { projectsApi } from './projects'
 import { promptsApi } from './prompts'
 import { providersApi } from './providers'
 import { quickApi } from './quick'
@@ -41,6 +42,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   prompts: promptsApi(ctx),
   personas: personasApi(ctx),
   pins: pinsApi(ctx),
+  projects: projectsApi(ctx),
   memory: memoryApi(ctx),
   images: imagesApi(),
   previews: previewsApi(ctx),

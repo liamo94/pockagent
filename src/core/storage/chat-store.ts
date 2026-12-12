@@ -16,6 +16,8 @@ import type {
   PersonaPatch,
   Pin,
   PinPatch,
+  Project,
+  ProjectPatch,
   ReasoningLevel,
   ReplyFormat,
   ReplyReasoning,
@@ -200,6 +202,12 @@ export interface ChatStore {
   createPersona(name: string, systemPrompt: string): Promise<Persona>
   updatePersona(id: string, patch: PersonaPatch): Promise<Persona>
   deletePersona(id: string): Promise<void>
+
+  /** Projects (8.6), by name. */
+  listProjects(): Promise<Project[]>
+  createProject(name: string, folder: string, agentFiles?: boolean): Promise<Project>
+  updateProject(id: string, patch: ProjectPatch): Promise<Project>
+  deleteProject(id: string): Promise<void>
   /** Attachment data, served like a message's (getAttachmentData). Throws if the prompt is gone. */
   addPromptAttachment(promptId: string, attachment: AttachmentInput): Promise<void>
   removePromptAttachment(id: string): Promise<void>

@@ -21,6 +21,8 @@ import type {
   PersonaPatch,
   Pin,
   PinPatch,
+  Project,
+  ProjectPatch,
   ProviderId,
   ProviderInfo,
   ReasoningLevel,
@@ -425,6 +427,23 @@ export interface PockagentApi {
     update(id: string, patch: PersonaPatch): Promise<void>
     delete(id: string): Promise<void>
   }
+  /** Projects (8.6): folders with instructions and notes for every chat in them (shared/projects.ts). */
+  projects: {
+    /** Yours, by name. */
+    list(): Promise<Project[]>
+    /** Makes `folder` a project, named after it unless `name` is given. */
+    create(folder: string, name?: string): Promise<Project>
+    update(id: string, patch: ProjectPatch): Promise<void>
+    /** Its chats keep their folder; they stop getting its instructions. */
+    delete(id: string): Promise<void>
+    /**
+     * A chat or new chat was linked to `folder`: the project it's now in, or null. A folder Claude
+     * Code or Codex works in becomes a project here by itself.
+     */
+    linked(folder: string): Promise<Project | null>
+    /** Whether its folder is still there, and which of CLAUDE.md and AGENTS.md it has. */
+    check(id: string): Promise<{ missing: boolean; agentFiles: string[] }>
+  }
   /** Facts sent with every chat that uses memory (shared/memory.ts). */
   memory: {
     /** Oldest first. */
@@ -638,6 +657,14 @@ export const API_METHODS = {
     create: true,
     update: true,
     delete: true,
+  },
+  projects: {
+    list: true,
+    create: true,
+    update: true,
+    delete: true,
+    linked: true,
+    check: true,
   },
   prompts: {
     list: true,

@@ -3,6 +3,7 @@ import type { ChatStatus } from '@shared/chat-status'
 import { messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit } from '@shared/pdf'
+import { projectOf } from '@shared/projects'
 import { levelToSend } from '@shared/reasoning'
 import type {
   AppEvent,
@@ -29,6 +30,7 @@ import type { Approver } from '../ai/tools/approval'
 import type { ToolRegistry } from '../ai/tools/tool'
 import { estimateTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
+import { readAgentFiles } from '../folders/projects'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import type { Compactor } from './compactor'
@@ -530,11 +532,12 @@ export class ChatRunner {
    * images as a line naming them if the model can't see.
    */
   async contextOf(
-    chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory'>,
+    chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory' | 'folder'>,
     messages: Message[],
   ): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps
     const model = (await providers.models()).find((m) => sameModel(m, chat.model))
+    const project = projectOf(chat.folder, await store.listProjects())
     return buildContext({
       messages,
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
@@ -544,6 +547,12 @@ export class ChatRunner {
       seesImages: seesImages(model),
       memory: chat.usesMemory ? await store.listMemories() : [],
       pinned: await store.listPins(chat.id),
+      project: project && {
+        name: project.name,
+        instructions: project.instructions,
+        notes: project.notes,
+        files: project.agentFiles ? await readAgentFiles(project.folder) : [],
+      },
     })
   }
 

@@ -10,6 +10,7 @@ import fixGrammar from './fix-grammar.md?raw'
 import memory from './memory.md?raw'
 import noTools from './no-tools.md?raw'
 import pinned from './pinned.md?raw'
+import project from './project.md?raw'
 import quickAnswer from './quick-answer.md?raw'
 import recap from './recap.md?raw'
 import rewrite from './rewrite.md?raw'
@@ -41,6 +42,8 @@ export const PROMPTS = {
   memory: memory.trim(),
   /** Goes above what's pinned to a chat, in the system prompt (context/build-context.ts). */
   pinned: pinned.trim(),
+  /** Goes above a project's instructions, notes and agent files, in the system prompt (8.6). */
+  project: project.trim(),
   /**
    * Starts the system prompt while a chat has no tools, so the model doesn't offer to run things or
    * write tool calls as text. First, because it never changes, so the prompt cache keeps working.

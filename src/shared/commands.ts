@@ -7,7 +7,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { isListed } from './recent-chats'
-import type { Appearance, Chat, Message, ModelInfo, ProviderInfo } from './types'
+import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
@@ -37,6 +37,10 @@ export interface CommandContext {
   previousModel: ModelInfo | null
   /** The folder the chat on screen is linked to (8.1), or a new chat's, as a full path. */
   folder: string | null
+  /** The project that folder is in (8.6), or null. */
+  project: Pick<Project, 'id' | 'name' | 'folder'> | null
+  /** How many projects you've made. */
+  projects: number
   /** How many chats link the chat on screen in (8.4). */
   linkedFrom: number
   /** Your next messages go to a second model too, side by side (6.9). */
@@ -698,6 +702,30 @@ export const COMMANDS = [
     aliases: ['working directory', 'cwd', 'cd', 'repo', 'project folder'],
   },
   { id: 'unlink-folder', title: 'Unlink folder', runsIn: 'window', when: (ctx) => !!ctx.folder },
+  // Projects (8.6): a folder with instructions for every chat in it.
+  {
+    id: 'make-project',
+    title: 'Make folder a project…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder && ctx.project?.folder !== ctx.folder,
+    why: (ctx) => (ctx.folder ? null : 'link a folder first'),
+  },
+  {
+    id: 'project-settings',
+    title: 'Project settings…',
+    label: (ctx) => (ctx.project ? `Project settings: ${ctx.project.name}` : 'Project settings…'),
+    runsIn: 'window',
+    when: (ctx) => !!ctx.project,
+    why: () => 'link a folder that’s a project',
+    aliases: ['project instructions'],
+  },
+  {
+    id: 'new-chat-in-project',
+    title: 'New chat in project…',
+    runsIn: 'window',
+    when: (ctx) => ctx.projects > 0,
+    why: () => 'make a folder a project first',
+  },
   // The shape the reply to the message you're writing has to fit, from your saved prompts' (6.34).
   { id: 'choose-shape', title: 'Reply shape…', runsIn: 'window' },
   {

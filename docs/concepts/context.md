@@ -36,6 +36,10 @@ This has consequences:
   stay in: you saw them and carried on.
 - Your **memory**, facts kept across chats, goes in the system prompt after your instructions,
   unless the chat leaves it out (see [memory](memory.md)).
+- The chat's **project**, when its folder is in one (8.6), goes in the system prompt after your
+  instructions: a line saying what it is (`project.md`), then one `<project name="...">` block
+  with its instructions, its notes as `<pinned>` tags, and its folder's CLAUDE.md and AGENTS.md
+  when it sends them (below).
 - What's **pinned** to the chat goes in the system prompt, after your instructions: a line saying
   what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
@@ -43,8 +47,8 @@ This has consequences:
 - Only the branch on screen is sent: an edit or a regenerated reply starts a branch, and the
   others stay saved but unseen (see [messages and parts](messages-and-parts.md#storage)).
 
-So the system prompt is, in order: the no-tools note, your instructions, memory, pins, then the
-summary. What changes least goes first, for the [prompt cache](prompt-caching.md). A quick answer
+So the system prompt is, in order: the no-tools note, your instructions, the project, memory,
+pins, then the summary. What changes least goes first, for the [prompt cache](prompt-caching.md). A quick answer
 adds its note at the very end, for that one reply.
 
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
@@ -246,6 +250,21 @@ returns, except that you chose the command rather than the model ([tools](tools.
 The folder can change as the chat goes, and each message keeps the one it was written in, so a
 later message's `@src/app.ts` and an earlier one's can mean different files without either
 being wrong.
+
+### Projects
+
+A project (8.6, `shared/projects.ts`) is what makes a folder send something: instructions and
+notes you wrote for every chat in it, and optionally the folder's `CLAUDE.md` and `AGENTS.md`.
+It's a folder rather than a group, so a chat is in a project because of where it's linked, the
+way Claude Code's instructions come from the folder it starts in. A chat linked to
+`~/dev/mangle/src` is in the `~/dev/mangle` project.
+
+The project goes in the system prompt, right after your own instructions and before memory and
+pins. Every chat in the project shares that block, so it changes less often than anything after
+it. `CLAUDE.md` is written for an agent with a shell ("run pnpm test before committing"), so the
+line above the block says to take what it says about the project and leave the steps for tools
+the model doesn't have. That's also why sending it is a switch: in a chat with no tools, half of
+it is instructions the model can't follow.
 
 ## Other chats
 

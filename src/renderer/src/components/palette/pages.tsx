@@ -6,6 +6,7 @@ import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage }
 import { MessageActionsPage } from './actions'
 import { ChatPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
+import { ProjectsPage } from './project-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
 /** What every ⌘K list gets: the search, and `close`, which shuts ⌘K and then runs what was picked. */
@@ -44,4 +45,5 @@ export const PAGES: Record<PalettePage, Page> = {
   folder: { placeholder: 'Search folders, or type a path…', Body: FolderPage },
   'link-chat': { placeholder: 'Link a chat into this one…', Body: LinkChatPage },
   'linked-from': { placeholder: 'Search chats that link here…', Body: LinkedFromPage },
+  projects: { placeholder: 'Start a new chat in…', Body: ProjectsPage },
 }
