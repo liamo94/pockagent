@@ -308,3 +308,4 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   "Open chat…". #173
 - **8.15c ⌘K scopes and suggestions.** #174
 - **8.15d ⌘K actions on a result,** and on the selected message. #175
+- **Review** of group A. #176

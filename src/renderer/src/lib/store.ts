@@ -201,6 +201,10 @@ interface State {
   clipboardOffer: ClipboardOffer | null
   /** What you've picked in ⌘K and how much lately (shared/frecency.ts). */
   picks: Picks
+  /** The saved prompt Settings opens with its editor showing, from ⌘K's actions. */
+  promptToEdit: string | null
+  /** Counts Jump to latest message, which MessageList follows to the bottom. */
+  jumpedToLatest: number
   /** Your saved prompts, by name. */
   prompts: SavedPrompt[]
   /** Your personas, by name. */
@@ -285,8 +289,7 @@ interface Actions {
   setView(view: View): void
   /** Opens Settings, with the add-key form showing if `addingKey`. Closes ⌘K. */
   openSettings(addingKey?: boolean): void
-  /** The saved prompt Settings opens with its editor showing, from ⌘K's actions. */
-  promptToEdit: string | null
+  /** Opens Settings with a saved prompt's editor showing (⌘K's actions), or null once it shows. */
   editPrompt(promptId: string | null): void
   setAddingKey(adding: boolean): void
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
@@ -395,8 +398,7 @@ interface Actions {
   selectMessage(step: 1 | -1): void
   /** Selects a message in the open chat, bringing it into view, as ⌥↑ does. */
   showMessage(messageId: string): void
-  /** Counts Jump to latest message, which MessageList follows to the bottom. */
-  jumpedToLatest: number
+  /** Scrolls the open chat to its latest message (`jumpedToLatest`). */
   jumpToLatest(): void
   /** Opens the find bar, or gives it the keyboard again if it's open. */
   openFind(): void
@@ -861,6 +863,8 @@ export const useStore = create<StoreState>()((set, get) => {
     sidebarHidden: false,
     clipboardOffer: null,
     picks: {},
+    promptToEdit: null,
+    jumpedToLatest: 0,
     prompts: [],
     personas: [],
     pins: {},
@@ -944,7 +948,6 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ view: 'chat', selectedMessageId: messageId })
     },
 
-    jumpedToLatest: 0,
     jumpToLatest() {
       set((s) => ({ jumpedToLatest: s.jumpedToLatest + 1 }))
     },
@@ -979,7 +982,6 @@ export const useStore = create<StoreState>()((set, get) => {
     setView: (view) => set({ view }),
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
-    promptToEdit: null,
     editPrompt: (promptId) =>
       set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
     setAddingKey: (addingKey) => set({ addingKey }),

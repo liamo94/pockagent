@@ -20,6 +20,11 @@ const TYPING_KEYS: ShortcutRow[] = [
   { id: 'scope-chats', title: 'In the command palette, only chats', keys: '@' },
   { id: 'scope-prompts', title: 'In the command palette, only saved prompts', keys: '/' },
   { id: 'scope-models', title: 'In the command palette, only models', keys: '#' },
+  {
+    id: 'result-actions',
+    title: 'In the command palette, what else you can do with a chat, model or prompt (or →)',
+    keys: 'Command+Enter',
+  },
 ]
 
 /** Keys for the message ⌥↑ or ⌥↓ selected. Edit and regenerate only work where their buttons show. */

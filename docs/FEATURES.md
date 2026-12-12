@@ -211,6 +211,9 @@ How the palette itself works:
   aliases like "dark" find Appearance (`shared/fuzzy.ts`).
 - **Actions on a result** (shipped). ⌘↩ or → on a chat, model or saved prompt lists what you can
   do with it; a selected message has "Actions for selected message…".
+- **Actions for what's inside a message.** A table's Copy and Paste as CSV or for a spreadsheet,
+  an image's Save image, an attachment's Describe: today only their buttons do these, so ⌘K
+  can't reach them. List them under the selected message's actions, or as their own results.
 - **Scopes** (shipped). `>`, `@`, `/` or `#` first narrows ⌘K to commands, chats, saved prompts or
   models, shown as a chip that Backspace takes away.
 - **Suggested first** (shipped). Before you type, up to three commands that fit the moment: Stop,

@@ -1363,11 +1363,11 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 - **No alternate reply branches** yet, though storage is ready for them.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
-  search, and are never purged.
+  search, and are never purged. Sending a message in one brings it back to the list.
   - **Search lists active chats first,** then archived ones, each by how well they match (title
     matches first), in the sidebar and ⌘K, with an Archived icon on those rows. Archived chats
     are put last inside each query too, before its limit (20 title matches, 50 message matches),
-    so a pile of old archived matches can't push the chat you use out of the results. Sending a message in one brings it back to the list.
+    so a pile of old archived matches can't push the chat you use out of the results.
 - **Long chats stay fast.** Only the messages on screen, and three either side, are on the page
   (`MessageList`, with `@tanstack/react-virtual`). The rest are placeholders of their measured
   height, or a guess from their length until they've been shown. In a chat of 1,000 messages,
@@ -1714,14 +1714,16 @@ all.
     (a saved shortcut, a list row) goes through `isCommandId` first.
   - **Every button that acts on the chat or the app has a command** (8.15's audit). That added
     Jump to latest message, Edit queued message, Stop side by side and Turn request recording on
-    or off. Buttons on one message or one attachment (Copy as JSON, Save image, Describe) wait for
-    8.15's action panel, where they belong on the selected item, and Settings rows wait for "every
-    setting reachable".
+    or off. Buttons on one message (Copy as JSON) moved to 8.15d's actions for the selected
+    message. Ones on a table, image or attachment inside it (Copy as CSV, Save image, Describe)
+    still have only their buttons (Ongoing), and Settings rows wait for "every setting reachable".
   - **A command that doesn't apply says why, once you search for it** (`why`). Typing "compact"
     in a short chat lists "Compact chat · needs a longer chat", dimmed, after the commands that
-    apply, rather than nothing. Before you type the list stays as it was, and only commands with a
-    reason worth reading have one (no reply yet, nothing pinned, only in the expanded window, the
-    model doesn't think). None show while Settings covers the chat, where every chat command would
+    apply, rather than nothing. Searching for it means two letters or more, each word starting
+    one of its words or a typo of one (`startsWords` in `shared/fuzzy.ts`): in Review 1, "e" added
+    17 dimmed rows and "cop" added Compact chat, by letters picked out of it. Before you type the
+    list stays as it was, and only commands with a reason worth reading have one (no reply yet,
+    nothing pinned, only in the expanded window, the model doesn't think). None show while Settings covers the chat, where every chat command would
     say the same. The row uses the command's name, since a label can read what only exists while
     it applies ("Next branch (2 of 3)").
   - A title ends with "…" when it opens something to pick from or type into first (a ⌘K page,
@@ -1763,9 +1765,10 @@ all.
 - **⌘K suggests what fits the moment** (8.15c). Before you type, a Suggested group of up to three
   sits above the commands, only when one fits, most pressing first: Stop while a reply runs, Retry
   after an error, Continue a cut-off reply, Paste last reply when it's meant to replace text you
-  selected in another app (⌃⌥A), and the selected message's Rerun with model, Fork from here and
-  Delete this version. They're left out of the Commands below, so nothing shows twice. Not mixed
-  into the list: a heading says why they're first (`suggestedCommands` in `shared/commands.ts`).
+  selected in another app (⌃⌥A), and for the selected message, Actions for selected message…,
+  Rerun with model and Fork from here. They're left out of the Commands below, so nothing shows
+  twice. Not mixed into the list: a heading says why they're first (`suggestedCommands` in
+  `shared/commands.ts`).
 - **A result in ⌘K has actions** (8.15d), like Raycast's action panel: ↩ does the main thing, and
   ⌘↩ (or →, when the cursor is at the end of the search) lists what else you can do with it. The
   highlighted row shows "⌘↩". Backspace in an empty search goes back to the list, with what you'd

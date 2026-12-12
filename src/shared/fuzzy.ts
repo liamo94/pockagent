@@ -51,6 +51,19 @@ export function fuzzyScore(query: string, text: string): number | null {
   return total
 }
 
+/** nearmatch's score for a word found inside another word, rather than at its start or with a typo. */
+const INSIDE = 2
+
+/**
+ * Whether each word of `query` starts a word in `text`, or is a typo of one: what you type when
+ * you're looking for that text, rather than a letter that happens to be inside it ("e") or
+ * letters picked out across it.
+ */
+export function startsWords(query: string, text: string): boolean {
+  const words = query.split(/\s+/).filter(Boolean)
+  return words.length > 0 && words.every((word) => (matchText(text, word)?.score ?? INSIDE) !== INSIDE)
+}
+
 /**
  * The items that match, best first. Equal matches go by `rank` (higher first: how often and
  * lately you picked it, shared/frecency.ts), then keep their order, so an empty query with no
