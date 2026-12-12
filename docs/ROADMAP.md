@@ -82,8 +82,6 @@ each extra key its own provider.
     `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
     export a copy), which needs the app and an Automation permission. Until then, old Office and
     iWork files get a tip to save them in a format we read (`exportTip` in `shared/documents.ts`).
-12. **Ticked files as they are when you send.** A folder's ticked files are read when you tick
-    them (`lib/folders.ts`). Read them again when you send, or say which changed since.
 13. **Video files.** Transcribe a video's soundtrack (`.mp4`, `.mov`): OpenAI takes `.mp4`, and
     `afconvert` can pull the audio out of a bigger one first.
 14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in

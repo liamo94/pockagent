@@ -1136,6 +1136,15 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     ordinary attachment named `app/src/index.ts`. The files are read when you tick them and saved
     with the message, so the chat still makes sense after they change. A sent message shows one
     chip, "app · tree + 3 files".
+  - **They go as they are when you send** (8.12, `freshenDraft` in `renderer/src/lib/folders.ts`).
+    Sending lists each folder's tree again, so files added or deleted since show in it, and reads
+    again each ticked file that has changed since it was read (by its time and size, so
+    unchanged ones cost one quick check). Files attached by `@path` or the `@` menu do the same;
+    linked lines (Link code) stay as you picked them, so their numbers can't drift onto other
+    code. Changed files just go fresh, with nothing to confirm. One that's gone, or can't be read
+    now, stops ↩ once ("notes.md is gone since you attached it"), and the next ↩ sends without it.
+    A folder whose handle main has forgotten (past 100) keeps what was read. A message queued
+    behind a running reply is freshened when you press ↩, not when it goes.
   - **Main only reads files inside a folder you picked, dropped or typed,** by a handle it gave
     out, and refuses `..` and symlinks that lead outside it. It keeps the last 100 handles; a chip
     older than that says to attach the folder again. Saved prompts can't hold a folder or a page

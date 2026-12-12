@@ -23,7 +23,7 @@ import type {
   Settings,
 } from '@shared/types'
 import type { Picks } from '@shared/frecency'
-import type { FolderListing } from '@shared/folders'
+import type { FileStamp, FolderListing } from '@shared/folders'
 import { isBusy } from '@shared/chat-status'
 import {
   currentChat,
@@ -92,6 +92,12 @@ export interface DraftAttachment {
   folder?: { listing: FolderListing; ticked: string[] }
   /** A file ticked in a folder: the folder's key. Its chip shows it, and removing it removes this. */
   inFolder?: number
+  /**
+   * Where a ticked or `@path` file was read from, and when it had last changed, so sending can
+   * read it again if it has since (8.12, lib/folders.ts). A ticked file goes by its folder's handle
+   * and its path there.
+   */
+  source?: { folderId?: string; path: string } & FileStamp
   /** Still being made, like audio being transcribed or a page being fetched: what the chip says meanwhile. It can't be sent yet. */
   waiting?: string
 }

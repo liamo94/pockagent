@@ -315,3 +315,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   for a path; ↩ attaches, Tab completes. #178
 - **8.3 Link code:** `@path:30-40`, a pasted path with lines offered in a bar, and a "Link code…"
   dialog with a clickable preview; the lines go with their numbers. #179
+- **8.12 Ticked files as they are when you send:** changed ticked and `@path` files are read again,
+  trees listed again, and one that's gone stops ↩ once. #180
