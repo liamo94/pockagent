@@ -642,6 +642,38 @@ export interface Persona extends Timestamps {
 export type PersonaPatch = Partial<Pick<Persona, 'name' | 'systemPrompt' | 'model' | 'reasoning'>>
 
 /**
+ * A project (8.6): a folder you named and gave instructions. Chats linked to its folder, or a
+ * folder inside it, are in it, the closest project winning (shared/projects.ts). Every chat in it
+ * gets its instructions and notes; new ones start with its model, thinking and persona.
+ */
+export interface Project extends Timestamps {
+  id: string
+  name: string
+  /** Its folder, a full path. */
+  folder: string
+  /** Sent with every chat in it, after your system prompt. */
+  instructions: string
+  /** Notes pinned to every chat in it, sent the way a chat's pins are. */
+  notes: ProjectNote[]
+  /** Send the folder's CLAUDE.md and AGENTS.md too, read again at each send. */
+  agentFiles: boolean
+  /** What a new chat in it starts with. Null keeps what a new chat would have. */
+  model: ModelRef | null
+  reasoning: ReasoningLevel | null
+  personaId: string | null
+}
+
+export interface ProjectNote {
+  id: string
+  name: string
+  text: string
+}
+
+export type ProjectPatch = Partial<
+  Pick<Project, 'name' | 'folder' | 'instructions' | 'notes' | 'agentFiles' | 'model' | 'reasoning' | 'personaId'>
+>
+
+/**
  * Text pinned to a chat: a note, or a copy of a message's text. It's sent with every request, in
  * the system prompt, so compaction never folds it away (core/ai/context/build-context.ts).
  */
@@ -761,6 +793,8 @@ export type AppEvent =
   /** A saved prompt was added, changed or deleted; reload them. */
   | { type: 'prompts-changed' }
   | { type: 'personas-changed' }
+  /** A project was added, changed or deleted (8.6); reload them. */
+  | { type: 'projects-changed' }
   | { type: 'pins-changed'; chatId: string }
   | { type: 'memory-changed' }
   /** The Quick answer shortcut: the compact answer view opens empty, for a question. */

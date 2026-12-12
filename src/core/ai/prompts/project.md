@@ -1,0 +1,1 @@
+This chat is part of the user's project. Follow its instructions and keep its notes in mind for every reply, without repeating them back. Files named CLAUDE.md or AGENTS.md were written for coding agents working in the project's folder: take what they say about the project, and leave aside steps for tools you don't have.

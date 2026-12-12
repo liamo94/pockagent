@@ -13,6 +13,7 @@ import type {
   ModelRef,
   Persona,
   Pin,
+  Project,
   ProviderId,
   ProviderInfo,
   ReasoningLevel,
@@ -38,6 +39,8 @@ import {
   quickStart,
 } from '@shared/command-context'
 import { chatSettings, findPersona, personaSettings, settingsBefore } from '@shared/personas'
+import { projectSettings } from '@shared/projects'
+import { listOf } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { pinName } from '@shared/pins'
 import { pickModelForProvider } from '@shared/default-model'
@@ -80,6 +83,7 @@ export type PalettePage =
   | 'folder'
   | 'link-chat'
   | 'linked-from'
+  | 'projects'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -229,6 +233,10 @@ interface State {
   prompts: SavedPrompt[]
   /** Your personas, by name. */
   personas: Persona[]
+  /** Your projects (8.6), by name. */
+  projects: Project[]
+  /** The project Settings opens with its editor showing (⌘K's Project settings…), until it shows. */
+  projectToEdit: string | null
   /**
    * A second model that answers each message too, side by side (6.9), per chat ('' for a new
    * one), until you turn it off. Only for this session.
@@ -311,6 +319,10 @@ interface Actions {
   openSettings(addingKey?: boolean): void
   /** Opens Settings with a saved prompt's editor showing (⌘K's actions), or null once it shows. */
   editPrompt(promptId: string | null): void
+  /** Opens Settings with a project's editor showing (8.6), or null once it shows. */
+  editProject(projectId: string | null): void
+  /** Starts a new chat in a project: linked to its folder, with its model, thinking and persona. */
+  newChatInProject(projectId: string): Promise<void>
   setAddingKey(adding: boolean): void
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
   openInspector(messageId?: string): void
@@ -470,6 +482,7 @@ export const useStore = create<StoreState>()((set, get) => {
   const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
   const loadPrompts = async (): Promise<void> => set({ prompts: await api.prompts.list() })
   const loadPersonas = async (): Promise<void> => set({ personas: await api.personas.list() })
+  const loadProjects = async (): Promise<void> => set({ projects: await api.projects.list() })
   const loadMemories = async (): Promise<void> => set({ memories: await api.memory.list() })
 
   /**
@@ -664,6 +677,29 @@ export const useStore = create<StoreState>()((set, get) => {
     else set({ ...settledDraft(), draftSystemPrompt: systemPrompt, draftPersonaId: null })
   }
 
+  /**
+   * Gives the new chat what a new chat in `project` starts with (8.6): its persona, model and
+   * thinking. A toast says so when there's any.
+   */
+  const draftInProject = (project: Project): void => {
+    const { personas, models } = get()
+    const { settings, missingModel } = projectSettings(project, personas, models)
+    if (missingModel) toast.error(`${missingModel.modelId} isn’t available, so the chat keeps its model.`)
+    const parts = [settings.personaId && 'persona', settings.model && 'model', settings.reasoning && 'thinking'].filter(
+      (part): part is string => !!part,
+    )
+    if (parts.length === 0) return
+    set({
+      ...settledDraft(),
+      ...(settings.personaId
+        ? { draftPersonaId: settings.personaId, draftSystemPrompt: settings.systemPrompt ?? null }
+        : {}),
+      ...(settings.model ? draftModelSet(settings.model) : {}),
+      ...(settings.reasoning ? { draftReasoning: settings.reasoning } : {}),
+    })
+    toast(`New chat in “${project.name}”, with its ${listOf(parts)}.`)
+  }
+
   /** What picking a persona (or none) changes, on `chatId` or the new chat, and Undo for it. */
   const setPersonaOf = async (chatId: string | null, personaId: string | null): Promise<void> => {
     const { personas, models } = get()
@@ -851,6 +887,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'personas-changed':
         void loadPersonas()
         break
+      case 'projects-changed':
+        void loadProjects()
+        break
       case 'memory-changed':
         void loadMemories()
         break
@@ -906,6 +945,8 @@ export const useStore = create<StoreState>()((set, get) => {
     jumpedToLatest: 0,
     prompts: [],
     personas: [],
+    projects: [],
+    projectToEdit: null,
     pins: {},
     pinEditor: null,
     memories: [],
@@ -943,6 +984,7 @@ export const useStore = create<StoreState>()((set, get) => {
         loadProviders(),
         loadPrompts(),
         loadPersonas(),
+        loadProjects(),
         loadMemories(),
       ])
       set({ settings, picks, home, ready: true })
@@ -1025,6 +1067,15 @@ export const useStore = create<StoreState>()((set, get) => {
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
     editPrompt: (promptId) =>
       set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
+    editProject: (projectId) =>
+      set(projectId ? { view: 'settings', palette: null, projectToEdit: projectId } : { projectToEdit: null }),
+    async newChatInProject(projectId) {
+      const project = get().projects.find((p) => p.id === projectId)
+      if (!project) return
+      await get().openChat(null)
+      set({ draftFolder: project.folder })
+      draftInProject(project)
+    },
     setAddingKey: (addingKey) => set({ addingKey }),
     openUsage: () => set({ view: 'usage', palette: null }),
     openInspector: (messageId) => {
@@ -1062,6 +1113,9 @@ export const useStore = create<StoreState>()((set, get) => {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setFolder(chatId, folder)
       else set({ draftFolder: folder })
+      // A folder an agent works in becomes a project here (8.6); a new chat takes its project's defaults.
+      const project = folder ? await api.projects.linked(folder) : null
+      if (project && !chatId && !get().currentChatId) draftInProject(project)
     },
     setPersona: (personaId) => setPersonaOf(get().currentChatId, personaId),
     async forkFrom(message) {

@@ -27,6 +27,8 @@ const base: CommandContext = {
   modelName: null,
   previousModel: null,
   folder: null,
+  project: null,
+  projects: 0,
   linkedFrom: 0,
   alongside: false,
   queued: false,

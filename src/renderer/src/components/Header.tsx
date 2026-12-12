@@ -4,6 +4,7 @@ import {
   ArchiveRestoreIcon,
   BookmarkPlusIcon,
   FolderIcon,
+  FolderOpenIcon,
   LoaderCircleIcon,
   MessageCircleDashedIcon,
   Maximize2Icon,
@@ -20,6 +21,7 @@ import { runCommand, useShortcutHint } from '@/lib/commands'
 import { isBusy } from '@shared/chat-status'
 import { currentFolder } from '@shared/command-context'
 import { folderName, shortPath } from '@shared/folders'
+import { projectOf } from '@shared/projects'
 import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
 import { hasAnyProvider, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -179,14 +181,17 @@ function TemporaryChip() {
 function FolderChip() {
   const folder = useStore(currentFolder)
   const home = useStore((s) => s.home)
+  // A folder in a project shows the project's name (8.6).
+  const project = useStore((s) => projectOf(folder, s.projects))
   const missing = useMissingFolder(folder)
   if (!folder) return null
   const path = shortPath(folder, home)
+  const where = project ? `Project ${project.name}, in ${path}` : path
   return (
     <button
       type="button"
-      aria-label={`Folder: ${path}${missing ? ', missing' : ''}`}
-      title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${path}. Click to change.`}
+      aria-label={`${project ? '' : 'Folder: '}${where}${missing ? ', missing' : ''}`}
+      title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
       className={cn(
         'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] [app-region:no-drag]',
@@ -195,8 +200,8 @@ function FolderChip() {
           : 'text-muted-foreground hover:bg-muted hover:text-foreground',
       )}
     >
-      <FolderIcon className="size-3 shrink-0" />
-      <span className="max-w-32 truncate">{folderName(folder)}</span>
+      {project ? <FolderOpenIcon className="size-3 shrink-0" /> : <FolderIcon className="size-3 shrink-0" />}
+      <span className="max-w-32 truncate">{project?.name ?? folderName(folder)}</span>
     </button>
   )
 }

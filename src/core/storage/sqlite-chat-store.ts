@@ -17,6 +17,9 @@ import type {
   PersonaPatch,
   Pin,
   PinPatch,
+  Project,
+  ProjectNote,
+  ProjectPatch,
   ReasoningLevel,
   ReplyFormat,
   ReplyReasoning,
@@ -247,6 +250,26 @@ export const MIGRATIONS = [
   `,
   // Another chat linked into a message (8.4): its ID, title and form, as JSON. Its text is the data.
   `ALTER TABLE attachments ADD COLUMN chat TEXT;`,
+  // Projects (8.6): a folder with instructions and pinned notes (JSON), and what new chats in it
+  // start with. NULL model, level or persona keeps a new chat's own. Chats aren't linked to one:
+  // a chat is in the project around its folder.
+  `
+  CREATE TABLE projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    folder TEXT NOT NULL,
+    instructions TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '[]',
+    agent_files INTEGER NOT NULL DEFAULT 0,
+    provider_id TEXT,
+    model_id TEXT,
+    reasoning TEXT,
+    persona_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  `,
 ]
 
 /**
@@ -382,6 +405,22 @@ interface PersonaRow {
   deleted_at: number | null
 }
 
+interface ProjectRow {
+  id: string
+  name: string
+  folder: string
+  instructions: string
+  notes: string
+  agent_files: number
+  provider_id: ModelRef['providerId'] | null
+  model_id: string | null
+  reasoning: ReasoningLevel | null
+  persona_id: string | null
+  created_at: number
+  updated_at: number
+  deleted_at: number | null
+}
+
 interface PinRow {
   id: string
   chat_id: string
@@ -414,6 +453,34 @@ const toPersona = (row: PersonaRow): Persona => ({
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
 })
+
+const toProject = (row: ProjectRow): Project => ({
+  id: row.id,
+  name: row.name,
+  folder: row.folder,
+  instructions: row.instructions,
+  notes: projectNotes(row.notes),
+  agentFiles: row.agent_files === 1,
+  model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
+  reasoning: row.reasoning,
+  personaId: row.persona_id,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+})
+
+/** A project's notes from their JSON, leaving out anything that isn't one. */
+function projectNotes(json: string): ProjectNote[] {
+  try {
+    const notes: unknown = JSON.parse(json)
+    if (!Array.isArray(notes)) return []
+    return notes.filter(
+      (n): n is ProjectNote => typeof n?.id === 'string' && typeof n?.name === 'string' && typeof n?.text === 'string',
+    )
+  } catch {
+    return []
+  }
+}
 
 type ChatFolder = Pick<ChatRow, 'folder'>
 
@@ -1402,6 +1469,58 @@ export class SqliteChatStore implements ChatStore {
   async deletePersona(id: string): Promise<void> {
     const now = this.now()
     this.db.prepare('UPDATE personas SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+  }
+
+  async listProjects(): Promise<Project[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM projects WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE, created_at')
+      .all() as ProjectRow[]
+    return rows.map(toProject)
+  }
+
+  private liveProject(id: string): Project {
+    const row = this.db.prepare('SELECT * FROM projects WHERE id = ? AND deleted_at IS NULL').get(id) as
+      ProjectRow | undefined
+    if (!row) throw new Error('That project no longer exists.')
+    return toProject(row)
+  }
+
+  async createProject(name: string, folder: string, agentFiles = false): Promise<Project> {
+    const now = this.now()
+    const id = randomUUID()
+    this.db
+      .prepare('INSERT INTO projects (id, name, folder, agent_files, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(id, name, folder, agentFiles ? 1 : 0, now, now)
+    return this.liveProject(id)
+  }
+
+  async updateProject(id: string, patch: ProjectPatch): Promise<Project> {
+    const next = { ...this.liveProject(id), ...patch }
+    this.db
+      .prepare(
+        `UPDATE projects SET name = ?, folder = ?, instructions = ?, notes = ?, agent_files = ?, provider_id = ?,
+         model_id = ?, reasoning = ?, persona_id = ?, updated_at = ? WHERE id = ?`,
+      )
+      .run(
+        next.name,
+        next.folder,
+        next.instructions,
+        JSON.stringify(next.notes),
+        next.agentFiles ? 1 : 0,
+        next.model?.providerId ?? null,
+        next.model?.modelId ?? null,
+        next.reasoning,
+        next.personaId,
+        this.now(),
+        id,
+      )
+    return this.liveProject(id)
+  }
+
+  /** Its chats keep their folder and settings; they just stop getting its instructions. */
+  async deleteProject(id: string): Promise<void> {
+    const now = this.now()
+    this.db.prepare('UPDATE projects SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
   }
 
   async deletePrompt(id: string): Promise<void> {

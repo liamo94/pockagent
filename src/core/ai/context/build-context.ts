@@ -58,6 +58,8 @@ export async function buildContext(input: {
   memory?: Pick<Memory, 'text'>[]
   /** Text pinned to the chat, sent with every request (pinnedText). */
   pinned?: Pick<Pin, 'name' | 'text'>[]
+  /** The project the chat is in (8.6), with its folder's agent files when it sends them (projectText). */
+  project?: ProjectContext | null
 }): Promise<BuiltContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -82,11 +84,13 @@ export async function buildContext(input: {
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
-  // Memory and pins come after your system prompt and before a summary: they change less often
-  // than the summary does, so the prompt cache keeps more of the start.
+  // The project, memory and pins come after your system prompt and before a summary: they change
+  // less often than the summary does, so the prompt cache keeps more of the start. The project
+  // first, as every chat in it shares it.
   const parts = [
     input.noTools ? PROMPTS.noTools : '',
     input.systemPrompt.trim(),
+    input.project ? projectText(input.project) : '',
     memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
@@ -105,6 +109,33 @@ export function memoryText(facts: Pick<Memory, 'text'>[]): string {
   const shown = facts.map((f) => f.text.trim()).filter(Boolean)
   if (shown.length === 0) return ''
   return `${PROMPTS.memory}\n\n<memory>\n${shown.map((f) => `- ${f}`).join('\n')}\n</memory>`
+}
+
+/** What a chat's project sends (8.6): its name, instructions and notes, and its agent files. */
+export interface ProjectContext {
+  name: string
+  instructions: string
+  notes: Pick<Pin, 'name' | 'text'>[]
+  /** The folder's CLAUDE.md and AGENTS.md, when the project sends them. */
+  files: { name: string; text: string }[]
+}
+
+/**
+ * A chat's project, as it goes in the system prompt: a line saying what it is, then one `<project>`
+ * block with its instructions, notes (as pins) and agent files. Its folder's path isn't sent, as
+ * linking a folder sends none. Empty when there's nothing to say.
+ */
+export function projectText(project: ProjectContext): string {
+  const instructions = project.instructions.trim()
+  const blocks = [
+    instructions ? `<instructions>\n${instructions}\n</instructions>` : '',
+    ...project.notes
+      .filter((n) => n.text.trim())
+      .map((n) => `<pinned name="${attribute(n.name)}">\n${n.text.trim()}\n</pinned>`),
+    ...project.files.map((f) => inlineFile(f.name, f.text)),
+  ].filter(Boolean)
+  if (blocks.length === 0) return ''
+  return `${PROMPTS.project}\n\n<project name="${attribute(project.name)}">\n${blocks.join('\n')}\n</project>`
 }
 
 /**

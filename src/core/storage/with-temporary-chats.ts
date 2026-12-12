@@ -133,6 +133,12 @@ export class WithTemporaryChats implements ChatStore {
   updatePersona: ChatStore['updatePersona'] = (id, patch) => this.saved.updatePersona(id, patch)
   deletePersona: ChatStore['deletePersona'] = (id) => this.saved.deletePersona(id)
 
+  listProjects: ChatStore['listProjects'] = () => this.saved.listProjects()
+  createProject: ChatStore['createProject'] = (name, folder, agentFiles) =>
+    this.saved.createProject(name, folder, agentFiles)
+  updateProject: ChatStore['updateProject'] = (id, patch) => this.saved.updateProject(id, patch)
+  deleteProject: ChatStore['deleteProject'] = (id) => this.saved.deleteProject(id)
+
   /** The in-memory store starts empty each launch, so only the saved one has anything to recover or purge. */
   recoverInterrupted: ChatStore['recoverInterrupted'] = () => this.saved.recoverInterrupted()
   purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor, spare) => this.saved.purgeDeleted(keepChatsFor, spare)

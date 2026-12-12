@@ -66,6 +66,12 @@ export async function recentFolders(home: string, chats: Chat[], leaveOut = pass
   return newest.filter((_, i) => exist[i]).slice(0, MAX_RECENT)
 }
 
+/** Folders Claude Code or Codex has worked in, from their session files (8.6's agent folders). */
+export async function agentSessionFolders(home: string): Promise<Set<string>> {
+  const used = [...(await claudeCodeFolders(home)), ...(await codexFolders(home))]
+  return new Set(used.map((u) => u.path))
+}
+
 /** `~/.claude/projects/<folder>/<session>.jsonl`: the newest session in each project names its folder. */
 async function claudeCodeFolders(home: string): Promise<Used[]> {
   const root = join(home, '.claude', 'projects')

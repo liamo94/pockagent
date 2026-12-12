@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { CheckIcon, FolderIcon, FolderSearchIcon, FolderXIcon } from 'lucide-react'
+import { CheckIcon, FolderCogIcon, FolderIcon, FolderPlusIcon, FolderSearchIcon, FolderXIcon } from 'lucide-react'
 import { currentFolder } from '@shared/command-context'
 import { folderName, looksLikePath, shortPath } from '@shared/folders'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
+import { projectOf } from '@shared/projects'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
+import { makeProject } from '@/lib/projects'
 import { useStore } from '@/lib/store'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -18,6 +20,8 @@ import { usePickRank } from './picks'
 export function FolderPage({ query, close }: PageProps) {
   const home = useStore((s) => s.home)
   const linked = useStore(currentFolder)
+  const project = useStore((s) => projectOf(linked, s.projects))
+  const editProject = useStore((s) => s.editProject)
   const setFolder = useStore((s) => s.setFolder)
   const addPick = useStore((s) => s.addPick)
   const rank = usePickRank()
@@ -84,6 +88,18 @@ export function FolderPage({ query, close }: PageProps) {
           <CommandItem value="folder-choose" onSelect={choose}>
             <FolderSearchIcon />
             Choose a folder…
+          </CommandItem>
+        )}
+        {linked && project?.folder !== linked && fuzzyScore(query, 'Make folder a project') !== null && (
+          <CommandItem value="folder-project" onSelect={() => close(() => reportErrors(makeProject(linked)))}>
+            <FolderPlusIcon />
+            Make {folderName(linked)} a project…
+          </CommandItem>
+        )}
+        {project && fuzzyScore(query, 'Project settings') !== null && (
+          <CommandItem value="folder-project-settings" onSelect={() => close(() => editProject(project.id))}>
+            <FolderCogIcon />
+            Project settings: {project.name}…
           </CommandItem>
         )}
         {linked && fuzzyScore(query, 'Unlink folder') !== null && (

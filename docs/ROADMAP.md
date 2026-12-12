@@ -53,11 +53,9 @@ nothing by itself; Claude Code keeps running in an empty folder until Phase 9 de
 runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
 each extra key its own provider.
 
-6. **Projects.** Chats that share instructions, files and a folder. Decide first whether a project
-   is a folder, as in Claude Code, where every chat linked to that folder is in it, or a group that
-   may have a folder, as in Claude's Projects. A folder suits coding chats and a group suits the
-   rest. Liam leans to folders: the ones you link are remembered as projects. Design it alongside
-   folders and tags (11.2).
+6. **Projects.** Done (8.6): a project is a folder you named and gave instructions, notes and
+   defaults for new chats; chats linked to it, or a folder inside it, are in it. Folders Claude
+   Code or Codex work in become projects when linked.
 7. **Chats by folder.** Filter the sidebar and "Open chat…" to one folder or project, search
    folders by path, and show the folder's name on each chat row.
 8. **Continue on…** Hand the chat to another app: Claude Code, Codex, Cursor, T3 Code, Claude.ai
@@ -332,6 +330,13 @@ screen.
   - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
     `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
     Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
+  - **CLAUDE.md files further down** (from 8.6). A project sends the CLAUDE.md and AGENTS.md at
+    its folder's top; Claude Code also reads one in the folder you're working in, and
+    `~/.claude/CLAUDE.md`. Send the chat's own folder's too when it's deeper than the project's
+    (`readAgentFiles` in `core/folders/projects.ts`).
+  - **A project's notes in the pin strip** (from 8.6). A chat's pins show as chips above the
+    composer, but its project's notes only show in Settings. Show them there too, marked as the
+    project's, so you can see everything the chat sends.
   - **Paste a sign-in code** (from 8.16b). When the browser can't hand the login back to Claude
     Code (signing in on another device), Claude's page shows a code that `claude auth login`
     reads on stdin. Add a field for it beside the sign-in page link (`signIn` in

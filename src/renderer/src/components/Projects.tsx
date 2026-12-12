@@ -1,0 +1,284 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronRightIcon, PlusIcon, XIcon } from 'lucide-react'
+import { findPersona } from '@shared/personas'
+import { shortPath } from '@shared/folders'
+import type { Project, ProjectNote, ProjectPatch } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { api, reportErrors } from '@/lib/api'
+import { useSecretsBeforeSave } from '@/lib/secrets'
+import { useStore } from '@/lib/store'
+import { ThinkingChoice } from './Personas'
+import { PromptModel } from './SavedPrompts'
+import { SaveSecretsBar } from './SecretsBar'
+import { ConfirmButton, Row, Section } from './SettingsParts'
+
+/**
+ * Settings → Projects (8.6): folders with instructions and notes for every chat in them, and what
+ * new chats in them start with. ⌘K's "Make folder a project…" adds one; linking a folder Claude
+ * Code or Codex works in adds one by itself.
+ */
+export function Projects() {
+  const projects = useStore((s) => s.projects)
+  // Opened from ⌘K's Project settings…, with Settings showing already or not: that project's
+  // editor shows, scrolled to.
+  const toEdit = useStore((s) => s.projectToEdit)
+  const [open, setOpen] = useState<string | null>(toEdit)
+  if (toEdit && toEdit !== open) setOpen(toEdit)
+  useEffect(() => {
+    if (!toEdit || toEdit !== open) return
+    useStore.getState().editProject(null)
+    document.querySelector(`[data-project-id="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'center' })
+  }, [toEdit, open])
+  const create = async (): Promise<void> => {
+    const folder = await api.folders.pick()
+    if (folder) setOpen((await api.projects.create(folder)).id)
+  }
+
+  return (
+    <Section title="Projects">
+      {projects.map((project) =>
+        open === project.id ? (
+          <ProjectEditor key={project.id} project={project} close={() => setOpen(null)} />
+        ) : (
+          <ProjectRow key={project.id} project={project} onOpen={() => setOpen(project.id)} />
+        ),
+      )}
+      <Row
+        label={projects.length > 0 ? 'Add another' : 'No projects yet'}
+        hint="A folder whose chats share instructions and notes. ⌘K → New chat in project starts one there"
+      >
+        <Button size="sm" variant="outline" onClick={() => reportErrors(create())}>
+          <PlusIcon /> New project
+        </Button>
+      </Row>
+    </Section>
+  )
+}
+
+function ProjectRow({ project, onOpen }: { project: Project; onOpen: () => void }) {
+  const home = useStore((s) => s.home)
+  const about = [
+    shortPath(project.folder, home),
+    project.instructions.trim() ? 'instructions' : '',
+    project.notes.length > 0 ? `${project.notes.length} note${project.notes.length === 1 ? '' : 's'}` : '',
+    project.agentFiles ? 'CLAUDE.md' : '',
+  ]
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-accent/50"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="truncate">{project.name}</div>
+        <div className="truncate text-xs text-muted-foreground">{about.filter(Boolean).join(' · ')}</div>
+      </div>
+      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+    </button>
+  )
+}
+
+/** One project, open for editing. Each field saves when you leave it, as the rest of Settings does. */
+function ProjectEditor({ project, close }: { project: Project; close: () => void }) {
+  const home = useStore((s) => s.home)
+  const [name, setName] = useState(project.name)
+  const [instructions, setInstructions] = useState(project.instructions)
+  const [found, setFound] = useState<{ missing: boolean; agentFiles: string[] } | null>(null)
+  const update = (patch: ProjectPatch): void => reportErrors(api.projects.update(project.id, patch))
+  const field = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('the project’s instructions', { field })
+  useEffect(() => {
+    let current = true
+    api.projects.check(project.id).then(
+      (checked) => current && setFound(checked),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [project.id, project.folder])
+  const relink = async (): Promise<void> => {
+    const folder = await api.folders.pick()
+    if (folder) update({ folder })
+  }
+
+  return (
+    <div data-project-id={project.id} className="flex flex-col gap-3 px-3.5 py-3">
+      <Input
+        aria-label="Name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={() => name !== project.name && update({ name })}
+        className="font-medium"
+      />
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="truncate font-mono text-xs">{shortPath(project.folder, home)}</div>
+          <div className={found?.missing ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
+            {found?.missing
+              ? 'Folder missing: it was moved or deleted. Relink it to where it is now.'
+              : 'Chats linked to this folder, or a folder inside it, are in the project'}
+          </div>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => reportErrors(relink())}>
+          Relink…
+        </Button>
+      </div>
+
+      <Textarea
+        ref={field}
+        aria-label="Instructions"
+        value={instructions}
+        onChange={(e) => setInstructions(e.target.value)}
+        onBlur={() =>
+          instructions !== project.instructions &&
+          secrets.attempt(instructions, (saved) => {
+            setInstructions(saved)
+            update({ instructions: saved })
+          })
+        }
+        placeholder="What every chat in it should know. e.g. This is a TypeScript Electron app; we use pnpm."
+        className="min-h-24 text-sm"
+      />
+      <SaveSecretsBar stop={secrets.stop} />
+      <p className="-mt-1.5 text-xs text-muted-foreground">
+        Sent with every chat in the project, after your system prompt.
+      </p>
+
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div>Send CLAUDE.md and AGENTS.md</div>
+          <div className="text-xs text-muted-foreground">
+            {found && found.agentFiles.length === 0
+              ? 'This folder has neither yet'
+              : `Read again each time you send${found ? `: ${found.agentFiles.join(' and ')}` : ''}`}
+          </div>
+        </div>
+        <Switch checked={project.agentFiles} onCheckedChange={(agentFiles) => update({ agentFiles })} />
+      </div>
+
+      <ProjectNotes
+        key={project.notes.map((n) => n.id).join()}
+        notes={project.notes}
+        onChange={(notes) => update({ notes })}
+      />
+
+      <div className="text-xs font-medium text-muted-foreground">New chats in it start with</div>
+      <div className="flex items-center justify-between gap-4">
+        <div>Model</div>
+        <PromptModel value={project.model} onChange={(model) => update({ model })} none="Your default" />
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <div>Thinking</div>
+        <ThinkingChoice value={project.reasoning} onChange={(reasoning) => update({ reasoning })} none="Your default" />
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <div>Persona</div>
+        <PersonaChoice value={project.personaId} onChange={(personaId) => update({ personaId })} />
+      </div>
+
+      <div className="flex items-center justify-between">
+        <ConfirmButton
+          label="Delete"
+          confirm="Delete project? Its chats stay"
+          onConfirm={() => reportErrors(api.projects.delete(project.id))}
+        />
+        <Button size="sm" variant="outline" onClick={close}>
+          Done
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** A project's notes: pinned to every chat in it, each with a name. Saved when you leave a field. */
+function ProjectNotes({ notes, onChange }: { notes: ProjectNote[]; onChange: (notes: ProjectNote[]) => void }) {
+  // What's typed, saved on leaving a field. Adding or removing one starts afresh from what's saved.
+  const [drafts, setDrafts] = useState(notes)
+  const edit = (id: string, patch: Partial<ProjectNote>): void =>
+    setDrafts((all) => all.map((n) => (n.id === id ? { ...n, ...patch } : n)))
+  const save = (): void => {
+    if (drafts.some((d, i) => d.name !== notes[i]?.name || d.text !== notes[i]?.text)) onChange(drafts)
+  }
+  const add = (): void => {
+    const next = [...drafts, { id: crypto.randomUUID(), name: `Note ${drafts.length + 1}`, text: '' }]
+    setDrafts(next)
+    onChange(next)
+  }
+  const remove = (id: string): void => {
+    const next = drafts.filter((n) => n.id !== id)
+    setDrafts(next)
+    onChange(next)
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div>Pinned notes</div>
+          <div className="text-xs text-muted-foreground">Pinned to every chat in the project</div>
+        </div>
+        <Button size="sm" variant="outline" onClick={add}>
+          <PlusIcon /> Add note
+        </Button>
+      </div>
+      {drafts.map((note) => (
+        <div key={note.id} className="flex flex-col gap-1 rounded-lg border p-2">
+          <div className="flex items-center gap-1">
+            <Input
+              aria-label="Note name"
+              value={note.name}
+              onChange={(e) => edit(note.id, { name: e.target.value })}
+              onBlur={save}
+              className="h-7 text-xs font-medium"
+            />
+            <Button size="icon-sm" variant="ghost" aria-label={`Remove ${note.name}`} onClick={() => remove(note.id)}>
+              <XIcon className="size-3.5" />
+            </Button>
+          </div>
+          <Textarea
+            aria-label="Note"
+            value={note.text}
+            onChange={(e) => edit(note.id, { text: e.target.value })}
+            onBlur={save}
+            placeholder="e.g. Stack: Postgres 16, Node 24."
+            className="min-h-14 text-sm"
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A persona for new chats, or none. */
+function PersonaChoice({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
+  const personas = useStore((s) => s.personas)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
+          {findPersona(personas, value)?.name ?? 'None'}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
+        <DropdownMenuItem onSelect={() => onChange(null)}>None</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {personas.map((p) => (
+          <DropdownMenuItem key={p.id} onSelect={() => onChange(p.id)}>
+            {p.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

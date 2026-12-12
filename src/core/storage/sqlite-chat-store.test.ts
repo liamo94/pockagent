@@ -233,6 +233,24 @@ describe('SqliteChatStore', () => {
     await expect(store.updatePersona(editor.id, { name: 'Back' })).rejects.toThrow('no longer exists')
   })
 
+  it('keeps projects by name, with their notes and what new chats start with (8.6)', async () => {
+    const app = await store.createProject('pockagent', '/u/dev/pockagent', true)
+    await store.createProject('Accounts', '/u/docs/accounts')
+    expect(app).toMatchObject({ instructions: '', notes: [], agentFiles: true, model: null, personaId: null })
+    const notes = [{ id: 'n1', name: 'Style', text: 'British spelling.' }]
+    await store.updateProject(app.id, { instructions: 'Use pnpm.', notes, model, reasoning: 'high' })
+    expect((await store.listProjects()).map((p) => [p.name, p.instructions, p.notes, p.reasoning])).toEqual([
+      ['Accounts', '', [], null],
+      ['pockagent', 'Use pnpm.', notes, 'high'],
+    ])
+    expect((await store.listProjects())[1]!.model).toEqual(model)
+    await store.updateProject(app.id, { model: null, agentFiles: false })
+    expect((await store.listProjects())[1]).toMatchObject({ model: null, agentFiles: false, instructions: 'Use pnpm.' })
+    await store.deleteProject(app.id)
+    expect((await store.listProjects()).map((p) => p.name)).toEqual(['Accounts'])
+    await expect(store.updateProject(app.id, { name: 'Back' })).rejects.toThrow('no longer exists')
+  })
+
   it('keeps a chat’s own system prompt, and null to use your custom instructions', async () => {
     const chat = await store.createChat(model)
     expect(chat.systemPrompt).toBeNull()
