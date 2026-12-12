@@ -15,6 +15,46 @@ something, and paste the answer back where you were.
 ## Providers and models
 
 - **API-key chat** with Anthropic, OpenAI, Gemini and OpenRouter, through the Vercel AI SDK.
+- **Several keys for one provider** (8.16a): a work and a personal Anthropic key, two OpenRouter
+  keys with their own budgets, a free and a paid Gemini key. Liam's choices, all as recommended:
+  - **Each extra key is a provider of its own,** "Anthropic · Work" with an ID like
+    `anthropic~work`, made from its provider's definition (`shared/accounts.ts`, the registry's
+    `all`). So its model list, refused models, the models you chose (OpenRouter), usage, spending
+    and prompt cache are its own without anything else knowing about keys. The first key keeps
+    the provider's ID, so chats from before stay on it. Code that means "any Anthropic key" (the
+    default model, how Claude caches, models.dev's prices) asks `providerKind`, never the ID.
+  - **Adding one:** Settings → Add key lists every provider with a key form, ones you have a key
+    for too. Picking one you have a key for asks for a name ("Name, like Work"), which it needs
+    before Test & save. The ID is made from the name when it's added and never changes; renaming
+    changes only the label. A key already saved under the provider says "That key is saved
+    already, as Anthropic", and a name taken says so. Each key's row has ⋯ with Rename (Name this
+    key… on a first key, which reads plain "Anthropic" until named) and Spending limit for this
+    key…, then Remove. Without a name, a key still replaces the first, as before.
+  - **Pickers:** each key is a provider in the provider picker and ⌘K, right after its provider's
+    first key, and ⌘K's model search names it. No header chip: the composer's picker already
+    says "Anthropic · Work". A reply from another key of the same provider says so in its notes
+    ("Sonnet 5 on Anthropic · Work"), where the model's name alone would say nothing new, and
+    Chat info has an Account line for a chat on a key.
+  - **Spending:** the overall limit stays, and each key can have a limit of its own beside it,
+    under its row, counting only its calls. Its warning names the key ("Anthropic · Work has
+    passed its $10.00 limit this month: $10.40 so far"), and says Settings → Providers changes
+    it. It never blocks a call. Usage has an Account table, a row a key (and a row for each
+    provider without one), and the Model table names the key once a provider has two.
+  - **Removing a key leaves its chats on it.** The picker says "Anthropic · Work (removed)" and
+    sending says "The Anthropic · Work key was removed. Switch model to carry on with another
+    key." with Switch model, which lists the other keys' models, the same model on the same
+    provider first (the model picker offers "Switch to another key…"). Nothing moves by itself,
+    since that would move the bill. The name is kept, marked removed, so old usage still says
+    whose it was, and adding a key with that name gets the ID back, and the chats with it.
+  - **No falling over to another key** when one fails or hits a limit: that bills an account you
+    didn't choose.
+  - **Audio** is transcribed with the chat's own key when its provider transcribes (OpenAI), else
+    the first that can; a new chat's goes by your default model. Titles and summaries already
+    stay on the chat's key (`pickSmallModel` keeps to its provider).
+  - **Copy diagnostics leaves the names out,** since you wrote them: an extra key is "Anthropic,
+    another key".
+  - Each key's name, removed mark and limit are in settings.json (`accounts`), and the key itself
+    in keys.json under its ID. Main tells the window when they change, as it does any setting.
 - **Gemini and OpenRouter** (6.12), tried with real keys in 7.8 (2026-12-09): a Gemini free-tier
   key and OpenRouter's `:free` models, so it cost nothing apart from six stray titles (below).
   Text, an image, a PDF, every thinking level, a reply shape, Count exactly and a bad key, on
@@ -607,7 +647,7 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     was priced, and tokens when everything was on a plan.
   - Settings shows this month's spend under Usage, with a button to the dashboard.
   - **A spending limit** (6.18): one amount, per day or per month in local time, in Settings →
-    Usage. Off by default. Only money actually charged counts: priced calls, OpenRouter's billed
+    Usage. Off by default. Each key can have its own beside it (8.16a, under Providers above). Only money actually charged counts: priced calls, OpenRouter's billed
     cost and transcriptions, not calls on a plan or local models. It warns once at 80% and once
     past it, each period (`SpendingWatcher`, the last warning kept in state.json; a new amount
     starts over): a toast with Open usage when the window shows, a macOS notification when it's
@@ -632,6 +672,9 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   (failed or stopped before a word) shows nothing.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
+- **A Mock API provider in dev builds** too (8.16a): Mock's replies behind an API key, priced like
+  Sonnet, so several keys, each key's usage and its limit can be tried for free. Any key works
+  but "bad".
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
   it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy

@@ -54,6 +54,8 @@ function withDefaults(
 /** The shortcuts saved in settings.json, before defaults are filled in. */
 const savedShortcuts = z.record(z.string(), z.string())
 
+const spendingLimit = z.object({ amount: z.number().positive(), per: z.enum(['day', 'month']) })
+
 const renameLegacy = (saved: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
 
@@ -150,11 +152,18 @@ export const settingsSchema = z
      */
     recordRequests: z.boolean().nullable().default(null).catch(null),
     /** A daily or monthly amount to be warned about as you near it (shared/spending.ts). Null for none. */
-    spendingLimit: z
-      .object({ amount: z.number().positive(), per: z.enum(['day', 'month']) })
-      .nullable()
-      .default(null)
-      .catch(null),
+    spendingLimit: spendingLimit.nullable().default(null).catch(null),
+    /**
+     * Your API keys' names, the extra keys you have, and their own spending limits, by provider ID
+     * (8.16a, shared/accounts.ts). The keys themselves are in keys.json.
+     */
+    accounts: z
+      .record(
+        z.string(),
+        z.object({ name: z.string().optional(), removed: z.boolean().optional(), limit: spendingLimit.optional() }),
+      )
+      .default({})
+      .catch({}),
   })
   // The two kinds of shortcut are filled in together, so each can see what the other has taken.
   .transform((settings) => ({ ...settings, ...withDefaults(settings) }))

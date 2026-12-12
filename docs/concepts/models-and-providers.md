@@ -21,6 +21,27 @@ slow to answer, and the app shouldn't freeze while it does. That's why
 `ProviderRegistry.languageModel` returns a promise: it has to read the key before it can build the
 model.
 
+## Several keys for one provider
+
+A key belongs to an account, which pays for what it sends. A work and a personal key are usually
+two accounts, each with its own bill, rate limits,
+prompt cache and, on Gemini's free tier, its own models. So pockagent treats each extra key as a
+provider of its own (8.16a, `shared/accounts.ts`): "Anthropic · Work", with an ID like
+`anthropic~work`, made by `ProviderRegistry` from Anthropic's definition with its own ID, name and
+key. Everything kept by provider (model lists, refused models, the models you chose, usage, the
+prompt cache's warmth) is then kept per key without knowing keys exist. The first key keeps the
+provider's own ID, so older chats stay on it. Code that means "any Anthropic key", like whether a
+model caches the way Anthropic's do or which model to default to, asks `providerKind`, never the
+ID. A model list comes back from the provider under its own ID (`anthropic`), so the registry
+renames each model's provider to the key's before saving it.
+
+Nothing moves between keys by itself: a key that hits its limit fails as it would alone, since
+falling over to another key would bill an account you didn't choose. Removing a key leaves its
+chats on it, and sending says it was removed, with Switch model; adding a key with the same name
+gets its ID back, and with it those chats.
+
+## The SDK hides each API
+
 Each provider has its own API shape. The [Vercel AI SDK](https://ai-sdk.dev) hides that: every
 provider becomes a `LanguageModel`, and `streamText` works the same way on all of them. Our Claude
 Code wrapper implements the same `LanguageModel` interface by hand (`core/ai/harness/claude-code/model.ts`),

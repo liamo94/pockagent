@@ -1,5 +1,6 @@
 import { classifyError } from '../errors'
 import { APICallError, generateText } from 'ai'
+import type { TranscriptionModelV4 } from '@ai-sdk/provider'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { ModelRef, UsageEntry } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -590,5 +591,108 @@ describe('ProviderRegistry', () => {
         expect(await registry.connect('local', 'http://192.168.1.20:11434')).toBeNull()
       })
     })
+  })
+})
+
+describe('several keys for one provider (8.16a)', () => {
+  const used: string[] = []
+  const twoModels = [
+    { providerId: 'keyed', modelId: 'k-1', name: 'K1' },
+    { providerId: 'keyed', modelId: 'k-2', name: 'K2' },
+  ]
+  const multi: ApiKeyProvider = {
+    ...keyed,
+    // A free key that lists fewer models, like Gemini's.
+    listModels: async (key) => {
+      if (!key.startsWith('good')) throw new Error('Bad key')
+      return key === 'good-free' ? twoModels.slice(0, 1) : twoModels
+    },
+    languageModel: (key) => {
+      used.push(key)
+      return model
+    },
+    transcription: {
+      modelId: 'listen',
+      model: (key) => ({ key }) as unknown as TranscriptionModelV4,
+    },
+  }
+  const ref = (providerId: string): ModelRef => ({ providerId, modelId: 'k-1' })
+
+  it('adds a second key as a provider of its own, with its name, models and key', async () => {
+    const { registry, settings } = setup(Date.now, [multi])
+    expect(await registry.addKey('keyed', 'good')).toBeNull()
+    expect(await registry.addKey('keyed', 'good-free', 'Work')).toBeNull()
+    const list = await registry.list()
+    expect(list.map((p) => [p.id, p.name])).toEqual([
+      ['keyed', 'Keyed'],
+      ['keyed~work', 'Keyed · Work'],
+    ])
+    expect(list[1]?.models.map((m) => `${m.providerId}/${m.modelId}`)).toEqual(['keyed~work/k-1'])
+    expect(settings.settings.accounts).toEqual({ 'keyed~work': { name: 'Work' } })
+    await registry.languageModel(ref('keyed~work'), label)
+    expect(used.at(-1)).toBe('good-free')
+    await registry.languageModel(ref('keyed'), label)
+    expect(used.at(-1)).toBe('good')
+    // Without a name, a key replaces the first.
+    expect(await registry.addKey('keyed', 'good-new')).toBeNull()
+    expect((await registry.list()).map((p) => p.id)).toEqual(['keyed', 'keyed~work'])
+  })
+
+  it('refuses a key saved already, and a name taken', async () => {
+    const { registry } = setup(Date.now, [multi])
+    await registry.addKey('keyed', 'good')
+    expect(await registry.addKey('keyed', 'good', 'Work')).toBe('That key is saved already, as Keyed.')
+    expect(await registry.addKey('keyed', 'good-2', 'Work')).toBeNull()
+    expect(await registry.addKey('keyed', 'good-3', 'work')).toBe('You have a key called work already.')
+  })
+
+  it('keeps a removed key’s chats, which say so, and brings them back with its name', async () => {
+    const { registry, settings } = setup(Date.now, [multi])
+    await registry.addKey('keyed', 'good')
+    await registry.addKey('keyed', 'good-2', 'Work')
+    await registry.disconnect('keyed~work')
+    expect((await registry.list()).map((p) => p.id)).toEqual(['keyed'])
+    expect(settings.settings.accounts['keyed~work']).toEqual({ name: 'Work', removed: true })
+    const error = await registry.languageModel(ref('keyed~work'), label).catch((e: unknown) => e)
+    expect(classifyError(error)).toEqual({
+      kind: 'model-unavailable',
+      message: 'The Keyed · Work key was removed. Switch model to carry on with another key.',
+    })
+    // Opening its chat still works.
+    expect(registry.counting('keyed~work')).toEqual({ chatSize: true, exact: false })
+    expect(await registry.addKey('keyed', 'good-3', 'work')).toBeNull()
+    expect((await registry.list()).map((p) => p.id)).toEqual(['keyed', 'keyed~work'])
+    expect(settings.settings.accounts['keyed~work']).toEqual({ name: 'work' })
+  })
+
+  it('renames a key, and the first one too', async () => {
+    const { registry } = setup(Date.now, [multi])
+    await registry.addKey('keyed', 'good')
+    expect(registry.renameKey('keyed', 'Personal')).toBeNull()
+    await registry.addKey('keyed', 'good-2', 'Work')
+    expect((await registry.list()).map((p) => p.name)).toEqual(['Keyed · Personal', 'Keyed · Work'])
+    expect(registry.renameKey('keyed~work', 'personal')).toBe('You have a key called personal already.')
+    expect(registry.renameKey('keyed~work', ' ')).toBe('Give the key a name, like Work.')
+    expect(registry.renameKey('keyed', '')).toBeNull()
+    expect((await registry.list()).map((p) => p.name)).toEqual(['Keyed', 'Keyed · Work'])
+  })
+
+  it('transcribes with the chat’s key first', async () => {
+    const { registry } = setup(Date.now, [multi])
+    await registry.addKey('keyed', 'good')
+    await registry.addKey('keyed', 'good-2', 'Work')
+    const key = async (prefer?: string) =>
+      ((await registry.transcriptionModel(undefined, prefer))?.model as unknown as { key: string }).key
+    expect(await key()).toBe('good')
+    expect(await key('keyed~work')).toBe('good-2')
+  })
+
+  it('starts a second key with the models you chose for the first', async () => {
+    const { registry, settings } = setup(Date.now, [{ ...multi, shortList: () => ['k-1'] }])
+    await registry.addKey('keyed', 'good')
+    registry.showModels('keyed', ['k-2'])
+    await registry.addKey('keyed', 'good-2', 'Work')
+    expect(settings.settings.shownModels['keyed~work']).toEqual(['k-2'])
+    expect((await registry.list())[1]?.models.map((m) => m.modelId)).toEqual(['k-2'])
   })
 })

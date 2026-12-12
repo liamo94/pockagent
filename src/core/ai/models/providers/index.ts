@@ -4,7 +4,7 @@ import { appleIntelligence } from './apple'
 import { claudeCode } from './claude-code'
 import { gemini } from './gemini'
 import { lmStudio } from './lm-studio'
-import { mock } from './mock'
+import { mock, mockApi } from './mock'
 import { ollama } from './ollama'
 import { openai } from './openai'
 import { openrouter } from './openrouter'
@@ -25,4 +25,4 @@ export const providers = ({ helper }: { helper: string }): ProviderDefinition[] 
 ]
 
 /** Added after PROVIDERS in dev builds only. */
-export const DEV_PROVIDERS: ProviderDefinition[] = [mock]
+export const DEV_PROVIDERS: ProviderDefinition[] = [mock, mockApi]

@@ -8,6 +8,7 @@ import {
   ScrollTextIcon,
   ShrinkIcon,
 } from 'lucide-react'
+import { providerKind } from '@shared/accounts'
 import { cacheWarmth } from '@shared/cache-warmth'
 import { chatInfoGroups } from '@shared/chat-info'
 import { commandApplies, findCommand, type CommandId } from '@shared/commands'
@@ -35,6 +36,10 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
   const ttl = useStore((s) => s.settings?.cacheTtl ?? '1h')
   const linkedFrom = useStore((s) => (s.currentChatId ? s.linkedFrom[s.currentChatId] : undefined))
   const modelInfo = useCurrentModelInfo()
+  // An API key's chat says which key it bills (8.16a); one through an app has no key.
+  const keyed = useStore((s) =>
+    s.providers.some((p) => p.auth === 'api-key' && p.id === providerKind(ctx.chat?.model.providerId ?? '')),
+  )
   const chat = ctx.chat
   const [info, setInfo] = useState<{ chatId: string; info: ChatInfo | null } | null>(null)
   // Asked again when a message is added, or a reply finishes, not on every word of one.
@@ -65,6 +70,7 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
     chat,
     messages,
     modelName: ctx.modelName ?? chat.model.modelId,
+    ...(keyed && ctx.providerName ? { account: ctx.providerName } : {}),
     info: info?.chatId === chat.id ? info.info : null,
     exact: exact?.key === key ? exact.tokens : null,
     pdfPages: pdfPageLimit(modelInfo ?? undefined),

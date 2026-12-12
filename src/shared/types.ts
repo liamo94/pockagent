@@ -169,6 +169,13 @@ interface ProviderBase {
 export type ProviderInfo =
   | (ProviderBase & {
       auth: 'api-key'
+      /**
+       * The provider's own name, "Anthropic", where `name` says which key: "Anthropic · Work" (8.16a,
+       * shared/accounts.ts). The same for a first key you haven't named.
+       */
+      kindName: string
+      /** The name you gave this key, "Work", if any. */
+      keyName?: string
       /** Where to get a key, shown in the add-key form. */
       keyUrl: string
       keyPlaceholder: string

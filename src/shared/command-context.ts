@@ -1,3 +1,4 @@
+import { providerLabel } from './accounts'
 import { seesImages } from './capabilities'
 import { structuredCopies } from './structured'
 import { isBusy } from './chat-status'
@@ -162,6 +163,15 @@ export const currentModel = (s: CurrentState): ModelRef | null =>
 export const currentProvider = (s: CurrentState): ProviderInfo | null =>
   s.providers.find((p) => p.id === currentModel(s)?.providerId) ?? null
 
+/**
+ * The name of the provider of the model the header shows, "Anthropic · Work". A key you've removed
+ * (8.16a) isn't in the list, but its chats still name it: "Anthropic · Work (removed)".
+ */
+export const currentProviderName = (s: CurrentState & Pick<CommandState, 'settings'>): string | null => {
+  const model = currentModel(s)
+  return model ? providerLabel(model.providerId, s.providers, s.settings?.accounts ?? {}) : null
+}
+
 /** What's known about the model the header shows: its price, limits and whether it thinks. */
 export const currentModelInfo = (s: CurrentState): ModelInfo | null =>
   (currentProvider(s)?.connected && s.models.find((m) => sameModel(m, currentModel(s)))) || null
@@ -229,7 +239,7 @@ export function commandContext(s: CommandState): CommandContext {
   const latest = messages.findLast((m) => m.role !== 'summary')
   const reply = latest?.role === 'assistant' ? latest : undefined
   const structured = reply ? structuredCopies(reply) : null
-  const provider = onScreen ? currentProvider(s) : null
+  const providerName = onScreen ? currentProviderName(s) : null
   return {
     view: s.view,
     chat: onScreen ? currentChat(s) : null,
@@ -239,8 +249,8 @@ export function commandContext(s: CommandState): CommandContext {
     hasDraft: onScreen && !!s.drafts[s.currentChatId ?? '']?.text.trim(),
     lastReply: (reply && (structured?.json ?? messageText(reply))) || null,
     lastReplyCard: structured?.card ?? null,
-    providerName: provider?.name ?? null,
-    modelName: provider ? modelName(s.models, currentModel(s)) : null,
+    providerName,
+    modelName: providerName ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
     folder: onScreen ? currentFolder(s) : null,
     linkedFrom: onScreen && s.currentChatId ? (s.linkedFrom[s.currentChatId]?.length ?? 0) : 0,
@@ -253,7 +263,7 @@ export function commandContext(s: CommandState): CommandContext {
       s.selection?.chatId === s.currentChatId &&
       s.selection.replaces &&
       reply?.status === 'complete',
-    thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
+    thinkingName: providerName ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
     branched: branchAt(messages, s.selectedMessageId),
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,
     personas: s.personas.length,

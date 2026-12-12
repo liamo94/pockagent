@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
+import { isExtraKey } from '@shared/accounts'
 import { quickModelFor } from '@shared/command-context'
 import { shortPath } from '@shared/folders'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
@@ -18,7 +19,6 @@ import {
 } from '@shared/settings'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
-import { parseSpendingAmount, spendingLabel, type SpendingPeriod } from '@shared/spending'
 import type {
   Appearance,
   CliProviderInfo,
@@ -53,7 +53,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { useSpending } from '@/hooks/useSpending'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { formatShortcut, formatTokens, modelName, sameModel } from '@/lib/format'
@@ -62,6 +61,7 @@ import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
+import { KeyRow } from './KeyRow'
 import { BackToChat } from './BackToChat'
 import { ConnectCliProvider } from './ConnectCliProvider'
 import { ConnectLocalProvider, LocalProviderRow } from './LocalProvider'
@@ -73,7 +73,7 @@ import { useRecoveryCodeSaved } from './RecoveryCode'
 import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
-import { ShownModels } from './ShownModels'
+import { SpendingLimitRow } from './SpendingLimitRow'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
@@ -100,73 +100,6 @@ function MonthUsage() {
         Open usage
       </Button>
     </Row>
-  )
-}
-
-/**
- * A daily or monthly amount that warns as you near it and pass it (shared/spending.ts). Empty is
- * none. It says where this day or month stands, amber from 80% and red past it.
- */
-function SpendingLimitRow() {
-  const limit = useStore((s) => s.settings?.spendingLimit ?? null)
-  const spending = useSpending()
-  const [amount, setAmount] = useState(limit ? String(limit.amount) : '')
-  // Kept here too, so "a day" picked before an amount is typed isn't lost.
-  const [chosenPer, setChosenPer] = useState<SpendingPeriod>(limit?.per ?? 'month')
-  const per = limit?.per ?? chosenPer
-  const save = (next: { amount: string; per: SpendingPeriod }): void => {
-    setChosenPer(next.per)
-    const value = parseSpendingAmount(next.amount)
-    // A typo goes back to the limit you had, rather than turning it off.
-    if (value === undefined) return setAmount(limit ? String(limit.amount) : '')
-    setAmount(value === null ? '' : String(value))
-    void api.settings.update({ spendingLimit: value === null ? null : { amount: value, per: next.per } })
-  }
-  return (
-    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-      <div className="min-w-0">
-        <div>Spending limit</div>
-        <div
-          className={cn(
-            'text-xs text-muted-foreground',
-            spending?.level === 'near' && 'text-amber-700 dark:text-amber-400',
-            spending?.level === 'over' && 'text-destructive',
-          )}
-        >
-          {spending
-            ? `${spendingLabel(spending)}. It warns at 80% and past it; calls still go.`
-            : 'None. Set one to be warned as you near it; it never stops a call.'}
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span className="text-muted-foreground">$</span>
-        <Input
-          aria-label="Spending limit in dollars"
-          inputMode="decimal"
-          placeholder="None"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          onBlur={() => save({ amount, per })}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          className="h-7 w-20 text-right tabular-nums"
-        />
-        <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
-          {(['day', 'month'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => save({ amount, per: p })}
-              className={cn(
-                'rounded-md px-2.5 py-0.5 text-xs text-muted-foreground',
-                per === p && 'bg-card text-foreground shadow-sm',
-              )}
-            >
-              a {p}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -432,6 +365,8 @@ export function SettingsView() {
   }
   const withKeys = providers.filter((p) => p.connected)
   const withoutKeys = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !p.connected)
+  // Each provider once, as a key for it can always be added (8.16a): the first, or another.
+  const keyKinds = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !isExtraKey(p.id))
   const cliToConnect = providers.filter((p): p is CliProviderInfo => p.auth === 'cli' && !p.connected)
   const localToConnect = providers.filter((p): p is LocalProviderInfo => p.auth === 'local' && !p.connected)
 
@@ -444,25 +379,15 @@ export function SettingsView() {
           {withKeys.map((p) =>
             p.auth === 'local' ? (
               <LocalProviderRow key={p.id} provider={p} />
+            ) : p.auth === 'api-key' ? (
+              <KeyRow key={p.id} provider={p} />
             ) : (
-              <Row
-                key={p.id}
-                label={p.name}
-                hint={[
-                  `${p.status} · ${p.models.length} models${p.auth === 'api-key' && p.choosesModels ? ' listed' : ''}`,
-                  p.auth === 'api-key' && p.keyNote,
-                ]
-                  .filter(Boolean)
-                  .join('. ')}
-              >
-                <div className="flex items-center gap-1.5">
-                  {p.auth === 'api-key' && p.choosesModels && <ShownModels provider={p} />}
-                  <ConfirmButton
-                    label={p.auth === 'api-key' ? 'Remove' : 'Disconnect'}
-                    confirm={p.auth === 'api-key' ? 'Remove key?' : 'Disconnect?'}
-                    onConfirm={() => void api.providers.disconnect(p.id)}
-                  />
-                </div>
+              <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
+                <ConfirmButton
+                  label="Disconnect"
+                  confirm="Disconnect?"
+                  onConfirm={() => void api.providers.disconnect(p.id)}
+                />
               </Row>
             ),
           )}
@@ -478,13 +403,20 @@ export function SettingsView() {
               <ConnectLocalProvider provider={p} />
             </div>
           ))}
-          {withoutKeys.length > 0 &&
+          {keyKinds.length > 0 &&
             (adding || withKeys.length === 0 ? (
               <div className="px-3.5 py-3">
-                <AddKeyForm providers={withoutKeys} onAdded={() => setAdding(false)} />
+                <AddKeyForm providers={keyKinds} onAdded={() => setAdding(false)} />
               </div>
             ) : (
-              <Row label="Add another key" hint={`Unlocks ${listOf(withoutKeys.map((p) => p.name))} models`}>
+              <Row
+                label="Add another key"
+                hint={
+                  withoutKeys.length > 0
+                    ? `Unlocks ${listOf(withoutKeys.map((p) => p.name))} models, or adds a second key, like a work one`
+                    : 'A second key for a provider, like a work one'
+                }
+              >
                 <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
                   Add key
                 </Button>

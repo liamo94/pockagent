@@ -199,7 +199,8 @@ above the composer says so, with what the next message will cost and what it wou
 35K tokens to it again: about $0.0069, where it'd be $0.00035 while cached."
 
 The cache is cold once its time has passed since the last reply on the chat's model (each model
-has its own). Claude's is the Prompt cache setting, on a key or through OpenRouter. OpenAI's we
+has its own, and so does each key: the cache belongs to the account behind a key, so moving a chat
+to another key (8.16a) starts it cold, and pockagent can't tell whether two keys share an account). Claude's is the Prompt cache setting, on a key or through OpenRouter. OpenAI's we
 take as 10 minutes, since it keeps a prompt for 5 to 10 minutes of quiet and doesn't say which.
 OpenRouter's other models aren't followed. Compacting makes it cold at
 once, since the summary goes in the system prompt and so changes the start. Claude Code is left

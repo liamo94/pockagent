@@ -1,4 +1,5 @@
-import type { CliProvider } from '../definition'
+import { KnownError } from '../../errors'
+import type { ApiKeyProvider, CliProvider } from '../definition'
 import { MOCK_LIMITS, MockModel, MockTranscriptionModel } from '../mock-model'
 
 /**
@@ -40,4 +41,42 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   languageModel: (_connection, modelId) => new MockModel(modelId),
   // Only used without an OpenAI key, which comes first.
   transcription: { modelId: 'mock-transcribe', model: () => new MockTranscriptionModel() },
+}
+
+/**
+ * Mock's replies behind an API key (8.16a), for trying what keys do for free: several keys for one
+ * provider, each key's usage and spending limit. Any key works but "bad", which is rejected. Its
+ * calls are priced, at Sonnet's rates, so they count towards spending. Dev builds only, like Mock.
+ */
+export const mockApi: ApiKeyProvider = {
+  id: 'mock-api',
+  name: 'Mock API',
+  auth: 'api-key',
+  billing: 'per-token',
+  keyUrl: 'https://github.com/liamo94/pockagent',
+  keyPlaceholder: 'Any key, or “bad” to see one rejected',
+  keyNote: 'Dev builds only: scripted replies, priced like Sonnet so spending counts. Costs nothing.',
+  readsPdf: true,
+  listModels: async (key) => {
+    if (key === 'bad') throw new KnownError('bad-key', 'The provider rejected this API key. Check it in Settings.')
+    return [
+      {
+        providerId: 'mock-api',
+        modelId: 'mock',
+        name: 'Mock',
+        price: { input: 3, output: 15 },
+        capabilities: { reasoning: true, vision: true },
+        limits: MOCK_LIMITS.mock,
+      },
+      {
+        providerId: 'mock-api',
+        modelId: 'mock-mini',
+        name: 'Mock Mini',
+        price: { input: 1, output: 5 },
+        capabilities: { vision: false },
+        limits: MOCK_LIMITS['mock-mini'],
+      },
+    ]
+  },
+  languageModel: (_key, modelId) => new MockModel(modelId),
 }

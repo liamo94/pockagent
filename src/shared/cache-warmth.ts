@@ -1,3 +1,4 @@
+import { providerKind } from './accounts'
 import { sameModel } from './model-ref'
 import { priceAt } from './pricing'
 import type { CacheTtl } from './settings'
@@ -24,7 +25,7 @@ export const isRouterClaude = (modelId: string): boolean => modelId.startsWith('
  * long as the Prompt cache setting says, writing at more than the input price.
  */
 export const cachesLikeAnthropic = ({ providerId, modelId }: ModelRef): boolean =>
-  providerId === 'anthropic' || (providerId === 'openrouter' && isRouterClaude(modelId))
+  providerKind(providerId) === 'anthropic' || (providerKind(providerId) === 'openrouter' && isRouterClaude(modelId))
 
 /**
  * How long a model keeps a chat cached after its last request, or null when we don't say: Claude
@@ -33,7 +34,7 @@ export const cachesLikeAnthropic = ({ providerId, modelId }: ModelRef): boolean 
  */
 export function cacheLasts(model: ModelRef, ttl: CacheTtl): number | null {
   if (cachesLikeAnthropic(model)) return ttl === '1h' ? 60 * 60_000 : 5 * 60_000
-  if (model.providerId === 'openai') return OPENAI_CACHE_MS
+  if (providerKind(model.providerId) === 'openai') return OPENAI_CACHE_MS
   return null
 }
 

@@ -1,3 +1,4 @@
+import { providerKind } from './accounts'
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
 import { folderName } from './folders'
@@ -367,14 +368,15 @@ export const COMMANDS = [
     id: 'add-api-key',
     title: 'Add API key…',
     runsIn: 'window',
-    when: (ctx) => ctx.providers.some((p) => p.auth === 'api-key' && !p.connected),
-    aliases: ['token', 'credentials', 'sign in'],
+    // Always, now a provider with a key can take another (8.16a).
+    when: (ctx) => ctx.providers.some((p) => p.auth === 'api-key'),
+    aliases: ['token', 'credentials', 'sign in', 'account', 'work key'],
   },
   {
     id: 'connect-claude-code',
     title: 'Connect Claude Code',
     runsIn: 'window',
-    when: (ctx) => ctx.providers.some((p) => p.id === 'claude-code' && !p.connected),
+    when: (ctx) => ctx.providers.some((p) => providerKind(p.id) === 'claude-code' && !p.connected),
   },
   {
     id: 'refresh-models',

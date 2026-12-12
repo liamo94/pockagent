@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { toast } from 'sonner'
+import { otherKey, providerLabel } from '@shared/accounts'
 import { useShallow } from 'zustand/react/shallow'
 import { shapeFieldNames, structuredCopies } from '@shared/structured'
 import { currentMessages, currentModelInfo } from '@shared/command-context'
@@ -754,6 +755,8 @@ function AssistantMessage({
   const status = useChatStatus(message.chatId)
   const retry = streaming && status?.type === 'replying' ? status.retry : undefined
   const models = useStore((s) => s.models)
+  const providers = useStore((s) => s.providers)
+  const accounts = useStore((s) => s.settings?.accounts)
   const text = messageText(message)
   const copies = structuredCopies(message)
   const recording = useRecording()
@@ -765,7 +768,10 @@ function AssistantMessage({
     ending && { text: ending.label, hint: ending.hint, warn: true },
     message.model &&
       !sameModel(message.model, chatModel) && {
-        text: modelName(models, message.model),
+        // On another key of the same provider (8.16a), the model's name alone would say nothing new.
+        text: otherKey(message.model, chatModel)
+          ? `${modelName(models, message.model)} on ${providerLabel(message.model.providerId, providers, accounts ?? {})}`
+          : modelName(models, message.model),
         hint: 'Written by a different model from the one this chat uses now',
       },
     // Said when the model was sent another level than asked, or the chat has moved on from it.

@@ -100,9 +100,10 @@ export class Transcriber {
     private deps: {
       /**
        * The model to transcribe this file with (chooseTranscription), or null when nothing can,
-       * made to tell `watch` how it's going.
+       * made to tell `watch` how it's going. `chatId` is the chat it's for, '' for a new one, so
+       * the chat's own key can do it (8.16a).
        */
-      model: (name: string, watch: TranscriptionWatch) => Promise<TranscriptionChoice | null>
+      model: (name: string, watch: TranscriptionWatch, chatId: string) => Promise<TranscriptionChoice | null>
       /** Shrinks audio to an M4A at speech quality (macOS's afconvert). */
       shrink: (data: Uint8Array, name: string) => Promise<Uint8Array>
       /** How long audio is (macOS's afinfo), or null when it can't tell. Asked last, when no one else knows. */
@@ -137,10 +138,14 @@ export class Transcriber {
     if (!type) throw new Error(`${name} isn’t an audio file pockagent can read.`)
     if (input.data.byteLength > MAX_AUDIO_BYTES) throw new Error(`${name} is too large to attach.`)
     let uploaded = false
-    const choice = await this.deps.model(name, {
-      ...(input.downloading ? { downloading: input.downloading } : {}),
-      fetch: watchUpload(() => (uploaded = true)),
-    })
+    const choice = await this.deps.model(
+      name,
+      {
+        ...(input.downloading ? { downloading: input.downloading } : {}),
+        fetch: watchUpload(() => (uploaded = true)),
+      },
+      input.chatId,
+    )
     if (!choice) {
       throw new Error(
         macReadsAudio(name)

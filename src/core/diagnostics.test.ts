@@ -16,8 +16,21 @@ describe('formatDiagnostics', () => {
       providers: [
         { id: 'anthropic', name: 'Anthropic', connected: true, status: 'sk-ant-…1234', models: [{}, {}] },
         { id: 'openai', name: 'OpenAI', connected: false, status: '', models: [] },
+        {
+          id: 'anthropic~acme',
+          name: 'Anthropic · Acme',
+          auth: 'api-key',
+          kindName: 'Anthropic',
+          connected: true,
+          status: '',
+          models: [{}],
+        },
       ] as unknown as ProviderInfo[],
-      settings: { ...DEFAULT_SETTINGS, systemPrompt: 'I am Sam and I live in Leeds.' },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        systemPrompt: 'I am Sam and I live in Leeds.',
+        defaultModel: { providerId: 'anthropic~acme', modelId: 'claude-sonnet-5' },
+      },
       chatCount: 42,
     })
 
@@ -27,6 +40,10 @@ describe('formatDiagnostics', () => {
     expect(text).toContain('  OpenAI: not connected')
     expect(text).toContain('System prompt: set')
     expect(text).toContain('Global shortcuts: toggle-window=Control+Alt+Space, new-chat=Control+Alt+N')
+    // The name you gave a key isn't in it (8.16a).
+    expect(text).toContain('  Anthropic, another key: connected, 1 models')
+    expect(text).toContain('Default model: anthropic/claude-sonnet-5, another key')
+    expect(text).not.toMatch(/acme/i)
     expect(text).not.toContain('Leeds')
     expect(text).not.toContain('sk-ant')
     expect(text).not.toContain('/Users/sam')

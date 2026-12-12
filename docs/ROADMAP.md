@@ -97,22 +97,13 @@ each extra key its own provider.
       its row in Settings, or flips a switch in place.
     - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
       price and limits, beside the list.
-16. **More than one key or account per provider** (Liam, before Phase 8; design first). A work
-    and a personal Anthropic key, two OpenRouter keys with their own budgets, a free and a paid
-    Gemini key, two Claude Code logins. Decide first:
-    - **The shape.** Each extra key as its own provider ("Anthropic · Work"), so everything keyed
-      by provider (model lists, refused models, shown models, spending, the prompt cache) keeps
-      working, or an account inside a provider, which touches every `ModelRef` and saved chat. The
-      first looks far cheaper; check what it does to the pickers.
-    - **Which one a chat uses.** A default per provider, a choice per chat, and per persona or
-      project (8.6), which is where it pays: a work folder always bills the work key.
-    - **What's kept apart:** Usage and spending limits per account; the prompt cache is per
-      organisation, so switching a chat's account makes its next message cold; each account's model
-      list can differ (Gemini's free tier refuses some).
-    - **Claude Code:** one login per config folder, so a second account is a second
-      `CLAUDE_CONFIG_DIR` that pockagent sets when it runs the CLI.
-    - **Not falling over to another key by itself** when one hits a limit, unless you turn that on:
-      it moves the bill somewhere you didn't choose.
+16. **More than one key or account per provider** (Liam, before Phase 8). Several API keys per
+    provider are done (8.16a): each extra key is a provider of its own, "Anthropic · Work", with
+    its own models, usage and limit, and nothing falls over between keys. A project (8.6) will
+    pick its key, which is where it pays: a work folder always bills the work key. Left:
+    - **A second Claude Code login** (8.16b). Claude Code keeps one login per config folder, so a
+      second account is a second `CLAUDE_CONFIG_DIR` that pockagent sets when it runs the CLI,
+      shown as "Claude Code · Work" the way a second key is.
 
 ## Phase 9: Tools, MCP and agents
 
@@ -331,6 +322,15 @@ screen.
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
     attachment's Describe (`AttachmentChip.tsx`). Add them there, one group per table or image.
+  - **Move a removed key's chats in one go** (from 8.16a). Removing a key leaves its chats on
+    it, and each one says so when you send. Offer "Move its 12 chats to Anthropic" with the
+    removal, which puts each on the same model on the key you pick (`chats.setModel`), so you
+    don't switch them one at a time. Their next messages start cold.
+  - **A new chat's audio on the key picked for it** (from 8.16a). Audio attached before a new
+    chat's first message is transcribed with the default model's key (`transcribe` gets `''` for
+    its chat), not the one you picked for the draft. Pass the draft's model with it.
+  - **Clear a key's name** (from 8.16a). Rename can't empty a first key's name back to plain
+    "Anthropic": `useInlineEdit` doesn't save an empty draft. `renameKey` already takes `''`.
   - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
     them in each row, the way search snippets already mark theirs.
   - **Starred models on keys** (from switching models by key, Phase 8). Star models in the

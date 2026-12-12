@@ -24,6 +24,8 @@ interface State {
   commandFolders: string[]
   /** The last spending warning (core/ai/spending-limit.ts), so a restart doesn't give it again. */
   spendingWarned: SpendingWarned | null
+  /** The same for each key's own limit (8.16a), by provider. */
+  keySpendingWarned: Partial<Record<ProviderId, SpendingWarned>>
   /**
    * The recovery code (7.17) was shown or copied since the database key was made, so Settings
    * stops saying it isn't saved. Deleting state.json brings that back, which is harmless.
@@ -44,6 +46,7 @@ const DEFAULT_STATE: State = {
   picks: {},
   commandFolders: [],
   spendingWarned: null,
+  keySpendingWarned: {},
   recoveryCodeSaved: false,
   refusedModels: {},
 }
@@ -129,12 +132,14 @@ export class AppState {
     return this.state.picks
   }
 
-  spendingWarned(): SpendingWarned | null {
-    return this.state.spendingWarned
+  /** The last warning for the overall limit, or for `providerId`'s own (8.16a). */
+  spendingWarned(providerId?: ProviderId): SpendingWarned | null {
+    return providerId ? (this.state.keySpendingWarned[providerId] ?? null) : this.state.spendingWarned
   }
 
-  setSpendingWarned(warned: SpendingWarned): void {
-    this.state.spendingWarned = warned
+  setSpendingWarned(warned: SpendingWarned, providerId?: ProviderId): void {
+    if (providerId) this.state.keySpendingWarned[providerId] = warned
+    else this.state.spendingWarned = warned
     this.save()
   }
 

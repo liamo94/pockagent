@@ -1,4 +1,5 @@
 import { CheckIcon, XIcon } from 'lucide-react'
+import { providerKind } from '@shared/accounts'
 import { currentMessages } from '@shared/command-context'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
@@ -54,30 +55,46 @@ export function ModelPage({ query, close }: PageProps) {
   const addPick = useStore((s) => s.addPick)
   const currentProvider = useCurrentProvider()
   const currentModel = useCurrentModel()
+  const providers = useStore((s) => s.providers)
   const fit = useModelFit()
-  // In the provider's order before you type, so the list doesn't move about; picks break ties after.
-  const shown = fuzzySort(
-    currentProvider?.models ?? [],
-    query,
-    (m) => `${m.name} ${m.modelId}`,
-    query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
-  )
+  // A chat on a key you've removed (8.16a) switches to another provider's models: the other keys
+  // of the same provider first, with the same model at the top.
+  const groups = currentProvider
+    ? [currentProvider]
+    : providers
+        .filter((p) => p.connected)
+        .sort((a, b) => Number(sameKind(b, currentModel)) - Number(sameKind(a, currentModel)))
   const pick = (m: ModelRef): void =>
     close(() => {
       addPick(pickKey.model(m))
       void setModel(m)
     })
-  return (
-    <CommandGroup heading={currentProvider ? `${currentProvider.name} models` : 'Models'}>
-      {shown.map((m) => (
-        <CommandItem key={m.modelId} value={modelValue(m)} onSelect={() => pick(m)}>
+  return groups.map((p) => (
+    <CommandGroup key={p.id} heading={`${p.name} models`}>
+      {/* In the provider's order before you type, so the list doesn't move about; picks break ties after. */}
+      {fuzzySort(
+        currentProvider ? p.models : sameFirst(p.models, currentModel),
+        query,
+        (m) => `${m.name} ${m.modelId}`,
+        query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
+      ).map((m) => (
+        <CommandItem key={`${m.providerId}/${m.modelId}`} value={modelValue(m)} onSelect={() => pick(m)}>
           <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} />
           <ActionsHint />
         </CommandItem>
       ))}
     </CommandGroup>
-  )
+  ))
 }
+
+const sameKind = (p: { id: string }, model: ModelRef | null): boolean =>
+  !!model && providerKind(p.id) === providerKind(model.providerId)
+
+/** `models` with the one named like `model` first. */
+const sameFirst = <M extends ModelRef>(models: M[], model: ModelRef | null): M[] => [
+  ...models.filter((m) => m.modelId === model?.modelId),
+  ...models.filter((m) => m.modelId !== model?.modelId),
+]
 
 export function ThinkingPage({ query, close }: PageProps) {
   const setReasoning = useStore((s) => s.setReasoning)

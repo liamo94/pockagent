@@ -1,6 +1,8 @@
 import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
+import { extraKeys, isExtraKey, keyLabel, keyNameProblem, newKeyId, providerKind, withoutField } from '@shared/accounts'
 import { pickDefaultModel } from '@shared/default-model'
+import type { SpendingLimit } from '@shared/spending'
 import { withArticle } from '@shared/format'
 import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { sameModel } from '@shared/model-ref'
@@ -22,7 +24,9 @@ import type { SecretStore } from './secret-store'
 
 /**
  * Ties provider definitions to how you've connected them: API keys in the SecretStore,
- * CLI connections and remembered model lists in AppState, prices from the catalogue.
+ * CLI connections and remembered model lists in AppState, prices from the catalogue. A second key
+ * for a provider is a provider of its own (8.16a, shared/accounts.ts), so from here on nothing
+ * needs to know whether a provider is a key or a kind.
  */
 export class ProviderRegistry {
   /** Problems found when re-checking a CLI provider (e.g. signed out), shown in Settings. */
@@ -59,16 +63,33 @@ export class ProviderRegistry {
     return `${LOCAL_ONLY}, and ${d.name} isn’t on this Mac. Turn it off in Settings → Privacy to ${doing} it.`
   }
 
+  /**
+   * Every provider: the definitions, each one with an API key followed by your extra keys for it
+   * (8.16a), as copies with their own ID and name: "Anthropic · Work". A first key you've named is
+   * "Anthropic · Personal".
+   */
+  private get all(): ProviderDefinition[] {
+    const accounts = this.settings.settings.accounts
+    return this.definitions.flatMap((d): ProviderDefinition[] => {
+      if (d.auth !== 'api-key') return [d]
+      const key = (id: ProviderId): ApiKeyProvider => ({ ...d, id, name: keyLabel(d.name, accounts[id]?.name) })
+      return [key(d.id), ...extraKeys(accounts, d.id).map(key)]
+    })
+  }
+
   /** Every provider, with the models the pickers list: in local-only mode, only local ones'. */
   list(): Promise<ProviderInfo[]> {
     return Promise.all(
-      this.definitions.map(async (d): Promise<ProviderInfo> => {
+      this.all.map(async (d): Promise<ProviderInfo> => {
         const base = { id: d.id, name: d.name, billing: d.billing }
         if (d.auth === 'api-key') {
           const hint = await this.secrets.hint(d.id)
+          const keyName = this.settings.settings.accounts[d.id]?.name
           return {
             ...base,
             auth: 'api-key',
+            kindName: this.kindOf(d).name,
+            ...(keyName ? { keyName } : {}),
             keyUrl: d.keyUrl,
             keyPlaceholder: d.keyPlaceholder,
             ...(d.keyNote ? { keyNote: d.keyNote } : {}),
@@ -149,25 +170,90 @@ export class ProviderRegistry {
     return pickDefaultModel((await this.list()).flatMap((p) => p.models))
   }
 
-  /** Tests the key by listing models, then saves both. Returns an error message or null. */
-  async addKey(providerId: ProviderId, rawKey: string): Promise<string | null> {
-    const provider = this.find(providerId)
+  /**
+   * Tests the key by listing models, then saves both. Returns an error message or null. With a
+   * `name`, a provider that has a key already takes this one as another key (8.16a), a provider of
+   * its own; without, it replaces the first key. The first key can have a name too.
+   */
+  async addKey(providerId: ProviderId, rawKey: string, name = ''): Promise<string | null> {
+    const provider = this.find(providerKind(providerId))
     if (provider.auth !== 'api-key') return `${provider.name} doesn’t use an API key.`
     const key = rawKey.trim()
     if (!key) return 'Paste a key first.'
     if (!this.allowed(provider)) return this.refused(provider, 'add a key for')
+    const accounts = this.settings.settings.accounts
+    const named = name.trim()
+    const another = !!named && !!(await this.secrets.hint(provider.id))
+    if (named) {
+      const problem = keyNameProblem(named, provider.id, accounts, another ? undefined : provider.id)
+      if (problem) return problem
+    }
+    const same = another ? await this.savedAs(provider, key) : null
+    if (same) return `That key is saved already, as ${same}.`
+    const id = another ? newKeyId(provider.id, named, accounts) : provider.id
     try {
       const models = await provider.listModels(key)
       if (models.length === 0) return 'That key works, but it has no chat models available.'
-      await this.secrets.set(providerId, key)
-      this.state.setModels(providerId, models)
+      await this.secrets.set(id, key)
+      this.state.setModels(id, ownModels(id, models))
       // A new key may use what the last one couldn't.
-      this.state.setRefusedModels(providerId, null)
+      this.state.setRefusedModels(id, null)
     } catch (error) {
       return describeError(error)
     }
+    if (named) {
+      // A removed key with this name comes back with its limit; it's no longer removed.
+      const kept = withoutField(accounts[id], 'removed')
+      const shownModels = this.settings.settings.shownModels
+      const chosen = shownModels[provider.id]
+      this.settings.update({
+        accounts: { ...accounts, [id]: { ...kept, name: named } },
+        // A second OpenRouter key starts with the models you chose for the first.
+        ...(chosen && !shownModels[id] ? { shownModels: { ...shownModels, [id]: chosen } } : {}),
+      })
+    }
     this.onChange()
     return null
+  }
+
+  /** Which of the provider's keys is `key`, by name, or null when it's new. */
+  private async savedAs(provider: ApiKeyProvider, key: string): Promise<string | null> {
+    for (const d of this.all) {
+      if (d.auth === 'api-key' && providerKind(d.id) === provider.id && (await this.secrets.get(d.id)) === key)
+        return d.name
+    }
+    return null
+  }
+
+  /**
+   * Names a key (8.16a): "Work". An extra key has to have a name; the first key's can be cleared,
+   * and it's then just "Anthropic". Returns a problem to show, or null.
+   */
+  renameKey(providerId: ProviderId, name: string): string | null {
+    const provider = this.all.find((d) => d.id === providerId)
+    if (provider?.auth !== 'api-key') return 'There’s no key to rename.'
+    const accounts = this.settings.settings.accounts
+    const named = name.trim()
+    if (named || isExtraKey(providerId)) {
+      const problem = keyNameProblem(named, providerKind(providerId), accounts, providerId)
+      if (problem) return problem
+    }
+    const kept = withoutField(accounts[providerId], 'name')
+    this.settings.update({ accounts: { ...accounts, [providerId]: named ? { ...kept, name: named } : kept } })
+    this.onChange()
+    return null
+  }
+
+  /** Sets a key's own spending limit (8.16a, core/ai/spending-limit.ts); null for none. */
+  setKeyLimit(providerId: ProviderId, limit: SpendingLimit | null): void {
+    const accounts = this.settings.settings.accounts
+    const kept = withoutField(accounts[providerId], 'limit')
+    this.settings.update({ accounts: { ...accounts, [providerId]: limit ? { ...kept, limit } : kept } })
+  }
+
+  /** A provider's name: "Anthropic · Work". */
+  name(providerId: ProviderId): string {
+    return this.find(providerId).name
   }
 
   /**
@@ -246,9 +332,18 @@ export class ProviderRegistry {
     await Promise.all(this.definitions.map((d) => (d.auth === 'local' ? d.release?.() : undefined)))
   }
 
+  /**
+   * Removes a key, or disconnects an app. An extra key's name is kept, marked removed (8.16a), so
+   * its chats and usage still say whose it was; adding a key with that name brings it back.
+   */
   async disconnect(providerId: ProviderId): Promise<void> {
-    if (this.find(providerId).auth === 'api-key') await this.secrets.remove(providerId)
-    else this.state.setConnection(providerId, null)
+    if (this.find(providerId).auth === 'api-key') {
+      await this.secrets.remove(providerId)
+      const accounts = this.settings.settings.accounts
+      if (isExtraKey(providerId)) {
+        this.settings.update({ accounts: { ...accounts, [providerId]: { ...accounts[providerId], removed: true } } })
+      }
+    } else this.state.setConnection(providerId, null)
     this.state.setModels(providerId, null)
     this.state.setRefusedModels(providerId, null)
     this.onChange()
@@ -260,7 +355,7 @@ export class ProviderRegistry {
     const online = !this.settings.settings.localOnly
     this.refreshing ??= Promise.all([
       ...(online ? [this.catalogue.refresh()] : []),
-      ...this.definitions.filter((d) => this.allowed(d)).map((d) => this.refresh(d)),
+      ...this.all.filter((d) => this.allowed(d)).map((d) => this.refresh(d)),
     ])
       .then(() => this.onChange())
       .finally(() => {
@@ -284,7 +379,7 @@ export class ProviderRegistry {
   }
 
   billingUrl(providerId: ProviderId): string | null {
-    return this.definitions.find((d) => d.id === providerId)?.billingUrl ?? null
+    return this.lookup(providerId)?.billingUrl ?? null
   }
 
   /**
@@ -326,10 +421,12 @@ export class ProviderRegistry {
   /**
    * The first connected provider's transcription model (core/ai/transcription.ts), or null when no
    * connected provider has one. Today that's OpenAI, and Mock in development. `fetch` sends its
-   * requests, when given.
+   * requests, when given. `prefer` goes first: the chat's provider, so a chat on your work OpenAI
+   * key transcribes with it (8.16a).
    */
-  async transcriptionModel(fetch?: typeof globalThis.fetch): Promise<TranscriptionChoice | null> {
-    for (const provider of this.definitions) {
+  async transcriptionModel(fetch?: typeof globalThis.fetch, prefer?: ProviderId): Promise<TranscriptionChoice | null> {
+    const all = this.all
+    for (const provider of [...all.filter((d) => d.id === prefer), ...all.filter((d) => d.id !== prefer)]) {
       if (provider.auth === 'local' || !this.allowed(provider)) continue
       let model: TranscriptionModelV4 | null = null
       if (provider.auth === 'api-key' && provider.transcription) {
@@ -368,7 +465,7 @@ export class ProviderRegistry {
     const provider = this.find(ref.providerId)
     if (provider.auth !== 'api-key' || !provider.tokenCounter || !this.allowed(provider)) return null
     const key = await this.secrets.get(provider.id)
-    if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
+    if (!key) throw this.noKey(provider)
     return countTokens((fetch) => provider.languageModel(key, ref.modelId, fetch), provider.tokenCounter, context)
   }
 
@@ -380,7 +477,7 @@ export class ProviderRegistry {
   ): Promise<LanguageModelV4> {
     if (provider.auth === 'api-key') {
       const key = await this.secrets.get(provider.id)
-      if (!key) throw new Error(`Add ${withArticle(provider.name)} key in Settings to use this model.`)
+      if (!key) throw this.noKey(provider)
       return this.hidesWhenRefused(provider.languageModel(key, ref.modelId, fetch), ref)
     }
     if (provider.auth === 'local') {
@@ -426,6 +523,19 @@ export class ProviderRegistry {
         },
       },
     })
+  }
+
+  /**
+   * Why a keyed provider's model can't be used: it has no key. An extra key you removed (8.16a)
+   * offers Switch model (`model-unavailable`), with the same model on another key first.
+   */
+  private noKey(provider: ApiKeyProvider): Error {
+    return isExtraKey(provider.id)
+      ? new KnownError(
+          'model-unavailable',
+          `The ${provider.name} key was removed. Switch model to carry on with another key.`,
+        )
+      : new Error(`Add ${withArticle(this.kindOf(provider).name)} key in Settings to use this model.`)
   }
 
   /** Where a local app was found, or null before Connect. */
@@ -478,9 +588,26 @@ export class ProviderRegistry {
   }
 
   private find(providerId: ProviderId): ProviderDefinition {
-    const provider = this.definitions.find((d) => d.id === providerId)
+    const provider = this.lookup(providerId)
     if (!provider) throw new Error(`pockagent doesn’t know a provider called ${providerId}.`)
     return provider
+  }
+
+  /**
+   * A provider by ID. An extra key you've removed (8.16a) is still found, as its kind without a key,
+   * so a chat on it still knows what its model can do, and says the key was removed when you send.
+   */
+  private lookup(providerId: ProviderId): ProviderDefinition | undefined {
+    const found = this.all.find((d) => d.id === providerId)
+    if (found || !isExtraKey(providerId)) return found
+    const kind = this.definitions.find((d) => d.id === providerKind(providerId))
+    if (kind?.auth !== 'api-key') return undefined
+    return { ...kind, id: providerId, name: keyLabel(kind.name, this.settings.settings.accounts[providerId]?.name) }
+  }
+
+  /** The provider a key is for, as defined: Anthropic for Anthropic · Work. */
+  private kindOf(provider: ProviderDefinition): ProviderDefinition {
+    return this.definitions.find((d) => d.id === providerKind(provider.id)) ?? provider
   }
 
   private async refresh(provider: ProviderDefinition): Promise<void> {
@@ -510,7 +637,7 @@ export class ProviderRegistry {
     const key = await this.secrets.get(provider.id)
     if (!key) return
     try {
-      this.state.setModels(provider.id, await provider.listModels(key))
+      this.state.setModels(provider.id, ownModels(provider.id, await provider.listModels(key)))
     } catch {
       // Offline or a temporary error: the saved list is still fine.
     }
@@ -529,6 +656,10 @@ export class ProviderRegistry {
     }
   }
 }
+
+/** A key's models, named as its own: a provider lists them under its kind's ID (8.16a). */
+const ownModels = (providerId: ProviderId, models: ModelInfo[]): ModelInfo[] =>
+  models.map((m) => (m.providerId === providerId ? m : { ...m, providerId }))
 
 /**
  * Whether the model gets PDFs whole: models.dev says it reads them, or its provider takes PDFs and

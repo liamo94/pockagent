@@ -237,5 +237,12 @@ is. It saves what it last warned about, so a restart doesn't warn again, and a n
 over. It warns and never blocks: a reply cut off halfway would still have cost money, and a limit
 reached in the middle of something is better as a warning than an error.
 
+A key can have a limit of its own too (8.16a), in its row in Settings → Providers: two OpenRouter
+keys with their own budgets, say. It counts only that key's calls, since each logged call names the
+provider it went to and an extra key is a provider of its own
+([several keys](models-and-providers.md#several-keys-for-one-provider)), and its warning names the
+key: "Anthropic · Work has spent $8.10 of its $10.00 limit this month". The usage dashboard adds
+up by account the same way.
+
 It's only as right as the prices, which is why a long prompt's price matters (above): on a key, no
 billed cost comes back, so the limit adds up what pockagent works out.

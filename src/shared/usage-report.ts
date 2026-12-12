@@ -1,11 +1,12 @@
 import { sameModel } from './model-ref'
 import { costOf } from './pricing'
-import type { ModelRef, RequestLabel, UsageEntry } from './types'
+import type { ModelRef, ProviderId, RequestLabel, UsageEntry } from './types'
 import { totalUsage, type UsageTotal } from './usage-display'
 
 /**
  * The usage dashboard's numbers: the usage log (every model call, core/ai/usage-meter.ts) added up
- * for a stretch of time, by day or month, by model and by what each call was for. See
+ * for a stretch of time, by day or month, by model, by provider (each key its own, 8.16a) and by
+ * what each call was for. See
  * docs/concepts/tokens-and-cost.md.
  */
 
@@ -33,6 +34,8 @@ export interface UsageReport {
   /** What the bars show: money when anything was priced, else tokens (all on a plan). */
   measure: 'cost' | 'tokens'
   byModel: { model: ModelRef; calls: number; total: UsageTotal }[]
+  /** By provider, where each API key is one of its own: "Anthropic · Work" (8.16a). */
+  byProvider: { providerId: ProviderId; calls: number; total: UsageTotal }[]
   byKind: { kind: RequestLabel['kind']; calls: number; total: UsageTotal }[]
 }
 
@@ -86,6 +89,11 @@ export function usageReport(entries: UsageEntry[], range: UsageRange, now = Date
       calls: group.length,
       total: totalUsage(group.map((e) => e.usage)),
     })),
+    byProvider: groupBy(
+      shown,
+      (e) => e.model.providerId,
+      (a, b) => a === b,
+    ).map(([providerId, group]) => ({ providerId, calls: group.length, total: totalUsage(group.map((e) => e.usage)) })),
     byKind: groupBy(
       shown,
       (e) => e.kind,

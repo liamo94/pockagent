@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { periodStart, spendingOf, type Spending } from '@shared/spending'
-import type { UsageEntry } from '@shared/types'
+import { periodStart, spendingOf, type Spending, type SpendingLimit } from '@shared/spending'
+import type { ProviderId, UsageEntry } from '@shared/types'
 import { api } from '@/lib/api'
 import { useStore } from '@/lib/store'
 
 /**
  * This day's or month's spending against your limit (shared/spending.ts), kept up as calls are
- * logged. Null with no limit, or until it's loaded.
+ * logged: the overall limit's, or with `providerId`, that key's own (8.16a), counting only its
+ * calls. Null with no limit, or until it's loaded.
  */
-export function useSpending(): Spending | null {
-  const limit = useStore((s) => s.settings?.spendingLimit ?? null)
+export function useSpending(providerId?: ProviderId): Spending | null {
+  const limit = useStore(
+    (s): SpendingLimit | null =>
+      (providerId ? s.settings?.accounts[providerId]?.limit : s.settings?.spendingLimit) ?? null,
+  )
   const per = limit?.per
   const [entries, setEntries] = useState<{ per: string; entries: UsageEntry[] } | null>(null)
   useEffect(() => {
@@ -27,5 +31,9 @@ export function useSpending(): Spending | null {
       stop()
     }
   }, [per])
-  return limit && entries?.per === limit.per ? spendingOf(entries.entries, limit) : null
+  if (!limit || entries?.per !== limit.per) return null
+  return spendingOf(
+    providerId ? entries.entries.filter((e) => e.model.providerId === providerId) : entries.entries,
+    limit,
+  )
 }

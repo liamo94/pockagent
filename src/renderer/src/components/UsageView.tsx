@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { isExtraKey, providerKind, providerLabel } from '@shared/accounts'
 import { formatTokens } from '@shared/format'
 import { spendingLabel } from '@shared/spending'
-import type { UsageEntry } from '@shared/types'
+import type { ModelRef, UsageEntry } from '@shared/types'
 import { formatCost, type UsageTotal } from '@shared/usage-display'
 import { rangeStart, USAGE_RANGES, usageReport, type UsageBucket, type UsageRange } from '@shared/usage-report'
 import { api } from '@/lib/api'
@@ -174,6 +175,8 @@ export function UsageView() {
   // Kept with the range they were loaded for, so a slow load for the last range can't stand in.
   const [loaded, setLoaded] = useState<{ range: UsageRange; entries: UsageEntry[] } | null>(null)
   const models = useStore((s) => s.models)
+  const providers = useStore((s) => s.providers)
+  const accounts = useStore((s) => s.settings?.accounts)
   const limit = useStore((s) => s.settings?.spendingLimit ?? null)
   const spending = useSpending()
 
@@ -194,6 +197,12 @@ export function UsageView() {
   }, [range])
 
   const report = loaded?.range === range ? usageReport(loaded.entries, range) : null
+  const keyName = (id: string): string => providerLabel(id, providers, accounts ?? {})
+  // A model is named with its key once its provider has more than one (8.16a).
+  const twoKeys = (id: string): boolean =>
+    Object.keys(accounts ?? {}).some((other) => isExtraKey(other) && providerKind(other) === providerKind(id))
+  const nameOf = (model: ModelRef): string =>
+    twoKeys(model.providerId) ? `${modelName(models, model)} · ${keyName(model.providerId)}` : modelName(models, model)
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-2">
       <BackToChat className="px-2.5 py-1.5" />
@@ -266,10 +275,19 @@ export function UsageView() {
                 }
               />
               <Table
+                heading="Account"
+                rows={report.byProvider.map((p) => ({
+                  key: p.providerId,
+                  name: keyName(p.providerId),
+                  calls: p.calls,
+                  total: p.total,
+                }))}
+              />
+              <Table
                 heading="Model"
                 rows={report.byModel.map((m) => ({
                   key: `${m.model.providerId}/${m.model.modelId}`,
-                  name: modelName(models, m.model),
+                  name: nameOf(m.model),
                   calls: m.calls,
                   total: m.total,
                 }))}
