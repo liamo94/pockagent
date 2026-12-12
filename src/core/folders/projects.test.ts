@@ -34,4 +34,14 @@ describe('projects on disk', () => {
     const inside = { folder: repo } as Project
     expect(await agentProject(repo, [inside], home)).toBeNull()
   })
+
+  it('never makes your home folder a project, or one it is in', async () => {
+    const home = scratch()
+    writeFileSync(join(home, 'CLAUDE.md'), 'Everywhere.')
+    const sessions = join(home, '.claude', 'projects', 'home')
+    mkdirSync(sessions, { recursive: true })
+    writeFileSync(join(sessions, 's.jsonl'), `${JSON.stringify({ cwd: home })}\n`)
+    expect(await agentProject(home, [], home)).toBeNull()
+    expect(await agentProject(join(home, '..'), [], home)).toBeNull()
+  })
 })

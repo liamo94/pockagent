@@ -24,6 +24,7 @@ import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
+import { clearEditorCopies } from './api/chats'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
 import { registerSchemes, serveAttachments } from './attachments'
@@ -370,9 +371,11 @@ async function start(): Promise<void> {
   }
   serveAttachments(store)
   previews.serve()
-  // Copies opened, and audio being transcribed, before a crash or a forced quit.
+  // Copies opened, and audio being transcribed, before a crash or a forced quit. And chats copied
+  // for an editor or handed to another app last time (8.8).
   clearCopies()
   clearAudioFiles()
+  clearEditorCopies()
   serveApi(createApi(ctx), chatWindow.win.webContents)
 
   applySettings(settings.settings)

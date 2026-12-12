@@ -83,11 +83,8 @@ each extra key its own provider.
     file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
     typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
     and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
-    result (⌘↩), and typed arguments with asking from ⌘K (8.15e). Left for group C:
-    - **Every setting reachable:** typing a setting's name ("cache", "notifications") jumps to
-      its row in Settings, or flips a switch in place.
-    - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
-      price and limits, beside the list.
+    result (⌘↩), typed arguments with asking from ⌘K (8.15e), every setting (8.15f), and
+    previews beside the list in the expanded window (8.15g). All done.
 16. **More than one key or account per provider** (Liam, before Phase 8). Done: several API keys
     per provider (8.16a) and a second Claude Code login (8.16b). Each extra key or login is a
     provider of its own, "Anthropic · Work" or "Claude Code · Work", with its own models, usage
@@ -323,6 +320,9 @@ screen.
   - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
     `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
     Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
+  - **Each shortcut as a setting in ⌘K** (from 8.15f). ⌘K finds "Shortcuts in pockagent" as a
+    whole; "shortcut for new chat" could jump to that command's row. Add an entry per command
+    in `SETTING_ENTRIES` (`shared/setting-entries.ts`), labelled as its row is.
   - **More commands that take what you type** (from 8.15e). System prompt ›, Find in chat › and
     Run saved prompt › with its input are the next ones; each is an entry in
     `ARGUMENT_COMMANDS` (`shared/command-args.ts`) and a page.
@@ -340,6 +340,14 @@ screen.
   - **A project's notes in the pin strip** (from 8.6). A chat's pins show as chips above the
     composer, but its project's notes only show in Settings. Show them there too, marked as the
     project's, so you can see everything the chat sends.
+  - **Remember a project you deleted** (from Review 3 of Phase 8). Linking a folder Claude Code or
+    Codex works in makes it a project (`agentProject` in `core/folders/projects.ts`), even one you
+    deleted, so it comes back with its CLAUDE.md switch on. Keep the folders of deleted agent
+    projects (state.json) and skip them, until you make one a project yourself.
+  - **Stop a Claude Code sign-in after leaving Settings** (from Review 3 of Phase 8). Add login's
+    form (`AddLoginForm.tsx`) holds the only Stop, so leaving Settings while it waits leaves the
+    sign-in running until it times out, and Add login again says "Finish signing in to the other
+    login first." Stop it when the form goes, or show the waiting sign-in again when Settings opens.
   - **Paste a sign-in code** (from 8.16b). When the browser can't hand the login back to Claude
     Code (signing in on another device), Claude's page shows a code that `claude auth login`
     reads on stdin. Add a field for it beside the sign-in page link (`signIn` in

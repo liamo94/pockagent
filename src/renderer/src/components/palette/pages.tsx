@@ -8,6 +8,7 @@ import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromP
 import { FolderPage } from './folder-page'
 import { HandoffPage } from './handoff-page'
 import { AskModelPage, PinNotePage, RememberPage } from './argument-pages'
+import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
@@ -73,4 +74,5 @@ export const PAGES: Record<PalettePage, Page> = {
   },
   'pin-note': { placeholder: 'A note to pin…', Body: PinNotePage, chip: 'Pin note', empty: 'Type a note to pin.' },
   ask: { placeholder: 'Your question…', Body: AskModelPage, empty: 'Type a question.' },
+  setting: { placeholder: 'Choose…', Body: SettingChoicePage },
 }

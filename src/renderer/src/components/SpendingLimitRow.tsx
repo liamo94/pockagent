@@ -32,7 +32,10 @@ export function SpendingLimitRow({ providerId }: { providerId?: ProviderId }) {
     void (providerId ? api.providers.setKeyLimit(providerId, chosen) : api.settings.update({ spendingLimit: chosen }))
   }
   return (
-    <div className={cn('flex items-center justify-between gap-4', providerId ? 'pt-2' : 'px-3.5 py-2.5')}>
+    <div
+      data-setting={providerId ? undefined : 'Spending limit'}
+      className={cn('flex items-center justify-between gap-4', providerId ? 'pt-2' : 'px-3.5 py-2.5')}
+    >
       <div className="min-w-0">
         <div className={cn(providerId && 'text-xs')}>{providerId ? 'This key’s limit' : 'Spending limit'}</div>
         <div

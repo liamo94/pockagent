@@ -91,6 +91,7 @@ export type PalettePage =
   | 'remember'
   | 'pin-note'
   | 'ask'
+  | 'setting'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -249,6 +250,10 @@ interface State {
   chatFilter: ChatFilter | null
   /** The model ⌘K's "Ask <model> ›" asks (8.15e), set by Tab on a model. */
   askModel: ModelRef | null
+  /** The setting Settings scrolls to and highlights, by label (8.15f), until it has. */
+  settingToShow: string | null
+  /** The setting whose choices ⌘K lists (8.15f), by label. */
+  settingChoice: string | null
   /**
    * A second model that answers each message too, side by side (6.9), per chat ('' for a new
    * one), until you turn it off. Only for this session.
@@ -337,6 +342,10 @@ interface Actions {
   newChatInProject(projectId: string): Promise<void>
   /** Shows only one project's or folder's chats in the sidebar (8.7), or all of them (null). */
   setChatFilter(filter: ChatFilter | null): void
+  /** Opens Settings at a setting's row, highlighted (8.15f), or null once it's shown. */
+  showSetting(label: string | null): void
+  /** Opens ⌘K's list of a setting's choices (8.15f). */
+  chooseSetting(label: string): void
   /** Opens ⌘K's "Ask <model> ›" for `model` (8.15e), with `query` typed if given. */
   askWith(model: ModelRef, query?: string): void
   setAddingKey(adding: boolean): void
@@ -965,6 +974,8 @@ export const useStore = create<StoreState>()((set, get) => {
     projectToEdit: null,
     chatFilter: null,
     askModel: null,
+    settingToShow: null,
+    settingChoice: null,
     pins: {},
     pinEditor: null,
     memories: [],
@@ -1088,6 +1099,9 @@ export const useStore = create<StoreState>()((set, get) => {
       set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
     editProject: (projectId) =>
       set(projectId ? { view: 'settings', palette: null, projectToEdit: projectId } : { projectToEdit: null }),
+    showSetting: (label) =>
+      set(label ? { view: 'settings', palette: null, settingToShow: label } : { settingToShow: null }),
+    chooseSetting: (settingChoice) => set({ settingChoice, palette: { page: 'setting' } }),
     askWith: (askModel, query) => set({ askModel, palette: { page: 'ask', ...(query ? { query } : {}) } }),
     setChatFilter(chatFilter) {
       set({ chatFilter })
