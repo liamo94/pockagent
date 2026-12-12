@@ -340,4 +340,4 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **8.15f Every setting in ⌘K:** typing a setting's name finds it (`,` lists them all); switches
   flip with Undo, choices list in ⌘K, and the rest open Settings at their row. #190
 - **8.15g Previews in ⌘K:** in the expanded window, a pane beside the list shows the highlighted
-  chat's last messages, a model's price and limits, or a prompt's or persona's text. #PR
+  chat's last messages, a model's price and limits, or a prompt's or persona's text. #191
