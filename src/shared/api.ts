@@ -55,6 +55,8 @@ export interface PockagentApi {
     countUnused(keep: KeepChats): Promise<number>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
+    /** Links the chat to a folder (8.1), its working folder, or unlinks it with null. */
+    setFolder(chatId: string, folder: string | null): Promise<void>
     /**
      * Gives the chat its own system prompt, or null to go back to your custom instructions. It's
      * no longer the persona's, so the chat stops showing one.
@@ -227,7 +229,10 @@ export interface PockagentApi {
      */
     saveAs(file: AttachmentFile): Promise<string | null>
   }
-  /** Folders, attached as a file tree plus the files you tick (shared/folders.ts). */
+  /**
+   * Folders, attached as a file tree plus the files you tick (shared/folders.ts), or linked to a
+   * chat as its working folder (8.1, core/folders/working-folder.ts).
+   */
   folders: {
     /** Asks for a folder with macOS's open dialog, and lists it. Null if you cancel. */
     choose(): Promise<FolderListing | null>
@@ -241,6 +246,17 @@ export interface PockagentApi {
       folderId: string,
       paths: string[],
     ): Promise<({ path: string; data: Uint8Array } | { path: string; error: string })[]>
+    /** Your home folder, which paths show as `~`. */
+    home(): Promise<string>
+    /** Folders to link, most recently used first: your chats', and Claude Code's and Codex's. */
+    recent(): Promise<string[]>
+    /**
+     * The full path of the folder you typed, from the chat's folder `from` (or your home folder)
+     * as `cd` would go, or null if there's no folder there.
+     */
+    find(typed: string, from: string | null): Promise<string | null>
+    /** Asks for a folder to link with macOS's open dialog. Null if you cancel. */
+    pick(): Promise<string | null>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -440,6 +456,7 @@ export const API_METHODS = {
     countUnused: true,
     rename: true,
     setModel: true,
+    setFolder: true,
     setSystemPrompt: true,
     setReasoning: true,
     configure: true,
@@ -503,7 +520,7 @@ export const API_METHODS = {
     choose: true,
     screenshot: true,
   },
-  folders: { choose: true, open: true, read: true },
+  folders: { choose: true, open: true, read: true, home: true, recent: true, find: true, pick: true },
   clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
   window: {
     ready: true,

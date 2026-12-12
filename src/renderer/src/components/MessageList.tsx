@@ -32,6 +32,7 @@ import { shapeFieldNames, structuredCopies } from '@shared/structured'
 import { currentMessages, currentModelInfo } from '@shared/command-context'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
+import { folderChangedTo, shortPath } from '@shared/folders'
 import { foldKey } from '@shared/open-folds'
 import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
@@ -862,6 +863,24 @@ function AssistantMessage({
  * Where a summary stands in for the messages above it: the model is sent the summary instead of
  * them. Shows "Summarising…" while one is being written. See docs/concepts/compaction.md.
  */
+/** Where the chat's folder changed (8.1): what follows was written there, or with none. */
+function FolderLine({ folder }: { folder: string | null }) {
+  const home = useStore((s) => s.home)
+  return (
+    <div className="flex items-center gap-3 pb-6 text-xs text-muted-foreground">
+      <div className="h-px flex-1 bg-border" />
+      <span
+        className="flex max-w-[75%] min-w-0 items-center gap-1.5"
+        title="Where @ paths and ! commands start from here on"
+      >
+        <FolderIcon className="size-3 shrink-0" />
+        <span className="truncate">{folder ? `Folder: ${shortPath(folder, home)}` : 'No folder'}</span>
+      </span>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
 function SummaryDivider({ message }: { message?: Message }) {
   const [open, setOpen] = useFold(foldKey(message?.id ?? ''))
   const models = useStore((s) => s.models)
@@ -1091,7 +1110,20 @@ export function MessageList({ messages }: { messages: Message[] }) {
       clearSelected(false),
   })
 
+  // Where the chat's folder changed (8.1), a quiet line says so above the message.
   const renderRow = (row: Row) => {
+    const moved = row.message ? folderChangedTo(messages, row.index) : null
+    return moved ? (
+      <>
+        <FolderLine folder={moved.folder} />
+        {renderMessage(row)}
+      </>
+    ) : (
+      renderMessage(row)
+    )
+  }
+
+  const renderMessage = (row: Row) => {
     if (!row.message) return <SummaryDivider />
     const { message: m, index: i } = row
     if (m.role === 'summary') return <SummaryDivider message={m} />

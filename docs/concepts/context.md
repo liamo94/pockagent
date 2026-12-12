@@ -214,6 +214,25 @@ The files you tick can take up to half the model's room together, as for PDFs, s
 never makes the chat compact. Their contents are copied when you tick them and saved with the
 message, so the chat still makes sense after the files change.
 
+### A chat's working folder
+
+Attaching a folder sends it. Linking one doesn't (8.1, `core/folders/working-folder.ts`): a
+linked folder is the chat's **working directory**, the place relative paths start, like a
+terminal's current folder after `cd`. Nothing about it reaches the model by itself. It decides
+where `@` paths, Link code and `!` commands look, and those send what they find as ordinary
+context.
+
+Agent harnesses lean on the same idea much harder. Claude Code and Codex start in a folder, and
+that folder scopes the agent: its file tools resolve paths from there, it reads the folder's
+`CLAUDE.md` or `AGENTS.md` as instructions, and it loads the folder's own settings, hooks and
+all. Picking the working directory picks what the agent can see and change. That's why
+pockagent's Claude Code still runs in an empty folder: running it in the linked one would hand a
+model with no approvals yet the run of your repo. Phase 9 adds the approvals first.
+
+The folder can change as the chat goes, and each message keeps the one it was written in, so a
+later message's `@src/app.ts` and an earlier one's can mean different files without either
+being wrong.
+
 ## Pages from links
 
 A web page's HTML is mostly not the page: menus, scripts, ads, cookie banners and footers. Sent

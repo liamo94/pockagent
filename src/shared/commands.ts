@@ -1,5 +1,6 @@
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
+import { folderName } from './folders'
 import { pickKey } from './frecency'
 import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
@@ -33,6 +34,8 @@ export interface CommandContext {
   modelName: string | null
   /** The model the chat had before its current one, while it can switch back to it. */
   previousModel: ModelInfo | null
+  /** The folder the chat on screen is linked to (8.1), or a new chat's, as a full path. */
+  folder: string | null
   /** Your next messages go to a second model too, side by side (6.9). */
   alongside: boolean
   /** A message is waiting for the chat's reply to finish. */
@@ -654,6 +657,16 @@ export const COMMANDS = [
   },
   { id: 'attach-page', title: 'Attach page…', runsIn: 'window', aliases: ['url', 'website', 'link'] },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
+  // The chat's working folder (8.1): where @ paths and ! commands start. Nothing is sent.
+  {
+    id: 'link-folder',
+    title: 'Link folder…',
+    label: (ctx) => (ctx.folder ? `Folder: ${folderName(ctx.folder)}` : 'Link folder…'),
+    runsIn: 'window',
+    when: (ctx) => ctx.view === 'chat',
+    aliases: ['working directory', 'cwd', 'cd', 'repo', 'project folder'],
+  },
+  { id: 'unlink-folder', title: 'Unlink folder', runsIn: 'window', when: (ctx) => !!ctx.folder },
   // The shape the reply to the message you're writing has to fit, from your saved prompts' (6.34).
   { id: 'choose-shape', title: 'Reply shape…', runsIn: 'window' },
   {

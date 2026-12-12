@@ -232,6 +232,11 @@ export interface Chat extends Timestamps {
   /** The model it had before its current one, for Previous model (⌃⌘M), or null. */
   previousModel: ModelRef | null
   /**
+   * The folder it's linked to (8.1), as a full path, or null: its working directory, where `@`
+   * paths, Link code and `!` commands start. Nothing about it is sent to the model.
+   */
+  folder: string | null
+  /**
    * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
    * leave it out.
    */
@@ -540,6 +545,8 @@ export interface Message extends Timestamps {
    * same, with whether it did. Null for ordinary messages.
    */
   format: ReplyFormat | null
+  /** The folder the chat was linked to when it was written (8.1), or null. */
+  folder: string | null
   /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
@@ -685,6 +692,8 @@ export interface NewChat {
   temporary?: boolean
   /** The model picked before this one while it was a new chat, for Previous model. */
   previousModel?: ModelRef | null
+  /** The folder it's linked to (8.1), picked before its first message. */
+  folder?: string | null
 }
 
 /** Events the main process pushes to the UI. */

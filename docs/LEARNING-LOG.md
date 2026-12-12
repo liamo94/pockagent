@@ -8,6 +8,21 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: a working folder (8.1 Link folder)
+
+- **A model sees no folder; a harness picks one for it.** Linking a folder to a chat sends the
+  model nothing: a chat model with no tools can't open a path, so a path alone means nothing to
+  it. Agent harnesses work the other way round. Claude Code and Codex start in a folder, resolve
+  every file tool's path from it, read its `CLAUDE.md` or `AGENTS.md` as instructions, and load
+  its settings and hooks. Choosing the working directory chooses what the agent can see and
+  change, which is why pockagent's Claude Code stays in an empty folder until tools come with
+  approvals.
+- **Both harnesses write their working directory into every session file** (`"cwd"` near the top
+  of each `.jsonl`), which is how Link folder… lists the repos you've been working in.
+
+See [context](concepts/context.md#a-chats-working-folder) and
+[harnesses](concepts/harnesses.md).
+
 ## 2026-12-09: a price per call (Phase 7 final review)
 
 - **A long prompt's price is set per request, so a total can't tell you the tier.** A reply made

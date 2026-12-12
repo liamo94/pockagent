@@ -5,6 +5,7 @@ import { ShortcutsPage } from '../ShortcutsPage'
 import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage } from './chat-pages'
 import { MessageActionsPage } from './actions'
 import { ChatPage, RunningPage } from './chats'
+import { FolderPage } from './folder-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
 /** What every ⌘K list gets: the search, and `close`, which shuts ⌘K and then runs what was picked. */
@@ -40,4 +41,5 @@ export const PAGES: Record<PalettePage, Page> = {
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },
   link: { placeholder: 'Paste or type a link…', Body: LinkPage, empty: 'A link to a web page, like example.com/post.' },
   message: { placeholder: 'Search actions…', Body: MessageActionsPage },
+  folder: { placeholder: 'Search folders, or type a path…', Body: FolderPage },
 }

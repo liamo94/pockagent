@@ -1103,6 +1103,33 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     out, and refuses `..` and symlinks that lead outside it. It keeps the last 100 handles; a chip
     older than that says to attach the folder again. Saved prompts can't hold a folder or a page
     yet: they have nowhere to keep a page's link or a folder's ticked files.
+- **A chat can be linked to one folder, its working folder** (8.1, `core/folders/working-folder.ts`).
+  It's where `@` paths, Link code and `!` commands start, the way a terminal's current folder is
+  where relative paths start. **Linking sends the model nothing**: no path, no tree, no files.
+  See [concepts/context.md](concepts/context.md#a-chats-working-folder).
+  - **New chats start with none,** rather than the folder of the chat you were in or a default:
+    each chat links its own, and Projects (8.6) will cover "every chat in this repo". A new chat
+    keeps the folder you link before its first message, like its model.
+  - **Linked from ⌘K's Link folder…** (no default keys; it ranks up as you use it). The page lists
+    recent folders, searched by name and path, and takes a path the way `cd` does: `~/dev/x`,
+    `/opt/x`, or relative to the chat's folder (`apps/item`, `../mangle`), or your home folder
+    without one. It has "Choose a folder…" (macOS's dialog) and Unlink. Once linked, ⌘K says
+    "Folder: pockagent", and Unlink folder is a command of its own.
+  - **Recent folders** are the folders your chats are linked to, plus the ones Claude Code and
+    Codex have worked in: each session file under `~/.claude/projects` and
+    `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
+    session in each Claude Code project, the newest 300 Codex sessions). Most recently used first,
+    up to 200, leaving out folders that are gone and temporary ones (`/tmp`, `/var/folders`).
+  - **The header shows it** as a chip with the folder's name, its full path on hover. Clicking it
+    opens Link folder…. A folder that's since been moved or deleted shows a dashed red chip that
+    says so, checked when the chat opens.
+  - **You can change it as the chat goes,** like `cd`. Each message keeps the folder it was written
+    in (`messages.folder`), and a quiet line in the chat marks where it changed ("Folder:
+    ~/dev/mangle", or "No folder"). Linking before the first message isn't a change, so no line.
+    Fork and Move to a new chat keep the chat's folder, and a fork's messages keep theirs.
+  - **Claude Code still runs in its empty folder** (`harness/claude-code/cli.ts`). Running it in
+    the linked one would load the repo's own settings, hooks included, and let its tools reach the
+    files, so it waits for Phase 9's tools and approvals (9.12).
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
   prompt (`renderer/src/lib/attachment-actions.ts`).
   - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):

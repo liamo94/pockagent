@@ -36,6 +36,8 @@ export interface CommandState {
   draftModel: ModelRef | null
   /** The new chat's model before that, for Previous model. */
   draftPreviousModel: ModelRef | null
+  /** The folder a new chat is linked to before its first message (8.1). */
+  draftFolder: string | null
   /** A new chat's own system prompt, set before its first message. Null uses your custom instructions. */
   draftSystemPrompt: string | null
   /** The thinking level picked for a new chat before its first message. Null is Settings' level. */
@@ -162,6 +164,12 @@ export const currentProvider = (s: CurrentState): ProviderInfo | null =>
 export const currentModelInfo = (s: CurrentState): ModelInfo | null =>
   (currentProvider(s)?.connected && s.models.find((m) => sameModel(m, currentModel(s)))) || null
 
+/** The folder the chat is linked to (8.1), or the one picked for a new chat. Null for none. */
+export const currentFolder = (s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftFolder'>): string | null => {
+  const chat = currentChat(s)
+  return chat ? chat.folder : s.draftFolder
+}
+
 /** The thinking level the composer shows: the chat's, the one picked for a new chat, or Settings'. */
 export const currentReasoning = (s: CurrentState): ReasoningLevel =>
   currentChat(s)?.reasoning ?? newChatStart(s).reasoning ?? s.settings?.newChatThinking ?? 'provider-default'
@@ -232,6 +240,7 @@ export function commandContext(s: CommandState): CommandContext {
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
+    folder: onScreen ? currentFolder(s) : null,
     alongside: onScreen && !!s.alongside[s.currentChatId ?? ''],
     queued: onScreen && !!s.currentChatId && !!s.queued[s.currentChatId],
     recording: s.settings?.recordRequests ?? false,

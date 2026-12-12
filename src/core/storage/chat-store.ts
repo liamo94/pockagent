@@ -47,6 +47,8 @@ export interface NewMessage {
   parentId?: string | null
   /** Copy this message's attachments to it, as an edit keeps its original's. */
   attachmentsFrom?: string
+  /** The folder it was written in (8.1). Left out, the chat's folder now. */
+  folder?: string | null
   /** The shape its reply has to fit (structured output). */
   format?: ReplyFormat | null
 }
@@ -71,7 +73,11 @@ export const KEEP_DELETED_FOR = 30 * 24 * 60 * 60 * 1000
 export const KEEP_DELETED_BRIEFLY_FOR = 60 * 60 * 1000
 
 /** A new chat's settings. `temporary`: it's kept in memory, never saved (with-temporary-chats.ts). */
-export type NewChatSettings = Omit<ChatSettings, 'model'> & { temporary?: boolean; previousModel?: ModelRef | null }
+export type NewChatSettings = Omit<ChatSettings, 'model'> & {
+  temporary?: boolean
+  previousModel?: ModelRef | null
+  folder?: string | null
+}
 
 /** Every row of one chat, as SQLite has them, to move it between stores. */
 export interface ChatRows {
@@ -89,6 +95,8 @@ export interface ChatPatch {
   reasoning?: ReasoningLevel
   personaId?: string | null
   usesMemory?: boolean
+  /** The folder it's linked to (8.1), or null to unlink it. */
+  folder?: string | null
 }
 
 /**

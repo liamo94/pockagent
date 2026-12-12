@@ -240,6 +240,11 @@ export const MIGRATIONS = [
   ALTER TABLE chats ADD COLUMN previous_provider_id TEXT;
   ALTER TABLE chats ADD COLUMN previous_model_id TEXT;
   `,
+  // The folder a chat is linked to (8.1), and the one each message was sent from.
+  `
+  ALTER TABLE chats ADD COLUMN folder TEXT;
+  ALTER TABLE messages ADD COLUMN folder TEXT;
+  `,
 ]
 
 /**
@@ -343,6 +348,7 @@ interface ChatRow {
   uses_memory: number
   previous_provider_id: string | null
   previous_model_id: string | null
+  folder: string | null
   last_active_at: number
 }
 
@@ -407,6 +413,8 @@ const toPersona = (row: PersonaRow): Persona => ({
   deletedAt: row.deleted_at,
 })
 
+type ChatFolder = Pick<ChatRow, 'folder'>
+
 interface MessageRow {
   id: string
   chat_id: string
@@ -424,6 +432,7 @@ interface MessageRow {
   reasoning: string | null
   compared_with: string | null
   format: string | null
+  folder: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -462,6 +471,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
     row.previous_provider_id && row.previous_model_id
       ? { providerId: row.previous_provider_id, modelId: row.previous_model_id }
       : null,
+  folder: row.folder,
 })
 
 interface PromptRow {
@@ -520,6 +530,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   branch: null,
   comparedWith: row.compared_with,
   format: row.format ? (JSON.parse(row.format) as ReplyFormat) : null,
+  folder: row.folder,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -606,8 +617,8 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
-            previous_provider_id, previous_model_id, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            previous_provider_id, previous_model_id, folder, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -618,6 +629,7 @@ export class SqliteChatStore implements ChatStore {
         settings.personaId ?? null,
         settings.previousModel?.providerId ?? null,
         settings.previousModel?.modelId ?? null,
+        settings.folder ?? null,
         now,
         now,
       )
@@ -638,11 +650,13 @@ export class SqliteChatStore implements ChatStore {
       usesMemory: patch.usesMemory ?? current.usesMemory,
       // Switching model remembers the one it leaves, so Previous model can switch back.
       previousModel: patch.model && !sameModel(patch.model, current.model) ? current.model : current.previousModel,
+      folder: patch.folder === undefined ? current.folder : patch.folder,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
-           persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, updated_at = ?
+           persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, folder = ?,
+           updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -656,6 +670,7 @@ export class SqliteChatStore implements ChatStore {
         next.usesMemory ? 1 : 0,
         next.previousModel?.providerId ?? null,
         next.previousModel?.modelId ?? null,
+        next.folder,
         this.now(),
         id,
       )
@@ -886,8 +901,8 @@ export class SqliteChatStore implements ChatStore {
       }
       this.db
         .prepare(
-          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, usage, format, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO messages (id, chat_id, parent_id, position, role, parts, content, provider_id, model_id, status, usage, format, folder, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -902,6 +917,11 @@ export class SqliteChatStore implements ChatStore {
           input.status ?? 'complete',
           input.usage ? JSON.stringify(input.usage) : null,
           input.format ? JSON.stringify(input.format) : null,
+          // Each message keeps the folder the chat had when it was written (8.1), as `cd` would.
+          input.folder !== undefined
+            ? input.folder
+            : ((this.db.prepare('SELECT folder FROM chats WHERE id = ?').get(input.chatId) as ChatFolder | undefined)
+                ?.folder ?? null),
           now,
           now,
         )

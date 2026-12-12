@@ -34,6 +34,7 @@ const base: CommandState = {
   selectedMessageId: null,
   draftModel: null,
   draftPreviousModel: null,
+  draftFolder: null,
   draftSystemPrompt: null,
   draftReasoning: null,
   draftPersonaId: undefined,

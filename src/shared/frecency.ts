@@ -11,7 +11,7 @@ export interface Pick {
   at: number
 }
 
-/** Picks by what was picked: `command:new-chat`, `model:anthropic/opus`, `chat:<id>`, `prompt:<id>`. */
+/** Picks by what was picked: `command:new-chat`, `model:anthropic/opus`, `chat:<id>`, `prompt:<id>`, `folder:<path>`. */
 export type Picks = Record<string, Pick>
 
 export const HALF_LIFE_MS = 3.5 * 24 * 60 * 60 * 1000
@@ -25,6 +25,7 @@ export const pickKey = {
   model: (model: ModelRef): string => `model:${model.providerId}/${model.modelId}`,
   chat: (id: string): string => `chat:${id}`,
   prompt: (id: string): string => `prompt:${id}`,
+  folder: (path: string): string => `folder:${path}`,
 }
 
 /** `pick`'s score now, faded since it was worked out. */
