@@ -16,8 +16,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
     const chosen = start?.model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const reasoning = start?.reasoning ?? settings.settings.newChatThinking
-    const { systemPrompt, personaId, temporary } = start ?? {}
-    return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary })
+    const { systemPrompt, personaId, temporary, previousModel } = start ?? {}
+    return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary, previousModel })
   },
   keep: (chatId) => store.keepChat(chatId),
   countUnused: async (keep) => {

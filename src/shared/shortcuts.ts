@@ -97,7 +97,7 @@ const QUICK_VIEW_COMMANDS = [
 
 /**
  * The command `keys` run inside the window, or null. While ⌘K, a dialog or a menu is open, the
- * keys belong to it, so ⌘⌫ in an empty ⌘K search doesn't delete the chat behind it. A key held
+ * keys belong to it, so ⌘R in ⌘K doesn't regenerate the reply behind it. A key held
  * down (`repeat`) only runs commands that move through a list, so holding ⌘⇧C copies once. In
  * the compact answer view (`quickView`), only the answer's own commands run, and only once it
  * shows one (`'answer'` rather than `'asking'`).

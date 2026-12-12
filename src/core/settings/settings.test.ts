@@ -40,15 +40,22 @@ describe('settings schema', () => {
 })
 
 describe('AppState', () => {
-  it('keeps recent commands newest first, once each, and remembers them', () => {
+  it('remembers what you pick in ⌘K, and how much', () => {
     const path = join(tempDir(), 'state.json')
-    const state = new AppState(path)
-    state.addRecentCommand('new-chat')
-    state.addRecentCommand('open-settings')
-    expect(state.addRecentCommand('new-chat')).toEqual(['new-chat', 'open-settings'])
-    for (let i = 0; i < 20; i++) state.addRecentCommand(`command-${i}`)
-    expect(new AppState(path).recentCommands()).toHaveLength(10)
-    expect(new AppState(path).recentCommands()[0]).toBe('command-19')
+    const state = new AppState(path, () => 1000)
+    state.addPick('command:new-chat')
+    const picks = state.addPick('command:new-chat')
+    expect(picks['command:new-chat']!.score).toBeCloseTo(2)
+    expect(new AppState(path).picks()).toEqual(picks)
+  })
+
+  it('remembers whether the window is pinned', () => {
+    const path = join(tempDir(), 'state.json')
+    expect(new AppState(path).pinned()).toBe(false)
+    new AppState(path).setPinned(true)
+    expect(new AppState(path).pinned()).toBe(true)
+    new AppState(path).setPinned(false)
+    expect(new AppState(path).pinned()).toBe(false)
   })
 
   it('remembers the last spending warning', () => {
@@ -58,11 +65,14 @@ describe('AppState', () => {
     expect(new AppState(path).spendingWarned()).toEqual({ key: 'month:10:2026-12', level: 'near' })
   })
 
-  it('starts recent commands over when state.json has something else there', () => {
+  it('starts picks from the recent commands older versions kept, and over when they make no sense', () => {
     const path = join(tempDir(), 'state.json')
-    writeFileSync(path, JSON.stringify({ recentCommands: 'new-chat' }))
-    expect(new AppState(path).recentCommands()).toEqual([])
-    expect(new AppState(path).addRecentCommand('new-chat')).toEqual(['new-chat'])
+    writeFileSync(path, JSON.stringify({ recentCommands: ['new-chat', 'open-settings'] }))
+    const picks = new AppState(path, () => 5).picks()
+    expect(Object.keys(picks)).toEqual(['command:new-chat', 'command:open-settings'])
+    expect(picks['command:new-chat']!.score).toBeGreaterThan(picks['command:open-settings']!.score)
+    writeFileSync(path, JSON.stringify({ recentCommands: 'new-chat', picks: { x: { score: 'a' } } }))
+    expect(new AppState(path).picks()).toEqual({})
   })
 })
 

@@ -60,13 +60,14 @@ describe('commandForKeys', () => {
   const plain = { overlayOpen: false, repeat: false }
 
   it('finds the command with those keys', () => {
-    expect(commandForKeys('Command+Backspace', shortcuts, plain)).toBe('delete-chat')
+    expect(commandForKeys('Command+R', shortcuts, plain)).toBe('regenerate-reply')
+    expect(commandForKeys('Command+Backspace', shortcuts, plain)).toBeNull()
     expect(commandForKeys('Shift+Command+Y', shortcuts, plain)).toBeNull()
   })
 
   it('leaves keys to ⌘K or a menu while one is open, apart from ⌘K and ⌘/', () => {
     const overlay = { ...plain, overlayOpen: true }
-    expect(commandForKeys('Command+Backspace', shortcuts, overlay)).toBeNull()
+    expect(commandForKeys('Command+R', shortcuts, overlay)).toBeNull()
     expect(commandForKeys('Command+K', shortcuts, overlay)).toBe('open-palette')
     expect(commandForKeys('Command+/', shortcuts, overlay)).toBe('show-shortcuts')
   })

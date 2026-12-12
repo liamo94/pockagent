@@ -1,10 +1,11 @@
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
-import { fuzzySort } from './fuzzy'
+import { pickKey } from './frecency'
+import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { isListed } from './recent-chats'
-import type { Appearance, Chat, Message, ProviderInfo } from './types'
+import type { Appearance, Chat, Message, ModelInfo, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
@@ -30,6 +31,16 @@ export interface CommandContext {
   /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null
+  /** The model the chat had before its current one, while it can switch back to it. */
+  previousModel: ModelInfo | null
+  /** Your next messages go to a second model too, side by side (6.9). */
+  alongside: boolean
+  /** A message is waiting for the chat's reply to finish. */
+  queued: boolean
+  /** Record requests is on, for the inspector. */
+  recording: boolean
+  /** The chat's finished reply is meant to replace text selected in another app (⌃⌥A). */
+  replacing: boolean
   /**
    * The message whose branches ⌘K's Previous and Next branch move between: the selected one if it
    * has others, else the last on screen that does. Null when the chat has no branches. The store's
@@ -82,6 +93,13 @@ export interface CommandDefinition {
   globalShortcut?: string
   /** Whether it applies right now. ⌘K hides it and its shortcut does nothing when it doesn't. */
   when?: (ctx: CommandContext) => boolean
+  /**
+   * Why it doesn't apply, when that helps, in a few words: "needs a longer chat". ⌘K shows it on
+   * the command, dimmed, once you search for it, rather than leaving it out. Null for no row.
+   */
+  why?: (ctx: CommandContext) => string | null
+  /** Other words that find it in ⌘K: "dark" and "theme" for Appearance. A word belongs to one command. */
+  aliases?: readonly string[]
   /** False for commands ⌘K shouldn't list, like opening ⌘K. */
   inPalette?: false
   /** Holding its shortcut runs it again and again, for commands that move through a list (⌃Tab, ⌥↑). */
@@ -115,6 +133,14 @@ const canEditLast = (ctx: CommandContext): boolean =>
 
 /** The last reply has text and has finished, so pasting it won't paste half of it. */
 const canPasteLastReply = (ctx: CommandContext): boolean => !!ctx.lastReply && !ctx.busy
+
+/** Why there's no reply to copy or paste. */
+const noReply = (ctx: CommandContext): string => (ctx.busy ? 'wait for the reply to finish' : 'no reply yet')
+/** Why there's no code block to copy or paste. */
+const noCode = (ctx: CommandContext): string =>
+  ctx.lastReply && !ctx.busy ? 'the last reply has no code' : noReply(ctx)
+/** Why a command for the chat's messages doesn't apply: a new chat has none. */
+const noMessages = (): string => 'no messages yet'
 
 /** The chats in the sidebar, newest first. */
 export const listedChats = (ctx: CommandContext): Chat[] => ctx.chats.filter(isListed)
@@ -162,7 +188,18 @@ export const COMMANDS = [
     title: 'Choose model…',
     label: (ctx) => `Model: ${ctx.modelName}`,
     runsIn: 'window',
+    shortcut: 'Command+M',
     when: (ctx) => !!ctx.providerName,
+    aliases: ['llm', 'switch model'],
+  },
+  {
+    id: 'previous-model',
+    title: 'Previous model',
+    label: (ctx) => `Previous model: ${ctx.previousModel?.name}`,
+    runsIn: 'window',
+    shortcut: 'Control+Command+M',
+    when: (ctx) => !!ctx.previousModel,
+    why: (ctx) => (ctx.providerName ? 'no earlier model in this chat' : null),
   },
   {
     id: 'choose-persona',
@@ -170,19 +207,25 @@ export const COMMANDS = [
     label: (ctx) => `Persona: ${ctx.personaName ?? 'None'}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName && ctx.personas > 0,
+    why: (ctx) => (ctx.providerName ? 'make one in Settings → Personas' : null),
+    aliases: ['character', 'role'],
   },
   {
     id: 'side-by-side',
     title: 'Side by side with…',
     runsIn: 'window',
     when: (ctx) => !!ctx.providerName,
+    aliases: ['compare', 'versus'],
   },
+  { id: 'stop-side-by-side', title: 'Stop side by side', runsIn: 'window', when: (ctx) => ctx.alongside },
   {
     id: 'choose-thinking',
     title: 'Choose thinking level…',
     label: (ctx) => `Thinking: ${ctx.thinkingName}`,
     runsIn: 'window',
     when: (ctx) => !!ctx.thinkingName,
+    why: (ctx) => (ctx.providerName ? 'this model doesn’t think first' : null),
+    aliases: ['reasoning', 'effort', 'think harder'],
   },
   {
     id: 'new-chat',
@@ -190,11 +233,18 @@ export const COMMANDS = [
     runsIn: 'window',
     shortcut: 'Command+N',
     globalShortcut: 'Control+Alt+N',
+    aliases: ['blank', 'fresh', 'start over'],
   },
   // Kept in memory and gone once you leave it (7.2).
   { id: 'new-temporary-chat', title: 'New temporary chat', runsIn: 'window', shortcut: 'Shift+Command+N' },
-  { id: 'keep-chat', title: 'Keep this chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.temporary },
-  { id: 'open-chat', title: 'Open chat…', runsIn: 'window' },
+  {
+    id: 'keep-chat',
+    title: 'Keep this chat',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat?.temporary,
+    why: () => 'only in a temporary chat',
+  },
+  { id: 'open-chat', title: 'Open chat…', runsIn: 'window', aliases: ['switch chat', 'history', 'go to chat'] },
   {
     id: 'cycle-chats',
     title: 'Cycle recent chats',
@@ -214,13 +264,20 @@ export const COMMANDS = [
     repeats: true,
   },
   ...CHAT_NUMBERS.map(goToChat),
-  { id: 'next-unread-chat', title: 'Next unread chat', runsIn: 'window', when: (ctx) => !!ctx.nextUnreadChatId },
+  {
+    id: 'next-unread-chat',
+    title: 'Next unread chat',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.nextUnreadChatId,
+    why: () => 'no unread replies',
+  },
   {
     id: 'running-chats',
     title: 'Running chats…',
     label: (ctx) => `Running chats (${ctx.runningChats})…`,
     runsIn: 'window',
     when: (ctx) => ctx.runningChats > 0,
+    why: () => 'nothing running',
   },
   {
     id: 'reopen-deleted-chat',
@@ -228,6 +285,7 @@ export const COMMANDS = [
     label: (ctx) => `Reopen “${ctx.deletedChat?.title}”`,
     runsIn: 'window',
     when: (ctx) => !!ctx.deletedChat,
+    why: () => 'nothing deleted since pockagent opened',
   },
   {
     id: 'toggle-expanded',
@@ -235,6 +293,7 @@ export const COMMANDS = [
     label: (ctx) => (ctx.expanded ? 'Collapse window' : 'Expand window'),
     runsIn: 'main',
     shortcut: 'Shift+Command+E',
+    aliases: ['bigger', 'larger', 'maximise', 'maximize', 'fullscreen'],
   },
   {
     id: 'toggle-sidebar',
@@ -244,14 +303,22 @@ export const COMMANDS = [
     shortcut: 'Command+\\',
     // The small window has no sidebar.
     when: (ctx) => ctx.expanded,
+    why: () => 'only in the expanded window',
   },
   {
     id: 'toggle-pinned',
     title: 'Pin or unpin window',
     label: (ctx) => (ctx.pinned ? 'Unpin window' : 'Pin window'),
     runsIn: 'main',
+    aliases: ['always on top', 'keep open'],
   },
-  { id: 'hide-window', title: 'Hide window', runsIn: 'main', shortcut: 'Command+W' },
+  {
+    id: 'hide-window',
+    title: 'Hide window',
+    runsIn: 'main',
+    shortcut: 'Command+W',
+    aliases: ['close window', 'dismiss'],
+  },
   {
     id: 'open-settings',
     title: 'Settings…',
@@ -259,6 +326,7 @@ export const COMMANDS = [
     label: (ctx) => (ctx.view === 'settings' ? 'Close Settings' : 'Settings…'),
     runsIn: 'window',
     shortcut: 'Command+,',
+    aliases: ['preferences', 'options', 'config'],
   },
   {
     id: 'back-to-chat',
@@ -267,26 +335,35 @@ export const COMMANDS = [
     shortcut: 'Command+[',
     when: (ctx) => ctx.view !== 'chat',
   },
-  { id: 'show-shortcuts', title: 'Keyboard shortcuts…', runsIn: 'window', shortcut: 'Command+/' },
-  { id: 'show-recovery-code', title: 'Recovery code…', runsIn: 'window' },
+  {
+    id: 'show-shortcuts',
+    title: 'Keyboard shortcuts…',
+    runsIn: 'window',
+    shortcut: 'Command+/',
+    aliases: ['hotkeys', 'keybindings', 'cheat sheet'],
+  },
+  { id: 'show-recovery-code', title: 'Recovery code…', runsIn: 'window', aliases: ['backup code', 'password'] },
   { id: 'new-recovery-code', title: 'New recovery code…', runsIn: 'window' },
   {
     id: 'toggle-local-only',
     title: 'Turn local only on',
     label: (ctx) => (ctx.localOnly ? 'Turn local only off' : 'Turn local only on'),
     runsIn: 'window',
+    aliases: ['offline', 'airplane', 'no internet'],
   },
   {
     id: 'choose-appearance',
     title: 'Appearance…',
     label: (ctx) => `Appearance: ${APPEARANCE_NAMES[ctx.appearance]}`,
     runsIn: 'window',
+    aliases: ['dark', 'light', 'theme', 'night mode'],
   },
   {
     id: 'add-api-key',
     title: 'Add API key…',
     runsIn: 'window',
     when: (ctx) => ctx.providers.some((p) => p.auth === 'api-key' && !p.connected),
+    aliases: ['token', 'credentials', 'sign in'],
   },
   {
     id: 'connect-claude-code',
@@ -299,10 +376,18 @@ export const COMMANDS = [
     title: 'Refresh models',
     runsIn: 'window',
     when: (ctx) => ctx.providers.some((p) => p.connected),
+    aliases: ['reload models', 'update models'],
   },
   { id: 'open-data-folder', title: 'Open data folder', runsIn: 'main' },
   { id: 'copy-diagnostics', title: 'Copy diagnostics', runsIn: 'main' },
-  { id: 'open-inspector', title: 'Open inspector', runsIn: 'window' },
+  { id: 'open-inspector', title: 'Open inspector', runsIn: 'window', aliases: ['debug', 'raw request'] },
+  {
+    id: 'toggle-recording',
+    title: 'Turn request recording on',
+    label: (ctx) => (ctx.recording ? 'Turn request recording off' : 'Turn request recording on'),
+    runsIn: 'window',
+    aliases: ['record requests'],
+  },
   {
     id: 'quick-answer',
     title: 'Quick answer',
@@ -330,7 +415,12 @@ export const COMMANDS = [
     inPalette: false,
     inWindow: false,
   },
-  { id: 'open-usage', title: 'Usage', runsIn: 'window' },
+  {
+    id: 'open-usage',
+    title: 'Usage',
+    runsIn: 'window',
+    aliases: ['cost', 'spend', 'billing', 'tokens used', 'dashboard'],
+  },
   { id: 'copy-last-request', title: 'Copy last request', runsIn: 'main' },
   {
     id: 'paste-last-reply',
@@ -338,12 +428,14 @@ export const COMMANDS = [
     runsIn: 'window',
     shortcut: 'Command+Enter',
     when: canPasteLastReply,
+    why: noReply,
   },
   {
     id: 'paste-last-reply-markdown',
     title: 'Paste last reply as Markdown',
     runsIn: 'window',
     when: canPasteLastReply,
+    why: noReply,
   },
   {
     id: 'paste-last-reply-plain',
@@ -351,12 +443,14 @@ export const COMMANDS = [
     runsIn: 'window',
     shortcut: 'Alt+Command+Enter',
     when: canPasteLastReply,
+    why: noReply,
   },
   {
     id: 'paste-last-code-block',
     title: 'Paste last code block',
     runsIn: 'window',
     when: (ctx) => canPasteLastReply(ctx) && lastCodeBlock(ctx.lastReply!) !== null,
+    why: noCode,
   },
   {
     id: 'copy-last-reply',
@@ -364,6 +458,7 @@ export const COMMANDS = [
     runsIn: 'window',
     shortcut: 'Shift+Command+C',
     when: (ctx) => !!ctx.lastReply,
+    why: noReply,
   },
   {
     id: 'toggle-composer-preview',
@@ -371,36 +466,44 @@ export const COMMANDS = [
     runsIn: 'window',
     shortcut: 'Shift+Command+P',
     when: (ctx) => ctx.hasDraft,
+    why: () => 'write a message first',
   },
+  { id: 'edit-queued-message', title: 'Edit queued message', runsIn: 'window', when: (ctx) => ctx.queued },
   {
     id: 'copy-last-reply-markdown',
     title: 'Copy last reply as Markdown',
     runsIn: 'window',
     when: (ctx) => !!ctx.lastReply,
+    why: noReply,
   },
   {
     id: 'copy-last-reply-plain',
     title: 'Copy last reply as plain text',
     runsIn: 'window',
     when: (ctx) => !!ctx.lastReply,
+    why: noReply,
   },
   {
     id: 'copy-last-code-block',
     title: 'Copy last code block',
     runsIn: 'window',
     when: (ctx) => !!ctx.lastReply && lastCodeBlock(ctx.lastReply) !== null,
+    why: noCode,
   },
   {
     id: 'copy-chat-markdown',
     title: 'Copy chat as Markdown',
     runsIn: 'window',
     when: chatHasMessages,
+    why: noMessages,
   },
   {
     id: 'export-chat',
     title: 'Export chat…',
     runsIn: 'window',
     when: chatHasMessages,
+    why: noMessages,
+    aliases: ['save as', 'download'],
   },
   {
     id: 'open-in-editor',
@@ -408,6 +511,7 @@ export const COMMANDS = [
     label: (ctx) => (ctx.editor === 'default' ? 'Open chat in editor' : `Open chat in ${EDITORS[ctx.editor].name}`),
     runsIn: 'window',
     when: chatHasMessages,
+    why: noMessages,
   },
   {
     id: 'regenerate-reply',
@@ -416,6 +520,7 @@ export const COMMANDS = [
     runsIn: 'window',
     shortcut: 'Command+R',
     when: (ctx) => !!rerunnableReply(ctx),
+    aliases: ['retry', 'redo', 'again'],
   },
   {
     id: 'rerun-with-model',
@@ -431,6 +536,7 @@ export const COMMANDS = [
       const reply = rerunnableReply(ctx)
       return reply?.finishReason === 'length' && reply.status !== 'error'
     },
+    why: () => 'only for a reply that was cut off',
   },
   {
     id: 'edit-last-message',
@@ -448,6 +554,12 @@ export const COMMANDS = [
     repeats: true,
   },
   {
+    id: 'message-actions',
+    title: 'Actions for selected message…',
+    runsIn: 'window',
+    when: (ctx) => ctx.messageSelected,
+  },
+  {
     id: 'select-next-message',
     title: 'Select next message',
     runsIn: 'window',
@@ -456,16 +568,24 @@ export const COMMANDS = [
     inPalette: false,
     repeats: true,
   },
+  { id: 'jump-to-latest', title: 'Jump to latest message', runsIn: 'window', when: chatHasMessages, why: noMessages },
   {
     id: 'find-in-chat',
     title: 'Find in chat…',
     runsIn: 'window',
     shortcut: 'Command+F',
     when: chatHasMessages,
+    why: noMessages,
+    aliases: ['search this chat'],
   },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
-  { id: 'edit-system-prompt', title: 'System prompt…', runsIn: 'window' },
-  { id: 'remember', title: 'Remember…', runsIn: 'window' },
+  {
+    id: 'edit-system-prompt',
+    title: 'System prompt…',
+    runsIn: 'window',
+    aliases: ['instructions', 'custom instructions'],
+  },
+  { id: 'remember', title: 'Remember…', runsIn: 'window', aliases: ['memorise', 'memorize', 'fact'] },
   {
     id: 'toggle-chat-memory',
     title: 'Leave memory out of this chat',
@@ -479,6 +599,7 @@ export const COMMANDS = [
     label: (ctx) => `Previous branch (${ctx.branched!.branch!.at - 1} of ${ctx.branched!.branch!.of})`,
     runsIn: 'window',
     when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at > 1,
+    why: (ctx) => (ctx.chat ? 'no other versions here' : null),
   },
   {
     id: 'next-branch',
@@ -486,6 +607,7 @@ export const COMMANDS = [
     label: (ctx) => `Next branch (${ctx.branched!.branch!.at + 1} of ${ctx.branched!.branch!.of})`,
     runsIn: 'window',
     when: (ctx) => !ctx.busy && !!ctx.branched?.branch && ctx.branched.branch.at < ctx.branched.branch.of,
+    why: (ctx) => (ctx.chat ? 'no other versions here' : null),
   },
   {
     id: 'delete-version',
@@ -499,6 +621,7 @@ export const COMMANDS = [
     title: 'Fork from here',
     runsIn: 'window',
     when: (ctx) => !!ctx.chat && hasMessages(ctx),
+    aliases: ['duplicate', 'split off'],
   },
   {
     id: 'move-to-new-chat',
@@ -518,30 +641,44 @@ export const COMMANDS = [
     label: (ctx) => `Pinned (${ctx.pinCount})…`,
     runsIn: 'window',
     when: (ctx) => ctx.pinCount > 0,
+    why: (ctx) => (ctx.chat ? 'nothing pinned in this chat' : null),
   },
   // Each way to attach something to the chat on screen, together so typing "attach" lists them all.
   { id: 'attach-clipboard', title: 'Attach clipboard', runsIn: 'window' },
-  { id: 'attach-file', title: 'Attach file…', runsIn: 'window' },
-  { id: 'attach-screenshot', title: 'Attach screenshot', runsIn: 'window' },
-  { id: 'attach-page', title: 'Attach page…', runsIn: 'window' },
+  { id: 'attach-file', title: 'Attach file…', runsIn: 'window', aliases: ['upload', 'add file'] },
+  {
+    id: 'attach-screenshot',
+    title: 'Attach screenshot',
+    runsIn: 'window',
+    aliases: ['screen capture', 'capture screen'],
+  },
+  { id: 'attach-page', title: 'Attach page…', runsIn: 'window', aliases: ['url', 'website', 'link'] },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
   // The shape the reply to the message you're writing has to fit, from your saved prompts' (6.34).
   { id: 'choose-shape', title: 'Reply shape…', runsIn: 'window' },
-  { id: 'run-prompt', title: 'Run saved prompt…', runsIn: 'window', when: (ctx) => ctx.savedPrompts > 0 },
-  { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat },
+  {
+    id: 'run-prompt',
+    title: 'Run saved prompt…',
+    runsIn: 'window',
+    when: (ctx) => ctx.savedPrompts > 0,
+    why: () => 'save one in Settings → Saved prompts',
+  },
+  { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat, aliases: ['title'] },
   {
     id: 'archive-chat',
     title: 'Archive chat',
     runsIn: 'window',
     when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt && !ctx.chat.temporary,
+    aliases: ['put away', 'hide chat'],
   },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },
   {
     id: 'delete-chat',
     title: 'Delete chat',
     runsIn: 'window',
-    shortcut: 'Command+Backspace',
+    // No default keys: ⌘⌫ from an empty composer, out of habit after clearing a line, deleted the chat.
     when: (ctx) => !!ctx.chat,
+    aliases: ['remove', 'trash', 'bin'],
   },
   {
     id: 'copy-summary',
@@ -555,6 +692,8 @@ export const COMMANDS = [
     runsIn: 'window',
     // Only when there's something older than your latest message to summarise.
     when: (ctx) => !!ctx.chat && !ctx.busy && canCompact(ctx.messages),
+    why: (ctx) => (ctx.busy ? 'wait for the reply to finish' : 'needs a longer chat'),
+    aliases: ['summarise', 'summarize', 'condense', 'shrink'],
   },
   {
     id: 'stop-reply',
@@ -562,6 +701,8 @@ export const COMMANDS = [
     runsIn: 'window',
     shortcut: 'Command+.',
     when: (ctx) => !!ctx.chat && ctx.busy,
+    why: () => 'nothing running in this chat',
+    aliases: ['cancel', 'abort', 'halt'],
   },
 ] as const satisfies readonly CommandDefinition[]
 
@@ -580,6 +721,9 @@ export const GLOBAL_COMMANDS = COMMANDS.filter((c) => 'globalShortcut' in c)
 
 export const findCommand = (id: string): CommandDefinition | undefined => COMMANDS.find((c) => c.id === id)
 
+/** An ID from data (a saved shortcut, a row in a list) that names a command. */
+export const isCommandId = (id: string): id is CommandId => COMMANDS.some((c) => c.id === id)
+
 export const commandApplies = (command: CommandDefinition, ctx: CommandContext): boolean => command.when?.(ctx) ?? true
 
 /** What ⌘K calls the command right now. */
@@ -587,19 +731,64 @@ export const commandLabel = (command: CommandDefinition, ctx: CommandContext): s
   command.label?.(ctx) ?? command.title
 
 /**
- * The commands ⌘K lists for `query`: those that apply, the best match first. Before you type, the
- * ones in `recent` (picked in ⌘K, newest first) come first; once you type, they win ties.
+ * The commands ⌘K lists for `query`: those that apply, the best match first. A command matches by
+ * what it says now, its name and its aliases, so "choose provider" finds "Provider: Anthropic"
+ * and "dark" finds Appearance. Before you type, what you've picked most lately comes first (the
+ * rest keep their order); once you type, the best match does, and `picked` breaks ties.
  */
 export function paletteCommands(
   ctx: CommandContext,
-  recent: string[],
   query: string,
-): { id: PaletteCommandId; label: string }[] {
-  const rank = (id: string): number => (recent.includes(id) ? recent.indexOf(id) : recent.length)
-  const applying = PALETTE_COMMANDS.filter((c) => commandApplies(c, ctx))
-    .map((c) => ({ id: c.id, label: commandLabel(c, ctx) }))
-    .sort((a, b) => rank(a.id) - rank(b.id))
-  return fuzzySort(applying, query, (c) => c.label)
+  /** How much you've picked something lately, by `pickKey` (shared/frecency.ts). */
+  picked: (key: string) => number = () => 0,
+): { id: PaletteCommandId; label: string; reason?: string }[] {
+  const rank = (c: { id: string }): number => picked(pickKey.command(c.id))
+  const applying = PALETTE_COMMANDS.filter((c) => commandApplies(c, ctx)).map((c) => ({
+    id: c.id,
+    label: commandLabel(c, ctx),
+    words: searchWords(c, ctx),
+  }))
+  const shown = fuzzySort(applying, query, (c) => c.words, rank).map(({ id, label }) => ({ id, label }))
+  // Only once you search for one, and with the chat on screen: in Settings, everything about the
+  // chat would say the same thing. Searching means two letters or more, each word starting one of
+  // its words, so "e" or "cop" doesn't fill the list with dimmed rows nobody was looking for.
+  if (query.trim().length < 2 || ctx.view !== 'chat') return shown
+  const unavailable = PALETTE_COMMANDS.flatMap((c) => {
+    const reason = !commandApplies(c, ctx) && 'why' in c ? c.why(ctx) : null
+    // Its title: a label can read what only exists while it applies, like the branch it's on.
+    const words = searchWords(c)
+    return reason && startsWords(query, words) ? [{ id: c.id, label: c.title, reason, words }] : []
+  })
+  return [
+    ...shown,
+    ...fuzzySort(unavailable, query, (c) => c.words).map(({ id, label, reason }) => ({ id, label, reason })),
+  ]
+}
+
+/** What a command is searched by: its label now (else its name), then its name, then its aliases. */
+function searchWords(c: CommandDefinition, ctx?: CommandContext): string {
+  const label = ctx ? commandLabel(c, ctx) : c.title
+  return [label, ...(label === c.title ? [] : [c.title]), ...(c.aliases ?? [])].join('\n')
+}
+
+/** What ⌘K suggests before you type, most pressing first, each only while it fits the moment. */
+const SUGGESTIONS: [PaletteCommandId, (ctx: CommandContext) => boolean][] = [
+  ['stop-reply', (ctx) => ctx.busy],
+  ['regenerate-reply', (ctx) => ctx.messages.at(-1)?.status === 'error'],
+  ['continue-reply', () => true],
+  ['paste-last-reply', (ctx) => ctx.replacing],
+  // The selected message's own: all its actions, then rerun and fork, which act on it rather
+  // than the last.
+  ['message-actions', () => true],
+  ['rerun-with-model', (ctx) => ctx.messageSelected],
+  ['fork-chat', (ctx) => ctx.messageSelected],
+]
+
+/** Up to three commands that fit the moment, for ⌘K's Suggested group before you type. */
+export function suggestedCommands(ctx: CommandContext): PaletteCommandId[] {
+  return SUGGESTIONS.filter(([id, fits]) => fits(ctx) && commandApplies(findCommand(id)!, ctx))
+    .map(([id]) => id)
+    .slice(0, 3)
 }
 
 /** Each command's default shortcut of one kind, by ID. */

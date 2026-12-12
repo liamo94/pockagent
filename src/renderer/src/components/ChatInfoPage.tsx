@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrainIcon, HashIcon, MessageSquarePlusIcon, ScanSearchIcon, ScrollTextIcon, ShrinkIcon } from 'lucide-react'
 import { cacheWarmth } from '@shared/cache-warmth'
 import { chatInfoGroups } from '@shared/chat-info'
-import { commandApplies, findCommand } from '@shared/commands'
+import { commandApplies, findCommand, type CommandId } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
 import { pdfPageLimit } from '@shared/pdf'
 import type { ChatInfo } from '@shared/types'
@@ -12,7 +12,7 @@ import { runCommand, sendPdfAsText, useCommandContext } from '@/lib/commands'
 import { useCurrentMessages, useCurrentModelInfo, useStore } from '@/lib/store'
 
 /** Things to do about what Chat info shows. */
-const ACTIONS: { id: string; title: string; icon: ReactNode }[] = [
+const ACTIONS: { id: CommandId; title: string; icon: ReactNode }[] = [
   { id: 'open-inspector', title: 'Open inspector', icon: <ScanSearchIcon /> },
   { id: 'compact-chat', title: 'Compact chat', icon: <ShrinkIcon /> },
   { id: 'move-to-new-chat', title: 'Move to a new chat', icon: <MessageSquarePlusIcon /> },

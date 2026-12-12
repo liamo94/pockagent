@@ -38,8 +38,10 @@ _Idea_ line says what it is.
   project, with Usage and spending limits per account.
   _Idea: the prompt cache belongs to the account (the organisation), so the same chat on another
   key starts cold and pays full price once._
-- **Switch models in a key** (Ongoing). A default shortcut for Choose model, and "Previous model"
-  to swap back and forth between two, the way ⌃Tab does for chats.
+- **Switch models in a key** (shipped). ⌘M chooses the model, and ⌃⌘M (Previous model) swaps
+  the chat back and forth between two, the way ⌃Tab does for chats.
+- **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
+  them, for when you move between more than two.
 - **xAI (Grok)** (Ongoing). Grok works through OpenRouter today; a direct provider would take an
   xAI key.
 - **Codex** on your ChatGPT plan (Phase 9).
@@ -112,7 +114,7 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
-- **Active chats first in search** (Ongoing). Archived chats stay searchable but come after the
+- **Active chats first in search** (shipped). Archived chats stay searchable but come after the
   ones you use, so an old archived match can't push them down or past the 50 results.
 - **Archive by itself** (Phase 11). Chats without a message for 7, 30 or 90 days move to Archived,
   set in Settings and off by default, skipping pinned chats and ones with a draft.
@@ -205,10 +207,26 @@ pages, and Backspace goes back.
 
 How the palette itself works:
 
-- **Fuzzy matching.** "nwc" and "chat new" both find "New chat" (`shared/fuzzy.ts`).
-- **Recently used first.** The commands you last picked in ⌘K sit at the top before you type.
+- **Fuzzy matching.** "nwc" and "chat new" both find "New chat", "setings" finds Settings, and
+  aliases like "dark" find Appearance (`shared/fuzzy.ts`).
+- **Actions on a result** (shipped). ⌘↩ or → on a chat, model or saved prompt lists what you can
+  do with it; a selected message has "Actions for selected message…".
+- **Actions for what's inside a message.** A table's Copy and Paste as CSV or for a spreadsheet,
+  an image's Save image, an attachment's Describe: today only their buttons do these, so ⌘K
+  can't reach them. List them under the selected message's actions, or as their own results.
+- **Scopes** (shipped). `>`, `@`, `/` or `#` first narrows ⌘K to commands, chats, saved prompts or
+  models, shown as a chip that Backspace takes away.
+- **Suggested first** (shipped). Before you type, up to three commands that fit the moment: Stop,
+  Retry, Continue, Paste after ⌃⌥A, the selected message's actions.
+- **Often and lately used first.** What you pick most in ⌘K sits at the top before you type, and
+  wins ties once you do (shipped).
 - **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,
   without opening "Model: …" first.
+- **Say why a command doesn't apply** (shipped). Search for one that doesn't apply now and it's
+  listed dimmed with the reason: "Compact chat · needs a longer chat".
+- **More than 20 matching chats** (Ongoing). "Open chat…" shows every chat matching a search,
+  not the first 20 titles.
+- **Bold what matched** (Ongoing). ⌘K rows show which letters your search matched.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
   running, Compact in a short chat and Continue unless the reply was cut off. Keep doing that as the
   list grows.
@@ -218,13 +236,11 @@ How the palette itself works:
 Every command can have an in-window shortcut, changed in Settings, and ⌘K shows it.
 
 - **A shortcut cheat sheet** (shipped), on ⌘/, as a page in ⌘K.
-- **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R), show or hide the
-  sidebar (⌘\\) and delete the chat (⌘⌫). Copy last code block and Edit last message have none
-  by default; Settings can give them one.
+- **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R) and show or hide the
+  sidebar (⌘\\). Copy last code block, Edit last message and Delete chat have none by default;
+  Settings can give them one.
 - **Back to the chat from Settings** (shipped). Esc, ⌘[, or ⌘, again from Settings, also from
   Usage and the inspector; the Back to chat button names the keys.
-- **No default shortcut for Delete chat** (Ongoing). ⌘⌫ is too easy to hit by accident in an empty
-  composer. Delete stays in ⌘K and the sidebar menu, and Settings can still give it keys.
 - **Move between messages** (shipped). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
   regenerates.
 - **Keyboard access for everything** (shipped). Message actions, hidden until you hover, also show
@@ -323,7 +339,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Settings, themes, fonts and window options** (Ongoing).
 - **Window size from the keyboard** (Ongoing). Sizes in ⌘K ("Window size: 60%"), and a pair of
   keys that grow and shrink the window a step at a time.
-- **Remember Pin window** (Ongoing). Pin window is forgotten when you quit; keep it.
+- **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
   where you left it, or centred. Further: remember a place per screen, or open beside the text
   you're working in.

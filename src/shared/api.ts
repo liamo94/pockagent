@@ -1,3 +1,4 @@
+import type { Picks } from './frecency'
 import type {
   AppEvent,
   AttachmentFile,
@@ -294,10 +295,10 @@ export interface PockagentApi {
   commands: {
     /** Runs a command (shared/commands.ts) in main. */
     run(id: string): Promise<void>
-    /** Command IDs you last picked in ⌘K, newest first. */
-    recent(): Promise<string[]>
-    /** Notes that you picked a command in ⌘K. Resolves to the new recent list. */
-    addRecent(id: string): Promise<string[]>
+    /** What you've picked in ⌘K, and how much lately (shared/frecency.ts). */
+    picks(): Promise<Picks>
+    /** Notes that you picked `key` in ⌘K (`pickKey`). Resolves to the new picks. */
+    picked(key: string): Promise<Picks>
   }
   inspector: {
     /**
@@ -515,7 +516,7 @@ export const API_METHODS = {
     linkApp: true,
   },
   quick: { ask: true, act: true },
-  commands: { run: true, recent: true, addRecent: true },
+  commands: { run: true, picks: true, picked: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },
   usage: { list: true },
   memory: {
