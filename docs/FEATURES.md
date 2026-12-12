@@ -203,6 +203,7 @@ pages, and Backspace goes back.
   Claude, ChatGPT, T3 Code or a terminal, with its folder where the app takes one. For when a chat
   turns into a coding task, or you want a different app's tools.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
+- **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).

@@ -88,6 +88,9 @@ export type PalettePage =
   | 'folder-chats'
   | 'filtered-chats'
   | 'continue'
+  | 'remember'
+  | 'pin-note'
+  | 'ask'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -221,7 +224,8 @@ interface State {
   dismissedWarnings: Record<string, ContextSize['level']>
   view: View
   /** ⌘K, open at its commands (page null) or one of its lists. Null when it's closed. */
-  palette: { page: PalettePage | null } | null
+  /** ⌘K, open on its top level or one of its lists, with what to start the search with (8.15e). */
+  palette: { page: PalettePage | null; query?: string } | null
   expanded: boolean
   pinned: boolean
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
@@ -243,6 +247,8 @@ interface State {
   projectToEdit: string | null
   /** The project or folder the sidebar shows the chats of (8.7), kept until you clear it. */
   chatFilter: ChatFilter | null
+  /** The model ⌘K's "Ask <model> ›" asks (8.15e), set by Tab on a model. */
+  askModel: ModelRef | null
   /**
    * A second model that answers each message too, side by side (6.9), per chat ('' for a new
    * one), until you turn it off. Only for this session.
@@ -331,6 +337,8 @@ interface Actions {
   newChatInProject(projectId: string): Promise<void>
   /** Shows only one project's or folder's chats in the sidebar (8.7), or all of them (null). */
   setChatFilter(filter: ChatFilter | null): void
+  /** Opens ⌘K's "Ask <model> ›" for `model` (8.15e), with `query` typed if given. */
+  askWith(model: ModelRef, query?: string): void
   setAddingKey(adding: boolean): void
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
   openInspector(messageId?: string): void
@@ -342,7 +350,7 @@ interface Actions {
   /** Shows or hides the expanded window's sidebar. */
   toggleSidebar(): void
   /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
-  openPalette(page?: PalettePage | null): void
+  openPalette(page?: PalettePage | null, query?: string): void
   closePalette(): void
   togglePalette(): void
   setModel(model: ModelRef): Promise<void>
@@ -956,6 +964,7 @@ export const useStore = create<StoreState>()((set, get) => {
     projects: [],
     projectToEdit: null,
     chatFilter: null,
+    askModel: null,
     pins: {},
     pinEditor: null,
     memories: [],
@@ -1079,6 +1088,7 @@ export const useStore = create<StoreState>()((set, get) => {
       set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
     editProject: (projectId) =>
       set(projectId ? { view: 'settings', palette: null, projectToEdit: projectId } : { projectToEdit: null }),
+    askWith: (askModel, query) => set({ askModel, palette: { page: 'ask', ...(query ? { query } : {}) } }),
     setChatFilter(chatFilter) {
       set({ chatFilter })
       reportErrors(api.chats.setFilter(chatFilter))
@@ -1113,7 +1123,7 @@ export const useStore = create<StoreState>()((set, get) => {
     forgetRequests: () =>
       set({ requests: [], inspectedRequestId: null, inspectedRequest: null, unrecordedReply: false }),
     toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
-    openPalette: (page = null) => set({ palette: { page } }),
+    openPalette: (page = null, query) => set({ palette: { page, ...(query ? { query } : {}) } }),
     closePalette: () => set({ palette: null }),
     togglePalette: () => set((s) => ({ palette: s.palette ? null : { page: null } })),
     dismissClipboardOffer: () => set({ clipboardOffer: null }),

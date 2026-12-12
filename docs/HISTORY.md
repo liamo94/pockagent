@@ -334,3 +334,6 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   name their project or folder, and ⌘K finds chats by folder ("Chats in folder…"). #187
 - **8.8 Continue on…:** hands the chat, as a summary or in full, to Claude Code, Codex, Claude,
   ChatGPT, T3 Code or claude/codex in Ghostty, in its folder, ready to send. #188
+- **8.15e Typed arguments and Ask from ⌘K:** Tab makes Rename, Remember, Pin note, Attach page,
+  Link folder or a model a chip to type into ("rename Tax notes" works too), and the last row asks
+  what you typed. #PR

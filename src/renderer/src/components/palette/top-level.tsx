@@ -1,4 +1,5 @@
 import { CpuIcon } from 'lucide-react'
+import { isArgumentCommand } from '@shared/command-args'
 import { fuzzySort } from '@shared/fuzzy'
 import { commandLabel, findCommand, paletteCommands, suggestedCommands, type PaletteCommandId } from '@shared/commands'
 import { pickKey } from '@shared/frecency'
@@ -10,6 +11,7 @@ import { useCurrentModel, useStore } from '@/lib/store'
 import { ModelRow, useModelFit } from '../ModelPicker'
 import { PromptList } from './chat-pages'
 import { ActionsHint } from './actions'
+import { ArgumentRow, AskRow, TabHint } from './argument-pages'
 import { ChatList } from './chats'
 import { commandIcon } from './icons'
 import type { PageProps } from './pages'
@@ -41,10 +43,12 @@ export function TopLevel({ scope, ...props }: PageProps & { scope: Scope | null 
   if (scope === 'models') return <Models {...props} all />
   return (
     <>
+      <ArgumentRow {...props} />
       <Commands {...props} suggest />
       {typed && <Models {...props} />}
       {typed && <PromptList {...props} limit={3} />}
       <ChatList {...props} />
+      <AskRow {...props} />
     </>
   )
 }
@@ -70,6 +74,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
     >
       {commandIcon(id, ctx)}
       {label}
+      {isArgumentCommand(id) && <TabHint />}
       {shortcuts?.[id] && <CommandShortcut>{formatShortcut(shortcuts[id]!)}</CommandShortcut>}
     </CommandItem>
   )
@@ -137,6 +142,7 @@ function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
           <CpuIcon />
           <ModelRow model={model} selected={sameModel(model, currentModel)} note={fit(model)} />
           {connected.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>}
+          <TabHint />
           <ActionsHint />
         </CommandItem>
       ))}

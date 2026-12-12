@@ -9,6 +9,7 @@ import {
   ClipboardTypeIcon,
   ColumnsIcon,
   CopyIcon,
+  CornerDownLeftIcon,
   CpuIcon,
   FileTextIcon,
   GitForkIcon,
@@ -23,6 +24,7 @@ import {
   StarIcon,
   Trash2Icon,
   DownloadIcon,
+  ZapIcon,
 } from 'lucide-react'
 import { currentMessages } from '@shared/command-context'
 import { pickKey } from '@shared/frecency'
@@ -38,6 +40,7 @@ import { api, reportErrors } from '@/lib/api'
 import { copyReply, copyText, deleteVersion, pasteBack, pasteReply } from '@/lib/commands'
 import { sameModel } from '@/lib/format'
 import { useBusy, useCurrentModel, useStore } from '@/lib/store'
+import { askInNewChat, askInThisChat, askQuickly } from '@/lib/ask'
 import { continueOn } from '@/lib/handoff'
 import { rerunWith } from './model-pages'
 import type { ActionTarget } from '@shared/palette-targets'
@@ -164,6 +167,20 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
           ? []
           : [act('alongside', 'Side by side with it', <ColumnsIcon />, () => s.setAlongside(model))]),
         ...(rerun && !busy ? [act('rerun', 'Rerun the reply with it', <RotateCcwIcon />, () => rerunWith(model))] : []),
+      ],
+    }
+  }
+
+  if (target.kind === 'ask') {
+    const text = target.text
+    return {
+      title: `Ask “${text}”`,
+      actions: [
+        act('new', 'In a new chat', <MessageSquareIcon />, () => reportErrors(askInNewChat(text))),
+        act('quick', 'As a quick answer', <ZapIcon />, () => reportErrors(askQuickly(text))),
+        ...(currentChatId
+          ? [act('here', 'In this chat', <CornerDownLeftIcon />, () => reportErrors(askInThisChat(text)))]
+          : []),
       ],
     }
   }

@@ -9,6 +9,8 @@ export type ActionTarget =
   | { kind: 'message'; id: string }
   /** An app Continue on… can hand the chat to (8.8). */
   | { kind: 'handoff'; id: HandoffAppId }
+  /** What you typed, to ask (8.15e). */
+  | { kind: 'ask'; text: string }
 
 /**
  * The result a row's value names (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`), or
@@ -22,6 +24,7 @@ export function targetOf(value: string | null | undefined): ActionTarget | null 
   if (kind === 'chat' && id !== 'more') return { kind, id }
   if (kind === 'prompt') return { kind, id }
   if (kind === 'handoff' && handoffApp(id)) return { kind, id: id as HandoffAppId }
+  if (kind === 'ask' && id) return { kind, text: id }
   // A provider ID has no slash; a model ID can (OpenRouter's `anthropic/claude-…`).
   const slash = id.indexOf('/')
   if (kind === 'model' && slash > 0)

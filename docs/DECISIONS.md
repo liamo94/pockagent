@@ -2038,6 +2038,26 @@ all.
     reach before (8.15a left them for here).
   - What a row is comes from its value (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`,
     `targetOf` in `shared/palette-targets.ts`); the actions are in `palette/actions.tsx`.
+- **Commands that take what you type, and asking from ⌘K** (8.15e, `shared/command-args.ts`,
+  `palette/argument-pages.tsx`). Liam's choices, all as recommended:
+  - **Tab makes a command a chip.** On Rename chat, Remember, Pin note, Attach page or Link
+    folder (the highlighted row shows ⇥), Tab puts "Rename chat ›" in the search box, with the
+    current value where there is one (the chat's title), and what you type is its input; ↩ runs
+    it. Tab on a model makes "Ask Claude Haiku 5.5 ›": what you type goes as a new chat on it.
+    Backspace on an empty box takes the chip off, as it does a scope.
+  - **Or type its name and a space:** "rename Tax notes", "remember I use pnpm", "pin Postgres
+    16", "attach example.com/post", "cd ~/dev/mangle" and "ask haiku what's a monad?" put a row at
+    the top that runs it ("Rename chat to “Tax notes”"); Tab on that row carries the text into
+    the chip. While what you've typed is still part of a longer name ("rename ch"), it waits. A
+    model is named by a word of its name or ID, the one you pick most winning a tie.
+  - **Ask:** once you've typed something, the last row is "Ask: <what you typed>". ↩ sends it as
+    a new chat on your default model; ⌘↩ offers a quick answer (the compact answer view) or
+    asking it in the chat on screen. When nothing else matches it's the only row, so ↩ asks.
+    Secrets in it are masked, as a quick answer's are.
+  - Not window size yet: that's its own task (Ongoing).
+  - **A row always stays highlighted.** cmdk left none when the highlighted row went (results
+    arriving as you type), so ↩ did nothing; ⌘K now highlights the first row again
+    (`CommandPalette.tsx`).
 - **⌘K shows five chats; "Open chat…" shows 200.** Before you type, the top level lists the
   five most recent chats under the commands; as you type, the five best full-text matches. "Open
   chat…" is a page with only chats: the 200 newest that aren't archived, then "Type to search

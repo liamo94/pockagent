@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { isArgumentCommand, splitAsk, typedArgument, type ArgumentCommand } from '@shared/command-args'
 import { currentChat } from '@shared/command-context'
+import { modelName } from '@shared/model-ref'
+import type { ModelRef } from '@shared/types'
 import { CommandDialog, CommandEmpty, CommandInput, CommandList } from '@/components/ui/command'
 import { api } from '@/lib/api'
 import { useStore, type PalettePage } from '@/lib/store'
@@ -8,13 +11,34 @@ import { ActionsPage } from './palette/actions'
 import { PAGES } from './palette/pages'
 import { SCOPES, TopLevel } from './palette/top-level'
 
+/** The list Tab on a command that takes text opens (8.15e), with its chip in the search box. */
+const ARGUMENT_PAGES: Record<ArgumentCommand, PalettePage> = {
+  'rename-chat': 'rename',
+  remember: 'remember',
+  'pin-note': 'pin-note',
+  'attach-page': 'link',
+  'link-folder': 'folder',
+}
+
+/** The model and question an "Ask <model>: …" row (`argument:ask/<provider>/<model>`) runs with. */
+function askedModel(value: string, query: string): { model: ModelRef; text: string } | null {
+  const [providerId, ...model] = value.slice('argument:ask/'.length).split('/')
+  const text = splitAsk(query)?.text
+  return providerId && model.length > 0 && text ? { model: { providerId, modelId: model.join('/') }, text } : null
+}
+
 /** ⌘K: run a command, switch model, or jump to any chat (searching titles and messages). */
 export function CommandPalette() {
   const palette = useStore((s) => s.palette)
   const closePalette = useStore((s) => s.closePalette)
+  // The highlighted row. cmdk leaves none when that row goes, as results arrive while you type,
+  // and ↩ then does nothing, so PaletteBody puts it back on the first row.
+  const [selected, setSelected] = useState('')
   return (
     <CommandDialog
       open={!!palette}
+      value={selected}
+      onValueChange={setSelected}
       onOpenChange={(open) => {
         if (!open) closePalette()
       }}
@@ -34,22 +58,54 @@ export function CommandPalette() {
       className="top-16 translate-y-0 sm:max-w-md"
     >
       {/* The dialog only renders this while open. Keyed, so each list starts with an empty search. */}
-      <PaletteBody key={palette?.page ?? 'commands'} page={palette?.page ?? null} />
+      <PaletteBody
+        key={palette?.page ?? 'commands'}
+        page={palette?.page ?? null}
+        start={palette?.query}
+        select={setSelected}
+      />
     </CommandDialog>
   )
 }
 
 /** The search box, and the top level or the list `page` under it (palette/pages.tsx). */
-function PaletteBody({ page }: { page: PalettePage | null }) {
+function PaletteBody({
+  page,
+  start,
+  select,
+}: {
+  page: PalettePage | null
+  start?: string | undefined
+  select: (value: string) => void
+}) {
   const openPalette = useStore((s) => s.openPalette)
   const closePalette = useStore((s) => s.closePalette)
+  const askWith = useStore((s) => s.askWith)
+  const askName = useStore((s) => (page === 'ask' && s.askModel ? modelName(s.models, s.askModel) : null))
   // Rename starts from the current name, so a small fix is a small edit.
-  const [query, setQuery] = useState(() => (page === 'rename' ? (currentChat(useStore.getState())?.title ?? '') : ''))
+  // A typed argument carried over by Tab (8.15e) starts it instead.
+  const [query, setQuery] = useState(
+    () => start ?? (page === 'rename' ? (currentChat(useStore.getState())?.title ?? '') : ''),
+  )
   // The kind of thing the top level is narrowed to, by typing its prefix first (palette/top-level.tsx).
   const [scope, setScope] = useState<(typeof SCOPES)[string] | null>(null)
   // A result's actions (⌘↩ or →), and the search to go back to (Backspace).
   const [actions, setActions] = useState<{ target: ActionTarget; query: string } | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  // Whenever the rows change and none is highlighted, the first is.
+  useEffect(() => {
+    const list = document.querySelector('[cmdk-list]')
+    if (!list) return
+    const highlightFirst = (): void => {
+      if (list.querySelector('[cmdk-item][data-selected="true"]')) return
+      const first = list.querySelector('[cmdk-item]:not([data-disabled="true"])')
+      const value = first?.getAttribute('data-value')
+      if (value) select(value)
+    }
+    const watch = new MutationObserver(highlightFirst)
+    watch.observe(list, { childList: true, subtree: true })
+    return () => watch.disconnect()
+  }, [select])
   // Attach page… starts from a link on the clipboard, selected, so typing replaces it.
   useEffect(() => {
     if (page !== 'link') return
@@ -65,6 +121,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     then()
   }
   const shown = page ? PAGES[page] : null
+  const chipName = scope?.name ?? (askName ? `Ask ${askName}` : shown?.chip)
   const search = (value: string): void => {
     const prefix = !page && !scope && !actions ? SCOPES[value.charAt(0)] : undefined
     if (prefix) setScope(prefix)
@@ -79,9 +136,11 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         value={query}
         onValueChange={search}
         chip={
-          scope && (
+          chipName &&
+          !actions && (
             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-              {scope.name}
+              {chipName}
+              {!scope && ' ›'}
             </span>
           )
         }
@@ -93,6 +152,31 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         onKeyDown={(e) => {
           const field = e.currentTarget
           const atEnd = field.selectionStart === field.value.length && field.selectionEnd === field.value.length
+          // Tab on a command that takes text, or on a model, makes it a chip to type into (8.15e).
+          if (e.key === 'Tab' && !e.shiftKey && !page && !actions) {
+            const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')
+            if (highlighted?.getAttribute('data-disabled') === 'true') return
+            const value = highlighted?.getAttribute('data-value') ?? ''
+            const command = value.startsWith('command:') ? value.slice('command:'.length) : null
+            // A row run from what you typed ("rename Tax notes") carries the text over.
+            const argument = value.startsWith('argument:') ? typedArgument(query) : null
+            const asked = value.startsWith('argument:ask/') ? askedModel(value, query) : null
+            const target = targetOf(value)
+            if (command && isArgumentCommand(command)) {
+              e.preventDefault()
+              openPalette(ARGUMENT_PAGES[command])
+            } else if (asked) {
+              e.preventDefault()
+              askWith(asked.model, asked.text)
+            } else if (argument) {
+              e.preventDefault()
+              openPalette(ARGUMENT_PAGES[argument.id], argument.text)
+            } else if (target?.kind === 'model') {
+              e.preventDefault()
+              askWith(target.model)
+            }
+            return
+          }
           // ⌘↩, or → with nothing after the cursor, opens the highlighted result's actions.
           if (!actions && ((e.key === 'Enter' && e.metaKey) || (e.key === 'ArrowRight' && atEnd))) {
             const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')

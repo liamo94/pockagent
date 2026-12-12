@@ -83,11 +83,7 @@ each extra key its own provider.
     file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
     typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
     and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
-    result (⌘↩). Left for group C:
-    - **Typed arguments:** "Rename to …", "Remember …", "Ask Haiku …": Tab after a command takes
-      the rest of the line as its input, instead of opening a page for it.
-    - **Ask from ⌘K:** when nothing matches, the last row sends what you typed as a new chat or a
-      quick answer.
+    result (⌘↩), and typed arguments with asking from ⌘K (8.15e). Left for group C:
     - **Every setting reachable:** typing a setting's name ("cache", "notifications") jumps to
       its row in Settings, or flips a switch in place.
     - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
@@ -327,6 +323,9 @@ screen.
   - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
     `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
     Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
+  - **More commands that take what you type** (from 8.15e). System prompt ›, Find in chat › and
+    Run saved prompt › with its input are the next ones; each is an entry in
+    `ARGUMENT_COMMANDS` (`shared/command-args.ts`) and a page.
   - **More places to continue on** (from 8.8). Cursor (not installed when 8.8 was built: check its
     prompt deep link, `cursor://anysphere.cursor-deeplink/prompt?text=`, against the app),
     Terminal and iTerm beside Ghostty, and T3 Code's own prompt link if it gets one. Each is an
