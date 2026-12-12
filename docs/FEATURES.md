@@ -218,13 +218,11 @@ How the palette itself works:
 Every command can have an in-window shortcut, changed in Settings, and ⌘K shows it.
 
 - **A shortcut cheat sheet** (shipped), on ⌘/, as a page in ⌘K.
-- **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R), show or hide the
-  sidebar (⌘\\) and delete the chat (⌘⌫). Copy last code block and Edit last message have none
-  by default; Settings can give them one.
+- **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R) and show or hide the
+  sidebar (⌘\\). Copy last code block, Edit last message and Delete chat have none by default;
+  Settings can give them one.
 - **Back to the chat from Settings** (shipped). Esc, ⌘[, or ⌘, again from Settings, also from
   Usage and the inspector; the Back to chat button names the keys.
-- **No default shortcut for Delete chat** (Ongoing). ⌘⌫ is too easy to hit by accident in an empty
-  composer. Delete stays in ⌘K and the sidebar menu, and Settings can still give it keys.
 - **Move between messages** (shipped). ⌥↑ and ⌥↓ select a message, then C copies, E edits and R
   regenerates.
 - **Keyboard access for everything** (shipped). Message actions, hidden until you hover, also show

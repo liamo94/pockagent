@@ -315,11 +315,6 @@ screen.
     the one you use, and enough archived matches push active ones past the 50. List active chats
     first, then archived ones, each by rank, in the sidebar and ⌘K, keeping the Archived icon on
     those rows. Matters more once chats archive by themselves (11.13).
-  - **No default shortcut for Delete chat.** ⌘⌫ deletes the chat from an empty composer, and it's
-    easy to hit by accident there: you clear a line, press it once more out of habit, and the chat
-    goes. Undo helps, but only for a few seconds. Remove the default, so Delete stays in ⌘K and the
-    sidebar menu, and Settings can still give it keys. Update the shortcut entries in DECISIONS.md
-    and `shared/shortcuts.test.ts`, which uses ⌘⌫ in its cases.
   - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
     lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
     pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and

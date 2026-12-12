@@ -1628,7 +1628,7 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
-as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
+as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
 all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
@@ -1648,14 +1648,16 @@ all.
   and holding ⌘↩ doesn't paste twice. A command says so with `repeats`.
 - **A text box with text keeps its editing keys.** ⌫ or an arrow with ⌘, ⌥ or ⇧ (⌘⌫ deletes to
   the start of the line, ⌥← goes back a word) goes to the text box you're in while it has text,
-  even when a command has those keys (`editsText` in `shared/shortcuts.ts`). So ⌘⌫ only deletes
-  the chat from an empty composer, or from outside a text box. Deleting has Undo, so a slip is
-  cheap.
+  even when a command has those keys (`editsText` in `shared/shortcuts.ts`).
+- **Delete chat has no default keys.** It had ⌘⌫, which deleted the chat from an empty composer,
+  and that was easy to hit by accident: you clear a line and press it once more out of habit.
+  Undo only lasts a few seconds. Delete is in ⌘K and the sidebar's menu, and Settings can still
+  give it keys, ⌘⌫ included.
 - **While ⌘K or a menu is open, the keys are its own.** Only ⌘K (to close it) and ⌘/ (to switch
-  to the cheat sheet) still work, so ⌘⌫ in an empty ⌘K search can't delete the chat behind it
+  to the cheat sheet) still work, so ⌘R in ⌘K can't regenerate the reply behind it
   (`commandForKeys` in `shared/shortcuts.ts`).
 - **Settings covers the chat,** so the chat's commands don't apply there, by shortcut or in ⌘K:
-  ⌘⌫, ⌘R or ⌥↑ won't act on a chat you can't see. Nor do Provider and Model, which pick the
+  ⌘R, ⌥↑ or Delete chat won't act on a chat you can't see. Nor do Provider and Model, which pick the
   chat's model as the header does. App commands (New chat, Appearance, Expand) still work. So does
   ⌃Tab, which opens the chat.
   - Stop (⌘.) is a chat command too, so it waits until you're back in the chat. "Running chats…"
@@ -1676,7 +1678,7 @@ all.
     command yourself.
 - **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
   changed shortcut shows as changed.
-- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\, ⌘⌫,
+- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\,
   ⌥⌘↩ or the global ⌃⌥Q is a system-wide shortcut (Lock Screen is ⌃⌘Q), and the Edit menu uses
   none of them. In development, Reload moved
   to ⇧⌘R, since ⌘R regenerates.

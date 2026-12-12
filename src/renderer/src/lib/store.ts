@@ -887,7 +887,7 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     async openChat(chatId) {
-      // Leaving a temporary chat ends it, unless it's being deleted already (⌘⌫).
+      // Leaving a temporary chat ends it, unless it's being deleted already.
       const left = get().chats.find((c) => c.id === get().currentChatId && c.temporary)
       if (left && left.id !== chatId && get().deletedChat?.id !== left.id) leaveTemporary(left)
       set((s) => ({

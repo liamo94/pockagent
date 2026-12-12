@@ -30,7 +30,7 @@ export function useShortcuts(): void {
 
       const keys = toAccelerator(e)
       if (!keys) return
-      // A text box with text in it keeps its editing keys, so ⌘⌫ deletes a line, not the chat.
+      // A text box with text in it keeps its editing keys, so ⌘⌫ deletes a line even if you gave it a command.
       if (editsText(keys) && hasText(e.target)) return
       const id = commandForKeys(keys, state.settings?.windowShortcuts ?? {}, {
         overlayOpen: overlayOpen(),

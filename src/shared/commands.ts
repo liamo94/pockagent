@@ -540,7 +540,7 @@ export const COMMANDS = [
     id: 'delete-chat',
     title: 'Delete chat',
     runsIn: 'window',
-    shortcut: 'Command+Backspace',
+    // No default keys: ⌘⌫ from an empty composer, out of habit after clearing a line, deleted the chat.
     when: (ctx) => !!ctx.chat,
   },
   {

@@ -188,7 +188,7 @@ function thinkingShown(model: ModelInfo | null, level: ReasoningLevel): string |
 
 /**
  * What the commands in shared/commands.ts see of the UI's state. Settings covers the chat, so
- * there it's as if none is open, and the chat's commands (⌘⌫, ⌘R, ⌥↑) don't act on one you can't
+ * there it's as if none is open, and the chat's commands (⌘R, ⌥↑, Delete chat) don't act on one you can't
  * see. Nor do the provider and model, which the header picks for the chat.
  */
 export function commandContext(s: CommandState): CommandContext {
