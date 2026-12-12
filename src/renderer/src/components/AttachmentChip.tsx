@@ -32,6 +32,8 @@ export interface PdfSending extends PdfInfo {
   limit: number
   /** Switches between the file and its text, where that changes how it goes. */
   onToggle?: () => void
+  /** How far reading its scanned pages has got (8.9), once main has said. */
+  reading?: { read: number; total: number } | undefined
 }
 
 /**
@@ -322,6 +324,10 @@ export function DescribedBadge() {
   )
 }
 
+/** What a chip says of a PDF whose scanned pages were read (8.9). */
+export const SCAN_READ =
+  'Its scanned pages were read on this Mac, so the model gets their text, which may have mistakes; charts and pictures are lost.'
+
 /** Why a PDF goes as the file or as its text, for a chip's tooltip, in the composer or sent. */
 export function pdfWhyText(why: PdfWhy, limit: number): string {
   return {
@@ -333,10 +339,32 @@ export function pdfWhyText(why: PdfWhy, limit: number): string {
   }[why]
 }
 
-/** "12 pages · PDF · Send as text", or a warning when a scan would go as text it doesn't have. */
+/**
+ * "12 pages · PDF · Send as text", "Reading scan… 3 of 12" while its scanned pages are read (8.9),
+ * "text read from scan" once they're going as text, or a warning when a scan would go as text it
+ * doesn't have.
+ */
 function PdfLine({ pdf }: { pdf: PdfSending }) {
   const pages = `${pdf.pages} ${pdf.pages === 1 ? 'page' : 'pages'}`
   const why = pdfWhyText(pdf.why, pdf.limit)
+  if (pdf.scanned && pdf.read === undefined) {
+    return (
+      <div
+        className="truncate text-muted-foreground"
+        title="Reading the text on its scanned pages on this Mac, for a model that gets it as text. You can send it meanwhile."
+      >
+        {pages} · reading scan…{pdf.reading ? ` ${pdf.reading.read} of ${pdf.reading.total}` : ''}
+      </div>
+    )
+  }
+  if (!pdf.asFile && pdf.read) {
+    return (
+      <div className="truncate text-muted-foreground" title={`${why} ${SCAN_READ}`}>
+        {pages} · text read from scan
+        {pdf.onToggle && <Toggle onClick={pdf.onToggle}>Send as PDF</Toggle>}
+      </div>
+    )
+  }
   if (!pdf.asFile && pdf.chars === 0) {
     return (
       <div

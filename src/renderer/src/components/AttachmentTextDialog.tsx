@@ -20,8 +20,9 @@ const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: stri
   },
   pdf: {
     icon: FileTextIcon,
-    about: 'Its text, which the model gets when it can’t read the PDF itself or you chose text.',
-    empty: 'It has no text to read; it may be a scan.',
+    about:
+      'Its text, which the model gets when it can’t read the PDF itself or you chose text. Pages marked “read from a scan” were read on this Mac, and may have mistakes.',
+    empty: 'It has no text to read, and none was found on its scanned pages.',
   },
   document: {
     icon: FileTextIcon,

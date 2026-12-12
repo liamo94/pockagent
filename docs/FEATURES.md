@@ -113,8 +113,13 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Ticked files as they are when you send** (shipped). A folder's ticked files, and files
   attached by `@path`, are read again when you send if they've changed, so a draft left for an
   hour doesn't send the old version of a file you've since changed.
-- **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
-  that can't read PDFs. Turn its pages into images, or recognise the text on them.
+- **Scans to models that only read text** (shipped, 8.9). A scanned PDF's pages are read on your
+  Mac with Vision when you attach it, so a model that gets its text gets something.
+  _Idea: text recognition (OCR) is a model of its own, a small one that reads letters in a
+  picture without understanding them, so it runs on the device for free but can misread._
+- **Scanned pages as pictures** (Ongoing). For a model that sees images but can't read PDFs, the
+  pages themselves rather than their read text, so charts and handwriting count, at about 1,000
+  tokens a page.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
   sending only the passages that match each question would keep the context small.
   _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,

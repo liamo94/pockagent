@@ -20,6 +20,7 @@ import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
 import { makeDocx, wordParagraph } from '../testing/make-office'
 import { makePdf } from '../testing/make-pdf'
+import type { ReadPdf } from '../ai/context/pdf'
 import { z } from 'zod'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
@@ -88,6 +89,8 @@ function setup(
     asks?: boolean
     /** The provider can, but says this model can't (OpenRouter's list does). */
     unheld?: boolean
+    /** Reads PDFs' scanned pages too, as the app's ScanReader does (8.9). */
+    readPdf?: (name: string, data: Uint8Array) => Promise<ReadPdf>
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -140,6 +143,7 @@ function setup(
     onUnseenReply: unseen,
     onStatusesChanged: () => {},
     tools: options.tools,
+    ...(options.readPdf ? { readPdf: options.readPdf } : {}),
   })
   return { store, service, events, unseen, titler, languageModel }
 }
@@ -166,7 +170,7 @@ describe('ChatService', () => {
       await service.send(chat.id, 'Summarise', [report])
       await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
       const [question] = await store.listMessages(chat.id)
-      expect(question!.attachments[0]!.pdf).toEqual({ pages: 1, chars: 7, asText: false })
+      expect(question!.attachments[0]!.pdf).toEqual({ pages: 1, chars: 7, scanned: 1, asText: false })
       return chatModel.doStreamCalls[0]!.prompt[1]!.content
     }
     expect(await sent(false)).toEqual([
@@ -174,6 +178,48 @@ describe('ChatService', () => {
       { type: 'text', text: 'Summarise' },
     ])
     expect((await sent(true))[0]).toMatchObject({ type: 'file', mediaType: 'application/pdf', filename: 'report.pdf' })
+  })
+
+  it('reads a scan sent before pockagent read them on the next reply that sends its text, once (8.9)', async () => {
+    const readPdf = vi.fn(async () => ({
+      info: { pages: 1, chars: 13, scanned: 1, read: 1 },
+      text: '[Page 1, read from a scan]\nInvoice 4471.',
+      pages: ['Invoice 4471.'],
+    }))
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+    const { store, service, unseen } = setup(chatModel, { readPdf })
+    const chat = await store.createChat(model)
+    // As saved before 8.9: no text, and nothing said about scanned pages.
+    const old = await store.addMessage({
+      chatId: chat.id,
+      role: 'user',
+      parts: textParts('Here it is'),
+      attachments: [
+        {
+          kind: 'pdf',
+          name: 'scan.pdf',
+          mediaType: 'application/pdf',
+          data: makePdf(['']),
+          pdf: { pages: 1, chars: 0 },
+          text: '',
+        },
+      ],
+    })
+    await service.send(chat.id, 'What does it say?', [])
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+    expect(chatModel.doStreamCalls[0]!.prompt[1]!.content).toContainEqual({
+      type: 'text',
+      text: '<file name="scan.pdf">\n[Page 1, read from a scan]\nInvoice 4471.\n</file>',
+    })
+    const [saved] = (await store.listMessages(chat.id)).find((m) => m.id === old.id)!.attachments
+    expect(saved!.pdf).toEqual({ pages: 1, chars: 13, scanned: 1, read: 1, asText: false })
+    expect(await store.getAttachmentData(saved!.id)).toMatchObject({
+      text: '[Page 1, read from a scan]\nInvoice 4471.',
+    })
+    // Read once: the next reply sends what was saved.
+    await service.send(chat.id, 'And the total?', [])
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+    expect(readPdf).toHaveBeenCalledOnce()
   })
 
   it('sends a PDF too long for the model’s room as text, rather than compacting the chat', async () => {

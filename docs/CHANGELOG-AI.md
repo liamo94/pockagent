@@ -4,6 +4,16 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-12: Apple's Vision reads scanned pages (8.9)
+
+- **Vision's text recognition** (`RecognizeTextRequest`, the Swift API from macOS 15) reads the
+  text in a picture of a page, with `recognitionLevel = .accurate`, language correction, and
+  `automaticallyDetectsLanguage` on. pockagent's helper draws each scanned PDF page with PDFKit
+  (2,400 pixels on its longer side) and hands it to Vision, on the device. Its first use after a
+  while loads the model (about 25 seconds); after that a page takes a fraction of a second.
+- We use it for PDFs that go as text (`core/ai/context/scans.ts`), so models that can't read
+  PDFs get a scan's words. Concept page: [context](concepts/context.md#pdfs).
+
 ## 2026-12-12: what Claude's and Codex's apps take in a link (8.8)
 
 - **Claude's desktop app** opens a new Claude Code session from

@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: reading a picture of text is its own model (8.9 Scans)
+
+- **A scan is pixels, so getting text out of it takes a model that reads letters.** macOS's text
+  recognition (Vision) is one: small, on the device, and free, but it only finds letters and
+  words in a picture, without knowing what they mean. That's why it can misread a smudge and
+  gives nothing for a chart. A model that reads PDFs does more with the same page, since it gets
+  the picture too and understands it, at five to ten times the tokens.
+- **So the text says where it came from.** Pages read this way go to the model as `[Page 3, read
+from a scan]`, so it can allow for a misread number instead of trusting it as typed.
+- **The first run is the slow one.** Vision took 26 seconds for two pages the first time, loading
+  its model, then 0.3 seconds for the same two. On-device models pay to load once, then are fast.
+
+See [context](concepts/context.md#pdfs).
+
 ## 2026-12-12: a prompt chosen by folder reaches further than it looks (Review 3 of Phase 8)
 
 - **Instructions picked by place apply to everything under that place.** A project's block goes to

@@ -67,6 +67,11 @@ Foundation Models framework. So pockagent has a small Swift program of its own, 
 - What went wrong comes back as one of pockagent's error kinds, so a chat that's too long compacts
   and tries again, as with any provider.
 
+The helper does two other jobs a JavaScript app can't: transcribing audio with Apple's
+SpeechAnalyzer (7.7), and reading the text on scanned PDF pages (8.9), where PDFKit draws each
+page and Vision's text recognition reads it. The PDF goes in on stdin as base64, so it's never
+written to disk, and each page's text comes back as a line.
+
 It's the same trick as the Claude Code wrapper, a few lines of `LanguageModelV4` around a program
 that isn't an API, but here we wrote the program. Until 7.13 pockagent went through a shortcut
 instead, Shortcuts' "Use Model" action, which handed back finished text after a few seconds:

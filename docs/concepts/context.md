@@ -117,9 +117,19 @@ handwriting and scans. Anthropic puts that at 1,500 to 3,000 tokens a page. Ther
 **As its text.** Main reads the text out of the PDF itself (`core/ai/context/pdf.ts`, with
 `unpdf`, a build of Mozilla's PDF.js) and sends it inlined like a text file, each page marked
 `[Page 3]` so the model can say where something is. That's a few hundred tokens a page, but
-pictures are gone, and a scan has no text at all: it's only pictures of pages. Then the model is
-told so (`[report.pdf has no text to read; it may be a scan]`), rather than getting an empty file
-it might guess about.
+pictures are gone, and a scan has no text at all: it's only pictures of pages.
+
+**Scans are read on your Mac** (8.9, `core/ai/context/scans.ts`). A page with almost no text of
+its own (under 20 letters, so a page number doesn't count) is drawn as a picture and given to
+macOS's **text recognition** (Vision), a small model of its own that turns pixels of letters into
+text, on the device, free, and in local-only mode too. It's a different kind of model from the
+ones you chat with: it only finds and reads the letters, without understanding them, so it can
+misread a smudge, and charts and photos give nothing. Its text goes in with the typed pages',
+marked `[Page 3, read from a scan]` so the model knows it may have mistakes. Up to 100 scanned
+pages are read, starting when you attach the PDF, and saved with the message; a scan sent before
+8.9 is read the first time a reply sends its text. When nothing is found, the model is told so
+(`[report.pdf has no text to read; it may be a scan]`), rather than getting an empty file it
+might guess about.
 
 pockagent sends the file when it can, the way Claude.ai does (`shared/pdf.ts`):
 

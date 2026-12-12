@@ -115,6 +115,8 @@ export interface DraftAttachment {
   source?: { folderId?: string; path: string } & FileStamp
   /** Still being made, like audio being transcribed or a page being fetched: what the chip says meanwhile. It can't be sent yet. */
   waiting?: string
+  /** A PDF's text once its scanned pages are read (8.9, lib/scans.ts), for What the model reads. */
+  pdfText?: string
 }
 
 export interface Draft {
@@ -223,6 +225,8 @@ interface State {
   contextSize: { chatId: string; size: ContextSize | null } | null
   /** Context warnings you closed, per chat. A worse one (near → over) shows again. */
   dismissedWarnings: Record<string, ContextSize['level']>
+  /** How far reading each composer PDF's scanned pages has got (8.9), by its chip's key. */
+  scanProgress: Record<number, { read: number; total: number }>
   view: View
   /** ⌘K, open at its commands (page null) or one of its lists. Null when it's closed. */
   /** ⌘K, open on its top level or one of its lists, with what to start the search with (8.15e). */
@@ -959,6 +963,7 @@ export const useStore = create<StoreState>()((set, get) => {
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
+    scanProgress: {},
     view: 'chat',
     palette: null,
     expanded: false,

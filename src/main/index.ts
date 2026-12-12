@@ -5,6 +5,8 @@ import { RequestRecorder } from '@core/ai/recorder'
 import { chooseTranscription, Transcriber } from '@core/ai/transcription'
 import { helperAt } from '@core/ai/harness/helper/helper'
 import { macTranscription } from '@core/ai/harness/helper/mac-transcription'
+import { recognizeWith } from '@core/ai/harness/helper/recognize-text'
+import { ScanReader } from '@core/ai/context/scans'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -213,6 +215,8 @@ async function start(): Promise<void> {
     ? join(process.resourcesPath, 'helper', 'pockagent-helper')
     : join(app.getAppPath(), 'out', 'helper', 'pockagent-helper')
   const runHelper = helperAt(helper)
+  // Scanned PDF pages, read by Vision through the helper (8.9).
+  const scans = new ScanReader(process.platform === 'darwin' ? recognizeWith(runHelper) : null)
   const definitions = [...allProviders({ helper }), ...(app.isPackaged ? [] : DEV_PROVIDERS)]
   const catalogueIds = Object.fromEntries(definitions.flatMap((p) => (p.catalogueId ? [[p.id, p.catalogueId]] : [])))
   const providers = new ProviderRegistry(
@@ -248,6 +252,7 @@ async function start(): Promise<void> {
     emit,
     isWindowVisible: () => chatWindow.isVisible(),
     readDocument: (name, format, data) => documents.read(name, format, data),
+    readPdf: (name, data) => scans.read(name, data),
     onStatusesChanged: (statuses) => tray.setStatuses(statuses),
     onUnseenReply: (chat, message) => {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
@@ -358,6 +363,7 @@ async function start(): Promise<void> {
     },
     databaseSize: () => chatsFile.size(),
     helper: runHelper,
+    scans,
     state,
     commands,
     clipboard,

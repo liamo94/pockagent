@@ -6,6 +6,7 @@
 //   pockagent-helper respond      A reply from Apple Intelligence, streamed.
 //   pockagent-helper languages    The languages this Mac can transcribe.
 //   pockagent-helper transcribe   An audio file's transcript, a segment at a time.
+//   pockagent-helper recognize    The text on a PDF's scanned pages, a page at a time (8.9).
 
 import Foundation
 
@@ -41,6 +42,8 @@ case "languages":
   await Transcription.languages()
 case "transcribe":
   await Transcription.transcribe(readRequest(Transcription.Request.self))
+case "recognize":
+  await Scans.recognize(readRequest(Scans.Request.self))
 default:
   fail("bad-request", "Unknown command “\(command)”.")
 }

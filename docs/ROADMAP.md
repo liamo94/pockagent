@@ -61,9 +61,9 @@ each extra key its own provider.
 8. **Continue on…** Done (8.8): ⌘K hands the chat, as a summary or in full, to Claude Code,
    Codex, Claude, ChatGPT, T3 Code, or claude/codex in Ghostty, in its folder where the app takes
    one, ready to send.
-9. **Scans to models that only read text.** A scanned PDF has no text, so a model that can't
-   read PDFs is only told so (4.10). Turn its pages into images for models that read images, or
-   run macOS's text recognition (Vision) on them. Concept page: context.
+9. **Scans to models that only read text.** Done (8.9): a PDF's pages without text of their own
+   are read on your Mac with Vision when you attach it, up to 100, and their text goes with the
+   typed pages', marked as read from a scan.
 10. **Pictures in Office files.** Word and PowerPoint files are sent as their text, without the
     pictures in them. Send those to models that read images, after the text where they sat, the
     way a slide's chart matters as much as its title.
@@ -340,6 +340,11 @@ screen.
   - **A project's notes in the pin strip** (from 8.6). A chat's pins show as chips above the
     composer, but its project's notes only show in Settings. Show them there too, marked as the
     project's, so you can see everything the chat sends.
+  - **Scanned pages as pictures** (from 8.9). A scan going as text gets the text Vision read.
+    For a model that sees images but can't read PDFs (local vision models, many on OpenRouter),
+    its scanned pages could go as pictures instead (PDFKit draws them already, in
+    `native/helper/scans.swift`), so charts and handwriting count, at about 1,000 tokens a page
+    and so fewer pages. A choice on the chip, or by itself when they fit.
   - **Remember a project you deleted** (from Review 3 of Phase 8). Linking a folder Claude Code or
     Codex works in makes it a project (`agentProject` in `core/folders/projects.ts`), even one you
     deleted, so it comes back with its CLAUDE.md switch on. Keep the folders of deleted agent

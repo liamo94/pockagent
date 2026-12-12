@@ -15,7 +15,7 @@ src/
   renderer/  The React UI.
 native/
   helper/    pockagent's Swift helper, for the macOS frameworks JavaScript can't reach (Apple
-             Intelligence, transcription). scripts/build-helper.mjs builds it into out/helper;
+             Intelligence, transcription, reading scanned pages). scripts/build-helper.mjs builds it into out/helper;
              core runs it.
 ```
 
@@ -35,12 +35,14 @@ core/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside programs as models. claude-code/ wraps the Claude Code CLI;
-                  helper/ runs pockagent's Swift helper (Apple Intelligence, transcription).
+                  helper/ runs pockagent's Swift helper (Apple Intelligence, transcription, and
+                  recognize-text.ts, which reads scanned PDF pages with Vision).
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;
                   compaction.ts decides what a summary replaces. pdf.ts reads a PDF's text,
-                  for models that can't read PDFs (shared/pdf.ts decides which). office.ts,
+                  for models that can't read PDFs (shared/pdf.ts decides which), and scans.ts reads its
+                  scanned pages with Vision, once a PDF (8.9). office.ts,
                   run in a worker thread by document-reader.ts,
                   turns Word, Excel and PowerPoint files into text. folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a

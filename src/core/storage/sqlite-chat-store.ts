@@ -14,6 +14,7 @@ import type {
   ModelRef,
   Memory,
   Persona,
+  PdfInfo,
   PersonaPatch,
   Pin,
   PinPatch,
@@ -1195,6 +1196,22 @@ export class SqliteChatStore implements ChatStore {
       .prepare('UPDATE attachments SET extracted_text = ?, updated_at = ? WHERE id = ?')
       .run(text, this.now(), attachmentId)
     this.changed(owner.chatId)
+  }
+
+  async setPdfText(attachmentId: string, text: string, info: PdfInfo): Promise<void> {
+    const row = this.db
+      .prepare(
+        `SELECT a.pdf, m.chat_id FROM attachments a JOIN messages m ON m.id = a.message_id
+         WHERE a.id = ? AND a.kind = 'pdf' AND a.deleted_at IS NULL`,
+      )
+      .get(attachmentId) as { pdf: string | null; chat_id: string } | undefined
+    if (!row) return
+    // Whether it goes as text is yours, so it's kept.
+    const asText = row.pdf ? !!(JSON.parse(row.pdf) as { asText?: boolean }).asText : false
+    this.db
+      .prepare('UPDATE attachments SET pdf = ?, extracted_text = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify({ ...info, asText }), text, this.now(), attachmentId)
+    this.changed(row.chat_id)
   }
 
   async getAttachmentData(

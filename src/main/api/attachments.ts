@@ -19,6 +19,7 @@ import { pickScreenshot } from '../screenshot'
 export const attachmentsApi = ({
   transcriber,
   helper,
+  scans,
   settings,
   store,
   chats,
@@ -42,7 +43,15 @@ export const attachmentsApi = ({
   return {
     describePdf: async (name, data) => {
       checkAttachments([{ kind: 'pdf', name, mediaType: 'application/pdf', data }])
-      return (await readPdf(name, data)).info
+      const { info } = await readPdf(name, data)
+      // Its scans start being read now, so they're likely read by the time you send.
+      if (info.scanned) void scans.read(name, data)
+      return info
+    },
+    readScan: async (name, data, id) => {
+      const read = await scans.read(name, data, (done, total) => emit({ type: 'scan-progress', id, read: done, total }))
+      if (read.failed) throw new Error(`The scanned pages of ${name} couldn’t be read: ${read.failed}`)
+      return { info: read.info, text: read.text }
     },
     describeDocument: async (name, data) => {
       const format = documentFormat(name)
