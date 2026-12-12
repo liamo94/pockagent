@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isCommandId } from '@shared/commands'
 import { commandForKeys, editsText, toAccelerator } from '@shared/shortcuts'
 import { runCommand } from '@/lib/commands'
 import { showsQuickAnswer, useStore } from '@/lib/store'
@@ -30,7 +31,7 @@ export function useShortcuts(): void {
 
       const keys = toAccelerator(e)
       if (!keys) return
-      // A text box with text in it keeps its editing keys, so ⌘⌫ deletes a line, not the chat.
+      // A text box with text in it keeps its editing keys, so ⌘⌫ deletes a line even if you gave it a command.
       if (editsText(keys) && hasText(e.target)) return
       const id = commandForKeys(keys, state.settings?.windowShortcuts ?? {}, {
         overlayOpen: overlayOpen(),
@@ -38,7 +39,7 @@ export function useShortcuts(): void {
         quickView: state.quick ? (showsQuickAnswer(state) ? 'answer' : 'asking') : undefined,
       })
       // A shortcut whose command doesn't apply right now (⌘. with nothing running) is left alone.
-      if (id && runCommand(id)) e.preventDefault()
+      if (id && isCommandId(id) && runCommand(id)) e.preventDefault()
     }
     // ⌃Tab goes through chats while you hold Control, and ends when you let go (or the window
     // loses the keyboard). Any modifier counts, in case its shortcut was changed in Settings.

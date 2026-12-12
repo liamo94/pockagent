@@ -1,7 +1,10 @@
+import { matchText } from 'nearmatch'
+
 /**
  * Fuzzy matching for ⌘K. Each word you type has to match the text somewhere, in any order, so
- * "chat new" finds "New chat". A word matches as a whole (best at the start of a word) or as
- * letters in order that start at a word, like "nwc" for "New chat".
+ * "chat new" finds "New chat". A word matches through `nearmatch`: at the start of the text, the
+ * start of a word, inside a word, or with a typo in a longer word ("setings"). Failing that, as
+ * letters in order that start at a word, like "nwc" for "New chat", which ranks below all of those.
  */
 
 const isWordStart = (text: string, i: number): boolean => i === 0 || !/[a-z0-9]/.test(text[i - 1]!)
@@ -16,30 +19,60 @@ function inOrder(word: string, text: string): boolean {
   return false
 }
 
+/**
+ * nearmatch scores a word 0 at the start of the text, 1 at a word's start, 2 inside a word, and
+ * 3 plus the typos past that (lower is better). Turned round so higher is better, as here.
+ */
+const BEST = 10
+/** Letters in order: below a word with two typos (nearmatch's 5). */
+const LETTERS = 1
+
 function wordScore(word: string, text: string): number | null {
-  const at = text.indexOf(word)
-  if (at === 0) return 4
-  if (at > 0) return isWordStart(text, at) ? 3 : 2
-  return inOrder(word, text) ? 1 : null
+  const match = matchText(text, word)
+  if (match) return BEST - match.score
+  // Within one line: separate fields (a label, a name, aliases) go on lines of their own, and
+  // letters picked across them ("dark" from "Default … reasoning … think") match nothing anyone meant.
+  return text
+    .toLowerCase()
+    .split('\n')
+    .some((line) => inOrder(word, line))
+    ? LETTERS
+    : null
 }
 
 /** How well `query` matches `text`: higher is better, 0 for an empty query, null for no match. */
 export function fuzzyScore(query: string, text: string): number | null {
-  const target = text.toLowerCase()
   let total = 0
   for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
-    const score = wordScore(word, target)
+    const score = wordScore(word, text)
     if (score === null) return null
     total += score
   }
   return total
 }
 
-/** The items that match, best first. Equal matches keep their order, so an empty query changes nothing. */
-export function fuzzySort<T>(items: T[], query: string, text: (item: T) => string): T[] {
+/** nearmatch's score for a word found inside another word, rather than at its start or with a typo. */
+const INSIDE = 2
+
+/**
+ * Whether each word of `query` starts a word in `text`, or is a typo of one: what you type when
+ * you're looking for that text, rather than a letter that happens to be inside it ("e") or
+ * letters picked out across it.
+ */
+export function startsWords(query: string, text: string): boolean {
+  const words = query.split(/\s+/).filter(Boolean)
+  return words.length > 0 && words.every((word) => (matchText(text, word)?.score ?? INSIDE) !== INSIDE)
+}
+
+/**
+ * The items that match, best first. Equal matches go by `rank` (higher first: how often and
+ * lately you picked it, shared/frecency.ts), then keep their order, so an empty query with no
+ * `rank` changes nothing.
+ */
+export function fuzzySort<T>(items: T[], query: string, text: (item: T) => string, rank?: (item: T) => number): T[] {
   return items
-    .map((item) => ({ item, score: fuzzyScore(query, text(item)) }))
-    .filter((match): match is { item: T; score: number } => match.score !== null)
-    .sort((a, b) => b.score - a.score)
+    .map((item, index) => ({ item, index, score: fuzzyScore(query, text(item)), rank: rank?.(item) ?? 0 }))
+    .filter((match): match is { item: T; index: number; score: number; rank: number } => match.score !== null)
+    .sort((a, b) => b.score - a.score || b.rank - a.rank || a.index - b.index)
     .map((match) => match.item)
 }

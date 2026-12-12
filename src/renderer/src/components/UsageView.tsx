@@ -9,7 +9,7 @@ import { modelName } from '@/lib/format'
 import { useSpending } from '@/hooks/useSpending'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { BackToChat } from './InspectorView'
+import { BackToChat } from './BackToChat'
 
 /**
  * The usage dashboard: every model call's tokens and cost (the usage log, core/ai/usage-meter.ts),
@@ -196,7 +196,7 @@ export function UsageView() {
   const report = loaded?.range === range ? usageReport(loaded.entries, range) : null
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-2">
-      <BackToChat />
+      <BackToChat className="px-2.5 py-1.5" />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 pb-6">
         <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex gap-1 rounded-lg border p-0.5 text-xs">

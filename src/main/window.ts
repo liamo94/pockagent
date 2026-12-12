@@ -40,7 +40,7 @@ export type Anchor = { type: 'cursor' } | { type: 'tray'; bounds: Rectangle } | 
 export class ChatWindow {
   readonly win: BrowserWindow
   private expanded = false
-  private pinned = false
+  private pinned: boolean
   /** Shrunk to the compact answer view (quick answers, acting on selected text). */
   private quick = false
   private quitting = false
@@ -62,6 +62,7 @@ export class ChatWindow {
   private shownListeners: ((back: boolean) => void)[] = []
 
   constructor(private state: AppState) {
+    this.pinned = state.pinned()
     const [width, height] = state.windowSize('compact')
     this.win = new BrowserWindow({
       width,
@@ -86,6 +87,8 @@ export class ChatWindow {
       },
     })
     this.win.setAlwaysOnTop(true, 'floating')
+    // A window pinned when you quit starts pinned. The UI hears it once it's listening.
+    if (this.pinned) this.sendMode()
     // Follow you to whichever Space or full-screen app you're in.
     this.win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
 
@@ -316,6 +319,7 @@ export class ChatWindow {
   togglePinned(): void {
     // The window always floats on top; pinning only stops it hiding when you click elsewhere.
     this.pinned = !this.pinned
+    this.state.setPinned(this.pinned)
     this.sendMode()
   }
 

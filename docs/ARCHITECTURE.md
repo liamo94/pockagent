@@ -139,7 +139,7 @@ All in `~/Library/Application Support/pockagent/`:
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `chats.sqlite`  | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory |
 | `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                   |
-| `state.json`    | Model lists, window sizes, how to reach Claude Code, ⌘K's recent commands. Safe to delete                                         |
+| `state.json`    | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K. Safe to delete                              |
 | `keys.json`     | API keys, encrypted with the macOS Keychain                                                                                       |
 | `database.key`  | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code      |
 | `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                                                                  |
@@ -167,13 +167,23 @@ app serving models at an address (`LocalProvider`: Ollama, LM Studio). A new kin
 Until the popup can ask you, tools that need approval are refused (`tools/approval.ts`).
 
 **A command.** Add it to `COMMANDS` in `shared/commands.ts`, with a `when` if it only applies
-sometimes and a default `shortcut` if it has one in the window. A `when` sees a `CommandContext`,
+sometimes (and a `why` if saying why it doesn't would help someone searching for it) and a
+default `shortcut` if it has one in the window. A `when` sees a `CommandContext`,
 which `shared/command-context.ts` builds from the UI's state; add a field there if it needs to know
 something new. Set `repeats` if holding its shortcut should keep running it. Settings lets you change it either way. A `runsIn: 'window'` command needs a
 handler in `renderer/src/lib/commands.ts`, a `runsIn: 'main'` one a handler where `main/index.ts`
 builds the `CommandRegistry`; typecheck fails until it has one. ⌘K lists it from there, with its
-icon from `ICONS` in `CommandPalette.tsx` (typecheck fails without one too). A button that does the
-same thing calls `runCommand(id)` (`renderer/src/lib/commands.ts`) rather than the API.
+icon from `ICONS` in `components/palette/icons.tsx` (typecheck fails without one too). A button
+that does the same thing calls `runCommand(id)` (`renderer/src/lib/commands.ts`) rather than the
+API.
+
+**A ⌘K page** (a list a command opens, like "Model: …"). Add its name to `PalettePage` in
+`renderer/src/lib/store.ts` and an entry to `PAGES` in `components/palette/pages.tsx`: its
+placeholder and a component that takes the search and `close`. The command opens it with
+`openPalette(page)`. Pages live in `components/palette/`, grouped by what they pick (models, the
+chat, chats); the top level, before you open a page, is `palette/top-level.tsx`. What ⌘↩ offers on
+a result is in `palette/actions.tsx`; a new kind of result needs a row value `targetOf` reads
+(`shared/palette-targets.ts`).
 
 **A global shortcut.** Give the command a `globalShortcut` (its default, or `''` for none).
 Settings lists it automatically. Shortcuts are written the way `toAccelerator`

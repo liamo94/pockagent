@@ -1005,8 +1005,10 @@ export function MessageList({ messages }: { messages: Message[] }) {
     useFlushSync: false,
   })
 
-  // Changes when you send something or open another chat. Either way, go to the bottom.
-  const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
+  // Changes when you send something, open another chat or jump to the latest message (⌘K).
+  // Each way, go to the bottom.
+  const jumped = useStore((s) => s.jumpedToLatest)
+  const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}:${jumped}`
   const [seenAnchor, setSeenAnchor] = useState(anchor)
   if (anchor !== seenAnchor) {
     setSeenAnchor(anchor)
@@ -1079,9 +1081,14 @@ export function MessageList({ messages }: { messages: Message[] }) {
     'data-selected': m.id === selectedId || undefined,
     tabIndex: -1,
     onKeyDown: (e) => onMessageKey(e, m, i),
-    // Clicking elsewhere, or editing it, lets go of the selection. Its list of
-    // attachments doesn't; the message gets the keyboard back when that closes.
-    onBlur: () => m.id === useStore.getState().selectedMessageId && m.id !== listing && clearSelected(false),
+    // Clicking elsewhere, or editing it, lets go of the selection. Its list of attachments
+    // doesn't, nor ⌘K or another dialog, whose commands act on it; the message gets the keyboard
+    // back when they close.
+    onBlur: (e) =>
+      m.id === useStore.getState().selectedMessageId &&
+      m.id !== listing &&
+      !(e.relatedTarget instanceof Element && e.relatedTarget.closest('[role="dialog"]')) &&
+      clearSelected(false),
   })
 
   const renderRow = (row: Row) => {

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { quickModelFor } from '@shared/command-context'
@@ -62,6 +61,7 @@ import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
+import { BackToChat } from './BackToChat'
 import { ConnectCliProvider } from './ConnectCliProvider'
 import { ConnectLocalProvider, LocalProviderRow } from './LocalProvider'
 import { ModelRow } from './ModelPicker'
@@ -371,7 +371,6 @@ export function SettingsView() {
   const providers = useStore((s) => s.providers)
   const defaultModel = useStore((s) => s.defaultModel)
   const personas = useStore((s) => s.personas)
-  const setView = useStore((s) => s.setView)
   const adding = useStore((s) => s.addingKey)
   const setAdding = useStore((s) => s.setAddingKey)
   const recording = useRecording()
@@ -409,13 +408,7 @@ export function SettingsView() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
-        <button
-          type="button"
-          onClick={() => setView('chat')}
-          className="flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeftIcon className="size-3.5" /> Back to chat
-        </button>
+        <BackToChat />
 
         <Section title="Providers">
           {withKeys.map((p) =>

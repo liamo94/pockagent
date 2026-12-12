@@ -36,6 +36,23 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 8: Files and folders
 
+The order agreed at the start of the phase, one PR a task, in four groups with a review after
+each of the first three and one at the end:
+
+- **A. ⌘K first,** since most of this phase's features are ⌘K pages: the Fix-first items that
+  touch its keys and search (back from Settings, no default Delete shortcut, active chats first
+  in search, switching models by key, and Remember Pin window), then 15's foundations: the audit,
+  ranking, scopes with suggestions, and the action panel.
+- **B. Folders:** 1, 2, 3, 12, 5 and 4.
+- **C. Accounts, projects and handing off:** 16 (API keys, then a second Claude Code login), 6,
+  7, 8, then the rest of 15 (typed arguments with asking from ⌘K, every setting, previews).
+- **D. Documents and audio:** 9, 10, 11, then 13 and 14 in one sitting with the OpenAI key.
+
+Decided while planning: a project (6) is a folder, not a group; linking a folder sends the model
+nothing by itself; Claude Code keeps running in an empty folder until Phase 9 decides whether it
+runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
+each extra key its own provider.
+
 1. **Link folder.** One folder per chat, its working directory, saved on the chat, set from ⌘K
    and shown in the header. Pick from recent folders with fuzzy search on the path, seeded with the
    folders Claude Code has worked in (each session file under `~/.claude/projects` records its
@@ -86,30 +103,21 @@ in a later phase turns out to be cheap, pull it forward.
 14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
     February 2027; check what replaces it. A meeting recording reads far better with names.
 15. **A more powerful ⌘K** (Liam, before Phase 8). Most of this phase's features are ⌘K pages
-    (Link folder, Link chats, Continue on…), so its foundations go first. Start with an audit:
-    every command's name, icon, `when` and shortcut; everything you can click is also in ⌘K (a
-    test can check `COMMANDS` against the buttons); a command that doesn't apply now shows why
-    ("Compact: needs more messages") rather than vanishing, where that helps. Then:
-    - **Ranking** by how often and how recently you pick something (recent commands are saved
-      already), with aliases so "dark", "theme" and "night" all find Appearance, and typo
-      tolerance.
-    - **Suggested first:** with nothing typed, what fits the moment: Stop while a reply runs,
-      Retry after an error, the selected message's actions, Paste reply after ⌃⌥A.
-    - **Actions on a result:** → or ⌘↩ on a chat opens its menu (rename, pin, archive, export,
-      fork, delete), on a model its own (make default, side by side), on a saved prompt edit or
-      run. Like Raycast's action panel, so a result is a noun you then act on.
+    (Link folder, Link chats, Continue on…), so its foundations go first. The audit is done:
+    every chat- and app-level button has a command, ⌘K finds a command by its name as well as its
+    label, a command that doesn't apply says why once you search for it, and the palette is one
+    file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
+    typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
+    and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
+    result (⌘↩). Left for group C:
     - **Typed arguments:** "Rename to …", "Remember …", "Ask Haiku …": Tab after a command takes
       the rest of the line as its input, instead of opening a page for it.
     - **Ask from ⌘K:** when nothing matches, the last row sends what you typed as a new chat or a
       quick answer.
     - **Every setting reachable:** typing a setting's name ("cache", "notifications") jumps to
       its row in Settings, or flips a switch in place.
-    - **Scopes:** a prefix narrows the list (`>` commands, `@` chats, `/` saved prompts, `#`
-      models), shown as a chip you can Backspace away.
     - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
       price and limits, beside the list.
-    - **Fast with a long history:** virtualize long pages and keep typing smooth with thousands of
-      chats.
 16. **More than one key or account per provider** (Liam, before Phase 8; design first). A work
     and a personal Anthropic key, two OpenRouter keys with their own budgets, a free and a paid
     Gemini key, two Claude Code logins. Decide first:
@@ -285,28 +293,6 @@ native Mac app. Pick tasks from here between phases, or alongside a phase that c
 screen.
 
 - **Fix first:**
-  - **Back to the chat from Settings, by keyboard** (Liam, before Phase 8). Esc already goes back
-    when no menu or dialog is open, but nothing says so. Make ⌘, a toggle (again goes back), add
-    ⌘[ as Back for every view that covers the chat (Settings, Usage, the inspector), and show both
-    on the "Back to chat" button's tooltip and in the shortcut sheet.
-  - **Switch models in a key** (Liam, before Phase 8). Changing model takes the picker or ⌘K →
-    Model: …, and Choose model has no default shortcut. Give it one, and add "Previous model",
-    which swaps the chat between its model and the one before, the way ⌃Tab does for chats, with a
-    toast naming the model. Later, starred models could get ⌘⌥1 to ⌘⌥9. Check the keys against
-    macOS and our menu, as the other defaults were.
-  - **Remember Pin window** (Liam). Pinning lives in `ChatWindow`'s memory (`pinned` in
-    `main/window.ts`), so quitting unpins it. Save it in `state.json` with the window sizes, and
-    restore it at launch.
-  - **Active chats first in search** (Liam). Search ranks archived chats with the rest (`ORDER BY
-    rank LIMIT 50` in `core/storage/sqlite-chat-store.ts`), so an old archived chat can come above
-    the one you use, and enough archived matches push active ones past the 50. List active chats
-    first, then archived ones, each by rank, in the sidebar and ⌘K, keeping the Archived icon on
-    those rows. Matters more once chats archive by themselves (11.13).
-  - **No default shortcut for Delete chat.** ⌘⌫ deletes the chat from an empty composer, and it's
-    easy to hit by accident there: you clear a line, press it once more out of habit, and the chat
-    goes. Undo helps, but only for a few seconds. Remove the default, so Delete stays in ⌘K and the
-    sidebar menu, and Settings can still give it keys. Update the shortcut entries in DECISIONS.md
-    and `shared/shortcuts.test.ts`, which uses ⌘⌫ in its cases.
   - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
     lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
     pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and
@@ -340,6 +326,19 @@ screen.
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
 - **Better UX:**
   - Keep each chat's scroll position when you switch away and back.
+  - **More than 20 matching chats** (from 8.15b). Search returns at most 20 title matches and 50
+    message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
+    in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
+    top level's five.
+  - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for
+    selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
+    CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
+    attachment's Describe (`AttachmentChip.tsx`). Add them there, one group per table or image.
+  - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
+    them in each row, the way search snippets already mark theirs.
+  - **Starred models on keys** (from switching models by key, Phase 8). Star models in the
+    picker and give them ⌘⌥1 to ⌘⌥9, for moving between more than the two ⌃⌘M swaps. Check the
+    keys against macOS and our menu first.
   - **Window size from the keyboard** (Liam). A "Window size: …" page in ⌘K (small, medium, large,
     or a share of the screen such as 60%), "size 60%" typed straight in once ⌘K takes arguments
     (8.15), and a pair of keys that grow and shrink it a step at a time. Sizes stay separate for
