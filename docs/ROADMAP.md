@@ -340,6 +340,14 @@ screen.
   - **A project's notes in the pin strip** (from 8.6). A chat's pins show as chips above the
     composer, but its project's notes only show in Settings. Show them there too, marked as the
     project's, so you can see everything the chat sends.
+  - **Remember a project you deleted** (from Review 3 of Phase 8). Linking a folder Claude Code or
+    Codex works in makes it a project (`agentProject` in `core/folders/projects.ts`), even one you
+    deleted, so it comes back with its CLAUDE.md switch on. Keep the folders of deleted agent
+    projects (state.json) and skip them, until you make one a project yourself.
+  - **Stop a Claude Code sign-in after leaving Settings** (from Review 3 of Phase 8). Add login's
+    form (`AddLoginForm.tsx`) holds the only Stop, so leaving Settings while it waits leaves the
+    sign-in running until it times out, and Add login again says "Finish signing in to the other
+    login first." Stop it when the form goes, or show the waiting sign-in again when Settings opens.
   - **Paste a sign-in code** (from 8.16b). When the browser can't hand the login back to Claude
     Code (signing in on another device), Claude's page shows a code that `claude auth login`
     reads on stdin. Add a field for it beside the sign-in page link (`signIn` in

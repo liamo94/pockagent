@@ -36,6 +36,13 @@ export function CommandPalette() {
   // The highlighted row. cmdk leaves none when that row goes, as results arrive while you type,
   // and ↩ then does nothing, so PaletteBody puts it back on the first row.
   const [selected, setSelected] = useState('')
+  // Each list, and ⌘K opened again, starts at its first row, not the one highlighted last time.
+  const list = palette ? (palette.page ?? 'commands') : null
+  const [selectedIn, setSelectedIn] = useState(list)
+  if (selectedIn !== list) {
+    setSelectedIn(list)
+    setSelected('')
+  }
   // The expanded window has room for a preview of the highlighted row beside the list (8.15g).
   const expanded = useStore((s) => s.expanded)
   return (

@@ -26,6 +26,10 @@ _Idea_ line says what it is.
 - **CLAUDE.md files further down** (Ongoing). A chat in a project's subfolder could get that
   folder's CLAUDE.md too, as Claude Code does.
 - **A project's notes in the pin strip** (Ongoing), beside the chat's own pins.
+- **Remember a project you deleted** (Ongoing, from Review 3 of Phase 8). A folder Claude Code or
+  Codex works in becomes a project again the next time you link it, even after you deleted it.
+  _Idea: a project changes the system prompt of every chat inside its folder, so one you didn't
+  want quietly changes what those chats send._
 
 ## Models
 
@@ -40,6 +44,9 @@ _Idea_ line says what it is.
   in with `CLAUDE_CONFIG_DIR=~/.claude-work` join 8.1's recent folders.
 - **Paste a sign-in code** (Ongoing), for when the browser can't hand a new Claude Code login
   back, as when signing in on another device.
+- **A Claude Code sign-in you can still stop after leaving Settings** (Ongoing, from Review 3 of
+  Phase 8). Leaving Settings while Add login waits for the browser keeps it waiting, with no Stop,
+  for up to ten minutes.
 - **Move a removed key's chats in one go** (Ongoing). Removing a key leaves its chats on it; one
   step could move them all to the same model on another key.
   _Idea: the prompt cache belongs to the account behind a key, so a chat moved to another key

@@ -524,12 +524,15 @@ describe('SqliteChatStore', () => {
     expect(await store.getAttachmentData(old.attachments[0]!.id)).toBeNull()
     expect(await store.getAttachmentData(edited.attachments[0]!.id)).toBeNull()
 
+    // A deleted project (8.6) goes with them: its instructions shouldn't linger.
+    await store.deleteProject((await store.createProject('Old', '/u/old')).id)
+
     await store.purgeDeleted() // too soon: still there for a future sync
-    expect([count('chats'), count('messages'), count('attachments')]).toEqual([2, 3, 3])
+    expect([count('chats'), count('messages'), count('attachments'), count('projects')]).toEqual([2, 3, 3, 1])
 
     clock += KEEP_DELETED_FOR + 1
     await store.purgeDeleted()
-    expect([count('chats'), count('messages'), count('attachments')]).toEqual([1, 1, 1])
+    expect([count('chats'), count('messages'), count('attachments'), count('projects')]).toEqual([1, 1, 1, 0])
     expect(await store.search('old')).toEqual([])
     expect((await store.listMessages(kept.id)).map((m) => messageText(m))).toEqual(['keep'])
   })
