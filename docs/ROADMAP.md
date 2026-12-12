@@ -315,6 +315,11 @@ screen.
   - **Longer `!` commands** (from 8.5). `SHELL_TIMEOUT_MS` in `core/shell/shell-command.ts` stops
     every command after 30 seconds, too short for `pnpm test` or a build. Let one run longer
     when you ask, with its chip showing the time so far.
+  - **Ask for `!` folders from main** (from Review 2 of Phase 8). Main refuses a folder that
+    isn't allowed (`main/api/shell.ts`), but `shell.allow` and the "Run commands in …?" question
+    (`CommandConfirm.tsx`) are the window's, so script running in the window could allow a folder
+    and run there. Ask in `shell.run` with `dialog.showMessageBox` on the window instead, keep
+    `allow` for Settings' Remove only, and drop the window's dialog.
   - **Recent folders without the worktrees** (from 8.1). Link folder…'s list and the `@` menu
     without a folder (`recentFolders` in `core/folders/working-folder.ts`) fill with git
     worktrees, one per branch, which go once it merges: Liam's had 56 folders, most of them T3

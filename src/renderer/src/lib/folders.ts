@@ -171,14 +171,17 @@ export async function freshenDraft(chatId: string | null): Promise<{ key: number
     Promise.all(folders.map((a) => api.folders.relist(a.folder!.listing.id).catch(() => null))),
   ])
   const gone: DraftAttachment[] = []
-  const fresh = new Map<number, DraftAttachment>()
+  // What changes in each, applied to the draft as it is once everything's read: you may have ticked
+  // or removed something meanwhile.
+  const fresh = new Map<number, (now: DraftAttachment) => DraftAttachment>()
   await Promise.all(
     sourced.map(async (a, i) => {
       const stamp = stamps[i]!
       if (stamp === 'gone') return void gone.push(a)
       if (stamp === 'unknown' || (stamp.at === a.source!.at && stamp.size === a.source!.size)) return
       try {
-        fresh.set(a.key, await readAgain(a))
+        const read = await readAgain(a)
+        fresh.set(a.key, (now) => ({ ...now, ...read, input: { ...read.input, asText: now.input.asText } }))
       } catch {
         gone.push(a)
       }
@@ -188,31 +191,28 @@ export async function freshenDraft(chatId: string | null): Promise<{ key: number
     const listing = listings[i]
     if (!listing) return
     const tree = new TextEncoder().encode(listing.tree)
-    fresh.set(a.key, { ...a, input: { ...a.input, data: tree }, folder: { ...a.folder!, listing } })
+    fresh.set(a.key, (now) =>
+      now.folder ? { ...now, input: { ...now.input, data: tree }, folder: { ...now.folder, listing } } : now,
+    )
   })
   if (fresh.size > 0) {
     useStore.getState().updateDraft(chatId, (d) => {
-      revokeUrls(d.attachments.filter((a) => fresh.has(a.key)))
-      return { ...d, attachments: d.attachments.map((a) => fresh.get(a.key) ?? a) }
+      revokeUrls(d.attachments.filter((a) => fresh.has(a.key) && !a.folder))
+      return { ...d, attachments: d.attachments.map((a) => fresh.get(a.key)?.(a) ?? a) }
     })
   }
   return gone.map((a) => ({ key: a.key, name: a.input.name.slice(a.input.name.lastIndexOf('/') + 1) }))
 }
 
-/** A ticked or `@path` file read again, keeping its place, name and whether a PDF goes as text. */
-async function readAgain(a: DraftAttachment): Promise<DraftAttachment> {
+/** A ticked or `@path` file read again: what changes in its draft attachment, keeping its name and whether a PDF goes as text. */
+async function readAgain(a: DraftAttachment): Promise<Pick<DraftAttachment, 'input' | 'url' | 'source'>> {
   const { folderId, path } = a.source!
   const read = folderId !== undefined ? (await api.folders.read(folderId, [path]))[0] : await api.folders.open(path)
   const file = !read ? null : 'file' in read ? read.file : 'data' in read ? read : null
   if (!file) throw new Error(`${path} can’t be read any more.`)
   const input = await fileToAttachment(toFile(a.input.name, file.data), a.input.name)
   const { url } = draftAttachment({ ...input, asText: a.input.asText })
-  return {
-    ...a,
-    input: { ...input, asText: a.input.asText },
-    url,
-    source: { ...a.source!, at: file.at, size: file.size },
-  }
+  return { input: { ...input, asText: a.input.asText }, url, source: { ...a.source!, at: file.at, size: file.size } }
 }
 
 /** A draft without the attachments `keys` names, a ticked file's folder no longer listing it as ticked. */

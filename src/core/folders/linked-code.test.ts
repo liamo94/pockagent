@@ -16,6 +16,9 @@ describe('readCode', () => {
     // Outside the chat's folder, or without one, just its own name.
     expect((await readCode('~/dev/app/src/a.ts', join(home, 'other'), home))?.name).toBe('a.ts')
     expect((await readCode(join(repo, 'src', 'a.ts'), null, home))?.name).toBe('a.ts')
+    // A name starting with two dots is still inside.
+    writeFileSync(join(repo, '..notes.md'), 'x')
+    expect((await readCode('..notes.md', repo, home))?.name).toBe('..notes.md')
   })
 
   it('finds nothing at a folder or a missing path, and refuses what isn’t text', async () => {

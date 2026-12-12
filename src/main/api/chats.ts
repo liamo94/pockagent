@@ -5,6 +5,7 @@ import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
 import { keepChatsFor } from '@shared/settings'
 import type { AppContext } from '../app-context'
+import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
 
 /** Where "Open chat in editor" writes a chat's copy: a folder per chat, so two chats with the same title don't collide. */
@@ -40,6 +41,9 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
       form === 'summary'
         ? await chats.summarise(chatId)
         : (await chatAsMarkdown(store, await providers.models(), chatId)).markdown
+    // Sending would refuse it, after the chip looked fine; a model with a big room can take more.
+    if (Buffer.byteLength(text) > MAX_TEXT_BYTES)
+      throw new Error(`“${chat.title}” is too long to send in full. Send its summary instead.`)
     return { title: chat.title, text }
   },
   linkedFrom: (chatId) => store.linkedFrom(chatId),

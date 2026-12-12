@@ -71,6 +71,10 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Longer `!` commands.** A `!` command stops after 30 seconds, which a test suite or a build
   can outlast. Let one run longer when you ask (a setting, or a way to mark one command), with
   its chip counting up and Stop on it.
+- **Ask for `!` folders from main.** Main only runs a command in a folder you've allowed, but
+  the question and the list are the window's, so a window that's been taken over could allow a
+  folder itself. Asking with macOS's own alert from main would make that check hold whatever the
+  window does.
 - **`@` mentions** (shipped). `@src/core/chats` attaches a file or folder, with path autocomplete
   from a project folder or your home folder. Later the same menu can mention chats and MCP
   resources. Exact context beats the model guessing.

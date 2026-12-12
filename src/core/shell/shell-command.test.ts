@@ -34,6 +34,30 @@ describe('runShellCommand', () => {
     expect(await running).toMatchObject({ exitCode: null, timedOut: false })
   })
 
+  it('stops what it left running in the background, which keeps its output open', async () => {
+    const started = Date.now()
+    const result = await runShellCommand('sleep 30 & echo started', tempDir(), { ...sh, timeoutMs: 200 })
+    expect(result).toMatchObject({ output: 'started', timedOut: true })
+    expect(Date.now() - started).toBeLessThan(5000)
+  })
+
+  it('stops at once when it was stopped before it started', async () => {
+    const stop = new AbortController()
+    stop.abort()
+    expect(await runShellCommand('sleep 5', tempDir(), { ...sh, signal: stop.signal })).toMatchObject({
+      exitCode: null,
+    })
+  })
+
+  it('keeps characters whole, and strips other escape codes', async () => {
+    const result = await runShellCommand(
+      "printf 'caf\\303'; sleep 0.1; printf '\\251 \\033]0;title\\007\\033(Bdone\\n'",
+      tempDir(),
+      sh,
+    )
+    expect(result.output).toBe('café done')
+  })
+
   it('keeps the start and the end of long output', async () => {
     const result = await runShellCommand('seq 1 5000', tempDir(), { ...sh, maxChars: 300 })
     expect(result.truncated).toBe(true)

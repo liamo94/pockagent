@@ -32,9 +32,12 @@ export const MAX_OUTPUT_CHARS = 60_000
 /** Past this much output it's stopped, rather than held in memory. */
 const MAX_HELD_CHARS = 4_000_000
 
-/** Colours and cursor moves, which a terminal draws and a model would only read as noise. */
+/**
+ * Colours, cursor moves, titles and character set switches, which a terminal draws and a model
+ * would only read as noise.
+ */
 // eslint-disable-next-line no-control-regex -- they start with the escape character.
-const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)/g
+const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()][\dA-Za-z]|\x1b[=>78DEHM]/g
 
 /** Runs `command` in `cwd` in your login shell, and resolves to what it printed and how it ended. */
 export function runShellCommand(
@@ -59,8 +62,10 @@ export function runShellCommand(
     let output = ''
     let timedOut = false
     let stopped = false
+    // The whole group, even once the shell has gone: `npm run dev &` outlives it, holding its output
+    // open, so the run would never end.
     const stop = (): void => {
-      if (stopped || child.exitCode !== null) return
+      if (stopped) return
       stopped = true
       const kill = (sig: NodeJS.Signals): void => {
         try {
@@ -72,17 +77,19 @@ export function runShellCommand(
       kill('SIGTERM')
       setTimeout(() => kill('SIGKILL'), 1000).unref()
     }
-    const take = (chunk: Buffer): void => {
-      output += chunk.toString('utf8')
+    const take = (chunk: string): void => {
+      output += chunk
       if (output.length > MAX_HELD_CHARS) stop()
     }
-    child.stdout.on('data', take)
-    child.stderr.on('data', take)
+    // As text, so a character split between two chunks comes out whole.
+    child.stdout.setEncoding('utf8').on('data', take)
+    child.stderr.setEncoding('utf8').on('data', take)
     const timer = setTimeout(() => {
       timedOut = true
       stop()
     }, timeoutMs)
-    signal?.addEventListener('abort', stop, { once: true })
+    if (signal?.aborted) stop()
+    else signal?.addEventListener('abort', stop, { once: true })
     child.on('error', (error) => {
       clearTimeout(timer)
       reject(error)

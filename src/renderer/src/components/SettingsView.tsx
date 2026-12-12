@@ -209,6 +209,7 @@ function CommandFolders() {
           <Button
             size="sm"
             variant="outline"
+            aria-label={`Remove ${shortPath(folder, home)}`}
             onClick={() => reportErrors(api.shell.allow(folder, false).then(setFolders))}
           >
             Remove

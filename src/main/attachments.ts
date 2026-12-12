@@ -10,7 +10,7 @@ import type { AttachmentInput } from '@shared/types'
 const SCHEME = 'pockagent-attachment'
 /** The UI shrinks images well below this; it's what Anthropic accepts, so nothing bigger gets saved. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-const MAX_TEXT_BYTES = 2 * 1024 * 1024
+export const MAX_TEXT_BYTES = 2 * 1024 * 1024
 /**
  * Anthropic and OpenAI take requests up to 32 MB, and a PDF grows by a third as base64, so this
  * leaves room for the rest of the chat.
