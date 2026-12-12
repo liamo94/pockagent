@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { COMMANDS, commandApplies, findCommand, listedChats, paletteCommands, type CommandContext } from './commands'
+import {
+  COMMANDS,
+  commandApplies,
+  findCommand,
+  listedChats,
+  paletteCommands,
+  suggestedCommands,
+  type CommandContext,
+  type CommandDefinition,
+} from './commands'
 import type { Chat, Message } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
@@ -16,6 +25,11 @@ const base: CommandContext = {
   lastReplyCard: null,
   providerName: null,
   modelName: null,
+  previousModel: null,
+  alongside: false,
+  queued: false,
+  recording: false,
+  replacing: false,
   thinkingName: null,
   branched: null,
   personaName: null,
@@ -36,11 +50,22 @@ const base: CommandContext = {
   hasDraft: false,
 }
 
-const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, [], '').map((c) => c.label)
+const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, '').map((c) => c.label)
 
 describe('COMMANDS', () => {
   it('have unique IDs', () => {
     expect(new Set(COMMANDS.map((c) => c.id)).size).toBe(COMMANDS.length)
+  })
+
+  it('give each alias to one command, and none that its own name already has', () => {
+    const owners = new Map<string, string>()
+    for (const c of COMMANDS as readonly CommandDefinition[]) {
+      for (const alias of c.aliases ?? []) {
+        expect(owners.get(alias), `"${alias}" is an alias of ${owners.get(alias)} and ${c.id}`).toBeUndefined()
+        expect(c.title.toLowerCase()).not.toContain(alias)
+        owners.set(alias, c.id)
+      }
+    }
   })
 
   it('only offer what applies to a new chat', () => {
@@ -60,6 +85,7 @@ describe('COMMANDS', () => {
       'Open data folder',
       'Copy diagnostics',
       'Open inspector',
+      'Turn request recording on',
       'Usage',
       'Copy last request',
       'System prompt…',
@@ -108,6 +134,7 @@ describe('COMMANDS', () => {
       'Open data folder',
       'Copy diagnostics',
       'Open inspector',
+      'Turn request recording on',
       'Usage',
       'Copy last request',
       'Paste last reply into previous app',
@@ -122,6 +149,7 @@ describe('COMMANDS', () => {
       'Regenerate reply',
       'Rerun with model…',
       'Edit last message',
+      'Jump to latest message',
       'Find in chat…',
       'Chat info…',
       'System prompt…',
@@ -221,6 +249,14 @@ describe('COMMANDS', () => {
     expect(shown({ ...base, chat, messages: [message('user')], editor: 'zed' })).toContain('Open chat in Zed')
   })
 
+  it('offer what the chat’s own buttons do', () => {
+    const applies = (id: string, ctx: CommandContext): boolean => commandApplies(findCommand(id)!, ctx)
+    expect(applies('stop-side-by-side', base)).toBe(false)
+    expect(applies('stop-side-by-side', { ...base, alongside: true })).toBe(true)
+    expect(applies('edit-queued-message', { ...base, queued: true })).toBe(true)
+    expect(shown({ ...base, recording: true })).toContain('Turn request recording off')
+  })
+
   it('apply the commands ⌘K leaves out only when they can act', () => {
     const applies = (id: string, ctx: CommandContext): boolean => commandApplies(findCommand(id)!, ctx)
     const withMessages = { ...base, chat, messages: [message('user')] }
@@ -235,7 +271,12 @@ describe('COMMANDS', () => {
 })
 
 describe('paletteCommands', () => {
-  const labels = (recent: string[], query: string): string[] => paletteCommands(base, recent, query).map((c) => c.label)
+  // Picked in this order: the first most lately.
+  const labels = (recent: string[], query: string): string[] =>
+    paletteCommands(base, query, (key) => {
+      const at = recent.indexOf(key.replace('command:', ''))
+      return at === -1 ? 0 : 1 - at / 10
+    }).map((c) => c.label)
 
   it('lists what you picked recently first before you type', () => {
     expect(labels(['copy-diagnostics', 'open-settings'], '').slice(0, 3)).toEqual([
@@ -248,6 +289,71 @@ describe('paletteCommands', () => {
   it('puts the best match first once you type, with recent first among equals', () => {
     expect(labels([], 'open')[0]).toBe('Open chat…')
     expect(labels(['open-data-folder'], 'open')[0]).toBe('Open data folder')
-    expect(labels(['open-data-folder'], 'chat open')).toEqual(['Open chat…'])
+    expect(labels(['open-data-folder'], 'chat open')[0]).toBe('Open chat…')
+  })
+
+  const reasons = (ctx: CommandContext, query: string): string[] =>
+    paletteCommands(ctx, query).flatMap((c) => (c.reason ? [`${c.label} · ${c.reason}`] : []))
+
+  it('finds a command by an alias, and forgives a typo', () => {
+    expect(labels([], 'dark')).toEqual(['Appearance: System'])
+    expect(labels([], 'preferences')[0]).toBe('Settings…')
+    expect(labels([], 'setings')[0]).toBe('Settings…')
+    expect(labels([], 'nwc')[0]).toBe('New chat')
+  })
+
+  it('finds a command by its name when its label says something else', () => {
+    const ctx = { ...base, providerName: 'Anthropic', modelName: 'Claude Opus' }
+    expect(paletteCommands(ctx, 'choose provider')[0]?.label).toBe('Provider: Anthropic')
+  })
+
+  it('says why a command you searched for doesn’t apply, after the ones that do', () => {
+    const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
+    const ctx = { ...base, chat, messages: [message('user')] }
+    expect(reasons(ctx, '')).toEqual([])
+    expect(reasons(ctx, 'compact')).toEqual(['Compact chat · needs a longer chat'])
+    expect(reasons({ ...ctx, busy: true }, 'paste last')).toContain(
+      'Paste last reply into previous app · wait for the reply to finish',
+    )
+    // By its title: the label names the branch it would go to.
+    expect(reasons(ctx, 'next branch')).toEqual(['Next branch · no other versions here'])
+    const shown = paletteCommands(ctx, 'copy')
+    expect(shown.findIndex((c) => c.reason)).toBeGreaterThan(shown.findIndex((c) => c.id === 'copy-chat-markdown'))
+  })
+
+  it('gives reasons only for a search that starts its words, not for a letter inside them', () => {
+    const ctx = { ...base, chat, messages: [message('user')] }
+    expect(reasons(ctx, 'e')).toEqual([])
+    // Copy's reasons, but not Compact chat's: c-o-p is only letters picked out of it.
+    expect(reasons(ctx, 'cop').every((reason) => reason.startsWith('Copy'))).toBe(true)
+    expect(reasons(ctx, 'compcat')).toEqual(['Compact chat · needs a longer chat'])
+  })
+
+  it('gives no reasons while Settings covers the chat', () => {
+    expect(reasons({ ...base, view: 'settings' }, 'compact')).toEqual([])
+  })
+})
+
+describe('suggestedCommands', () => {
+  const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
+  const reply = (status: Message['status'], finishReason?: string): Message =>
+    ({ id: 'r', role: 'assistant', parts: [{ type: 'text', text: 'hi' }], status, finishReason }) as Message
+  const withReply = (m: Message): CommandContext => ({ ...base, chat, messages: [message('user'), m], lastReply: 'hi' })
+
+  it('suggests nothing when nothing fits', () => {
+    expect(suggestedCommands(base)).toEqual([])
+    expect(suggestedCommands(withReply(reply('complete')))).toEqual([])
+  })
+
+  it('suggests Stop while a reply runs, Retry after an error and Continue after a cut-off', () => {
+    expect(suggestedCommands({ ...withReply(reply('streaming')), busy: true })).toEqual(['stop-reply'])
+    expect(suggestedCommands(withReply(reply('error')))).toEqual(['regenerate-reply'])
+    expect(suggestedCommands(withReply(reply('complete', 'length')))).toEqual(['continue-reply'])
+  })
+
+  it('suggests pasting a reply that replaces your selection, and the selected message’s actions, three at most', () => {
+    expect(suggestedCommands({ ...withReply(reply('complete')), replacing: true })).toEqual(['paste-last-reply'])
+    const selected = { ...withReply(reply('complete')), messageSelected: true, replacing: true }
+    expect(suggestedCommands(selected)).toEqual(['paste-last-reply', 'message-actions', 'rerun-with-model'])
   })
 })

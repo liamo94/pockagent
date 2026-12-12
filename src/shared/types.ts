@@ -229,6 +229,8 @@ export interface Chat extends Timestamps {
   personaId: string | null
   /** It's sent your memory (shared/memory.ts). On unless you turn it off for this chat. */
   usesMemory: boolean
+  /** The model it had before its current one, for Previous model (⌃⌘M), or null. */
+  previousModel: ModelRef | null
   /**
    * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
    * leave it out.
@@ -681,6 +683,8 @@ export interface NewChat {
   personaId?: string | null
   /** A temporary chat: in memory only, gone once you leave it (7.2). */
   temporary?: boolean
+  /** The model picked before this one while it was a new chat, for Previous model. */
+  previousModel?: ModelRef | null
 }
 
 /** Events the main process pushes to the UI. */

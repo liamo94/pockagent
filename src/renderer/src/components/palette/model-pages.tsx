@@ -1,0 +1,172 @@
+import { CheckIcon, XIcon } from 'lucide-react'
+import { currentMessages } from '@shared/command-context'
+import { pickKey } from '@shared/frecency'
+import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
+import { rerunTarget } from '@shared/message-actions'
+import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
+import type { ModelRef } from '@shared/types'
+import { modelValue } from '@shared/palette-targets'
+import { CommandGroup, CommandItem } from '@/components/ui/command'
+import { api, reportErrors } from '@/lib/api'
+import { billingNote, sameModel } from '@/lib/format'
+import {
+  useCurrentModel,
+  useCurrentModelInfo,
+  useCurrentPersona,
+  useCurrentProvider,
+  useCurrentReasoning,
+  useStore,
+} from '@/lib/store'
+import { ModelRow, PersonaRow, ThinkingRow, useModelFit } from '../ModelPicker'
+import { ActionsHint } from './actions'
+import type { PageProps } from './pages'
+import { usePickRank } from './picks'
+
+/** Every model from the providers you've connected. */
+const useConnectedModels = () => useStore((s) => s.providers).flatMap((p) => (p.connected ? p.models : []))
+
+export function ProviderPage({ query, close }: PageProps) {
+  const providers = useStore((s) => s.providers)
+  const setProvider = useStore((s) => s.setProvider)
+  const currentProvider = useCurrentProvider()
+  return (
+    <CommandGroup heading="Provider">
+      {fuzzySort(
+        providers.filter((p) => p.connected),
+        query,
+        (p) => p.name,
+      ).map((p) => (
+        <CommandItem key={p.id} value={`provider:${p.id}`} onSelect={() => close(() => void setProvider(p.id))}>
+          <div className="min-w-0 flex-1">
+            <div>{p.name}</div>
+            <div className="text-xs text-muted-foreground">{billingNote(p)}</div>
+          </div>
+          {p.id === currentProvider?.id && <CheckIcon className="text-teal" />}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+export function ModelPage({ query, close }: PageProps) {
+  const setModel = useStore((s) => s.setModel)
+  const rank = usePickRank()
+  const addPick = useStore((s) => s.addPick)
+  const currentProvider = useCurrentProvider()
+  const currentModel = useCurrentModel()
+  const fit = useModelFit()
+  // In the provider's order before you type, so the list doesn't move about; picks break ties after.
+  const shown = fuzzySort(
+    currentProvider?.models ?? [],
+    query,
+    (m) => `${m.name} ${m.modelId}`,
+    query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
+  )
+  const pick = (m: ModelRef): void =>
+    close(() => {
+      addPick(pickKey.model(m))
+      void setModel(m)
+    })
+  return (
+    <CommandGroup heading={currentProvider ? `${currentProvider.name} models` : 'Models'}>
+      {shown.map((m) => (
+        <CommandItem key={m.modelId} value={modelValue(m)} onSelect={() => pick(m)}>
+          <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} />
+          <ActionsHint />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+export function ThinkingPage({ query, close }: PageProps) {
+  const setReasoning = useStore((s) => s.setReasoning)
+  const currentModelInfo = useCurrentModelInfo()
+  // As the composer's picker shows it: the level it's sent at.
+  const currentReasoning = levelToSend(useCurrentReasoning(), currentModelInfo ?? undefined)
+  return (
+    <CommandGroup heading="Thinking">
+      {fuzzySort(thinkingLevels(currentModelInfo), query, thinkingName).map((level) => (
+        <CommandItem key={level} value={`thinking:${level}`} onSelect={() => close(() => void setReasoning(level))}>
+          <ThinkingRow level={level} selected={level === currentReasoning} />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+export function PersonaPage({ query, close }: PageProps) {
+  const personas = useStore((s) => s.personas)
+  const setPersona = useStore((s) => s.setPersona)
+  const currentPersona = useCurrentPersona()
+  return (
+    <CommandGroup heading="Persona">
+      {fuzzyScore(query, 'None') !== null && (
+        <CommandItem value="persona:none" onSelect={() => close(() => void setPersona(null))}>
+          <PersonaRow persona={null} selected={!currentPersona} />
+        </CommandItem>
+      )}
+      {fuzzySort(personas, query, (p) => p.name).map((p) => (
+        <CommandItem key={p.id} value={`persona:${p.id}`} onSelect={() => close(() => void setPersona(p.id))}>
+          <PersonaRow persona={p} selected={p.id === currentPersona?.id} />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+export function AlongsidePage({ query, close }: PageProps) {
+  const setAlongside = useStore((s) => s.setAlongside)
+  const alongsideModel = useStore((s) => s.alongside[s.currentChatId ?? ''] ?? null)
+  const currentModel = useCurrentModel()
+  const models = useConnectedModels()
+  return (
+    <CommandGroup heading="Side by side with">
+      {alongsideModel && fuzzyScore(query, 'Off') !== null && (
+        <CommandItem value="alongside:off" onSelect={() => close(() => setAlongside(null))}>
+          <XIcon />
+          Off: one reply at a time
+        </CommandItem>
+      )}
+      {fuzzySort(
+        models.filter((m) => !sameModel(m, currentModel)),
+        query,
+        (m) => `${m.name} ${m.modelId}`,
+      ).map((m) => (
+        <CommandItem
+          key={`${m.providerId}/${m.modelId}`}
+          value={`alongside:${m.providerId}/${m.modelId}`}
+          onSelect={() => close(() => setAlongside({ providerId: m.providerId, modelId: m.modelId }))}
+        >
+          <ModelRow model={m} selected={sameModel(m, alongsideModel)} />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+/** Writes the selected reply (else the last) again with `model`, as another version. */
+export function rerunWith(model: ModelRef): void {
+  const state = useStore.getState()
+  const target = rerunTarget(currentMessages(state), state.selectedMessageId)
+  if (!target) return
+  const ref = { providerId: model.providerId, modelId: model.modelId }
+  reportErrors(api.messages.regenerate(target.chatId, target.id, ref).then(() => state.focusComposer()))
+}
+
+export function RerunPage({ query, close }: PageProps) {
+  const models = useConnectedModels()
+  return (
+    <CommandGroup heading="Rerun with model">
+      {fuzzySort(models, query, (m) => `${m.name} ${m.modelId}`).map((m) => (
+        <CommandItem
+          key={`${m.providerId}/${m.modelId}`}
+          value={`rerun:${m.providerId}/${m.modelId}`}
+          onSelect={() => close(() => rerunWith(m))}
+        >
+          <ModelRow model={m} selected={false} />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
