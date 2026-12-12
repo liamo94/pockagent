@@ -26,10 +26,15 @@ export interface MentionSearchDeps {
   home: string
   /** Folders used lately, newest first (`recentFolders`). */
   recent: () => Promise<string[]>
+  /** Your chats, newest first, which a word can find to link (8.4). */
+  chats?: () => Promise<{ id: string; title: string }[]>
   now?: () => number
 }
 
-export function mentionSearch({ home, recent, now = Date.now }: MentionSearchDeps) {
+/** How many chats a word lists, after the files. */
+const MAX_CHATS = 3
+
+export function mentionSearch({ home, recent, chats, now = Date.now }: MentionSearchDeps) {
   const listings = new Map<string, { at: number; entries: Promise<{ path: string; dir: boolean }[]> }>()
 
   /** Every file and folder in `root` that .gitignore doesn't hide, by its path inside it. */
@@ -44,9 +49,21 @@ export function mentionSearch({ home, recent, now = Date.now }: MentionSearchDep
     return entries
   }
 
+  /** Chats whose titles match a word, to link (8.4): a few, after the files. */
+  const chatsFor = async (query: string): Promise<MentionItem[]> => {
+    if (!chats || query.length < 2) return []
+    return fuzzySort(await chats(), query, (c) => c.title)
+      .slice(0, MAX_CHATS)
+      .map((c) => ({ path: '', name: c.title, dir: false, where: 'Chat', chat: { id: c.id } }))
+  }
+
   /** What the `@` menu lists for `query` (what's typed after `@`), from the chat's folder `from`. */
   return async function search(query: string, from: string | null): Promise<MentionItem[]> {
     if (isPath(query)) return stepThrough(query, from, home)
+    return [...(await files(query, from)), ...(await chatsFor(query))]
+  }
+
+  async function files(query: string, from: string | null): Promise<MentionItem[]> {
     if (from) {
       const entries = await listing(from)
       const shown = query

@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import type { AttachmentFile, AttachmentKind, PageInfo } from '@shared/types'
+import type { AttachmentFile, AttachmentKind, ChatLink, PageInfo } from '@shared/types'
 import { api, reportErrors } from './api'
 import { useStore, type AttachmentTextKind } from './store'
 
@@ -28,10 +28,11 @@ const TEXT_KINDS: Partial<Record<AttachmentKind, AttachmentTextKind>> = {
   pdf: 'pdf',
   document: 'document',
   folder: 'folder',
+  chat: 'chat',
 }
 
 export function attachmentActions(
-  a: { kind: AttachmentKind; name: string; mediaType: string; page?: PageInfo; described?: boolean },
+  a: { kind: AttachmentKind; name: string; mediaType: string; page?: PageInfo; chat?: ChatLink; described?: boolean },
   /** A saved attachment's ID, or one in the composer with its bytes, and its text if it has some. */
   from: { id: string } | { data: Uint8Array; text?: string },
 ): AttachmentActions {
@@ -60,6 +61,18 @@ export function attachmentActions(
   }
 
   if (a.kind === 'folder') return { open: read?.run, openLabel: 'Show its tree', menu: [] }
+  // A linked chat (8.4) opens that chat; what the model reads is its summary or full text.
+  if (a.kind === 'chat' && a.chat) {
+    const chatId = a.chat.chatId
+    const open: AttachmentMenuItem = {
+      label: 'Open the chat',
+      run: () => {
+        if (!useStore.getState().chats.some((c) => c.id === chatId)) return void toast('That chat has been deleted.')
+        void useStore.getState().openChat(chatId)
+      },
+    }
+    return { open: open.run, openLabel: 'Open the chat', menu: [open, ...(read ? [read] : [])] }
+  }
   if (a.kind === 'page' && a.page) {
     const url = a.page.url
     // Links opened from the window go to your browser (main/window.ts).

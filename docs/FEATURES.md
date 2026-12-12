@@ -163,12 +163,15 @@ pages, and Backspace goes back.
 - **A more powerful ⌘K** (Phase 8, first). Ranking by what you use, suggestions for the moment,
   an action panel on each result, typed arguments ("Rename to …"), asking from ⌘K, every setting
   reachable, scopes (`>`, `@`, `/`, `#`) and previews. Starts with an audit of every command.
-- **Link other chats** (Phase 8). Pick chats to bring into this one, as a summary or the full text.
+- **Link other chats** (shipped). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
   between related chats is quick.
   _Idea: another chat as context costs tokens like any text, so a summary of a long chat is often
   better than all of it._
+- **A linked chat that has moved on.** A link's summary is written once, so linking a chat that
+  carries on afterwards sends an old summary. The chip should say how far behind it is and offer
+  to write it again.
 - **Link folder** (shipped). Point the chat at a folder, its working directory, so `@` paths, Link
   code and `!` commands start there, and agents work there later. Recent folders, including the
   ones Claude Code and Codex have worked in, with fuzzy search on the path. Paths relative to it

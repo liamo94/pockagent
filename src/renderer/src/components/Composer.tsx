@@ -35,7 +35,7 @@ import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { PdfInfo } from '@shared/types'
+import type { ChatLink, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -48,6 +48,7 @@ import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
 import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage, stopWaiting } from '@/lib/attach'
 import { attachLines, attachPath, dropAttachments, freshenDraft } from '@/lib/folders'
+import { linkChat, relinkChat } from '@/lib/link-chat'
 import { runInShell } from '@/lib/shell'
 import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
@@ -158,6 +159,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       setCaret(at)
     },
     attach: (path) => void attachMention(path),
+    linkChat: (linked) => linkChat(linked, chatId),
   })
 
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
@@ -273,8 +275,20 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const actions = attachmentActions(input, {
       data: input.data,
       text:
-        input.audio?.transcript ?? input.description ?? (input.page ? new TextDecoder().decode(input.data) : undefined),
+        input.audio?.transcript ??
+        input.description ??
+        (input.page || input.chat ? new TextDecoder().decode(input.data) : undefined),
     })
+    // A linked chat (8.4) can go as the other form, or have its summary written again.
+    if (input.chat) {
+      const relink = (form: ChatLink['form']): void => reportErrors(relinkChat(chatId, key, form))
+      const full = input.chat.form === 'full'
+      actions.menu.push({
+        label: full ? 'Send its summary instead' : 'Send its full text instead',
+        run: () => relink(full ? 'summary' : 'full'),
+      })
+      if (!full) actions.menu.push({ label: 'Write the summary again', run: () => relink('summary') })
+    }
     if (input.kind === 'image')
       actions.menu.push({
         label: input.description ? 'Describe again' : 'Describe for models that can’t see',
@@ -649,6 +663,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   document={p.input.document}
                   audio={p.input.audio}
                   page={p.input.page}
+                  chat={p.input.chat}
                   waiting={p.waiting}
                   unseen={
                     p.input.kind === 'image' && !p.input.description && !seesImages(modelInfo)

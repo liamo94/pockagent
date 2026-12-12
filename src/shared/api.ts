@@ -6,6 +6,7 @@ import type {
   AttachmentInput,
   Chat,
   ChatInfo,
+  ChatLink,
   ChatSettings,
   DeletedVersion,
   DocumentInfo,
@@ -59,6 +60,13 @@ export interface PockagentApi {
     setModel(chatId: string, model: ModelRef): Promise<void>
     /** Links the chat to a folder (8.1), its working folder, or unlinks it with null. */
     setFolder(chatId: string, folder: string | null): Promise<void>
+    /**
+     * What linking `chatId` into another chat sends (8.4): a summary by the small summary model
+     * (one call, logged under that chat), or its full text as Markdown. With its title now.
+     */
+    linkText(chatId: string, form: ChatLink['form']): Promise<{ title: string; text: string }>
+    /** The chats whose messages link `chatId` in, most recently first (8.4). */
+    linkedFrom(chatId: string): Promise<{ id: string; title: string }[]>
     /**
      * Gives the chat its own system prompt, or null to go back to your custom instructions. It's
      * no longer the persona's, so the chat stops showing one.
@@ -496,6 +504,8 @@ export const API_METHODS = {
     rename: true,
     setModel: true,
     setFolder: true,
+    linkText: true,
+    linkedFrom: true,
     setSystemPrompt: true,
     setReasoning: true,
     configure: true,

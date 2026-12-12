@@ -77,11 +77,13 @@ export type PalettePage =
   | 'link'
   | 'message'
   | 'folder'
+  | 'link-chat'
+  | 'linked-from'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
 /** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
-export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image'
+export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image' | 'chat'
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
@@ -181,6 +183,8 @@ interface State {
   systemPromptOpen: boolean
   /** The "Link code…" dialog is open (8.3), for the chat on screen's draft. */
   linkCodeOpen: boolean
+  /** The chats that link each opened chat in (8.4), most recently first. */
+  linkedFrom: Record<string, { id: string; title: string }[]>
   /** The folder a `!` command asks to be allowed to run in (8.5, lib/shell.ts), while it asks. */
   commandConfirm: string | null
   /**
@@ -481,6 +485,11 @@ export const useStore = create<StoreState>()((set, get) => {
     }, reportErrors)
   }
 
+  /** The chats that link the open chat in (8.4), for Chat info and ⌘K. */
+  const loadLinkedFrom = async (chatId: string): Promise<void> => {
+    const linkedFrom = await api.chats.linkedFrom(chatId)
+    set((s) => ({ linkedFrom: { ...s.linkedFrom, [chatId]: linkedFrom } }))
+  }
   const loadPins = async (chatId: string): Promise<void> => {
     const pins = await api.pins.list(chatId)
     set((s) => ({ pins: { ...s.pins, [chatId]: pins } }))
@@ -768,9 +777,13 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'messages-changed':
         if (get().messages[event.chatId]) void loadMessages(event.chatId)
         break
-      case 'chats-changed':
+      case 'chats-changed': {
         void loadChats()
+        // A message linking it may have been sent, or deleted, in another chat.
+        const open = get().currentChatId
+        if (open) void loadLinkedFrom(open)
         break
+      }
       case 'context-size':
         set({ contextSize: { chatId: event.chatId, size: event.size } })
         break
@@ -874,6 +887,7 @@ export const useStore = create<StoreState>()((set, get) => {
     systemPromptOpen: false,
     linkCodeOpen: false,
     commandConfirm: null,
+    linkedFrom: {},
     recoveryCodeOpen: false,
     folderPicker: null,
     attachmentText: null,
@@ -953,7 +967,7 @@ export const useStore = create<StoreState>()((set, get) => {
       }))
       api.chats.viewing(chatId)
       forgetUnusedChats()
-      if (chatId) await Promise.all([loadMessages(chatId), loadPins(chatId)])
+      if (chatId) await Promise.all([loadMessages(chatId), loadPins(chatId), loadLinkedFrom(chatId)])
       get().focusComposer()
     },
 

@@ -24,10 +24,10 @@ export const promptsApi = ({ store, chats, emit }: AppContext): ApiGroups['promp
     addAttachment: changing(async (promptId: string, attachment) => {
       // Audio comes transcribed (attachments.transcribe), once, and its transcript is kept with the
       // prompt: transcribing it each run would cost money each time. A prompt has nowhere to keep a
-      // page's link or a folder's ticked files yet.
+      // page's link, a folder's ticked files or a linked chat yet.
       if (attachment.kind === 'audio' && !attachment.audio)
         throw new Error(`${attachment.name} has to be transcribed before it’s saved with a prompt.`)
-      if (attachment.kind === 'page' || attachment.kind === 'folder')
+      if (attachment.kind === 'page' || attachment.kind === 'folder' || attachment.kind === 'chat')
         throw new Error(`A ${attachment.kind} can’t be saved with a prompt yet.`)
       checkAttachments([attachment])
       await store.addPromptAttachment(promptId, attachment)

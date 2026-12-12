@@ -165,6 +165,8 @@ export interface ChatStore {
   ): Promise<{ kind: AttachmentKind; mediaType: string; data: Uint8Array; text: string | null } | null>
 
   search(query: string): Promise<SearchResult[]>
+  /** The chats whose messages link `chatId` in (8.4), most recently active first, itself left out. */
+  linkedFrom(chatId: string): Promise<{ id: string; title: string }[]>
   /** The text of your latest messages across all chats, newest first, each once. For ↑ in the composer. */
   listSentTexts(limit: number): Promise<string[]>
   /**

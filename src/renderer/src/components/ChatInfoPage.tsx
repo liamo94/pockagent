@@ -1,5 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BrainIcon, HashIcon, MessageSquarePlusIcon, ScanSearchIcon, ScrollTextIcon, ShrinkIcon } from 'lucide-react'
+import {
+  BrainIcon,
+  HashIcon,
+  MessageSquarePlusIcon,
+  MessagesSquareIcon,
+  ScanSearchIcon,
+  ScrollTextIcon,
+  ShrinkIcon,
+} from 'lucide-react'
 import { cacheWarmth } from '@shared/cache-warmth'
 import { chatInfoGroups } from '@shared/chat-info'
 import { commandApplies, findCommand, type CommandId } from '@shared/commands'
@@ -25,6 +33,7 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
   const ctx = useCommandContext()
   const messages = useCurrentMessages()
   const ttl = useStore((s) => s.settings?.cacheTtl ?? '1h')
+  const linkedFrom = useStore((s) => (s.currentChatId ? s.linkedFrom[s.currentChatId] : undefined))
   const modelInfo = useCurrentModelInfo()
   const chat = ctx.chat
   const [info, setInfo] = useState<{ chatId: string; info: ChatInfo | null } | null>(null)
@@ -81,6 +90,8 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
     query,
     (a) => a.title,
   )
+  // The chats whose messages link this one in (8.4), each opening it.
+  const linking = fuzzySort(linkedFrom ?? [], query, (c) => c.title)
 
   return (
     <>
@@ -113,6 +124,20 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
           )
         )
       })}
+      {linking.length > 0 && (
+        <CommandGroup heading="Linked from">
+          {linking.map((c) => (
+            <CommandItem
+              key={c.id}
+              value={`linked:${c.id}`}
+              onSelect={() => close(() => void useStore.getState().openChat(c.id))}
+            >
+              <MessagesSquareIcon />
+              <span className="truncate">{c.title}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      )}
       {(actions.length > 0 || canCount || counting) && (
         <CommandGroup>
           {(canCount || counting) && fuzzySort(['Count exactly'], query, (t) => t).length > 0 && (

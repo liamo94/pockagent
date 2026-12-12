@@ -212,7 +212,8 @@ function useSuggestions(path: string | null, from: string | null): MentionItem[]
     if (path === null) return
     let current = true
     void api.folders.mentions(path.trim(), from).then(
-      (items) => current && setFound({ path, items: items.slice(0, 20) }),
+      // Files only: a chat has no lines to link.
+      (items) => current && setFound({ path, items: items.filter((i) => !i.chat).slice(0, 20) }),
       () => {},
     )
     return () => {

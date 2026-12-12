@@ -49,6 +49,8 @@ import {
   Maximize2Icon,
   MessageCircleDashedIcon,
   MessageSquarePlusIcon,
+  MessageSquareQuoteIcon,
+  MessageSquareShareIcon,
   MessagesSquareIcon,
   Minimize2Icon,
   MonitorIcon,
@@ -80,6 +82,7 @@ import {
   WifiOffIcon,
   XIcon,
   TextSelectIcon,
+  CornerLeftUpIcon,
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
 import type { Appearance } from '@shared/types'
@@ -158,6 +161,9 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'attach-folder': <FolderPlusIcon />,
   'link-folder': <FolderSymlinkIcon />,
   'link-code': <TextSelectIcon />,
+  'link-chat': <MessageSquareQuoteIcon />,
+  'new-linked-chat': <MessageSquareShareIcon />,
+  'linked-from': <CornerLeftUpIcon />,
   'unlink-folder': <FolderXIcon />,
   'choose-shape': <BracesIcon />,
   'run-prompt': <BookTextIcon />,

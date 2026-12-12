@@ -96,6 +96,10 @@ export class WithTemporaryChats implements ChatStore {
 
   /** Saved chats only: a temporary chat isn't searched. */
   search = (query: string): Promise<SearchResult[]> => this.saved.search(query)
+  linkedFrom = async (chatId: string): Promise<{ id: string; title: string }[]> => [
+    ...(await this.temporary.linkedFrom(chatId)),
+    ...(await this.saved.linkedFrom(chatId)),
+  ]
   listSentTexts: ChatStore['listSentTexts'] = (limit) => this.saved.listSentTexts(limit)
 
   onChange(listener: (chatId: string) => void): () => void {
