@@ -104,6 +104,15 @@ function ChatRow({
           }}
         >
           <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
+          {!chat.temporary && (
+            <DropdownMenuItem
+              onSelect={() => {
+                void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
+              }}
+            >
+              Continue on…
+            </DropdownMenuItem>
+          )}
           {chat.archivedAt ? (
             <DropdownMenuItem onSelect={() => unarchive(chat)}>Unarchive</DropdownMenuItem>
           ) : (

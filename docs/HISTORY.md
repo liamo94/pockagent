@@ -332,3 +332,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   it; folders Claude Code or Codex work in become projects when linked. #186
 - **8.7 Chats by folder:** the sidebar shows one project's or folder's chats until cleared, rows
   name their project or folder, and ⌘K finds chats by folder ("Chats in folder…"). #187
+- **8.8 Continue on…:** hands the chat, as a summary or in full, to Claude Code, Codex, Claude,
+  ChatGPT, T3 Code or claude/codex in Ghostty, in its folder, ready to send. #PR

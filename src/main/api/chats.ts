@@ -10,7 +10,8 @@ import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
 
 /** Where "Open chat in editor" writes a chat's copy: a folder per chat, so two chats with the same title don't collide. */
-const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pockagent', chatId)
+/** Where copies of a chat for other apps go (its editor copy, its handoff), removed with the chat. */
+export const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pockagent', chatId)
 
 export const chatsApi = ({ store, chats, providers, settings, chatWindow, state }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),

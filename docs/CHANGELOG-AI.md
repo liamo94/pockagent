@@ -4,6 +4,16 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-12: what Claude's and Codex's apps take in a link (8.8)
+
+- **Claude's desktop app** opens a new Claude Code session from
+  `claude://code/new?q=<prompt>&folder=<path>` (it also reads `prompt`; `folder` and `file` can
+  repeat). It cuts the prompt at 30,000 characters and refuses one starting with `/`. A plain
+  chat is `claude://claude.ai/new?q=…`. Read from the installed app's link handler.
+- **Codex's app** opens a new thread from `codex://new?prompt=<prompt>&path=<folder>` (or
+  `codex://threads/new?…`), with the prompt in its composer and the folder as its workspace.
+- Neither sends the prompt: it waits in the composer, which is what Continue on… wants.
+
 ## 2026-12-12: Claude Code's sign-in, run by pockagent (8.16b)
 
 - **`claude auth login --claudeai` works without a terminal** (Claude Code 2.1.311). Its output

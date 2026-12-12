@@ -1,3 +1,4 @@
+import { handoffApp, type HandoffAppId } from './handoff'
 import type { ModelRef } from './types'
 
 /** A ⌘K result you can act on with ⌘↩ or →, or the message selected with ⌥↑. */
@@ -6,6 +7,8 @@ export type ActionTarget =
   | { kind: 'model'; model: ModelRef }
   | { kind: 'prompt'; id: string }
   | { kind: 'message'; id: string }
+  /** An app Continue on… can hand the chat to (8.8). */
+  | { kind: 'handoff'; id: HandoffAppId }
 
 /**
  * The result a row's value names (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`), or
@@ -18,6 +21,7 @@ export function targetOf(value: string | null | undefined): ActionTarget | null 
   const id = value.slice(at + 1)
   if (kind === 'chat' && id !== 'more') return { kind, id }
   if (kind === 'prompt') return { kind, id }
+  if (kind === 'handoff' && handoffApp(id)) return { kind, id: id as HandoffAppId }
   // A provider ID has no slash; a model ID can (OpenRouter's `anthropic/claude-…`).
   const slash = id.indexOf('/')
   if (kind === 'model' && slash > 0)

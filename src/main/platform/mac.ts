@@ -172,5 +172,16 @@ export const mac: Platform = {
     const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};pockagent;`
     await run('xattr', ['-w', 'com.apple.quarantine', value, path]).catch(() => {})
   },
+  // Spotlight knows every installed app by its bundle ID.
+  appPath: async (bundleId) => {
+    const found = await run('mdfind', [`kMDItemCFBundleIdentifier == '${bundleId.replace(/'/g, '')}'`]).catch(
+      () => null,
+    )
+    return found?.stdout.split('\n').find((path) => path.endsWith('.app')) ?? null
+  },
+  // A running Ghostty ignores arguments given to it, so a new one (-n) takes the folder and command.
+  openInGhostty: async (folder, command) => {
+    await run('open', ['-na', 'Ghostty', '--args', `--working-directory=${folder}`, '-e', command])
+  },
   frontmostApp: notYet,
 }

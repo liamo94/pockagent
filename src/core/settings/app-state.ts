@@ -25,6 +25,8 @@ interface State {
   commandFolders: string[]
   /** The project or folder the sidebar shows the chats of (8.7), until you clear it. */
   chatFilter: ChatFilter | null
+  /** The app Continue on… last handed a chat to (8.8), which it lists first. */
+  lastHandoff: string | null
   /** The last spending warning (core/ai/spending-limit.ts), so a restart doesn't give it again. */
   spendingWarned: SpendingWarned | null
   /** The same for each key's own limit (8.16a), by provider. */
@@ -49,6 +51,7 @@ const DEFAULT_STATE: State = {
   picks: {},
   commandFolders: [],
   chatFilter: null,
+  lastHandoff: null,
   spendingWarned: null,
   keySpendingWarned: {},
   recoveryCodeSaved: false,
@@ -136,6 +139,15 @@ export class AppState {
 
   setChatFilter(filter: ChatFilter | null): void {
     this.state.chatFilter = filter
+    this.save()
+  }
+
+  lastHandoff(): string | null {
+    return typeof this.state.lastHandoff === 'string' ? this.state.lastHandoff : null
+  }
+
+  setLastHandoff(app: string): void {
+    this.state.lastHandoff = app
     this.save()
   }
 

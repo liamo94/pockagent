@@ -1319,6 +1319,27 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **Deleting a project** leaves its chats and their folders as they are; they stop getting its
     instructions. Chat info has a Project line.
   - Projects are kept in the encrypted database (`projects`), the notes as JSON in their row.
+- **Continue on…** (8.8, `shared/handoff.ts`, `main/api/handoff.ts`): hands the chat to another
+  app to carry on in. Liam's choices, all as recommended, and every app offered:
+  - **The apps, each the way it takes a handoff** (checked against the installed apps,
+    2026-12-12): **Claude Code** in Claude's desktop app, `claude://code/new?q=…&folder=…` (up to
+    30,000 characters, not starting with `/`); **Codex**'s app, `codex://new?prompt=…&path=…`;
+    **Claude**, `claude://claude.ai/new?q=…` with the desktop app, else `claude.ai/new?q=…`;
+    **ChatGPT**, `chatgpt.com/?q=…`; **T3 Code**, which has no prompt link yet, so the handoff is
+    copied and `t3code://app` opens it; and **claude or codex in Ghostty**, a new Ghostty window
+    in the chat's folder running the CLI. Only apps on this Mac are listed (an app handling its
+    link, or Ghostty plus the CLI), the one you used last first.
+  - **A summary by default:** the summary model's (6.7), whose prompt is already written for
+    "someone who never saw it, a person or another model" to pick up from, then your last message
+    word for word. ⌘↩ offers **the whole chat**: Claude Code, Codex and the terminals get a
+    Markdown file they're told to read (beside the chat's editor copy, deleted with the chat),
+    since a whole chat won't fit a link; Claude and ChatGPT get it in the link when it fits.
+  - **Ready to send, never sent:** each app gets it typed in, or on the clipboard when it's too
+    long for a link or the app has none, and opens empty for you to paste; a toast says which. A
+    CLI would send its first argument at once, so Ghostty's get it copied too.
+  - **The folder goes where the app takes one** (Claude Code, Codex, Ghostty, home without one).
+  - **From ⌘K's "Continue on…"** once the chat has a message, and the sidebar row's ⋯ menu.
+    There's no header chat menu, so it isn't there. No default shortcut.
 - **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:
   - **The sidebar can show one project's or folder's chats.** A chip above its search, "All
     chats ▾", lists your projects, then the other folders chats are linked to, each most recently

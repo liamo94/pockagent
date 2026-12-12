@@ -10,12 +10,14 @@ import {
   ColumnsIcon,
   CopyIcon,
   CpuIcon,
+  FileTextIcon,
   GitForkIcon,
   MessageSquareIcon,
   PencilIcon,
   PencilLineIcon,
   PinIcon,
   RotateCcwIcon,
+  ScrollTextIcon,
   SettingsIcon,
   SquareArrowOutUpRightIcon,
   StarIcon,
@@ -25,6 +27,7 @@ import {
 import { currentMessages } from '@shared/command-context'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
+import { handoffApp } from '@shared/handoff'
 import { rerunTarget, messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import { modelName } from '@shared/model-ref'
@@ -35,6 +38,7 @@ import { api, reportErrors } from '@/lib/api'
 import { copyReply, copyText, deleteVersion, pasteBack, pasteReply } from '@/lib/commands'
 import { sameModel } from '@/lib/format'
 import { useBusy, useCurrentModel, useStore } from '@/lib/store'
+import { continueOn } from '@/lib/handoff'
 import { rerunWith } from './model-pages'
 import type { ActionTarget } from '@shared/palette-targets'
 import type { PageProps } from './pages'
@@ -160,6 +164,18 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
           ? []
           : [act('alongside', 'Side by side with it', <ColumnsIcon />, () => s.setAlongside(model))]),
         ...(rerun && !busy ? [act('rerun', 'Rerun the reply with it', <RotateCcwIcon />, () => rerunWith(model))] : []),
+      ],
+    }
+  }
+
+  if (target.kind === 'handoff') {
+    const app = handoffApp(target.id)
+    if (!app) return null
+    return {
+      title: `Continue on ${app.name}`,
+      actions: [
+        act('summary', 'With a summary', <ScrollTextIcon />, () => reportErrors(continueOn(app.id, false))),
+        act('whole', 'With the whole chat', <FileTextIcon />, () => reportErrors(continueOn(app.id, true))),
       ],
     }
   }

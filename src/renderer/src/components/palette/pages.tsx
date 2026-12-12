@@ -6,6 +6,7 @@ import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage }
 import { MessageActionsPage } from './actions'
 import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
+import { HandoffPage } from './handoff-page'
 import { ProjectsPage } from './project-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
@@ -52,4 +53,5 @@ export const PAGES: Record<PalettePage, Page> = {
     empty: 'No chats are linked to a folder yet.',
   },
   'filtered-chats': { placeholder: 'Search these chats…', Body: FilteredChatsPage },
+  continue: { placeholder: 'Continue this chat on…', Body: HandoffPage },
 }

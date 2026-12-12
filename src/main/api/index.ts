@@ -5,6 +5,7 @@ import { chatsApi } from './chats'
 import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
 import { foldersApi } from './folders'
+import { handoffApi } from './handoff'
 import { imagesApi } from './images'
 import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
@@ -33,6 +34,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   settings: settingsApi(ctx),
   attachments: attachmentsApi(ctx),
   folders: foldersApi(ctx),
+  handoff: handoffApi(ctx),
   clipboard: clipboardApi(ctx),
   window: windowApi(ctx),
   quick: quickApi(ctx),

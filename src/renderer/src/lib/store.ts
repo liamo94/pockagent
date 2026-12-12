@@ -87,6 +87,7 @@ export type PalettePage =
   | 'projects'
   | 'folder-chats'
   | 'filtered-chats'
+  | 'continue'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 

@@ -58,12 +58,9 @@ each extra key its own provider.
    Code or Codex work in become projects when linked.
 7. **Chats by folder.** Done (8.7): the sidebar shows one project's or folder's chats until you
    clear it, rows name their project or folder, and ⌘K finds chats by folder and lists one's.
-8. **Continue on…** Hand the chat to another app: Claude Code, Codex, Cursor, T3 Code, Claude.ai
-   or ChatGPT. It sends a summary (6.7) or the whole chat, plus the chat's folder where the app
-   takes one. Each app gets a small adapter: start its CLI in the folder in your terminal (`claude`
-   and `codex` take a first prompt), open its URL scheme where it has one, or copy the handoff and
-   open the app. Check what each app accepts before writing its adapter. Open chat in an editor
-   already writes the chat to a file, so start from that.
+8. **Continue on…** Done (8.8): ⌘K hands the chat, as a summary or in full, to Claude Code,
+   Codex, Claude, ChatGPT, T3 Code, or claude/codex in Ghostty, in its folder where the app takes
+   one, ready to send.
 9. **Scans to models that only read text.** A scanned PDF has no text, so a model that can't
    read PDFs is only told so (4.10). Turn its pages into images for models that read images, or
    run macOS's text recognition (Vision) on them. Concept page: context.
@@ -330,6 +327,10 @@ screen.
   - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
     `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
     Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
+  - **More places to continue on** (from 8.8). Cursor (not installed when 8.8 was built: check its
+    prompt deep link, `cursor://anysphere.cursor-deeplink/prompt?text=`, against the app),
+    Terminal and iTerm beside Ghostty, and T3 Code's own prompt link if it gets one. Each is an
+    entry in `HANDOFF_APPS` and a case in `handoffUrl` (`shared/handoff.ts`).
   - **Chats without a folder** (from 8.7). The sidebar's filter lists projects and folders, but
     not "No folder", for the chats you haven't linked anywhere. Add it last in `filterChoices`
     (`shared/chat-filter.ts`).

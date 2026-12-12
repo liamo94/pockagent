@@ -199,9 +199,10 @@ pages, and Backspace goes back.
   leave out folders in a known worktree folder.
 - **Attach folder… starts in the linked folder.** macOS's folder dialog opens at the chat's
   folder rather than wherever it was last.
-- **Continue on…** (Phase 8). Hand the chat, as a summary or in full, to Claude Code, Codex,
-  Cursor, T3 Code, Claude.ai or ChatGPT, with its folder where the app takes one. For when a chat
+- **Continue on…** (shipped, 8.8). Hand the chat, as a summary or in full, to Claude Code, Codex,
+  Claude, ChatGPT, T3 Code or a terminal, with its folder where the app takes one. For when a chat
   turns into a coding task, or you want a different app's tools.
+- **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).
