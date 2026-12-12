@@ -1,6 +1,8 @@
 import { ArchiveIcon, MessageSquareIcon } from 'lucide-react'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
+import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
+import type { SearchResult } from '@shared/types'
 import { isListed } from '@shared/recent-chats'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
@@ -10,9 +12,16 @@ import { useChatStatus, useStore } from '@/lib/store'
 import { Highlight } from '../Highlight'
 import { StatusDot } from '../StatusDot'
 import type { PageProps } from './pages'
+import { usePickRank } from './picks'
 
-/** How many chats the top level shows; "Open chat…" lists every chat. */
+/** How many chats the top level shows. */
 const TOP_LEVEL_CHATS = 5
+/**
+ * How many "Open chat…" lists before you type. Rendering every row costs about 0.1 ms a chat in
+ * cmdk, on opening and on each key, so 5,000 chats took 440 ms to open and 80 ms a key; past this
+ * the rest are a search away.
+ */
+const PAGE_CHATS = 200
 
 interface ChatRow {
   id: string
@@ -26,10 +35,23 @@ interface ChatRow {
 
 /** Opens a chat, or a search hit's message in it, on its own branch if that isn't the one on screen. */
 async function openRow(row: ChatRow): Promise<void> {
-  const { openChat, showMessage } = useStore.getState()
+  const { openChat, showMessage, addPick } = useStore.getState()
+  addPick(pickKey.chat(row.id))
   if (row.messageId) await api.messages.reveal(row.id, row.messageId).catch(() => {})
   await openChat(row.id)
   if (row.messageId) showMessage(row.messageId)
+}
+
+/**
+ * Search results with the chats you open most from ⌘K first within each kind of match: title
+ * matches, then message matches, then archived chats, each in the order search returns them.
+ */
+function byPicks(results: SearchResult[], rank: (key: string) => number): SearchResult[] {
+  const kind = (r: SearchResult): number => (r.archived ? 2 : r.snippet ? 1 : 0)
+  return results
+    .map((r, index) => ({ r, index, rank: rank(pickKey.chat(r.chatId)) }))
+    .sort((a, b) => kind(a.r) - kind(b.r) || b.rank - a.rank || a.index - b.index)
+    .map(({ r }) => r)
 }
 
 /**
@@ -38,9 +60,10 @@ async function openRow(row: ChatRow): Promise<void> {
  */
 export function ChatList({ query, close, all = false }: PageProps & { all?: boolean }) {
   const chats = useStore((s) => s.chats)
+  const rank = usePickRank()
   const results = useSearch(query)
   const rows: ChatRow[] = results
-    ? results.map((r) => ({
+    ? byPicks(results, rank).map((r) => ({
         id: r.chatId,
         title: r.title,
         snippet: r.snippet,
@@ -49,13 +72,19 @@ export function ChatList({ query, close, all = false }: PageProps & { all?: bool
         archived: r.archived,
       }))
     : chats.filter(isListed).map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
-  const shown = all ? rows : rows.slice(0, TOP_LEVEL_CHATS)
+  const shown = rows.slice(0, all ? PAGE_CHATS : TOP_LEVEL_CHATS)
   if (shown.length === 0) return null
+  const more = all ? rows.length - shown.length : 0
   return (
     <CommandGroup heading={results ? 'Matching chats' : all ? 'Chats' : 'Recent chats'}>
       {shown.map((c) => (
         <ChatItem key={c.id} chat={c} onSelect={() => close(() => void openRow(c))} />
       ))}
+      {more > 0 && (
+        <CommandItem value="chat:more" disabled>
+          Type to search {more.toLocaleString()} older chats
+        </CommandItem>
+      )}
     </CommandGroup>
   )
 }

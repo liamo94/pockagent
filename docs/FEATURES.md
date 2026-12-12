@@ -207,12 +207,17 @@ pages, and Backspace goes back.
 
 How the palette itself works:
 
-- **Fuzzy matching.** "nwc" and "chat new" both find "New chat" (`shared/fuzzy.ts`).
-- **Recently used first.** The commands you last picked in ⌘K sit at the top before you type.
+- **Fuzzy matching.** "nwc" and "chat new" both find "New chat", "setings" finds Settings, and
+  aliases like "dark" find Appearance (`shared/fuzzy.ts`).
+- **Often and lately used first.** What you pick most in ⌘K sits at the top before you type, and
+  wins ties once you do (shipped).
 - **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,
   without opening "Model: …" first.
 - **Say why a command doesn't apply** (shipped). Search for one that doesn't apply now and it's
   listed dimmed with the reason: "Compact chat · needs a longer chat".
+- **More than 20 matching chats** (Ongoing). "Open chat…" shows every chat matching a search,
+  not the first 20 titles.
+- **Bold what matched** (Ongoing). ⌘K rows show which letters your search matched.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
   running, Compact in a short chat and Continue unless the reply was cut off. Keep doing that as the
   list grows.

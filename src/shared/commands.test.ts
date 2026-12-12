@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { COMMANDS, commandApplies, findCommand, listedChats, paletteCommands, type CommandContext } from './commands'
+import {
+  COMMANDS,
+  commandApplies,
+  findCommand,
+  listedChats,
+  paletteCommands,
+  type CommandContext,
+  type CommandDefinition,
+} from './commands'
 import type { Chat, Message } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
@@ -40,11 +48,22 @@ const base: CommandContext = {
   hasDraft: false,
 }
 
-const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, [], '').map((c) => c.label)
+const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, '').map((c) => c.label)
 
 describe('COMMANDS', () => {
   it('have unique IDs', () => {
     expect(new Set(COMMANDS.map((c) => c.id)).size).toBe(COMMANDS.length)
+  })
+
+  it('give each alias to one command, and none that its own name already has', () => {
+    const owners = new Map<string, string>()
+    for (const c of COMMANDS as readonly CommandDefinition[]) {
+      for (const alias of c.aliases ?? []) {
+        expect(owners.get(alias), `"${alias}" is an alias of ${owners.get(alias)} and ${c.id}`).toBeUndefined()
+        expect(c.title.toLowerCase()).not.toContain(alias)
+        owners.set(alias, c.id)
+      }
+    }
   })
 
   it('only offer what applies to a new chat', () => {
@@ -250,7 +269,12 @@ describe('COMMANDS', () => {
 })
 
 describe('paletteCommands', () => {
-  const labels = (recent: string[], query: string): string[] => paletteCommands(base, recent, query).map((c) => c.label)
+  // Picked in this order: the first most lately.
+  const labels = (recent: string[], query: string): string[] =>
+    paletteCommands(base, query, (key) => {
+      const at = recent.indexOf(key.replace('command:', ''))
+      return at === -1 ? 0 : 1 - at / 10
+    }).map((c) => c.label)
 
   it('lists what you picked recently first before you type', () => {
     expect(labels(['copy-diagnostics', 'open-settings'], '').slice(0, 3)).toEqual([
@@ -267,11 +291,18 @@ describe('paletteCommands', () => {
   })
 
   const reasons = (ctx: CommandContext, query: string): string[] =>
-    paletteCommands(ctx, [], query).flatMap((c) => (c.reason ? [`${c.label} · ${c.reason}`] : []))
+    paletteCommands(ctx, query).flatMap((c) => (c.reason ? [`${c.label} · ${c.reason}`] : []))
+
+  it('finds a command by an alias, and forgives a typo', () => {
+    expect(labels([], 'dark')).toEqual(['Appearance: System'])
+    expect(labels([], 'preferences')[0]).toBe('Settings…')
+    expect(labels([], 'setings')[0]).toBe('Settings…')
+    expect(labels([], 'nwc')[0]).toBe('New chat')
+  })
 
   it('finds a command by its name when its label says something else', () => {
     const ctx = { ...base, providerName: 'Anthropic', modelName: 'Claude Opus' }
-    expect(paletteCommands(ctx, [], 'choose provider')[0]?.label).toBe('Provider: Anthropic')
+    expect(paletteCommands(ctx, 'choose provider')[0]?.label).toBe('Provider: Anthropic')
   })
 
   it('says why a command you searched for doesn’t apply, after the ones that do', () => {
@@ -284,7 +315,7 @@ describe('paletteCommands', () => {
     )
     // By its title: the label names the branch it would go to.
     expect(reasons(ctx, 'next branch')).toEqual(['Next branch · no other versions here'])
-    const shown = paletteCommands(ctx, [], 'copy')
+    const shown = paletteCommands(ctx, 'copy')
     expect(shown.findIndex((c) => c.reason)).toBeGreaterThan(shown.findIndex((c) => c.id === 'copy-chat-markdown'))
   })
 

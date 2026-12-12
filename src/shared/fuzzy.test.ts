@@ -13,11 +13,26 @@ describe('fuzzyScore', () => {
     // "set" is in "Paste last reply" as letters, but not starting at a word.
     expect(fuzzyScore('set', 'Paste last reply')).toBeNull()
     expect(fuzzyScore('xyz', 'New chat')).toBeNull()
+    // Not across lines, which hold separate fields.
+    expect(fuzzyScore('dark', 'Default\nreasoning\nthink')).toBeNull()
   })
 
   it('ranks the start of the text, then the start of a word, then the middle, then letters', () => {
     const scores = ['Settings', 'Open settings', 'Resettings', 'Search every tag'].map((t) => fuzzyScore('set', t))
-    expect(scores).toEqual([4, 3, 2, 1])
+    expect(scores).toEqual([10, 9, 8, 1])
+  })
+
+  it('forgives a typo in a longer word, below an exact match, and above letters in order', () => {
+    expect(fuzzyScore('setings', 'Settings')).not.toBeNull()
+    expect(fuzzyScore('regnerate', 'Regenerate reply')).not.toBeNull()
+    // Short words stay exact, so "pin" doesn't find "pun".
+    expect(fuzzyScore('pin', 'Pun')).toBeNull()
+    expect(fuzzyScore('setings', 'Settings')!).toBeLessThan(fuzzyScore('settings', 'Settings')!)
+    expect(fuzzyScore('archve', 'Archive chat')!).toBeGreaterThan(fuzzyScore('ac', 'Archive chat')!)
+  })
+
+  it('ignores accents', () => {
+    expect(fuzzyScore('cafe', 'Café notes')).not.toBeNull()
   })
 
   it('scores an empty query 0', () => {
@@ -30,5 +45,13 @@ describe('fuzzySort', () => {
     const items = ['Archive chat', 'New chat', 'Chat info', 'Settings']
     expect(fuzzySort(items, 'chat', (t) => t)).toEqual(['Chat info', 'Archive chat', 'New chat'])
     expect(fuzzySort(items, '', (t) => t)).toEqual(items)
+  })
+
+  it('breaks ties by rank, then order', () => {
+    const items = ['Archive chat', 'New chat', 'Chat info']
+    const rank = (t: string): number => (t === 'New chat' ? 2 : 0)
+    expect(fuzzySort(items, '', (t) => t, rank)).toEqual(['New chat', 'Archive chat', 'Chat info'])
+    // A better match still wins.
+    expect(fuzzySort(items, 'chat', (t) => t, rank)[0]).toBe('Chat info')
   })
 })

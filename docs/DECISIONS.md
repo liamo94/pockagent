@@ -1732,20 +1732,35 @@ all.
   - A toggle's icon in ⌘K shows what it will do, like its title: Collapse has the collapse icon.
   - Whether a message can be edited or rerun is decided in one place (`shared/message-actions.ts`)
     for its buttons, the keys for a selected message and ⌘K.
-- **⌘K matches fuzzily and lists what you picked recently first.** Each word you type has to
-  match, in any order: as a whole word, or as letters in order that start at a word ("nwc" for New
-  chat). Matches at the start of the title rank highest. Before you type, the commands you last
-  picked come first; once you type, the best match does, with recent first among equal matches.
-  The provider and model lists match the same way. Chats still come from full-text search.
-  - A command matches by its name as well as what it says now, so "choose provider" finds
-    "Provider: Anthropic" (before, a label hid the name from search).
-  - Only picks in ⌘K count as recent, not shortcuts. A command you run by shortcut doesn't need
-    to be near the top of ⌘K.
-  - The last 10 are kept in `state.json`.
-- **⌘K shows five chats; "Open chat…" shows them all.** Before you type, the top level lists the
+- **⌘K matches fuzzily, forgives typos, and ranks what you pick often and lately first**
+  (8.15b). Each word you type has to match, in any order (`shared/fuzzy.ts`):
+  - **Through `nearmatch`** (Liam's own small library, no dependencies): at the start of the text
+    best, then at the start of a word, then inside one, then with a typo, ignoring case and
+    accents. A typo is one letter added, dropped, changed or swapped; words of 5 to 8 letters may
+    have one and longer words two, so "setings" and "regnerate" work while "pin" never matches
+    "pun". An exact match always beats a typo.
+  - **Failing that, as letters in order that start at a word** ("nwc" for New chat), ranked below
+    every match above, and only within one field (below), never across them.
+  - **A command matches by what it says now, its name and its aliases,** each its own field, so
+    "choose provider" finds "Provider: Anthropic" and "dark" finds Appearance. The aliases are a
+    built-in list on each command (`aliases` in `shared/commands.ts`); a test keeps any word from
+    belonging to two commands, or repeating the command's own name.
+  - **Picks are scored by how often and how lately** (`shared/frecency.ts`): each pick adds 1 to a
+    score that halves every three and a half days, so a command you use daily stays near the top
+    and one you stopped using fades over a week or two. Only picks in ⌘K count, not shortcuts or
+    buttons: a command you have a key for doesn't need to be near the top. Kept in `state.json`
+    (up to 300, faded ones dropped); the last-10 list older versions kept carries over.
+  - **Before you type,** the commands you've picked most come first, then the rest in their
+    order. **Once you type,** the best match comes first and the score only breaks ties, so a
+    favourite never jumps above a better match. Models and saved prompts rank the same way, and
+    so do chats within each kind of search match (titles, then messages, then archived); before
+    you type, chats stay newest first. "Model: …" keeps the provider's order until you type.
+- **⌘K shows five chats; "Open chat…" shows 200.** Before you type, the top level lists the
   five most recent chats under the commands; as you type, the five best full-text matches. "Open
-  chat…" is a page with only chats: every chat that isn't archived, newest first, and every match
-  once you type.
+  chat…" is a page with only chats: the 200 newest that aren't archived, then "Type to search
+  4,800 older chats", and every match once you type. Rendering every row cost about 0.1 ms a chat:
+  with 5,000 chats the page took 440 ms to open and 80 ms a key, and now takes 56 ms and 8 ms.
+  The top level stayed fast throughout (8 ms a key). Measured in the built app (8.15b).
 - **⌘K has the chat's actions:** Regenerate (Retry after an error), Continue, Edit last message,
   Rename, Delete, and Copy last reply, last code block, or the whole chat as Markdown. Each shows
   only when its button would: nothing to rerun or edit while a reply runs, and Continue only after
@@ -2032,7 +2047,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 ## Tech
 
 - **App:** Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, pnpm.
-- **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand.
+- **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand,
+  nearmatch (typo-tolerant matching for ⌘K, 8.15b; pinned to an exact version while it's 0.x).
 - **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.

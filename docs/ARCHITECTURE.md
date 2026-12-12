@@ -139,7 +139,7 @@ All in `~/Library/Application Support/pockagent/`:
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `chats.sqlite`  | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory |
 | `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                   |
-| `state.json`    | Model lists, window sizes and pinning, how to reach Claude Code, ⌘K's recent commands. Safe to delete                             |
+| `state.json`    | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K. Safe to delete                              |
 | `keys.json`     | API keys, encrypted with the macOS Keychain                                                                                       |
 | `database.key`  | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code      |
 | `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                                                                  |

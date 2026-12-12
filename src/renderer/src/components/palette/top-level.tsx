@@ -1,6 +1,7 @@
 import { CpuIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
 import { paletteCommands } from '@shared/commands'
+import { pickKey } from '@shared/frecency'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { formatShortcut, sameModel } from '@/lib/format'
@@ -10,6 +11,7 @@ import { PromptList } from './chat-pages'
 import { ChatList } from './chats'
 import { commandIcon } from './icons'
 import type { PageProps } from './pages'
+import { usePickRank } from './picks'
 
 /** How many models the top level shows. */
 const TOP_LEVEL_MODELS = 5
@@ -30,10 +32,10 @@ export function TopLevel(props: PageProps) {
 
 function Commands({ query, close }: PageProps) {
   const ctx = useCommandContext()
-  const recent = useStore((s) => s.recentCommands)
-  const addRecentCommand = useStore((s) => s.addRecentCommand)
+  const rank = usePickRank()
+  const addPick = useStore((s) => s.addPick)
   const shortcuts = useStore((s) => s.settings?.windowShortcuts)
-  const commands = paletteCommands(ctx, recent, query)
+  const commands = paletteCommands(ctx, query, rank)
   if (commands.length === 0) return null
   return (
     <CommandGroup heading="Commands">
@@ -53,7 +55,7 @@ function Commands({ query, close }: PageProps) {
             value={`command:${c.id}`}
             onSelect={() =>
               close(() => {
-                addRecentCommand(c.id)
+                addPick(pickKey.command(c.id))
                 runCommand(c.id)
               })
             }
@@ -72,6 +74,8 @@ function Commands({ query, close }: PageProps) {
 function Models({ query, close }: PageProps) {
   const providers = useStore((s) => s.providers)
   const setModel = useStore((s) => s.setModel)
+  const rank = usePickRank()
+  const addPick = useStore((s) => s.addPick)
   const currentModel = useCurrentModel()
   const fit = useModelFit()
   const connected = providers.filter((p) => p.connected)
@@ -79,6 +83,7 @@ function Models({ query, close }: PageProps) {
     connected.flatMap((p) => p.models.map((model) => ({ model, provider: p }))),
     query,
     ({ model }) => `${model.name} ${model.modelId}`,
+    ({ model }) => rank(pickKey.model(model)),
   ).slice(0, TOP_LEVEL_MODELS)
   if (shown.length === 0) return null
   return (
@@ -87,7 +92,12 @@ function Models({ query, close }: PageProps) {
         <CommandItem
           key={`${provider.id}:${model.modelId}`}
           value={`model:${provider.id}:${model.modelId}`}
-          onSelect={() => close(() => void setModel(model))}
+          onSelect={() =>
+            close(() => {
+              addPick(pickKey.model(model))
+              void setModel(model)
+            })
+          }
         >
           <CpuIcon />
           <ModelRow model={model} selected={sameModel(model, currentModel)} note={fit(model)} />

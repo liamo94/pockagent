@@ -1,6 +1,7 @@
 import { BookTextIcon, BracesIcon, CheckIcon, GlobeIcon, PencilIcon, PinIcon, XIcon } from 'lucide-react'
 import { APPEARANCE_NAMES } from '@shared/commands'
 import { oneLine } from '@shared/format'
+import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
 import { sameShape, savedShapes, shapeFieldNames } from '@shared/structured'
@@ -11,6 +12,7 @@ import { addLink } from '@/lib/attach'
 import { useCurrentChat, useStore } from '@/lib/store'
 import { APPEARANCE_ICONS } from './icons'
 import type { PageProps } from './pages'
+import { usePickRank } from './picks'
 
 export function PinsPage({ query }: PageProps) {
   const pins = useStore((s) => (s.currentChatId ? s.pins[s.currentChatId] : undefined))
@@ -73,12 +75,28 @@ export function ShapePage({ query, close }: PageProps) {
 export function PromptList({ query, close, limit }: PageProps & { limit?: number }) {
   const prompts = useStore((s) => s.prompts)
   const runPrompt = useStore((s) => s.runPrompt)
-  const shown: SavedPrompt[] = fuzzySort(prompts, query, (p) => p.name).slice(0, limit)
+  const rank = usePickRank()
+  const addPick = useStore((s) => s.addPick)
+  const shown: SavedPrompt[] = fuzzySort(
+    prompts,
+    query,
+    (p) => p.name,
+    (p) => rank(pickKey.prompt(p.id)),
+  ).slice(0, limit)
   if (shown.length === 0) return null
   return (
     <CommandGroup heading="Saved prompts">
       {shown.map((p) => (
-        <CommandItem key={p.id} value={`prompt:${p.id}`} onSelect={() => close(() => reportErrors(runPrompt(p)))}>
+        <CommandItem
+          key={p.id}
+          value={`prompt:${p.id}`}
+          onSelect={() =>
+            close(() => {
+              addPick(pickKey.prompt(p.id))
+              reportErrors(runPrompt(p))
+            })
+          }
+        >
           <BookTextIcon />
           <div className="min-w-0 flex-1">
             <div className="truncate">{p.name}</div>

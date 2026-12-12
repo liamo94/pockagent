@@ -1,5 +1,6 @@
 import { CheckIcon, XIcon } from 'lucide-react'
 import { currentMessages } from '@shared/command-context'
+import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { rerunTarget } from '@shared/message-actions'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
@@ -17,6 +18,7 @@ import {
 } from '@/lib/store'
 import { ModelRow, PersonaRow, ThinkingRow, useModelFit } from '../ModelPicker'
 import type { PageProps } from './pages'
+import { usePickRank } from './picks'
 
 /** Every model from the providers you've connected. */
 const useConnectedModels = () => useStore((s) => s.providers).flatMap((p) => (p.connected ? p.models : []))
@@ -46,13 +48,27 @@ export function ProviderPage({ query, close }: PageProps) {
 
 export function ModelPage({ query, close }: PageProps) {
   const setModel = useStore((s) => s.setModel)
+  const rank = usePickRank()
+  const addPick = useStore((s) => s.addPick)
   const currentProvider = useCurrentProvider()
   const currentModel = useCurrentModel()
   const fit = useModelFit()
+  // In the provider's order before you type, so the list doesn't move about; picks break ties after.
+  const shown = fuzzySort(
+    currentProvider?.models ?? [],
+    query,
+    (m) => `${m.name} ${m.modelId}`,
+    query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
+  )
+  const pick = (m: ModelRef): void =>
+    close(() => {
+      addPick(pickKey.model(m))
+      void setModel(m)
+    })
   return (
     <CommandGroup heading={currentProvider ? `${currentProvider.name} models` : 'Models'}>
-      {fuzzySort(currentProvider?.models ?? [], query, (m) => `${m.name} ${m.modelId}`).map((m) => (
-        <CommandItem key={m.modelId} value={`model:${m.modelId}`} onSelect={() => close(() => void setModel(m))}>
+      {shown.map((m) => (
+        <CommandItem key={m.modelId} value={`model:${m.modelId}`} onSelect={() => pick(m)}>
           <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} />
         </CommandItem>
       ))}
