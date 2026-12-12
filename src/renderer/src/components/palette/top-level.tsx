@@ -1,6 +1,6 @@
 import { CpuIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
-import { paletteCommands } from '@shared/commands'
+import { commandLabel, findCommand, paletteCommands, suggestedCommands, type PaletteCommandId } from '@shared/commands'
 import { pickKey } from '@shared/frecency'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
 import { runCommand, useCommandContext } from '@/lib/commands'
@@ -16,13 +16,30 @@ import { usePickRank } from './picks'
 /** How many models the top level shows. */
 const TOP_LEVEL_MODELS = 5
 
-/** ⌘K before you open one of its lists: commands, then models, saved prompts and chats as you type. */
-export function TopLevel(props: PageProps) {
-  const { query } = props
-  const typed = query.trim().length >= 2
+/** One kind of thing the top level can be narrowed to. */
+export type Scope = 'commands' | 'chats' | 'prompts' | 'models'
+
+/** Typed as the first character, each narrows the top level to one kind, shown as a chip. */
+export const SCOPES: Record<string, { scope: Scope; name: string }> = {
+  '>': { scope: 'commands', name: 'Commands' },
+  '@': { scope: 'chats', name: 'Chats' },
+  '/': { scope: 'prompts', name: 'Saved prompts' },
+  '#': { scope: 'models', name: 'Models' },
+}
+
+/**
+ * ⌘K before you open one of its lists: suggestions and commands, then models, saved prompts and
+ * chats as you type. Narrowed to a `scope`, it's only that kind, all of it.
+ */
+export function TopLevel({ scope, ...props }: PageProps & { scope: Scope | null }) {
+  const typed = props.query.trim().length >= 2
+  if (scope === 'commands') return <Commands {...props} />
+  if (scope === 'chats') return <ChatList {...props} all />
+  if (scope === 'prompts') return <PromptList {...props} />
+  if (scope === 'models') return <Models {...props} all />
   return (
     <>
-      <Commands {...props} />
+      <Commands {...props} suggest />
       {typed && <Models {...props} />}
       {typed && <PromptList {...props} limit={3} />}
       <ChatList {...props} />
@@ -30,48 +47,64 @@ export function TopLevel(props: PageProps) {
   )
 }
 
-function Commands({ query, close }: PageProps) {
+/** The commands for the search, and before you type, up to three that fit the moment above them. */
+function Commands({ query, close, suggest = false }: PageProps & { suggest?: boolean }) {
   const ctx = useCommandContext()
   const rank = usePickRank()
   const addPick = useStore((s) => s.addPick)
   const shortcuts = useStore((s) => s.settings?.windowShortcuts)
-  const commands = paletteCommands(ctx, query, rank)
-  if (commands.length === 0) return null
+  const suggested = suggest && !query.trim() ? suggestedCommands(ctx) : []
+  const commands = paletteCommands(ctx, query, rank).filter((c) => !suggested.includes(c.id))
+  const row = (id: PaletteCommandId, label: string) => (
+    <CommandItem
+      key={id}
+      value={`command:${id}`}
+      onSelect={() =>
+        close(() => {
+          addPick(pickKey.command(id))
+          runCommand(id)
+        })
+      }
+    >
+      {commandIcon(id, ctx)}
+      {label}
+      {shortcuts?.[id] && <CommandShortcut>{formatShortcut(shortcuts[id]!)}</CommandShortcut>}
+    </CommandItem>
+  )
   return (
-    <CommandGroup heading="Commands">
-      {commands.map((c) =>
-        c.reason ? (
-          // Searched for, but it doesn't apply now: say why rather than leave it out.
-          <CommandItem key={c.id} value={`command:${c.id}`} disabled>
-            {commandIcon(c.id, ctx)}
-            <span className="min-w-0 flex-1 truncate">
-              {c.label} <span className="text-xs">· {c.reason}</span>
-            </span>
-          </CommandItem>
-        ) : (
-          // Commands that open one of ⌘K's lists reopen it straight away.
-          <CommandItem
-            key={c.id}
-            value={`command:${c.id}`}
-            onSelect={() =>
-              close(() => {
-                addPick(pickKey.command(c.id))
-                runCommand(c.id)
-              })
-            }
-          >
-            {commandIcon(c.id, ctx)}
-            {c.label}
-            {shortcuts?.[c.id] && <CommandShortcut>{formatShortcut(shortcuts[c.id]!)}</CommandShortcut>}
-          </CommandItem>
-        ),
+    <>
+      {suggested.length > 0 && (
+        <CommandGroup heading="Suggested">
+          {suggested.map((id) => row(id, commandLabel(findCommand(id)!, ctx)))}
+        </CommandGroup>
       )}
-    </CommandGroup>
+      {commands.length > 0 && (
+        <CommandGroup heading="Commands">
+          {commands.map((c) =>
+            c.reason ? (
+              // Searched for, but it doesn't apply now: say why rather than leave it out.
+              <CommandItem key={c.id} value={`command:${c.id}`} disabled>
+                {commandIcon(c.id, ctx)}
+                <span className="min-w-0 flex-1 truncate">
+                  {c.label} <span className="text-xs">· {c.reason}</span>
+                </span>
+              </CommandItem>
+            ) : (
+              // Commands that open one of ⌘K's lists reopen it straight away.
+              row(c.id, c.label)
+            ),
+          )}
+        </CommandGroup>
+      )}
+    </>
   )
 }
 
-/** Models from every connected provider, once you've typed enough to narrow them down. */
-function Models({ query, close }: PageProps) {
+/**
+ * Models from every connected provider: the best five once you've typed enough to narrow them
+ * down, or `all` of them, narrowed to models with #.
+ */
+function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
   const providers = useStore((s) => s.providers)
   const setModel = useStore((s) => s.setModel)
   const rank = usePickRank()
@@ -84,7 +117,7 @@ function Models({ query, close }: PageProps) {
     query,
     ({ model }) => `${model.name} ${model.modelId}`,
     ({ model }) => rank(pickKey.model(model)),
-  ).slice(0, TOP_LEVEL_MODELS)
+  ).slice(0, all ? undefined : TOP_LEVEL_MODELS)
   if (shown.length === 0) return null
   return (
     <CommandGroup heading="Models">

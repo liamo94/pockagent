@@ -209,6 +209,10 @@ How the palette itself works:
 
 - **Fuzzy matching.** "nwc" and "chat new" both find "New chat", "setings" finds Settings, and
   aliases like "dark" find Appearance (`shared/fuzzy.ts`).
+- **Scopes** (shipped). `>`, `@`, `/` or `#` first narrows ⌘K to commands, chats, saved prompts or
+  models, shown as a chip that Backspace takes away.
+- **Suggested first** (shipped). Before you type, up to three commands that fit the moment: Stop,
+  Retry, Continue, Paste after ⌃⌥A, the selected message's actions.
 - **Often and lately used first.** What you pick most in ⌘K sits at the top before you type, and
   wins ties once you do (shipped).
 - **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,

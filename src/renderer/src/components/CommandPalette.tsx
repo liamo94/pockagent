@@ -4,7 +4,7 @@ import { CommandDialog, CommandEmpty, CommandInput, CommandList } from '@/compon
 import { api } from '@/lib/api'
 import { useStore, type PalettePage } from '@/lib/store'
 import { PAGES } from './palette/pages'
-import { TopLevel } from './palette/top-level'
+import { SCOPES, TopLevel } from './palette/top-level'
 
 /** ⌘K: run a command, switch model, or jump to any chat (searching titles and messages). */
 export function CommandPalette() {
@@ -19,9 +19,15 @@ export function CommandPalette() {
       shouldFilter={false}
       showCloseButton={false}
       // The dialog gives focus back to where it was (the composer) as it closes. A command that
-      // moved it, like Find in chat or Edit last message, keeps it.
+      // moved it, like Find in chat or Edit last message, keeps it. A message still selected gets
+      // it back, so C, E and R act on it again and clicking elsewhere lets go of it.
       onCloseAutoFocus={(e) => {
-        if (document.activeElement && document.activeElement !== document.body) e.preventDefault()
+        if (document.activeElement && document.activeElement !== document.body) return e.preventDefault()
+        const selected = useStore.getState().selectedMessageId
+        const box = selected && document.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(selected)}"]`)
+        if (!box) return
+        e.preventDefault()
+        box.focus()
       }}
       className="top-16 translate-y-0 sm:max-w-md"
     >
@@ -37,6 +43,8 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const closePalette = useStore((s) => s.closePalette)
   // Rename starts from the current name, so a small fix is a small edit.
   const [query, setQuery] = useState(() => (page === 'rename' ? (currentChat(useStore.getState())?.title ?? '') : ''))
+  // The kind of thing the top level is narrowed to, by typing its prefix first (palette/top-level.tsx).
+  const [scope, setScope] = useState<(typeof SCOPES)[string] | null>(null)
   const input = useRef<HTMLInputElement>(null)
   // Attach page… starts from a link on the clipboard, selected, so typing replaces it.
   useEffect(() => {
@@ -53,7 +61,11 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
     then()
   }
   const shown = page ? PAGES[page] : null
-  const Body = shown?.Body ?? TopLevel
+  const search = (value: string): void => {
+    const prefix = !page && !scope ? SCOPES[value.charAt(0)] : undefined
+    if (prefix) setScope(prefix)
+    setQuery(prefix ? value.slice(1) : value)
+  }
 
   return (
     <>
@@ -61,16 +73,31 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         ref={input}
         autoFocus
         value={query}
-        onValueChange={setQuery}
-        placeholder={shown?.placeholder ?? 'Type a command, model or chat…'}
+        onValueChange={search}
+        chip={
+          scope && (
+            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+              {scope.name}
+            </span>
+          )
+        }
+        placeholder={
+          shown?.placeholder ?? (scope ? `Search ${scope.name.toLowerCase()}…` : 'Type a command, model or chat…')
+        }
         onKeyDown={(e) => {
-          // Backspace on an empty search goes back from a list to the commands.
-          if (page && e.key === 'Backspace' && !query) openPalette(null)
+          if (e.key !== 'Backspace' || query) return
+          // Backspace on an empty search drops the scope, or goes back from a list to the commands.
+          if (scope) setScope(null)
+          else if (page) openPalette(null)
         }}
       />
       <CommandList>
         <CommandEmpty>{shown?.empty ?? 'Nothing found.'}</CommandEmpty>
-        <Body query={query} close={close} />
+        {shown ? (
+          <shown.Body query={query} close={close} />
+        ) : (
+          <TopLevel query={query} close={close} scope={scope?.scope ?? null} />
+        )}
       </CommandList>
     </>
   )

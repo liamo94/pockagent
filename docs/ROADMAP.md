@@ -107,10 +107,8 @@ each extra key its own provider.
     every chat- and app-level button has a command, ⌘K finds a command by its name as well as its
     label, a command that doesn't apply says why once you search for it, and the palette is one
     file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
-    typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too.
-    Then:
-    - **Suggested first:** with nothing typed, what fits the moment: Stop while a reply runs,
-      Retry after an error, the selected message's actions, Paste reply after ⌃⌥A.
+    typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
+    and so are scopes (`>` `@` `/` `#`) and a Suggested group before you type. Then:
     - **Actions on a result:** → or ⌘↩ on a chat opens its menu (rename, pin, archive, export,
       fork, delete), on a model its own (make default, side by side), on a saved prompt edit or
       run. Like Raycast's action panel, so a result is a noun you then act on.
@@ -120,8 +118,6 @@ each extra key its own provider.
       quick answer.
     - **Every setting reachable:** typing a setting's name ("cache", "notifications") jumps to
       its row in Settings, or flips a switch in place.
-    - **Scopes:** a prefix narrows the list (`>` commands, `@` chats, `/` saved prompts, `#`
-      models), shown as a chip you can Backspace away.
     - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
       price and limits, beside the list.
 16. **More than one key or account per provider** (Liam, before Phase 8; design first). A work

@@ -1755,6 +1755,17 @@ all.
     favourite never jumps above a better match. Models and saved prompts rank the same way, and
     so do chats within each kind of search match (titles, then messages, then archived); before
     you type, chats stay newest first. "Model: …" keeps the provider's order until you type.
+- **A prefix narrows ⌘K to one kind of thing** (8.15c): `>` commands, `@` chats, `/` saved
+  prompts, `#` models, typed as the first character. It becomes a chip before the search ("Chats"),
+  the rest of what you type searches only that kind, and the whole list shows rather than the top
+  five (chats up to "Open chat…"'s 200). Backspace in an empty search takes the chip away. `/`
+  matches the composer, where it lists saved prompts too. The cheat sheet lists the four.
+- **⌘K suggests what fits the moment** (8.15c). Before you type, a Suggested group of up to three
+  sits above the commands, only when one fits, most pressing first: Stop while a reply runs, Retry
+  after an error, Continue a cut-off reply, Paste last reply when it's meant to replace text you
+  selected in another app (⌃⌥A), and the selected message's Rerun with model, Fork from here and
+  Delete this version. They're left out of the Commands below, so nothing shows twice. Not mixed
+  into the list: a heading says why they're first (`suggestedCommands` in `shared/commands.ts`).
 - **⌘K shows five chats; "Open chat…" shows 200.** Before you type, the top level lists the
   five most recent chats under the commands; as you type, the five best full-text matches. "Open
   chat…" is a page with only chats: the 200 newest that aren't archived, then "Type to search
@@ -1809,6 +1820,10 @@ all.
   in the list are for the list, not the message (they used to reach it, so C copied it). Esc, or
   ⌥↓ past the last message, goes back to the composer; so does saving or cancelling an edit.
   Clicking elsewhere lets go of the selection.
+  - **⌘K keeps it,** so its commands for "the selected message, else the last" (Fork from here,
+    Rerun with model, Previous and Next branch) act on it, and the message gets the keyboard back
+    when ⌘K closes. Before 8.15c, opening ⌘K took the keyboard away and that let go of it, so those
+    commands always acted on the last message. Any dialog keeps it the same way.
   - ⌥↑ from the composer starts at the last message. With a draft in the composer, ⌥↑ moves the
     cursor instead (see above).
   - The letters follow the key's position, like shortcuts. They're not commands, since a shortcut

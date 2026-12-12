@@ -39,6 +39,8 @@ export interface CommandContext {
   queued: boolean
   /** Record requests is on, for the inspector. */
   recording: boolean
+  /** The chat's finished reply is meant to replace text selected in another app (⌃⌥A). */
+  replacing: boolean
   /**
    * The message whose branches ⌘K's Previous and Next branch move between: the selected one if it
    * has others, else the last on screen that does. Null when the chat has no branches. The store's
@@ -759,6 +761,25 @@ export function paletteCommands(
 function searchWords(c: CommandDefinition, ctx?: CommandContext): string {
   const label = ctx ? commandLabel(c, ctx) : c.title
   return [label, ...(label === c.title ? [] : [c.title]), ...(c.aliases ?? [])].join('\n')
+}
+
+/** What ⌘K suggests before you type, most pressing first, each only while it fits the moment. */
+const SUGGESTIONS: [PaletteCommandId, (ctx: CommandContext) => boolean][] = [
+  ['stop-reply', (ctx) => ctx.busy],
+  ['regenerate-reply', (ctx) => ctx.messages.at(-1)?.status === 'error'],
+  ['continue-reply', () => true],
+  ['paste-last-reply', (ctx) => ctx.replacing],
+  // The selected message's own: rerun, fork and delete act on it rather than the last.
+  ['rerun-with-model', (ctx) => ctx.messageSelected],
+  ['fork-chat', (ctx) => ctx.messageSelected],
+  ['delete-version', (ctx) => ctx.messageSelected],
+]
+
+/** Up to three commands that fit the moment, for ⌘K's Suggested group before you type. */
+export function suggestedCommands(ctx: CommandContext): PaletteCommandId[] {
+  return SUGGESTIONS.filter(([id, fits]) => fits(ctx) && commandApplies(findCommand(id)!, ctx))
+    .map(([id]) => id)
+    .slice(0, 3)
 }
 
 /** Each command's default shortcut of one kind, by ID. */
