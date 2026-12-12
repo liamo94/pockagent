@@ -329,4 +329,4 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **8.16b A second Claude Code login:** Add login signs in to another Claude account in the
   browser, in its own config folder (`~/.claude-work`), shown as "Claude Code · Work". #185
 - **8.6 Projects:** a folder with instructions, notes and defaults for every chat linked inside
-  it; folders Claude Code or Codex work in become projects when linked. #PR
+  it; folders Claude Code or Codex work in become projects when linked. #186
