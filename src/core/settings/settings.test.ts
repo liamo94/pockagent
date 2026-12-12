@@ -51,6 +51,15 @@ describe('AppState', () => {
     expect(new AppState(path).recentCommands()[0]).toBe('command-19')
   })
 
+  it('remembers whether the window is pinned', () => {
+    const path = join(tempDir(), 'state.json')
+    expect(new AppState(path).pinned()).toBe(false)
+    new AppState(path).setPinned(true)
+    expect(new AppState(path).pinned()).toBe(true)
+    new AppState(path).setPinned(false)
+    expect(new AppState(path).pinned()).toBe(false)
+  })
+
   it('remembers the last spending warning', () => {
     const path = join(tempDir(), 'state.json')
     expect(new AppState(path).spendingWarned()).toBeNull()

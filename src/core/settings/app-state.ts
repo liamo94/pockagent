@@ -13,6 +13,8 @@ interface State {
   /** Last fetched model lists, so the picker works instantly and offline. */
   models: Partial<Record<ProviderId, ModelInfo[]>>
   windowSizes: Record<WindowMode, [number, number]>
+  /** The window is pinned: it stays when you click into another app, until you unpin it. */
+  pinned: boolean
   /** How to reach providers that don't use an API key, e.g. where `claude` is installed. */
   connections: Partial<Record<ProviderId, unknown>>
   /** Command IDs you last picked in ⌘K, newest first, so ⌘K can list them first. */
@@ -36,6 +38,7 @@ const MAX_RECENT_COMMANDS = 10
 const DEFAULT_STATE: State = {
   models: {},
   windowSizes: { compact: [440, 580], expanded: [980, 700] },
+  pinned: false,
   connections: {},
   recentCommands: [],
   spendingWarned: null,
@@ -81,6 +84,15 @@ export class AppState {
 
   setWindowSize(mode: WindowMode, size: [number, number]): void {
     this.state.windowSizes[mode] = size
+    this.save()
+  }
+
+  pinned(): boolean {
+    return this.state.pinned === true
+  }
+
+  setPinned(pinned: boolean): void {
+    this.state.pinned = pinned
     this.save()
   }
 

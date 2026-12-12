@@ -321,7 +321,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Settings, themes, fonts and window options** (Ongoing).
 - **Window size from the keyboard** (Ongoing). Sizes in ⌘K ("Window size: 60%"), and a pair of
   keys that grow and shrink the window a step at a time.
-- **Remember Pin window** (Ongoing). Pin window is forgotten when you quit; keep it.
+- **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
   where you left it, or centred. Further: remember a place per screen, or open beside the text
   you're working in.

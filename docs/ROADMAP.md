@@ -307,9 +307,6 @@ screen.
     which swaps the chat between its model and the one before, the way ⌃Tab does for chats, with a
     toast naming the model. Later, starred models could get ⌘⌥1 to ⌘⌥9. Check the keys against
     macOS and our menu, as the other defaults were.
-  - **Remember Pin window** (Liam). Pinning lives in `ChatWindow`'s memory (`pinned` in
-    `main/window.ts`), so quitting unpins it. Save it in `state.json` with the window sizes, and
-    restore it at launch.
   - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
     lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
     pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and

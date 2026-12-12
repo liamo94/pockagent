@@ -740,7 +740,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     everyday use, so there's no watcher for it.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
-  - A pin button stops it hiding when you click elsewhere.
+  - A pin button stops it hiding when you click elsewhere. It stays pinned until you unpin it,
+    across quitting: it's saved in `state.json` with the window sizes.
 - **The compact answer view:** quick answers (⌃⌥Q) and acting on selected text (⌃⌥A) don't open
   the usual window. The same window shrinks to a box as wide as Spotlight, a fifth of the way down
   the screen you're on, and grows to fit the answer as it streams, up to 60% of the screen's height,
