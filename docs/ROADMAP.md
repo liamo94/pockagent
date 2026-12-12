@@ -56,8 +56,8 @@ each extra key its own provider.
 6. **Projects.** Done (8.6): a project is a folder you named and gave instructions, notes and
    defaults for new chats; chats linked to it, or a folder inside it, are in it. Folders Claude
    Code or Codex work in become projects when linked.
-7. **Chats by folder.** Filter the sidebar and "Open chat…" to one folder or project, search
-   folders by path, and show the folder's name on each chat row.
+7. **Chats by folder.** Done (8.7): the sidebar shows one project's or folder's chats until you
+   clear it, rows name their project or folder, and ⌘K finds chats by folder and lists one's.
 8. **Continue on…** Hand the chat to another app: Claude Code, Codex, Cursor, T3 Code, Claude.ai
    or ChatGPT. It sends a summary (6.7) or the whole chat, plus the chat's folder where the app
    takes one. Each app gets a small adapter: start its CLI in the folder in your terminal (`claude`
@@ -330,6 +330,9 @@ screen.
   - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
     `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
     Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
+  - **Chats without a folder** (from 8.7). The sidebar's filter lists projects and folders, but
+    not "No folder", for the chats you haven't linked anywhere. Add it last in `filterChoices`
+    (`shared/chat-filter.ts`).
   - **CLAUDE.md files further down** (from 8.6). A project sends the CLAUDE.md and AGENTS.md at
     its folder's top; Claude Code also reads one in the folder you're working in, and
     `~/.claude/CLAUDE.md`. Send the chat's own folder's too when it's deeper than the project's

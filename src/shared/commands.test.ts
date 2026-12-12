@@ -29,6 +29,7 @@ const base: CommandContext = {
   folder: null,
   project: null,
   projects: 0,
+  folderChats: false,
   linkedFrom: 0,
   alongside: false,
   queued: false,

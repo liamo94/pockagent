@@ -208,6 +208,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'make-project': (ctx) => reportErrors(makeProject(ctx.folder)),
   'project-settings': (ctx) => ctx.project && useStore.getState().editProject(ctx.project.id),
   'new-chat-in-project': () => useStore.getState().openPalette('projects'),
+  'chats-in-folder': () => useStore.getState().openPalette('folder-chats'),
   'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),

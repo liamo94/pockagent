@@ -1319,6 +1319,22 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **Deleting a project** leaves its chats and their folders as they are; they stop getting its
     instructions. Chat info has a Project line.
   - Projects are kept in the encrypted database (`projects`), the notes as JSON in their row.
+- **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:
+  - **The sidebar can show one project's or folder's chats.** A chip above its search, "All
+    chats ▾", lists your projects, then the other folders chats are linked to, each most recently
+    active first with how many chats it has. A project's chats include those in folders inside it
+    (the chats it holds, so a nested project keeps its own); a folder's are those linked to exactly
+    it. Search searches within it ("Search mangle chats"), and × goes back to all.
+  - **It lasts until you clear it,** across restarts (state.json `chatFilter`). Opening a chat
+    from elsewhere (⌘K, ⌃Tab) leaves it on. While it shows a project, "New chat in mangle" sits
+    under the search. ⌘1 to ⌘9 still go by the whole list, as a search doesn't change them either.
+  - **Rows say where a chat is:** its project's name, else its folder's, small and grey, in the
+    sidebar and ⌘K's chat lists. Left off while the sidebar is filtered, where every row would say
+    the same.
+  - **⌘K finds chats by folder:** Open chat… also matches a chat's project name and folder path
+    ("mangle" finds the chats in `~/dev/mangle`), after the title and message matches. "Chats in
+    folder…" lists your projects and folders; picking one sets the sidebar's filter and lists its
+    chats.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
   prompt (`renderer/src/lib/attachment-actions.ts`).
   - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):

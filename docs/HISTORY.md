@@ -330,3 +330,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   browser, in its own config folder (`~/.claude-work`), shown as "Claude Code · Work". #185
 - **8.6 Projects:** a folder with instructions, notes and defaults for every chat linked inside
   it; folders Claude Code or Codex work in become projects when linked. #186
+- **8.7 Chats by folder:** the sidebar shows one project's or folder's chats until cleared, rows
+  name their project or folder, and ⌘K finds chats by folder ("Chats in folder…"). #PR

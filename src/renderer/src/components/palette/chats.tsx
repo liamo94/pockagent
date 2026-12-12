@@ -1,4 +1,5 @@
-import { ArchiveIcon, MessageSquareIcon } from 'lucide-react'
+import { ArchiveIcon, FolderIcon, FolderOpenIcon, MessageSquareIcon } from 'lucide-react'
+import { chatPlace, filterChoices, filterName, inFilter, placeMatches } from '@shared/chat-filter'
 import { isBusy, STATUS_LABELS } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
@@ -33,6 +34,8 @@ interface ChatRow {
   messageId?: string | null
   lastActiveAt: number
   archived?: boolean
+  /** Its project's or folder's name (8.7). */
+  place?: string | null
 }
 
 /** Opens a chat, or a search hit's message in it, on its own branch if that isn't the one on screen. */
@@ -66,32 +69,69 @@ export function ChatList({
   all = false,
   onPick = openRow,
   leaveOut,
+  filtered = false,
 }: PageProps & {
   all?: boolean
   /** What picking a chat does, if not opening it. */
   onPick?: (row: ChatRow) => void | Promise<void>
   /** A chat not to list, like the one a link would go into. */
   leaveOut?: string | null
+  /** Only the chats of the sidebar's project or folder (8.7). */
+  filtered?: boolean
 }) {
-  const chats = useStore((s) => s.chats)
+  const allChats = useStore((s) => s.chats)
+  const projects = useStore((s) => s.projects)
+  const filter = useStore((s) => (filtered ? s.chatFilter : null))
   const rank = usePickRank()
   const results = useSearch(query)
+  const chats = allChats.filter((c) => inFilter(c, filter, projects))
+  const placeOf = (id: string): string | null => {
+    const chat = !filter && chats.find((c) => c.id === id)
+    return chat ? chatPlace(chat, projects) : null
+  }
+  const row = (c: (typeof chats)[number]): ChatRow => ({
+    id: c.id,
+    title: c.title,
+    snippet: null,
+    lastActiveAt: c.lastActiveAt,
+    place: placeOf(c.id),
+  })
+  const searched: ChatRow[] = (results ? byPicks(results, rank) : [])
+    .filter((r) => chats.some((c) => c.id === r.chatId))
+    .map((r) => ({
+      id: r.chatId,
+      title: r.title,
+      snippet: r.snippet,
+      messageId: r.messageId,
+      lastActiveAt: r.lastActiveAt,
+      archived: r.archived,
+      place: placeOf(r.chatId),
+    }))
+  // Then the chats whose project or folder matches (8.7): "mangle" finds the ones in ~/dev/mangle.
   const rows: ChatRow[] = results
-    ? byPicks(results, rank).map((r) => ({
-        id: r.chatId,
-        title: r.title,
-        snippet: r.snippet,
-        messageId: r.messageId,
-        lastActiveAt: r.lastActiveAt,
-        archived: r.archived,
-      }))
-    : chats.filter(isListed).map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
+    ? [
+        ...searched,
+        ...chats
+          .filter((c) => isListed(c) && !searched.some((r) => r.id === c.id) && placeMatches(c, query, projects))
+          .map(row),
+      ]
+    : chats.filter(isListed).map(row)
   const listed = rows.filter((r) => r.id !== leaveOut)
   const shown = listed.slice(0, all ? PAGE_CHATS : TOP_LEVEL_CHATS)
-  if (shown.length === 0) return null
+  if (shown.length === 0) return filter ? <FilteredEmpty /> : null
   const more = all ? listed.length - shown.length : 0
   return (
-    <CommandGroup heading={results ? 'Matching chats' : all ? 'Chats' : 'Recent chats'}>
+    <CommandGroup
+      heading={
+        filter
+          ? `Chats in ${filterName(filter, projects) ?? 'a deleted project'}`
+          : results
+            ? 'Matching chats'
+            : all
+              ? 'Chats'
+              : 'Recent chats'
+      }
+    >
       {shown.map((c) => (
         <ChatItem key={c.id} chat={c} onSelect={() => close(() => void onPick(c))} />
       ))}
@@ -105,6 +145,56 @@ export function ChatList({
 }
 
 export const ChatPage = (props: PageProps) => <ChatList {...props} all />
+
+/** "Chats in folder…" (8.7), once one is picked: the chats of the sidebar's project or folder. */
+export const FilteredChatsPage = (props: PageProps) => <ChatList {...props} all filtered />
+
+function FilteredEmpty() {
+  return (
+    <CommandGroup heading="Chats">
+      <CommandItem value="chat:none" disabled>
+        No chats here yet
+      </CommandItem>
+    </CommandGroup>
+  )
+}
+
+/**
+ * ⌘K's "Chats in folder…" (8.7): your projects, then other folders chats are linked to. Picking
+ * one shows the sidebar its chats too, and lists them here.
+ */
+export function FolderChatsPage({ query }: PageProps) {
+  const chats = useStore((s) => s.chats)
+  const projects = useStore((s) => s.projects)
+  const home = useStore((s) => s.home)
+  const choices = fuzzySort(filterChoices(chats, projects, home), query, (c) => `${c.name} ${c.where}`)
+  const pick = (filter: (typeof choices)[number]['filter']): void => {
+    const { setChatFilter, openPalette } = useStore.getState()
+    setChatFilter(filter)
+    openPalette('filtered-chats')
+  }
+  if (choices.length === 0) return null
+  return (
+    <CommandGroup heading="Chats in">
+      {choices.map((c) => (
+        <CommandItem
+          key={c.filter.kind === 'project' ? c.filter.id : c.filter.path}
+          value={`folder-chats:${c.filter.kind === 'project' ? c.filter.id : c.filter.path}`}
+          onSelect={() => pick(c.filter)}
+        >
+          {c.filter.kind === 'project' ? <FolderOpenIcon /> : <FolderIcon />}
+          <div className="min-w-0 flex-1">
+            <div className="truncate">{c.name}</div>
+            <div className="truncate text-xs text-muted-foreground">{c.where}</div>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {c.chats} chat{c.chats === 1 ? '' : 's'}
+          </span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
 
 /** Link a chat… (8.4): picking one links it into the chat on screen's draft, as its summary. */
 export function LinkChatPage(props: PageProps) {
@@ -163,6 +253,7 @@ function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
         )}
       </div>
       <ActionsHint />
+      {chat.place && <span className="max-w-24 truncate text-xs text-muted-foreground">{chat.place}</span>}
       {chat.archived && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
       <StatusDot status={status ?? undefined} />
       <span className="text-xs text-muted-foreground">

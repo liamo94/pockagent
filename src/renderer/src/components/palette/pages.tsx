@@ -4,7 +4,7 @@ import { ChatInfoPage } from '../ChatInfoPage'
 import { ShortcutsPage } from '../ShortcutsPage'
 import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage } from './chat-pages'
 import { MessageActionsPage } from './actions'
-import { ChatPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
+import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
 import { ProjectsPage } from './project-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
@@ -46,4 +46,10 @@ export const PAGES: Record<PalettePage, Page> = {
   'link-chat': { placeholder: 'Link a chat into this one…', Body: LinkChatPage },
   'linked-from': { placeholder: 'Search chats that link here…', Body: LinkedFromPage },
   projects: { placeholder: 'Start a new chat in…', Body: ProjectsPage },
+  'folder-chats': {
+    placeholder: 'Show the chats in…',
+    Body: FolderChatsPage,
+    empty: 'No chats are linked to a folder yet.',
+  },
+  'filtered-chats': { placeholder: 'Search these chats…', Body: FilteredChatsPage },
 }

@@ -126,8 +126,9 @@ code (closing fences, ↩ and Tab inside a code block).
   to the newest chats. Once pins exist (Phase 11), ⌘1 to ⌘9 jump to pinned chats instead.
 - **Next and previous chat** (Phase 11). Hold a key and press ↑ or ↓ to move down and up the
   sidebar, for when you want the chat below rather than the one you used last.
-- **Chats by folder** (Phase 8). Filter the sidebar and "Open chat…" to one folder or project, and
-  search folders by path.
+- **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
+  where each chat is, and ⌘K finds chats by folder.
+- **Chats without a folder** (Ongoing), as a choice in the sidebar's filter.
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.

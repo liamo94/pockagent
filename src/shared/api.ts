@@ -1,3 +1,4 @@
+import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { CommandRun } from './shell-commands'
 import type {
@@ -95,6 +96,10 @@ export interface PockagentApi {
     archive(chatId: string): Promise<void>
     unarchive(chatId: string): Promise<void>
     search(query: string): Promise<SearchResult[]>
+    /** The project or folder the sidebar shows the chats of (8.7), or null for all. */
+    filter(): Promise<ChatFilter | null>
+    /** Sets the sidebar's filter, kept until you clear it (null). */
+    setFilter(filter: ChatFilter | null): Promise<void>
     /** Saves the chat as a Markdown file where you choose. Resolves to its name, or null if you cancel. */
     export(chatId: string): Promise<string | null>
     /** Writes the chat to a Markdown file and opens it in your editor. Resolves to an error message or null. */
@@ -554,6 +559,8 @@ export const API_METHODS = {
     archive: true,
     unarchive: true,
     search: true,
+    filter: true,
+    setFilter: true,
     export: true,
     openInEditor: true,
     viewing: true,

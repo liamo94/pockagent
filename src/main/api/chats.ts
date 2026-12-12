@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import { app } from 'electron'
 import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
+import { readFilter } from '@shared/chat-filter'
 import { keepChatsFor } from '@shared/settings'
 import type { AppContext } from '../app-context'
 import { MAX_TEXT_BYTES } from '../attachments'
@@ -11,7 +12,7 @@ import { openInEditor } from '../editor'
 /** Where "Open chat in editor" writes a chat's copy: a folder per chat, so two chats with the same title don't collide. */
 const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pockagent', chatId)
 
-export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppContext): ApiGroups['chats'] => ({
+export const chatsApi = ({ store, chats, providers, settings, chatWindow, state }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
     const chosen = start?.model ?? (await providers.defaultModel())
@@ -71,6 +72,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   archive: (chatId) => store.setArchived(chatId, true),
   unarchive: (chatId) => store.setArchived(chatId, false),
   search: (query) => store.search(query),
+  filter: async () => state.chatFilter(),
+  setFilter: async (filter) => state.setChatFilter(readFilter(filter)),
   export: async (chatId) => {
     const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId)
     const path = await chatWindow.saveDialog({

@@ -41,6 +41,8 @@ export interface CommandContext {
   project: Pick<Project, 'id' | 'name' | 'folder'> | null
   /** How many projects you've made. */
   projects: number
+  /** Some chat is linked to a folder, so there are chats to list by folder (8.7). */
+  folderChats: boolean
   /** How many chats link the chat on screen in (8.4). */
   linkedFrom: number
   /** Your next messages go to a second model too, side by side (6.9). */
@@ -718,6 +720,14 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.project,
     why: () => 'link a folder that’s a project',
     aliases: ['project instructions'],
+  },
+  {
+    id: 'chats-in-folder',
+    title: 'Chats in folder…',
+    runsIn: 'window',
+    when: (ctx) => ctx.folderChats || ctx.projects > 0,
+    why: () => 'link a chat to a folder first',
+    aliases: ['filter chats', 'chats in project'],
   },
   {
     id: 'new-chat-in-project',

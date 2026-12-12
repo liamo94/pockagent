@@ -39,6 +39,7 @@ import {
   quickStart,
 } from '@shared/command-context'
 import { chatSettings, findPersona, personaSettings, settingsBefore } from '@shared/personas'
+import type { ChatFilter } from '@shared/chat-filter'
 import { projectSettings } from '@shared/projects'
 import { listOf } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
@@ -84,6 +85,8 @@ export type PalettePage =
   | 'link-chat'
   | 'linked-from'
   | 'projects'
+  | 'folder-chats'
+  | 'filtered-chats'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -237,6 +240,8 @@ interface State {
   projects: Project[]
   /** The project Settings opens with its editor showing (⌘K's Project settings…), until it shows. */
   projectToEdit: string | null
+  /** The project or folder the sidebar shows the chats of (8.7), kept until you clear it. */
+  chatFilter: ChatFilter | null
   /**
    * A second model that answers each message too, side by side (6.9), per chat ('' for a new
    * one), until you turn it off. Only for this session.
@@ -323,6 +328,8 @@ interface Actions {
   editProject(projectId: string | null): void
   /** Starts a new chat in a project: linked to its folder, with its model, thinking and persona. */
   newChatInProject(projectId: string): Promise<void>
+  /** Shows only one project's or folder's chats in the sidebar (8.7), or all of them (null). */
+  setChatFilter(filter: ChatFilter | null): void
   setAddingKey(adding: boolean): void
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
   openInspector(messageId?: string): void
@@ -947,6 +954,7 @@ export const useStore = create<StoreState>()((set, get) => {
     personas: [],
     projects: [],
     projectToEdit: null,
+    chatFilter: null,
     pins: {},
     pinEditor: null,
     memories: [],
@@ -976,10 +984,11 @@ export const useStore = create<StoreState>()((set, get) => {
     async init() {
       api.onEvent(handleEvent)
       api.window.ready()
-      const [settings, picks, home] = await Promise.all([
+      const [settings, picks, home, chatFilter] = await Promise.all([
         api.settings.get(),
         api.commands.picks(),
         api.folders.home(),
+        api.chats.filter(),
         loadChats(),
         loadProviders(),
         loadPrompts(),
@@ -987,7 +996,7 @@ export const useStore = create<StoreState>()((set, get) => {
         loadProjects(),
         loadMemories(),
       ])
-      set({ settings, picks, home, ready: true })
+      set({ settings, picks, home, chatFilter, ready: true })
     },
 
     async openChat(chatId) {
@@ -1069,6 +1078,10 @@ export const useStore = create<StoreState>()((set, get) => {
       set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
     editProject: (projectId) =>
       set(projectId ? { view: 'settings', palette: null, projectToEdit: projectId } : { projectToEdit: null }),
+    setChatFilter(chatFilter) {
+      set({ chatFilter })
+      reportErrors(api.chats.setFilter(chatFilter))
+    },
     async newChatInProject(projectId) {
       const project = get().projects.find((p) => p.id === projectId)
       if (!project) return

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { readFilter, type ChatFilter } from '@shared/chat-filter'
 import { addPick, readPicks, type Picks } from '@shared/frecency'
 import type { ModelInfo, ProviderId } from '@shared/types'
 import type { SpendingWarned } from '../ai/spending-limit'
@@ -22,6 +23,8 @@ interface State {
   picks: Picks
   /** Folders you've allowed `!` commands to run in (8.5), as full paths. */
   commandFolders: string[]
+  /** The project or folder the sidebar shows the chats of (8.7), until you clear it. */
+  chatFilter: ChatFilter | null
   /** The last spending warning (core/ai/spending-limit.ts), so a restart doesn't give it again. */
   spendingWarned: SpendingWarned | null
   /** The same for each key's own limit (8.16a), by provider. */
@@ -45,6 +48,7 @@ const DEFAULT_STATE: State = {
   connections: {},
   picks: {},
   commandFolders: [],
+  chatFilter: null,
   spendingWarned: null,
   keySpendingWarned: {},
   recoveryCodeSaved: false,
@@ -123,6 +127,16 @@ export class AppState {
     this.state.commandFolders = allowed ? [...rest, folder] : rest
     this.save()
     return this.state.commandFolders
+  }
+
+  /** The sidebar's filter, or null. */
+  chatFilter(): ChatFilter | null {
+    return readFilter(this.state.chatFilter)
+  }
+
+  setChatFilter(filter: ChatFilter | null): void {
+    this.state.chatFilter = filter
+    this.save()
   }
 
   /** Notes a pick in ⌘K. Returns the new picks. */
