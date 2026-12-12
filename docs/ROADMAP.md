@@ -36,6 +36,23 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 8: Files and folders
 
+The order agreed at the start of the phase, one PR a task, in four groups with a review after
+each of the first three and one at the end:
+
+- **A. ⌘K first,** since most of this phase's features are ⌘K pages: the Fix-first items that
+  touch its keys and search (back from Settings, no default Delete shortcut, active chats first
+  in search, switching models by key, and Remember Pin window), then 15's foundations: the audit,
+  ranking, scopes with suggestions, and the action panel.
+- **B. Folders:** 1, 2, 3, 12, 5 and 4.
+- **C. Accounts, projects and handing off:** 16 (API keys, then a second Claude Code login), 6,
+  7, 8, then the rest of 15 (typed arguments with asking from ⌘K, every setting, previews).
+- **D. Documents and audio:** 9, 10, 11, then 13 and 14 in one sitting with the OpenAI key.
+
+Decided while planning: a project (6) is a folder, not a group; linking a folder sends the model
+nothing by itself; Claude Code keeps running in an empty folder until Phase 9 decides whether it
+runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
+each extra key its own provider.
+
 1. **Link folder.** One folder per chat, its working directory, saved on the chat, set from ⌘K
    and shown in the header. Pick from recent folders with fuzzy search on the path, seeded with the
    folders Claude Code has worked in (each session file under `~/.claude/projects` records its
@@ -285,10 +302,6 @@ native Mac app. Pick tasks from here between phases, or alongside a phase that c
 screen.
 
 - **Fix first:**
-  - **Back to the chat from Settings, by keyboard** (Liam, before Phase 8). Esc already goes back
-    when no menu or dialog is open, but nothing says so. Make ⌘, a toggle (again goes back), add
-    ⌘[ as Back for every view that covers the chat (Settings, Usage, the inspector), and show both
-    on the "Back to chat" button's tooltip and in the shortcut sheet.
   - **Switch models in a key** (Liam, before Phase 8). Changing model takes the picker or ⌘K →
     Model: …, and Choose model has no default shortcut. Give it one, and add "Previous model",
     which swaps the chat between its model and the one before, the way ⌃Tab does for chats, with a

@@ -148,7 +148,9 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'running-chats': () => useStore.getState().openPalette('running'),
   'reopen-deleted-chat': (ctx) => reportErrors(useStore.getState().restoreChat(ctx.deletedChat!, true)),
   'toggle-sidebar': () => useStore.getState().toggleSidebar(),
-  'open-settings': () => useStore.getState().openSettings(),
+  'open-settings': (ctx) =>
+    ctx.view === 'settings' ? useStore.getState().setView('chat') : useStore.getState().openSettings(),
+  'back-to-chat': () => useStore.getState().setView('chat'),
   'open-inspector': () => inspect(),
   'open-usage': () => {
     // The dashboard needs the room, like the inspector.

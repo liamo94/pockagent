@@ -7,6 +7,7 @@ const message = (role: Message['role']): Message =>
   ({ id: role, role, parts: [{ type: 'text', text: 'hi' }], status: 'complete' }) as Message
 
 const base: CommandContext = {
+  view: 'chat',
   chat: null,
   messages: [],
   messageSelected: false,
@@ -208,6 +209,12 @@ describe('COMMANDS', () => {
     expect(applies('go-to-chat-2', { ...base, chats: two })).toBe(true)
     expect(applies('go-to-chat-3', { ...base, chats: two })).toBe(false)
     expect(applies('go-to-chat-2', { ...base, chats: [chat, { ...chat, id: 'c2', archivedAt: 1 }] })).toBe(false)
+  })
+
+  it('go back to the chat from a view over it, and close Settings with its own keys', () => {
+    expect(shown(base)).not.toContain('Back to chat')
+    expect(shown({ ...base, view: 'usage' })).toEqual(expect.arrayContaining(['Back to chat', 'Settings…']))
+    expect(shown({ ...base, view: 'settings' })).toEqual(expect.arrayContaining(['Back to chat', 'Close Settings']))
   })
 
   it('name the editor a chat opens in', () => {

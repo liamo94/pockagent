@@ -201,6 +201,7 @@ export function commandContext(s: CommandState): CommandContext {
   const structured = reply ? structuredCopies(reply) : null
   const provider = onScreen ? currentProvider(s) : null
   return {
+    view: s.view,
     chat: onScreen ? currentChat(s) : null,
     messages,
     messageSelected: onScreen && !!s.selectedMessageId,

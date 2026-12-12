@@ -1158,8 +1158,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   reply's request as JSON.
 - **The inspector shows them,** as a page inside the window like Settings (⌘K → Open inspector, or
   the Inspect button on a reply while recording is on). It grows the small window first, and
-  collapsing the window goes back to the chat, since the inspector needs the room. Back to chat and
-  Esc go back too. On the left, every recorded request, newest first: what it was for, the model,
+  collapsing the window goes back to the chat, since the inspector needs the room. Back to chat,
+  Esc and ⌘[ go back too. On the left, every recorded request, newest first: what it was for, the model,
   the chat, how long it took and what it cost. On the right, one request: time to the first words,
   total time and tokens a second, then the tabs. Sent is what the AI SDK handed the provider
   (settings, every message as parts, tools). Wire is the body sent over the network, when the
@@ -1626,9 +1626,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 
 ## Keyboard
 
-Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, settings,
+Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
-as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘/ lists them
+as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘⌫ deletes the chat, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
 all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
@@ -1639,6 +1639,10 @@ all.
 - **The clash check** refuses keys another command has, global or in-window, since a global
   shortcut also fires inside the window. One command can have the same keys as both. It also
   refuses the Edit menu's keys, ⌘Q, and the Develop menu's ⇧⌘R and ⌥⌘I.
+- **Back to the chat** from a view that covers it (Settings, Usage, the inspector): Esc, ⌘[, or
+  ⌘, again from Settings. Each view's "Back to chat" button names those keys when you hover it, and
+  ⌘K lists Back to chat while one is open. ⌘[ is the browser's Back; once Phase 11's back and
+  forward through chats arrives, the same keys go back through those from the chat.
 - **Holding a shortcut runs it once,** apart from the ones that move through a list (⌃Tab, ⌥↑,
   ⌥↓), which keep going while you hold them. Holding ⌘⇧C doesn't stack up "Reply copied." toasts,
   and holding ⌘↩ doesn't paste twice. A command says so with `repeats`.

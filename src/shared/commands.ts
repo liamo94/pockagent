@@ -8,6 +8,8 @@ import type { Appearance, Chat, Message, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
+  /** What fills the window: the chat, or a view over it. */
+  view: 'chat' | 'settings' | 'inspector' | 'usage'
   /** The chat on screen, or null for a new one or while Settings covers it. */
   chat: Chat | null
   /** The chat on screen's messages, or none. */
@@ -250,7 +252,21 @@ export const COMMANDS = [
     runsIn: 'main',
   },
   { id: 'hide-window', title: 'Hide window', runsIn: 'main', shortcut: 'Command+W' },
-  { id: 'open-settings', title: 'Settings…', runsIn: 'window', shortcut: 'Command+,' },
+  {
+    id: 'open-settings',
+    title: 'Settings…',
+    // Its keys again go back, so ⌘, opens and closes Settings.
+    label: (ctx) => (ctx.view === 'settings' ? 'Close Settings' : 'Settings…'),
+    runsIn: 'window',
+    shortcut: 'Command+,',
+  },
+  {
+    id: 'back-to-chat',
+    title: 'Back to chat',
+    runsIn: 'window',
+    shortcut: 'Command+[',
+    when: (ctx) => ctx.view !== 'chat',
+  },
   { id: 'show-shortcuts', title: 'Keyboard shortcuts…', runsIn: 'window', shortcut: 'Command+/' },
   { id: 'show-recovery-code', title: 'Recovery code…', runsIn: 'window' },
   { id: 'new-recovery-code', title: 'New recovery code…', runsIn: 'window' },

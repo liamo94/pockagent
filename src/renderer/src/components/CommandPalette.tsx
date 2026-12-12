@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ArrowLeftIcon,
   BookTextIcon,
   BookmarkPlusIcon,
   Building2Icon,
@@ -144,6 +145,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'toggle-pinned': (ctx) => (ctx.pinned ? <PinOffIcon /> : <PinIcon />),
   'hide-window': <EyeOffIcon />,
   'open-settings': <SettingsIcon />,
+  'back-to-chat': <ArrowLeftIcon />,
   'show-shortcuts': <KeyboardIcon />,
   'choose-appearance': <SunMoonIcon />,
   'add-api-key': <KeyRoundIcon />,

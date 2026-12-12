@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ArrowLeftIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
@@ -25,6 +24,7 @@ import { api, reportErrors } from '@/lib/api'
 import { modelName } from '@/lib/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { BackToChat } from './BackToChat'
 import { CopyButton } from './Markdown'
 import { ReplayForm } from './ReplayForm'
 
@@ -648,23 +648,11 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   )
 }
 
-export function BackToChat() {
-  return (
-    <button
-      type="button"
-      onClick={() => useStore.getState().setView('chat')}
-      className="flex items-center gap-1 self-start px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeftIcon className="size-3.5" /> Back to chat
-    </button>
-  )
-}
-
 /** A page with nothing to list yet: the way back, and a message in the middle. */
 function Empty({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col p-2">
-      <BackToChat />
+      <BackToChat className="px-2.5 py-1.5" />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">{children}</div>
     </div>
   )
@@ -704,7 +692,7 @@ export function InspectorView() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex w-64 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-2">
-        <BackToChat />
+        <BackToChat className="px-2.5 py-1.5" />
         {[...requests].reverse().map((request) => (
           <RequestRow key={request.id} request={request} selected={request.id === inspectedId} />
         ))}
