@@ -1,7 +1,7 @@
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
 import { pickKey } from './frecency'
-import { fuzzySort } from './fuzzy'
+import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { isListed } from './recent-chats'
@@ -750,12 +750,14 @@ export function paletteCommands(
   }))
   const shown = fuzzySort(applying, query, (c) => c.words, rank).map(({ id, label }) => ({ id, label }))
   // Only once you search for one, and with the chat on screen: in Settings, everything about the
-  // chat would say the same thing.
-  if (!query.trim() || ctx.view !== 'chat') return shown
+  // chat would say the same thing. Searching means two letters or more, each word starting one of
+  // its words, so "e" or "cop" doesn't fill the list with dimmed rows nobody was looking for.
+  if (query.trim().length < 2 || ctx.view !== 'chat') return shown
   const unavailable = PALETTE_COMMANDS.flatMap((c) => {
     const reason = !commandApplies(c, ctx) && 'why' in c ? c.why(ctx) : null
     // Its title: a label can read what only exists while it applies, like the branch it's on.
-    return reason ? [{ id: c.id, label: c.title, reason, words: searchWords(c) }] : []
+    const words = searchWords(c)
+    return reason && startsWords(query, words) ? [{ id: c.id, label: c.title, reason, words }] : []
   })
   return [
     ...shown,

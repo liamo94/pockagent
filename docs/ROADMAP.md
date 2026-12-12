@@ -330,6 +330,10 @@ screen.
     message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
     in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
     top level's five.
+  - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for
+    selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
+    CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
+    attachment's Describe (`AttachmentChip.tsx`). Add them there, one group per table or image.
   - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
     them in each row, the way search snippets already mark theirs.
   - **Starred models on keys** (from switching models by key, Phase 8). Star models in the

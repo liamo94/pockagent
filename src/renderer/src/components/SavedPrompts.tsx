@@ -31,13 +31,16 @@ import { ConfirmButton, Row, Section } from './SettingsParts'
 /** Settings → Saved prompts: prompts you send often, each with its own model, system prompt and files. */
 export function SavedPrompts() {
   const prompts = useStore((s) => s.prompts)
-  // Opened from ⌘K's "Edit in Settings": that prompt's editor shows, scrolled to.
-  const [open, setOpen] = useState<string | null>(() => useStore.getState().promptToEdit)
+  // Opened from ⌘K's "Edit in Settings", with Settings showing already or not: that prompt's
+  // editor shows, scrolled to.
+  const toEdit = useStore((s) => s.promptToEdit)
+  const [open, setOpen] = useState<string | null>(toEdit)
+  if (toEdit && toEdit !== open) setOpen(toEdit)
   useEffect(() => {
-    if (!open || open !== useStore.getState().promptToEdit) return
+    if (!toEdit || toEdit !== open) return
     useStore.getState().editPrompt(null)
     document.querySelector(`[data-prompt-id="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'center' })
-  }, [open])
+  }, [toEdit, open])
   const create = (): void => reportErrors(api.prompts.create('New prompt').then((prompt) => setOpen(prompt.id)))
 
   return (
