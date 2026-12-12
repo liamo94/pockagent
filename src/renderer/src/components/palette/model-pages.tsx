@@ -5,6 +5,7 @@ import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { rerunTarget } from '@shared/message-actions'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { ModelRef } from '@shared/types'
+import { modelValue } from '@shared/palette-targets'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { billingNote, sameModel } from '@/lib/format'
@@ -17,6 +18,7 @@ import {
   useStore,
 } from '@/lib/store'
 import { ModelRow, PersonaRow, ThinkingRow, useModelFit } from '../ModelPicker'
+import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
@@ -68,8 +70,9 @@ export function ModelPage({ query, close }: PageProps) {
   return (
     <CommandGroup heading={currentProvider ? `${currentProvider.name} models` : 'Models'}>
       {shown.map((m) => (
-        <CommandItem key={m.modelId} value={`model:${m.modelId}`} onSelect={() => pick(m)}>
+        <CommandItem key={m.modelId} value={modelValue(m)} onSelect={() => pick(m)}>
           <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} />
+          <ActionsHint />
         </CommandItem>
       ))}
     </CommandGroup>
@@ -143,7 +146,7 @@ export function AlongsidePage({ query, close }: PageProps) {
 }
 
 /** Writes the selected reply (else the last) again with `model`, as another version. */
-function rerunWith(model: ModelRef): void {
+export function rerunWith(model: ModelRef): void {
   const state = useStore.getState()
   const target = rerunTarget(currentMessages(state), state.selectedMessageId)
   if (!target) return

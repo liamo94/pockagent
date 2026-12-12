@@ -128,6 +128,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     if (currentChatId) unqueueMessage(currentChatId)
   },
   'jump-to-latest': () => useStore.getState().jumpToLatest(),
+  'message-actions': () => useStore.getState().openPalette('message'),
   'previous-model': ({ previousModel: model }) => {
     if (!model) return
     const ref = { providerId: model.providerId, modelId: model.modelId }

@@ -68,6 +68,8 @@ export interface CommandState {
   alongside: Record<string, ModelRef>
   /** Messages waiting for each chat's reply to finish, by chat ID. */
   queued: Record<string, unknown>
+  /** Text selected in another app that a chat's reply is meant to replace (⌃⌥A), if any. */
+  selection: { chatId: string | null; replaces: boolean } | null
 }
 
 const NO_MESSAGES: Message[] = []
@@ -233,6 +235,12 @@ export function commandContext(s: CommandState): CommandContext {
     alongside: onScreen && !!s.alongside[s.currentChatId ?? ''],
     queued: onScreen && !!s.currentChatId && !!s.queued[s.currentChatId],
     recording: s.settings?.recordRequests ?? false,
+    replacing:
+      onScreen &&
+      !!s.currentChatId &&
+      s.selection?.chatId === s.currentChatId &&
+      s.selection.replaces &&
+      reply?.status === 'complete',
     thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
     branched: branchAt(messages, s.selectedMessageId),
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,

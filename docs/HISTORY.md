@@ -288,3 +288,24 @@ and at the end.
 
 Then ⌘K, several keys per provider and back from Settings went into the plan (#164), and Liam's
 ideas before Phase 8 (#165).
+
+## Phase 8: Files and folders (from 12 December 2026)
+
+Planned with Liam before any code (in ROADMAP.md's Phase 8 section): four groups, a review after
+each of the first three and one at the end. A, ⌘K first, since most of the phase's features are
+⌘K pages, with the Fix-first items that touch its keys and search; B, folders; C, accounts,
+projects and handing off, with the rest of 8.15; D, documents and audio.
+
+- **Back to the chat from Settings, by keyboard** (Fix first): ⌘, toggles Settings, ⌘[ goes back.
+  #166
+- **No default shortcut for Delete chat** (Fix first). #167
+- **Active chats first in search** (Fix first). #168
+- **Remember Pin window** (Fix first). #170
+- **Switch models in a key** (Fix first): ⌘M, and Previous model on ⌃⌘M. #171
+- **8.15a ⌘K audit:** one file per page, a reason for a command that doesn't apply, commands for
+  the chat's buttons. #172
+- **8.15b ⌘K ranking:** what you pick often and lately, aliases, typos (`nearmatch`), a fast
+  "Open chat…". #173
+- **8.15c ⌘K scopes and suggestions.** #174
+- **8.15d ⌘K actions on a result,** and on the selected message. #175
+- **Review** of group A. #176
