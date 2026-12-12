@@ -38,8 +38,10 @@ _Idea_ line says what it is.
   project, with Usage and spending limits per account.
   _Idea: the prompt cache belongs to the account (the organisation), so the same chat on another
   key starts cold and pays full price once._
-- **Switch models in a key** (Ongoing). A default shortcut for Choose model, and "Previous model"
-  to swap back and forth between two, the way ⌃Tab does for chats.
+- **Switch models in a key** (shipped). ⌘M chooses the model, and ⌃⌘M (Previous model) swaps
+  the chat back and forth between two, the way ⌃Tab does for chats.
+- **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
+  them, for when you move between more than two.
 - **xAI (Grok)** (Ongoing). Grok works through OpenRouter today; a direct provider would take an
   xAI key.
 - **Codex** on your ChatGPT plan (Phase 9).

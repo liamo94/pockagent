@@ -34,6 +34,8 @@ export interface CommandState {
   selectedMessageId: string | null
   /** The model picked for a new chat before its first message. */
   draftModel: ModelRef | null
+  /** The new chat's model before that, for Previous model. */
+  draftPreviousModel: ModelRef | null
   /** A new chat's own system prompt, set before its first message. Null uses your custom instructions. */
   draftSystemPrompt: string | null
   /** The thinking level picked for a new chat before its first message. Null is Settings' level. */
@@ -187,6 +189,18 @@ function thinkingShown(model: ModelInfo | null, level: ReasoningLevel): string |
 }
 
 /**
+ * The model Previous model (⌃⌘M) switches to: the one the chat, or the new chat, had before its
+ * current one, while its provider is connected and still has it.
+ */
+function previousModel(s: CommandState): ModelInfo | null {
+  const chat = currentChat(s)
+  const ref = chat ? chat.previousModel : s.draftPreviousModel
+  if (!ref || sameModel(ref, currentModel(s))) return null
+  const connected = s.providers.some((p) => p.id === ref.providerId && p.connected)
+  return (connected && availableModel(s.models, ref)) || null
+}
+
+/**
  * What the commands in shared/commands.ts see of the UI's state. Settings covers the chat, so
  * there it's as if none is open, and the chat's commands (⌘R, ⌥↑, Delete chat) don't act on one you can't
  * see. Nor do the provider and model, which the header picks for the chat.
@@ -211,6 +225,7 @@ export function commandContext(s: CommandState): CommandContext {
     lastReplyCard: structured?.card ?? null,
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(s.models, currentModel(s)) : null,
+    previousModel: onScreen ? previousModel(s) : null,
     thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
     branched: branchAt(messages, s.selectedMessageId),
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,

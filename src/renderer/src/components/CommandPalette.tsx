@@ -3,6 +3,7 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   ArrowLeftIcon,
+  ArrowLeftRightIcon,
   BookTextIcon,
   BookmarkPlusIcon,
   Building2Icon,
@@ -119,6 +120,7 @@ import { StatusDot } from './StatusDot'
 /** Each ⌘K command's icon. A toggle shows what it will do, the way its label does. */
 const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => ReactNode)> = {
   'choose-provider': <Building2Icon />,
+  'previous-model': <ArrowLeftRightIcon />,
   'choose-model': <CpuIcon />,
   'choose-thinking': <LightbulbIcon />,
   'choose-persona': <DramaIcon />,

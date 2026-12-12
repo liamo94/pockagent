@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { messageText } from '@shared/message-parts'
+import { sameModel } from '@shared/model-ref'
 import type {
   AttachmentKind,
   AttachmentMeta,
@@ -234,6 +235,11 @@ export const MIGRATIONS = [
   ALTER TABLE prompt_attachments ADD COLUMN audio TEXT;
   ALTER TABLE prompt_attachments ADD COLUMN extracted_text TEXT;
   `,
+  // The model a chat had before its current one, for Previous model.
+  `
+  ALTER TABLE chats ADD COLUMN previous_provider_id TEXT;
+  ALTER TABLE chats ADD COLUMN previous_model_id TEXT;
+  `,
 ]
 
 /**
@@ -335,6 +341,8 @@ interface ChatRow {
   reasoning: ReasoningLevel
   persona_id: string | null
   uses_memory: number
+  previous_provider_id: string | null
+  previous_model_id: string | null
   last_active_at: number
 }
 
@@ -450,6 +458,10 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   reasoning: row.reasoning,
   personaId: row.persona_id,
   usesMemory: row.uses_memory === 1,
+  previousModel:
+    row.previous_provider_id && row.previous_model_id
+      ? { providerId: row.previous_provider_id, modelId: row.previous_model_id }
+      : null,
 })
 
 interface PromptRow {
@@ -593,8 +605,9 @@ export class SqliteChatStore implements ChatStore {
     this.db
       .prepare(
         `INSERT INTO chats
-           (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?)`,
+           (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
+            previous_provider_id, previous_model_id, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -603,6 +616,8 @@ export class SqliteChatStore implements ChatStore {
         settings.systemPrompt ?? null,
         settings.reasoning ?? 'provider-default',
         settings.personaId ?? null,
+        settings.previousModel?.providerId ?? null,
+        settings.previousModel?.modelId ?? null,
         now,
         now,
       )
@@ -621,11 +636,13 @@ export class SqliteChatStore implements ChatStore {
       reasoning: patch.reasoning ?? current.reasoning,
       personaId: patch.personaId === undefined ? current.personaId : patch.personaId,
       usesMemory: patch.usesMemory ?? current.usesMemory,
+      // Switching model remembers the one it leaves, so Previous model can switch back.
+      previousModel: patch.model && !sameModel(patch.model, current.model) ? current.model : current.previousModel,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
-           persona_id = ?, uses_memory = ?, updated_at = ?
+           persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -637,6 +654,8 @@ export class SqliteChatStore implements ChatStore {
         next.reasoning,
         next.personaId,
         next.usesMemory ? 1 : 0,
+        next.previousModel?.providerId ?? null,
+        next.previousModel?.modelId ?? null,
         this.now(),
         id,
       )

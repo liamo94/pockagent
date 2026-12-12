@@ -121,6 +121,16 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-palette': () => useStore.getState().togglePalette(),
   'choose-provider': () => useStore.getState().openPalette('provider'),
   'choose-model': () => useStore.getState().openPalette('model'),
+  'previous-model': ({ previousModel: model }) => {
+    if (!model) return
+    const ref = { providerId: model.providerId, modelId: model.modelId }
+    reportErrors(
+      useStore
+        .getState()
+        .setModel(ref)
+        .then(() => void toast(`Switched to ${model.name}.`)),
+    )
+  },
   'choose-thinking': () => useStore.getState().openPalette('thinking'),
   'choose-persona': () => useStore.getState().openPalette('persona'),
   remember: () => useStore.getState().setRemembering(''),

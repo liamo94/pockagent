@@ -302,11 +302,6 @@ native Mac app. Pick tasks from here between phases, or alongside a phase that c
 screen.
 
 - **Fix first:**
-  - **Switch models in a key** (Liam, before Phase 8). Changing model takes the picker or ⌘K →
-    Model: …, and Choose model has no default shortcut. Give it one, and add "Previous model",
-    which swaps the chat between its model and the one before, the way ⌃Tab does for chats, with a
-    toast naming the model. Later, starred models could get ⌘⌥1 to ⌘⌥9. Check the keys against
-    macOS and our menu, as the other defaults were.
   - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
     lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
     pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and
@@ -340,6 +335,9 @@ screen.
   provider's definition so a new provider brings its own. Check each brand's logo rules first.
 - **Better UX:**
   - Keep each chat's scroll position when you switch away and back.
+  - **Starred models on keys** (from switching models by key, Phase 8). Star models in the
+    picker and give them ⌘⌥1 to ⌘⌥9, for moving between more than the two ⌃⌘M swaps. Check the
+    keys against macOS and our menu first.
   - **Window size from the keyboard** (Liam). A "Window size: …" page in ⌘K (small, medium, large,
     or a share of the screen such as 60%), "size 60%" typed straight in once ⌘K takes arguments
     (8.15), and a pair of keys that grow and shrink it a step at a time. Sizes stay separate for

@@ -184,6 +184,14 @@ something, and paste the answer back where you were.
   - Switching provider picks the model you last used with it, then your default, then its best model. It
     never switches you onto a Very expensive (Pro-tier) model; you have to pick those yourself.
   - ⌘K has "Provider: …" and "Model: …" entries that open searchable lists. Backspace goes back.
+    ⌘M opens Model: … straight away.
+  - **Previous model (⌃⌘M)** switches the chat back to the model it had before its current one,
+    and a toast names it, so two models are a key apart, the way ⌃Tab is for chats. Each chat
+    remembers its own, saved with it, so it works after a restart; the store notes the model a
+    chat leaves whenever its model changes (the picker, a persona, a saved prompt, Undo). A new
+    chat remembers it in memory and keeps it once sent. It's in ⌘K as "Previous model: Haiku 5.5"
+    while the provider is connected and still has that model. ⌘M is Minimize in most Mac apps,
+    but pockagent has no Window menu, so nothing else had it.
   - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to
     five, named with their provider when more than one is connected. Picking one switches the
     chat's provider and model together.
@@ -1633,7 +1641,7 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
-as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
+as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
 all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
@@ -1683,7 +1691,7 @@ all.
     command yourself.
 - **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
   changed shortcut shows as changed.
-- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\,
+- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\, ⌘M, ⌃⌘M,
   ⌥⌘↩ or the global ⌃⌥Q is a system-wide shortcut (Lock Screen is ⌃⌘Q), and the Edit menu uses
   none of them. In development, Reload moved
   to ⇧⌘R, since ⌘R regenerates.

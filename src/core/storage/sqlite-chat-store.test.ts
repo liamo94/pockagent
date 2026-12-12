@@ -361,6 +361,18 @@ describe('SqliteChatStore', () => {
     expect(await store.search('  ')).toEqual([])
   })
 
+  it('remembers the model a chat had before, for Previous model', async () => {
+    const other = { providerId: 'mock', modelId: 'other' }
+    const chat = await store.createChat(model)
+    expect(chat.previousModel).toBeNull()
+    expect((await store.updateChat(chat.id, { model: other })).previousModel).toEqual(model)
+    // Other changes, and setting the same model again, leave it.
+    expect((await store.updateChat(chat.id, { title: 'T', model: other })).previousModel).toEqual(model)
+    expect((await store.updateChat(chat.id, { model })).previousModel).toEqual(other)
+    const fromDraft = await store.createChat(model, { previousModel: other })
+    expect(fromDraft.previousModel).toEqual(other)
+  })
+
   it('finds active chats before archived ones, so archived matches never push them out', async () => {
     const add = async (title: string, text: string, archived: boolean): Promise<string> => {
       const chat = await store.createChat(model)

@@ -44,7 +44,7 @@ import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { replyFormat } from '@shared/structured'
 import { applyDelta, messageText } from '@shared/message-parts'
 import { Batcher } from '@shared/batcher'
-import { availableModel } from '@shared/model-ref'
+import { availableModel, sameModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { setFold, type OpenFolds } from '@shared/open-folds'
@@ -151,6 +151,8 @@ interface State {
   currentChatId: string | null
   /** The model picked for a new chat before its first message. Kept until that message saves the chat. */
   draftModel: ModelRef | null
+  /** The new chat's model before draftModel, for Previous model. The chat keeps it once saved. */
+  draftPreviousModel: ModelRef | null
   /** A new chat's own system prompt, set before its first message, and kept like draftModel. Null uses your custom instructions. */
   draftSystemPrompt: string | null
   /** A new chat's thinking level, set before its first message, and kept like draftModel. Null is Settings' level. */
@@ -603,10 +605,17 @@ export const useStore = create<StoreState>()((set, get) => {
     set({ quickShot })
   }
 
+  /** A new chat's model, remembering the one it replaces as the store does a chat's. */
+  const draftModelSet = (model: ModelRef): Pick<State, 'draftModel' | 'draftPreviousModel'> => {
+    const before = currentModel(get())
+    const replaced = before && !sameModel(before, model) ? before : null
+    return { draftModel: model, draftPreviousModel: replaced ?? get().draftPreviousModel }
+  }
+
   /** Sets a chat's model, or a new chat's (null) before its first message. */
   const setModelOf = async (chatId: string | null, model: ModelRef): Promise<void> => {
     if (chatId) await api.chats.setModel(chatId, model)
-    else set({ draftModel: model })
+    else set(draftModelSet(model))
   }
   /** Gives a chat its own system prompt, or null to use your custom instructions. */
   const setSystemPromptOf = async (chatId: string | null, systemPrompt: string | null): Promise<void> => {
@@ -633,7 +642,7 @@ export const useStore = create<StoreState>()((set, get) => {
         ...before,
         draftPersonaId: settings.personaId ?? null,
         draftSystemPrompt: settings.systemPrompt ?? null,
-        ...(settings.model ? { draftModel: settings.model } : {}),
+        ...(settings.model ? draftModelSet(settings.model) : {}),
         ...(settings.reasoning ? { draftReasoning: settings.reasoning } : {}),
       })
       // A new chat that has since been saved took the draft with it; there's nothing to put back.
@@ -825,6 +834,7 @@ export const useStore = create<StoreState>()((set, get) => {
     recentChatIds: [],
     chatCycle: null,
     draftModel: null,
+    draftPreviousModel: null,
     draftSystemPrompt: null,
     draftReasoning: null,
     draftPersonaId: undefined,
@@ -1175,7 +1185,11 @@ export const useStore = create<StoreState>()((set, get) => {
       let chatId = to
       if (!chatId) {
         // A new chat is only saved once you send something.
-        const chat = await api.chats.create({ ...newChatStart(get()), temporary: get().draftTemporary })
+        const chat = await api.chats.create({
+          ...newChatStart(get()),
+          temporary: get().draftTemporary,
+          previousModel: get().draftPreviousModel,
+        })
         chatId = chat.id
         moveMasks(null, chat.id)
         set((s) => ({
@@ -1183,6 +1197,7 @@ export const useStore = create<StoreState>()((set, get) => {
           alongside: moveKey(s.alongside, '', chat.id),
           currentChatId: chat.id,
           draftModel: null,
+          draftPreviousModel: null,
           draftSystemPrompt: null,
           draftReasoning: null,
           draftPersonaId: undefined,

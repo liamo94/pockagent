@@ -4,7 +4,7 @@ import { fuzzySort } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { isListed } from './recent-chats'
-import type { Appearance, Chat, Message, ProviderInfo } from './types'
+import type { Appearance, Chat, Message, ModelInfo, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
@@ -30,6 +30,8 @@ export interface CommandContext {
   /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
   modelName: string | null
+  /** The model the chat had before its current one, while it can switch back to it. */
+  previousModel: ModelInfo | null
   /**
    * The message whose branches ⌘K's Previous and Next branch move between: the selected one if it
    * has others, else the last on screen that does. Null when the chat has no branches. The store's
@@ -162,7 +164,16 @@ export const COMMANDS = [
     title: 'Choose model…',
     label: (ctx) => `Model: ${ctx.modelName}`,
     runsIn: 'window',
+    shortcut: 'Command+M',
     when: (ctx) => !!ctx.providerName,
+  },
+  {
+    id: 'previous-model',
+    title: 'Previous model',
+    label: (ctx) => `Previous model: ${ctx.previousModel?.name}`,
+    runsIn: 'window',
+    shortcut: 'Control+Command+M',
+    when: (ctx) => !!ctx.previousModel,
   },
   {
     id: 'choose-persona',

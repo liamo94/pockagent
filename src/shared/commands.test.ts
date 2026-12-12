@@ -16,6 +16,7 @@ const base: CommandContext = {
   lastReplyCard: null,
   providerName: null,
   modelName: null,
+  previousModel: null,
   thinkingName: null,
   branched: null,
   personaName: null,
