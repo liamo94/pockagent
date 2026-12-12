@@ -53,8 +53,6 @@ nothing by itself; Claude Code keeps running in an empty folder until Phase 9 de
 runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
 each extra key its own provider.
 
-2. **`@` mentions.** File and folder autocomplete from the chat's folder, or your home folder.
-   Typed `@path`s already attach (4.12, `findMentions` in `shared/folders.ts`); this adds the menu.
 3. **Link code.** `@path:30` and `@path:30-40` in the composer and in pasted text, plus a "Link code"
    dialog with a preview, listed in ⌘K with the other Attach commands (4.16). The lines are copied
    with their numbers when you send.
@@ -321,10 +319,11 @@ screen.
     message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
     in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
     top level's five.
-  - **Recent folders without the worktrees** (from 8.1). Link folder…'s list
-    (`recentFolders` in `core/folders/working-folder.ts`) fills with git worktrees, one per
-    branch, which go once it merges: Liam's had 56 folders, most of them T3 Code worktrees. Show
-    each under its main repo (a worktree's `.git` file names it), or leave them out.
+  - **Recent folders without the worktrees** (from 8.1). Link folder…'s list and the `@` menu
+    without a folder (`recentFolders` in `core/folders/working-folder.ts`) fill with git
+    worktrees, one per branch, which go once it merges: Liam's had 56 folders, most of them T3
+    Code worktrees. Show each under its main repo (a worktree's `.git` file names it), or leave
+    them out.
   - **Attach folder… starts in the linked folder** (from 8.1). Pass the chat's folder as the
     dialog's `defaultPath` (`folders.choose` in `main/api/folders.ts`).
   - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for

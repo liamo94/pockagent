@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FolderEntry } from '@shared/folders'
-import { expandPath, folderTree, readFolderFile, walkFolder } from './folder'
+import { folderTree, readFolderFile, walkFolder } from './folder'
 
 let root: string
 let outside: string
@@ -173,14 +173,5 @@ describe('readFolderFile', () => {
     await expect(readFolderFile(root, 'src', 100)).rejects.toThrow('isn’t a file')
     await expect(readFolderFile(root, 'gone.ts', 100)).rejects.toThrow('isn’t there any more')
     await expect(readFolderFile(root, 'src/a.ts', 2)).rejects.toThrow('too large')
-  })
-})
-
-describe('expandPath', () => {
-  it('starts ~ and relative paths at your home folder', () => {
-    expect(expandPath('~', '/Users/me')).toBe('/Users/me')
-    expect(expandPath('~/dev/app', '/Users/me')).toBe('/Users/me/dev/app')
-    expect(expandPath('Documents/a.pdf', '/Users/me')).toBe('/Users/me/Documents/a.pdf')
-    expect(expandPath('/tmp/x', '/Users/me')).toBe('/tmp/x')
   })
 })

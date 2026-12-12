@@ -1062,8 +1062,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   [concepts/context.md](concepts/context.md#folders).
   - **Three ways in:** ⌘K → Attach folder… (macOS's folder dialog), dropping a folder on the
     composer, or typing `@path` in a message. The attach button's menu has Folder… too.
-  - **`@path`** starts at your home folder (`@~/dev/app`, `@Documents/notes`) or is a full path
-    (`@/tmp/x`); `@"~/My Folder"` for one with spaces. A bare `@name` needs a `/`, so `@liam`
+  - **`@path`** starts at the chat's linked folder (8.1), or your home folder without one
+    (`@src/app.ts`, `@~/dev/app`), or is a full path (`@/tmp/x`); `@"~/My Folder"` for one with
+    spaces. A bare `@name` needs a `/`, so `@liam`
     stays a name. A space after it attaches what's there, and so does sending; a path to a file
     attaches the file. Once it attaches, the text says `@app` (or `@notes.txt`) instead, the name
     the attachment has, so the model can match it to `<folder name="app">` and doesn't get a full
@@ -1075,8 +1076,24 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     typed goes in one ↩, since you know what you named. A path to a file that may hold secrets
     (`.env`, `id_rsa`) isn't attached by sending at all: ↩ says so, a second ↩ sends it as text,
     and a typed space after it still attaches it. A path with nothing there stays as you typed it, quietly, since
-    `@types/node` or `@/lib/api` in a coding question isn't meant as one. Autocomplete waits for
-    8.2.
+    `@types/node` or `@/lib/api` in a coding question isn't meant as one.
+  - **The `@` menu** (8.2, `core/folders/mention-search.ts`, `MentionMenu.tsx`) opens as you type
+    `@` at the start of a word, as Claude Code's does, and narrows as you type. Nothing attaches
+    unless you pick: Esc closes it, and a space ends it, so `@liam` as a name costs nothing.
+    - **A word searches every file and folder in the chat's folder fuzzily**, following
+      .gitignore, with the name ranked before the rest of the path: "chatserv" finds
+      `src/core/chats/chat-service.ts`. Before you type, it lists the folder's top level. The
+      listing is reused for 30 seconds, so each key doesn't walk the folder again.
+    - **A path steps through folders** instead, like Tab in a shell: once what you type has a `/`
+      or starts with `~`, `/` or `.`, it lists that folder's contents, those starting with what
+      follows first, everything in it (ignored ones too, since you went there), hidden ones once
+      you type a dot.
+    - **Without a linked folder,** a word searches the recent folders Link folder… lists, then
+      your home folder's top level; `~/` steps through your home folder.
+    - **↩ attaches the one picked,** as a space after a typed `@path` does, so it becomes `@name`
+      with a chip. **Tab writes its path in**: a folder's with a `/`, so the menu goes into it and
+      you keep typing. A file in the folder's top level is written `@./README.md`, so it still
+      reads as a path rather than a name.
   - **The picker** opens straight away from ⌘K or a drop, but not for `@path`, so it doesn't
     interrupt your typing; click the chip to open it. Several folders dropped at once open none.
     **Nothing is ticked at first**, so a folder sends only its tree unless you choose more.

@@ -1,0 +1,85 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { mentionSearch } from './mention-search'
+
+const tempDir = (): string => mkdtempSync(join(tmpdir(), 'pockagent-test-'))
+
+/** A home folder with a repo in it: `~/dev/app`. */
+function home(): { home: string; repo: string } {
+  const home = tempDir()
+  const repo = join(home, 'dev', 'app')
+  const files = {
+    '.gitignore': 'dist\n',
+    '.env': 'SECRET=1',
+    'README.md': '',
+    'src/core/chats/chat-service.ts': '',
+    'src/core/chats/titler.ts': '',
+    'src/ui/App.tsx': '',
+    'dist/bundle.js': '',
+  }
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(repo, path, '..'), { recursive: true })
+    writeFileSync(join(repo, path), text)
+  }
+  mkdirSync(join(home, 'Documents'))
+  writeFileSync(join(home, 'notes.txt'), '')
+  return { home, repo }
+}
+
+const paths = (items: { path: string }[]): string[] => items.map((i) => i.path)
+
+describe('mentionSearch', () => {
+  it('searches every file in the chat’s folder fuzzily, leaving out what .gitignore does', async () => {
+    const { home: h, repo } = home()
+    const search = mentionSearch({ home: h, recent: async () => [] })
+    expect(paths(await search('chatserv', repo))[0]).toBe('src/core/chats/chat-service.ts')
+    expect(paths(await search('titler', repo))).toEqual(['src/core/chats/titler.ts'])
+    expect(await search('bundle', repo)).toEqual([])
+    expect((await search('app', repo))[0]).toMatchObject({ path: 'src/ui/App.tsx', name: 'App.tsx', where: 'src/ui' })
+  })
+
+  it('lists the folder’s top level before you type, folders first', async () => {
+    const { home: h, repo } = home()
+    const search = mentionSearch({ home: h, recent: async () => [] })
+    expect(paths(await search('', repo))).toEqual(['src', '.env', '.gitignore', 'README.md'])
+  })
+
+  it('steps through folders once you type a path, from the chat’s folder, ~ or /', async () => {
+    const { home: h, repo } = home()
+    const search = mentionSearch({ home: h, recent: async () => [] })
+    expect(paths(await search('src/', repo))).toEqual(['src/core', 'src/ui'])
+    expect((await search('src/', repo))[0]).toMatchObject({ name: 'core', where: 'src' })
+    expect((await search('~/', repo))[0]).toMatchObject({ where: '~' })
+    expect((await search('/', repo))[0]?.where).toBe('/')
+    expect(paths(await search('src/core/chats/ti', repo))).toEqual(['src/core/chats/titler.ts'])
+    expect(paths(await search('../', repo))).toEqual(['../app'])
+    expect(paths(await search('~/', repo))).toEqual(['~/dev', '~/Documents', '~/notes.txt'])
+    expect(paths(await search('~', null))).toEqual(['~/dev', '~/Documents', '~/notes.txt'])
+    expect(paths(await search(`${repo}/R`, null))).toEqual([`${repo}/README.md`])
+    // Everything in the folder, as Tab lists it, ignored or not; hidden ones once you type a dot.
+    expect(paths(await search('./', repo))).toEqual(['./dist', './src', './README.md'])
+    expect(paths(await search('./.e', repo))).toEqual(['./.env'])
+    expect(await search('nowhere/', repo)).toEqual([])
+  })
+
+  it('searches recent folders and your home folder without a chat folder', async () => {
+    const { home: h, repo } = home()
+    const search = mentionSearch({ home: h, recent: async () => [repo] })
+    expect(paths(await search('', null))).toEqual(['~/dev/app', '~/dev', '~/Documents', '~/notes.txt'])
+    expect((await search('app', null))[0]).toMatchObject({ path: '~/dev/app', dir: true, where: '~/dev' })
+    expect(paths(await search('notes', null))).toEqual(['~/notes.txt'])
+  })
+
+  it('reuses a folder’s listing for a while, then looks again', async () => {
+    const { home: h, repo } = home()
+    let now = 0
+    const search = mentionSearch({ home: h, recent: async () => [], now: () => now })
+    expect(paths(await search('titler', repo))).toHaveLength(1)
+    rmSync(join(repo, 'src/core/chats/titler.ts'))
+    expect(paths(await search('titler', repo))).toHaveLength(1)
+    now = 60_000
+    expect(paths(await search('titler', repo))).toEqual([])
+  })
+})

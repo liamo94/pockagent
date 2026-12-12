@@ -42,6 +42,7 @@ import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
 import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage, stopWaiting } from '@/lib/attach'
 import { attachPath } from '@/lib/folders'
+import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
@@ -120,12 +121,27 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const query = slashQuery(text)
   const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query) : []
   const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
+  // Where the caret is, for the `@` menu (MentionMenu.tsx).
+  const [caret, setCaret] = useState<number | null>(null)
+  const mention = useMentionMenu({
+    text,
+    caret,
+    chatId,
+    setText: (value, at) => {
+      flushSync(() => setText(value))
+      composerElement()?.setSelectionRange(at, at)
+      setCaret(at)
+    },
+    attach: (path) => void attachMention(path),
+  })
 
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
   const setText = (value: string): void => updateDraft(chatId, (draft) => ({ ...draft, text: value }))
   const typed = (value: string, caret: number | null): void => {
     setText(value)
+    setCaret(caret)
+    mention.reset()
     setSlashIndex(0)
     setSlashClosed(false)
     // A space or new line typed after `@path` attaches what's there.
@@ -507,8 +523,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           dragging && 'border-teal bg-accent',
         )}
       >
-        {slashMenu.length > 0 && (
-          <SlashMenu items={slashMenu} picked={slashPicked} onPick={pickSlash} onHover={setSlashIndex} />
+        {mention.open ? (
+          <MentionMenu items={mention.items} picked={mention.picked} onPick={mention.pick} onHover={mention.hover} />
+        ) : (
+          slashMenu.length > 0 && (
+            <SlashMenu items={slashMenu} picked={slashPicked} onPick={pickSlash} onHover={setSlashIndex} />
+          )
         )}
         {format && (
           <div className="flex px-2.5 pt-2.5">
@@ -596,13 +616,22 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           value={text}
           placeholder={dragging ? 'Drop to attach' : busy ? 'Queue a message…' : 'Ask anything…'}
           onChange={(e) => typed(e.target.value, e.target.selectionStart)}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onPaste={onPaste}
           role="combobox"
-          aria-expanded={slashMenu.length > 0}
-          aria-controls="slash-menu"
-          aria-activedescendant={slashPicked ? slashOptionId(slashPicked) : undefined}
+          aria-expanded={mention.open || slashMenu.length > 0}
+          aria-controls={mention.open ? 'mention-menu' : 'slash-menu'}
+          aria-activedescendant={
+            mention.open && mention.picked
+              ? mentionOptionId(mention.items.indexOf(mention.picked))
+              : slashPicked
+                ? slashOptionId(slashPicked)
+                : undefined
+          }
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
+            // The `@` menu has the arrows, ↩, Tab and Esc while it's open.
+            if (mention.onKey(e)) return
             // The `/` menu has the arrows, ↩, Tab and Esc while it's open.
             if (slashMenu.length > 0 && !e.metaKey && !e.altKey && !e.ctrlKey) {
               const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0

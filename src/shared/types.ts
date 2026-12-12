@@ -745,3 +745,13 @@ export type AppEvent =
   | { type: 'transcription-downloading'; id: string; language: string | null }
   /** A screenshot from the "Ask about a screenshot" shortcut (⌃⌥S), to ask about in the answer view. */
   | { type: 'screenshot'; image: AttachmentInput }
+
+/** One entry in the composer's `@` menu (8.2): a file or folder to mention. */
+export interface MentionItem {
+  /** What goes after `@`: a path from the chat's folder, or one starting `~/` or `/`. */
+  path: string
+  name: string
+  dir: boolean
+  /** Where it is, to tell two of the same name apart. */
+  where: string
+}
