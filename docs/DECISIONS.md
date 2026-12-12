@@ -62,7 +62,8 @@ something, and paste the answer back where you were.
   - **pockagent runs the sign-in.** Under the Claude Code row, Add login asks for a name, then
     runs `claude auth login --claudeai` for the login's folder. Your browser opens to sign in to
     Claude, and it connects once Claude Code says you have. While it waits, the row offers the
-    sign-in page (for when the browser didn't open) and Stop. A small "Use a folder you've signed
+    sign-in page (for when the browser didn't open) and Stop. After ten minutes it gives up, and
+    says so. A small "Use a folder you've signed
     in to already…" takes an existing config folder instead. pockagent never sees the login:
     Claude Code keeps it in the keychain, under a name made from the folder.
   - **The folder is `~/.claude-<name>`,** like `~/.claude-work`, so
@@ -1301,7 +1302,10 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     addition: linking a folder that Claude Code or Codex already works in (it has a CLAUDE.md or
     AGENTS.md, or their session files name it, as recent folders read them) makes it a project
     then, named after the folder, with its CLAUDE.md sent. Nothing appears until you link it, so
-    the list holds folders you use here.
+    the list holds folders you use here. Never your home folder, or a folder it's in (Review 3):
+    Claude Code is often run there, and a project there would take in every chat with a folder.
+    Making a folder that's a project already a project gives you that one back, so a folder is
+    never two projects.
   - **Settings → Projects** holds each one: name, folder (with Relink, and "Folder missing" when
     it's gone), instructions, pinned notes, the CLAUDE.md switch, and the model, thinking and
     persona new chats start with. The model picks the account too (8.16). ⌘K's "Project
@@ -1318,7 +1322,10 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     that's already going keeps its own; only the instructions and notes change for it.
   - **Deleting a project** leaves its chats and their folders as they are; they stop getting its
     instructions. Chat info has a Project line.
-  - Projects are kept in the encrypted database (`projects`), the notes as JSON in their row.
+  - **Instructions and notes are checked for secrets** before they're saved, as a chat's pins and
+    system prompt are (7.16): saving stops once to offer masking them (notes from Review 3).
+  - Projects are kept in the encrypted database (`projects`), the notes as JSON in their row. A
+    deleted one is erased with deleted saved prompts, as nothing points at it.
 - **Continue on…** (8.8, `shared/handoff.ts`, `main/api/handoff.ts`): hands the chat to another
   app to carry on in. Liam's choices, all as recommended, and every app offered:
   - **The apps, each the way it takes a handoff** (checked against the installed apps,
@@ -1332,7 +1339,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **A summary by default:** the summary model's (6.7), whose prompt is already written for
     "someone who never saw it, a person or another model" to pick up from, then your last message
     word for word. ⌘↩ offers **the whole chat**: Claude Code, Codex and the terminals get a
-    Markdown file they're told to read (beside the chat's editor copy, deleted with the chat),
+    Markdown file they're told to read (in a `handoff` folder beside the chat's editor copy, which
+    a new editor copy leaves alone; deleted with the chat, and emptied at launch),
     since a whole chat won't fit a link; Claude and ChatGPT get it in the link when it fits.
   - **Ready to send, never sent:** each app gets it typed in, or on the clipboard when it's too
     long for a link or the app has none, and opens empty for you to paste; a toast says which. A
@@ -1343,7 +1351,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 - **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:
   - **The sidebar can show one project's or folder's chats.** A chip above its search, "All
     chats ▾", lists your projects, then the other folders chats are linked to, each most recently
-    active first with how many chats it has. A project's chats include those in folders inside it
+    active first with how many chats it has (archived ones too, temporary ones never: they're in
+    no list, so their folders aren't offered). A project's chats include those in folders inside it
     (the chats it holds, so a nested project keeps its own); a folder's are those linked to exactly
     it. Search searches within it ("Search mangle chats"), and × goes back to all.
   - **It lasts until you clear it,** across restarts (state.json `chatFilter`). Opening a chat
@@ -2044,7 +2053,8 @@ all.
   - **A chat:** its title, project or folder, model and when it was last active, then its last
     four messages, each cut to four lines. A search hit in an older message shows that message,
     marked, and the one after it (its row's value names the message: `chat:<id>@<message>`).
-    The messages are fetched, as a chat you haven't opened isn't loaded.
+    A chat you've opened shows the messages it has loaded; another's are fetched once its row has
+    been highlighted for a tenth of a second, so arrowing past rows fetches nothing (Review 3).
   - **A model:** its price (or "Your plan", "Free, on this Mac"), limits, whether it thinks, sees
     images and reads PDFs, and its description.
   - **A saved prompt:** its text, model, own system prompt, reply shape and files. **A persona:**
@@ -2080,12 +2090,15 @@ all.
   - **Ask:** once you've typed something, the last row is "Ask: <what you typed>". ↩ sends it as
     a new chat on your default model; ⌘↩ offers a quick answer (the compact answer view) or
     asking it in the chat on screen. When nothing else matches it's the only row, so ↩ asks.
-    Secrets in it are masked, as a quick answer's are.
+    Secrets in it are masked, as a quick answer's are, and so are those in what Remember and Pin
+    note keep, as Memory and Pins would ask (Review 3), the toast saying so. Not with Check for
+    secrets off.
   - Not window size yet: that's its own task (Ongoing).
   - **Tab is on the cheat sheet** (⌘/) with the scopes.
   - **A row always stays highlighted.** cmdk left none when the highlighted row went (results
     arriving as you type), so ↩ did nothing; ⌘K now highlights the first row again
-    (`CommandPalette.tsx`).
+    (`CommandPalette.tsx`). Opening ⌘K, or another of its lists, starts at the first row, not the
+    one highlighted there last time (Review 3).
 - **⌘K shows five chats; "Open chat…" shows 200.** Before you type, the top level lists the
   five most recent chats under the commands; as you type, the five best full-text matches. "Open
   chat…" is a page with only chats: the 200 newest that aren't archived, then "Type to search
@@ -2110,8 +2123,10 @@ all.
   - Export asks where to save it, starting in Downloads. The window stays open behind the dialog.
   - Open in editor writes a fresh copy to a temp folder (one per chat, so two chats with the same
     title don't collide) and opens it. It's a copy to read, edit or search; Save As keeps it.
-    Each time it empties the folder first, and deleting the chat deletes the folder, so the chat's
-    text doesn't stay on disk after it.
+    Each time it empties the folder first (bar a Continue on… handoff waiting there, 8.8), and
+    deleting the chat deletes the folder, so the chat's text doesn't stay on disk after it. Every
+    chat's folder is emptied at launch too (Review 3 of Phase 8), for chats that went another way:
+    a temporary one, or one Keep chats erased.
   - Settings picks the editor: the default app for Markdown, VS Code, Cursor, Zed, Sublime Text
     or TextEdit. macOS opens it by bundle ID, wherever it's installed. All of them are listed, and
     one that isn't installed says so when you try. ⌘K names it: "Open chat in Zed".
@@ -2346,7 +2361,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **A notification says nothing of it** ("Temporary chat: Your reply is ready."): macOS keeps
     what notifications say in Notification Center, on disk.
   - What you do on purpose still writes: Export, Open in editor, Fork and Move to new chat (both
-    make a saved chat), an attachment you open (a copy in the temp folder, cleared at quit), and
+    make a saved chat), Continue on… with the whole chat (a file for the other app to read,
+    cleared at launch), an attachment you open (a copy in the temp folder, cleared at quit), and
     audio you attach, written to the temp folder while the Mac transcribes it (7.7), deleted after
     and cleared at launch and quit.
     Apple Intelligence takes the chat on the helper's stdin, so nothing is written. Claude Code runs with `persistSession: false`, so it

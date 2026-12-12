@@ -18,7 +18,7 @@ import {
 import { messageText } from '@shared/message-parts'
 import type { AppContext } from '../app-context'
 import { platform } from '../platform'
-import { editorCopies } from './chats'
+import { editorCopies, HANDOFF } from './chats'
 
 const run = promisify(execFile)
 const GHOSTTY = 'com.mitchellh.ghostty'
@@ -75,9 +75,9 @@ export const handoffApi = ({ store, chats, providers, state, clipboard }: AppCon
       const { markdown } = await chatAsMarkdown(store, await providers.models(), chatId)
       if (target.readsFiles) {
         // Too long for a link, so the app reads it from a file, removed with the chat.
-        const dir = editorCopies(chatId)
+        const dir = join(editorCopies(chatId), HANDOFF)
         await mkdir(dir, { recursive: true })
-        const file = join(dir, 'handoff.md')
+        const file = join(dir, 'chat.md')
         await writeFile(file, markdown)
         prompt = handoffPrompt({ title: chat.title, file })
       } else prompt = handoffPrompt({ title: chat.title, whole: markdown })

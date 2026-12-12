@@ -150,18 +150,22 @@ export function signIn(path: string, folder: string, onUrl: (url: string) => voi
   })
   let output = ''
   let errors = ''
-  let stopped = false
+  // Why it ended early: you stopped it, or it waited too long for the browser.
+  let ended: 'stopped' | 'timed out' | null = null
+  let told: string | null = null
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString()
+    // Again only if it changed: the address can arrive split across two chunks.
     const url = signInUrl(output)
-    if (url) onUrl(url)
+    if (url && url !== told) onUrl((told = url))
   })
   child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
-  const timer = setTimeout(() => stop(), 10 * 60_000)
-  const stop = (): void => {
-    stopped = true
+  const end = (why: NonNullable<typeof ended>): void => {
+    ended ??= why
     child.kill()
   }
+  const timer = setTimeout(() => end('timed out'), 10 * 60_000)
+  const stop = (): void => end('stopped')
   const done = new Promise<void>((resolve, reject) => {
     child.on('error', (error) =>
       reject(
@@ -171,7 +175,9 @@ export function signIn(path: string, folder: string, onUrl: (url: string) => voi
     child.on('close', (code) => {
       clearTimeout(timer)
       if (code === 0) return resolve()
-      if (stopped) return reject(new Error('Signing in was stopped.'))
+      if (ended === 'stopped') return reject(new Error('Signing in was stopped.'))
+      if (ended === 'timed out')
+        return reject(new Error('Signing in took more than ten minutes, so it stopped. Try again.'))
       const reason = /Login failed: (.+)/.exec(errors)?.[1]?.trim()
       reject(new Error(reason ? `Claude Code couldn’t sign in: ${reason}` : 'Claude Code couldn’t sign in.'))
     })

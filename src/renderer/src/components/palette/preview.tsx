@@ -65,29 +65,38 @@ const Text = ({ children, lines = 4 }: { children: string; lines?: number }) => 
   </p>
 )
 
+/** How long a chat row stays highlighted before its messages are fetched, so arrowing past one doesn't. */
+const FETCH_AFTER_MS = 100
+
 /**
  * A chat's last few messages, or a search hit's message (`<chat>@<message>`) and the one after it.
- * They're fetched, since a chat you haven't opened isn't loaded.
+ * A chat you've opened has them loaded; another's are fetched once you stop on its row.
  */
 function ChatPreview({ id }: { id: string }) {
   const [chatId, hit] = id.split('@')
   const chat = useStore((s) => s.chats.find((c) => c.id === chatId))
+  const opened = useStore((s) => (chatId ? s.messages[chatId] : undefined))
   const projects = useStore((s) => s.projects)
   const models = useStore((s) => s.models)
   const [loaded, setLoaded] = useState<{ chatId: string; messages: Message[] } | null>(null)
   useEffect(() => {
-    if (!chatId) return
+    if (!chatId || opened) return
     let current = true
-    api.messages.list(chatId).then(
-      (messages) => current && setLoaded({ chatId, messages }),
-      () => {},
-    )
+    const timer = setTimeout(() => {
+      api.messages.list(chatId).then(
+        (messages) => current && setLoaded({ chatId, messages }),
+        () => {},
+      )
+    }, FETCH_AFTER_MS)
     return () => {
       current = false
+      clearTimeout(timer)
     }
-  }, [chatId])
+  }, [chatId, opened])
   if (!chat) return null
-  const messages = (loaded && loaded.chatId === chatId ? loaded.messages : []).filter((m) => m.role !== 'summary')
+  const messages = (opened ?? (loaded && loaded.chatId === chatId ? loaded.messages : [])).filter(
+    (m) => m.role !== 'summary',
+  )
   const from = hit ? messages.findIndex((m) => m.id === hit) : -1
   const shown = from >= 0 ? messages.slice(from, from + 2) : messages.slice(-4)
   const place = chatPlace(chat, projects)

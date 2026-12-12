@@ -28,6 +28,7 @@ export interface FilterChoice {
 /**
  * What the sidebar's filter offers: your projects, then the other folders chats are linked to,
  * each most recently active first. A project with no chats yet is listed too, last of the projects.
+ * Archived chats count; temporary ones don't.
  */
 export function filterChoices(chats: Chat[], projects: Project[], home: string): FilterChoice[] {
   const latest = new Map<string, { at: number; chats: number }>()
@@ -36,7 +37,8 @@ export function filterChoices(chats: Chat[], projects: Project[], home: string):
     latest.set(key, { at: Math.max(seen.at, at), chats: seen.chats + 1 })
   }
   for (const chat of chats) {
-    if (!chat.folder) continue
+    // A temporary chat is in no list, so it doesn't make a folder one to pick, or count.
+    if (!chat.folder || chat.temporary) continue
     const project = projectOf(chat.folder, projects)
     note(project ? `project:${project.id}` : `folder:${chat.folder}`, chat.lastActiveAt)
   }
