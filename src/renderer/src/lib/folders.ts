@@ -1,11 +1,11 @@
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
-import type { FolderListing } from '@shared/folders'
+import type { FileStamp, FolderListing } from '@shared/folders'
 import { fitRange, numberedLines, rangeText, type LineRange } from '@shared/linked-lines'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 import { fileToAttachment, IMAGE_TYPES } from './attachments'
-import { addToDraft, draftAttachment, revokeUrls, useStore, type DraftAttachment } from './store'
+import { addToDraft, draftAttachment, revokeUrls, useStore, type Draft, type DraftAttachment } from './store'
 
 /**
  * Folders in the composer (shared/folders.ts). A folder is an attachment of its own, its file tree,
@@ -69,7 +69,8 @@ export async function attachPath(
   const file = toFile(found.file.name, found.file.data)
   if (audioType(file.name)) return { audio: file }
   const input = await fileToAttachment(file)
-  addToDraft(chatId, draftAttachment(input))
+  const { path: full, at, size } = found.file
+  addToDraft(chatId, { ...draftAttachment(input), source: { path: full, at, size } })
   return { name: input.name }
 }
 
@@ -80,9 +81,9 @@ export async function attachPath(
 export async function readTicked(
   listing: FolderListing,
   paths: string[],
-): Promise<{ path: string; input: AttachmentInput }[]> {
+): Promise<{ path: string; input: AttachmentInput; stamp: FileStamp }[]> {
   if (paths.length === 0) return []
-  const read: { path: string; input: AttachmentInput }[] = []
+  const read: { path: string; input: AttachmentInput; stamp: FileStamp }[] = []
   for (const result of await api.folders.read(listing.id, paths)) {
     if ('error' in result) {
       toast.error(result.error)
@@ -90,7 +91,8 @@ export async function readTicked(
     }
     const name = `${listing.name}/${result.path}`
     try {
-      read.push({ path: result.path, input: await fileToAttachment(toFile(name, result.data), name) })
+      const stamp = { at: result.at, size: result.size }
+      read.push({ path: result.path, input: await fileToAttachment(toFile(name, result.data), name), stamp })
     } catch (error) {
       toast.error((error as Error).message)
     }
@@ -99,14 +101,23 @@ export async function readTicked(
 }
 
 /** Puts a folder's ticked files in its chat's draft, right after it, in place of the ones ticked before. */
-export function setTicked(draft: string, key: number, read: { path: string; input: AttachmentInput }[]): void {
+export function setTicked(
+  draft: string,
+  key: number,
+  read: { path: string; input: AttachmentInput; stamp: FileStamp }[],
+): void {
   useStore.getState().updateDraft(draft || null, (d) => {
     const rest = d.attachments.filter((a) => a.inFolder !== key)
     const at = rest.findIndex((a) => a.key === key)
     const folder = rest[at]
     if (!folder?.folder) return d
     revokeUrls(d.attachments.filter((a) => a.inFolder === key))
-    const files = read.map((r) => ({ ...draftAttachment(r.input), inFolder: key }))
+    const folderId = folder.folder.listing.id
+    const files = read.map((r) => ({
+      ...draftAttachment(r.input),
+      inFolder: key,
+      source: { folderId, path: r.path, ...r.stamp },
+    }))
     const ticked = { ...folder, folder: { ...folder.folder, ticked: read.map((r) => r.path) } }
     return { ...d, attachments: [...rest.slice(0, at), ticked, ...files, ...rest.slice(at + 1)] }
   })
@@ -140,4 +151,81 @@ export function addLines(
   const data = new TextEncoder().encode(numberedLines(code.lines, fitted))
   addToDraft(chatId, draftAttachment({ kind: 'text', name, mediaType: 'text/plain', data }))
   return { name }
+}
+
+/**
+ * Brings a chat's draft up to date with the files it came from, as sending does first (8.12): each
+ * folder's tree is listed again, and each ticked or `@path` file that has changed since it was read
+ * is read again, so the model gets it as it is now. Resolves to those that are gone (or can't be
+ * read now), which stay in the draft as they were for the composer to say so.
+ */
+export async function freshenDraft(chatId: string | null): Promise<{ key: number; name: string }[]> {
+  const { attachments } = useStore.getState().drafts[chatId ?? ''] ?? { attachments: [] }
+  const sourced = attachments.filter((a) => a.source)
+  const folders = attachments.filter((a) => a.folder)
+  if (sourced.length === 0 && folders.length === 0) return []
+  const [stamps, listings] = await Promise.all([
+    sourced.length > 0
+      ? api.folders.check(sourced.map(({ source }) => ({ folderId: source!.folderId, path: source!.path })))
+      : [],
+    Promise.all(folders.map((a) => api.folders.relist(a.folder!.listing.id).catch(() => null))),
+  ])
+  const gone: DraftAttachment[] = []
+  const fresh = new Map<number, DraftAttachment>()
+  await Promise.all(
+    sourced.map(async (a, i) => {
+      const stamp = stamps[i]!
+      if (stamp === 'gone') return void gone.push(a)
+      if (stamp === 'unknown' || (stamp.at === a.source!.at && stamp.size === a.source!.size)) return
+      try {
+        fresh.set(a.key, await readAgain(a))
+      } catch {
+        gone.push(a)
+      }
+    }),
+  )
+  folders.forEach((a, i) => {
+    const listing = listings[i]
+    if (!listing) return
+    const tree = new TextEncoder().encode(listing.tree)
+    fresh.set(a.key, { ...a, input: { ...a.input, data: tree }, folder: { ...a.folder!, listing } })
+  })
+  if (fresh.size > 0) {
+    useStore.getState().updateDraft(chatId, (d) => {
+      revokeUrls(d.attachments.filter((a) => fresh.has(a.key)))
+      return { ...d, attachments: d.attachments.map((a) => fresh.get(a.key) ?? a) }
+    })
+  }
+  return gone.map((a) => ({ key: a.key, name: a.input.name.slice(a.input.name.lastIndexOf('/') + 1) }))
+}
+
+/** A ticked or `@path` file read again, keeping its place, name and whether a PDF goes as text. */
+async function readAgain(a: DraftAttachment): Promise<DraftAttachment> {
+  const { folderId, path } = a.source!
+  const read = folderId !== undefined ? (await api.folders.read(folderId, [path]))[0] : await api.folders.open(path)
+  const file = !read ? null : 'file' in read ? read.file : 'data' in read ? read : null
+  if (!file) throw new Error(`${path} can’t be read any more.`)
+  const input = await fileToAttachment(toFile(a.input.name, file.data), a.input.name)
+  const { url } = draftAttachment({ ...input, asText: a.input.asText })
+  return {
+    ...a,
+    input: { ...input, asText: a.input.asText },
+    url,
+    source: { ...a.source!, at: file.at, size: file.size },
+  }
+}
+
+/** A draft without the attachments `keys` names, a ticked file's folder no longer listing it as ticked. */
+export function dropAttachments(draft: Draft, keys: Set<number>): Draft {
+  const dropped = draft.attachments.filter((a) => keys.has(a.key))
+  revokeUrls(dropped)
+  return {
+    ...draft,
+    attachments: draft.attachments.flatMap((a) => {
+      if (keys.has(a.key)) return []
+      if (!a.folder) return [a]
+      const untick = new Set(dropped.filter((d) => d.inFolder === a.key).map((d) => d.source?.path))
+      return [{ ...a, folder: { ...a.folder, ticked: a.folder.ticked.filter((path) => !untick.has(path)) } }]
+    }),
+  }
 }

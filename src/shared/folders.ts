@@ -21,6 +21,12 @@ export interface FolderEntry {
   link?: boolean
 }
 
+/** When a file last changed (ms) and its size, to tell whether it changed since it was read (8.12). */
+export interface FileStamp {
+  at: number
+  size: number
+}
+
 /** A folder main has listed, from ⌘K, a drop or `@path`. */
 export interface FolderListing {
   /** Main's handle on the folder, for reading the files you tick. */

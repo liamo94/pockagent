@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FolderEntry } from '@shared/folders'
-import { folderTree, readFolderFile, walkFolder } from './folder'
+import { folderFileStamp, folderTree, readFolderFile, walkFolder } from './folder'
 
 let root: string
 let outside: string
@@ -157,7 +157,7 @@ describe('folderTree', () => {
 describe('readFolderFile', () => {
   it('reads a file by its path in the folder', async () => {
     await files({ 'src/a.ts': 'hello' })
-    expect(new TextDecoder().decode(await readFolderFile(root, 'src/a.ts', 100))).toBe('hello')
+    expect(new TextDecoder().decode((await readFolderFile(root, 'src/a.ts', 100)).data)).toBe('hello')
   })
 
   it('refuses paths outside the folder, through .. or a symlink', async () => {
@@ -173,5 +173,18 @@ describe('readFolderFile', () => {
     await expect(readFolderFile(root, 'src', 100)).rejects.toThrow('isn’t a file')
     await expect(readFolderFile(root, 'gone.ts', 100)).rejects.toThrow('isn’t there any more')
     await expect(readFolderFile(root, 'src/a.ts', 2)).rejects.toThrow('too large')
+  })
+})
+
+describe('folderFileStamp', () => {
+  it('says when a file changed and its size, and nothing for one that’s gone or outside', async () => {
+    await files({ 'src/a.ts': 'hello' })
+    const read = await readFolderFile(root, 'src/a.ts', 100)
+    expect(await folderFileStamp(root, 'src/a.ts')).toEqual({ at: read.at, size: 5 })
+    await writeFile(join(root, 'src/a.ts'), 'hello again')
+    expect((await folderFileStamp(root, 'src/a.ts'))?.size).toBe(11)
+    expect(await folderFileStamp(root, 'gone.ts')).toBeNull()
+    expect(await folderFileStamp(root, 'src')).toBeNull()
+    expect(await folderFileStamp(root, '../x')).toBeNull()
   })
 })

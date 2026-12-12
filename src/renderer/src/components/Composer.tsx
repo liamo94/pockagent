@@ -44,7 +44,7 @@ import {
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
 import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage, stopWaiting } from '@/lib/attach'
-import { attachLines, attachPath } from '@/lib/folders'
+import { attachLines, attachPath, dropAttachments, freshenDraft } from '@/lib/folders'
 import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
@@ -115,6 +115,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const leftAsText = useRef(new Map<string, Set<string>>())
   /** `@path`s that came in pasted text, per draft, which sending stops to show once it attaches them. */
   const pastedMentions = useRef(new Map<string, Set<string>>())
+  /** The files sending last said were gone, per draft, so the next ↩ sends without them (8.12). */
+  const goneShown = useRef(new Map<string, string>())
   /** Sending is under way, so a second ↩ meanwhile doesn't send it twice. */
   const submitting = useRef(false)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
@@ -320,6 +322,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       toast(`Attached ${what} from what you pasted. Press ↩ again to send.`)
       return
     }
+    // Ticked and `@path` files go as they are now (8.12). One that's gone since stops ↩ once to
+    // say so; the next ↩ sends without it.
+    const gone = await freshenDraft(chatId)
+    if (gone.length > 0) {
+      const names = gone.map((g) => g.name).join('\n')
+      if (goneShown.current.get(chatId ?? '') !== names) {
+        goneShown.current.set(chatId ?? '', names)
+        const what = gone.length === 1 ? `${gone[0]!.name} is` : `${gone.length} files are`
+        toast(`${what} gone since you attached ${gone.length === 1 ? 'it' : 'them'}. Press ↩ again to send without.`)
+        return
+      }
+      updateDraft(chatId, (d) => dropAttachments(d, new Set(gone.map((g) => g.key))))
+    }
     const draft = useStore.getState().drafts[chatId ?? ''] ?? { text: '', attachments: [] }
     let message = draft.text.trim()
     let pending = draft.attachments
@@ -354,6 +369,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
     pastedMentions.current.delete(chatId ?? '')
+    goneShown.current.delete(chatId ?? '')
     if (busy && chatId) {
       // It goes when the reply finishes.
       queueMessage(chatId, { text: message, attachments: pending, format: draft.format ?? null })

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
-import { folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
+import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
 import { findFolder, folderPath, recentFolders } from '@core/folders/working-folder'
@@ -26,9 +26,9 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
     recent: async () => recentFolders(homedir(), await store.listChats()),
   })
 
-  const list = async (root: string): Promise<FolderListing> => {
+  /** Lists a folder, under a new handle, or the one it has when listing it again (`relist`). */
+  const list = async (root: string, id: string = randomUUID()): Promise<FolderListing> => {
     const { name, entries, truncated } = await walkFolder(root)
-    const id = randomUUID()
     opened.set(id, root)
     if (opened.size > MAX_OPENED) opened.delete(opened.keys().next().value!)
     return { id, name, entries, tree: folderTree(entries, { truncated }), truncated }
@@ -47,7 +47,8 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
       // The UI checks it as it would any file you attach; this only stops a huge one being read.
       if (info.size > (audioType(full) ? MAX_AUDIO_BYTES : MAX_PDF_BYTES))
         throw new Error(`${basename(full)} is too large to attach.`)
-      return { file: { name: basename(full), data: new Uint8Array(await readFile(full)) } }
+      const data = new Uint8Array(await readFile(full))
+      return { file: { name: basename(full), data, path: full, at: info.mtimeMs, size: info.size } }
     },
     read: async (folderId, paths) => {
       const root = opened.get(folderId)
@@ -56,12 +57,29 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
       return Promise.all(
         paths.map((path) =>
           readFolderFile(root, path, MAX_PDF_BYTES).then(
-            (data) => ({ path, data }),
+            (read) => ({ path, ...read }),
             (error: Error) => ({ path, error: error.message }),
           ),
         ),
       )
     },
+    relist: async (folderId) => {
+      const root = opened.get(folderId)
+      const info = root ? await stat(root).catch(() => null) : null
+      return root && info?.isDirectory() ? list(root, folderId) : null
+    },
+    check: (files) =>
+      Promise.all(
+        files.map(async ({ folderId, path }) => {
+          if (folderId === undefined) {
+            const info = await stat(path).catch(() => null)
+            return info?.isFile() ? { at: info.mtimeMs, size: info.size } : 'gone'
+          }
+          // A folder forgotten past MAX_OPENED can't be read again; what was read stays.
+          const root = opened.get(folderId)
+          return root ? ((await folderFileStamp(root, path)) ?? 'gone') : 'unknown'
+        }),
+      ),
     home: async () => homedir(),
     recent: async () => recentFolders(homedir(), await store.listChats()),
     find: (typed, from) => findFolder(typed, from, homedir()),

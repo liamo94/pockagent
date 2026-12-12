@@ -87,8 +87,9 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
-- **Ticked files as they are when you send** (Phase 8). A folder's ticked files are read when you
-  tick them, so a draft left for an hour sends the old version of a file you've since changed.
+- **Ticked files as they are when you send** (shipped). A folder's ticked files, and files
+  attached by `@path`, are read again when you send if they've changed, so a draft left for an
+  hour doesn't send the old version of a file you've since changed.
 - **Scans to models that only read text** (Phase 8). A scanned PDF has no text to send a model
   that can't read PDFs. Turn its pages into images, or recognise the text on them.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and

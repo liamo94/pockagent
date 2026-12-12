@@ -2,7 +2,7 @@ import type { Dirent } from 'node:fs'
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import ignore, { type Ignore } from 'ignore'
-import type { FolderEntry } from '@shared/folders'
+import type { FileStamp, FolderEntry } from '@shared/folders'
 
 /**
  * Folders, as a file tree plus the files you tick. The tree is cheap (a few tokens a line) and
@@ -260,10 +260,10 @@ export function folderTree(entries: FolderEntry[], { truncated = false, maxLines
 }
 
 /**
- * Reads a file inside `root`, by its path there. Refuses a path that leads outside it, through
- * `..` or a symlink, so the UI can only read from a folder you picked.
+ * Where a file inside `root` really is, by its path there. Refuses a path that leads outside it,
+ * through `..` or a symlink, so the UI can only read from a folder you picked.
  */
-export async function readFolderFile(root: string, path: string, maxBytes: number): Promise<Uint8Array> {
+async function insideFolder(root: string, path: string): Promise<string> {
   const parts = path.split('/')
   if (!path || isAbsolute(path) || parts.some((p) => p === '..' || p === '')) {
     throw new Error(`${path} isn’t in the folder.`)
@@ -272,8 +272,31 @@ export async function readFolderFile(root: string, path: string, maxBytes: numbe
     throw new Error(`${path} isn’t there any more.`)
   })
   if (!real.startsWith(realRoot + sep)) throw new Error(`${path} isn’t in the folder.`)
+  return real
+}
+
+/** Reads a file inside `root`, by its path there (`insideFolder`), with when it last changed and its size. */
+export async function readFolderFile(
+  root: string,
+  path: string,
+  maxBytes: number,
+): Promise<{ data: Uint8Array } & FileStamp> {
+  const real = await insideFolder(root, path)
   const info = await lstat(real)
   if (!info.isFile()) throw new Error(`${path} isn’t a file.`)
   if (info.size > maxBytes) throw new Error(`${path} is too large to attach.`)
-  return new Uint8Array(await readFile(real))
+  return { data: new Uint8Array(await readFile(real)), at: info.mtimeMs, size: info.size }
+}
+
+/**
+ * When a file inside `root` last changed, and its size, to tell whether it changed since it was
+ * read (8.12). Null when it's gone, or no longer a file in the folder.
+ */
+export async function folderFileStamp(root: string, path: string): Promise<FileStamp | null> {
+  try {
+    const info = await lstat(await insideFolder(root, path))
+    return info.isFile() ? { at: info.mtimeMs, size: info.size } : null
+  } catch {
+    return null
+  }
 }

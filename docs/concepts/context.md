@@ -211,8 +211,9 @@ along with their folder, and lockfiles aren't either: they're long, generated, a
 you're asking about.
 
 The files you tick can take up to half the model's room together, as for PDFs, so a folder alone
-never makes the chat compact. Their contents are copied when you tick them and saved with the
-message, so the chat still makes sense after the files change.
+never makes the chat compact. They're read when you tick them, and read again when you send if
+they've changed meanwhile (8.12), so the model gets them as they are now; then they're saved
+with the message, so the chat still makes sense after the files change.
 
 ### A chat's working folder
 

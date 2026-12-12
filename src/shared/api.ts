@@ -33,7 +33,7 @@ import type {
   TranscriptionLanguages,
   UsageEntry,
 } from './types'
-import type { FolderListing } from './folders'
+import type { FileStamp, FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
 import type { SelectionChoice } from './selection-actions'
 import type { KeepChats } from './settings'
@@ -245,12 +245,22 @@ export interface PockagentApi {
     open(
       path: string,
       from?: string | null,
-    ): Promise<{ folder: FolderListing } | { file: { name: string; data: Uint8Array } } | null>
+    ): Promise<
+      { folder: FolderListing } | { file: { name: string; data: Uint8Array; path: string } & FileStamp } | null
+    >
     /** Reads files you ticked, by their paths in a folder `choose` or `open` listed. */
     read(
       folderId: string,
       paths: string[],
-    ): Promise<({ path: string; data: Uint8Array } | { path: string; error: string })[]>
+    ): Promise<(({ path: string; data: Uint8Array } & FileStamp) | { path: string; error: string })[]>
+    /** Lists a folder `choose` or `open` listed again, under the same handle. Null once it's gone (8.12). */
+    relist(folderId: string): Promise<FolderListing | null>
+    /**
+     * Whether files read before have changed (8.12): each one's stamp now, 'gone' when it's not
+     * there, or 'unknown' when its folder's handle has been forgotten. A file in a folder goes by
+     * its path there; one attached by `@path`, by its full path.
+     */
+    check(files: { folderId?: string; path: string }[]): Promise<(FileStamp | 'gone' | 'unknown')[]>
     /** Your home folder, which paths show as `~`. */
     home(): Promise<string>
     /** Folders to link, most recently used first: your chats', and Claude Code's and Codex's. */
@@ -542,6 +552,8 @@ export const API_METHODS = {
     pick: true,
     mentions: true,
     code: true,
+    relist: true,
+    check: true,
   },
   clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
   window: {
