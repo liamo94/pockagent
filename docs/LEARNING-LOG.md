@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: a login is a token in a folder (8.16b second Claude Code login)
+
+- **A subscription is reached by signing in, not by a key.** An API key is a password you paste;
+  a Claude plan is reached through OAuth: the browser signs you in and hands Claude Code a token,
+  which it refreshes and keeps in the keychain. The token is per config folder, so the same
+  `claude` with `CLAUDE_CONFIG_DIR` pointing elsewhere is another account, with its own plan
+  limits. The model at the other end is the same either way; what differs is who pays, and how:
+  per token on a key, against a plan's limits on a login.
+
+See [models and providers](concepts/models-and-providers.md#several-keys-for-one-provider).
+
 ## 2026-12-12: whose key it is (8.16a several API keys)
 
 - **A key is an account, and the account is where things are kept.** The bill, the rate limits,

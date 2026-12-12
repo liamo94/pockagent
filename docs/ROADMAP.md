@@ -97,13 +97,11 @@ each extra key its own provider.
       its row in Settings, or flips a switch in place.
     - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
       price and limits, beside the list.
-16. **More than one key or account per provider** (Liam, before Phase 8). Several API keys per
-    provider are done (8.16a): each extra key is a provider of its own, "Anthropic · Work", with
-    its own models, usage and limit, and nothing falls over between keys. A project (8.6) will
-    pick its key, which is where it pays: a work folder always bills the work key. Left:
-    - **A second Claude Code login** (8.16b). Claude Code keeps one login per config folder, so a
-      second account is a second `CLAUDE_CONFIG_DIR` that pockagent sets when it runs the CLI,
-      shown as "Claude Code · Work" the way a second key is.
+16. **More than one key or account per provider** (Liam, before Phase 8). Done: several API keys
+    per provider (8.16a) and a second Claude Code login (8.16b). Each extra key or login is a
+    provider of its own, "Anthropic · Work" or "Claude Code · Work", with its own models, usage
+    and limit, and nothing falls over between them. A project (8.6) will pick its key, which is
+    where it pays: a work folder always bills the work key.
 
 ## Phase 9: Tools, MCP and agents
 
@@ -331,6 +329,13 @@ screen.
     its chat), not the one you picked for the draft. Pass the draft's model with it.
   - **Clear a key's name** (from 8.16a). Rename can't empty a first key's name back to plain
     "Anthropic": `useInlineEdit` doesn't save an empty draft. `renameKey` already takes `''`.
+  - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
+    `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
+    Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
+  - **Paste a sign-in code** (from 8.16b). When the browser can't hand the login back to Claude
+    Code (signing in on another device), Claude's page shows a code that `claude auth login`
+    reads on stdin. Add a field for it beside the sign-in page link (`signIn` in
+    `harness/claude-code/cli.ts` keeps stdin open already).
   - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
     them in each row, the way search snippets already mark theirs.
   - **Starred models on keys** (from switching models by key, Phase 8). Star models in the

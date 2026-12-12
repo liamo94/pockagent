@@ -155,12 +155,18 @@ export const settingsSchema = z
     spendingLimit: spendingLimit.nullable().default(null).catch(null),
     /**
      * Your API keys' names, the extra keys you have, and their own spending limits, by provider ID
-     * (8.16a, shared/accounts.ts). The keys themselves are in keys.json.
+     * (8.16a, shared/accounts.ts). The keys themselves are in keys.json. Claude Code's extra logins
+     * too, with their config folders (8.16b).
      */
     accounts: z
       .record(
         z.string(),
-        z.object({ name: z.string().optional(), removed: z.boolean().optional(), limit: spendingLimit.optional() }),
+        z.object({
+          name: z.string().optional(),
+          removed: z.boolean().optional(),
+          limit: spendingLimit.optional(),
+          folder: z.string().optional(),
+        }),
       )
       .default({})
       .catch({}),

@@ -7,7 +7,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppState } from '../../settings/app-state'
 import { SettingsStore } from '../../settings/settings-store'
 import type { CatalogueEntry, ModelCatalogue } from './catalogue'
-import type { ApiKeyProvider, CliProvider, LocalProvider, ProviderDefinition } from './definition'
+import {
+  SignedOut,
+  type ApiKeyProvider,
+  type CliProvider,
+  type LocalProvider,
+  type ProviderDefinition,
+} from './definition'
 import { notRunning } from './providers/local'
 import { RequestRecorder } from '../recorder'
 import { ProviderRegistry } from './registry'
@@ -694,5 +700,129 @@ describe('several keys for one provider (8.16a)', () => {
     await registry.addKey('keyed', 'good-2', 'Work')
     expect(settings.settings.shownModels['keyed~work']).toEqual(['k-2'])
     expect((await registry.list())[1]?.models.map((m) => m.modelId)).toEqual(['k-2'])
+  })
+})
+
+describe('a second Claude Code login (8.16b)', () => {
+  // Folders signed in, and to whom.
+  const signedIn = new Map<string, string>()
+  const urls: string[] = []
+  const login = (): CliProvider<{ account: string; email: string; folder?: string }> => ({
+    ...cli,
+    connect: async (folder) => {
+      const email = signedIn.get(folder ?? 'default')
+      if (!email) throw new SignedOut('Not signed in there.')
+      return { account: 'Pro', email, ...(folder ? { folder } : {}) }
+    },
+    check: async (c) => c,
+    describe: (c) => `Signed in as ${c.email}`,
+    languageModel: (c) => {
+      used.push(c.folder ?? 'default')
+      return model
+    },
+    logins: {
+      folder: (slug) => `/home/.cli-${slug}`,
+      signIn: (_first, folder, onUrl) => {
+        onUrl('https://example.com/sign-in')
+        return { done: Promise.resolve().then(() => void signedIn.set(folder, 'work@example.com')), stop: () => {} }
+      },
+      signedInAs: (c) => c.email,
+    },
+  })
+  const used: string[] = []
+  const ref = (providerId: string): ModelRef => ({ providerId, modelId: 'c-1' })
+
+  it('signs a new login in, in a folder of its own, as a provider of its own', async () => {
+    signedIn.clear()
+    signedIn.set('default', 'me@example.com')
+    const { registry, settings } = setup(Date.now, [login()])
+    await registry.connect('cli')
+    expect(await registry.addLogin('cli', 'Work', (url) => urls.push(url))).toBeNull()
+    expect(urls.at(-1)).toBe('https://example.com/sign-in')
+    const list = await registry.list()
+    expect(list.map((p) => [p.id, p.name, p.status])).toEqual([
+      ['cli', 'Some CLI', 'Signed in as me@example.com'],
+      ['cli~work', 'Some CLI · Work', 'Signed in as work@example.com'],
+    ])
+    expect(list[1]).toMatchObject({ kindName: 'Some CLI', keyName: 'Work', folder: '/home/.cli-work' })
+    expect(list[1]?.models.map((m) => m.providerId)).toEqual(['cli~work', 'cli~work'])
+    expect(settings.settings.accounts).toEqual({ 'cli~work': { name: 'Work', folder: '/home/.cli-work' } })
+    await registry.languageModel(ref('cli~work'), label)
+    expect(used.at(-1)).toBe('/home/.cli-work')
+  })
+
+  it('refuses the same account twice, and a folder another login uses', async () => {
+    signedIn.clear()
+    signedIn.set('default', 'me@example.com')
+    signedIn.set('/elsewhere', 'me@example.com')
+    const { registry } = setup(Date.now, [login()])
+    await registry.connect('cli')
+    expect(await registry.addLogin('cli', 'Other', () => {}, '/elsewhere')).toBe(
+      'That’s the account Some CLI is signed in to already, me@example.com.',
+    )
+    expect(await registry.addLogin('cli', 'Work', () => {})).toBeNull()
+    expect(await registry.addLogin('cli', 'Again', () => {}, '/home/.cli-work')).toBe(
+      'Some CLI · Work uses that folder already.',
+    )
+    expect(await registry.addLogin('cli', 'work', () => {})).toBe('You have a login called work already.')
+  })
+
+  it('forgets a removed login, whose chats say so, and picks its folder back up', async () => {
+    signedIn.clear()
+    signedIn.set('default', 'me@example.com')
+    const { registry, settings } = setup(Date.now, [login()])
+    await registry.connect('cli')
+    await registry.addLogin('cli', 'Work', () => {})
+    await registry.disconnect('cli~work')
+    expect((await registry.list()).map((p) => p.id)).toEqual(['cli'])
+    const error = await registry.languageModel(ref('cli~work'), label).catch((e: unknown) => e)
+    expect(classifyError(error)).toEqual({
+      kind: 'model-unavailable',
+      message: 'The Some CLI · Work login was removed. Switch model to carry on with another login.',
+    })
+    // Still signed in there: adding it again needs no sign-in.
+    urls.length = 0
+    expect(await registry.addLogin('cli', 'Work', (url) => urls.push(url))).toBeNull()
+    expect(urls).toEqual([])
+    expect(settings.settings.accounts['cli~work']).toEqual({ name: 'Work', folder: '/home/.cli-work' })
+  })
+
+  it('needs the first login connected', async () => {
+    const { registry } = setup(Date.now, [login()])
+    expect(await registry.addLogin('cli', 'Work', () => {})).toBe('Connect Some CLI first.')
+  })
+})
+
+describe('stopping a new login’s sign-in (8.16b)', () => {
+  it('stops it before the browser opens, as well as after', async () => {
+    let started = 0
+    const slow: CliProvider<{ account: string; folder?: string }> = {
+      ...cli,
+      connect: async (folder) => {
+        if (folder) throw new SignedOut('Not signed in there.')
+        return { account: 'Pro' }
+      },
+      logins: {
+        folder: (slug) => `/home/.cli-${slug}`,
+        signIn: () => {
+          started++
+          let stop = (): void => {}
+          return { done: new Promise((_, reject) => (stop = () => reject(new Error('Stopped.')))), stop }
+        },
+        signedInAs: () => undefined,
+      },
+    }
+    const { registry } = setup(Date.now, [slow])
+    await registry.connect('cli')
+    const early = registry.addLogin('cli', 'Work', () => {})
+    registry.stopSignIn()
+    expect(await early).toBe('Signing in was stopped.')
+    expect(started).toBe(0)
+    const late = registry.addLogin('cli', 'Work', () => {})
+    await new Promise((done) => setTimeout(done, 0))
+    expect(await registry.addLogin('cli', 'Home', () => {})).toBe('Finish signing in to the other login first.')
+    registry.stopSignIn()
+    expect(await late).toBe('Stopped.')
+    expect(started).toBe(1)
   })
 })

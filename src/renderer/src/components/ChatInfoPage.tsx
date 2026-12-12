@@ -36,9 +36,13 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
   const ttl = useStore((s) => s.settings?.cacheTtl ?? '1h')
   const linkedFrom = useStore((s) => (s.currentChatId ? s.linkedFrom[s.currentChatId] : undefined))
   const modelInfo = useCurrentModelInfo()
-  // An API key's chat says which key it bills (8.16a); one through an app has no key.
+  // An API key's chat says which key it bills (8.16a), and a Claude Code chat which login (8.16b).
   const keyed = useStore((s) =>
-    s.providers.some((p) => p.auth === 'api-key' && p.id === providerKind(ctx.chat?.model.providerId ?? '')),
+    s.providers.some(
+      (p) =>
+        (p.auth === 'api-key' || (p.auth === 'cli' && !!p.logins)) &&
+        p.id === providerKind(ctx.chat?.model.providerId ?? ''),
+    ),
   )
   const chat = ctx.chat
   const [info, setInfo] = useState<{ chatId: string; info: ChatInfo | null } | null>(null)

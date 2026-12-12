@@ -25,6 +25,7 @@ import { modelFitNote, sendsImages } from '@shared/capabilities'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
 import { personaSummary } from '@shared/personas'
 import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
+import { providerKind } from '@shared/accounts'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
@@ -260,6 +261,10 @@ export function ModelPicker() {
   const known = useStore((s) => s.models)
   const openPalette = useStore((s) => s.openPalette)
   const fit = useModelFit()
+  // A removed Claude Code login (8.16b) is a login, not a key.
+  const login = useStore((s) =>
+    s.providers.some((p) => p.auth === 'cli' && p.id === providerKind(current?.providerId ?? '')),
+  )
 
   return (
     <DropdownMenu>
@@ -269,7 +274,7 @@ export function ModelPicker() {
         {!provider && (
           <DropdownMenuItem onSelect={() => openPalette('model')}>
             <KeyRoundIcon className="size-3.5" />
-            Switch to another key…
+            Switch to another {login ? 'login' : 'key'}…
           </DropdownMenuItem>
         )}
         {models.map((model) => (

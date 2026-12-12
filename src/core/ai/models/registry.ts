@@ -1,6 +1,15 @@
 import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
-import { extraKeys, isExtraKey, keyLabel, keyNameProblem, newKeyId, providerKind, withoutField } from '@shared/accounts'
+import {
+  extraKeys,
+  isExtraKey,
+  keyLabel,
+  keyNameProblem,
+  keySlug,
+  newKeyId,
+  providerKind,
+  withoutField,
+} from '@shared/accounts'
 import { pickDefaultModel } from '@shared/default-model'
 import type { SpendingLimit } from '@shared/spending'
 import { withArticle } from '@shared/format'
@@ -19,14 +28,22 @@ import { withThinkingShown } from '../show-thinking'
 import type { RequestRecorder } from '../recorder'
 import { meterUsage, type LogUsage } from '../usage-meter'
 import type { ModelCatalogue } from './catalogue'
-import type { ApiKeyProvider, CliProvider, LocalConnection, LocalProvider, ProviderDefinition } from './definition'
+import {
+  SignedOut,
+  type ApiKeyProvider,
+  type CliProvider,
+  type LocalConnection,
+  type LocalProvider,
+  type ProviderDefinition,
+  type SigningIn,
+} from './definition'
 import type { SecretStore } from './secret-store'
 
 /**
  * Ties provider definitions to how you've connected them: API keys in the SecretStore,
  * CLI connections and remembered model lists in AppState, prices from the catalogue. A second key
- * for a provider is a provider of its own (8.16a, shared/accounts.ts), so from here on nothing
- * needs to know whether a provider is a key or a kind.
+ * for a provider is a provider of its own (8.16a, shared/accounts.ts), and so is a second Claude
+ * Code login (8.16b), so from here on nothing needs to know whether a provider is a key or a kind.
  */
 export class ProviderRegistry {
   /** Problems found when re-checking a CLI provider (e.g. signed out), shown in Settings. */
@@ -34,6 +51,8 @@ export class ProviderRegistry {
   /** The refresh in progress, so two callers share one. */
   private refreshing: Promise<void> | null = null
   private refreshedAt = -Infinity
+  /** The login being added (8.16b), and its sign-in in your browser once that starts, so it can be stopped. */
+  private adding: { stopped: boolean; signingIn?: SigningIn } | null = null
 
   constructor(
     private definitions: ProviderDefinition[],
@@ -66,15 +85,19 @@ export class ProviderRegistry {
   /**
    * Every provider: the definitions, each one with an API key followed by your extra keys for it
    * (8.16a), as copies with their own ID and name: "Anthropic · Work". A first key you've named is
-   * "Anthropic · Personal".
+   * "Anthropic · Personal". Claude Code's extra logins the same way (8.16b): "Claude Code · Work".
    */
   private get all(): ProviderDefinition[] {
-    const accounts = this.settings.settings.accounts
-    return this.definitions.flatMap((d): ProviderDefinition[] => {
-      if (d.auth !== 'api-key') return [d]
-      const key = (id: ProviderId): ApiKeyProvider => ({ ...d, id, name: keyLabel(d.name, accounts[id]?.name) })
-      return [key(d.id), ...extraKeys(accounts, d.id).map(key)]
-    })
+    return this.definitions.flatMap((d): ProviderDefinition[] =>
+      hasKeys(d)
+        ? [this.asKey(d, d.id), ...extraKeys(this.settings.settings.accounts, d.id).map((id) => this.asKey(d, id))]
+        : [d],
+    )
+  }
+
+  /** A copy of a provider's definition for one of its keys or logins: its own ID and name. */
+  private asKey(d: ApiKeyProvider | CliProvider, id: ProviderId): ProviderDefinition {
+    return { ...d, id, name: keyLabel(d.name, this.settings.settings.accounts[id]?.name) }
   }
 
   /** Every provider, with the models the pickers list: in local-only mode, only local ones'. */
@@ -113,10 +136,15 @@ export class ProviderRegistry {
           }
         }
         const connection = this.state.connection(d.id)
+        const account = this.settings.settings.accounts[d.id]
         return {
           ...base,
           auth: 'cli',
           about: d.about,
+          kindName: this.kindOf(d).name,
+          ...(account?.name ? { keyName: account.name } : {}),
+          ...(d.logins ? { logins: true } : {}),
+          ...(account?.folder ? { folder: account.folder } : {}),
           connected: !!connection,
           status: connection ? (this.problems.get(d.id) ?? d.describe(connection)) : null,
           models:
@@ -226,16 +254,16 @@ export class ProviderRegistry {
   }
 
   /**
-   * Names a key (8.16a): "Work". An extra key has to have a name; the first key's can be cleared,
-   * and it's then just "Anthropic". Returns a problem to show, or null.
+   * Names a key (8.16a) or a Claude Code login (8.16b): "Work". An extra key has to have a name;
+   * the first key's can be cleared, and it's then just "Anthropic". Returns a problem to show, or null.
    */
   renameKey(providerId: ProviderId, name: string): string | null {
     const provider = this.all.find((d) => d.id === providerId)
-    if (provider?.auth !== 'api-key') return 'There’s no key to rename.'
+    if (!provider || !hasKeys(provider)) return 'There’s no key to rename.'
     const accounts = this.settings.settings.accounts
     const named = name.trim()
     if (named || isExtraKey(providerId)) {
-      const problem = keyNameProblem(named, providerKind(providerId), accounts, providerId)
+      const problem = keyNameProblem(named, providerKind(providerId), accounts, providerId, nounOf(provider))
       if (problem) return problem
     }
     const kept = withoutField(accounts[providerId], 'name')
@@ -266,10 +294,12 @@ export class ProviderRegistry {
     if (provider.auth !== 'cli') return `${provider.name} uses an API key.`
     if (!this.allowed(provider)) return this.refused(provider, 'connect')
     try {
-      const connection = await provider.connect()
+      const folder = this.settings.settings.accounts[providerId]?.folder
+      const first = folder ? (this.state.connection(providerKind(providerId)) ?? undefined) : undefined
+      const connection = await provider.connect(folder, first)
       const models = await provider.listModels(connection)
       if (models.length === 0) return `${provider.name} didn’t list any models.`
-      this.state.setModels(providerId, models)
+      this.state.setModels(providerId, ownModels(providerId, models))
       this.state.setConnection(providerId, connection)
     } catch (error) {
       return describeError(error)
@@ -277,6 +307,86 @@ export class ProviderRegistry {
     this.problems.delete(providerId)
     this.onChange()
     return null
+  }
+
+  /**
+   * Adds another login of a CLI provider (8.16b): "Claude Code · Work", kept in a config folder of
+   * its own. `folder` is one you've signed in to already; without it, the login's own folder
+   * (`~/.claude-work`) is used, or the one a removed login with this name had. Signs in there in
+   * your browser when it isn't yet, which `onUrl` hears the page of. Resolves to a problem to
+   * show, or null. Another login on an account you have already is refused.
+   */
+  async addLogin(
+    providerId: ProviderId,
+    name: string,
+    onUrl: (url: string) => void,
+    folder?: string,
+  ): Promise<string | null> {
+    const provider = this.find(providerKind(providerId))
+    if (provider.auth !== 'cli' || !provider.logins) return `${provider.name} can’t have another login.`
+    if (!this.allowed(provider)) return this.refused(provider, 'connect')
+    const first = this.state.connection(provider.id)
+    if (!first) return `Connect ${provider.name} first.`
+    if (this.adding) return 'Finish signing in to the other login first.'
+    const accounts = this.settings.settings.accounts
+    const named = name.trim()
+    const problem = keyNameProblem(named, provider.id, accounts, undefined, 'login')
+    if (problem) return problem
+    const id = newKeyId(provider.id, named, accounts)
+    const where = folder ?? accounts[id]?.folder ?? provider.logins.folder(keySlug(named))
+    const using = extraKeys(accounts, provider.id).find((other) => accounts[other]?.folder === where)
+    if (using) return `${this.name(using)} uses that folder already.`
+    const adding: { stopped: boolean; signingIn?: SigningIn } = { stopped: false }
+    this.adding = adding
+    try {
+      let connection: unknown
+      try {
+        connection = await provider.connect(where, first)
+      } catch (error) {
+        if (!(error instanceof SignedOut)) throw error
+        // Stopped while checking, before the browser opened.
+        if (adding.stopped) return 'Signing in was stopped.'
+        adding.signingIn = provider.logins.signIn(first, where, onUrl)
+        await adding.signingIn.done
+        connection = await provider.connect(where, first)
+      }
+      const who = provider.logins.signedInAs(connection)
+      const same = who && this.all.find((d) => this.isLoginOf(d, provider) && this.signedInAs(d) === who)
+      if (same) return `That’s the account ${same.name} is signed in to already, ${who}.`
+      const models = await provider.listModels(connection)
+      if (models.length === 0) return `${provider.name} didn’t list any models.`
+      this.state.setModels(id, ownModels(id, models))
+      this.state.setConnection(id, connection)
+      this.state.setRefusedModels(id, null)
+    } catch (error) {
+      return describeError(error)
+    } finally {
+      this.adding = null
+    }
+    // A removed login with this name comes back; it's no longer removed.
+    const kept = withoutField(accounts[id], 'removed')
+    this.settings.update({ accounts: { ...accounts, [id]: { ...kept, name: named, folder: where } } })
+    this.problems.delete(id)
+    this.onChange()
+    return null
+  }
+
+  /** Stops signing in to a new login (8.16b); addLogin then resolves to say so. */
+  stopSignIn(): void {
+    if (!this.adding) return
+    this.adding.stopped = true
+    this.adding.signingIn?.stop()
+  }
+
+  /** Whether `d` is one of `kind`'s logins, connected. */
+  private isLoginOf(d: ProviderDefinition, kind: CliProvider): boolean {
+    return d.auth === 'cli' && providerKind(d.id) === kind.id && !!this.state.connection(d.id)
+  }
+
+  /** Who a connected CLI login is signed in as, when it says. */
+  private signedInAs(d: ProviderDefinition): string | undefined {
+    const connection = this.state.connection(d.id)
+    return d.auth === 'cli' && connection ? d.logins?.signedInAs(connection) : undefined
   }
 
   private async connectLocal(provider: LocalProvider, address?: string): Promise<string | null> {
@@ -334,16 +444,17 @@ export class ProviderRegistry {
 
   /**
    * Removes a key, or disconnects an app. An extra key's name is kept, marked removed (8.16a), so
-   * its chats and usage still say whose it was; adding a key with that name brings it back.
+   * its chats and usage still say whose it was; adding a key with that name brings it back. An
+   * extra Claude Code login the same (8.16b): its folder stays signed in, for Terminal and for
+   * adding it again.
    */
   async disconnect(providerId: ProviderId): Promise<void> {
-    if (this.find(providerId).auth === 'api-key') {
-      await this.secrets.remove(providerId)
+    if (this.find(providerId).auth === 'api-key') await this.secrets.remove(providerId)
+    else this.state.setConnection(providerId, null)
+    if (isExtraKey(providerId)) {
       const accounts = this.settings.settings.accounts
-      if (isExtraKey(providerId)) {
-        this.settings.update({ accounts: { ...accounts, [providerId]: { ...accounts[providerId], removed: true } } })
-      }
-    } else this.state.setConnection(providerId, null)
+      this.settings.update({ accounts: { ...accounts, [providerId]: { ...accounts[providerId], removed: true } } })
+    }
     this.state.setModels(providerId, null)
     this.state.setRefusedModels(providerId, null)
     this.onChange()
@@ -487,7 +598,10 @@ export class ProviderRegistry {
       return provider.languageModel(connection.url, ref.modelId, info)
     }
     const connection = this.state.connection(provider.id)
-    if (!connection) throw new Error(`Connect ${provider.name} in Settings to use this model.`)
+    if (!connection) {
+      if (isExtraKey(provider.id)) throw removedKey(provider)
+      throw new Error(`Connect ${provider.name} in Settings to use this model.`)
+    }
     return provider.languageModel(connection, ref.modelId)
   }
 
@@ -531,10 +645,7 @@ export class ProviderRegistry {
    */
   private noKey(provider: ApiKeyProvider): Error {
     return isExtraKey(provider.id)
-      ? new KnownError(
-          'model-unavailable',
-          `The ${provider.name} key was removed. Switch model to carry on with another key.`,
-        )
+      ? removedKey(provider)
       : new Error(`Add ${withArticle(this.kindOf(provider).name)} key in Settings to use this model.`)
   }
 
@@ -594,15 +705,15 @@ export class ProviderRegistry {
   }
 
   /**
-   * A provider by ID. An extra key you've removed (8.16a) is still found, as its kind without a key,
-   * so a chat on it still knows what its model can do, and says the key was removed when you send.
+   * A provider by ID. An extra key or login you've removed (8.16a, 8.16b) is still found, as its
+   * kind without a key, so a chat on it still knows what its model can do, and says the key was
+   * removed when you send.
    */
   private lookup(providerId: ProviderId): ProviderDefinition | undefined {
     const found = this.all.find((d) => d.id === providerId)
     if (found || !isExtraKey(providerId)) return found
     const kind = this.definitions.find((d) => d.id === providerKind(providerId))
-    if (kind?.auth !== 'api-key') return undefined
-    return { ...kind, id: providerId, name: keyLabel(kind.name, this.settings.settings.accounts[providerId]?.name) }
+    return kind && hasKeys(kind) ? this.asKey(kind, providerId) : undefined
   }
 
   /** The provider a key is for, as defined: Anthropic for Anthropic · Work. */
@@ -649,13 +760,27 @@ export class ProviderRegistry {
     try {
       const connection = await provider.check(saved)
       this.state.setConnection(provider.id, connection)
-      this.state.setModels(provider.id, await provider.listModels(connection))
+      this.state.setModels(provider.id, ownModels(provider.id, await provider.listModels(connection)))
       this.problems.delete(provider.id)
     } catch (error) {
       this.problems.set(provider.id, describeError(error))
     }
   }
 }
+
+/** Whether a provider can have several keys (8.16a) or logins (8.16b), each a provider of its own. */
+const hasKeys = (d: ProviderDefinition): d is ApiKeyProvider | CliProvider =>
+  d.auth === 'api-key' || (d.auth === 'cli' && !!d.logins)
+
+/** "key", or "login" for a CLI provider's. */
+const nounOf = (d: ProviderDefinition): string => (d.auth === 'cli' ? 'login' : 'key')
+
+/** Sending on a key or login you removed: Switch model offers the same model on another. */
+const removedKey = (d: ProviderDefinition): Error =>
+  new KnownError(
+    'model-unavailable',
+    `The ${d.name} ${nounOf(d)} was removed. Switch model to carry on with another ${nounOf(d)}.`,
+  )
 
 /** A key's models, named as its own: a provider lists them under its kind's ID (8.16a). */
 const ownModels = (providerId: ProviderId, models: ModelInfo[]): ModelInfo[] =>

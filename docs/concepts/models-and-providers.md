@@ -40,6 +40,16 @@ falling over to another key would bill an account you didn't choose. Removing a 
 chats on it, and sending says it was removed, with Switch model; adding a key with the same name
 gets its ID back, and with it those chats.
 
+A Claude Code login works the same way (8.16b). A subscription isn't a key you can paste: Claude
+Code signs in to your Claude account in the browser (OAuth) and keeps the token in the keychain,
+one login per config folder. So a second account is a second folder, `CLAUDE_CONFIG_DIR=~/.claude-work`,
+which pockagent sets whenever it runs `claude` for "Claude Code · Work" (`ClaudeCodeConnection.folder`
+in `harness/claude-code/cli.ts`). To add one, pockagent runs `claude auth login` with that folder
+set: Claude Code prints the sign-in page, opens the browser, waits for the browser to hand it the
+token, and exits saying "Login successful." (`signIn`). `claude auth status --json` says which
+account a folder is signed in to, so the same account isn't added twice. pockagent still never
+sees the token.
+
 ## The SDK hides each API
 
 Each provider has its own API shape. The [Vercel AI SDK](https://ai-sdk.dev) hides that: every

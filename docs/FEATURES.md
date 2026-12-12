@@ -33,9 +33,12 @@ _Idea_ line says what it is.
   Compute; pockagent sends it text only.
   _Idea: one framework, two models: a small one on the device and a bigger one on Apple's
   servers, private by design._
-- **A second Claude Code login** (Phase 8, 8.16b). Several API keys per provider shipped (8.16a);
-  Claude Code keeps one login per config folder, so a second account needs a second config
-  folder, shown as "Claude Code · Work".
+- **A second Claude Code login** (shipped, 8.16b). Add login signs in to another Claude account
+  in your browser, kept in `~/.claude-work`, shown as "Claude Code · Work".
+- **Recent folders from a second Claude Code login** (Ongoing). Folders you've used Claude Code
+  in with `CLAUDE_CONFIG_DIR=~/.claude-work` join 8.1's recent folders.
+- **Paste a sign-in code** (Ongoing), for when the browser can't hand a new Claude Code login
+  back, as when signing in on another device.
 - **Move a removed key's chats in one go** (Ongoing). Removing a key leaves its chats on it; one
   step could move them all to the same model on another key.
   _Idea: the prompt cache belongs to the account behind a key, so a chat moved to another key
