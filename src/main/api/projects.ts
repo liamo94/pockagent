@@ -29,8 +29,11 @@ export const projectsApi = ({ store, emit }: AppContext): ApiGroups['projects'] 
   }
   return {
     list: () => store.listProjects(),
-    create: changing((folder: string, name?: string) =>
-      store.createProject(name?.trim() || folderName(folder), folder),
+    // A folder that's a project already stays one project: you get that one back.
+    create: changing(
+      async (folder: string, name?: string) =>
+        (await store.listProjects()).find((p) => p.folder === folder) ??
+        store.createProject(name?.trim() || folderName(folder), folder),
     ),
     update: changing(async (id: string, patch) => {
       await store.updateProject(

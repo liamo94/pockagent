@@ -1,0 +1,122 @@
+import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS } from './clipboard-chip'
+import { EDITOR_IDS, EDITORS } from './editors'
+import { THINKING_LEVELS, thinkingName } from './reasoning'
+import { CACHE_TTL_NAMES, CACHE_TTLS, KEEP_CHATS, KEEP_CHATS_NAMES, type Settings } from './settings'
+
+/**
+ * Every setting in ⌘K (8.15f): typing its name ("cache", "wrap") finds it, and `,` first lists
+ * them all. A switch flips in place, a choice with a few options opens a list, and the rest open
+ * Settings at their row. Anything that deletes or can't be undone only opens its row.
+ */
+
+type SwitchKey = 'wrapCode' | 'localOnly' | 'checkSecrets' | 'notifications' | 'launchAtLogin' | 'recordRequests'
+type ChoiceKey = 'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'editor' | 'keepChats'
+
+interface Base {
+  /** Its label in Settings, which its row is found by (`data-setting`). */
+  label: string
+  /** The Settings section it's in, by title (`data-section`). */
+  section: string
+  /** Other words that find it. */
+  words?: string[]
+}
+
+export type SettingEntry =
+  | (Base & { kind: 'switch'; key: SwitchKey })
+  | (Base & { kind: 'choice'; key: ChoiceKey; options: { value: string; name: string }[] })
+  | (Base & { kind: 'jump' })
+
+const options = <T extends string>(
+  values: readonly T[],
+  name: (value: T) => string,
+): { value: string; name: string }[] => values.map((value) => ({ value, name: name(value) }))
+
+export const SETTING_ENTRIES: SettingEntry[] = [
+  { kind: 'jump', label: 'Add another key', section: 'Providers', words: ['api key', 'provider', 'account'] },
+  { kind: 'jump', label: 'Default model', section: 'Chat', words: ['new chats'] },
+  { kind: 'jump', label: 'Persona', section: 'Chat', words: ['new chats'] },
+  {
+    kind: 'choice',
+    key: 'newChatThinking',
+    label: 'Thinking',
+    section: 'Chat',
+    words: ['reasoning', 'effort', 'new chats'],
+    options: options(THINKING_LEVELS, thinkingName),
+  },
+  {
+    kind: 'choice',
+    key: 'cacheTtl',
+    label: 'Prompt cache',
+    section: 'Chat',
+    words: ['cache', 'ttl'],
+    options: options(CACHE_TTLS, (t) => CACHE_TTL_NAMES[t]),
+  },
+  { kind: 'jump', label: 'Quick answers', section: 'Chat', words: ['quick model'] },
+  { kind: 'jump', label: 'Translate into', section: 'Chat', words: ['language'] },
+  { kind: 'jump', label: 'Custom instructions', section: 'Chat', words: ['system prompt'] },
+  { kind: 'jump', label: 'Memory', section: 'Memory', words: ['facts', 'remember'] },
+  { kind: 'jump', label: 'Personas', section: 'Personas' },
+  { kind: 'jump', label: 'Projects', section: 'Projects', words: ['folders'] },
+  { kind: 'jump', label: 'Saved prompts', section: 'Saved prompts' },
+  { kind: 'jump', label: 'Transcribe audio with', section: 'Audio', words: ['transcription', 'speech'] },
+  { kind: 'jump', label: 'Spending limit', section: 'Usage', words: ['budget', 'cost', 'money'] },
+  { kind: 'jump', label: 'Shortcuts anywhere', section: 'Shortcuts anywhere', words: ['hotkeys', 'global'] },
+  { kind: 'jump', label: 'Shortcuts in pockagent', section: 'Shortcuts in pockagent', words: ['hotkeys', 'keys'] },
+  {
+    kind: 'choice',
+    key: 'appearance',
+    label: 'Appearance',
+    section: 'Appearance',
+    words: ['dark', 'light', 'theme'],
+    options: options(['system', 'light', 'dark'] as const, (a) => a.charAt(0).toUpperCase() + a.slice(1)),
+  },
+  { kind: 'switch', key: 'wrapCode', label: 'Wrap long lines in code', section: 'Appearance', words: ['wrap'] },
+  { kind: 'switch', key: 'localOnly', label: 'Local only', section: 'Privacy', words: ['offline'] },
+  { kind: 'switch', key: 'checkSecrets', label: 'Check for secrets', section: 'Privacy', words: ['mask', 'tokens'] },
+  {
+    kind: 'choice',
+    key: 'keepChats',
+    label: 'Keep chats',
+    section: 'Privacy',
+    words: ['erase', 'retention', 'history'],
+    options: options(KEEP_CHATS, (k) => KEEP_CHATS_NAMES[k]),
+  },
+  { kind: 'jump', label: 'Recovery code', section: 'Privacy', words: ['database key'] },
+  { kind: 'jump', label: 'Folders that can run ! commands', section: 'Privacy', words: ['shell', 'commands'] },
+  { kind: 'switch', key: 'notifications', label: 'Notifications', section: 'General', words: ['notify'] },
+  {
+    kind: 'choice',
+    key: 'clipboardChip',
+    label: 'Clipboard chip',
+    section: 'General',
+    words: ['paste'],
+    options: options(CLIPBOARD_CHIP_IDS, (id) => CLIPBOARD_CHIP[id]),
+  },
+  { kind: 'switch', key: 'launchAtLogin', label: 'Launch at login', section: 'General', words: ['startup'] },
+  {
+    kind: 'choice',
+    key: 'editor',
+    label: 'Editor',
+    section: 'General',
+    words: ['vscode', 'cursor', 'zed'],
+    options: options(EDITOR_IDS, (id) => EDITORS[id].name),
+  },
+  { kind: 'switch', key: 'recordRequests', label: 'Record requests', section: 'Developer', words: ['inspector'] },
+]
+
+/** A setting by its label. */
+export const settingEntry = (label: string): SettingEntry | undefined => SETTING_ENTRIES.find((e) => e.label === label)
+
+/** The words ⌘K searches a setting by. */
+export const settingWords = (entry: SettingEntry): string =>
+  [entry.label, entry.section, ...(entry.words ?? [])].join('\n')
+
+/** What a setting is set to now, for its row: "On", "1 hour", or null for one that opens Settings. */
+export function settingValue(entry: SettingEntry, settings: Settings): string | null {
+  if (entry.kind === 'switch') return settings[entry.key] ? 'On' : 'Off'
+  if (entry.kind === 'choice') {
+    const value = String(settings[entry.key])
+    return entry.options.find((o) => o.value === value)?.name ?? value
+  }
+  return null
+}

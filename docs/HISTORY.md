@@ -334,3 +334,13 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   name their project or folder, and ⌘K finds chats by folder ("Chats in folder…"). #187
 - **8.8 Continue on…:** hands the chat, as a summary or in full, to Claude Code, Codex, Claude,
   ChatGPT, T3 Code or claude/codex in Ghostty, in its folder, ready to send. #188
+- **8.15e Typed arguments and Ask from ⌘K:** Tab makes Rename, Remember, Pin note, Attach page,
+  Link folder or a model a chip to type into ("rename Tax notes" works too), and the last row asks
+  what you typed. #189
+- **8.15f Every setting in ⌘K:** typing a setting's name finds it (`,` lists them all); switches
+  flip with Undo, choices list in ⌘K, and the rest open Settings at their row. #190
+- **8.15g Previews in ⌘K:** in the expanded window, a pane beside the list shows the highlighted
+  chat's last messages, a model's price and limits, or a prompt's or persona's text. #191
+- **Review** of group C: ⌘K opening on the row highlighted last time; ⌘K's Remember and Pin note,
+  and project notes, saving secrets unmasked; your home folder becoming a project by itself;
+  temporary chats in the sidebar's filter; and more. Two follow-ups. #192

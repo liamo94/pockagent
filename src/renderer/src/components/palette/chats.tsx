@@ -242,7 +242,8 @@ export function RunningPage({ query, close }: PageProps) {
 function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
   const status = useChatStatus(chat.id)
   return (
-    <CommandItem value={`chat:${chat.id}`} onSelect={onSelect}>
+    // A search hit names its message too (`@<message>`), for the preview (8.15g).
+    <CommandItem value={`chat:${chat.id}${chat.messageId ? `@${chat.messageId}` : ''}`} onSelect={onSelect}>
       <MessageSquareIcon />
       <div className="min-w-0 flex-1">
         <div className="truncate">{chat.title}</div>

@@ -26,6 +26,10 @@ _Idea_ line says what it is.
 - **CLAUDE.md files further down** (Ongoing). A chat in a project's subfolder could get that
   folder's CLAUDE.md too, as Claude Code does.
 - **A project's notes in the pin strip** (Ongoing), beside the chat's own pins.
+- **Remember a project you deleted** (Ongoing, from Review 3 of Phase 8). A folder Claude Code or
+  Codex works in becomes a project again the next time you link it, even after you deleted it.
+  _Idea: a project changes the system prompt of every chat inside its folder, so one you didn't
+  want quietly changes what those chats send._
 
 ## Models
 
@@ -40,6 +44,9 @@ _Idea_ line says what it is.
   in with `CLAUDE_CONFIG_DIR=~/.claude-work` join 8.1's recent folders.
 - **Paste a sign-in code** (Ongoing), for when the browser can't hand a new Claude Code login
   back, as when signing in on another device.
+- **A Claude Code sign-in you can still stop after leaving Settings** (Ongoing, from Review 3 of
+  Phase 8). Leaving Settings while Add login waits for the browser keeps it waiting, with no Stop,
+  for up to ten minutes.
 - **Move a removed key's chats in one go** (Ongoing). Removing a key leaves its chats on it; one
   step could move them all to the same model on another key.
   _Idea: the prompt cache belongs to the account behind a key, so a chat moved to another key
@@ -174,9 +181,9 @@ pages, and Backspace goes back.
 - **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.
-- **A more powerful ⌘K** (Phase 8, first). Ranking by what you use, suggestions for the moment,
+- **A more powerful ⌘K** (shipped, Phase 8). Ranking by what you use, suggestions for the moment,
   an action panel on each result, typed arguments ("Rename to …"), asking from ⌘K, every setting
-  reachable, scopes (`>`, `@`, `/`, `#`) and previews. Starts with an audit of every command.
+  reachable, scopes (`>`, `@`, `/`, `#`, `,`) and previews.
 - **Link other chats** (shipped). Pick chats to bring into this one, as a summary or the full text.
   The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
@@ -203,6 +210,8 @@ pages, and Backspace goes back.
   Claude, ChatGPT, T3 Code or a terminal, with its folder where the app takes one. For when a chat
   turns into a coding task, or you want a different app's tools.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
+- **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
+- **Each shortcut as a setting in ⌘K** (Ongoing): "shortcut for new chat" jumps to its row.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).
