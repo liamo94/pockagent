@@ -1094,6 +1094,26 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       with a chip. **Tab writes its path in**: a folder's with a `/`, so the menu goes into it and
       you keep typing. A file in the folder's top level is written `@./README.md`, so it still
       reads as a path rather than a name.
+  - **Link code: a few lines of a file** (8.3, `shared/linked-lines.ts`,
+    `core/folders/linked-code.ts`). `@src/app.ts:30` is one line and `@src/app.ts:30-40` a range:
+    a dash, since editors read `file:30:40` as line 30, column 40.
+    - **Sent like a file:** a text attachment named `src/app.ts:30-40` (its path in the chat's
+      folder, or its own name outside it), so the model gets `<file name="src/app.ts:30-40">` with
+      each line after its number (` 9 | …`), and can say "line 34" and mean the file's line 34.
+      The chip shows the file's name and "Lines 30–40". Exactly the lines, nothing either side:
+      widen the range if the model needs more. The lines are copied when they attach, so the
+      chat still makes sense after the file changes.
+    - **Typed,** it attaches on a space or when you send, like any `@path`. A range past the end
+      stops there; one that starts past it says how long the file is. Up to 2,000 lines, and
+      text files only (up to 20 MB, since only the lines are sent). The `@` menu steps aside once
+      you type the `:`.
+    - **Pasted on its own** (`src/app.ts:30-40`, as an editor's "Copy path with line" gives it),
+      it's offered in a bar, "Attach lines 30–40 of app.ts", the way a pasted link is offered as
+      a page. Nothing attaches unasked; attaching turns the text into the mention. It needs a file
+      name with an extension, so "10:30" isn't one.
+    - **The "Link code…" dialog** (⌘K, and Code lines… in the attach menu): find the file as the
+      `@` menu does, then click a line in the preview to start there and ⇧-click to end, or type
+      the numbers. It shows the first 10,000 lines; later ones take typed numbers.
   - **The picker** opens straight away from ⌘K or a drop, but not for `@path`, so it doesn't
     interrupt your typing; click the chip to open it. Several folders dropped at once open none.
     **Nothing is ticked at first**, so a folder sends only its tree unless you choose more.

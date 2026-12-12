@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
+import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
 import { findFolder, folderPath, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
@@ -65,6 +66,7 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
     recent: async () => recentFolders(homedir(), await store.listChats()),
     find: (typed, from) => findFolder(typed, from, homedir()),
     mentions: (query, from) => mentions(query, from),
+    code: (path, from) => readCode(path, from, homedir()),
     pick: async () => {
       const [path] = await chatWindow.openDialog({
         properties: ['openDirectory', 'createDirectory'],

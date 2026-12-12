@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
 import type { FolderListing } from '@shared/folders'
+import { fitRange, numberedLines, rangeText, type LineRange } from '@shared/linked-lines'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 import { fileToAttachment, IMAGE_TYPES } from './attachments'
@@ -109,4 +110,34 @@ export function setTicked(draft: string, key: number, read: { path: string; inpu
     const ticked = { ...folder, folder: { ...folder.folder, ticked: read.map((r) => r.path) } }
     return { ...d, attachments: [...rest.slice(0, at), ticked, ...files, ...rest.slice(at + 1)] }
   })
+}
+
+/**
+ * Attaches lines of a text file to a chat's draft (Link code, 8.3), from a path as an `@path` takes
+ * one. Resolves to the attachment's name (`src/app.ts:30-40`), or null when there's no file there.
+ */
+export async function attachLines(
+  path: string,
+  range: LineRange,
+  chatId: string | null,
+): Promise<{ name: string } | null> {
+  const code = await api.folders.code(path, folderOf(chatId))
+  return code && addLines(code, range, chatId)
+}
+
+/**
+ * Adds a file's lines, each with its number, as a text attachment named by its path and range.
+ * A range past the end stops there; one that doesn't fit at all throws, saying why.
+ */
+export function addLines(
+  code: { name: string; lines: string[] },
+  range: LineRange,
+  chatId: string | null,
+): { name: string } {
+  const fitted = fitRange(range, code.lines.length, code.name.split('/').pop()!)
+  if ('error' in fitted) throw new Error(fitted.error)
+  const name = `${code.name}:${rangeText(fitted)}`
+  const data = new TextEncoder().encode(numberedLines(code.lines, fitted))
+  addToDraft(chatId, draftAttachment({ kind: 'text', name, mediaType: 'text/plain', data }))
+  return { name }
 }

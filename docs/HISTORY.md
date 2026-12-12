@@ -313,3 +313,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   Codex's) or a path typed as `cd` takes one. #177
 - **8.2 `@` mentions:** a menu as you type `@`, fuzzy over the chat's folder or folder by folder
   for a path; ↩ attaches, Tab completes. #178
+- **8.3 Link code:** `@path:30-40`, a pasted path with lines offered in a bar, and a "Link code…"
+  dialog with a clickable preview; the lines go with their numbers. #179

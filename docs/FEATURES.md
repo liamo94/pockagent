@@ -71,7 +71,7 @@ code (closing fences, ↩ and Tab inside a code block).
 - **`@` mentions** (shipped). `@src/core/chats` attaches a file or folder, with path autocomplete
   from a project folder or your home folder. Later the same menu can mention chats and MCP
   resources. Exact context beats the model guessing.
-- **Link code** (Phase 8). Point at a few lines of a file, not the whole thing. Type
+- **Link code** (shipped). Point at a few lines of a file, not the whole thing. Type
   `@path/to/file:30` for one line or `@path/to/file:30-40` for a range, or paste a path in that form
   and it's recognised. (A dash, not `30:40`, because editors and compilers read `file:30:40` as line
   30, column 40.) A "Link code" command in the composer and ⌘K does the same without the syntax:

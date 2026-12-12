@@ -33,6 +33,7 @@ import { currentMessages, currentModelInfo } from '@shared/command-context'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { folderChangedTo, shortPath } from '@shared/folders'
+import { linkedLines, rangeLabel } from '@shared/linked-lines'
 import { foldKey } from '@shared/open-folds'
 import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
@@ -246,6 +247,9 @@ function describeSent(
       title: pdfWhyText(pdf.why, pdf.limit) + scan,
     }
   }
+  // Lines of a file (Link code, 8.3) say which, rather than how big they are.
+  const lines = linkedLines(a.name)
+  if (lines) return { icon: FileTextIcon, detail: rangeLabel(lines.range) }
   return { icon: FileTextIcon, detail: a.document ? documentSummary(a.document) : formatBytes(a.size) }
 }
 

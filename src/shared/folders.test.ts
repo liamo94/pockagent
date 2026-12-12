@@ -145,6 +145,9 @@ describe('mentionAt', () => {
     expect(mentionAt('me@example', 10)).toBeNull()
     expect(mentionAt('@https://example.com', 20)).toBeNull()
     expect(mentionAt('no at sign', 5)).toBeNull()
+    // Typing the lines after a path (Link code).
+    expect(mentionAt('@src/a.ts:', 10)).toBeNull()
+    expect(mentionAt('@src/a.ts:30-4', 14)).toBeNull()
   })
 })
 

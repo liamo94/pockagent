@@ -8,6 +8,7 @@ import {
   ClockIcon,
   CopyIcon,
   EyeIcon,
+  FileCodeIcon,
   FolderPlusIcon,
   GlobeIcon,
   PaperclipIcon,
@@ -15,6 +16,7 @@ import {
   PlusIcon,
   ReplaceIcon,
   SquareIcon,
+  TextSelectIcon,
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -23,6 +25,7 @@ import { chipLabel, chipOffer } from '@shared/clipboard-chip'
 import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
+import { linkedLines, pathAndLines, pastedLines, rangeLabel } from '@shared/linked-lines'
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
@@ -41,7 +44,7 @@ import {
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
 import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage, stopWaiting } from '@/lib/attach'
-import { attachPath } from '@/lib/folders'
+import { attachLines, attachPath } from '@/lib/folders'
 import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
@@ -101,6 +104,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const setFolderPicker = useStore((s) => s.setFolderPicker)
   /** A link you pasted on its own, offered as a page to attach. */
   const [linkOffer, setLinkOffer] = useState<string | null>(null)
+  /** A path with lines pasted on its own (`src/app.ts:30-40`), offered as those lines (8.3). */
+  const [linesOffer, setLinesOffer] = useState<string | null>(null)
   /**
    * The `@path`s tried in each chat's draft ('' is the new chat), so each is looked up once, with
    * whether it attached anything once the lookup is done: sending waits for the ones under way.
@@ -184,6 +189,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return true
     }
     try {
+      // `@src/app.ts:30-40`: those lines of it (Link code, 8.3), named by its path and range.
+      const withLines = pathAndLines(path)
+      if (withLines) {
+        const lines = await attachLines(withLines.path, withLines.range, to)
+        if (lines) renameMention(path, lines.name, to)
+        return !!lines
+      }
       const found = await attachPath(path, to)
       if (found && 'audio' in found) void addAudio(found.audio, to).then((a) => a && renameMention(path, a.name, to))
       else if (found) renameMention(path, found.name, to)
@@ -338,6 +350,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
     secretsStop.dismiss()
     setLinkOffer(null)
+    setLinesOffer(null)
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
     pastedMentions.current.delete(chatId ?? '')
@@ -417,6 +430,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // A link on its own goes in as text, as you pasted it, with an offer to attach its page.
     const pasted = e.clipboardData.getData('text/plain')
     if (isWebUrl(pasted.trim())) setLinkOffer(pasted.trim())
+    setLinesOffer(pastedLines(pasted))
     // Any `@path` in it is attached by sending, which stops to show what it attached first.
     const fromPaste = inDraft(pastedMentions.current, chatId, () => new Set<string>())
     for (const m of findMentions(pasted)) fromPaste.add(m.path)
@@ -491,6 +505,32 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <XIcon className="size-3" />
           </button>
         </div>
+      )}
+      {linesOffer && text.includes(linesOffer) && (
+        <LinesOffer
+          pasted={linesOffer}
+          onAttach={() => {
+            const offer = linesOffer
+            const to = chatId
+            const split = pathAndLines(offer)!
+            setLinesOffer(null)
+            focusComposer()
+            // What you pasted becomes the mention of what it attached, as a typed `@path` does.
+            void attachLines(split.path, split.range, to).then(
+              (lines) => {
+                if (!lines) return void toast.error(`There’s no file at ${split.path}.`)
+                triedIn(to).set(lines.name, Promise.resolve(true))
+                const written = /\s/.test(lines.name) ? `@"${lines.name}"` : `@${lines.name}`
+                updateDraft(to, (draft) => ({ ...draft, text: draft.text.replace(offer, written) }))
+              },
+              (error: Error) => toast.error(error.message),
+            )
+          }}
+          onDismiss={() => {
+            setLinesOffer(null)
+            focusComposer()
+          }}
+        />
       )}
       {clipboardOffer && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
@@ -785,6 +825,34 @@ function SlashMenu({
   )
 }
 
+/** Offers the lines a path you pasted points at (`src/app.ts:30-40`), as a pasted link is offered as a page. */
+function LinesOffer({ pasted, onAttach, onDismiss }: { pasted: string; onAttach: () => void; onDismiss: () => void }) {
+  const lines = linkedLines(pasted)!
+  return (
+    <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onAttach}
+        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+      >
+        <FileCodeIcon className="size-3.5 shrink-0 text-teal" />
+        <span className="truncate text-muted-foreground">
+          Attach {rangeLabel(lines.range).toLowerCase()} of {lines.file}
+        </span>
+        <PlusIcon className="size-3.5 shrink-0" />
+      </button>
+      <button
+        type="button"
+        aria-label="Don’t attach the lines"
+        className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+        onClick={onDismiss}
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
+  )
+}
+
 /**
  * Whether this chat came from acting on selected text with an action that replaces it, and its
  * last reply has finished, so ↩ can paste it over the selection.
@@ -857,6 +925,7 @@ const ATTACH_ITEMS = [
   { id: 'attach-screenshot', label: 'Screenshot', icon: CameraIcon },
   { id: 'attach-page', label: 'Page…', icon: GlobeIcon },
   { id: 'attach-folder', label: 'Folder…', icon: FolderPlusIcon },
+  { id: 'link-code', label: 'Code lines…', icon: TextSelectIcon },
   // Not an attachment, but it's what else goes with the message (6.34).
   { id: 'choose-shape', label: 'Reply shape…', icon: BracesIcon },
 ] as const
