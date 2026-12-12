@@ -207,3 +207,38 @@ export function folderChangedTo(
   const [before, message] = [messages[index - 1], messages[index]]
   return before && message && before.folder !== message.folder ? { folder: message.folder } : null
 }
+
+/**
+ * The `@` being typed at `caret`, for the `@` menu (8.2): where the `@` is and what's typed after it
+ * so far, quoted (`@"My Fo`) or not. Null when the caret isn't in one, or it's a link.
+ */
+export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
+  const match = /(^|[\s`(])@(?:"([^"\n]*)|([^\s`"]*))$/.exec(text.slice(0, caret))
+  if (!match) return null
+  const query = match[2] ?? match[3] ?? ''
+  return /^https?:/i.test(query) ? null : { start: match.index + match[1]!.length, query }
+}
+
+/**
+ * How the `@` menu writes a path: as a mention `findMentions` reads, so one in the folder's top
+ * level gets `./` (`@./README.md`, not `@README.md`, which could be a name), and one with spaces
+ * is quoted.
+ */
+export function mentionFor(path: string): string {
+  const written = path.includes('/') || path.startsWith('~') ? path : `./${path}`
+  return /\s/.test(written) ? `@"${written}"` : `@${written}`
+}
+
+/**
+ * The text with the `@` at `start` (and the rest of its word after `caret`) replaced by `written`,
+ * and where the caret goes: just after it.
+ */
+export function replaceMention(
+  text: string,
+  start: number,
+  caret: number,
+  written: string,
+): { text: string; caret: number } {
+  const end = caret + (/^[^\s]*/.exec(text.slice(caret))?.[0].length ?? 0)
+  return { text: text.slice(0, start) + written + text.slice(end), caret: start + written.length }
+}

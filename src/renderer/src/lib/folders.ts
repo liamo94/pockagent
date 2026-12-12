@@ -43,9 +43,15 @@ export async function chooseFolder(): Promise<void> {
   if (listing) addFolder(listing, chatId, { pick: true })
 }
 
+/** The folder a chat's `@path`s start from (8.1): the one it's linked to, or a new chat's. */
+export function folderOf(chatId: string | null): string | null {
+  const { chats, draftFolder } = useStore.getState()
+  return chatId ? (chats.find((c) => c.id === chatId)?.folder ?? null) : draftFolder
+}
+
 /**
- * Attaches what's at a path you dropped or typed after `@`: a folder, opening the picker if `pick`,
- * or a file. Resolves to the name it attached as, or null when there's nothing there. Audio isn't
+ * Attaches what's at a path you dropped or typed after `@`, from the chat's folder: a folder,
+ * opening the picker if `pick`, or a file. Resolves to the name it attached as, or null when there's nothing there. Audio isn't
  * attached here: it comes back as a file, for the composer to transcribe with a chip saying so.
  */
 export async function attachPath(
@@ -53,7 +59,7 @@ export async function attachPath(
   chatId: string | null,
   { pick = false } = {},
 ): Promise<{ name: string } | { audio: File } | null> {
-  const found = await api.folders.open(path)
+  const found = await api.folders.open(path, folderOf(chatId))
   if (!found) return null
   if ('folder' in found) {
     addFolder(found.folder, chatId, { pick })

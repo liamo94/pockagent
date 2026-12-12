@@ -311,3 +311,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **Review** of group A. #176
 - **8.1 Link folder:** a chat's working folder, from recent folders (yours, Claude Code's and
   Codex's) or a path typed as `cd` takes one. #177
+- **8.2 `@` mentions:** a menu as you type `@`, fuzzy over the chat's folder or folder by folder
+  for a path; ↩ attaches, Tab completes. #178

@@ -68,7 +68,7 @@ code (closing fences, ↩ and Tab inside a code block).
 - **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.
-- **`@` mentions** (Phase 8). `@src/core/chats` attaches a file or folder, with path autocomplete
+- **`@` mentions** (shipped). `@src/core/chats` attaches a file or folder, with path autocomplete
   from a project folder or your home folder. Later the same menu can mention chats and MCP
   resources. Exact context beats the model guessing.
 - **Link code** (Phase 8). Point at a few lines of a file, not the whole thing. Type
@@ -174,7 +174,7 @@ pages, and Backspace goes back.
   harnesses like Claude Code scope what they read and change to it (and pick up the folder's
   CLAUDE.md), so the folder decides what the agent can see._
 - **Recent folders without the worktrees.** Git worktrees (T3 Code's, Claude Code's) fill Link
-  folder…'s list, one per branch, and go once the branch merges. List each under its repo, or
+  folder…'s list and the `@` menu without a folder, one per branch, and go once the branch merges. List each under its repo, or
   leave out folders in a known worktree folder.
 - **Attach folder… starts in the linked folder.** macOS's folder dialog opens at the chat's
   folder rather than wherever it was last.

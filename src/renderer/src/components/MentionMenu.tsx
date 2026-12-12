@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { FileIcon, FolderIcon } from 'lucide-react'
+import { mentionAt, mentionFor, replaceMention } from '@shared/folders'
+import type { MentionItem } from '@shared/types'
+import { api } from '@/lib/api'
+import { folderOf } from '@/lib/folders'
+import { cn } from '@/lib/utils'
+
+/**
+ * The `@` menu (8.2): typing `@` at the start of a word lists files and folders from the chat's
+ * folder (core/folders/mention-search.ts), narrowing as you type. ↩ attaches the one picked, as a
+ * space after a typed `@path` does; Tab writes its path in, going into a folder; Esc closes it.
+ * Nothing attaches unless you pick, so `@liam` as a name costs one Esc or a space.
+ */
+export function useMentionMenu({
+  text,
+  caret,
+  chatId,
+  setText,
+  attach,
+}: {
+  text: string
+  caret: number | null
+  chatId: string | null
+  /** Puts new text in the draft and the caret where it says. */
+  setText: (text: string, caret: number) => void
+  /** Attaches what's at a path, as a typed `@path` does. */
+  attach: (path: string) => void
+}) {
+  const at = caret === null ? null : mentionAt(text, caret)
+  const from = folderOf(chatId)
+  const [found, setFound] = useState<{ query: string; from: string | null; items: MentionItem[] }>({
+    query: '',
+    from: null,
+    items: [],
+  })
+  const [index, setIndex] = useState(0)
+  // The `@` Esc closed the menu on, so it stays closed until you start another.
+  const [closedAt, setClosedAt] = useState<number | null>(null)
+  const query = at?.query ?? null
+  useEffect(() => {
+    if (query === null) return
+    let current = true
+    void api.folders.mentions(query, from).then(
+      (items) => current && setFound({ query, from, items }),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [query, from])
+  // What was found for an earlier key stays until this one's comes, so the menu doesn't flicker.
+  const items = at && at.start !== closedAt ? found.items : []
+  const picked = items[Math.min(index, items.length - 1)]
+
+  const write = (item: MentionItem, attaching: boolean): void => {
+    if (!at || caret === null) return
+    const written = attaching ? mentionFor(item.path) : mentionFor(item.dir ? `${item.path}/` : item.path)
+    // Attaching ends the mention with a space, unless one follows already.
+    const space = attaching && !/^\s/.test(text.slice(caret)) ? ' ' : ''
+    const replaced = replaceMention(text, at.start, caret, written + space)
+    setText(replaced.text, replaced.caret + (attaching && !space ? 1 : 0))
+    setIndex(0)
+    if (attaching) attach(written.slice(1).replace(/^"|"$/g, ''))
+  }
+
+  /** Handles a key while the menu is open. True if it was the menu's. */
+  const onKey = (e: KeyboardEvent): boolean => {
+    if (items.length === 0 || e.metaKey || e.altKey || e.ctrlKey) return false
+    const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (move) setIndex((items.indexOf(picked!) + move + items.length) % items.length)
+    else if (e.key === 'Enter' && !e.shiftKey) write(picked!, true)
+    else if (e.key === 'Tab' && !e.shiftKey) write(picked!, false)
+    else if (e.key === 'Escape') setClosedAt(at!.start)
+    else return false
+    e.preventDefault()
+    return true
+  }
+
+  return {
+    open: items.length > 0,
+    items,
+    picked,
+    onKey,
+    pick: (item: MentionItem) => write(item, true),
+    hover: setIndex,
+    /** Starts the picked entry at the top whenever what's typed changes. */
+    reset: () => setIndex(0),
+  }
+}
+
+export const mentionOptionId = (index: number): string => `mention-${index}`
+
+/** The `@` menu above the composer. The text box keeps the keyboard; a click picks without taking it. */
+export function MentionMenu({
+  items,
+  picked,
+  onPick,
+  onHover,
+}: {
+  items: MentionItem[]
+  picked: MentionItem | undefined
+  onPick: (item: MentionItem) => void
+  onHover: (index: number) => void
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  const pickedIndex = picked ? items.indexOf(picked) : -1
+  useEffect(() => {
+    if (pickedIndex >= 0)
+      list.current?.querySelector(`#${mentionOptionId(pickedIndex)}`)?.scrollIntoView({ block: 'nearest' })
+  }, [pickedIndex])
+  return (
+    <div
+      ref={list}
+      id="mention-menu"
+      role="listbox"
+      aria-label="Files and folders"
+      className="absolute right-0 bottom-full left-0 mb-2 max-h-64 overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg"
+    >
+      {items.map((item, index) => (
+        <div
+          key={`${item.where}/${item.path}`}
+          id={mentionOptionId(index)}
+          role="option"
+          aria-selected={item === picked}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            onPick(item)
+          }}
+          onMouseMove={() => onHover(index)}
+          className={cn(
+            'flex cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm',
+            item === picked && 'bg-accent',
+          )}
+        >
+          {item.dir ? (
+            <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
+          <span className="shrink-0 font-medium">{item.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{item.where}</span>
+        </div>
+      ))}
+    </div>
+  )
+}

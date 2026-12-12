@@ -1,0 +1,101 @@
+import { readdir } from 'node:fs/promises'
+import { basename, dirname } from 'node:path'
+import { walkFolder } from '@core/ai/context/folder'
+import { shortPath } from '@shared/folders'
+import { fuzzySort } from '@shared/fuzzy'
+import type { MentionItem } from '@shared/types'
+import { folderPath } from './working-folder'
+
+/**
+ * The `@` menu's search (8.2). A plain word searches every file and folder in the chat's folder
+ * fuzzily, following .gitignore, the way Claude Code's `@` and Cursor's ⌘P do: "chatserv" finds
+ * `src/core/chats/chat-service.ts`. A path (`src/`, `~/`, `/`, `../`) steps through folders one
+ * level at a time instead, like Tab in a shell. Without a folder, a word searches the folders you
+ * used lately (working-folder.ts) and your home folder's top level.
+ */
+
+/** The most the menu lists. */
+const MAX_ITEMS = 50
+/** How long a folder's listing is reused, so each key doesn't walk the folder again. */
+const LISTING_FOR_MS = 30_000
+
+/** Typed as a path to step through, rather than a word to search for. */
+const isPath = (query: string): boolean => /^(~|\.{1,2}(\/|$)|\/)/.test(query) || query.includes('/')
+
+export interface MentionSearchDeps {
+  home: string
+  /** Folders used lately, newest first (`recentFolders`). */
+  recent: () => Promise<string[]>
+  now?: () => number
+}
+
+export function mentionSearch({ home, recent, now = Date.now }: MentionSearchDeps) {
+  const listings = new Map<string, { at: number; entries: Promise<{ path: string; dir: boolean }[]> }>()
+
+  /** Every file and folder in `root` that .gitignore doesn't hide, by its path inside it. */
+  const listing = (root: string): Promise<{ path: string; dir: boolean }[]> => {
+    const kept = listings.get(root)
+    if (kept && now() - kept.at < LISTING_FOR_MS) return kept.entries
+    const entries = walkFolder(root).then(
+      ({ entries }) => entries.filter((e) => !e.ignored).map(({ path, dir }) => ({ path, dir })),
+      () => [],
+    )
+    listings.set(root, { at: now(), entries })
+    return entries
+  }
+
+  /** What the `@` menu lists for `query` (what's typed after `@`), from the chat's folder `from`. */
+  return async function search(query: string, from: string | null): Promise<MentionItem[]> {
+    if (isPath(query)) return stepThrough(query, from, home)
+    if (from) {
+      const entries = await listing(from)
+      const shown = query
+        ? fuzzySort(entries, query, (e) => `${basename(e.path)}\n${e.path}`)
+        : // Before you type, the folder's top level, folders first.
+          entries.filter((e) => !e.path.includes('/')).sort((a, b) => Number(b.dir) - Number(a.dir))
+      return shown.slice(0, MAX_ITEMS).map(({ path, dir }) => ({
+        path,
+        name: basename(path),
+        dir,
+        where: dirname(path) === '.' ? basename(from) : dirname(path),
+      }))
+    }
+    const folders = (await recent()).map((path) => ({ path: shortPath(path, home), dir: true, full: path }))
+    const top = (await entriesIn(home, false)).map((e) => ({ path: `~/${e.name}`, dir: e.dir, full: '' }))
+    const seen = new Set(folders.map((f) => f.path))
+    const all = [...folders, ...top.filter((e) => !seen.has(e.path))]
+    return fuzzySort(all, query, (e) => `${basename(e.path)}\n${e.path}`)
+      .slice(0, MAX_ITEMS)
+      .map(({ path, dir }) => ({ path, name: basename(path), dir, where: dirname(path) }))
+  }
+}
+
+/** A path typed so far (`src/co`), completed from what's in its folder (`src/`). */
+async function stepThrough(query: string, from: string | null, home: string): Promise<MentionItem[]> {
+  const typedDir = query === '~' ? '~/' : query.slice(0, query.lastIndexOf('/') + 1)
+  const rest = query === '~' ? '' : query.slice(typedDir.length)
+  const dir = folderPath(typedDir || '.', from, home)
+  const entries = await entriesIn(dir, rest.startsWith('.'))
+  // As Tab does in a shell: what starts with what you typed, or failing that, a fuzzy match.
+  const starting = entries.filter((e) => e.name.toLowerCase().startsWith(rest.toLowerCase()))
+  return (
+    (starting.length > 0 ? starting : fuzzySort(entries, rest, (e) => e.name))
+      .slice(0, MAX_ITEMS)
+      // Where it is, as you typed it: `src`, `~`, or the folder's name for its top level.
+      .map(({ name, dir: isDir }) => ({
+        path: typedDir + name,
+        name,
+        dir: isDir,
+        where: typedDir.replace(/(.)\/$/, '$1') || basename(dir),
+      }))
+  )
+}
+
+/** What's in a folder, folders first, then by name. Hidden ones only when you've typed a dot. */
+async function entriesIn(dir: string, hidden: boolean): Promise<{ name: string; dir: boolean }[]> {
+  const items = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  return items
+    .filter((d) => (hidden || !d.name.startsWith('.')) && d.name !== '.git' && d.name !== '.DS_Store')
+    .map((d) => ({ name: d.name, dir: d.isDirectory() }))
+    .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
+}

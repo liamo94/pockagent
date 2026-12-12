@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
-import { expandPath, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
-import { findFolder, recentFolders } from '@core/folders/working-folder'
+import { folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
+import { mentionSearch } from '@core/folders/mention-search'
+import { findFolder, folderPath, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
 import { audioType, MAX_AUDIO_BYTES } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
@@ -19,6 +20,10 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
    * oldest are forgotten past MAX_OPENED; a chip that old says to attach its folder again.
    */
   const opened = new Map<string, string>()
+  const mentions = mentionSearch({
+    home: homedir(),
+    recent: async () => recentFolders(homedir(), await store.listChats()),
+  })
 
   const list = async (root: string): Promise<FolderListing> => {
     const { name, entries, truncated } = await walkFolder(root)
@@ -33,8 +38,8 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
       const [path] = await chatWindow.openDialog({ properties: ['openDirectory'], buttonLabel: 'Attach' })
       return path ? list(path) : null
     },
-    open: async (path) => {
-      const full = expandPath(path, homedir())
+    open: async (path, from = null) => {
+      const full = folderPath(path, from, homedir())
       const info = await stat(full).catch(() => null)
       if (info?.isDirectory()) return { folder: await list(full) }
       if (!info?.isFile()) return null
@@ -59,6 +64,7 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
     home: async () => homedir(),
     recent: async () => recentFolders(homedir(), await store.listChats()),
     find: (typed, from) => findFolder(typed, from, homedir()),
+    mentions: (query, from) => mentions(query, from),
     pick: async () => {
       const [path] = await chatWindow.openDialog({
         properties: ['openDirectory', 'createDirectory'],

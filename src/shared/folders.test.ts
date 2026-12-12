@@ -9,9 +9,12 @@ import {
   folderTokenLimit,
   isLockfile,
   looksLikePath,
+  mentionAt,
+  mentionFor,
   mayHoldSecrets,
   mentionBefore,
   renameMentions,
+  replaceMention,
   shortPath,
   ticksWithFolder,
 } from './folders'
@@ -124,5 +127,39 @@ describe('folderChangedTo', () => {
       { folder: null },
       null,
     ])
+  })
+})
+
+describe('mentionAt', () => {
+  it('finds the @ being typed at the caret, for the @ menu', () => {
+    expect(mentionAt('look at @src/co', 15)).toEqual({ start: 8, query: 'src/co' })
+    expect(mentionAt('@', 1)).toEqual({ start: 0, query: '' })
+    expect(mentionAt('(@chat', 6)).toEqual({ start: 1, query: 'chat' })
+    expect(mentionAt('see @"My Fo', 11)).toEqual({ start: 4, query: 'My Fo' })
+    // Only up to the caret.
+    expect(mentionAt('@src/core more', 4)).toEqual({ start: 0, query: 'src' })
+  })
+
+  it('finds none after a space, inside a word, or in a link', () => {
+    expect(mentionAt('@src done', 9)).toBeNull()
+    expect(mentionAt('me@example', 10)).toBeNull()
+    expect(mentionAt('@https://example.com', 20)).toBeNull()
+    expect(mentionAt('no at sign', 5)).toBeNull()
+  })
+})
+
+describe('mentionFor and replaceMention', () => {
+  it('writes a path as a mention findMentions reads', () => {
+    expect(mentionFor('src/app.ts')).toBe('@src/app.ts')
+    expect(mentionFor('README.md')).toBe('@./README.md')
+    expect(mentionFor('~/My Notes')).toBe('@"~/My Notes"')
+    for (const path of ['src/app.ts', 'README.md', '~/My Notes']) {
+      expect(findMentions(mentionFor(path)).length).toBe(1)
+    }
+  })
+
+  it('replaces the @ being typed, and the rest of its word, putting the caret after', () => {
+    expect(replaceMention('see @sr and', 4, 7, '@src/')).toEqual({ text: 'see @src/ and', caret: 9 })
+    expect(replaceMention('@srXYZ end', 0, 3, '@src/')).toEqual({ text: '@src/ end', caret: 5 })
   })
 })

@@ -277,10 +277,3 @@ export async function readFolderFile(root: string, path: string, maxBytes: numbe
   if (info.size > maxBytes) throw new Error(`${path} is too large to attach.`)
   return new Uint8Array(await readFile(real))
 }
-
-/** A path you typed after `@`: `~` is your home folder, and a path that doesn't start at `/` starts there too. */
-export function expandPath(path: string, home: string): string {
-  if (path === '~') return home
-  if (path.startsWith('~/')) return join(home, path.slice(2))
-  return isAbsolute(path) ? path : join(home, path)
-}

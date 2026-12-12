@@ -7,13 +7,14 @@ import type {
   ChatInfo,
   ChatSettings,
   DeletedVersion,
+  DocumentInfo,
+  Memory,
+  MentionItem,
   Message,
   ModelInfo,
   ModelRef,
-  DocumentInfo,
   NewChat,
   PdfInfo,
-  Memory,
   Persona,
   PersonaPatch,
   Pin,
@@ -27,10 +28,10 @@ import type {
   RequestSummary,
   SavedPrompt,
   SavedPromptPatch,
-  UsageEntry,
   SearchResult,
   Settings,
   TranscriptionLanguages,
+  UsageEntry,
 } from './types'
 import type { FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
@@ -237,10 +238,14 @@ export interface PockagentApi {
     /** Asks for a folder with macOS's open dialog, and lists it. Null if you cancel. */
     choose(): Promise<FolderListing | null>
     /**
-     * Lists the folder at a path you dropped or typed after `@` (from your home folder), or reads
-     * the file there. Null when there's nothing there.
+     * Lists the folder at a path you dropped or typed after `@`, or reads the file there. A path
+     * that doesn't start at `/` or `~` starts at the chat's folder `from`, or your home folder.
+     * Null when there's nothing there.
      */
-    open(path: string): Promise<{ folder: FolderListing } | { file: { name: string; data: Uint8Array } } | null>
+    open(
+      path: string,
+      from?: string | null,
+    ): Promise<{ folder: FolderListing } | { file: { name: string; data: Uint8Array } } | null>
     /** Reads files you ticked, by their paths in a folder `choose` or `open` listed. */
     read(
       folderId: string,
@@ -257,6 +262,8 @@ export interface PockagentApi {
     find(typed: string, from: string | null): Promise<string | null>
     /** Asks for a folder to link with macOS's open dialog. Null if you cancel. */
     pick(): Promise<string | null>
+    /** What the composer's `@` menu lists for what's typed after `@`, from the chat's folder (8.2). */
+    mentions(query: string, from: string | null): Promise<MentionItem[]>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -520,7 +527,16 @@ export const API_METHODS = {
     choose: true,
     screenshot: true,
   },
-  folders: { choose: true, open: true, read: true, home: true, recent: true, find: true, pick: true },
+  folders: {
+    choose: true,
+    open: true,
+    read: true,
+    home: true,
+    recent: true,
+    find: true,
+    pick: true,
+    mentions: true,
+  },
   clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
   window: {
     ready: true,

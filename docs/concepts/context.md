@@ -192,8 +192,8 @@ README.md
 </folder>
 ```
 
-Typing `@~/dev/app` in a message attaches the folder too, and the text becomes `@app` once it
-has: the model can match that to `<folder name="app">`, and the full path, with your username in
+Typing `@~/dev/app` in a message attaches the folder too (a path that doesn't start at `~` or
+`/` starts at the chat's linked folder, below), and the text becomes `@app` once it has: the model can match that to `<folder name="app">`, and the full path, with your username in
 it, stays on your Mac.
 
 Each file you tick follows as its own attachment, named by its path in the folder
@@ -228,6 +228,10 @@ that folder scopes the agent: its file tools resolve paths from there, it reads 
 all. Picking the working directory picks what the agent can see and change. That's why
 pockagent's Claude Code still runs in an empty folder: running it in the linked one would hand a
 model with no approvals yet the run of your repo. Phase 9 adds the approvals first.
+
+It's also where the composer's `@` menu searches (8.2): typing `@chatserv` lists
+`src/core/chats/chat-service.ts` from the linked folder, the way Claude Code's `@` does. Picking
+one attaches it as above; the menu only saves you typing the path.
 
 The folder can change as the chat goes, and each message keeps the one it was written in, so a
 later message's `@src/app.ts` and an earlier one's can mean different files without either
