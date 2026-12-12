@@ -17,6 +17,7 @@ import {
   type CacheTtl,
   type KeepChats,
 } from '@shared/settings'
+import { settingEntry } from '@shared/setting-entries'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import type {
@@ -111,7 +112,7 @@ function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string
   const field = useRef<HTMLTextAreaElement>(null)
   const secrets = useSecretsBeforeSave('your custom instructions', { field })
   return (
-    <div className="px-3.5 py-2.5">
+    <div data-setting="Custom instructions" className="px-3.5 py-2.5">
       <div className="mb-1.5">Custom instructions</div>
       <Textarea
         ref={field}
@@ -332,8 +333,26 @@ function RecoveryCodeRow() {
   )
 }
 
+/** How long a row ⌘K jumped to stays highlighted. */
+const SHOWN_MS = 1600
+const SHOWN = ['ring-2', 'ring-inset', 'ring-teal/50']
+
 export function SettingsView() {
   const settings = useStore((s) => s.settings)
+  // Opened from ⌘K at a setting (8.15f): scrolled to its row, or its section, and highlighted.
+  const settingToShow = useStore((s) => s.settingToShow)
+  useEffect(() => {
+    if (!settingToShow || !settings) return
+    useStore.getState().showSetting(null)
+    const section = settingEntry(settingToShow)?.section
+    const row =
+      document.querySelector(`[data-setting="${CSS.escape(settingToShow)}"]`) ??
+      (section ? document.querySelector(`[data-section="${CSS.escape(section)}"]`) : null)
+    if (!row) return
+    row.scrollIntoView({ block: 'center' })
+    row.classList.add(...SHOWN)
+    setTimeout(() => row.classList.remove(...SHOWN), SHOWN_MS)
+  }, [settingToShow, settings])
   const providers = useStore((s) => s.providers)
   const defaultModel = useStore((s) => s.defaultModel)
   const personas = useStore((s) => s.personas)

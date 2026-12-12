@@ -721,6 +721,15 @@ export const COMMANDS = [
     why: () => 'link a folder that’s a project',
     aliases: ['project instructions'],
   },
+  // Hands the chat to another app (8.8): Claude Code, Codex, Claude, ChatGPT, T3 Code, a terminal.
+  {
+    id: 'continue-on',
+    title: 'Continue on…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && ctx.messages.some((m) => m.role === 'user'),
+    why: () => 'send a message first',
+    aliases: ['hand off', 'handoff', 'open in claude code', 'open in codex'],
+  },
   {
     id: 'chats-in-folder',
     title: 'Chats in folder…',

@@ -8,6 +8,27 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: a prompt chosen by folder reaches further than it looks (Review 3 of Phase 8)
+
+- **Instructions picked by place apply to everything under that place.** A project's block goes to
+  every chat linked inside its folder, so its reach is set by how high up the folder is, not by
+  anything in the chats. Claude Code is often run in the home folder, and making that a project by
+  itself would have changed the system prompt of every chat with a folder, and with it each one's
+  prompt cache, which only matches up to the first thing that differs. Claude Code has the same
+  shape: a `CLAUDE.md` in your home folder reaches every session started below it.
+
+See [context](concepts/context.md#projects).
+
+## 2026-12-12: moving a conversation means re-sending it (8.8 Continue on…)
+
+- **A conversation can't move between models; only its text can.** Nothing of a chat lives in
+  the model, so handing it to Claude Code or ChatGPT means sending its context again, to a model
+  that starts cold. The choice is between a summary (small, but lossy: whatever it leaves out is
+  gone) and the whole chat (exact, but long). An agent with file tools changes that trade: give
+  it the whole chat as a file and it reads what it needs, instead of all of it going in the prompt.
+
+See [compaction](concepts/compaction.md), whose summary prompt the handoff reuses.
+
 ## 2026-12-12: instructions that come from a place (8.6 Projects)
 
 - **Where instructions sit in the prompt matters as much as what they say.** A project's

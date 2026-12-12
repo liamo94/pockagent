@@ -175,6 +175,7 @@ describe('COMMANDS', () => {
       'New chat linked to this one',
       'Link code…',
       'Link folder…',
+      'Continue on…',
       'Reply shape…',
       'Rename chat…',
       'Archive chat',

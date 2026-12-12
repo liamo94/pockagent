@@ -202,14 +202,17 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
   )
 }
 
-/** A project's notes: pinned to every chat in it, each with a name. Saved when you leave a field. */
+/**
+ * A project's notes: pinned to every chat in it, each with a name. Saved when you leave a field,
+ * a note's text checked for secrets first, as a chat's pins are (7.16).
+ */
 function ProjectNotes({ notes, onChange }: { notes: ProjectNote[]; onChange: (notes: ProjectNote[]) => void }) {
   // What's typed, saved on leaving a field. Adding or removing one starts afresh from what's saved.
   const [drafts, setDrafts] = useState(notes)
   const edit = (id: string, patch: Partial<ProjectNote>): void =>
     setDrafts((all) => all.map((n) => (n.id === id ? { ...n, ...patch } : n)))
-  const save = (): void => {
-    if (drafts.some((d, i) => d.name !== notes[i]?.name || d.text !== notes[i]?.text)) onChange(drafts)
+  const save = (next = drafts): void => {
+    if (next.some((d, i) => d.name !== notes[i]?.name || d.text !== notes[i]?.text)) onChange(next)
   }
   const add = (): void => {
     const next = [...drafts, { id: crypto.randomUUID(), name: `Note ${drafts.length + 1}`, text: '' }]
@@ -233,29 +236,67 @@ function ProjectNotes({ notes, onChange }: { notes: ProjectNote[]; onChange: (no
         </Button>
       </div>
       {drafts.map((note) => (
-        <div key={note.id} className="flex flex-col gap-1 rounded-lg border p-2">
-          <div className="flex items-center gap-1">
-            <Input
-              aria-label="Note name"
-              value={note.name}
-              onChange={(e) => edit(note.id, { name: e.target.value })}
-              onBlur={save}
-              className="h-7 text-xs font-medium"
-            />
-            <Button size="icon-sm" variant="ghost" aria-label={`Remove ${note.name}`} onClick={() => remove(note.id)}>
-              <XIcon className="size-3.5" />
-            </Button>
-          </div>
-          <Textarea
-            aria-label="Note"
-            value={note.text}
-            onChange={(e) => edit(note.id, { text: e.target.value })}
-            onBlur={save}
-            placeholder="e.g. Stack: Postgres 16, Node 24."
-            className="min-h-14 text-sm"
-          />
-        </div>
+        <ProjectNoteEditor
+          key={note.id}
+          note={note}
+          saved={notes.find((n) => n.id === note.id)?.text ?? ''}
+          edit={(patch) => edit(note.id, patch)}
+          save={save}
+          saveText={(text) => {
+            const next = drafts.map((n) => (n.id === note.id ? { ...n, text } : n))
+            setDrafts(next)
+            save(next)
+          }}
+          remove={() => remove(note.id)}
+        />
       ))}
+    </div>
+  )
+}
+
+function ProjectNoteEditor({
+  note,
+  saved,
+  edit,
+  save,
+  saveText,
+  remove,
+}: {
+  note: ProjectNote
+  /** Its text as saved, so leaving it unchanged doesn't check it again. */
+  saved: string
+  edit: (patch: Partial<ProjectNote>) => void
+  save: () => void
+  /** Saves the note's text, once it's been checked for secrets (and masked, if you chose). */
+  saveText: (text: string) => void
+  remove: () => void
+}) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const secrets = useSecretsBeforeSave('the note', { field })
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border p-2">
+      <div className="flex items-center gap-1">
+        <Input
+          aria-label="Note name"
+          value={note.name}
+          onChange={(e) => edit({ name: e.target.value })}
+          onBlur={() => save()}
+          className="h-7 text-xs font-medium"
+        />
+        <Button size="icon-sm" variant="ghost" aria-label={`Remove ${note.name}`} onClick={remove}>
+          <XIcon className="size-3.5" />
+        </Button>
+      </div>
+      <Textarea
+        ref={field}
+        aria-label="Note"
+        value={note.text}
+        onChange={(e) => edit({ text: e.target.value })}
+        onBlur={() => note.text !== saved && secrets.attempt(note.text, saveText)}
+        placeholder="e.g. Stack: Postgres 16, Node 24."
+        className="min-h-14 text-sm"
+      />
+      <SaveSecretsBar stop={secrets.stop} />
     </div>
   )
 }

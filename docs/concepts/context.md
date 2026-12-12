@@ -266,6 +266,11 @@ line above the block says to take what it says about the project and leave the s
 the model doesn't have. That's also why sending it is a switch: in a chat with no tools, half of
 it is instructions the model can't follow.
 
+A project reaches every chat linked anywhere inside its folder, so how high up the folder is sets
+how many chats it changes. That's why linking your home folder never makes it a project by itself
+(`agentProject` in `core/folders/projects.ts`), even though Claude Code has often run there: it
+would put one block in the system prompt of every chat with a folder.
+
 ## Other chats
 
 Another chat can go in too (8.4): Link a chat…, or `@` and its title, attaches it to your message

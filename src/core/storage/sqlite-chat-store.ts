@@ -1609,6 +1609,8 @@ export class SqliteChatStore implements ChatStore {
       const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @prompts'
       run(`DELETE FROM prompt_attachments WHERE deleted_at < @prompts OR prompt_id IN (${gonePrompts})`, { prompts })
       run('DELETE FROM prompts WHERE deleted_at < @prompts', { prompts })
+      // Nothing points at a project (a chat is in one by its folder), so a deleted one can go too.
+      run('DELETE FROM projects WHERE deleted_at < @prompts', { prompts })
     })()
     if (removed === 0) return
     // The search index only marks text deleted, keeping its words in the file until its parts are

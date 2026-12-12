@@ -6,6 +6,9 @@ import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage }
 import { MessageActionsPage } from './actions'
 import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
+import { HandoffPage } from './handoff-page'
+import { AskModelPage, PinNotePage, RememberPage } from './argument-pages'
+import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
@@ -21,6 +24,11 @@ interface Page {
   Body: ComponentType<PageProps>
   /** What it says when nothing matches, if not "Nothing found." */
   empty?: string
+  /**
+   * For a command that takes what you type (8.15e): the chip in the search box naming it, as Tab
+   * shows it ("Rename chat ›").
+   */
+  chip?: string
 }
 
 /** ⌘K's lists, which a command opens (`openPalette(page)`). A new one is an entry here. */
@@ -35,14 +43,19 @@ export const PAGES: Record<PalettePage, Page> = {
   pins: { placeholder: 'Search what’s pinned…', Body: PinsPage },
   chat: { placeholder: 'Search chats…', Body: ChatPage },
   running: { placeholder: 'Search running chats…', Body: RunningPage },
-  rename: { placeholder: 'New name…', Body: RenamePage },
+  rename: { placeholder: 'New name…', Body: RenamePage, chip: 'Rename chat' },
   appearance: { placeholder: 'Choose an appearance…', Body: AppearancePage },
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },
-  link: { placeholder: 'Paste or type a link…', Body: LinkPage, empty: 'A link to a web page, like example.com/post.' },
+  link: {
+    placeholder: 'Paste or type a link…',
+    Body: LinkPage,
+    empty: 'A link to a web page, like example.com/post.',
+    chip: 'Attach page',
+  },
   message: { placeholder: 'Search actions…', Body: MessageActionsPage },
-  folder: { placeholder: 'Search folders, or type a path…', Body: FolderPage },
+  folder: { placeholder: 'Search folders, or type a path…', Body: FolderPage, chip: 'Link folder' },
   'link-chat': { placeholder: 'Link a chat into this one…', Body: LinkChatPage },
   'linked-from': { placeholder: 'Search chats that link here…', Body: LinkedFromPage },
   projects: { placeholder: 'Start a new chat in…', Body: ProjectsPage },
@@ -52,4 +65,14 @@ export const PAGES: Record<PalettePage, Page> = {
     empty: 'No chats are linked to a folder yet.',
   },
   'filtered-chats': { placeholder: 'Search these chats…', Body: FilteredChatsPage },
+  continue: { placeholder: 'Continue this chat on…', Body: HandoffPage },
+  remember: {
+    placeholder: 'A fact to remember…',
+    Body: RememberPage,
+    chip: 'Remember',
+    empty: 'Type what to remember.',
+  },
+  'pin-note': { placeholder: 'A note to pin…', Body: PinNotePage, chip: 'Pin note', empty: 'Type a note to pin.' },
+  ask: { placeholder: 'Your question…', Body: AskModelPage, empty: 'Type a question.' },
+  setting: { placeholder: 'Choose…', Body: SettingChoicePage },
 }
