@@ -1,0 +1,43 @@
+import type { ComponentType } from 'react'
+import type { PalettePage } from '@/lib/store'
+import { ChatInfoPage } from '../ChatInfoPage'
+import { ShortcutsPage } from '../ShortcutsPage'
+import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage } from './chat-pages'
+import { MessageActionsPage } from './actions'
+import { ChatPage, RunningPage } from './chats'
+import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
+
+/** What every ⌘K list gets: the search, and `close`, which shuts ⌘K and then runs what was picked. */
+export interface PageProps {
+  query: string
+  close: (then: () => void) => void
+}
+
+interface Page {
+  /** The search box's placeholder. */
+  placeholder: string
+  Body: ComponentType<PageProps>
+  /** What it says when nothing matches, if not "Nothing found." */
+  empty?: string
+}
+
+/** ⌘K's lists, which a command opens (`openPalette(page)`). A new one is an entry here. */
+export const PAGES: Record<PalettePage, Page> = {
+  provider: { placeholder: 'Choose a provider…', Body: ProviderPage },
+  model: { placeholder: 'Choose a model…', Body: ModelPage },
+  thinking: { placeholder: 'Choose how hard it thinks…', Body: ThinkingPage },
+  rerun: { placeholder: 'Rerun the reply with…', Body: RerunPage },
+  shape: { placeholder: 'Ask for a reply shaped as…', Body: ShapePage },
+  alongside: { placeholder: 'Answer side by side with…', Body: AlongsidePage },
+  persona: { placeholder: 'Choose a persona…', Body: PersonaPage },
+  pins: { placeholder: 'Search what’s pinned…', Body: PinsPage },
+  chat: { placeholder: 'Search chats…', Body: ChatPage },
+  running: { placeholder: 'Search running chats…', Body: RunningPage },
+  rename: { placeholder: 'New name…', Body: RenamePage },
+  appearance: { placeholder: 'Choose an appearance…', Body: AppearancePage },
+  shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
+  info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
+  prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },
+  link: { placeholder: 'Paste or type a link…', Body: LinkPage, empty: 'A link to a web page, like example.com/post.' },
+  message: { placeholder: 'Search actions…', Body: MessageActionsPage },
+}

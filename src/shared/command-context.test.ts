@@ -33,6 +33,7 @@ const base: CommandState = {
   statuses: {},
   selectedMessageId: null,
   draftModel: null,
+  draftPreviousModel: null,
   draftSystemPrompt: null,
   draftReasoning: null,
   draftPersonaId: undefined,
@@ -48,6 +49,9 @@ const base: CommandState = {
   deletedChat: null,
   prompts: [],
   drafts: {},
+  alongside: {},
+  queued: {},
+  selection: null,
 }
 
 describe('commandContext', () => {
@@ -71,6 +75,39 @@ describe('commandContext', () => {
     }
     expect(commandContext(s).modelName).toBe('Claude Haiku 5.5')
     expect(currentModelInfo(s)).toBe(unticked)
+  })
+
+  it('offers the chat’s previous model while its provider is connected and has it', () => {
+    const sonnet = { providerId: 'anthropic', modelId: 'sonnet', name: 'Claude Sonnet' } as ModelInfo
+    const models = [...anthropic.models, sonnet]
+    const withPrevious = (previousModel: Chat['previousModel']): CommandState => ({
+      ...base,
+      models,
+      chats: [{ ...chat('c1'), previousModel }],
+    })
+    expect(commandContext(withPrevious(sonnet)).previousModel).toBe(sonnet)
+    expect(commandContext(withPrevious(null)).previousModel).toBeNull()
+    expect(commandContext(withPrevious({ providerId: 'anthropic', modelId: 'gone' })).previousModel).toBeNull()
+    // The same as the current one (switched back by hand) has nothing to swap to.
+    expect(commandContext(withPrevious({ providerId: 'anthropic', modelId: 'opus' })).previousModel).toBeNull()
+    const disconnected = { ...withPrevious(sonnet), providers: [{ ...anthropic, connected: false }] }
+    expect(commandContext(disconnected).previousModel).toBeNull()
+    // A new chat uses the one picked before its draft's model.
+    const draft = { ...base, models, currentChatId: null, draftModel: anthropic.models[0]!, draftPreviousModel: sonnet }
+    expect(commandContext(draft).previousModel).toBe(sonnet)
+  })
+
+  it('says when the finished reply replaces text selected in another app', () => {
+    const selection = { chatId: 'c1', replaces: true }
+    expect(commandContext({ ...base, selection }).replacing).toBe(true)
+    expect(commandContext({ ...base, selection: { ...selection, replaces: false } }).replacing).toBe(false)
+    expect(commandContext({ ...base, selection: { ...selection, chatId: 'c2' } }).replacing).toBe(false)
+    const running = {
+      ...base,
+      selection,
+      messages: { c1: [message('m1', 'user', 'hi'), message('m2', 'assistant', 'hel', 'streaming')] },
+    }
+    expect(commandContext(running).replacing).toBe(false)
   })
 
   it('has no chat while Settings covers it', () => {

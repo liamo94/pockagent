@@ -121,6 +121,24 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-palette': () => useStore.getState().togglePalette(),
   'choose-provider': () => useStore.getState().openPalette('provider'),
   'choose-model': () => useStore.getState().openPalette('model'),
+  'stop-side-by-side': () => useStore.getState().setAlongside(null),
+  'toggle-recording': (ctx) => reportErrors(api.settings.update({ recordRequests: !ctx.recording })),
+  'edit-queued-message': () => {
+    const { currentChatId, unqueueMessage } = useStore.getState()
+    if (currentChatId) unqueueMessage(currentChatId)
+  },
+  'jump-to-latest': () => useStore.getState().jumpToLatest(),
+  'message-actions': () => useStore.getState().openPalette('message'),
+  'previous-model': ({ previousModel: model }) => {
+    if (!model) return
+    const ref = { providerId: model.providerId, modelId: model.modelId }
+    reportErrors(
+      useStore
+        .getState()
+        .setModel(ref)
+        .then(() => void toast(`Switched to ${model.name}.`)),
+    )
+  },
   'choose-thinking': () => useStore.getState().openPalette('thinking'),
   'choose-persona': () => useStore.getState().openPalette('persona'),
   remember: () => useStore.getState().setRemembering(''),
@@ -264,7 +282,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
  * whether it ran. The `!`s in HANDLERS are safe because each command's `when` checks what its
  * handler needs.
  */
-export function runCommand(id: string): boolean {
+export function runCommand(id: CommandId): boolean {
   const command = findCommand(id)
   const ctx = commandContext(useStore.getState())
   // Global-only commands reach into the app you were in (⌃⌥A) or show the window, so not from inside it.

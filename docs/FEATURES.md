@@ -38,8 +38,10 @@ _Idea_ line says what it is.
   project, with Usage and spending limits per account.
   _Idea: the prompt cache belongs to the account (the organisation), so the same chat on another
   key starts cold and pays full price once._
-- **Switch models in a key** (Ongoing). A default shortcut for Choose model, and "Previous model"
-  to swap back and forth between two, the way ⌃Tab does for chats.
+- **Switch models in a key** (shipped). ⌘M chooses the model, and ⌃⌘M (Previous model) swaps
+  the chat back and forth between two, the way ⌃Tab does for chats.
+- **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
+  them, for when you move between more than two.
 - **xAI (Grok)** (Ongoing). Grok works through OpenRouter today; a direct provider would take an
   xAI key.
 - **Codex** on your ChatGPT plan (Phase 9).
@@ -205,10 +207,26 @@ pages, and Backspace goes back.
 
 How the palette itself works:
 
-- **Fuzzy matching.** "nwc" and "chat new" both find "New chat" (`shared/fuzzy.ts`).
-- **Recently used first.** The commands you last picked in ⌘K sit at the top before you type.
+- **Fuzzy matching.** "nwc" and "chat new" both find "New chat", "setings" finds Settings, and
+  aliases like "dark" find Appearance (`shared/fuzzy.ts`).
+- **Actions on a result** (shipped). ⌘↩ or → on a chat, model or saved prompt lists what you can
+  do with it; a selected message has "Actions for selected message…".
+- **Actions for what's inside a message.** A table's Copy and Paste as CSV or for a spreadsheet,
+  an image's Save image, an attachment's Describe: today only their buttons do these, so ⌘K
+  can't reach them. List them under the selected message's actions, or as their own results.
+- **Scopes** (shipped). `>`, `@`, `/` or `#` first narrows ⌘K to commands, chats, saved prompts or
+  models, shown as a chip that Backspace takes away.
+- **Suggested first** (shipped). Before you type, up to three commands that fit the moment: Stop,
+  Retry, Continue, Paste after ⌃⌥A, the selected message's actions.
+- **Often and lately used first.** What you pick most in ⌘K sits at the top before you type, and
+  wins ties once you do (shipped).
 - **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,
   without opening "Model: …" first.
+- **Say why a command doesn't apply** (shipped). Search for one that doesn't apply now and it's
+  listed dimmed with the reason: "Compact chat · needs a longer chat".
+- **More than 20 matching chats** (Ongoing). "Open chat…" shows every chat matching a search,
+  not the first 20 titles.
+- **Bold what matched** (Ongoing). ⌘K rows show which letters your search matched.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
   running, Compact in a short chat and Continue unless the reply was cut off. Keep doing that as the
   list grows.

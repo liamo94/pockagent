@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { addPick, readPicks, type Picks } from '@shared/frecency'
 import type { ModelInfo, ProviderId } from '@shared/types'
 import type { SpendingWarned } from '../ai/spending-limit'
 import { readJson, writeJson } from '../lib/json-file'
@@ -17,8 +18,8 @@ interface State {
   pinned: boolean
   /** How to reach providers that don't use an API key, e.g. where `claude` is installed. */
   connections: Partial<Record<ProviderId, unknown>>
-  /** Command IDs you last picked in ⌘K, newest first, so ⌘K can list them first. */
-  recentCommands: string[]
+  /** What you've picked in ⌘K and how much lately, so ⌘K can list it first (shared/frecency.ts). */
+  picks: Picks
   /** The last spending warning (core/ai/spending-limit.ts), so a restart doesn't give it again. */
   spendingWarned: SpendingWarned | null
   /**
@@ -33,14 +34,12 @@ interface State {
   refusedModels: Partial<Record<ProviderId, string[]>>
 }
 
-const MAX_RECENT_COMMANDS = 10
-
 const DEFAULT_STATE: State = {
   models: {},
   windowSizes: { compact: [440, 580], expanded: [980, 700] },
   pinned: false,
   connections: {},
-  recentCommands: [],
+  picks: {},
   spendingWarned: null,
   recoveryCodeSaved: false,
   refusedModels: {},
@@ -49,12 +48,18 @@ const DEFAULT_STATE: State = {
 export class AppState {
   private state: State
 
-  constructor(private path: string | null) {
-    const saved = path ? readJson<Partial<State>>(path, {}) : {}
+  constructor(
+    private path: string | null,
+    private now: () => number = Date.now,
+  ) {
+    const { recentCommands, ...saved } = path
+      ? readJson<Partial<State> & { recentCommands?: unknown }>(path, {})
+      : ({} as Partial<State> & { recentCommands?: unknown })
     this.state = {
       ...structuredClone(DEFAULT_STATE),
       ...saved,
       windowSizes: { ...DEFAULT_STATE.windowSizes, ...saved.windowSizes },
+      picks: readPicks(saved.picks, recentCommands, now()),
     }
   }
 
@@ -96,17 +101,15 @@ export class AppState {
     this.save()
   }
 
-  recentCommands(): string[] {
-    // state.json can be edited or come from another version; anything but a list of IDs starts over.
-    const saved: unknown = this.state.recentCommands
-    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+  picks(): Picks {
+    return this.state.picks
   }
 
-  /** Moves a command to the front of the recent list. Returns the new list. */
-  addRecentCommand(id: string): string[] {
-    this.state.recentCommands = [id, ...this.recentCommands().filter((c) => c !== id)].slice(0, MAX_RECENT_COMMANDS)
+  /** Notes a pick in ⌘K. Returns the new picks. */
+  addPick(key: string): Picks {
+    this.state.picks = addPick(this.state.picks, key, this.now())
     this.save()
-    return this.state.recentCommands
+    return this.state.picks
   }
 
   spendingWarned(): SpendingWarned | null {
