@@ -57,6 +57,15 @@ your data somewhere. Coding agents ask before running commands or editing files,
 pockagent. A tool with `needsApproval: true` waits for an `Approver` (`core/ai/tools/approval.ts`).
 The popup can't ask yet, so for now those tools are refused, and the model is told you said no.
 
+## Before tools: you run the command
+
+A tool result is only text that says what happened. pockagent's `!` commands (8.5) show it from
+the other side: `!git diff` in the composer runs on your Mac, and its output joins your message
+as `$ git diff` with its exit code, which is what a shell tool would hand back. The difference
+is who picks the command. With tools the model asks for one, and the loop runs it and sends the
+result; with `!` you do, before the model sees anything. Both need the same care, which is why
+`!` asks the first time in each folder, the way tools will ask for approval.
+
 ## What exists today
 
 The interface, the registry, approvals and the loop are built and tested. No tools ship yet. Web

@@ -6,12 +6,14 @@ import {
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
+  TerminalIcon,
   LoaderCircleIcon,
   ScanTextIcon,
   XIcon,
 } from 'lucide-react'
 import { audioSummary } from '@shared/audio'
 import { linkedLines, rangeLabel } from '@shared/linked-lines'
+import { commandOf } from '@shared/shell-commands'
 import { pageSummary } from '@shared/pages'
 import type { PdfWhy } from '@shared/pdf'
 import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
@@ -128,7 +130,9 @@ export function AttachmentChip({
   const box = size === 'sm' ? 'size-12' : 'size-14'
   // Lines of a file (Link code, 8.3): its own name, then which lines.
   const lines = linkedLines(name)
-  const Icon = audio ? AudioLinesIcon : page ? GlobeIcon : FileTextIcon
+  // What a `!` command printed (8.5): named after the command.
+  const command = commandOf(name)
+  const Icon = audio ? AudioLinesIcon : page ? GlobeIcon : command !== null ? TerminalIcon : FileTextIcon
   const open = waiting ? undefined : actions?.open
   const menu = attachmentMenu(name, waiting ? undefined : actions, 'absolute -top-1.5 right-4')
   return menu.wrap(
@@ -151,7 +155,7 @@ export function AttachmentChip({
           title={actions?.openLabel}
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
-            pdf || document || audio || page || waiting || lines ? 'max-w-60' : 'max-w-40',
+            pdf || document || audio || page || waiting || lines || command !== null ? 'max-w-60' : 'max-w-40',
             'relative flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
             open && 'cursor-default hover:border-teal',
           )}
@@ -165,7 +169,8 @@ export function AttachmentChip({
           )}
           <Icon className="relative size-4 shrink-0 text-muted-foreground" />
           <div className="relative min-w-0" title={lines ? name : undefined}>
-            <div className="truncate">{lines?.file ?? name}</div>
+            <div className={cn('truncate', command !== null && 'font-mono')}>{lines?.file ?? command ?? name}</div>
+            {command !== null && !waiting && <div className="truncate text-muted-foreground">Command output</div>}
             {lines && <div className="truncate text-muted-foreground">{rangeLabel(lines.range)}</div>}
             {pdf && <PdfLine pdf={pdf} />}
             {document && (

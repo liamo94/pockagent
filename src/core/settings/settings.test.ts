@@ -49,6 +49,18 @@ describe('AppState', () => {
     expect(new AppState(path).picks()).toEqual(picks)
   })
 
+  it('remembers the folders ! commands may run in', () => {
+    const path = join(tempDir(), 'state.json')
+    expect(new AppState(path).commandFolders()).toEqual([])
+    new AppState(path).allowCommands('/dev/a')
+    new AppState(path).allowCommands('/dev/b')
+    new AppState(path).allowCommands('/dev/a')
+    expect(new AppState(path).commandFolders()).toEqual(['/dev/b', '/dev/a'])
+    expect(new AppState(path).allowCommands('/dev/b', false)).toEqual(['/dev/a'])
+    writeFileSync(path, JSON.stringify({ commandFolders: ['/x', 3] }))
+    expect(new AppState(path).commandFolders()).toEqual(['/x'])
+  })
+
   it('remembers whether the window is pinned', () => {
     const path = join(tempDir(), 'state.json')
     expect(new AppState(path).pinned()).toBe(false)

@@ -56,8 +56,6 @@ each extra key its own provider.
 4. **Link other chats,** from the `@` menu and ⌘K, as a summary or the full text. The link shows as
    a chip that opens the chat, the linked chat lists what links to it, and "New chat linked to
    this one" starts one in a step.
-5. **`!` shell commands.** Run in the chat's folder with a timeout, confirm the first time per folder,
-   and attach the output. Redaction (7.1) checks the output.
 6. **Projects.** Chats that share instructions, files and a folder. Decide first whether a project
    is a folder, as in Claude Code, where every chat linked to that folder is in it, or a group that
    may have a folder, as in Claude's Projects. A folder suits coding chats and a group suits the
@@ -314,6 +312,9 @@ screen.
     message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
     in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
     top level's five.
+  - **Longer `!` commands** (from 8.5). `SHELL_TIMEOUT_MS` in `core/shell/shell-command.ts` stops
+    every command after 30 seconds, too short for `pnpm test` or a build. Let one run longer
+    when you ask, with its chip showing the time so far.
   - **Recent folders without the worktrees** (from 8.1). Link folder…'s list and the `@` menu
     without a folder (`recentFolders` in `core/folders/working-folder.ts`) fill with git
     worktrees, one per branch, which go once it merges: Liam's had 56 folders, most of them T3

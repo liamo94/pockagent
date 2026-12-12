@@ -1114,6 +1114,29 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     - **The "Link code…" dialog** (⌘K, and Code lines… in the attach menu): find the file as the
       `@` menu does, then click a line in the preview to start there and ⇧-click to end, or type
       the numbers. It shows the first 10,000 lines; later ones take typed numbers.
+- **`!` commands run on your Mac and attach what they print** (8.5, `core/shell/shell-command.ts`,
+  `renderer/src/lib/shell.ts`), like Claude Code's bash mode: `!git diff`, then ask about it.
+  - **↩ runs it; it doesn't send.** The `!git diff` line leaves the text box and a chip with its
+    output takes its place (other text stays); the next ↩ sends, so you ask your question about
+    what it printed. Removing the chip while it runs stops it.
+  - **Only what you type.** A draft runs only when you typed its leading `!` yourself; pasted
+    text starting with `!`, or a recalled message, goes as text. While it's armed, a line above
+    the composer says what ↩ will do.
+  - **Where:** the chat's linked folder (8.1), or your home folder without one, like a new
+    Terminal window. In your login shell (`$SHELL -l -c`), so its profile sets PATH and `git`,
+    `pnpm` and the rest are found. No pager (`PAGER=cat`), no colours (`NO_COLOR`, and escape
+    codes stripped), no input.
+  - **Asked once per folder.** The first command in a folder asks "Run commands in ~/dev/app?",
+    saying it can change files there as Terminal can. Yes is remembered in `state.json`;
+    Settings → Privacy lists the folders, each with Remove. Main refuses a folder you haven't
+    allowed, whatever the UI asks.
+  - **Limits:** stopped after 30 seconds (the chip says so, with what it printed so far), and
+    its process group goes with it, so `npm run` and its children stop too. Output past 60,000
+    characters keeps the first two thirds and the last third, with a note between, since a
+    build's errors are at the end.
+  - **What the model reads:** a text attachment named `$ git diff`: the command, the folder by
+    name (not its full path) and how it ended (`exit code 1`, `stopped after 30 seconds`), then
+    the output. The secrets check (7.1) reads it like any text you send.
   - **The picker** opens straight away from ⌘K or a drop, but not for `@path`, so it doesn't
     interrupt your typing; click the chip to open it. Several folders dropped at once open none.
     **Nothing is ticked at first**, so a folder sends only its tree unless you choose more.

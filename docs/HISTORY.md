@@ -317,3 +317,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   dialog with a clickable preview; the lines go with their numbers. #179
 - **8.12 Ticked files as they are when you send:** changed ticked and `@path` files are read again,
   trees listed again, and one that's gone stops ↩ once. #180
+- **8.5 `!` commands:** a typed `!git diff` runs in the chat's folder and attaches what it prints;
+  asked once per folder, listed in Settings → Privacy. #181

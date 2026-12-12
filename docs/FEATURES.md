@@ -65,9 +65,12 @@ either alone.
 Shipped: your messages render as Markdown, with a preview before sending (⌘⇧P) and help typing
 code (closing fences, ↩ and Tab inside a code block).
 
-- **`!` shell commands** (Phase 8). `!git diff` runs the command and attaches its output, like
+- **`!` shell commands** (shipped). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
   the first time.
+- **Longer `!` commands.** A `!` command stops after 30 seconds, which a test suite or a build
+  can outlast. Let one run longer when you ask (a setting, or a way to mark one command), with
+  its chip counting up and Stop on it.
 - **`@` mentions** (shipped). `@src/core/chats` attaches a file or folder, with path autocomplete
   from a project folder or your home folder. Later the same menu can mention chats and MCP
   resources. Exact context beats the model guessing.

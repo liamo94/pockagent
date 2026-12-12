@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: a tool result by hand (8.5 `!` commands)
+
+- **A tool result is just text about what happened.** `!git diff` attaches the command, where it
+  ran, its exit code and its output, which is what a coding agent's shell tool returns to the
+  model. Running it by hand shows what the model will get once it can ask for commands itself
+  (Phase 9): the same text, with the model choosing the command instead of you. The exit code
+  matters as much as the output: "exit code 1" with an empty output tells the model the command
+  failed quietly, where the output alone would look like nothing changed.
+
+See [tools](concepts/tools.md#before-tools-you-run-the-command).
+
 ## 2026-12-12: line numbers (8.3 Link code)
 
 - **A model can't count lines, so give it the numbers.** It reads tokens, not lines, and a
