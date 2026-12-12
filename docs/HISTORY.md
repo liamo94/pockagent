@@ -343,4 +343,4 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   chat's last messages, a model's price and limits, or a prompt's or persona's text. #191
 - **Review** of group C: ⌘K opening on the row highlighted last time; ⌘K's Remember and Pin note,
   and project notes, saving secrets unmasked; your home folder becoming a project by itself;
-  temporary chats in the sidebar's filter; and more. Two follow-ups. #REVIEW
+  temporary chats in the sidebar's filter; and more. Two follow-ups. #192
