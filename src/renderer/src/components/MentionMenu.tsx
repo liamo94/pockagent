@@ -46,16 +46,19 @@ export function useMentionMenu({
     let current = true
     void api.folders.mentions(query, from).then(
       (items) => current && setFound({ query, from, items }),
-      () => {},
+      // An empty list, so ↩ doesn't wait on it.
+      () => current && setFound({ query, from, items: [] }),
     )
     return () => {
       current = false
     }
   }, [query, from])
-  // What was found for an earlier key stays until this one's comes, so the menu doesn't flicker.
-  // A chat can't link itself.
-  const items = at && at.start !== closedAt ? found.items.filter((i) => !i.chat || i.chat.id !== chatId) : []
+  // What was found for an earlier key stays until this one's comes, so the menu doesn't flicker,
+  // but ↩ and Tab wait for it: they'd pick from the old list. A chat can't link itself.
+  const items =
+    at && at.start !== closedAt && found.from === from ? found.items.filter((i) => !i.chat || i.chat.id !== chatId) : []
   const picked = items[Math.min(index, items.length - 1)]
+  const stale = found.query !== query
 
   const write = (item: MentionItem, attaching: boolean): void => {
     if (!at || caret === null) return
@@ -81,9 +84,11 @@ export function useMentionMenu({
     if (items.length === 0 || e.metaKey || e.altKey || e.ctrlKey) return false
     const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (move) setIndex((items.indexOf(picked!) + move + items.length) % items.length)
-    else if (e.key === 'Enter' && !e.shiftKey) write(picked!, true)
-    else if (e.key === 'Tab' && !e.shiftKey) write(picked!, false)
-    else if (e.key === 'Escape') setClosedAt(at!.start)
+    else if (e.key === 'Enter' && !e.shiftKey) {
+      if (!stale) write(picked!, true)
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      if (!stale) write(picked!, false)
+    } else if (e.key === 'Escape') setClosedAt(at!.start)
     else return false
     e.preventDefault()
     return true
@@ -126,7 +131,7 @@ export function MentionMenu({
       ref={list}
       id="mention-menu"
       role="listbox"
-      aria-label="Files and folders"
+      aria-label="Files, folders and chats"
       className="absolute right-0 bottom-full left-0 mb-2 max-h-64 overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg"
     >
       {items.map((item, index) => (

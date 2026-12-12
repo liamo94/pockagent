@@ -321,3 +321,6 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   asked once per folder, listed in Settings → Privacy. #181
 - **8.4 Link other chats:** a chip on your message with another chat's summary (or full text), from
   ⌘K, the `@` menu or "New chat linked to this one"; Chat info lists what links here. #182
+- **Review** of group B: `!` commands that left something running in the background, or were
+  stopped before they started, or were still running at quit; a recalled `!` message running; `@`
+  on a command's line; stale `@` menu picks; and more. #183

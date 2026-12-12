@@ -41,6 +41,8 @@ export function mentionSearch({ home, recent, chats, now = Date.now }: MentionSe
   const listing = (root: string): Promise<{ path: string; dir: boolean }[]> => {
     const kept = listings.get(root)
     if (kept && now() - kept.at < LISTING_FOR_MS) return kept.entries
+    // Folders you've moved on from aren't kept: a big repo's listing is tens of thousands of paths.
+    for (const [path, { at }] of listings) if (now() - at >= LISTING_FOR_MS) listings.delete(path)
     const entries = walkFolder(root).then(
       ({ entries }) => entries.filter((e) => !e.ignored).map(({ path, dir }) => ({ path, dir })),
       () => [],

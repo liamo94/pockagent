@@ -671,8 +671,9 @@ export const COMMANDS = [
     id: 'new-linked-chat',
     title: 'New chat linked to this one',
     runsIn: 'window',
-    when: (ctx) => !!ctx.chat && hasMessages(ctx),
-    why: () => 'no messages yet',
+    // A temporary chat isn't saved, so its summary isn't copied into one that is.
+    when: (ctx) => !!ctx.chat && !ctx.chat.temporary && hasMessages(ctx),
+    why: (ctx) => (ctx.chat?.temporary ? 'temporary chat' : 'no messages yet'),
     aliases: ['follow up', 'continue in new chat'],
   },
   {

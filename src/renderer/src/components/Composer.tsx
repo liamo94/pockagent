@@ -133,6 +133,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return next
     })
   const bangLine = bangTyped.has(chatId ?? '') ? commandLine(text) : null
+  /** The caret is on an armed command's line, where `@` is the shell's (`npm i @types/node`), not a mention. */
+  const inCommand = (value: string, at: number | null): boolean =>
+    bangTyped.has(chatId ?? '') && value.startsWith('!') && at !== null && !value.slice(0, at).includes('\n')
   const home = useStore((s) => s.home)
   const linked = useStore(currentFolder)
   const bangFolder = linked ? folderName(linked) : shortPath(home, home)
@@ -151,7 +154,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const [caret, setCaret] = useState<number | null>(null)
   const mention = useMentionMenu({
     text,
-    caret,
+    caret: inCommand(text, caret) ? null : caret,
     chatId,
     setText: (value, at) => {
       flushSync(() => setText(value))
@@ -175,7 +178,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     setSlashIndex(0)
     setSlashClosed(false)
     // A space or new line typed after `@path` attaches what's there.
-    if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!)) {
+    if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!) && !inCommand(value, caret - 1)) {
       const mention = mentionBefore(value, caret - 1)
       if (mention) void attachMention(mention.path)
     }
@@ -215,11 +218,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
     try {
       // `@src/app.ts:30-40`: those lines of it (Link code, 8.3), named by its path and range.
+      // With no file before the `:`, it may be part of the name (`notes:2`), so the whole is tried.
       const withLines = pathAndLines(path)
-      if (withLines) {
-        const lines = await attachLines(withLines.path, withLines.range, to)
-        if (lines) renameMention(path, lines.name, to)
-        return !!lines
+      const lines = withLines && (await attachLines(withLines.path, withLines.range, to))
+      if (lines) {
+        renameMention(path, lines.name, to)
+        return true
       }
       const found = await attachPath(path, to)
       if (found && 'audio' in found) void addAudio(found.audio, to).then((a) => a && renameMention(path, a.name, to))
@@ -415,6 +419,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     leftAsText.current.delete(chatId ?? '')
     pastedMentions.current.delete(chatId ?? '')
     goneShown.current.delete(chatId ?? '')
+    markBang(chatId ?? '', false)
     if (busy && chatId) {
       // It goes when the reply finishes.
       queueMessage(chatId, { text: message, attachments: pending, format: draft.format ?? null })
@@ -456,6 +461,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
     history.current = browse
     const value = browse ? browse.entries[browse.index]! : ''
+    // A recalled `!ls` goes as text, as a pasted one does: only a `!` you type runs (8.5).
+    markBang(to ?? '', false)
     updateDraft(to, (draft) => ({ ...draft, text: value }))
     // Going up leaves the caret at the start, ready for the next ↑; going down, at the end.
     requestAnimationFrame(() => {
@@ -728,7 +735,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           onPaste={onPaste}
           role="combobox"
           aria-expanded={mention.open || slashMenu.length > 0}
-          aria-controls={mention.open ? 'mention-menu' : 'slash-menu'}
+          aria-controls={mention.open ? 'mention-menu' : slashMenu.length > 0 ? 'slash-menu' : undefined}
           aria-activedescendant={
             mention.open && mention.picked
               ? mentionOptionId(mention.items.indexOf(mention.picked))

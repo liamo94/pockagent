@@ -1093,7 +1093,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     - **↩ attaches the one picked,** as a space after a typed `@path` does, so it becomes `@name`
       with a chip. **Tab writes its path in**: a folder's with a `/`, so the menu goes into it and
       you keep typing. A file in the folder's top level is written `@./README.md`, so it still
-      reads as a path rather than a name.
+      reads as a path rather than a name. While the list for what you just typed is on its way,
+      ↩ and Tab wait rather than pick from the one before.
   - **Link code: a few lines of a file** (8.3, `shared/linked-lines.ts`,
     `core/folders/linked-code.ts`). `@src/app.ts:30` is one line and `@src/app.ts:30-40` a range:
     a dash, since editors read `file:30:40` as line 30, column 40.
@@ -1104,9 +1105,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       widen the range if the model needs more. The lines are copied when they attach, so the
       chat still makes sense after the file changes.
     - **Typed,** it attaches on a space or when you send, like any `@path`. A range past the end
-      stops there; one that starts past it says how long the file is. Up to 2,000 lines, and
-      text files only (up to 20 MB, since only the lines are sent). The `@` menu steps aside once
-      you type the `:`.
+      stops there; one that starts past it says how long the file is. With no file before the
+      `:`, the whole is tried as a name (`@notes:2`). Up to 2,000 lines, and text files only (up
+      to 20 MB, since only the lines are sent). The `@` menu steps aside once you type the `:`.
     - **Pasted on its own** (`src/app.ts:30-40`, as an editor's "Copy path with line" gives it),
       it's offered in a bar, "Attach lines 30–40 of app.ts", the way a pasted link is offered as
       a page. Nothing attaches unasked; attaching turns the text into the mention. It needs a file
@@ -1129,6 +1130,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **The chip opens the chat.** A linked chat lists what links to it: "Linked from" in Chat info,
     and ⌘K's "Chats that link here (2)…" while there are any (`linkedFrom` in the chat store, from
     each link's `chatId`).
+  - **Temporary chats stay out:** Link a chat… and the `@` menu don't list them, and "New chat
+    linked to this one" isn't offered in one, since its summary would be saved in the new chat.
+    A full text over 2 MB is refused when you link it, as sending would refuse it.
   - Saved prompts can't hold a linked chat yet, as with folders and pages.
 - **`!` commands run on your Mac and attach what they print** (8.5, `core/shell/shell-command.ts`,
   `renderer/src/lib/shell.ts`), like Claude Code's bash mode: `!git diff`, then ask about it.
@@ -1137,19 +1141,24 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     what it printed. Removing the chip while it runs stops it.
   - **Only what you type.** A draft runs only when you typed its leading `!` yourself; pasted
     text starting with `!`, or a recalled message, goes as text. While it's armed, a line above
-    the composer says what ↩ will do.
+    the composer says what ↩ will do. An `@` on its line is the shell's, as in
+    `npm i @types/node`, so neither the `@` menu nor a space attaches anything there.
   - **Where:** the chat's linked folder (8.1), or your home folder without one, like a new
     Terminal window. In your login shell (`$SHELL -l -c`), so its profile sets PATH and `git`,
     `pnpm` and the rest are found. No pager (`PAGER=cat`), no colours (`NO_COLOR`, and escape
     codes stripped), no input.
   - **Asked once per folder.** The first command in a folder asks "Run commands in ~/dev/app?",
     saying it can change files there as Terminal can. Yes is remembered in `state.json`;
-    Settings → Privacy lists the folders, each with Remove. Main refuses a folder you haven't
-    allowed, whatever the UI asks.
+    Settings → Privacy lists the folders, each with Remove. Main refuses a folder that isn't on
+    the list, so a slip in the UI can't run one elsewhere. The question is the window's, though,
+    as is adding to the list (`shell.allow`), so this doesn't hold against a window that's been
+    taken over: ROADMAP has asking from main instead.
   - **Limits:** stopped after 30 seconds (the chip says so, with what it printed so far), and
-    its process group goes with it, so `npm run` and its children stop too. Output past 60,000
-    characters keeps the first two thirds and the last third, with a note between, since a
-    build's errors are at the end.
+    its process group goes with it, so `npm run` and its children stop too, even ones left
+    running in the background after the shell itself has finished (`npm run dev &`), which
+    would otherwise hold its output open. Removing the chip stops it the same way, even before
+    it has started, and so does quitting pockagent. Output past 60,000 characters keeps the first two thirds and the last
+    third, with a note between, since a build's errors are at the end.
   - **What the model reads:** a text attachment named `$ git diff`: the command, the folder by
     name (not its full path) and how it ended (`exit code 1`, `stopped after 30 seconds`), then
     the output. The secrets check (7.1) reads it like any text you send.

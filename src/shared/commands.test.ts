@@ -186,6 +186,9 @@ describe('COMMANDS', () => {
     expect(shown(ctx)).toContain('Keep this chat')
     expect(shown(ctx)).not.toContain('Archive chat')
     expect(shown({ ...ctx, chat })).not.toContain('Keep this chat')
+    // Its summary would be saved in the new chat.
+    expect(shown(ctx)).not.toContain('New chat linked to this one')
+    expect(shown({ ...ctx, chat })).toContain('New chat linked to this one')
   })
 
   it('leave temporary chats out of the list', () => {

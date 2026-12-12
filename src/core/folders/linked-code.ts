@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises'
-import { basename, isAbsolute, relative } from 'node:path'
+import { basename, isAbsolute, relative, sep } from 'node:path'
 import { folderFileKind } from '@shared/folders'
 import { folderPath } from './working-folder'
 
@@ -29,6 +29,7 @@ export async function readCode(
   // A file ending in a new line doesn't have an empty line after it.
   if (lines.length > 1 && lines.at(-1) === '') lines.pop()
   const inside = from ? relative(from, full) : null
-  const name = inside && !inside.startsWith('..') && !isAbsolute(inside) ? inside : basename(full)
+  const outside = !inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)
+  const name = outside ? basename(full) : inside
   return { name, lines }
 }

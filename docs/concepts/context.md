@@ -243,6 +243,10 @@ A command's output can go too (8.5): `!git diff` runs in the chat's folder and a
 printed as `$ git diff`, with how it ended. That's the same thing a coding agent's shell tool
 returns, except that you chose the command rather than the model ([tools](tools.md)).
 
+The folder can change as the chat goes, and each message keeps the one it was written in, so a
+later message's `@src/app.ts` and an earlier one's can mean different files without either
+being wrong.
+
 ## Other chats
 
 Another chat can go in too (8.4): Link a chat…, or `@` and its title, attaches it to your message
@@ -251,10 +255,6 @@ small summary model, because a whole chat is usually long and most of it is besi
 the chip can send the full text instead. Either way it's part of your message, so like any
 attachment it stays in the history the model is sent with every later message, until compaction
 summarises it away. A full-text link to a long chat costs that much on every turn, not once.
-
-The folder can change as the chat goes, and each message keeps the one it was written in, so a
-later message's `@src/app.ts` and an earlier one's can mean different files without either
-being wrong.
 
 ## Pages from links
 

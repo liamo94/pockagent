@@ -95,18 +95,31 @@ function Picker({ close }: { close: () => void }) {
       <Input
         autoFocus
         aria-label="File"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={suggestions.length > 0}
+        aria-controls={suggestions.length > 0 ? 'link-code-files' : undefined}
+        aria-activedescendant={
+          suggestions.length > 0 ? `link-code-file-${Math.min(picked, suggestions.length - 1)}` : undefined
+        }
         placeholder={from ? 'A file in the chat’s folder, or ~/…' : 'A file, like ~/dev/app/src/index.ts'}
         value={path}
         onChange={(e) => typePath(e.target.value)}
         onKeyDown={onPathKey}
       />
       {suggestions.length > 0 && (
-        <div role="listbox" aria-label="Files and folders" className="max-h-40 overflow-y-auto rounded-lg border p-1">
+        <div
+          id="link-code-files"
+          role="listbox"
+          aria-label="Files and folders"
+          className="max-h-40 overflow-y-auto rounded-lg border p-1"
+        >
           {suggestions.map((item, index) => (
             <div
               key={`${item.where}/${item.path}`}
+              id={`link-code-file-${index}`}
               role="option"
-              aria-selected={index === picked}
+              aria-selected={index === Math.min(picked, suggestions.length - 1)}
               onMouseDown={(e) => {
                 e.preventDefault()
                 choose(item)
@@ -244,6 +257,7 @@ function Preview({
     <div
       ref={box}
       className="max-h-72 overflow-auto rounded-lg border bg-muted/40 py-1 font-mono text-xs leading-5"
+      role="group"
       aria-label="The file’s lines"
     >
       {lines.slice(0, PREVIEW_LINES).map((text, i) => {
