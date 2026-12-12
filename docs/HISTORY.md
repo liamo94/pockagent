@@ -346,4 +346,4 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   temporary chats in the sidebar's filter; and more. Two follow-ups. #192
 - **8.9 Scans to models that only read text:** a PDF's scanned pages are read on your Mac with
   Vision when you attach it, and their text goes with the typed pages', marked as read from a
-  scan; old scans are read the next time they're sent as text. #PR
+  scan; old scans are read the next time they're sent as text. #193
