@@ -49,6 +49,9 @@ const base: CommandState = {
   deletedChat: null,
   prompts: [],
   drafts: {},
+  alongside: {},
+  queued: {},
+  selection: null,
 }
 
 describe('commandContext', () => {
@@ -92,6 +95,19 @@ describe('commandContext', () => {
     // A new chat uses the one picked before its draft's model.
     const draft = { ...base, models, currentChatId: null, draftModel: anthropic.models[0]!, draftPreviousModel: sonnet }
     expect(commandContext(draft).previousModel).toBe(sonnet)
+  })
+
+  it('says when the finished reply replaces text selected in another app', () => {
+    const selection = { chatId: 'c1', replaces: true }
+    expect(commandContext({ ...base, selection }).replacing).toBe(true)
+    expect(commandContext({ ...base, selection: { ...selection, replaces: false } }).replacing).toBe(false)
+    expect(commandContext({ ...base, selection: { ...selection, chatId: 'c2' } }).replacing).toBe(false)
+    const running = {
+      ...base,
+      selection,
+      messages: { c1: [message('m1', 'user', 'hi'), message('m2', 'assistant', 'hel', 'streaming')] },
+    }
+    expect(commandContext(running).replacing).toBe(false)
   })
 
   it('has no chat while Settings covers it', () => {

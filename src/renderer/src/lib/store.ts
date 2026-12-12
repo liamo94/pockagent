@@ -22,6 +22,7 @@ import type {
   SavedPrompt,
   Settings,
 } from '@shared/types'
+import type { Picks } from '@shared/frecency'
 import type { FolderListing } from '@shared/folders'
 import { isBusy } from '@shared/chat-status'
 import {
@@ -74,6 +75,7 @@ export type PalettePage =
   | 'info'
   | 'prompt'
   | 'link'
+  | 'message'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -197,8 +199,12 @@ interface State {
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
   sidebarHidden: boolean
   clipboardOffer: ClipboardOffer | null
-  /** Command IDs you last picked in ⌘K, newest first. */
-  recentCommands: string[]
+  /** What you've picked in ⌘K and how much lately (shared/frecency.ts). */
+  picks: Picks
+  /** The saved prompt Settings opens with its editor showing, from ⌘K's actions. */
+  promptToEdit: string | null
+  /** Counts Jump to latest message, which MessageList follows to the bottom. */
+  jumpedToLatest: number
   /** Your saved prompts, by name. */
   prompts: SavedPrompt[]
   /** Your personas, by name. */
@@ -283,6 +289,8 @@ interface Actions {
   setView(view: View): void
   /** Opens Settings, with the add-key form showing if `addingKey`. Closes ⌘K. */
   openSettings(addingKey?: boolean): void
+  /** Opens Settings with a saved prompt's editor showing (⌘K's actions), or null once it shows. */
+  editPrompt(promptId: string | null): void
   setAddingKey(adding: boolean): void
   /** Opens the inspector at the request behind `messageId`, or the newest one. Closes ⌘K. */
   openInspector(messageId?: string): void
@@ -390,6 +398,8 @@ interface Actions {
   selectMessage(step: 1 | -1): void
   /** Selects a message in the open chat, bringing it into view, as ⌥↑ does. */
   showMessage(messageId: string): void
+  /** Scrolls the open chat to its latest message (`jumpedToLatest`). */
+  jumpToLatest(): void
   /** Opens the find bar, or gives it the keyboard again if it's open. */
   openFind(): void
   /** Closes the find bar and gives the keyboard back to the composer. */
@@ -405,8 +415,8 @@ interface Actions {
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
   focusComposer(): void
-  /** Remembers a command picked in ⌘K, so it's listed first next time. */
-  addRecentCommand(id: string): void
+  /** Remembers something picked in ⌘K (`pickKey`), so it ranks higher next time. */
+  addPick(key: string): void
 }
 
 /** The composer's text box, set through its ref, so opening a chat or showing the window can focus it. */
@@ -852,7 +862,9 @@ export const useStore = create<StoreState>()((set, get) => {
     pinned: false,
     sidebarHidden: false,
     clipboardOffer: null,
-    recentCommands: [],
+    picks: {},
+    promptToEdit: null,
+    jumpedToLatest: 0,
     prompts: [],
     personas: [],
     pins: {},
@@ -884,16 +896,16 @@ export const useStore = create<StoreState>()((set, get) => {
     async init() {
       api.onEvent(handleEvent)
       api.window.ready()
-      const [settings, recentCommands] = await Promise.all([
+      const [settings, picks] = await Promise.all([
         api.settings.get(),
-        api.commands.recent(),
+        api.commands.picks(),
         loadChats(),
         loadProviders(),
         loadPrompts(),
         loadPersonas(),
         loadMemories(),
       ])
-      set({ settings, recentCommands, ready: true })
+      set({ settings, picks, ready: true })
     },
 
     async openChat(chatId) {
@@ -936,6 +948,10 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ view: 'chat', selectedMessageId: messageId })
     },
 
+    jumpToLatest() {
+      set((s) => ({ jumpedToLatest: s.jumpedToLatest + 1 }))
+    },
+
     selectMessage(step) {
       const s = get()
       const next = stepSelection(currentMessages(s), s.selectedMessageId, step)
@@ -966,6 +982,8 @@ export const useStore = create<StoreState>()((set, get) => {
     setView: (view) => set({ view }),
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
     openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
+    editPrompt: (promptId) =>
+      set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
     setAddingKey: (addingKey) => set({ addingKey }),
     openUsage: () => set({ view: 'usage', palette: null }),
     openInspector: (messageId) => {
@@ -996,7 +1014,7 @@ export const useStore = create<StoreState>()((set, get) => {
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
     setEditRequested: (editRequested) => set({ editRequested }),
-    addRecentCommand: (id) => void api.commands.addRecent(id).then((recentCommands) => set({ recentCommands })),
+    addPick: (key) => void api.commands.picked(key).then((picks) => set({ picks })),
 
     setModel: (model) => setModelOf(get().currentChatId, model),
     setPersona: (personaId) => setPersonaOf(get().currentChatId, personaId),
