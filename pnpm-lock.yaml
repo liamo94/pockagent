@@ -50,6 +50,9 @@ importers:
       mermaid:
         specifier: ^12.3.0
         version: 12.3.0
+      nearmatch:
+        specifier: 0.1.0
+        version: 0.1.0
       ollama-ai-provider-v2:
         specifier: 4.1.0
         version: 4.1.0(ai@7.0.161(zod@4.6.7))(zod@4.6.7)
@@ -3493,6 +3496,10 @@ packages:
 
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
+
+  nearmatch@0.1.0:
+    resolution: {integrity: sha512-y/5ji8Q4qrU4wqdPhm3Q6zbvNL1O+Ha/vBgPwGCG5fSrwBa+hw0LArRuNVnTsSZhWunPwmsXsxexWYim7A9lsw==}
+    engines: {node: '>=20.19'}
 
   negotiator@1.1.0:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
@@ -8184,6 +8191,8 @@ snapshots:
   nanoid@3.3.20: {}
 
   natural-compare@1.4.0: {}
+
+  nearmatch@0.1.0: {}
 
   negotiator@1.1.0:
     dependencies:

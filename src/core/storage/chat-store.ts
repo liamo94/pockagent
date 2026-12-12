@@ -71,7 +71,7 @@ export const KEEP_DELETED_FOR = 30 * 24 * 60 * 60 * 1000
 export const KEEP_DELETED_BRIEFLY_FOR = 60 * 60 * 1000
 
 /** A new chat's settings. `temporary`: it's kept in memory, never saved (with-temporary-chats.ts). */
-export type NewChatSettings = Omit<ChatSettings, 'model'> & { temporary?: boolean }
+export type NewChatSettings = Omit<ChatSettings, 'model'> & { temporary?: boolean; previousModel?: ModelRef | null }
 
 /** Every row of one chat, as SQLite has them, to move it between stores. */
 export interface ChatRows {
