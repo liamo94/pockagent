@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { chatPlace, filterChoices, inFilter, placeMatches, readFilter } from './chat-filter'
+import type { Chat, Project } from './types'
+
+const chat = (id: string, folder: string | null, lastActiveAt = 0): Chat => ({ id, folder, lastActiveAt }) as Chat
+const mangle = { id: 'p1', name: 'mangle', folder: '/u/dev/mangle' } as Project
+const empty = { id: 'p2', name: 'Empty', folder: '/u/empty' } as Project
+
+describe('chats by folder', () => {
+  const chats = [
+    chat('a', '/u/dev/mangle', 5),
+    chat('b', '/u/dev/mangle/src', 9),
+    chat('c', '/u/docs/taxes', 7),
+    chat('d', null, 8),
+    chat('e', '/u/docs/taxes', 1),
+  ]
+
+  it('filters to a project, folders inside it too, or to one folder', () => {
+    const project = { kind: 'project', id: 'p1' } as const
+    expect(chats.filter((c) => inFilter(c, project, [mangle])).map((c) => c.id)).toEqual(['a', 'b'])
+    const taxes = { kind: 'folder', path: '/u/docs/taxes' } as const
+    expect(chats.filter((c) => inFilter(c, taxes, [mangle])).map((c) => c.id)).toEqual(['c', 'e'])
+    expect(chats.filter((c) => inFilter(c, null, [mangle]))).toHaveLength(5)
+  })
+
+  it('offers projects, then other folders, most recently active first, with their chats', () => {
+    expect(filterChoices(chats, [empty, mangle], '/u')).toEqual([
+      { filter: { kind: 'project', id: 'p1' }, name: 'mangle', where: '~/dev/mangle', chats: 2 },
+      { filter: { kind: 'project', id: 'p2' }, name: 'Empty', where: '~/empty', chats: 0 },
+      { filter: { kind: 'folder', path: '/u/docs/taxes' }, name: 'taxes', where: '~/docs/taxes', chats: 2 },
+    ])
+    // A temporary chat's folder isn't offered, and it isn't counted.
+    const temporary = { ...chat('t', '/u/secret', 10), temporary: true }
+    expect(filterChoices([...chats, temporary, { ...temporary, folder: '/u/dev/mangle' }], [mangle], '/u')).toEqual([
+      { filter: { kind: 'project', id: 'p1' }, name: 'mangle', where: '~/dev/mangle', chats: 2 },
+      { filter: { kind: 'folder', path: '/u/docs/taxes' }, name: 'taxes', where: '~/docs/taxes', chats: 2 },
+    ])
+  })
+
+  it('names where a chat is, and finds chats by it', () => {
+    expect(chatPlace(chats[1]!, [mangle])).toBe('mangle')
+    expect(chatPlace(chats[2]!, [mangle])).toBe('taxes')
+    expect(chatPlace(chats[3]!, [mangle])).toBeNull()
+    expect(placeMatches(chats[1]!, 'Mangle', [mangle])).toBe(true)
+    expect(placeMatches(chats[2]!, 'docs tax', [mangle])).toBe(true)
+    expect(placeMatches(chats[2]!, 'mangle', [mangle])).toBe(false)
+  })
+
+  it('reads a saved filter, and nothing else', () => {
+    expect(readFilter({ kind: 'project', id: 'p1' })).toEqual({ kind: 'project', id: 'p1' })
+    expect(readFilter({ kind: 'folder', path: 3 })).toBeNull()
+    expect(readFilter('x')).toBeNull()
+  })
+})

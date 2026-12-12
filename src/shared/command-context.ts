@@ -259,6 +259,7 @@ export function commandContext(s: CommandState): CommandContext {
     folder: onScreen ? currentFolder(s) : null,
     project: onScreen ? projectOf(currentFolder(s), s.projects) : null,
     projects: s.projects.length,
+    folderChats: s.chats.some((c) => c.folder && !c.deletedAt),
     linkedFrom: onScreen && s.currentChatId ? (s.linkedFrom[s.currentChatId]?.length ?? 0) : 0,
     alongside: onScreen && !!s.alongside[s.currentChatId ?? ''],
     queued: onScreen && !!s.currentChatId && !!s.queued[s.currentChatId],

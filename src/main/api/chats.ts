@@ -1,17 +1,33 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { rmSync } from 'node:fs'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app } from 'electron'
 import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
+import { readFilter } from '@shared/chat-filter'
 import { keepChatsFor } from '@shared/settings'
 import type { AppContext } from '../app-context'
 import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
 
-/** Where "Open chat in editor" writes a chat's copy: a folder per chat, so two chats with the same title don't collide. */
-const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pockagent', chatId)
+/**
+ * Where copies of a chat for other apps go: its copy for "Open chat in editor", and its whole chat
+ * for Continue on… (8.8, in HANDOFF). A folder per chat, so two chats with the same title don't
+ * collide. Removed with the chat, and every one at launch (clearEditorCopies), so a chat erased
+ * another way, a temporary one or by Keep chats, doesn't leave its text there for long.
+ */
+export const editorCopies = (chatId: string): string => join(app.getPath('temp'), 'pockagent', chatId)
 
-export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppContext): ApiGroups['chats'] => ({
+/** The folder in a chat's copies that its handoff goes in, which a new editor copy leaves alone. */
+export const HANDOFF = 'handoff'
+
+/**
+ * Synchronous, like clearCopies. Not at quit: an app you handed a chat to may not have read it yet.
+ */
+export const clearEditorCopies = (): void =>
+  rmSync(join(app.getPath('temp'), 'pockagent'), { recursive: true, force: true })
+
+export const chatsApi = ({ store, chats, providers, settings, chatWindow, state }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
     const chosen = start?.model ?? (await providers.defaultModel())
@@ -71,6 +87,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   archive: (chatId) => store.setArchived(chatId, true),
   unarchive: (chatId) => store.setArchived(chatId, false),
   search: (query) => store.search(query),
+  filter: async () => state.chatFilter(),
+  setFilter: async (filter) => state.setChatFilter(readFilter(filter)),
   export: async (chatId) => {
     const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId)
     const path = await chatWindow.saveDialog({
@@ -83,10 +101,13 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   },
   openInEditor: async (chatId) => {
     const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId)
-    // A fresh copy each time. Emptied first, so a renamed chat doesn't leave its old copy behind.
+    // A fresh copy each time. Emptied first, so a renamed chat doesn't leave its old copy behind,
+    // but not of a handoff another app may still be about to read.
     const dir = editorCopies(chatId)
-    await rm(dir, { recursive: true, force: true })
     await mkdir(dir, { recursive: true })
+    for (const name of await readdir(dir)) {
+      if (name !== HANDOFF) await rm(join(dir, name), { recursive: true, force: true })
+    }
     const path = join(dir, fileName)
     await writeFile(path, markdown)
     return openInEditor(path, settings.settings.editor)

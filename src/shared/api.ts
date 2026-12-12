@@ -1,4 +1,6 @@
+import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
+import type { HandoffAppId } from './handoff'
 import type { CommandRun } from './shell-commands'
 import type {
   AppEvent,
@@ -95,6 +97,10 @@ export interface PockagentApi {
     archive(chatId: string): Promise<void>
     unarchive(chatId: string): Promise<void>
     search(query: string): Promise<SearchResult[]>
+    /** The project or folder the sidebar shows the chats of (8.7), or null for all. */
+    filter(): Promise<ChatFilter | null>
+    /** Sets the sidebar's filter, kept until you clear it (null). */
+    setFilter(filter: ChatFilter | null): Promise<void>
     /** Saves the chat as a Markdown file where you choose. Resolves to its name, or null if you cancel. */
     export(chatId: string): Promise<string | null>
     /** Writes the chat to a Markdown file and opens it in your editor. Resolves to an error message or null. */
@@ -427,6 +433,17 @@ export interface PockagentApi {
     update(id: string, patch: PersonaPatch): Promise<void>
     delete(id: string): Promise<void>
   }
+  /** Continue on… (8.8): hands a chat to another app (shared/handoff.ts). */
+  handoff: {
+    /** The apps on this Mac it can go to, the one you used last first. */
+    apps(): Promise<HandoffAppId[]>
+    /**
+     * Hands the chat to `app`: a summary (one small call to the summary model) and your last
+     * message, or the whole chat. Opens it there ready to send, or copies it when the app can't
+     * take it in a link. Resolves to whether it was copied. Throws a sentence to show you.
+     */
+    send(chatId: string, app: HandoffAppId, whole: boolean): Promise<{ copied: boolean }>
+  }
   /** Projects (8.6): folders with instructions and notes for every chat in them (shared/projects.ts). */
   projects: {
     /** Yours, by name. */
@@ -554,6 +571,8 @@ export const API_METHODS = {
     archive: true,
     unarchive: true,
     search: true,
+    filter: true,
+    setFilter: true,
     export: true,
     openInEditor: true,
     viewing: true,
@@ -658,6 +677,7 @@ export const API_METHODS = {
     update: true,
     delete: true,
   },
+  handoff: { apps: true, send: true },
   projects: {
     list: true,
     create: true,

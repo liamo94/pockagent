@@ -43,6 +43,13 @@ export interface Platform {
    * the quarantine flag), so the OS asks before anything in it runs. Never throws.
    */
   quarantine(path: string): Promise<void>
+  /** Where the app with this ID (macOS: bundle ID) is installed, or null. */
+  appPath(appId: string): Promise<string | null>
+  /**
+   * Opens a new Ghostty window in `folder` running `command` (Continue on…, 8.8). Rejects if it
+   * can't.
+   */
+  openInGhostty(folder: string, command: string): Promise<void>
 
   // Not built yet: placeholders for roadmap features, so callers can be written against them.
   /** The app you came from, and its page if it's a browser (Phase 10: context from your Mac). */
@@ -77,6 +84,10 @@ const fallback: Platform = {
   },
   audioSeconds: async () => null,
   quarantine: async () => {},
+  appPath: async () => null,
+  openInGhostty: async () => {
+    throw new Error('Opening a terminal only works on macOS so far.')
+  },
   frontmostApp: notYet,
 }
 

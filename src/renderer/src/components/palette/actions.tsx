@@ -9,22 +9,28 @@ import {
   ClipboardTypeIcon,
   ColumnsIcon,
   CopyIcon,
+  CornerDownLeftIcon,
   CpuIcon,
+  FileTextIcon,
   GitForkIcon,
   MessageSquareIcon,
   PencilIcon,
   PencilLineIcon,
   PinIcon,
   RotateCcwIcon,
+  ScrollTextIcon,
   SettingsIcon,
   SquareArrowOutUpRightIcon,
   StarIcon,
   Trash2Icon,
   DownloadIcon,
+  ZapIcon,
 } from 'lucide-react'
 import { currentMessages } from '@shared/command-context'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
+import { handoffApp } from '@shared/handoff'
+import { settingEntry } from '@shared/setting-entries'
 import { rerunTarget, messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import { modelName } from '@shared/model-ref'
@@ -35,6 +41,9 @@ import { api, reportErrors } from '@/lib/api'
 import { copyReply, copyText, deleteVersion, pasteBack, pasteReply } from '@/lib/commands'
 import { sameModel } from '@/lib/format'
 import { useBusy, useCurrentModel, useStore } from '@/lib/store'
+import { askInNewChat, askInThisChat, askQuickly } from '@/lib/ask'
+import { flipSetting } from '@/lib/setting-actions'
+import { continueOn } from '@/lib/handoff'
 import { rerunWith } from './model-pages'
 import type { ActionTarget } from '@shared/palette-targets'
 import type { PageProps } from './pages'
@@ -160,6 +169,50 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
           ? []
           : [act('alongside', 'Side by side with it', <ColumnsIcon />, () => s.setAlongside(model))]),
         ...(rerun && !busy ? [act('rerun', 'Rerun the reply with it', <RotateCcwIcon />, () => rerunWith(model))] : []),
+      ],
+    }
+  }
+
+  if (target.kind === 'setting') {
+    const entry = settingEntry(target.label)
+    if (!entry) return null
+    return {
+      title: entry.label,
+      actions: [
+        ...(entry.kind === 'switch'
+          ? [
+              act('flip', s.settings?.[entry.key] ? 'Turn off' : 'Turn on', <SettingsIcon />, () =>
+                reportErrors(flipSetting(entry)),
+              ),
+            ]
+          : []),
+        act('show', 'Show in Settings', <SquareArrowOutUpRightIcon />, () => s.showSetting(entry.label)),
+      ],
+    }
+  }
+
+  if (target.kind === 'ask') {
+    const text = target.text
+    return {
+      title: `Ask “${text}”`,
+      actions: [
+        act('new', 'In a new chat', <MessageSquareIcon />, () => reportErrors(askInNewChat(text))),
+        act('quick', 'As a quick answer', <ZapIcon />, () => reportErrors(askQuickly(text))),
+        ...(currentChatId
+          ? [act('here', 'In this chat', <CornerDownLeftIcon />, () => reportErrors(askInThisChat(text)))]
+          : []),
+      ],
+    }
+  }
+
+  if (target.kind === 'handoff') {
+    const app = handoffApp(target.id)
+    if (!app) return null
+    return {
+      title: `Continue on ${app.name}`,
+      actions: [
+        act('summary', 'With a summary', <ScrollTextIcon />, () => reportErrors(continueOn(app.id, false))),
+        act('whole', 'With the whole chat', <FileTextIcon />, () => reportErrors(continueOn(app.id, true))),
       ],
     }
   }
