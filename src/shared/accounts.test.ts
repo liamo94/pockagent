@@ -3,6 +3,7 @@ import {
   extraKeys,
   isExtraKey,
   keyNameProblem,
+  keySlug,
   newKeyId,
   otherKey,
   providerKind,
@@ -65,6 +66,8 @@ describe('several keys for one provider', () => {
     expect(keyNameProblem('personal', 'anthropic', accounts)).toBe('You have a key called personal already.')
     expect(keyNameProblem('Work', 'anthropic', accounts, 'anthropic~work')).toBeNull()
     expect(keyNameProblem('Work', 'openai', accounts)).toBeNull()
+    expect(keyNameProblem('', 'claude-code', {}, undefined, 'login')).toBe('Give the login a name, like Work.')
+    expect(keySlug(' Work Stuff! ')).toBe('work-stuff')
   })
 
   it('names a key you’ve removed from its provider', () => {
@@ -72,6 +75,21 @@ describe('several keys for one provider', () => {
     expect(providerLabel('anthropic', [anthropic], accounts)).toBe('Anthropic · Personal')
     expect(providerLabel('anthropic~work', [anthropic], accounts)).toBe('Anthropic · Work (removed)')
     expect(providerLabel('anthropic~gone', [anthropic], {})).toBe('Anthropic · gone (removed)')
+    // A removed Claude Code login (8.16b), its first login named.
+    const claudeCode: ProviderInfo = {
+      id: 'claude-code',
+      name: 'Claude Code · Personal',
+      kindName: 'Claude Code',
+      billing: 'plan',
+      auth: 'cli',
+      about: '',
+      connected: true,
+      status: null,
+      models: [],
+    }
+    expect(providerLabel('claude-code~work', [claudeCode], { 'claude-code~work': { name: 'Work' } })).toBe(
+      'Claude Code · Work (removed)',
+    )
   })
 
   it('tells two keys of one provider apart from two providers', () => {

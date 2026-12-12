@@ -165,6 +165,16 @@ export interface PockagentApi {
      * local app (Ollama), at `address` if given, else its usual one. Resolves to an error message or null.
      */
     connect(providerId: ProviderId, address?: string): Promise<string | null>
+    /**
+     * Adds another Claude Code login called `name` (8.16b), "Claude Code · Work", in its own config
+     * folder: `folder` if given, else `~/.claude-work`. Signs in there in your browser first when it
+     * isn't, sending the page as a `sign-in-page` event. Resolves to an error message or null.
+     */
+    addLogin(providerId: ProviderId, name: string, folder?: string): Promise<string | null>
+    /** Stops signing in to a new login; addLogin then resolves. */
+    stopSignIn(): Promise<void>
+    /** Asks for a Claude Code config folder you've signed in to already, or null if you cancel. */
+    pickLoginFolder(): Promise<string | null>
     /** Opens a local app that isn't running and waits for it to answer. Resolves to an error message or null. */
     start(providerId: ProviderId): Promise<string | null>
     /** Removes a key, or disconnects a command-line provider. */
@@ -554,6 +564,9 @@ export const API_METHODS = {
     renameKey: true,
     setKeyLimit: true,
     connect: true,
+    addLogin: true,
+    stopSignIn: true,
+    pickLoginFolder: true,
     start: true,
     disconnect: true,
     refreshModels: true,

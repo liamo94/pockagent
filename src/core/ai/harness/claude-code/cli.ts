@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { query, type EffortLevel, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
+import { SignedOut, type SigningIn } from '../../models/definition'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
@@ -13,6 +14,13 @@ export interface ClaudeCodeConnection {
   path: string
   /** e.g. "Pro plan", shown in Settings. */
   account: string
+  /** Who it's signed in as, when Claude Code says: two logins on one account are refused (8.16b). */
+  email?: string
+  /**
+   * Its config folder, for a second login (8.16b): `CLAUDE_CONFIG_DIR`, like `~/.claude-work`.
+   * Claude Code keeps one login per config folder. Missing means Claude Code's own, `~/.claude`.
+   */
+  folder?: string
 }
 
 const run = promisify(execFile)
@@ -59,12 +67,14 @@ export async function findClaude(): Promise<string | null> {
  * The environment for `claude`. Without an API key in it, Claude Code can only use your
  * subscription login, so it never bills an API account by surprise.
  */
-function claudeEnv(path: string): Record<string, string | undefined> {
+function claudeEnv(path: string, folder?: string): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {
     ...process.env,
     // npm installs of claude need the `node` that sits next to them.
     PATH: [dirname(path), process.env.PATH].filter(Boolean).join(delimiter),
     CLAUDE_AGENT_SDK_CLIENT_APP: 'pockagent',
+    // Which login: its sign-in is kept in the keychain under a name made from this folder.
+    ...(folder ? { CLAUDE_CONFIG_DIR: folder } : {}),
   }
   for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'ELECTRON_RUN_AS_NODE']) {
     delete env[name]
@@ -76,13 +86,24 @@ interface AuthStatus {
   loggedIn?: boolean
   authMethod?: string
   subscriptionType?: string
+  email?: string
 }
 
-/** Checks Claude Code is signed in with a Claude plan. Returns the account label, or throws a readable error. */
-export async function readAccount(path: string): Promise<string> {
+/** Who a login is signed in as. */
+export interface ClaudeAccount {
+  /** e.g. "Pro plan". */
+  account: string
+  email?: string
+}
+
+/**
+ * Checks Claude Code is signed in with a Claude plan, in `folder` when given. Returns who it's
+ * signed in as, or throws a readable error.
+ */
+export async function readAccount(path: string, folder?: string): Promise<ClaudeAccount> {
   let output: string
   try {
-    output = (await run(path, ['auth', 'status', '--json'], { env: claudeEnv(path), timeout: 20_000 })).stdout
+    output = (await run(path, ['auth', 'status', '--json'], { env: claudeEnv(path, folder), timeout: 20_000 })).stdout
   } catch (error) {
     // It exits non-zero when signed out but still prints the status.
     output = (error as { stdout?: string }).stdout ?? ''
@@ -96,15 +117,76 @@ export async function readAccount(path: string): Promise<string> {
   } catch (error) {
     throw new Error('This version of Claude Code is too old. Update it, then try again.', { cause: error })
   }
-  if (!status.loggedIn)
-    throw new Error('Claude Code isn’t signed in. Run `claude` in Terminal and sign in, then try again.')
+  if (!status.loggedIn) {
+    throw new SignedOut(
+      folder
+        ? `Claude Code isn’t signed in there. Run \`CLAUDE_CONFIG_DIR=${folder} claude\` in Terminal and sign in, then try again.`
+        : 'Claude Code isn’t signed in. Run `claude` in Terminal and sign in, then try again.',
+    )
+  }
   if (status.authMethod !== 'claude.ai') {
     throw new Error(
       'Claude Code is signed in with an API key, not a Claude plan. Add that key as an Anthropic key instead.',
     )
   }
   const plan = status.subscriptionType
-  return plan ? `${plan.charAt(0).toUpperCase()}${plan.slice(1)} plan` : 'Claude plan'
+  return {
+    account: plan ? `${plan.charAt(0).toUpperCase()}${plan.slice(1)} plan` : 'Claude plan',
+    ...(status.email ? { email: status.email } : {}),
+  }
+}
+
+/**
+ * Signs Claude Code in to `folder` (8.16b): `claude auth login`, which opens your browser to sign
+ * in to Claude and waits there for it to say you have. pockagent never sees the login: Claude Code
+ * keeps it in the keychain. `onUrl` gets the sign-in page's address, for when the browser didn't
+ * open. Gives up after ten minutes.
+ */
+export function signIn(path: string, folder: string, onUrl: (url: string) => void): SigningIn {
+  const child = spawn(path, ['auth', 'login', '--claudeai'], {
+    env: claudeEnv(path, folder),
+    // Its stdin stays open: Claude Code stops waiting for the browser when it closes.
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  let output = ''
+  let errors = ''
+  let stopped = false
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString()
+    const url = signInUrl(output)
+    if (url) onUrl(url)
+  })
+  child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
+  const timer = setTimeout(() => stop(), 10 * 60_000)
+  const stop = (): void => {
+    stopped = true
+    child.kill()
+  }
+  const done = new Promise<void>((resolve, reject) => {
+    child.on('error', (error) =>
+      reject(
+        new Error('Couldn’t run Claude Code. Try running `claude` in Terminal to check it works.', { cause: error }),
+      ),
+    )
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      if (code === 0) return resolve()
+      if (stopped) return reject(new Error('Signing in was stopped.'))
+      const reason = /Login failed: (.+)/.exec(errors)?.[1]?.trim()
+      reject(new Error(reason ? `Claude Code couldn’t sign in: ${reason}` : 'Claude Code couldn’t sign in.'))
+    })
+  })
+  return { done, stop }
+}
+
+/**
+ * The sign-in page in what `claude auth login` printed: "If the browser didn't open, visit: …".
+ * It may come wrapped as a terminal link, so escapes are taken out first.
+ */
+export function signInUrl(output: string): string | null {
+  // eslint-disable-next-line no-control-regex
+  const plain = output.replace(/\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[[0-9;]*m/g, '')
+  return /visit: (https:\/\/\S+)/.exec(plain)?.[1] ?? null
 }
 
 /** An empty folder for Claude Code to run in, so it never reads or picks up a project. */
@@ -112,11 +194,11 @@ let workDir: string | undefined
 const emptyDir = (): string => (workDir ??= mkdtempSync(join(tmpdir(), 'pockagent-claude-')))
 
 /** Plain chat: no tools, MCP servers, skills, settings files or saved sessions. */
-function chatOptions(path: string): Options {
+function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'folder'>): Options {
   return {
     pathToClaudeCodeExecutable: path,
     cwd: emptyDir(),
-    env: claudeEnv(path),
+    env: claudeEnv(path, folder),
     tools: [],
     mcpServers: {},
     strictMcpConfig: true,
@@ -128,7 +210,7 @@ function chatOptions(path: string): Options {
 }
 
 /** The models your plan offers, from Claude Code itself. Starts `claude` without sending anything. */
-export async function listModels(path: string): Promise<ModelInfo[]> {
+export async function listModels(connection: Pick<ClaudeCodeConnection, 'path' | 'folder'>): Promise<ModelInfo[]> {
   const abortController = new AbortController()
   // Never sends a message; it ends when we abort below.
   const waitForever: AsyncIterable<SDKUserMessage> = {
@@ -139,7 +221,7 @@ export async function listModels(path: string): Promise<ModelInfo[]> {
         ),
     }),
   }
-  const session = query({ prompt: waitForever, options: { ...chatOptions(path), abortController } })
+  const session = query({ prompt: waitForever, options: { ...chatOptions(connection), abortController } })
   try {
     const models = await session.supportedModels()
     return models
@@ -197,10 +279,10 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const session = query({
       prompt,
       options: {
-        ...chatOptions(connection.path),
+        ...chatOptions(connection),
         // Without it, each run also makes a small Haiku call of its own (about 1,200 tokens in) on
         // your plan. Not for listModels: it also stops the CLI fetching its newest model list.
-        env: { ...claudeEnv(connection.path), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+        env: { ...claudeEnv(connection.path, connection.folder), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
         model: modelId,
         systemPrompt: system,
         ...(effort ? { effort } : {}),

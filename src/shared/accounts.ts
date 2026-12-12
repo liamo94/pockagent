@@ -3,8 +3,9 @@ import type { ModelRef, ProviderId, ProviderInfo } from './types'
 
 /**
  * Several API keys for one provider (8.16a): a work and a personal Anthropic key, two OpenRouter
- * keys with their own budgets. Each extra key is a provider of its own, with an ID like
- * `anthropic~work`, made from its kind's definition (core/ai/models/registry.ts). So everything
+ * keys with their own budgets. And a second Claude Code login (8.16b), which works the same way.
+ * Each extra key is a provider of its own, with an ID like `anthropic~work` or `claude-code~work`,
+ * made from its kind's definition (core/ai/models/registry.ts). So everything
  * kept by provider (model lists, refused models, chosen models, usage, the prompt cache) is kept
  * per key without knowing about keys. The first key keeps the kind's own ID, `anthropic`, so
  * chats from before stay on it. Code that means "any Anthropic key" asks `providerKind`, never
@@ -22,6 +23,11 @@ export interface KeyAccount {
   removed?: boolean
   /** A limit for this key's spending alone, beside the overall one (shared/spending.ts). */
   limit?: SpendingLimit
+  /**
+   * A second login's config folder (8.16b), like `~/.claude-work`: kept after you remove it, so
+   * adding it again finds the folder, still signed in.
+   */
+  folder?: string
 }
 
 export type KeyAccounts = Record<ProviderId, KeyAccount>
@@ -45,22 +51,33 @@ export const MAX_KEY_NAME = 30
 
 /**
  * What's wrong with `name` for a key of `kind`, or null. `except` is the key being renamed, which
- * may keep its own name. An extra key has to have a name; the first key may go without.
+ * may keep its own name. An extra key has to have a name; the first key may go without. `what` is
+ * "key", or "login" for Claude Code (8.16b).
  */
 export function keyNameProblem(
   name: string,
   kind: ProviderId,
   accounts: KeyAccounts,
   except?: ProviderId,
+  what = 'key',
 ): string | null {
   const trimmed = name.trim()
-  if (!trimmed) return 'Give the key a name, like Work.'
+  if (!trimmed) return `Give the ${what} a name, like Work.`
   if (trimmed.length > MAX_KEY_NAME) return `Keep the name to ${MAX_KEY_NAME} characters.`
   const clash = [kind, ...extraKeys(accounts, kind)].find(
     (id) => id !== except && accounts[id]?.name?.toLowerCase() === trimmed.toLowerCase(),
   )
-  return clash ? `You have a key called ${trimmed} already.` : null
+  return clash ? `You have a ${what} called ${trimmed} already.` : null
 }
+
+/** A name as it goes in an ID or a folder: "Work stuff" is `work-stuff`. */
+export const keySlug = (name: string): string =>
+  name
+    .trim()
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'key'
 
 /**
  * The ID for a new key of `kind` named `name`: `anthropic~work`. A removed key with that name gives
@@ -77,11 +94,7 @@ export function newKeyId(kind: ProviderId, name: string, accounts: KeyAccounts):
       accounts[id]?.name?.toLowerCase() === trimmed,
   )
   if (back) return back
-  const slug =
-    trimmed
-      .normalize('NFKD')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'key'
+  const slug = keySlug(name)
   let id = `${kind}${SEPARATOR}${slug}`
   for (let n = 2; accounts[id]; n++) id = `${kind}${SEPARATOR}${slug}-${n}`
   return id
@@ -96,7 +109,7 @@ export function providerLabel(id: ProviderId, providers: ProviderInfo[], account
   const found = providers.find((p) => p.id === id)
   if (found) return found.name
   const kind = providers.find((p) => p.id === providerKind(id))
-  const kindName = kind?.auth === 'api-key' ? kind.kindName : (kind?.name ?? providerKind(id))
+  const kindName = kind && kind.auth !== 'local' ? kind.kindName : (kind?.name ?? providerKind(id))
   if (!isExtraKey(id)) return kindName
   return `${keyLabel(kindName, accounts[id]?.name ?? id.split(SEPARATOR)[1])} (removed)`
 }

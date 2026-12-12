@@ -24,6 +24,7 @@ import type {
   CliProviderInfo,
   LocalProviderInfo,
   KeyProviderInfo,
+  ProviderId,
   ReasoningLevel,
   Settings,
   TranscriptionLanguages,
@@ -61,6 +62,7 @@ import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
+import { AddLoginForm } from './AddLoginForm'
 import { KeyRow } from './KeyRow'
 import { BackToChat } from './BackToChat'
 import { ConnectCliProvider } from './ConnectCliProvider'
@@ -336,6 +338,8 @@ export function SettingsView() {
   const personas = useStore((s) => s.personas)
   const adding = useStore((s) => s.addingKey)
   const setAdding = useStore((s) => s.setAddingKey)
+  // The provider another login is being added for (8.16b).
+  const [addingLogin, setAddingLogin] = useState<ProviderId | null>(null)
   const recording = useRecording()
   // ⌃⌥S's screenshot goes to a model that can see it, when the quick-answer one can't.
   const swap = useStore(useShallow((s) => quickModelFor(s, null, true)))
@@ -368,6 +372,10 @@ export function SettingsView() {
   // Each provider once, as a key for it can always be added (8.16a): the first, or another.
   const keyKinds = providers.filter((p): p is KeyProviderInfo => p.auth === 'api-key' && !isExtraKey(p.id))
   const cliToConnect = providers.filter((p): p is CliProviderInfo => p.auth === 'cli' && !p.connected)
+  // Another Claude Code login (8.16b), from its first once that's connected.
+  const loginKinds = providers.filter(
+    (p): p is CliProviderInfo => p.auth === 'cli' && !!p.logins && p.connected && !isExtraKey(p.id),
+  )
   const localToConnect = providers.filter((p): p is LocalProviderInfo => p.auth === 'local' && !p.connected)
 
   return (
@@ -379,7 +387,7 @@ export function SettingsView() {
           {withKeys.map((p) =>
             p.auth === 'local' ? (
               <LocalProviderRow key={p.id} provider={p} />
-            ) : p.auth === 'api-key' ? (
+            ) : p.auth === 'api-key' || p.logins ? (
               <KeyRow key={p.id} provider={p} />
             ) : (
               <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
@@ -388,6 +396,19 @@ export function SettingsView() {
                   confirm="Disconnect?"
                   onConfirm={() => void api.providers.disconnect(p.id)}
                 />
+              </Row>
+            ),
+          )}
+          {loginKinds.map((p) =>
+            addingLogin === p.id ? (
+              <div key={p.id} className="px-3.5 py-3">
+                <AddLoginForm provider={p} onDone={() => setAddingLogin(null)} />
+              </div>
+            ) : (
+              <Row key={p.id} label={`Add another ${p.kindName} login`} hint="A second Claude account, like a work one">
+                <Button size="sm" variant="outline" onClick={() => setAddingLogin(p.id)}>
+                  Add login
+                </Button>
               </Row>
             ),
           )}

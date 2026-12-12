@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { EllipsisIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { isExtraKey } from '@shared/accounts'
-import type { KeyProviderInfo } from '@shared/types'
+import { shortPath } from '@shared/folders'
+import type { CliProviderInfo, KeyProviderInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
@@ -16,10 +17,13 @@ import { SpendingLimitRow } from './SpendingLimitRow'
 /**
  * An API key in Settings → Providers: its name, which you can change ("Anthropic · Work", 8.16a),
  * its own spending limit when it has one, and Remove. Removing an extra key leaves its chats on
- * it: they say it was removed when you send, and offer Switch model.
+ * it: they say it was removed when you send, and offer Switch model. A Claude Code login the same
+ * (8.16b), with its config folder and without a limit: a plan isn't billed per token.
  */
-export function KeyRow({ provider }: { provider: KeyProviderInfo }) {
+export function KeyRow({ provider }: { provider: KeyProviderInfo | CliProviderInfo }) {
   const hasLimit = useStore((s) => !!s.settings?.accounts[provider.id]?.limit)
+  const home = useStore((s) => s.home)
+  const keyed = provider.auth === 'api-key'
   const [limitOpen, setLimitOpen] = useState(false)
   const rename = useInlineEdit(provider.keyName ?? '', (name) =>
     reportErrors(
@@ -52,15 +56,20 @@ export function KeyRow({ provider }: { provider: KeyProviderInfo }) {
           )}
           <div className="text-xs text-muted-foreground">
             {[
-              `${provider.status} · ${provider.models.length} models${provider.choosesModels ? ' listed' : ''}`,
-              provider.keyNote,
+              `${provider.status} · ${provider.models.length} models${keyed && provider.choosesModels ? ' listed' : ''}`,
+              keyed && provider.keyNote,
             ]
               .filter(Boolean)
               .join('. ')}
           </div>
+          {!keyed && provider.folder && (
+            <div className="truncate font-mono text-[11px] text-muted-foreground">
+              {shortPath(provider.folder, home)}
+            </div>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {provider.choosesModels && <ShownModels provider={provider} />}
+          {keyed && provider.choosesModels && <ShownModels provider={provider} />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="icon-sm" variant="ghost" aria-label={`More for ${provider.name}`}>
@@ -82,21 +91,23 @@ export function KeyRow({ provider }: { provider: KeyProviderInfo }) {
                   naming.current = true
                 }}
               >
-                {provider.keyName ? 'Rename…' : 'Name this key…'}
+                {provider.keyName ? 'Rename…' : keyed ? 'Name this key…' : 'Name this login…'}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setLimitOpen(true)} disabled={hasLimit || limitOpen}>
-                Spending limit for this key…
-              </DropdownMenuItem>
+              {keyed && (
+                <DropdownMenuItem onSelect={() => setLimitOpen(true)} disabled={hasLimit || limitOpen}>
+                  Spending limit for this key…
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           <ConfirmButton
-            label="Remove"
-            confirm={extra ? 'Remove? Its chats stay' : 'Remove key?'}
+            label={keyed || extra ? 'Remove' : 'Disconnect'}
+            confirm={extra ? 'Remove? Its chats stay' : keyed ? 'Remove key?' : 'Disconnect?'}
             onConfirm={() => void api.providers.disconnect(provider.id)}
           />
         </div>
       </div>
-      {(hasLimit || limitOpen) && <SpendingLimitRow providerId={provider.id} />}
+      {keyed && (hasLimit || limitOpen) && <SpendingLimitRow providerId={provider.id} />}
     </div>
   )
 }

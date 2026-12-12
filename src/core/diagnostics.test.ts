@@ -14,8 +14,16 @@ describe('formatDiagnostics', () => {
       dataDir: '/Users/sam/Library/Application Support/pockagent',
       homeDir: '/Users/sam',
       providers: [
-        { id: 'anthropic', name: 'Anthropic', connected: true, status: 'sk-ant-…1234', models: [{}, {}] },
-        { id: 'openai', name: 'OpenAI', connected: false, status: '', models: [] },
+        {
+          id: 'anthropic',
+          name: 'Anthropic · Personal',
+          auth: 'api-key',
+          kindName: 'Anthropic',
+          connected: true,
+          status: 'sk-ant-…1234',
+          models: [{}, {}],
+        },
+        { id: 'openai', name: 'OpenAI', auth: 'api-key', kindName: 'OpenAI', connected: false, status: '', models: [] },
         {
           id: 'anthropic~acme',
           name: 'Anthropic · Acme',
@@ -23,6 +31,15 @@ describe('formatDiagnostics', () => {
           kindName: 'Anthropic',
           connected: true,
           status: '',
+          models: [{}],
+        },
+        {
+          id: 'claude-code~work',
+          name: 'Claude Code · Work',
+          auth: 'cli',
+          kindName: 'Claude Code',
+          connected: true,
+          status: 'Signed in as sam@acme.com · Max plan',
           models: [{}],
         },
       ] as unknown as ProviderInfo[],
@@ -43,7 +60,9 @@ describe('formatDiagnostics', () => {
     // The name you gave a key isn't in it (8.16a).
     expect(text).toContain('  Anthropic, another key: connected, 1 models')
     expect(text).toContain('Default model: anthropic/claude-sonnet-5, another key')
-    expect(text).not.toMatch(/acme/i)
+    // Nor a Claude Code login's, or who it's signed in as (8.16b).
+    expect(text).toContain('  Claude Code, another login: connected, 1 models')
+    expect(text).not.toMatch(/acme|personal/i)
     expect(text).not.toContain('Leeds')
     expect(text).not.toContain('sk-ant')
     expect(text).not.toContain('/Users/sam')

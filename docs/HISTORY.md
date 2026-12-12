@@ -326,3 +326,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   on a command's line; stale `@` menu picks; and more. #183
 - **8.16a Several API keys per provider:** each extra key is a provider of its own ("Anthropic ·
   Work") with its own models, usage and limit; removing one leaves its chats asking to switch. #184
+- **8.16b A second Claude Code login:** Add login signs in to another Claude account in the
+  browser, in its own config folder (`~/.claude-work`), shown as "Claude Code · Work". #185

@@ -103,8 +103,12 @@ export interface CliProvider<Connection = unknown> extends Base {
   auth: 'cli'
   /** One line for the Connect button. */
   about: string
-  /** Finds the app and checks you're signed in. Throws a readable error if not. */
-  connect(): Promise<Connection>
+  /**
+   * Finds the app and checks you're signed in, to the login kept in `folder` when given. `first` is
+   * the first login's connection, whose app another login runs (8.16b). Throws a readable error if
+   * not: a `SignedOut` one when it's there but not signed in.
+   */
+  connect(folder?: string, first?: Connection): Promise<Connection>
   /** Re-checks a saved connection (still installed, still signed in) and returns it updated. */
   check(connection: Connection): Promise<Connection>
   /** For Settings, e.g. "Signed in · Pro plan". */
@@ -112,6 +116,31 @@ export interface CliProvider<Connection = unknown> extends Base {
   listModels(connection: Connection): Promise<ModelInfo[]>
   languageModel(connection: Connection, modelId: string): LanguageModelV4
   transcription?: Transcription<Connection>
+  /**
+   * Other logins of the app, each in a config folder of its own (8.16b): "Claude Code · Work" is
+   * a provider of its own, like a second key (shared/accounts.ts).
+   */
+  logins?: {
+    /** Where a new login named `slug` keeps its sign-in: `~/.claude-work`. */
+    folder(slug: string): string
+    /**
+     * Starts signing in to `folder` in your browser, with the app the `first` login runs. `onUrl`
+     * gets the page, for when the browser didn't open.
+     */
+    signIn(first: Connection, folder: string, onUrl: (url: string) => void): SigningIn
+    /** Who a connection is signed in as, when the app says: the same account twice is refused. */
+    signedInAs(connection: Connection): string | undefined
+  }
+}
+
+/** The app answered but isn't signed in: a new login's folder before you sign in to it (8.16b). */
+export class SignedOut extends Error {}
+
+/** A sign-in that `logins.signIn` started. */
+export interface SigningIn {
+  /** Resolves once you've signed in; rejects with a readable reason, or when stopped. */
+  done: Promise<void>
+  stop(): void
 }
 
 /** Where a local app was found. */

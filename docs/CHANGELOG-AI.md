@@ -4,6 +4,17 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-12: Claude Code's sign-in, run by pockagent (8.16b)
+
+- **`claude auth login --claudeai` works without a terminal** (Claude Code 2.1.311). Its output
+  says "Opening browser to sign in…" and "If the browser didn't open, visit: <url>" (a terminal
+  link, which `signInUrl` unwraps), waits for the browser on a local port, prints "Login
+  successful." and exits 0, or "Login failed: …" on stderr and exits 1. It reads a pasted code on
+  stdin and stops waiting when stdin closes, so `signIn` keeps stdin open.
+- **`CLAUDE_CONFIG_DIR` picks the login.** The keychain entry is named from the folder, so each
+  folder is signed in on its own. `claude auth status --json` has `email` (and `orgName`), which
+  Settings now shows, and which tells two logins on one account apart.
+
 ## 2026-12-09: prices for long prompts (7.23)
 
 - **models.dev and OpenRouter list a second price for a long prompt,** which pockagent ignored.

@@ -55,6 +55,30 @@ something, and paste the answer back where you were.
     another key".
   - Each key's name, removed mark and limit are in settings.json (`accounts`), and the key itself
     in keys.json under its ID. Main tells the window when they change, as it does any setting.
+- **A second Claude Code login** (8.16b): a work and a personal Claude plan. Claude Code keeps one
+  login per config folder (`CLAUDE_CONFIG_DIR`), so each extra login is a config folder of its
+  own, and a provider of its own the way a second key is: "Claude Code · Work", ID
+  `claude-code~work`. Liam's choices, all as recommended:
+  - **pockagent runs the sign-in.** Under the Claude Code row, Add login asks for a name, then
+    runs `claude auth login --claudeai` for the login's folder. Your browser opens to sign in to
+    Claude, and it connects once Claude Code says you have. While it waits, the row offers the
+    sign-in page (for when the browser didn't open) and Stop. A small "Use a folder you've signed
+    in to already…" takes an existing config folder instead. pockagent never sees the login:
+    Claude Code keeps it in the keychain, under a name made from the folder.
+  - **The folder is `~/.claude-<name>`,** like `~/.claude-work`, so
+    `CLAUDE_CONFIG_DIR=~/.claude-work claude` uses the same account in Terminal. A folder that's
+    signed in already just connects, with no browser.
+  - **Each row says who it's signed in as:** "Signed in as liam@work.com · Max plan", the first
+    login's too, and an extra login's folder under it. Another login on an account you have
+    already is refused ("That's the account Claude Code is signed in to already, …"), as is a
+    folder another login uses. ⋯ has Rename (Name this login… on the first); there's no
+    spending limit, since a plan isn't billed per token.
+  - **Remove forgets it, and it stays signed in.** As with a key: its chats stay, say "The Claude
+    Code · Work login was removed" with Switch model, and adding a login with that name finds the
+    folder again, still signed in. The folder is kept in `accounts`. pockagent doesn't sign out
+    or delete it, so Terminal keeps working.
+  - Another login runs the same `claude` the first one found. Copy diagnostics says only "Claude
+    Code, another login".
 - **Gemini and OpenRouter** (6.12), tried with real keys in 7.8 (2026-12-09): a Gemini free-tier
   key and OpenRouter's `:free` models, so it cost nothing apart from six stray titles (below).
   Text, an image, a PDF, every thinking level, a reply shape, Count exactly and a bad key, on

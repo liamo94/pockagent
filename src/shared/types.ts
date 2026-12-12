@@ -191,6 +191,14 @@ export type ProviderInfo =
       auth: 'cli'
       /** One line for the Connect button. */
       about: string
+      /** "Claude Code", where `name` says which login: "Claude Code · Work" (8.16b). */
+      kindName: string
+      /** The name you gave this login, "Work", if any. */
+      keyName?: string
+      /** It can have another login, in a config folder of its own (8.16b): Claude Code can. */
+      logins?: boolean
+      /** An extra login's config folder, like `~/.claude-work`, for Settings to show. */
+      folder?: string
     })
   | (ProviderBase & {
       /** An app serving models on this Mac or your network (Ollama, LM Studio). */
@@ -764,6 +772,8 @@ export type AppEvent =
    * was given `id` for (7.22). `language` is an identifier like `fr_FR`, and null once it's done.
    */
   | { type: 'transcription-downloading'; id: string; language: string | null }
+  /** The page to sign in to a new Claude Code login on (8.16b), for when the browser didn't open. */
+  | { type: 'sign-in-page'; url: string }
   /** A screenshot from the "Ask about a screenshot" shortcut (⌃⌥S), to ask about in the answer view. */
   | { type: 'screenshot'; image: AttachmentInput }
 
