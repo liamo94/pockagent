@@ -13,7 +13,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   )
 }
 
-export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Row({ label, hint, children }: { label: string; hint?: string; children?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
       <div className="min-w-0">

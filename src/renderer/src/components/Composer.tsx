@@ -16,6 +16,7 @@ import {
   PlusIcon,
   ReplaceIcon,
   SquareIcon,
+  TerminalIcon,
   TextSelectIcon,
   XIcon,
 } from 'lucide-react'
@@ -24,8 +25,10 @@ import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
 import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
-import { findMentions, mayHoldSecrets, mentionBefore, renameMentions } from '@shared/folders'
+import { findMentions, folderName, mayHoldSecrets, mentionBefore, renameMentions, shortPath } from '@shared/folders'
 import { linkedLines, pathAndLines, pastedLines, rangeLabel } from '@shared/linked-lines'
+import { commandLine } from '@shared/shell-commands'
+import { currentFolder } from '@shared/command-context'
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
@@ -45,6 +48,7 @@ import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
 import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage, stopWaiting } from '@/lib/attach'
 import { attachLines, attachPath, dropAttachments, freshenDraft } from '@/lib/folders'
+import { runInShell } from '@/lib/shell'
 import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
@@ -117,6 +121,20 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const pastedMentions = useRef(new Map<string, Set<string>>())
   /** The files sending last said were gone, per draft, so the next ↩ sends without them (8.12). */
   const goneShown = useRef(new Map<string, string>())
+  /** Drafts whose leading `!` you typed, so ↩ runs their first line as a command (8.5). */
+  const [bangTyped, setBangTyped] = useState<ReadonlySet<string>>(() => new Set())
+  const markBang = (key: string, typed: boolean): void =>
+    setBangTyped((was) => {
+      if (was.has(key) === typed) return was
+      const next = new Set(was)
+      if (typed) next.add(key)
+      else next.delete(key)
+      return next
+    })
+  const bangLine = bangTyped.has(chatId ?? '') ? commandLine(text) : null
+  const home = useStore((s) => s.home)
+  const linked = useStore(currentFolder)
+  const bangFolder = linked ? folderName(linked) : shortPath(home, home)
   /** Sending is under way, so a second ↩ meanwhile doesn't send it twice. */
   const submitting = useRef(false)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
@@ -146,6 +164,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   // it started in, so switching chats meanwhile can't put it in the wrong one.
   const setText = (value: string): void => updateDraft(chatId, (draft) => ({ ...draft, text: value }))
   const typed = (value: string, caret: number | null): void => {
+    // A `!` you type first makes the message a command (8.5); pasted text starting with one never does.
+    if (!value.startsWith('!')) markBang(chatId ?? '', false)
+    else if (!text.startsWith('!') && caret === 1 && value.length === text.length + 1) markBang(chatId ?? '', true)
     setText(value)
     setCaret(caret)
     mention.reset()
@@ -291,6 +312,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }
 
   const sendDraft = async (anyway: boolean): Promise<void> => {
+    // `!git diff` you typed runs, and what it prints joins the draft in place of the line (8.5).
+    // Nothing is sent: you ask about it with the next ↩.
+    if (bangLine) {
+      const to = chatId
+      if (await runInShell(bangLine.command, to)) {
+        markBang(to ?? '', false)
+        updateDraft(to, (d) => ({ ...d, text: bangLine.rest }))
+      }
+      return
+    }
     // An `@path` you haven't finished with a space is attached now, unless it may hold secrets:
     // pasted text could name one. Then the draft is read again.
     const tried = triedIn(chatId)
@@ -520,6 +551,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           >
             <XIcon className="size-3" />
           </button>
+        </div>
+      )}
+      {bangLine && (
+        <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5 px-1 text-xs text-muted-foreground">
+          <TerminalIcon className="size-3.5 shrink-0 text-teal" />
+          <span className="truncate">↩ runs it in {bangFolder} and attaches what it prints, without sending</span>
         </div>
       )}
       {linesOffer && text.includes(linesOffer) && (

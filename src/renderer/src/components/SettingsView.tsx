@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { quickModelFor } from '@shared/command-context'
+import { shortPath } from '@shared/folders'
 import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
@@ -187,6 +188,34 @@ function SystemPrompt({ value, onSave }: { value: string; onSave: (value: string
       <SaveSecretsBar stop={secrets.stop} className="mt-1.5" />
       <p className="mt-1.5 text-xs text-muted-foreground">Sent with every chat.</p>
     </div>
+  )
+}
+
+/** Settings → Privacy: the folders you've allowed `!` commands to run in (8.5), each with Remove. */
+function CommandFolders() {
+  const home = useStore((s) => s.home)
+  const [folders, setFolders] = useState<string[]>([])
+  useEffect(() => {
+    void api.shell.allowed().then(setFolders, () => {})
+  }, [])
+  const hint = 'What you type after ! in a message runs in your login shell, in the chat’s folder'
+  if (folders.length === 0)
+    return <Row label="Folders that can run ! commands" hint={`None yet. ${hint}; the first time in a folder asks`} />
+  return (
+    <>
+      <Row label="Folders that can run ! commands" hint={hint} />
+      {folders.map((folder) => (
+        <Row key={folder} label={shortPath(folder, home)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => reportErrors(api.shell.allow(folder, false).then(setFolders))}
+          >
+            Remove
+          </Button>
+        </Row>
+      ))}
+    </>
   )
 }
 
@@ -680,6 +709,7 @@ export function SettingsView() {
           </Row>
           <KeepChatsRow keep={settings.keepChats} onChange={(keepChats) => update({ keepChats })} />
           <RecoveryCodeRow />
+          <CommandFolders />
         </Section>
 
         <Section title="General">

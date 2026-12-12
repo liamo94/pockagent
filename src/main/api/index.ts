@@ -17,6 +17,7 @@ import { promptsApi } from './prompts'
 import { providersApi } from './providers'
 import { quickApi } from './quick'
 import { settingsApi } from './settings'
+import { shellApi } from './shell'
 import { usageApi } from './usage'
 import { windowApi } from './window'
 
@@ -44,4 +45,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   images: imagesApi(),
   previews: previewsApi(ctx),
   privacy: privacyApi(ctx),
+  shell: shellApi(ctx),
 })

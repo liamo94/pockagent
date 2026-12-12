@@ -239,6 +239,10 @@ lines 30 to 40, each after its number, as `<file name="src/app.ts:30-40">`. Ten 
 a 2,000-line file keeps the context small and says exactly where to look, and the numbers let
 the model point back at "line 34" in terms you can find in your editor.
 
+A command's output can go too (8.5): `!git diff` runs in the chat's folder and attaches what it
+printed as `$ git diff`, with how it ended. That's the same thing a coding agent's shell tool
+returns, except that you chose the command rather than the model ([tools](tools.md)).
+
 The folder can change as the chat goes, and each message keeps the one it was written in, so a
 later message's `@src/app.ts` and an earlier one's can mean different files without either
 being wrong.

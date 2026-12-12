@@ -20,6 +20,8 @@ interface State {
   connections: Partial<Record<ProviderId, unknown>>
   /** What you've picked in ⌘K and how much lately, so ⌘K can list it first (shared/frecency.ts). */
   picks: Picks
+  /** Folders you've allowed `!` commands to run in (8.5), as full paths. */
+  commandFolders: string[]
   /** The last spending warning (core/ai/spending-limit.ts), so a restart doesn't give it again. */
   spendingWarned: SpendingWarned | null
   /**
@@ -40,6 +42,7 @@ const DEFAULT_STATE: State = {
   pinned: false,
   connections: {},
   picks: {},
+  commandFolders: [],
   spendingWarned: null,
   recoveryCodeSaved: false,
   refusedModels: {},
@@ -103,6 +106,20 @@ export class AppState {
 
   picks(): Picks {
     return this.state.picks
+  }
+
+  /** The folders `!` commands may run in. state.json could hold anything, so only strings count. */
+  commandFolders(): string[] {
+    const saved: unknown = this.state.commandFolders
+    return Array.isArray(saved) ? saved.filter((f): f is string => typeof f === 'string') : []
+  }
+
+  /** Allows `!` commands in `folder`, or (`allowed` false) takes that back. Returns the folders now. */
+  allowCommands(folder: string, allowed = true): string[] {
+    const rest = this.commandFolders().filter((f) => f !== folder)
+    this.state.commandFolders = allowed ? [...rest, folder] : rest
+    this.save()
+    return this.state.commandFolders
   }
 
   /** Notes a pick in ⌘K. Returns the new picks. */

@@ -1,4 +1,5 @@
 import type { Picks } from './frecency'
+import type { CommandRun } from './shell-commands'
 import type {
   AppEvent,
   AttachmentFile,
@@ -330,6 +331,22 @@ export interface PockagentApi {
     /** Acting on selected text (⌃⌥A): main writes the message from what you picked. */
     act(text: string, choice: SelectionChoice, start: NewChat): Promise<string>
   }
+  /** `!` commands in the composer (8.5, core/shell/shell-command.ts). */
+  shell: {
+    /** Your login shell's name, `zsh`, for the confirmation. */
+    shell(): Promise<string>
+    /** The folders you've allowed commands to run in. */
+    allowed(): Promise<string[]>
+    /** Allows commands in `folder`, or with `allowed` false takes that back. Resolves to the folders now. */
+    allow(folder: string, allowed: boolean): Promise<string[]>
+    /**
+     * Runs `command` in `folder` (your home folder for null) in your login shell, once you've
+     * allowed that folder. `id` names the run, for `stop`. Resolves to what it printed and how it ended.
+     */
+    run(command: string, folder: string | null, id: string): Promise<CommandRun>
+    /** Stops the run `id`, as removing its chip does. */
+    stop(id: string): Promise<void>
+  }
   commands: {
     /** Runs a command (shared/commands.ts) in main. */
     run(id: string): Promise<void>
@@ -568,6 +585,7 @@ export const API_METHODS = {
   },
   quick: { ask: true, act: true },
   commands: { run: true, picks: true, picked: true },
+  shell: { shell: true, allowed: true, allow: true, run: true, stop: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },
   usage: { list: true },
   memory: {

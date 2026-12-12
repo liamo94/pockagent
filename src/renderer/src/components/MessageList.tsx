@@ -22,6 +22,7 @@ import {
   PinIcon,
   RotateCcwIcon,
   ScanSearchIcon,
+  TerminalIcon,
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react'
@@ -34,6 +35,7 @@ import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { folderChangedTo, shortPath } from '@shared/folders'
 import { linkedLines, rangeLabel } from '@shared/linked-lines'
+import { commandOf } from '@shared/shell-commands'
 import { foldKey } from '@shared/open-folds'
 import { documentSummary } from '@shared/documents'
 import { messageActions } from '@shared/message-actions'
@@ -247,6 +249,8 @@ function describeSent(
       title: pdfWhyText(pdf.why, pdf.limit) + scan,
     }
   }
+  // What a `!` command printed (8.5).
+  if (commandOf(a.name) !== null) return { icon: TerminalIcon, detail: 'Command output' }
   // Lines of a file (Link code, 8.3) say which, rather than how big they are.
   const lines = linkedLines(a.name)
   if (lines) return { icon: FileTextIcon, detail: rangeLabel(lines.range) }
