@@ -87,6 +87,9 @@ core/
                   a new one when you make a new recovery code;
                   recovery-code.ts writes the key out as the code you keep, and reads it back.
                   prompt-files.ts reads a saved prompt's files to attach.
+  folders/        working-folder.ts: a chat's linked folder (8.1). Resolves a path typed the way
+                  `cd` takes one, and lists recent folders from your chats and from Claude Code's
+                  and Codex's session files.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
                   act on selected text. main/platform/mac.ts hands it the real clipboard.
   lib/            Small helpers, like atomic JSON file writes, safe names for attachment copies

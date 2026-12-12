@@ -21,6 +21,7 @@ const message = (role: Message['role'], text: string, extra: Partial<Message> = 
   branch: null,
   comparedWith: null,
   format: null,
+  folder: null,
   attachments: [],
   usage: null,
   // In the order they're made, which isn't always their order in the chat.

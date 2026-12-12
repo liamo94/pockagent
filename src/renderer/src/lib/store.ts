@@ -76,6 +76,7 @@ export type PalettePage =
   | 'prompt'
   | 'link'
   | 'message'
+  | 'folder'
 
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
@@ -155,6 +156,10 @@ interface State {
   draftModel: ModelRef | null
   /** The new chat's model before draftModel, for Previous model. The chat keeps it once saved. */
   draftPreviousModel: ModelRef | null
+  /** The folder a new chat is linked to (8.1), kept like draftModel. New chats start with none. */
+  draftFolder: string | null
+  /** Your home folder, which paths show as `~`. */
+  home: string
   /** A new chat's own system prompt, set before its first message, and kept like draftModel. Null uses your custom instructions. */
   draftSystemPrompt: string | null
   /** A new chat's thinking level, set before its first message, and kept like draftModel. Null is Settings' level. */
@@ -306,6 +311,8 @@ interface Actions {
   closePalette(): void
   togglePalette(): void
   setModel(model: ModelRef): Promise<void>
+  /** Links the chat on screen to a folder (8.1), or a new chat before its first message; null unlinks. */
+  setFolder(folder: string | null): Promise<void>
   /** Sets how hard the chat on screen's model thinks first, or a new chat's. */
   setReasoning(reasoning: ReasoningLevel): Promise<void>
   /**
@@ -845,6 +852,8 @@ export const useStore = create<StoreState>()((set, get) => {
     chatCycle: null,
     draftModel: null,
     draftPreviousModel: null,
+    draftFolder: null,
+    home: '',
     draftSystemPrompt: null,
     draftReasoning: null,
     draftPersonaId: undefined,
@@ -896,16 +905,17 @@ export const useStore = create<StoreState>()((set, get) => {
     async init() {
       api.onEvent(handleEvent)
       api.window.ready()
-      const [settings, picks] = await Promise.all([
+      const [settings, picks, home] = await Promise.all([
         api.settings.get(),
         api.commands.picks(),
+        api.folders.home(),
         loadChats(),
         loadProviders(),
         loadPrompts(),
         loadPersonas(),
         loadMemories(),
       ])
-      set({ settings, picks, ready: true })
+      set({ settings, picks, home, ready: true })
     },
 
     async openChat(chatId) {
@@ -1017,6 +1027,11 @@ export const useStore = create<StoreState>()((set, get) => {
     addPick: (key) => void api.commands.picked(key).then((picks) => set({ picks })),
 
     setModel: (model) => setModelOf(get().currentChatId, model),
+    async setFolder(folder) {
+      const chatId = get().currentChatId
+      if (chatId) await api.chats.setFolder(chatId, folder)
+      else set({ draftFolder: folder })
+    },
     setPersona: (personaId) => setPersonaOf(get().currentChatId, personaId),
     async forkFrom(message) {
       const fork = await api.chats.fork(message.chatId, message.id)
@@ -1207,6 +1222,7 @@ export const useStore = create<StoreState>()((set, get) => {
           ...newChatStart(get()),
           temporary: get().draftTemporary,
           previousModel: get().draftPreviousModel,
+          folder: get().draftFolder,
         })
         chatId = chat.id
         moveMasks(null, chat.id)
@@ -1216,6 +1232,7 @@ export const useStore = create<StoreState>()((set, get) => {
           currentChatId: chat.id,
           draftModel: null,
           draftPreviousModel: null,
+          draftFolder: null,
           draftSystemPrompt: null,
           draftReasoning: null,
           draftPersonaId: undefined,

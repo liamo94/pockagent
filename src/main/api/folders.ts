@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { expandPath, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
+import { findFolder, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
 import { audioType, MAX_AUDIO_BYTES } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
@@ -12,7 +13,7 @@ import { MAX_PDF_BYTES } from '../attachments'
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
 
-export const foldersApi = ({ chatWindow }: AppContext): ApiGroups['folders'] => {
+export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folders'] => {
   /**
    * Folders you picked, dropped or typed, by their handle: the only places `read` reads from. The
    * oldest are forgotten past MAX_OPENED; a chip that old says to attach its folder again.
@@ -54,6 +55,16 @@ export const foldersApi = ({ chatWindow }: AppContext): ApiGroups['folders'] => 
           ),
         ),
       )
+    },
+    home: async () => homedir(),
+    recent: async () => recentFolders(homedir(), await store.listChats()),
+    find: (typed, from) => findFolder(typed, from, homedir()),
+    pick: async () => {
+      const [path] = await chatWindow.openDialog({
+        properties: ['openDirectory', 'createDirectory'],
+        buttonLabel: 'Link',
+      })
+      return path ?? null
     },
   }
 }

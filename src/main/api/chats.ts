@@ -16,8 +16,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
     const chosen = start?.model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const reasoning = start?.reasoning ?? settings.settings.newChatThinking
-    const { systemPrompt, personaId, temporary, previousModel } = start ?? {}
-    return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary, previousModel })
+    const { systemPrompt, personaId, temporary, previousModel, folder } = start ?? {}
+    return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary, previousModel, folder })
   },
   keep: (chatId) => store.keepChat(chatId),
   countUnused: async (keep) => {
@@ -29,6 +29,9 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow }: AppC
   },
   setModel: async (chatId, model) => {
     await store.updateChat(chatId, { model })
+  },
+  setFolder: async (chatId, folder) => {
+    await store.updateChat(chatId, { folder })
   },
   // A system prompt you set yourself is no longer the persona's.
   setSystemPrompt: async (chatId, systemPrompt) => {

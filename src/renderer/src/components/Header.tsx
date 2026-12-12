@@ -1,8 +1,9 @@
-import { useRef, type HTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   BookmarkPlusIcon,
+  FolderIcon,
   LoaderCircleIcon,
   MessageCircleDashedIcon,
   Maximize2Icon,
@@ -17,6 +18,8 @@ import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { isBusy } from '@shared/chat-status'
+import { currentFolder } from '@shared/command-context'
+import { folderName, shortPath } from '@shared/folders'
 import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
 import { hasAnyProvider, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -170,6 +173,52 @@ function TemporaryChip() {
 }
 
 /**
+ * The folder the chat is linked to (8.1), its working folder, by name. Clicking it opens Link
+ * folder… in ⌘K to change or unlink it. A folder since moved or deleted says so.
+ */
+function FolderChip() {
+  const folder = useStore(currentFolder)
+  const home = useStore((s) => s.home)
+  const missing = useMissingFolder(folder)
+  if (!folder) return null
+  const path = shortPath(folder, home)
+  return (
+    <button
+      type="button"
+      aria-label={`Folder: ${path}${missing ? ', missing' : ''}`}
+      title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${path}. Click to change.`}
+      onClick={() => runCommand('link-folder')}
+      className={cn(
+        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] [app-region:no-drag]',
+        missing
+          ? 'border-dashed border-destructive/60 text-destructive'
+          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+      )}
+    >
+      <FolderIcon className="size-3 shrink-0" />
+      <span className="max-w-32 truncate">{folderName(folder)}</span>
+    </button>
+  )
+}
+
+/** Whether `folder` is gone, checked each time it changes. False until main has looked. */
+function useMissingFolder(folder: string | null): boolean {
+  const [checked, setChecked] = useState<{ folder: string; missing: boolean } | null>(null)
+  useEffect(() => {
+    if (!folder) return
+    let current = true
+    void api.folders.find(folder, null).then(
+      (found) => current && setChecked({ folder, missing: found === null }),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [folder])
+  return checked?.folder === folder && checked.missing
+}
+
+/**
  * What the open chat has cost so far, or its tokens on a plan, while you hover the title, the
  * buttons or where it is (the rest of the header is for dragging, which gets no hover). The
  * tooltip breaks it down.
@@ -242,6 +291,7 @@ export function Header() {
         ) : (
           <>
             <Title />
+            {showChatControls && <FolderChip />}
             {showChatControls && <TemporaryChip />}
             <LocalOnlyChip />
             <ChatCost />

@@ -373,6 +373,22 @@ describe('SqliteChatStore', () => {
     expect(fromDraft.previousModel).toEqual(other)
   })
 
+  it('keeps the folder a chat is linked to, and the one each message was written in', async () => {
+    const chat = await store.createChat(model, { folder: '/dev/mono' })
+    expect(chat.folder).toBe('/dev/mono')
+    const first = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('a') })
+    // Other changes leave it; null unlinks it.
+    expect((await store.updateChat(chat.id, { title: 'T' })).folder).toBe('/dev/mono')
+    await store.updateChat(chat.id, { folder: '/dev/mangle' })
+    const second = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('b') })
+    expect((await store.updateChat(chat.id, { folder: null })).folder).toBeNull()
+    // A copy keeps its original's.
+    const copied = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('c'), folder: '/x' })
+    expect([first.folder, second.folder, copied.folder]).toEqual(['/dev/mono', '/dev/mangle', '/x'])
+    expect((await store.listMessages(chat.id)).map((m) => m.folder)).toEqual(['/dev/mono', '/dev/mangle', '/x'])
+    expect((await store.createChat(model)).folder).toBeNull()
+  })
+
   it('finds active chats before archived ones, so archived matches never push them out', async () => {
     const add = async (title: string, text: string, archived: boolean): Promise<string> => {
       const chat = await store.createChat(model)

@@ -18,6 +18,7 @@ const message = (role: Message['role'], text = 'x', extra: Partial<Message> = {}
   branch: null,
   comparedWith: null,
   format: null,
+  folder: null,
   attachments: [],
   usage: null,
   createdAt: 0,

@@ -26,6 +26,7 @@ const base: CommandContext = {
   providerName: null,
   modelName: null,
   previousModel: null,
+  folder: null,
   alongside: false,
   queued: false,
   recording: false,
@@ -95,6 +96,7 @@ describe('COMMANDS', () => {
       'Attach screenshot',
       'Attach page…',
       'Attach folder…',
+      'Link folder…',
       'Reply shape…',
     ])
   })
@@ -163,6 +165,7 @@ describe('COMMANDS', () => {
       'Attach screenshot',
       'Attach page…',
       'Attach folder…',
+      'Link folder…',
       'Reply shape…',
       'Rename chat…',
       'Archive chat',
@@ -300,6 +303,15 @@ describe('paletteCommands', () => {
     expect(labels([], 'preferences')[0]).toBe('Settings…')
     expect(labels([], 'setings')[0]).toBe('Settings…')
     expect(labels([], 'nwc')[0]).toBe('New chat')
+  })
+
+  it('links a folder, and names the one linked', () => {
+    expect(labels([], 'cwd')[0]).toBe('Link folder…')
+    const ctx = { ...base, folder: '/Users/me/dev/pockagent' }
+    expect(paletteCommands(ctx, 'folder').map((c) => c.label)).toEqual(
+      expect.arrayContaining(['Folder: pockagent', 'Unlink folder']),
+    )
+    expect(paletteCommands({ ...base, view: 'settings' }, 'link folder').map((c) => c.id)).not.toContain('link-folder')
   })
 
   it('finds a command by its name when its label says something else', () => {

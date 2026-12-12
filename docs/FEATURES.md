@@ -165,14 +165,19 @@ pages, and Backspace goes back.
   between related chats is quick.
   _Idea: another chat as context costs tokens like any text, so a summary of a long chat is often
   better than all of it._
-- **Link folder** (Phase 8). Point the chat at a folder, its working directory, so `@` paths, Link
+- **Link folder** (shipped). Point the chat at a folder, its working directory, so `@` paths, Link
   code and `!` commands start there, and agents work there later. Recent folders, including the
-  ones Claude Code has worked in, with fuzzy search on the path. Paths relative to it work
-  (`apps/item`, `../mangle`), and you can change it as the chat goes, the way `cd` does. Claude
-  Code runs in an empty folder today; with a linked folder it could run there instead.
+  ones Claude Code and Codex have worked in, with fuzzy search on the path. Paths relative to it
+  work (`apps/item`, `../mangle`), and you can change it as the chat goes, the way `cd` does.
+  Claude Code still runs in an empty folder; with Phase 9's approvals it could run in this one.
   _Idea: an agent's working directory is where its file tools and relative paths start, and
   harnesses like Claude Code scope what they read and change to it (and pick up the folder's
   CLAUDE.md), so the folder decides what the agent can see._
+- **Recent folders without the worktrees.** Git worktrees (T3 Code's, Claude Code's) fill Link
+  folder…'s list, one per branch, and go once the branch merges. List each under its repo, or
+  leave out folders in a known worktree folder.
+- **Attach folder… starts in the linked folder.** macOS's folder dialog opens at the chat's
+  folder rather than wherever it was last.
 - **Continue on…** (Phase 8). Hand the chat, as a summary or in full, to Claude Code, Codex,
   Cursor, T3 Code, Claude.ai or ChatGPT, with its folder where the app takes one. For when a chat
   turns into a coding task, or you want a different app's tools.

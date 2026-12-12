@@ -53,15 +53,6 @@ nothing by itself; Claude Code keeps running in an empty folder until Phase 9 de
 runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
 each extra key its own provider.
 
-1. **Link folder.** One folder per chat, its working directory, saved on the chat, set from ⌘K
-   and shown in the header. Pick from recent folders with fuzzy search on the path, seeded with the
-   folders Claude Code has worked in (each session file under `~/.claude/projects` records its
-   `cwd`), so linking the repo you're in takes a few keys. Paths relative to it work (`apps/item`,
-   `../mangle`), and you can change it mid-chat like `cd`; the folder each message was sent from
-   is kept with it. Attaching a folder (4.12) already lists one, following .gitignore
-   (`core/ai/context/folder.ts`), and has a picker to reuse. Decide here whether Claude Code runs
-   in the linked folder (it runs in an empty one, `harness/claude-code/cli.ts`): it would read the
-   folder's CLAUDE.md, and its tools could reach the files. Concept page: context.
 2. **`@` mentions.** File and folder autocomplete from the chat's folder, or your home folder.
    Typed `@path`s already attach (4.12, `findMentions` in `shared/folders.ts`); this adds the menu.
 3. **Link code.** `@path:30` and `@path:30-40` in the composer and in pasted text, plus a "Link code"
@@ -330,6 +321,12 @@ screen.
     message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
     in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
     top level's five.
+  - **Recent folders without the worktrees** (from 8.1). Link folder…'s list
+    (`recentFolders` in `core/folders/working-folder.ts`) fills with git worktrees, one per
+    branch, which go once it merges: Liam's had 56 folders, most of them T3 Code worktrees. Show
+    each under its main repo (a worktree's `.git` file names it), or leave them out.
+  - **Attach folder… starts in the linked folder** (from 8.1). Pass the chat's folder as the
+    dialog's `defaultPath` (`folders.choose` in `main/api/folders.ts`).
   - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an

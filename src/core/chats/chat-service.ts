@@ -575,6 +575,7 @@ export class ChatService {
         model: m.model,
         status: m.status,
         attachmentsFrom: m.id,
+        folder: m.folder,
       })
       await store.updateMessage(copy.id, {
         error: m.error,
@@ -608,11 +609,11 @@ export class ChatService {
     return (await store.getChat(moved.id))!
   }
 
-  /** A new chat with `chat`'s model, level, system prompt, persona, memory switch and pins. */
+  /** A new chat with `chat`'s model, level, system prompt, persona, folder, memory switch and pins. */
   private async copyChat(chat: Chat, title: string): Promise<Chat> {
     const { store } = this.deps
-    const { systemPrompt, reasoning, personaId } = chat
-    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId })
+    const { systemPrompt, reasoning, personaId, folder } = chat
+    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId, folder })
     await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
     for (const pin of await store.listPins(chat.id)) {
       await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })

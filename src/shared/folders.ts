@@ -178,3 +178,32 @@ export function renameMentions(
   }
   return { text: renamed + text.slice(from), caret: moved }
 }
+
+/** A full path as you'd type it, with your home folder as `~`: `~/dev/pockagent`. */
+export function shortPath(path: string, home: string): string {
+  if (!home || home === '/') return path
+  if (path === home) return '~'
+  return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
+}
+
+/** A folder's own name, the last part of its path: `pockagent` for `~/dev/pockagent`. */
+export const folderName = (path: string): string => path.replace(/\/+$/, '').split('/').pop() || path
+
+/**
+ * Whether what you typed in Link folder… is a path to go to (`~/dev`, `../x`, `apps/item`)
+ * rather than words to search the recent folders for.
+ */
+export const looksLikePath = (typed: string): boolean => /^(~|\.{1,2})(\/|$)|^\/|\//.test(typed.trim())
+
+/**
+ * Whether the chat's folder changed just before `messages[index]`, the way `cd` would mid-chat:
+ * the folder it was written in when that differs from the message before's. A chat linked before
+ * its first message hasn't changed.
+ */
+export function folderChangedTo(
+  messages: { folder: string | null }[],
+  index: number,
+): { folder: string | null } | null {
+  const [before, message] = [messages[index - 1], messages[index]]
+  return before && message && before.folder !== message.folder ? { folder: message.folder } : null
+}

@@ -309,3 +309,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **8.15c ⌘K scopes and suggestions.** #174
 - **8.15d ⌘K actions on a result,** and on the selected message. #175
 - **Review** of group A. #176
+- **8.1 Link folder:** a chat's working folder, from recent folders (yours, Claude Code's and
+  Codex's) or a path typed as `cd` takes one. #177

@@ -4,11 +4,15 @@ import {
   findMentions,
   folderFileKind,
   folderFileTokens,
+  folderChangedTo,
+  folderName,
   folderTokenLimit,
   isLockfile,
+  looksLikePath,
   mayHoldSecrets,
   mentionBefore,
   renameMentions,
+  shortPath,
   ticksWithFolder,
 } from './folders'
 
@@ -89,5 +93,36 @@ describe('findMentions', () => {
     const text = 'see @~/dev/app'
     expect(mentionBefore(text, text.length)?.path).toBe('~/dev/app')
     expect(mentionBefore(text, 3)).toBeNull()
+  })
+})
+
+describe('shortPath and folderName', () => {
+  it('shows your home folder as ~, and a folder by its last name', () => {
+    expect(shortPath('/Users/me/dev/x', '/Users/me')).toBe('~/dev/x')
+    expect(shortPath('/Users/me', '/Users/me')).toBe('~')
+    expect(shortPath('/Users/meg/x', '/Users/me')).toBe('/Users/meg/x')
+    expect(folderName('/Users/me/dev/pockagent')).toBe('pockagent')
+    expect(folderName('/Users/me/dev/pockagent/')).toBe('pockagent')
+    expect(folderName('/')).toBe('/')
+  })
+})
+
+describe('looksLikePath', () => {
+  it('tells a path to go to from words to search for', () => {
+    for (const path of ['~', '~/dev', '/opt', '..', '../x', './x', 'apps/item']) expect(looksLikePath(path)).toBe(true)
+    for (const words of ['pockagent', 'dev mono', '~x', '.env']) expect(looksLikePath(words)).toBe(false)
+  })
+})
+
+describe('folderChangedTo', () => {
+  it('finds where the folder changed, linked, moved or unlinked, but not the first message', () => {
+    const messages = ['/a', '/a', '/b', null, null].map((folder) => ({ folder }))
+    expect(messages.map((_, i) => folderChangedTo(messages, i))).toEqual([
+      null,
+      null,
+      { folder: '/b' },
+      { folder: null },
+      null,
+    ])
   })
 })
