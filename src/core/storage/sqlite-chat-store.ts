@@ -1104,7 +1104,8 @@ export class SqliteChatStore implements ChatStore {
     const titleMatches = this.db
       .prepare(
         `SELECT ${CHAT_COLUMNS} FROM chats
-         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\' ORDER BY last_active_at DESC LIMIT 20`,
+         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\'
+         ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 20`,
       )
       .all(`%${query.trim().replace(/[\\%_]/g, '\\$&')}%`) as ChatRow[]
     const messageMatches = this.db
@@ -1114,10 +1115,11 @@ export class SqliteChatStore implements ChatStore {
          JOIN messages m ON m.rowid = messages_fts.rowid
          JOIN chats ON chats.id = m.chat_id
          WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
-         ORDER BY rank LIMIT 50`,
+         ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`,
       )
       .all(fts) as (ChatRow & { snippet: string; message_id: string })[]
 
+    // Archived chats come after active ones in each query, so they can't push those past the limit.
     // One result per chat; a title match wins over a message match.
     const results = new Map<string, SearchResult>()
     for (const row of titleMatches) {
@@ -1127,6 +1129,7 @@ export class SqliteChatStore implements ChatStore {
         snippet: null,
         messageId: null,
         lastActiveAt: row.last_active_at,
+        archived: row.archived_at !== null,
       })
     }
     for (const row of messageMatches) {
@@ -1137,10 +1140,12 @@ export class SqliteChatStore implements ChatStore {
           snippet: row.snippet,
           messageId: row.message_id,
           lastActiveAt: row.last_active_at,
+          archived: row.archived_at !== null,
         })
       }
     }
-    return [...results.values()]
+    // Active chats first, each part keeping its order: title matches, then by rank.
+    return [...results.values()].sort((a, b) => Number(a.archived) - Number(b.archived))
   }
 
   async listSentTexts(limit: number): Promise<string[]> {

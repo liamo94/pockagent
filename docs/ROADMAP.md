@@ -310,11 +310,6 @@ screen.
   - **Remember Pin window** (Liam). Pinning lives in `ChatWindow`'s memory (`pinned` in
     `main/window.ts`), so quitting unpins it. Save it in `state.json` with the window sizes, and
     restore it at launch.
-  - **Active chats first in search** (Liam). Search ranks archived chats with the rest (`ORDER BY
-    rank LIMIT 50` in `core/storage/sqlite-chat-store.ts`), so an old archived chat can come above
-    the one you use, and enough archived matches push active ones past the 50. List active chats
-    first, then archived ones, each by rank, in the sidebar and ⌘K, keeping the Archived icon on
-    those rows. Matters more once chats archive by themselves (11.13).
   - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
     lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
     pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and

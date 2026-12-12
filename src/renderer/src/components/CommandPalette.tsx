@@ -234,6 +234,7 @@ interface ChatRow {
   /** The message a search hit is from, to show its branch and select it. */
   messageId?: string | null
   lastActiveAt: number
+  archived?: boolean
 }
 
 /** Writes the selected reply (else the last) again with `model`, as another version. */
@@ -328,6 +329,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
         snippet: r.snippet,
         messageId: r.messageId,
         lastActiveAt: r.lastActiveAt,
+        archived: r.archived,
       }))
     : chats.filter(isListed).map((c) => ({ id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt }))
   const shownChats = page === 'chat' ? allChats : allChats.slice(0, TOP_LEVEL_CHATS)
@@ -645,6 +647,7 @@ function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
           </div>
         )}
       </div>
+      {chat.archived && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
       <StatusDot status={status ?? undefined} />
       <span className="text-xs text-muted-foreground">
         {isBusy(status) ? STATUS_LABELS[status.type] : timeAgo(chat.lastActiveAt)}

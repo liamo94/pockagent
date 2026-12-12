@@ -658,6 +658,8 @@ export interface SearchResult {
   /** The message the snippet is from, which may be on another branch (ChatService.reveal). */
   messageId: string | null
   lastActiveAt: number
+  /** Archived chats come after the rest. */
+  archived: boolean
 }
 
 export type { Appearance, Settings } from './settings'

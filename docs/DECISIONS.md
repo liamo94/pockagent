@@ -1354,7 +1354,11 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 - **No alternate reply branches** yet, though storage is ready for them.
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
-  search, and are never purged. Sending a message in one brings it back to the list.
+  search, and are never purged.
+  - **Search lists active chats first,** then archived ones, each by how well they match (title
+    matches first), in the sidebar and ⌘K, with an Archived icon on those rows. Archived chats
+    are put last inside each query too, before its limit (20 title matches, 50 message matches),
+    so a pile of old archived matches can't push the chat you use out of the results. Sending a message in one brings it back to the list.
 - **Long chats stay fast.** Only the messages on screen, and three either side, are on the page
   (`MessageList`, with `@tanstack/react-virtual`). The rest are placeholders of their measured
   height, or a guess from their length until they've been shown. In a chat of 1,000 messages,

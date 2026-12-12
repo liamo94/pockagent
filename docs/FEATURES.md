@@ -112,7 +112,7 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pin, star, folders and tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
-- **Active chats first in search** (Ongoing). Archived chats stay searchable but come after the
+- **Active chats first in search** (shipped). Archived chats stay searchable but come after the
   ones you use, so an old archived match can't push them down or past the 50 results.
 - **Archive by itself** (Phase 11). Chats without a message for 7, 30 or 90 days move to Archived,
   set in Settings and off by default, skipping pinned chats and ones with a draft.

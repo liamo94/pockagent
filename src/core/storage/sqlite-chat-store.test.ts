@@ -361,6 +361,28 @@ describe('SqliteChatStore', () => {
     expect(await store.search('  ')).toEqual([])
   })
 
+  it('finds active chats before archived ones, so archived matches never push them out', async () => {
+    const add = async (title: string, text: string, archived: boolean): Promise<string> => {
+      const chat = await store.createChat(model)
+      await store.updateChat(chat.id, { title, titleSource: 'user' })
+      await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts(text) })
+      if (archived) await store.setArchived(chat.id, true)
+      return chat.id
+    }
+    // Old archived chats that match better (more often) than the active one.
+    const archived: string[] = []
+    for (let i = 0; i < 55; i++) archived.push(await add(`Old ${i}`, 'kiwi kiwi kiwi kiwi', true))
+    const active = await add('Now', 'kiwi and other fruit, kiwi aside', false)
+    const archivedTitle = await add('Kiwi notes', 'nothing', true)
+    const activeTitle = await add('Kiwi plans', 'nothing', false)
+
+    const results = await store.search('kiwi')
+    expect(results.slice(0, 2).map((r) => r.chatId)).toEqual([activeTitle, active])
+    expect(results.slice(0, 2).every((r) => !r.archived)).toBe(true)
+    expect(results[2]).toMatchObject({ chatId: archivedTitle, archived: true })
+    expect(results.slice(3).every((r) => r.archived && archived.includes(r.chatId))).toBe(true)
+  })
+
   it('lists the text you sent, newest first and each once, for ↑ in the composer', async () => {
     const first = await store.createChat(model)
     const second = await store.createChat(model)
