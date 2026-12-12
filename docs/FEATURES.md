@@ -204,6 +204,7 @@ pages, and Backspace goes back.
   turns into a coding task, or you want a different app's tools.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
+- **Each shortcut as a setting in ⌘K** (Ongoing): "shortcut for new chat" jumps to its row.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).

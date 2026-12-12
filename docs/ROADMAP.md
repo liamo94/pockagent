@@ -83,9 +83,8 @@ each extra key its own provider.
     file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
     typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
     and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
-    result (⌘↩), and typed arguments with asking from ⌘K (8.15e). Left for group C:
-    - **Every setting reachable:** typing a setting's name ("cache", "notifications") jumps to
-      its row in Settings, or flips a switch in place.
+    result (⌘↩), typed arguments with asking from ⌘K (8.15e), and every setting (8.15f). Left
+    for group C:
     - **Previews** in the expanded window: a chat's last messages, a prompt's text, a model's
       price and limits, beside the list.
 16. **More than one key or account per provider** (Liam, before Phase 8). Done: several API keys
@@ -323,6 +322,9 @@ screen.
   - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
     `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
     Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
+  - **Each shortcut as a setting in ⌘K** (from 8.15f). ⌘K finds "Shortcuts in pockagent" as a
+    whole; "shortcut for new chat" could jump to that command's row. Add an entry per command
+    in `SETTING_ENTRIES` (`shared/setting-entries.ts`), labelled as its row is.
   - **More commands that take what you type** (from 8.15e). System prompt ›, Find in chat › and
     Run saved prompt › with its input are the next ones; each is an entry in
     `ARGUMENT_COMMANDS` (`shared/command-args.ts`) and a page.

@@ -2038,6 +2038,21 @@ all.
     reach before (8.15a left them for here).
   - What a row is comes from its value (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`,
     `targetOf` in `shared/palette-targets.ts`); the actions are in `palette/actions.tsx`.
+- **Every setting in ⌘K** (8.15f, `shared/setting-entries.ts`, `palette/settings-page.tsx`). Liam's
+  choices, all as recommended:
+  - **Typing a setting's name or a word about it** ("cache", "wrap", "dark") lists it under
+    Settings, after the commands, a few at a time; `,` first lists every one (on the cheat sheet
+    too). Each row says what it's set to ("On", "1 hour") and its section, greyed.
+  - **Picking one:** a switch flips in place, with a toast and Undo; a choice with a few options
+    (Thinking for new chats, Prompt cache, Appearance, Keep chats, Clipboard chip, Editor) lists
+    them in ⌘K, the current one ticked; anything else opens Settings scrolled to its row (or its
+    section), highlighted for a moment. ⌘↩ on a switch offers Turn on/off and Show in Settings.
+  - **Nothing risky from ⌘K:** Local only, recording and the rest of the switches flip, as
+    they're one press to undo. Keeping chats for less time, when that would erase chats now,
+    opens its row instead, which says how many and asks. The recovery code, keys and anything
+    that deletes only open their row.
+  - A row is found by its label (`data-setting` on `Row`), a section by its title
+    (`data-section`); each setting is an entry in `SETTING_ENTRIES`.
 - **Commands that take what you type, and asking from ⌘K** (8.15e, `shared/command-args.ts`,
   `palette/argument-pages.tsx`). Liam's choices, all as recommended:
   - **Tab makes a command a chip.** On Rename chat, Remember, Pin note, Attach page or Link
@@ -2055,6 +2070,7 @@ all.
     asking it in the chat on screen. When nothing else matches it's the only row, so ↩ asks.
     Secrets in it are masked, as a quick answer's are.
   - Not window size yet: that's its own task (Ongoing).
+  - **Tab is on the cheat sheet** (⌘/) with the scopes.
   - **A row always stays highlighted.** cmdk left none when the highlighted row went (results
     arriving as you type), so ↩ did nothing; ⌘K now highlights the first row again
     (`CommandPalette.tsx`).

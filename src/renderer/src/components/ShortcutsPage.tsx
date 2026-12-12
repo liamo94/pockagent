@@ -20,6 +20,12 @@ const TYPING_KEYS: ShortcutRow[] = [
   { id: 'scope-chats', title: 'In the command palette, only chats', keys: '@' },
   { id: 'scope-prompts', title: 'In the command palette, only saved prompts', keys: '/' },
   { id: 'scope-models', title: 'In the command palette, only models', keys: '#' },
+  { id: 'scope-settings', title: 'In the command palette, only settings', keys: ',' },
+  {
+    id: 'argument',
+    title: 'In the command palette, type into a command like Rename chat, or ask a model',
+    keys: 'Tab',
+  },
   {
     id: 'result-actions',
     title: 'In the command palette, what else you can do with a chat, model or prompt (or →)',

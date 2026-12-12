@@ -337,3 +337,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **8.15e Typed arguments and Ask from ⌘K:** Tab makes Rename, Remember, Pin note, Attach page,
   Link folder or a model a chip to type into ("rename Tax notes" works too), and the last row asks
   what you typed. #189
+- **8.15f Every setting in ⌘K:** typing a setting's name finds it (`,` lists them all); switches
+  flip with Undo, choices list in ⌘K, and the rest open Settings at their row. #PR

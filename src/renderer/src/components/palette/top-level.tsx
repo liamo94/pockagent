@@ -12,6 +12,7 @@ import { ModelRow, useModelFit } from '../ModelPicker'
 import { PromptList } from './chat-pages'
 import { ActionsHint } from './actions'
 import { ArgumentRow, AskRow, TabHint } from './argument-pages'
+import { SettingsResults } from './settings-page'
 import { ChatList } from './chats'
 import { commandIcon } from './icons'
 import type { PageProps } from './pages'
@@ -21,7 +22,7 @@ import { usePickRank } from './picks'
 const TOP_LEVEL_MODELS = 5
 
 /** One kind of thing the top level can be narrowed to. */
-export type Scope = 'commands' | 'chats' | 'prompts' | 'models'
+export type Scope = 'commands' | 'chats' | 'prompts' | 'models' | 'settings'
 
 /** Typed as the first character, each narrows the top level to one kind, shown as a chip. */
 export const SCOPES: Record<string, { scope: Scope; name: string }> = {
@@ -29,6 +30,7 @@ export const SCOPES: Record<string, { scope: Scope; name: string }> = {
   '@': { scope: 'chats', name: 'Chats' },
   '/': { scope: 'prompts', name: 'Saved prompts' },
   '#': { scope: 'models', name: 'Models' },
+  ',': { scope: 'settings', name: 'Settings' },
 }
 
 /**
@@ -41,10 +43,12 @@ export function TopLevel({ scope, ...props }: PageProps & { scope: Scope | null 
   if (scope === 'chats') return <ChatList {...props} all />
   if (scope === 'prompts') return <PromptList {...props} />
   if (scope === 'models') return <Models {...props} all />
+  if (scope === 'settings') return <SettingsResults {...props} all />
   return (
     <>
       <ArgumentRow {...props} />
       <Commands {...props} suggest />
+      {typed && <SettingsResults {...props} />}
       {typed && <Models {...props} />}
       {typed && <PromptList {...props} limit={3} />}
       <ChatList {...props} />

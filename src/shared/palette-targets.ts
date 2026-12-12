@@ -11,6 +11,8 @@ export type ActionTarget =
   | { kind: 'handoff'; id: HandoffAppId }
   /** What you typed, to ask (8.15e). */
   | { kind: 'ask'; text: string }
+  /** A setting (8.15f), by its label. */
+  | { kind: 'setting'; label: string }
 
 /**
  * The result a row's value names (`chat:<id>`, `model:<provider>/<model>`, `prompt:<id>`), or
@@ -25,6 +27,7 @@ export function targetOf(value: string | null | undefined): ActionTarget | null 
   if (kind === 'prompt') return { kind, id }
   if (kind === 'handoff' && handoffApp(id)) return { kind, id: id as HandoffAppId }
   if (kind === 'ask' && id) return { kind, text: id }
+  if (kind === 'setting' && id) return { kind, label: id }
   // A provider ID has no slash; a model ID can (OpenRouter's `anthropic/claude-…`).
   const slash = id.indexOf('/')
   if (kind === 'model' && slash > 0)
