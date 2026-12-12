@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { folderName } from '@shared/folders'
-import { projectOf } from '@shared/projects'
+import { isWithin, projectOf } from '@shared/projects'
 import type { Project } from '@shared/types'
 import { agentSessionFolders } from './working-folder'
 
@@ -51,12 +51,14 @@ export async function isAgentFolder(folder: string, home: string): Promise<boole
 /**
  * The project to make when `folder` is linked, or null: an agent folder that isn't in a project
  * yet becomes one by itself, named after the folder, sending its CLAUDE.md. Others you make one.
+ * Never your home folder, or one it's in: Claude Code is often run there, and a project there would
+ * hold every chat with a folder.
  */
 export async function agentProject(
   folder: string,
   projects: Project[],
   home: string,
 ): Promise<{ name: string; folder: string } | null> {
-  if (projectOf(folder, projects) || !(await isAgentFolder(folder, home))) return null
+  if (isWithin(home, folder) || projectOf(folder, projects) || !(await isAgentFolder(folder, home))) return null
   return { name: folderName(folder), folder }
 }

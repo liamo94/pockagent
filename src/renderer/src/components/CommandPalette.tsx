@@ -7,7 +7,9 @@ import { CommandDialog, CommandEmpty, CommandInput, CommandList } from '@/compon
 import { api } from '@/lib/api'
 import { useStore, type PalettePage } from '@/lib/store'
 import { targetOf, type ActionTarget } from '@shared/palette-targets'
+import { cn } from '@/lib/utils'
 import { ActionsPage } from './palette/actions'
+import { Preview } from './palette/preview'
 import { PAGES } from './palette/pages'
 import { SCOPES, TopLevel } from './palette/top-level'
 
@@ -34,6 +36,15 @@ export function CommandPalette() {
   // The highlighted row. cmdk leaves none when that row goes, as results arrive while you type,
   // and ↩ then does nothing, so PaletteBody puts it back on the first row.
   const [selected, setSelected] = useState('')
+  // Each list, and ⌘K opened again, starts at its first row, not the one highlighted last time.
+  const list = palette ? (palette.page ?? 'commands') : null
+  const [selectedIn, setSelectedIn] = useState(list)
+  if (selectedIn !== list) {
+    setSelectedIn(list)
+    setSelected('')
+  }
+  // The expanded window has room for a preview of the highlighted row beside the list (8.15g).
+  const expanded = useStore((s) => s.expanded)
   return (
     <CommandDialog
       open={!!palette}
@@ -55,7 +66,7 @@ export function CommandPalette() {
         e.preventDefault()
         box.focus()
       }}
-      className="top-16 translate-y-0 sm:max-w-md"
+      className={cn('top-16 translate-y-0', expanded ? 'sm:max-w-3xl' : 'sm:max-w-md')}
     >
       {/* The dialog only renders this while open. Keyed, so each list starts with an empty search. */}
       <PaletteBody
@@ -63,6 +74,7 @@ export function CommandPalette() {
         page={palette?.page ?? null}
         start={palette?.query}
         select={setSelected}
+        preview={expanded ? selected : null}
       />
     </CommandDialog>
   )
@@ -73,10 +85,13 @@ function PaletteBody({
   page,
   start,
   select,
+  preview,
 }: {
   page: PalettePage | null
   start?: string | undefined
   select: (value: string) => void
+  /** The highlighted row to preview beside the list, or null for no preview pane. */
+  preview: string | null
 }) {
   const openPalette = useStore((s) => s.openPalette)
   const closePalette = useStore((s) => s.closePalette)
@@ -198,16 +213,19 @@ function PaletteBody({
           else if (page) openPalette(null)
         }}
       />
-      <CommandList>
-        <CommandEmpty>{shown?.empty ?? 'Nothing found.'}</CommandEmpty>
-        {actions ? (
-          <ActionsPage target={actions.target} query={query} close={close} />
-        ) : shown ? (
-          <shown.Body query={query} close={close} />
-        ) : (
-          <TopLevel query={query} close={close} scope={scope?.scope ?? null} />
-        )}
-      </CommandList>
+      <div className="flex min-h-0">
+        <CommandList className={preview !== null ? 'min-w-0 flex-1' : undefined}>
+          <CommandEmpty>{shown?.empty ?? 'Nothing found.'}</CommandEmpty>
+          {actions ? (
+            <ActionsPage target={actions.target} query={query} close={close} />
+          ) : shown ? (
+            <shown.Body query={query} close={close} />
+          ) : (
+            <TopLevel query={query} close={close} scope={scope?.scope ?? null} />
+          )}
+        </CommandList>
+        {preview !== null && <Preview value={preview} />}
+      </div>
     </>
   )
 }

@@ -1,0 +1,182 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { chatPlace } from '@shared/chat-filter'
+import { messageText } from '@shared/message-parts'
+import { formatPrice } from '@shared/pricing'
+import { thinkingName } from '@shared/reasoning'
+import type { Message, ModelInfo } from '@shared/types'
+import { api } from '@/lib/api'
+import { formatLimits, modelName, timeAgo } from '@/lib/format'
+import { useStore } from '@/lib/store'
+
+/**
+ * ⌘K's preview (8.15g), beside the list in the expanded window: the highlighted chat's last few
+ * messages, a model's price and limits, a saved prompt's or persona's text. `value` is the row's
+ * (`chat:<id>`, `model:…`, `prompt:<id>`, `persona:<id>`); other rows have none.
+ */
+export function Preview({ value }: { value: string }) {
+  const at = value.indexOf(':')
+  const kind = value.slice(0, at)
+  const id = value.slice(at + 1)
+  const body =
+    kind === 'chat' ? (
+      <ChatPreview id={id} />
+    ) : kind === 'model' ? (
+      <ModelPreview value={id} />
+    ) : kind === 'prompt' ? (
+      <PromptPreview id={id} />
+    ) : kind === 'persona' ? (
+      <PersonaPreview id={id} />
+    ) : null
+  return (
+    <aside
+      className="hidden max-h-[300px] w-72 shrink-0 overflow-y-auto border-l p-3 text-xs sm:block"
+      aria-label="Preview"
+    >
+      {body}
+    </aside>
+  )
+}
+
+function Title({ children, about }: { children: ReactNode; about?: ReactNode }) {
+  return (
+    <div className="mb-2">
+      <div className="text-sm font-medium">{children}</div>
+      {about && <div className="text-muted-foreground">{about}</div>}
+    </div>
+  )
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3 py-0.5">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right">{children}</span>
+    </div>
+  )
+}
+
+/** Clamped text: a prompt's, a message's. */
+const Text = ({ children, lines = 4 }: { children: string; lines?: number }) => (
+  <p
+    className="whitespace-pre-wrap break-words"
+    style={{ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+  >
+    {children}
+  </p>
+)
+
+/** How long a chat row stays highlighted before its messages are fetched, so arrowing past one doesn't. */
+const FETCH_AFTER_MS = 100
+
+/**
+ * A chat's last few messages, or a search hit's message (`<chat>@<message>`) and the one after it.
+ * A chat you've opened has them loaded; another's are fetched once you stop on its row.
+ */
+function ChatPreview({ id }: { id: string }) {
+  const [chatId, hit] = id.split('@')
+  const chat = useStore((s) => s.chats.find((c) => c.id === chatId))
+  const opened = useStore((s) => (chatId ? s.messages[chatId] : undefined))
+  const projects = useStore((s) => s.projects)
+  const models = useStore((s) => s.models)
+  const [loaded, setLoaded] = useState<{ chatId: string; messages: Message[] } | null>(null)
+  useEffect(() => {
+    if (!chatId || opened) return
+    let current = true
+    const timer = setTimeout(() => {
+      api.messages.list(chatId).then(
+        (messages) => current && setLoaded({ chatId, messages }),
+        () => {},
+      )
+    }, FETCH_AFTER_MS)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [chatId, opened])
+  if (!chat) return null
+  const messages = (opened ?? (loaded && loaded.chatId === chatId ? loaded.messages : [])).filter(
+    (m) => m.role !== 'summary',
+  )
+  const from = hit ? messages.findIndex((m) => m.id === hit) : -1
+  const shown = from >= 0 ? messages.slice(from, from + 2) : messages.slice(-4)
+  const place = chatPlace(chat, projects)
+  return (
+    <>
+      <Title about={[place, modelName(models, chat.model), timeAgo(chat.lastActiveAt)].filter(Boolean).join(' · ')}>
+        {chat.title}
+      </Title>
+      <div className="flex flex-col gap-2">
+        {shown.map((m) => (
+          <div key={m.id} className={m.id === hit ? 'rounded-md bg-teal/10 p-1.5' : ''}>
+            <div className="mb-0.5 font-medium text-muted-foreground">{m.role === 'user' ? 'You' : 'Reply'}</div>
+            <Text>{messageText(m) || '(attachments)'}</Text>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** What a model costs and can do. */
+function ModelPreview({ value }: { value: string }) {
+  const model = useStore((s) => s.models.find((m) => `${m.providerId}/${m.modelId}` === value))
+  const provider = useStore((s) => s.providers.find((p) => p.id === model?.providerId))
+  if (!model) return null
+  const can = (has: boolean | undefined): string => (has ? 'Yes' : 'No')
+  return (
+    <>
+      <Title about={provider?.name}>{model.name}</Title>
+      <Fact label="Costs">{billing(model)}</Fact>
+      {model.limits && <Fact label="Limits">{formatLimits(model.limits)}</Fact>}
+      <Fact label="Thinks">{can(model.capabilities?.reasoning)}</Fact>
+      <Fact label="Sees images">{can(model.capabilities?.vision)}</Fact>
+      <Fact label="Reads PDFs">{can(model.capabilities?.pdf)}</Fact>
+      {model.about && <p className="mt-2 text-muted-foreground">{model.about}</p>}
+    </>
+  )
+}
+
+const billing = (model: ModelInfo): string =>
+  model.billing === 'plan'
+    ? 'Your plan'
+    : model.billing === 'local'
+      ? 'Free, on this Mac'
+      : model.price
+        ? formatPrice(model.price)
+        : 'Price unknown'
+
+/** A saved prompt's text and what it runs with. */
+function PromptPreview({ id }: { id: string }) {
+  const prompt = useStore((s) => s.prompts.find((p) => p.id === id))
+  const models = useStore((s) => s.models)
+  if (!prompt) return null
+  return (
+    <>
+      <Title>{prompt.name}</Title>
+      <Text lines={12}>{prompt.text || '(no text)'}</Text>
+      <div className="mt-2">
+        {prompt.model && <Fact label="Model">{modelName(models, prompt.model)}</Fact>}
+        {prompt.systemPrompt && <Fact label="System prompt">Its own</Fact>}
+        {prompt.shape && <Fact label="Reply shape">{prompt.shape.fields.length} fields</Fact>}
+        {prompt.attachments.length > 0 && <Fact label="Files">{prompt.attachments.map((a) => a.name).join(', ')}</Fact>}
+      </div>
+    </>
+  )
+}
+
+/** A persona's system prompt, model and thinking. */
+function PersonaPreview({ id }: { id: string }) {
+  const persona = useStore((s) => s.personas.find((p) => p.id === id))
+  const models = useStore((s) => s.models)
+  if (!persona) return null
+  return (
+    <>
+      <Title>{persona.name}</Title>
+      <Text lines={12}>{persona.systemPrompt || '(no system prompt)'}</Text>
+      <div className="mt-2">
+        {persona.model && <Fact label="Model">{modelName(models, persona.model)}</Fact>}
+        {persona.reasoning && <Fact label="Thinking">{thinkingName(persona.reasoning)}</Fact>}
+      </div>
+    </>
+  )
+}

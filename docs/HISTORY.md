@@ -339,3 +339,8 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   what you typed. #189
 - **8.15f Every setting in ⌘K:** typing a setting's name finds it (`,` lists them all); switches
   flip with Undo, choices list in ⌘K, and the rest open Settings at their row. #190
+- **8.15g Previews in ⌘K:** in the expanded window, a pane beside the list shows the highlighted
+  chat's last messages, a model's price and limits, or a prompt's or persona's text. #191
+- **Review** of group C: ⌘K opening on the row highlighted last time; ⌘K's Remember and Pin note,
+  and project notes, saving secrets unmasked; your home folder becoming a project by itself;
+  temporary chats in the sidebar's filter; and more. Two follow-ups. #192

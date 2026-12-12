@@ -29,6 +29,12 @@ describe('chats by folder', () => {
       { filter: { kind: 'project', id: 'p2' }, name: 'Empty', where: '~/empty', chats: 0 },
       { filter: { kind: 'folder', path: '/u/docs/taxes' }, name: 'taxes', where: '~/docs/taxes', chats: 2 },
     ])
+    // A temporary chat's folder isn't offered, and it isn't counted.
+    const temporary = { ...chat('t', '/u/secret', 10), temporary: true }
+    expect(filterChoices([...chats, temporary, { ...temporary, folder: '/u/dev/mangle' }], [mangle], '/u')).toEqual([
+      { filter: { kind: 'project', id: 'p1' }, name: 'mangle', where: '~/dev/mangle', chats: 2 },
+      { filter: { kind: 'folder', path: '/u/docs/taxes' }, name: 'taxes', where: '~/docs/taxes', chats: 2 },
+    ])
   })
 
   it('names where a chat is, and finds chats by it', () => {
