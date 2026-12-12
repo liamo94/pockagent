@@ -1,5 +1,5 @@
 import { SettingsIcon } from 'lucide-react'
-import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
+import { COMMANDS, GLOBAL_COMMANDS, isCommandId } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
 import { shortcutRows, type ShortcutRow } from '@shared/shortcuts'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
@@ -61,7 +61,7 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
                 <CommandItem
                   key={row.id}
                   value={`${heading}:${row.id}`}
-                  onSelect={() => close(() => runs && runCommand(row.id))}
+                  onSelect={() => close(() => runs && isCommandId(row.id) && runCommand(row.id))}
                 >
                   <span className="flex-1">{row.title}</span>
                   <CommandShortcut>

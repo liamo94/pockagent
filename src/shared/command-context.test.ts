@@ -49,6 +49,8 @@ const base: CommandState = {
   deletedChat: null,
   prompts: [],
   drafts: {},
+  alongside: {},
+  queued: {},
 }
 
 describe('commandContext', () => {

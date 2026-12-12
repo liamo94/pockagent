@@ -1005,8 +1005,10 @@ export function MessageList({ messages }: { messages: Message[] }) {
     useFlushSync: false,
   })
 
-  // Changes when you send something or open another chat. Either way, go to the bottom.
-  const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}`
+  // Changes when you send something, open another chat or jump to the latest message (⌘K).
+  // Each way, go to the bottom.
+  const jumped = useStore((s) => s.jumpedToLatest)
+  const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}:${jumped}`
   const [seenAnchor, setSeenAnchor] = useState(anchor)
   if (anchor !== seenAnchor) {
     setSeenAnchor(anchor)

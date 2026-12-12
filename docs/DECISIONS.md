@@ -1709,7 +1709,21 @@ all.
   was started from. Toggles with two meanings are either two commands with opposite
   `when`s (Archive, Unarchive) or one with a title that changes (Expand, Collapse).
   - A button that does what a command does runs the command (`runCommand`), so the header, the
-    tray, Esc and ⌘K all take the same path and check the same `when`.
+    tray, Esc and ⌘K all take the same path and check the same `when`. `runCommand` takes a
+    `CommandId`, so a button naming a command that doesn't exist fails typecheck; an ID from data
+    (a saved shortcut, a list row) goes through `isCommandId` first.
+  - **Every button that acts on the chat or the app has a command** (8.15's audit). That added
+    Jump to latest message, Edit queued message, Stop side by side and Turn request recording on
+    or off. Buttons on one message or one attachment (Copy as JSON, Save image, Describe) wait for
+    8.15's action panel, where they belong on the selected item, and Settings rows wait for "every
+    setting reachable".
+  - **A command that doesn't apply says why, once you search for it** (`why`). Typing "compact"
+    in a short chat lists "Compact chat · needs a longer chat", dimmed, after the commands that
+    apply, rather than nothing. Before you type the list stays as it was, and only commands with a
+    reason worth reading have one (no reply yet, nothing pinned, only in the expanded window, the
+    model doesn't think). None show while Settings covers the chat, where every chat command would
+    say the same. The row uses the command's name, since a label can read what only exists while
+    it applies ("Next branch (2 of 3)").
   - A title ends with "…" when it opens something to pick from or type into first (a ⌘K page,
     Settings, the save dialog, the find bar), as macOS menus do. A label that shows the current
     value instead ("Model: Opus", "Appearance: System") doesn't: the value already says there's a choice.
@@ -1723,6 +1737,8 @@ all.
   chat). Matches at the start of the title rank highest. Before you type, the commands you last
   picked come first; once you type, the best match does, with recent first among equal matches.
   The provider and model lists match the same way. Chats still come from full-text search.
+  - A command matches by its name as well as what it says now, so "choose provider" finds
+    "Provider: Anthropic" (before, a label hid the name from search).
   - Only picks in ⌘K count as recent, not shortcuts. A command you run by shortcut doesn't need
     to be near the top of ⌘K.
   - The last 10 are kept in `state.json`.

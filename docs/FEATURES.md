@@ -211,6 +211,8 @@ How the palette itself works:
 - **Recently used first.** The commands you last picked in ⌘K sit at the top before you type.
 - **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,
   without opening "Model: …" first.
+- **Say why a command doesn't apply** (shipped). Search for one that doesn't apply now and it's
+  listed dimmed with the reason: "Compact chat · needs a longer chat".
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
   running, Compact in a short chat and Continue unless the reply was cut off. Keep doing that as the
   list grows.

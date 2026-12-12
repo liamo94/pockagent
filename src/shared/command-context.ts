@@ -64,6 +64,10 @@ export interface CommandState {
   prompts: SavedPrompt[]
   /** What's typed in each chat's composer, by chat ID ('' for a new chat). */
   drafts: Record<string, { text: string }>
+  /** The second model each chat answers side by side with, by chat ID ('' for a new chat). */
+  alongside: Record<string, ModelRef>
+  /** Messages waiting for each chat's reply to finish, by chat ID. */
+  queued: Record<string, unknown>
 }
 
 const NO_MESSAGES: Message[] = []
@@ -226,6 +230,9 @@ export function commandContext(s: CommandState): CommandContext {
     providerName: provider?.name ?? null,
     modelName: provider ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
+    alongside: onScreen && !!s.alongside[s.currentChatId ?? ''],
+    queued: onScreen && !!s.currentChatId && !!s.queued[s.currentChatId],
+    recording: s.settings?.recordRequests ?? false,
     thinkingName: provider ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
     branched: branchAt(messages, s.selectedMessageId),
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,

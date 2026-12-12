@@ -103,10 +103,10 @@ each extra key its own provider.
 14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
     February 2027; check what replaces it. A meeting recording reads far better with names.
 15. **A more powerful ⌘K** (Liam, before Phase 8). Most of this phase's features are ⌘K pages
-    (Link folder, Link chats, Continue on…), so its foundations go first. Start with an audit:
-    every command's name, icon, `when` and shortcut; everything you can click is also in ⌘K (a
-    test can check `COMMANDS` against the buttons); a command that doesn't apply now shows why
-    ("Compact: needs more messages") rather than vanishing, where that helps. Then:
+    (Link folder, Link chats, Continue on…), so its foundations go first. The audit is done:
+    every chat- and app-level button has a command, ⌘K finds a command by its name as well as its
+    label, a command that doesn't apply says why once you search for it, and the palette is one
+    file per page (`components/palette/`). Then:
     - **Ranking** by how often and how recently you pick something (recent commands are saved
       already), with aliases so "dark", "theme" and "night" all find Appearance, and typo
       tolerance.
