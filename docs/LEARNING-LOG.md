@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-12: whose key it is (8.16a several API keys)
+
+- **A key is an account, and the account is where things are kept.** The bill, the rate limits,
+  the prompt cache and even the list of models belong to the account behind a key, not to the
+  model: Gemini's free tier lists fewer models than a paid key, and a chat moved from a personal
+  key to a work one reads its whole history at full price once, because the work account's cache
+  has never seen it. The model and its weights are the same; what's remembered around it isn't.
+
+See [models and providers](concepts/models-and-providers.md#several-keys-for-one-provider) and
+[prompt caching](concepts/prompt-caching.md).
+
 ## 2026-12-12: another chat as context (8.4 Link other chats)
 
 - **An attachment is paid for on every turn, not once.** A model has no memory between requests:

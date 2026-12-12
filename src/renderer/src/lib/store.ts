@@ -32,6 +32,7 @@ import {
   currentModelInfo,
   currentPersona,
   currentProvider,
+  currentProviderName,
   currentReasoning,
   newChatStart,
   quickStart,
@@ -1378,6 +1379,7 @@ export const showsQuickAnswer = (s: StoreState): boolean =>
 export const useCurrentChat = (): Chat | null => useStore(currentChat)
 export const useCurrentModel = (): ModelRef | null => useStore(currentModel)
 export const useCurrentProvider = (): ProviderInfo | null => useStore(currentProvider)
+export const useCurrentProviderName = (): string | null => useStore(currentProviderName)
 export const useCurrentModelInfo = (): ModelInfo | null => useStore(currentModelInfo)
 export const useCurrentReasoning = (): ReasoningLevel => useStore(currentReasoning)
 export const useCurrentPersona = (): Persona | null => useStore(currentPersona)

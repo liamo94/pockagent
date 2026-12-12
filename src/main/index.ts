@@ -183,9 +183,16 @@ async function start(): Promise<void> {
   // Warns as spending nears or passes your limit: a toast with the window showing, else a notification.
   const spending = new SpendingWatcher({
     limit: () => settings.settings.spendingLimit,
+    // Each key's own limit (8.16a), for the keys you have now.
+    keyLimits: () =>
+      Object.entries(settings.settings.accounts).flatMap(([providerId, account]) =>
+        account.limit && !account.removed
+          ? [{ providerId, name: providers.name(providerId), limit: account.limit }]
+          : [],
+      ),
     listUsage: (since) => store.listUsage(since),
-    warned: () => state.spendingWarned(),
-    setWarned: (warned) => state.setSpendingWarned(warned),
+    warned: (providerId) => state.spendingWarned(providerId),
+    setWarned: (warned, providerId) => state.setSpendingWarned(warned, providerId),
     warn: (now) => {
       if (chatWindow.isVisible()) emit({ type: 'spending-warning', spending: now })
       else notifySpending(now, () => commands.runAndReport('open-usage'))
@@ -317,7 +324,7 @@ async function start(): Promise<void> {
     }),
     providers,
     transcriber: new Transcriber({
-      model: (name, watch) =>
+      model: (name, watch, chatId) =>
         chooseTranscription(name, {
           prefer: settings.settings.transcriber,
           // In local-only mode a language the Mac hasn't got can't download (7.6).
@@ -330,7 +337,12 @@ async function start(): Promise<void> {
                   watch.downloading,
                 )
               : null,
-          provider: () => providers.transcriptionModel(watch.fetch),
+          // The chat's key first (8.16a); a new chat starts on your default model.
+          provider: async () =>
+            providers.transcriptionModel(
+              watch.fetch,
+              ((chatId ? await store.getChat(chatId) : null)?.model ?? settings.settings.defaultModel)?.providerId,
+            ),
           localOnly: settings.settings.localOnly,
         }),
       shrink: (data, name) => platform.shrinkAudio(data, name),

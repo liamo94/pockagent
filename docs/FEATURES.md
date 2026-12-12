@@ -33,11 +33,16 @@ _Idea_ line says what it is.
   Compute; pockagent sends it text only.
   _Idea: one framework, two models: a small one on the device and a bigger one on Apple's
   servers, private by design._
-- **More than one key or account per provider** (Phase 8, design first). Work and personal keys,
-  separate budgets, two Claude Code logins; a default per provider, chosen per chat, persona or
-  project, with Usage and spending limits per account.
-  _Idea: the prompt cache belongs to the account (the organisation), so the same chat on another
-  key starts cold and pays full price once._
+- **A second Claude Code login** (Phase 8, 8.16b). Several API keys per provider shipped (8.16a);
+  Claude Code keeps one login per config folder, so a second account needs a second config
+  folder, shown as "Claude Code · Work".
+- **Move a removed key's chats in one go** (Ongoing). Removing a key leaves its chats on it; one
+  step could move them all to the same model on another key.
+  _Idea: the prompt cache belongs to the account behind a key, so a chat moved to another key
+  starts cold and pays full price once._
+- **A new chat's audio on the key picked for it** (Ongoing). Audio attached before the first
+  message goes to the default model's key.
+- **Clear a key's name** (Ongoing), back to plain "Anthropic".
 - **Switch models in a key** (shipped). ⌘M chooses the model, and ⌃⌘M (Previous model) swaps
   the chat back and forth between two, the way ⌃Tab does for chats.
 - **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to

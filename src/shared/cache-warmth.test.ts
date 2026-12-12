@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cacheLasts, cacheWarmth, nextMessageCost, warmthLabel } from './cache-warmth'
+import { cacheLasts, cacheWarmth, cachesLikeAnthropic, nextMessageCost, warmthLabel } from './cache-warmth'
 import type { Chat, Message } from './types'
 
 const MINUTE = 60_000
@@ -8,6 +8,14 @@ const haiku = { providerId: 'anthropic', modelId: 'claude-haiku-5-5' } as const
 const chat = (model: Chat['model'] = haiku) => ({ model }) as Chat
 const reply = (minutesAgo: number, model: Chat['model'] = haiku) =>
   ({ role: 'assistant', model, createdAt: now - minutesAgo * MINUTE }) as Message
+
+describe('cachesLikeAnthropic', () => {
+  it('goes by the provider, whichever key (8.16a)', () => {
+    expect(cachesLikeAnthropic({ providerId: 'anthropic~work', modelId: 'claude-sonnet-5' })).toBe(true)
+    expect(cachesLikeAnthropic({ providerId: 'openrouter~team', modelId: 'anthropic/claude-sonnet-5' })).toBe(true)
+    expect(cacheLasts({ providerId: 'openai~work', modelId: 'gpt-6' }, '1h')).toBe(10 * 60_000)
+  })
+})
 
 describe('cacheWarmth', () => {
   it('is warm until the cache’s time runs out after the last reply', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Spending, SpendingLimit } from '@shared/spending'
+import { spendingWarning, type Spending, type SpendingLimit } from '@shared/spending'
 import type { UsageEntry } from '@shared/types'
 import { SpendingWatcher, type SpendingWarned } from './spending-limit'
 
@@ -72,6 +72,34 @@ describe('SpendingWatcher', () => {
     const none = setup(null)
     await none.spend(100)
     expect(none.levels()).toEqual([])
+  })
+
+  it('watches a key’s own limit, counting only its calls, and names it (8.16a)', async () => {
+    const work = { providerId: 'anthropic~work', modelId: 'claude-sonnet' }
+    const world = {
+      entries: [] as UsageEntry[],
+      warned: new Map<string, SpendingWarned>(),
+      warnings: [] as Spending[],
+    }
+    const now = new Date(2026, 11, 6, 15).getTime()
+    const watcher = new SpendingWatcher({
+      limit: () => ({ amount: 100, per: 'month' }),
+      keyLimits: () => [{ providerId: 'anthropic~work', name: 'Anthropic · Work', limit: { amount: 1, per: 'day' } }],
+      listUsage: async (since) => world.entries.filter((e) => e.at >= since),
+      warned: (providerId) => world.warned.get(providerId ?? '') ?? null,
+      setWarned: (warned, providerId) => void world.warned.set(providerId ?? '', warned),
+      warn: (spending) => world.warnings.push(spending),
+      now: () => now,
+    })
+    // The personal key's spending doesn't count towards Work's limit.
+    world.entries.push(entry(now, 5))
+    await watcher.check()
+    expect(world.warnings).toEqual([])
+    world.entries.push({ ...entry(now, 0.9), model: work })
+    await watcher.check()
+    await watcher.check()
+    expect(world.warnings.map((w) => [w.key, w.level, w.spent])).toEqual([['Anthropic · Work', 'near', 0.9]])
+    expect(spendingWarning(world.warnings[0]!)).toBe('Anthropic · Work has spent $0.90 of its $1.00 limit today (90%).')
   })
 
   it('warns once for calls logged together', async () => {

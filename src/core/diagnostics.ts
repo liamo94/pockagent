@@ -1,3 +1,4 @@
+import { isExtraKey, providerKind } from '@shared/accounts'
 import type { ProviderInfo, Settings } from '@shared/types'
 
 export interface DiagnosticsInfo {
@@ -17,10 +18,15 @@ export interface DiagnosticsInfo {
 /**
  * What "Copy diagnostics" puts on the clipboard, to paste into a bug report. It says which
  * providers are connected and how the app is set up, but nothing private: no keys, accounts,
- * system prompt or chat content, and the data folder with your home folder as ~.
+ * system prompt or chat content, and the data folder with your home folder as ~. A key's name
+ * (8.16a) is something you wrote, so an extra key is only "another key".
  */
+/** A provider without the name you gave its key: "Anthropic, another key". */
+const unnamed = (id: string, kindName: string): string => (isExtraKey(id) ? `${kindName}, another key` : kindName)
+
 export function formatDiagnostics(info: DiagnosticsInfo): string {
   const { settings } = info
+  const model = settings.defaultModel
   const inHome = info.dataDir === info.homeDir || info.dataDir.startsWith(`${info.homeDir}/`)
   const dataDir = inHome ? `~${info.dataDir.slice(info.homeDir.length)}` : info.dataDir
   const shortcuts = (keys: Record<string, string>): string =>
@@ -36,9 +42,10 @@ export function formatDiagnostics(info: DiagnosticsInfo): string {
     `Chats: ${info.chatCount}`,
     'Providers:',
     ...info.providers.map(
-      (p) => `  ${p.name}: ${p.connected ? `connected, ${p.models.length} models` : 'not connected'}`,
+      (p) =>
+        `  ${unnamed(p.id, p.auth === 'api-key' ? p.kindName : p.name)}: ${p.connected ? `connected, ${p.models.length} models` : 'not connected'}`,
     ),
-    `Default model: ${settings.defaultModel ? `${settings.defaultModel.providerId}/${settings.defaultModel.modelId}` : 'none'}`,
+    `Default model: ${model ? `${providerKind(model.providerId)}/${model.modelId}${isExtraKey(model.providerId) ? ', another key' : ''}` : 'none'}`,
     `Appearance: ${settings.appearance}, theme ${settings.theme}`,
     `Notifications: ${settings.notifications ? 'on' : 'off'}, launch at login: ${settings.launchAtLogin ? 'on' : 'off'}`,
     `System prompt: ${settings.systemPrompt ? 'set' : 'none'}`,

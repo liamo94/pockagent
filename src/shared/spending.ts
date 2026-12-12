@@ -26,6 +26,8 @@ export interface Spending {
   /** `spent` as a share of the limit. */
   share: number
   level: 'ok' | 'near' | 'over'
+  /** For one key's own limit (8.16a), its name: "Anthropic · Work". */
+  key?: string
 }
 
 /** When this day or month started, in local time. */
@@ -78,7 +80,12 @@ export const spendingLabel = ({ spent, limit }: Spending): string =>
 
 /** The warning, as a toast or a notification says it. */
 export function spendingWarning(spending: Spending): string {
-  const { spent, limit, share } = spending
+  const { spent, limit, share, key } = spending
+  if (key) {
+    return spending.level === 'over'
+      ? `${key} has passed its ${formatCost(limit.amount)} limit ${period(limit.per)}: ${formatCost(spent)} so far.`
+      : `${key} has spent ${formatCost(spent)} of its ${formatCost(limit.amount)} limit ${period(limit.per)} (${Math.floor(share * 100)}%).`
+  }
   return spending.level === 'over'
     ? `You’ve passed your ${formatCost(limit.amount)} limit ${period(limit.per)}: ${formatCost(spent)} so far.`
     : `You’ve spent ${formatCost(spent)} of your ${formatCost(limit.amount)} limit ${period(limit.per)} (${Math.floor(share * 100)}%).`

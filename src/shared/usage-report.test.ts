@@ -50,6 +50,23 @@ describe('usageReport', () => {
       ['reply', 3],
       ['title', 1],
     ])
+    expect(report.byProvider.map((p) => [p.providerId, p.calls])).toEqual([
+      ['anthropic', 3],
+      ['claude-code', 1],
+    ])
+  })
+
+  it('splits a provider’s keys, each an account of its own (8.16a)', () => {
+    const work = { model: { providerId: 'anthropic~work', modelId: 'claude-sonnet' } }
+    const report = usageReport([entry(day(1)), entry(day(2), work), entry(day(3), work)], 'month', now)
+    expect(report.byProvider.map((p) => [p.providerId, p.calls])).toEqual([
+      ['anthropic~work', 2],
+      ['anthropic', 1],
+    ])
+    expect(report.byModel.map((m) => `${m.model.providerId}/${m.model.modelId}`)).toEqual([
+      'anthropic~work/claude-sonnet',
+      'anthropic/claude-sonnet',
+    ])
   })
 
   it('shows tokens when nothing was priced, and months over a year', () => {

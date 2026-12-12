@@ -15,6 +15,7 @@ import {
   useCurrentModelInfo,
   useCurrentPersona,
   useCurrentProvider,
+  useCurrentProviderName,
   useCurrentReasoning,
   useDraft,
   useStore,
@@ -104,11 +105,12 @@ export function ProviderPicker() {
   const providers = useStore((s) => s.providers)
   const setProvider = useStore((s) => s.setProvider)
   const current = useCurrentProvider()
+  const name = useCurrentProviderName()
   const missing = providers.filter((p) => !p.connected)
 
   return (
     <DropdownMenu>
-      <PickerButton label="Provider">{current?.name ?? 'Provider'}</PickerButton>
+      <PickerButton label="Provider">{name ?? 'Provider'}</PickerButton>
       <DropdownMenuContent side="top" align="start" className="w-64">
         {providers
           .filter((p) => p.connected)
@@ -255,12 +257,21 @@ export function ModelPicker() {
     listed.some((m) => sameModel(m, current)) ? undefined : s.models.find((m) => sameModel(m, current)),
   )
   const models = unlisted ? [unlisted, ...listed] : listed
+  const known = useStore((s) => s.models)
+  const openPalette = useStore((s) => s.openPalette)
   const fit = useModelFit()
 
   return (
     <DropdownMenu>
-      <PickerButton label="Model">{modelName(models, current)}</PickerButton>
+      {/* Every model main knows, so a chat on a removed key (8.16a) still shows its model's name. */}
+      <PickerButton label="Model">{modelName(known, current)}</PickerButton>
       <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-80 overflow-y-auto">
+        {!provider && (
+          <DropdownMenuItem onSelect={() => openPalette('model')}>
+            <KeyRoundIcon className="size-3.5" />
+            Switch to another key…
+          </DropdownMenuItem>
+        )}
         {models.map((model) => (
           <DropdownMenuItem key={model.modelId} onSelect={() => void setModel(model)}>
             <ModelRow

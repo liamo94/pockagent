@@ -38,6 +38,7 @@ import type {
 import type { FileStamp, FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
 import type { SelectionChoice } from './selection-actions'
+import type { SpendingLimit } from './spending'
 import type { KeepChats } from './settings'
 
 /**
@@ -150,8 +151,15 @@ export interface PockagentApi {
   }
   providers: {
     list(): Promise<ProviderInfo[]>
-    /** Tests the key with a small request, then saves it. Resolves to an error message or null. */
-    addKey(providerId: ProviderId, key: string): Promise<string | null>
+    /**
+     * Tests the key with a small request, then saves it. Resolves to an error message or null. A
+     * provider that has a key already takes it as another key called `name` (8.16a).
+     */
+    addKey(providerId: ProviderId, key: string, name?: string): Promise<string | null>
+    /** Names a key, "Work" (8.16a); empty clears a first key's name. Resolves to an error message or null. */
+    renameKey(providerId: ProviderId, name: string): Promise<string | null>
+    /** Sets a key's own spending limit (8.16a), beside the overall one; null for none. */
+    setKeyLimit(providerId: ProviderId, limit: SpendingLimit | null): Promise<void>
     /**
      * Connects a command-line provider (Claude Code): finds it and checks you're signed in. Or a
      * local app (Ollama), at `address` if given, else its usual one. Resolves to an error message or null.
@@ -543,6 +551,8 @@ export const API_METHODS = {
   providers: {
     list: true,
     addKey: true,
+    renameKey: true,
+    setKeyLimit: true,
     connect: true,
     start: true,
     disconnect: true,

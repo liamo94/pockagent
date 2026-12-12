@@ -320,7 +320,7 @@ export const listenForCommands = (): (() => void) =>
     if (event.type === 'run-command') runCommand(event.id)
     else if (event.type === 'spending-warning')
       toast.warning(spendingWarning(event.spending), {
-        description: 'It only warns: calls still go. Settings → Usage changes the limit.',
+        description: `It only warns: calls still go. Settings → ${event.spending.key ? 'Providers' : 'Usage'} changes the limit.`,
         action: { label: 'Open usage', onClick: () => runCommand('open-usage') },
       })
   })

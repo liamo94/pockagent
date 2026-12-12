@@ -1,3 +1,4 @@
+import { providerKind } from '@shared/accounts'
 import type { ModelCapabilities, ModelLimits, ModelPrice, ModelRef, PriceTier, ProviderId } from '@shared/types'
 import { readJson, writeJson } from '../../lib/json-file'
 
@@ -147,7 +148,8 @@ export class ModelCatalogue {
 
   /** What we know about a model, also matching dated IDs like claude-haiku-4-5-20251001. */
   get(ref: ModelRef): CatalogueEntry {
-    const models = this.cache.entries[ref.providerId] ?? {}
+    // A second key's models are its provider's (8.16a).
+    const models = this.cache.entries[providerKind(ref.providerId)] ?? {}
     return models[ref.modelId] ?? models[ref.modelId.replace(/-\d{8}$/, '')] ?? {}
   }
 

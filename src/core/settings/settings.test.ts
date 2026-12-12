@@ -75,6 +75,11 @@ describe('AppState', () => {
     expect(new AppState(path).spendingWarned()).toBeNull()
     new AppState(path).setSpendingWarned({ key: 'month:10:2026-12', level: 'near' })
     expect(new AppState(path).spendingWarned()).toEqual({ key: 'month:10:2026-12', level: 'near' })
+    // A key's own limit (8.16a) keeps its own.
+    expect(new AppState(path).spendingWarned('anthropic~work')).toBeNull()
+    new AppState(path).setSpendingWarned({ key: 'day:1:2026-12-06', level: 'over' }, 'anthropic~work')
+    expect(new AppState(path).spendingWarned('anthropic~work')).toEqual({ key: 'day:1:2026-12-06', level: 'over' })
+    expect(new AppState(path).spendingWarned()).toEqual({ key: 'month:10:2026-12', level: 'near' })
   })
 
   it('starts picks from the recent commands older versions kept, and over when they make no sense', () => {

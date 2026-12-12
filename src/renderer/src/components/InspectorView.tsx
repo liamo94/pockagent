@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { providerKind } from '@shared/accounts'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
 import {
   cacheDiagnosisText,
@@ -451,7 +452,7 @@ function WireTab({ request }: { request: RecordedRequest }) {
   if (body === null) return <p className="text-muted-foreground">This provider didn’t report the body it sent.</p>
   return (
     <div className="flex flex-col gap-1.5">
-      {request.model.providerId === 'claude-code' && (
+      {providerKind(request.model.providerId) === 'claude-code' && (
         <p className="text-muted-foreground">
           Claude Code runs the model through its own app, so this is what we hand it: a system prompt and one message,
           with the earlier turns wrapped inside it. What Claude Code sends Anthropic isn’t ours to see.
