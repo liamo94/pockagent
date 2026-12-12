@@ -3,6 +3,8 @@ import { currentChat } from '@shared/command-context'
 import { CommandDialog, CommandEmpty, CommandInput, CommandList } from '@/components/ui/command'
 import { api } from '@/lib/api'
 import { useStore, type PalettePage } from '@/lib/store'
+import { targetOf, type ActionTarget } from '@shared/palette-targets'
+import { ActionsPage } from './palette/actions'
 import { PAGES } from './palette/pages'
 import { SCOPES, TopLevel } from './palette/top-level'
 
@@ -45,6 +47,8 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   const [query, setQuery] = useState(() => (page === 'rename' ? (currentChat(useStore.getState())?.title ?? '') : ''))
   // The kind of thing the top level is narrowed to, by typing its prefix first (palette/top-level.tsx).
   const [scope, setScope] = useState<(typeof SCOPES)[string] | null>(null)
+  // A result's actions (⌘↩ or →), and the search to go back to (Backspace).
+  const [actions, setActions] = useState<{ target: ActionTarget; query: string } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   // Attach page… starts from a link on the clipboard, selected, so typing replaces it.
   useEffect(() => {
@@ -62,7 +66,7 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
   }
   const shown = page ? PAGES[page] : null
   const search = (value: string): void => {
-    const prefix = !page && !scope ? SCOPES[value.charAt(0)] : undefined
+    const prefix = !page && !scope && !actions ? SCOPES[value.charAt(0)] : undefined
     if (prefix) setScope(prefix)
     setQuery(prefix ? value.slice(1) : value)
   }
@@ -82,18 +86,39 @@ function PaletteBody({ page }: { page: PalettePage | null }) {
           )
         }
         placeholder={
-          shown?.placeholder ?? (scope ? `Search ${scope.name.toLowerCase()}…` : 'Type a command, model or chat…')
+          actions
+            ? 'Search actions…'
+            : (shown?.placeholder ?? (scope ? `Search ${scope.name.toLowerCase()}…` : 'Type a command, model or chat…'))
         }
         onKeyDown={(e) => {
+          const field = e.currentTarget
+          const atEnd = field.selectionStart === field.value.length && field.selectionEnd === field.value.length
+          // ⌘↩, or → with nothing after the cursor, opens the highlighted result's actions.
+          if (!actions && ((e.key === 'Enter' && e.metaKey) || (e.key === 'ArrowRight' && atEnd))) {
+            const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')
+            const target = targetOf(highlighted?.getAttribute('data-value'))
+            if (!target) return
+            e.preventDefault()
+            setActions({ target, query })
+            setQuery('')
+            return
+          }
           if (e.key !== 'Backspace' || query) return
-          // Backspace on an empty search drops the scope, or goes back from a list to the commands.
-          if (scope) setScope(null)
+          // Backspace on an empty search goes back from actions to the list they came from, drops
+          // the scope, or goes back from a list to the commands.
+          if (actions) {
+            e.preventDefault()
+            setQuery(actions.query)
+            setActions(null)
+          } else if (scope) setScope(null)
           else if (page) openPalette(null)
         }}
       />
       <CommandList>
         <CommandEmpty>{shown?.empty ?? 'Nothing found.'}</CommandEmpty>
-        {shown ? (
+        {actions ? (
+          <ActionsPage target={actions.target} query={query} close={close} />
+        ) : shown ? (
           <shown.Body query={query} close={close} />
         ) : (
           <TopLevel query={query} close={close} scope={scope?.scope ?? null} />

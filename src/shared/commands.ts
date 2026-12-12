@@ -1,7 +1,7 @@
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
 import { pickKey } from './frecency'
-import { fuzzySort } from './fuzzy'
+import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { isListed } from './recent-chats'
@@ -554,6 +554,12 @@ export const COMMANDS = [
     repeats: true,
   },
   {
+    id: 'message-actions',
+    title: 'Actions for selected message…',
+    runsIn: 'window',
+    when: (ctx) => ctx.messageSelected,
+  },
+  {
     id: 'select-next-message',
     title: 'Select next message',
     runsIn: 'window',
@@ -744,12 +750,14 @@ export function paletteCommands(
   }))
   const shown = fuzzySort(applying, query, (c) => c.words, rank).map(({ id, label }) => ({ id, label }))
   // Only once you search for one, and with the chat on screen: in Settings, everything about the
-  // chat would say the same thing.
-  if (!query.trim() || ctx.view !== 'chat') return shown
+  // chat would say the same thing. Searching means two letters or more, each word starting one of
+  // its words, so "e" or "cop" doesn't fill the list with dimmed rows nobody was looking for.
+  if (query.trim().length < 2 || ctx.view !== 'chat') return shown
   const unavailable = PALETTE_COMMANDS.flatMap((c) => {
     const reason = !commandApplies(c, ctx) && 'why' in c ? c.why(ctx) : null
     // Its title: a label can read what only exists while it applies, like the branch it's on.
-    return reason ? [{ id: c.id, label: c.title, reason, words: searchWords(c) }] : []
+    const words = searchWords(c)
+    return reason && startsWords(query, words) ? [{ id: c.id, label: c.title, reason, words }] : []
   })
   return [
     ...shown,
@@ -769,10 +777,11 @@ const SUGGESTIONS: [PaletteCommandId, (ctx: CommandContext) => boolean][] = [
   ['regenerate-reply', (ctx) => ctx.messages.at(-1)?.status === 'error'],
   ['continue-reply', () => true],
   ['paste-last-reply', (ctx) => ctx.replacing],
-  // The selected message's own: rerun, fork and delete act on it rather than the last.
+  // The selected message's own: all its actions, then rerun and fork, which act on it rather
+  // than the last.
+  ['message-actions', () => true],
   ['rerun-with-model', (ctx) => ctx.messageSelected],
   ['fork-chat', (ctx) => ctx.messageSelected],
-  ['delete-version', (ctx) => ctx.messageSelected],
 ]
 
 /** Up to three commands that fit the moment, for ⌘K's Suggested group before you type. */

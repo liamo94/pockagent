@@ -321,6 +321,14 @@ describe('paletteCommands', () => {
     expect(shown.findIndex((c) => c.reason)).toBeGreaterThan(shown.findIndex((c) => c.id === 'copy-chat-markdown'))
   })
 
+  it('gives reasons only for a search that starts its words, not for a letter inside them', () => {
+    const ctx = { ...base, chat, messages: [message('user')] }
+    expect(reasons(ctx, 'e')).toEqual([])
+    // Copy's reasons, but not Compact chat's: c-o-p is only letters picked out of it.
+    expect(reasons(ctx, 'cop').every((reason) => reason.startsWith('Copy'))).toBe(true)
+    expect(reasons(ctx, 'compcat')).toEqual(['Compact chat · needs a longer chat'])
+  })
+
   it('gives no reasons while Settings covers the chat', () => {
     expect(reasons({ ...base, view: 'settings' }, 'compact')).toEqual([])
   })
@@ -346,6 +354,6 @@ describe('suggestedCommands', () => {
   it('suggests pasting a reply that replaces your selection, and the selected message’s actions, three at most', () => {
     expect(suggestedCommands({ ...withReply(reply('complete')), replacing: true })).toEqual(['paste-last-reply'])
     const selected = { ...withReply(reply('complete')), messageSelected: true, replacing: true }
-    expect(suggestedCommands(selected)).toEqual(['paste-last-reply', 'rerun-with-model', 'fork-chat'])
+    expect(suggestedCommands(selected)).toEqual(['paste-last-reply', 'message-actions', 'rerun-with-model'])
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, fuzzySort } from './fuzzy'
+import { fuzzyScore, fuzzySort, startsWords } from './fuzzy'
 
 describe('fuzzyScore', () => {
   it('matches words in any order', () => {
@@ -53,5 +53,15 @@ describe('fuzzySort', () => {
     expect(fuzzySort(items, '', (t) => t, rank)).toEqual(['New chat', 'Archive chat', 'Chat info'])
     // A better match still wins.
     expect(fuzzySort(items, 'chat', (t) => t, rank)[0]).toBe('Chat info')
+  })
+})
+
+describe('startsWords', () => {
+  it('needs each word to start a word in the text, or be a typo of one', () => {
+    expect(startsWords('comp ch', 'Compact chat')).toBe(true)
+    expect(startsWords('compcat', 'Compact chat')).toBe(true)
+    expect(startsWords('pact', 'Compact chat')).toBe(false)
+    expect(startsWords('cop', 'Choose persona')).toBe(false)
+    expect(startsWords('', 'Compact chat')).toBe(false)
   })
 })
