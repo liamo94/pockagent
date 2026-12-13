@@ -357,7 +357,7 @@ function assistantMessages(message: Message): ModelMessage[] {
   // sent between its steps is yours, so it stays too (9.5).
   const parts =
     message.status === 'error'
-      ? message.parts.filter((p) => (p.type === 'tool' && !p.provider) || p.type === 'steer')
+      ? message.parts.filter((p) => (p.type === 'tool' && !p.provider && !p.harness) || p.type === 'steer')
       : message.parts
   const result: ModelMessage[] = []
   let said: Exclude<AssistantContent, string> = []
@@ -377,9 +377,10 @@ function assistantMessages(message: Message): ModelMessage[] {
       // Your message from between steps (9.5): the reply splits around it, as it did when sent.
       flush()
       result.push({ role: 'user', content: part.text })
-    } else if (part.type === 'tool' && !part.provider) {
+    } else if (part.type === 'tool' && !part.provider && !part.harness) {
       // The provider's own searches (9.4) aren't sent back: it ran them, and its answer says what
-      // they found. Nor are their sources.
+      // they found. Nor are their sources, or a harness's own tool calls (9.12): Claude Code keeps
+      // those in its session, and no other model has its tools.
       said.push({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input })
       results.push(toolResult(part))
     }

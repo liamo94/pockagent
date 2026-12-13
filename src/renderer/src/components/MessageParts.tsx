@@ -468,8 +468,15 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
         ) : (
           <WrenchIcon className="size-3.5 text-muted-foreground" />
         )}
-        <span className="font-mono">{part.toolName}</span>
-        <span className={cn('ml-auto text-muted-foreground', part.state === 'error' && 'text-destructive')}>
+        {/* Claude Code's calls (9.12) say what they do: "Edit src/app.ts", "Run `pnpm test`". */}
+        {part.harness && part.summary ? (
+          <span className="min-w-0 truncate" title={part.toolName}>
+            {part.summary}
+          </span>
+        ) : (
+          <span className="font-mono">{part.toolName}</span>
+        )}
+        <span className={cn('ml-auto shrink-0 text-muted-foreground', part.state === 'error' && 'text-destructive')}>
           {label}
         </span>
       </summary>

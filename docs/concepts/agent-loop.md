@@ -60,7 +60,9 @@ reading example.com…"); once it's done, its tool calls fold into one row, "Use
 steps". A step is one model call, and each tool call saves which one asked for it: a model often
 calls a tool, reads the result and calls another without writing a word, and those are two steps.
 
-Plain chat goes through the same loop with no tools, so it always stops after one step.
+Plain chat goes through the same loop with no tools, so it always stops after one step. So does
+Claude Code working in a folder (9.12), for another reason: it runs its own loop inside that one
+call, and pockagent only shows its steps (see [harnesses](harnesses.md#letting-the-harness-work-912)).
 
 ## Why we wrote it ourselves
 

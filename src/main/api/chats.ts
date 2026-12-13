@@ -33,7 +33,7 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
     const chosen = start?.model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const reasoning = start?.reasoning ?? settings.settings.newChatThinking
-    const { systemPrompt, personaId, temporary, previousModel, folder, webSearch, mcpOff } = start ?? {}
+    const { systemPrompt, personaId, temporary, previousModel, folder, webSearch, mcpOff, worksInFolder } = start ?? {}
     return store.createChat(chosen, {
       systemPrompt,
       reasoning,
@@ -43,6 +43,7 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
       folder,
       webSearch,
       mcpOff,
+      worksInFolder,
     })
   },
   keep: (chatId) => store.keepChat(chatId),
@@ -83,6 +84,9 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   },
   setWebSearch: async (chatId, webSearch) => {
     await store.updateChat(chatId, { webSearch })
+  },
+  setWorksInFolder: async (chatId, worksInFolder) => {
+    await store.updateChat(chatId, { worksInFolder })
   },
   setMcpOff: async (chatId, serverId, off) => {
     const chat = await store.getChat(chatId)

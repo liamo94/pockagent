@@ -296,3 +296,99 @@ describe('ClaudeCodeModel', () => {
     await expect(generateText({ model, prompt: 'hi' })).rejects.toThrow('Claude Code stopped without replying.')
   })
 })
+
+describe('Claude Code working in a folder (9.12)', () => {
+  /** A turn that edits a file (asking first, as Claude Code's permissions would), then says so. */
+  function editing(answer: (approve: () => Promise<{ allow: boolean }>) => Promise<{ allow: boolean }>) {
+    const calls: Parameters<RunClaude>[0][] = []
+    const denied = new Set<string>()
+    const run: RunClaude = (input) => {
+      calls.push(input)
+      const input_ = { file_path: '/dev/app/src/a.ts', old_string: 'a', new_string: 'b' }
+      return {
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: { content: [{ type: 'tool_use', id: 't1', name: 'Edit', input: input_ }] },
+          } as unknown as SDKMessage
+          const said = await answer(() =>
+            input.work!.approve({ toolCallId: 't1', toolName: 'Edit', input: input_ }, new AbortController().signal),
+          )
+          if (!said.allow) denied.add('t1')
+          yield {
+            type: 'user',
+            parent_tool_use_id: null,
+            message: {
+              role: 'user',
+              content: [
+                {
+                  type: 'tool_result',
+                  tool_use_id: 't1',
+                  content: said.allow ? 'Edited.' : 'The user said no.',
+                  is_error: !said.allow,
+                },
+              ],
+            },
+          } as unknown as SDKMessage
+          yield* reply([said.allow ? 'Done.' : 'Okay, I left it.']).slice(1)
+        })(),
+        effort: Promise.resolve(undefined),
+        denied,
+      }
+    }
+    return { model: new ClaudeCodeModel('sonnet', run), calls }
+  }
+  const work = (approve: () => Promise<{ allow: true } | { allow: false }>, sessionId: string | null = null) => {
+    const sessions: string[] = []
+    return {
+      work: { folder: '/dev/app', sessionId, onSession: (id: string) => void sessions.push(id), approve },
+      sessions,
+    }
+  }
+
+  it('shows its tool calls and their results as calls it ran, asks through the work, and keeps its session', async () => {
+    const { model } = editing((approve) => approve())
+    const { work: w, sessions } = work(async () => ({ allow: true }))
+    const result = streamText({ model: model.withWork(w), prompt: 'Fix a.ts' })
+    const parts = []
+    for await (const part of result.fullStream) parts.push(part)
+    const call = parts.find((p) => p.type === 'tool-call')
+    expect(call).toMatchObject({ toolName: 'Edit', providerExecuted: true, dynamic: true })
+    expect((call as { providerMetadata?: Record<string, unknown> }).providerMetadata).toEqual({
+      harness: { summary: 'Edit src/a.ts' },
+    })
+    expect(parts.find((p) => p.type === 'tool-result')).toMatchObject({ toolCallId: 't1', output: 'Edited.' })
+    expect(await result.text).toBe('Done.')
+    expect(sessions).toEqual(['session-1'])
+  })
+
+  it('keeps a no as a no, not a failed call', async () => {
+    const { model } = editing((approve) => approve())
+    const { work: w } = work(async () => ({ allow: false }))
+    const result = streamText({ model: model.withWork(w), prompt: 'Fix a.ts' })
+    const types = []
+    for await (const part of result.fullStream) types.push(part.type)
+    expect(types).toContain('tool-call')
+    expect(types).not.toContain('tool-result')
+    expect(types).not.toContain('tool-error')
+  })
+
+  it('sends only your new message when it carries on its session, and the chat when it starts one', async () => {
+    const { model, calls } = editing(async () => ({ allow: true }))
+    const prompt = [
+      { role: 'user' as const, content: 'First' },
+      { role: 'assistant' as const, content: 'Said.' },
+      { role: 'user' as const, content: 'Second' },
+    ]
+    await streamText({ model: model.withWork(work(async () => ({ allow: true }), 'session-1').work), messages: prompt })
+      .text
+    expect(calls[0]!.content).toEqual([{ type: 'text', text: 'Second' }])
+    await streamText({ model: model.withWork(work(async () => ({ allow: true })).work), messages: prompt }).text
+    expect((calls[1]!.content[0] as { text: string }).text).toContain('<user>\nFirst')
+    // Plain chat never gets the work.
+    await streamText({ model, messages: prompt }).text
+    expect(calls[2]!.work).toBeUndefined()
+  })
+})

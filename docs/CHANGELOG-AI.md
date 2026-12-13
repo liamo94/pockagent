@@ -4,6 +4,23 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-13: Claude Code with its tools on (9.12)
+
+- **The Agent SDK runs Claude Code as a harness, not only a chat model** (`@anthropic-ai/claude-agent-sdk`
+  0.3.317): `tools: { type: 'preset', preset: 'claude_code' }`, `settingSources: ['user', 'project',
+'local']`, `systemPrompt: { type: 'preset', preset: 'claude_code', append }`, `persistSession` and
+  `resume` to carry a session on, and `canUseTool(toolName, input, { toolUseID, signal })` for the
+  calls its permissions would ask about, answered `{ behavior: 'allow' }` or `{ behavior: 'deny',
+message }`. With `strictMcpConfig`, only the `mcpServers` passed in run.
+- **Its tool calls come as whole `tool_use` blocks in its assistant messages, and their results as
+  `tool_result` blocks in user messages** with the same `parent_tool_use_id: null` (a subagent's carry
+  the Task's ID). We pass them to the AI SDK as `tool-call` parts with `providerExecuted` and `dynamic`,
+  which `streamText` accepts for a tool it wasn't given (it would refuse a non-dynamic one), and
+  `tool-result` parts.
+- **`canUseTool` can come before the AI SDK has passed the call on**, so the card can be asked for
+  before its row exists; pockagent adds the row then, and the later one only fills it in.
+- Concept page: [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+
 ## 2026-12-13: providers' web search tools (9.4)
 
 - **Each provider's search is an AI SDK provider tool,** passed in `tools` beside ours and run by

@@ -382,6 +382,32 @@ async function start(): Promise<void> {
     skillsFor: (chat) => skills.usable(chat.folder),
     readSkillFile: (skill, file) => skills.readFile(skill, file),
     folderServers: (chat) => mcpSetup.folderQuestion(chat),
+    // Claude Code working in a folder (9.12) gets its own servers for it, as pockagent's answers
+    // about the folder have them (9.24), under their own names, as in your terminal.
+    harnessMcp: (chat) =>
+      Object.fromEntries(
+        mcpSetup
+          .usedBy(chat)
+          .filter(isClaudeCodeServer)
+          .flatMap((id) => {
+            const config = mcpSetup.configs().find((c) => c.id === id)
+            if (!config) return []
+            const secrets = claudeCode.secrets(id)
+            return [
+              [
+                config.name,
+                config.type === 'http'
+                  ? { type: 'http', url: config.url, headers: { ...config.headers, ...secrets.headers } }
+                  : {
+                      type: 'stdio',
+                      command: config.command,
+                      args: config.args,
+                      env: { ...config.env, ...secrets.env },
+                    },
+              ],
+            ]
+          }),
+      ),
     answerFolderServers: async (folder, allow) => {
       const now = settings.settings.claudeCodeMcp
       settings.update({

@@ -45,9 +45,15 @@ import { classifyError, describeError, errorAction, type ErrorKind } from '../ai
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
-import type { Approver } from '../ai/tools/approval'
+import { refuseAll, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import type { Skill } from '../ai/skills/library'
+import { worksInFolder, type HarnessWork } from '../ai/harness/work'
+import {
+  claudeToolScope,
+  describeClaudeTool,
+  readsOutside as harnessReadsOutside,
+} from '../ai/harness/claude-code/tools'
 import { skillsText, skillTool } from '../ai/skills/skill-tool'
 import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
@@ -101,6 +107,11 @@ export interface RunnerDeps {
   skillsFor?: (chat: Chat) => Skill[]
   /** Reads one of a skill's other files, inside its folder. */
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
+  /**
+   * The MCP servers Claude Code gets when it works in `chat`'s folder (9.12), in its own config
+   * format: Claude Code's servers for that folder, as your answers have them (9.24).
+   */
+  harnessMcp?: (chat: Chat) => Promise<Record<string, unknown>> | Record<string, unknown>
 }
 
 interface Run {
@@ -543,6 +554,12 @@ export class ChatRunner {
         this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
       })
 
+    // Claude Code working in the folder (9.12) gets the folder's .mcp.json servers too: asked first.
+    const working = this.worksIn(chat, model)
+    if (working) {
+      const pending = this.deps.folderServers?.(chat)
+      if (pending) await askFolderServers(pending)
+    }
     // Its MCP servers start the first time a chat needs them (9.6). One that wants a sign-in asks
     // here (9.7); one that can't start is left out, and a toast says why.
     if (this.deps.providers.takesTools?.(model) !== false) {
@@ -614,7 +631,9 @@ export class ChatRunner {
         this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
       })
     const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
+    const work = working ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming)) : null
     const how = {
+      ...(work && { work }),
       model,
       reasoning,
       readOutside,
@@ -714,9 +733,12 @@ export class ChatRunner {
       takeSteers,
       tools,
       askSignIn,
+      work,
     }: {
       model: ModelRef
       tools: Tool[]
+      /** Claude Code working in the chat's folder (9.12). */
+      work?: HarnessWork
       askSignIn?: (server: { id: string; name: string }) => Promise<boolean>
       reasoning: ReasoningLevel
       output?: ReplyFormat
@@ -731,10 +753,11 @@ export class ChatRunner {
     onEvent: (event: AgentEvent) => void,
   ): Promise<Attempt> {
     try {
+      const base = await this.deps.providers.languageModel(model, label)
       const result = await runAgent(
         {
           chatId,
-          model: await this.deps.providers.languageModel(model, label),
+          model: work && worksInFolder(base) ? base.withWork(work) : base,
           ...context,
           tools,
           approve: this.deps.approve,
@@ -754,7 +777,85 @@ export class ChatRunner {
       )
       return { ok: true, usage: result.usage, finishReason: result.finishReason }
     } catch (error) {
+      // A session it couldn't carry on (gone, or broken by this run) isn't tried again: the next
+      // send starts a new one from the chat.
+      if (work?.sessionId) await this.deps.store.updateChat(chatId, { harnessSession: null }).catch(() => {})
       return { ok: false, ...classifyError(error) }
+    }
+  }
+
+  /** Whether Claude Code works in `chat`'s folder with its tools on (9.12), for `model`. */
+  worksIn(chat: Pick<Chat, 'worksInFolder' | 'folder'>, model: ModelRef): boolean {
+    return chat.worksInFolder && !!chat.folder && providerKind(model.providerId) === 'claude-code'
+  }
+
+  /**
+   * How Claude Code works in the chat's folder for this reply (9.12). It carries on its session when
+   * this reply follows the one it last answered; otherwise (an edit, a Retry, another model's reply
+   * between) it starts a new one from the chat. Each tool call it asks about gets the card ours do,
+   * asking again after text from outside (9.19); what "Allow in this chat" covers for a command
+   * is its program (`Bash:git`).
+   */
+  private async workFor(
+    chat: Chat,
+    branch: Message[],
+    parentId: string | null | undefined,
+    live: LiveReply,
+    onEvent: (event: AgentEvent) => void,
+    fresh: boolean,
+  ): Promise<HarnessWork> {
+    const folder = chat.folder!
+    const at = parentId ? branch.findIndex((m) => m.id === parentId) : branch.length - 1
+    const before = branch.slice(0, Math.max(0, at)).findLast((m) => m.role === 'assistant')
+    const saved = chat.harnessSession
+    const carriesOn = !fresh && !!saved && saved.folder === folder && saved.through === before?.id
+    const readOutside = (): boolean =>
+      live.parts.parts.some(
+        (p) => p.type === 'tool' && p.harness && p.state === 'done' && harnessReadsOutside(p.toolName),
+      )
+    return {
+      folder,
+      sessionId: carriesOn ? saved.id : null,
+      onSession: (id) =>
+        void this.deps.store
+          .updateChat(chat.id, { harnessSession: { id, through: live.messageId, folder } })
+          .catch(() => {}),
+      mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
+      approve: async ({ toolCallId, toolName, input }, signal) => {
+        // A call it asks about before its row arrived (still on its way, or a subagent's): the row
+        // goes in first, and the row arriving later only fills it in.
+        if (!this.toolPart(live, toolCallId)) {
+          const summary = describeClaudeTool(toolName, input, folder)
+          onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', harness: true, step: 1, summary })
+        }
+        const scope = claudeToolScope(toolName, input)
+        const answer = await (this.deps.approve ?? refuseAll)(
+          {
+            chatId: chat.id,
+            toolCallId,
+            toolName,
+            input,
+            ...(readOutside() && { afterOutside: true }),
+            ...(scope && { scope }),
+          },
+          signal,
+          (again) =>
+            onEvent({
+              type: 'tool-state',
+              toolCallId,
+              state: 'awaiting-approval',
+              ...(again && { askedAgain: true }),
+              ...(scope && { scope }),
+            }),
+        )
+        if (signal.aborted) return { allow: false }
+        if (!answer.allow) {
+          onEvent({ type: 'tool-state', toolCallId, state: 'denied', ...(answer.reason && { reason: answer.reason }) })
+          return answer
+        }
+        onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: answer.by })
+        return { allow: true }
+      },
     }
   }
 
@@ -820,9 +921,14 @@ export class ChatRunner {
       if (event.type === 'text' || event.type === 'reasoning') {
         reply.written += event.text
         send(parts.append(event.type, event.text))
+      } else if (event.type === 'tool-call' && event.harness && this.toolPart(reply, event.toolCallId)) {
+        // Claude Code asked about it before its row came (9.12): the row is there, and may be waiting.
+        return
       } else if (event.type === 'tool-call') {
         send(parts.add({ ...event, type: 'tool', step: event.step + stepsBefore }))
-        reply.tools.set(event.toolCallId, { startedAt: Date.now(), allowedBy: event.provider ? 'provider' : null })
+        // A harness's call that never asked ran on its own permissions (9.12): it doesn't ask.
+        const allowedBy = event.provider ? 'provider' : event.harness ? 'no-ask' : null
+        reply.tools.set(event.toolCallId, { startedAt: Date.now(), allowedBy })
         // One that's over already: a search the provider ran, or input that didn't fit the schema.
         if (event.state === 'done' || event.state === 'error')
           this.logTool(reply, this.toolPart(reply, event.toolCallId))
@@ -1014,6 +1120,8 @@ export class ChatRunner {
 
   /** Whether `model`'s replies in `chat` go without tools, so the system prompt starts with the no-tools note. */
   noTools(chat: Chat, model: ModelRef): boolean {
+    // Claude Code working in the folder has tools: its own (9.12).
+    if (this.worksIn(chat, model)) return false
     return this.toolsFor(model, chat).length === 0 && !this.searchFor(chat, model)
   }
 
@@ -1042,7 +1150,8 @@ export class ChatRunner {
         name: project.name,
         instructions: project.instructions,
         notes: project.notes,
-        files: project.agentFiles ? await readAgentFiles(project.folder) : [],
+        // Claude Code working in the folder reads its CLAUDE.md itself (9.12), so it isn't sent twice.
+        files: project.agentFiles && !this.worksIn(chat, chat.model) ? await readAgentFiles(project.folder) : [],
       },
     })
   }

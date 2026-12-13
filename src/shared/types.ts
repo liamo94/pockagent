@@ -267,6 +267,16 @@ export interface Chat extends Timestamps {
   /** The MCP servers it doesn't use, by ID (9.6): every server that's on goes to every chat but these. */
   mcpOff: string[]
   /**
+   * Claude Code works in its folder with its own tools on (9.12): reading, editing and running
+   * commands there, asking before the ones that change something. Off: it's plain chat.
+   */
+  worksInFolder: boolean
+  /**
+   * The Claude Code session it works in (9.12), to carry on, and the reply it got to: a send that
+   * follows that reply carries on; an edit or a retry before it starts a new one.
+   */
+  harnessSession: HarnessSession | null
+  /**
    * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
    * leave it out.
    */
@@ -479,6 +489,14 @@ export interface ReasoningPart {
  */
 export type ToolState = 'queued' | 'awaiting-approval' | 'running' | 'done' | 'error' | 'denied'
 
+/** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */
+export interface HarnessSession {
+  id: string
+  through: string
+  /** The folder it ran in: sessions are kept by folder, so another folder's can't carry on. */
+  folder: string
+}
+
 /** The model asked to run a tool, and (once it has run) what came back. */
 export interface ToolPart {
   type: 'tool'
@@ -494,6 +512,11 @@ export interface ToolPart {
   askedAgain?: true
   /** It ran at the provider, not here: its web search (9.4). Never asks, and isn't sent back later. */
   provider?: true
+  /**
+   * The harness ran it with its own tools (Claude Code in the chat's folder, 9.12). It asks as ours
+   * do, but the harness keeps its result, so it isn't sent back later either.
+   */
+  harness?: true
   /** What it does in a few words, for its card: "Read example.com/docs" (Tool.describe). */
   summary?: string
   /** What allowing it covers, when it isn't the whole tool: fetch's site (9.4). */
@@ -946,6 +969,8 @@ export interface NewChat {
   webSearch?: boolean | null
   /** The MCP servers it doesn't use (9.6), set before its first message. */
   mcpOff?: string[]
+  /** Claude Code works in its folder (9.12), switched on before its first message. */
+  worksInFolder?: boolean
 }
 
 /** Events the main process pushes to the UI. */

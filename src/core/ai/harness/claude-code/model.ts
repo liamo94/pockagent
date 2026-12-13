@@ -19,6 +19,8 @@ import type {
 import type { ModelInfo } from '@shared/types'
 import { KnownError, type ErrorKind } from '../../errors'
 import { PLAN_METADATA } from '../../usage'
+import { HARNESS_METADATA, type HarnessWork, type WorksInFolder } from '../work'
+import { describeClaudeTool } from './tools'
 
 /** Content blocks of one Claude message (text, image…). */
 export type ClaudeContent = Exclude<SDKUserMessage['message']['content'], string>
@@ -38,6 +40,8 @@ export type RunClaude = (input: {
    */
   showThinking?: boolean
   abortSignal?: AbortSignal
+  /** With its tools on, in a folder (9.12); plain chat without. */
+  work?: HarnessWork
 }) => ClaudeRun
 
 /**
@@ -56,6 +60,8 @@ export interface ClaudeRun {
    * effort. Undefined when it couldn't say.
    */
   effort: Promise<EffortLevel | null | undefined>
+  /** The tool calls you said no to (9.12): their results are Claude Code's note of it, not a failure. */
+  denied?: ReadonlySet<string>
 }
 
 /**
@@ -104,6 +110,23 @@ export function toClaudeInput(prompt: LanguageModelV4Prompt): { system: string; 
       : [],
   )
   return { system: [...system, TRANSCRIPT_NOTE].join('\n\n'), content }
+}
+
+/**
+ * What Claude Code is sent when it works in a folder (9.12). Carrying on its session, it already
+ * has the chat, so only your new message goes. Starting one, a chat with turns before goes as the
+ * transcript above, and a first message as itself.
+ */
+export function toWorkInput(
+  prompt: LanguageModelV4Prompt,
+  resuming: boolean,
+): { system: string; content: ClaudeContent } {
+  const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n\n')
+  const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
+  const last = turns.at(-1)
+  if ((resuming || turns.length === 1) && last?.role === 'user')
+    return { system, content: joinText(toBlocks(last.content)) }
+  return toClaudeInput(prompt)
 }
 
 const text = (value: string): Block => ({ type: 'text', text: value })
@@ -195,12 +218,32 @@ function usageOf(
 const textOf = (message: SDKAssistantMessage): string =>
   message.message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
 
+/** A tool result's content as text, for the reply and the tool log. */
+const resultText = (content: unknown): string =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content
+          .map((block: { type?: string; text?: string }) =>
+            block.type === 'text' ? (block.text ?? '') : `[${block.type ?? 'content'}]`,
+          )
+          .join('\n')
+      : ''
+
 /**
  * Turns Claude Code's messages into AI SDK stream parts: text, and thinking as reasoning parts.
+ * Working in a folder (9.12), its tool calls and their results too, as calls the provider ran:
+ * Claude Code runs them, and pockagent only shows them (and asks first, through `canUseTool`).
  * Throws a readable error when the turn fails.
  */
-export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): AsyncGenerator<LanguageModelV4StreamPart> {
+export async function* toStreamParts(
+  messages: AsyncIterable<SDKMessage>,
+  work?: { folder: string; denied?: ReadonlySet<string>; onSession?: (id: string) => void },
+): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
+  /** Each of its tool calls by ID, for its result. */
+  const called = new Map<string, string>()
+  let session: string | null = null
   const open = new Map<string, 'text' | 'reasoning'>()
   let turn = 0
   let streamedText = false
@@ -209,6 +252,9 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
   let code: SDKAssistantMessage['error'] | undefined
 
   for await (const message of messages) {
+    if (work?.onSession && 'session_id' in message && message.session_id && message.session_id !== session) {
+      work.onSession((session = message.session_id))
+    }
     if (message.type === 'stream_event' && message.parent_tool_use_id === null) {
       const event = message.event
       if (event.type === 'message_start') turn++
@@ -234,6 +280,36 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
         code = message.error
         problem = PROBLEMS[message.error] ?? (textOf(message) || undefined)
       } else fullText += textOf(message)
+      // Its tool calls, once each is whole: Claude Code asks permission (canUseTool) after this.
+      for (const block of work ? message.message.content : []) {
+        if (block.type !== 'tool_use') continue
+        const input = (block.input ?? {}) as Record<string, unknown>
+        called.set(block.id, block.name)
+        yield {
+          type: 'tool-call',
+          toolCallId: block.id,
+          toolName: block.name,
+          input: JSON.stringify(input),
+          providerExecuted: true,
+          dynamic: true,
+          providerMetadata: { [HARNESS_METADATA]: { summary: describeClaudeTool(block.name, input, work!.folder) } },
+        }
+      }
+    } else if (message.type === 'user' && message.parent_tool_use_id === null && work) {
+      // What its tools returned. One you said no to keeps its no, rather than showing as failed.
+      const content = message.message.content
+      for (const block of Array.isArray(content) ? content : []) {
+        if (block.type !== 'tool_result' || !called.has(block.tool_use_id) || work.denied?.has(block.tool_use_id))
+          continue
+        yield {
+          type: 'tool-result',
+          toolCallId: block.tool_use_id,
+          toolName: called.get(block.tool_use_id)!,
+          result: resultText(block.content),
+          ...(block.is_error && { isError: true }),
+          dynamic: true,
+        }
+      }
     } else if (message.type === 'result') {
       if (message.subtype === 'success' && !message.is_error) {
         // Partial messages normally stream the text; fall back to the full reply if they didn't.
@@ -261,8 +337,11 @@ export async function* toStreamParts(messages: AsyncIterable<SDKMessage>): Async
   throw failure(problem ?? 'Claude Code stopped without replying.', code)
 }
 
-/** Claude Code as an AI SDK model, so chats, titles and streaming work as with any other provider. */
-export class ClaudeCodeModel implements LanguageModelV4 {
+/**
+ * Claude Code as an AI SDK model, so chats, titles and streaming work as with any other provider.
+ * `withWork` gives a copy that works in a folder with its tools on (9.12).
+ */
+export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder {
   readonly specificationVersion = 'v4'
   readonly provider = 'claude-code'
   readonly supportedUrls = {}
@@ -270,7 +349,12 @@ export class ClaudeCodeModel implements LanguageModelV4 {
   constructor(
     readonly modelId: string,
     private runClaude: RunClaude,
+    private readonly work?: HarnessWork,
   ) {}
+
+  withWork(work: HarnessWork): ClaudeCodeModel {
+    return new ClaudeCodeModel(this.modelId, this.runClaude, work)
+  }
 
   /** A streamed reply, a chat's: it shows its thinking. */
   doStream(options: LanguageModelV4CallOptions) {
@@ -297,7 +381,8 @@ export class ClaudeCodeModel implements LanguageModelV4 {
 
   /** Runs Claude Code once. `wantsThinking` asks for a summary of its thinking, unless it's off. */
   private async run(options: LanguageModelV4CallOptions, wantsThinking: boolean) {
-    const { system, content } = toClaudeInput(options.prompt)
+    const work = this.work
+    const { system, content } = work ? toWorkInput(options.prompt, !!work.sessionId) : toClaudeInput(options.prompt)
     const asked = effortFor(options.reasoning)
     const thinkingOff = options.reasoning === 'none'
     const showThinking = wantsThinking && !thinkingOff
@@ -308,12 +393,16 @@ export class ClaudeCodeModel implements LanguageModelV4 {
       thinkingOff,
       showThinking,
       abortSignal: options.abortSignal,
+      ...(work && { work }),
     })
     // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
     // With thinking off, the effort it would apply doesn't matter.
     const applied = thinkingOff ? null : await run.effort
     const effort = applied === undefined ? asked : (applied ?? undefined)
-    const parts = toStreamParts(run.messages)
+    const parts = toStreamParts(
+      run.messages,
+      work && { folder: work.folder, onSession: (id) => work.onSession(id), ...(run.denied && { denied: run.denied }) },
+    )
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {
         try {
@@ -333,6 +422,10 @@ export class ClaudeCodeModel implements LanguageModelV4 {
     // with the earlier turns wrapped inside it, and the effort it applied when there is one. The
     // thinking setting goes in Anthropic's words, as the CLI passes it on.
     const thinking = thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}
-    return { stream, request: { body: { system, content, ...(effort ? { effort } : {}), ...thinking } } }
+    const working = work && { cwd: work.folder, ...(work.sessionId && { resume: work.sessionId }) }
+    return {
+      stream,
+      request: { body: { system, content, ...(effort ? { effort } : {}), ...thinking, ...working } },
+    }
   }
 }
