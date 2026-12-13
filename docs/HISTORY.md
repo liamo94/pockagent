@@ -432,4 +432,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   folder, your message again) or Continue on…. #216
 - **Claude Code on a real codebase:** a live run on a scratch clone of pockagent (a change with tests,
   a rename, Undo of both). Edit cards now show the diff; a chained command is allowed only as
-  written; a resumed session's cost note is the run's own. #PR
+  written; a resumed session's cost note is the run's own. #217
