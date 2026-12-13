@@ -433,3 +433,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **Claude Code on a real codebase:** a live run on a scratch clone of pockagent (a change with tests,
   a rename, Undo of both). Edit cards now show the diff; a chained command is allowed only as
   written; a resumed session's cost note is the run's own. #217
+- **9.13 Codex:** your ChatGPT plan through Codex, as Claude Code is your Claude plan: plain chat,
+  and working in a chat's folder through `codex app-server`, with approvals on pockagent's card,
+  its thread carried on, and diffs and Undo. #PR

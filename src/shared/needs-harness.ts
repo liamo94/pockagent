@@ -9,6 +9,9 @@ import type { Chat, MessagePart, ModelInfo } from './types'
  */
 export const NEEDS_HARNESS_MARKER = '[[needs-harness]]'
 
+/** The providers that can work in a chat's folder with their own tools: Claude Code (9.12), Codex (9.13). */
+export const HARNESSES: string[] = ['claude-code', 'codex']
+
 /** Text without the marker, for showing while it streams. */
 export const withoutMarker = (text: string): string =>
   text.includes(NEEDS_HARNESS_MARKER) ? text.replaceAll(NEEDS_HARNESS_MARKER, '').trimEnd() : text
@@ -25,18 +28,20 @@ export function takeMarker(parts: MessagePart[]): { parts: MessagePart[]; found:
 }
 
 /**
- * The Claude Code model "Continue in Claude Code" moves a chat to: the one you used last in any
- * chat, if it's still there, else Sonnet, else the first. Null when Claude Code isn't connected.
+ * The model "Continue in Claude Code" (or Codex) moves a chat to: the harness model you used last
+ * in any chat, if it's still there, else Claude Code's Sonnet, else the first harness model. Null
+ * when neither is connected.
  */
 export function harnessModel(
   chats: Pick<Chat, 'model' | 'lastActiveAt'>[],
   models: Pick<ModelInfo, 'providerId' | 'modelId' | 'name'>[],
 ): Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null {
-  const offered = models.filter((m) => providerKind(m.providerId) === 'claude-code')
+  const offered = models.filter((m) => HARNESSES.includes(providerKind(m.providerId)))
   const used = chats
-    .filter((c) => providerKind(c.model.providerId) === 'claude-code')
+    .filter((c) => HARNESSES.includes(providerKind(c.model.providerId)))
     .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
     .map((c) => offered.find((m) => m.providerId === c.model.providerId && m.modelId === c.model.modelId))
     .find(Boolean)
-  return used ?? offered.find((m) => m.modelId === 'sonnet') ?? offered[0] ?? null
+  const sonnet = offered.find((m) => providerKind(m.providerId) === 'claude-code' && m.modelId === 'sonnet')
+  return used ?? sonnet ?? offered[0] ?? null
 }

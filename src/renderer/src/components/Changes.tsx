@@ -206,11 +206,16 @@ export function editDiff(part: Pick<ToolPart, 'toolName' | 'input'>): string | n
     new_string?: string
     content?: string
     edits?: { old_string?: string; new_string?: string }[]
+    changes?: { path: string; diff?: string }[]
   }
   const lines = (text: string | undefined, mark: string): string[] =>
     text === undefined || text === '' ? [] : text.split('\n').map((line) => `${mark}${line}`)
   const hunk = (from?: string, to?: string): string[] => ['@@', ...lines(from, '-'), ...lines(to, '+')]
   if (part.toolName === 'Edit') return hunk(input.old_string, input.new_string).join('\n')
+  // Codex's edits (9.13) come as each file's diff already.
+  if (part.toolName === 'apply_patch' && input.changes?.length) {
+    return input.changes.map((c) => `@@ ${c.path}\n${c.diff ?? ''}`).join('\n')
+  }
   if (part.toolName === 'MultiEdit')
     return (input.edits ?? []).flatMap((e) => hunk(e.old_string, e.new_string)).join('\n')
   if (part.toolName === 'Write' && input.content !== undefined) {

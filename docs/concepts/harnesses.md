@@ -140,7 +140,27 @@ that isn't an API, but here we wrote the program. Until 7.13 pockagent went thro
 instead, Shortcuts' "Use Model" action, which handed back finished text after a few seconds:
 the same model behind a slower door.
 
-## Later
+## Codex (9.13)
 
-Codex works the same way with a ChatGPT subscription, and is a planned `CliProvider` (9.13), which
-can work in a folder the same way.
+OpenAI's Codex is the same idea with your ChatGPT plan (`core/ai/harness/codex/`), and it plugs in
+the same way: Connect it in Settings, chat through it, and the hammer lets it work in a chat's
+folder, with diffs, Undo and Continue in… as for Claude Code. The difference is how pockagent talks
+to it. Claude Code has an SDK that runs the CLI; Codex has **`codex app-server`**, the protocol its
+VS Code extension speaks: JSON messages a line over stdin and stdout, like [MCP](mcp.md)'s.
+pockagent starts one per reply and:
+
+- says hello (`initialize`), then starts a thread (`thread/start`), or carries one on
+  (`thread/resume`, by the ID kept on the chat), with the folder, a sandbox and an approval policy;
+- starts a turn (`turn/start`) with your message, and reads notifications as it goes:
+  `item/agentMessage/delta` is its text, `item/reasoning/summaryTextDelta` its thinking,
+  `item/started` and `item/completed` its commands, edits, searches and MCP calls, and
+  `turn/completed` the end, with `thread/tokenUsage/updated` for what it used;
+- answers its own requests: `item/commandExecution/requestApproval` and
+  `item/fileChange/requestApproval` become pockagent's approval card, and the answer goes back as
+  `accept` or `decline`.
+
+Working, Codex's **sandbox** (`workspace-write`) keeps commands inside the folder with no network,
+and its **approval policy** (`untrusted`) asks before edits and any command it doesn't know to be
+safe. Plain chat runs in an empty folder with a read-only sandbox and never asks. Codex counts
+tokens but says nothing about cost (your plan pays). It has no hook before an edit, so outside git
+pockagent keeps its copy when you allow the edit on the card.

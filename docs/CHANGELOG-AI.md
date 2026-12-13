@@ -4,6 +4,22 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-13: Codex through its app-server (9.13)
+
+- **`codex app-server`** (codex-cli 0.177.4, Homebrew cask) speaks JSON a line over stdio, with no
+  `jsonrpc` field. `codex app-server generate-ts --out <dir>` writes its TypeScript types (about 800
+  files); we use a handful. The protocol is marked experimental and grows fast (`thread/goal/*`,
+  `turn/steer`, remote control), so we read only the fields we need.
+- **v2 threads:** `thread/start` takes `cwd`, `approvalPolicy` (`untrusted`, `on-request`, `never` or
+  granular), `sandbox` (`read-only`, `workspace-write`, `danger-full-access`), `baseInstructions`
+  (replace Codex's) or `developerInstructions` (add to them) and `ephemeral`. Approvals arrive as
+  server requests (`item/commandExecution/requestApproval`, `item/fileChange/requestApproval`)
+  answered `accept`, `acceptForSession`, `decline` or `cancel`; a file change's diff is on its
+  `item/started`, not on the request.
+- **Usage:** `thread/tokenUsage/updated` gives the turn's (`last`) and thread's (`total`) tokens,
+  input including what was cached; no cost, as the plan pays.
+- Concept page: [harnesses](concepts/harnesses.md#codex-913).
+
 ## 2026-12-13: hooks for snapshots (9.16)
 
 - **The Agent SDK takes hooks as callbacks** (`hooks: { PreToolUse: [{ matcher, hooks: [fn] }] }`),
