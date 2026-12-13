@@ -441,3 +441,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   its sandbox said, Deny reasons and whole-turn usage for Codex, sessions per harness and kept on
   Stop, subagent calls shown, quitting stops replies, snapshots with links, modes, odd names and
   submodules, cleared after 30 days, and 9.17's marker in structured and cut-off replies. #219
+- **9.10 Mac tools, first part:** your Apple Shortcuts as tools (listing doesn't ask; each run asks,
+  allowed per shortcut), and opening a link (asks per site) or an app (asks per app). Calendar and
+  Reminders follow. #220
