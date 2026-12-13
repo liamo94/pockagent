@@ -514,6 +514,8 @@ export interface HarnessSession {
   folder: string
   /** Files you put back with Undo since (9.16): the next message tells it, so it reads them again. */
   undone?: string[]
+  /** What the session has cost so far at API prices: Claude Code reports a running total. */
+  spent?: number
 }
 
 /**

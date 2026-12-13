@@ -240,7 +240,13 @@ const resultText = (content: unknown): string =>
  */
 export async function* toStreamParts(
   messages: AsyncIterable<SDKMessage>,
-  work?: { folder: string; denied?: ReadonlySet<string>; onSession?: (id: string) => void },
+  work?: {
+    folder: string
+    denied?: ReadonlySet<string>
+    onSession?: (id: string) => void
+    spentBefore?: number
+    onSpent?: (total: number) => void
+  },
 ): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
   /** Each of its tool calls by ID, for its result. */
@@ -320,11 +326,15 @@ export async function* toStreamParts(
           yield { type: 'text-delta', id: 'reply', delta: fullText }
           yield { type: 'text-end', id: 'reply' }
         }
+        work?.onSpent?.(message.total_cost_usd)
         yield {
           type: 'finish',
           usage: usageOf(message.usage, message.modelUsage),
           // Your plan covers it, but Claude Code says what it would have cost at API prices.
-          providerMetadata: { [PLAN_METADATA]: { apiCost: message.total_cost_usd } },
+          // A resumed session reports its running total (9.12): this run's share is what's new.
+          providerMetadata: {
+            [PLAN_METADATA]: { apiCost: Math.max(0, message.total_cost_usd - (work?.spentBefore ?? 0)) },
+          },
           finishReason: {
             unified: message.stop_reason === 'max_tokens' ? 'length' : 'stop',
             raw: message.stop_reason ?? undefined,
@@ -405,7 +415,13 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder {
     const effort = applied === undefined ? asked : (applied ?? undefined)
     const parts = toStreamParts(
       run.messages,
-      work && { folder: work.folder, onSession: (id) => work.onSession(id), ...(run.denied && { denied: run.denied }) },
+      work && {
+        folder: work.folder,
+        onSession: (id) => work.onSession(id),
+        ...(run.denied && { denied: run.denied }),
+        ...(work.spentBefore && { spentBefore: work.spentBefore }),
+        ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),
+      },
     )
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {

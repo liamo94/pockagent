@@ -1232,10 +1232,12 @@ describe('ChatService', () => {
         'tool:done:Edited.',
         'text',
       ])
+      // With what it has cost so far (this fake's run cost nothing), for the next run's share.
       expect((await store.getChat(chat.id))!.harnessSession).toEqual({
         id: 'session-1',
         through: reply.id,
         folder: '/dev/app',
+        spent: 0,
       })
 
       // The next message carries on its session: only it goes.

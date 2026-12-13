@@ -844,7 +844,25 @@ export class ChatRunner {
         snapshots && { beforeEdit: (path: string) => snapshots.beforeEdit(snapshot, path) }),
       onSession: (id) =>
         void this.deps.store
-          .updateChat(chat.id, { harnessSession: { id, through: live.messageId, folder } })
+          .updateChat(chat.id, {
+            // Carrying on, what it has cost so far stays, for the next run's share (`spentBefore`).
+            harnessSession: {
+              id,
+              through: live.messageId,
+              folder,
+              ...(carriesOn && saved.spent && { spent: saved.spent }),
+            },
+          })
+          .catch(() => {}),
+      ...(carriesOn && saved.spent && { spentBefore: saved.spent }),
+      onSpent: (total) =>
+        void this.deps.store
+          .getChat(chat.id)
+          .then((now) =>
+            now?.harnessSession
+              ? this.deps.store.updateChat(chat.id, { harnessSession: { ...now.harnessSession, spent: total } })
+              : undefined,
+          )
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: async ({ toolCallId, toolName, input }, signal) => {

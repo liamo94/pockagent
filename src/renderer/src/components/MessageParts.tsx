@@ -575,9 +575,16 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
           You allowed it, but this reply has read text from outside since, which could have asked for this.
         </div>
       )}
-      <pre className="selectable max-h-40 overflow-auto border-t px-3 py-2 font-mono whitespace-pre-wrap">
-        {pretty(part.input)}
-      </pre>
+      {/* An edit Claude Code asks about shows as the lines it changes, what you're saying yes to. */}
+      {part.harness && editDiff(part) !== null ? (
+        <div className="border-t">
+          <Diff text={editDiff(part)!} />
+        </div>
+      ) : (
+        <pre className="selectable max-h-40 overflow-auto border-t px-3 py-2 font-mono whitespace-pre-wrap">
+          {pretty(part.input)}
+        </pre>
+      )}
       {asking ? (
         <form
           className="flex gap-1.5 border-t px-2.5 py-2"
@@ -611,7 +618,12 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
               disabled={sent}
               onClick={() => answer({ allow: 'chat' })}
             >
-              {part.scope ? `Allow ${part.scope} in this chat` : 'Allow in this chat'}
+              {/* A command allowed only as written (9.12) is too long to name on the button. */}
+              {part.scope
+                ? part.toolName === 'Bash' && /[\s;&|]/.test(part.scope)
+                  ? 'Allow this command in this chat'
+                  : `Allow ${part.scope} in this chat`
+                : 'Allow in this chat'}
             </Button>
           )}
           <Button

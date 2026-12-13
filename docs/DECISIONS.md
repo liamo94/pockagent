@@ -1677,7 +1677,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Its permissions decide, pockagent's card asks:** reading inside the folder doesn't ask, as in
     Claude Code; where its rules would ask (an edit, a write, a command, a page, an MCP tool), the SDK's
     `canUseTool` puts the 9.1 card in the reply: Allow once, Allow in this chat (a command by its
-    program, `Bash:git`, so allowing `git status` doesn't allow `rm`), Deny with a reason, which
+    program, `Bash:git`, so allowing `git status` doesn't allow `rm`; one that chains others, with
+    `;`, `&&`, `$(…)`, a redirect or a pipe into anything but a reader like `tail`, only as written,
+    "Allow this command in this chat"), Deny with a reason, which
     Claude Code's model is told. After a page, a search or an MCP result it asks again (9.19). Rules
     you made in Claude Code that allow a call still allow it here.
   - **Set up like your terminal:** your settings, the folder's CLAUDE.md, skills and permissions
@@ -1689,7 +1691,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     (`chats.harness_session`); a message after that reply resumes it and sends only what you typed.
     An edit, a Retry, a reply from another model in between, or another folder starts a new one from
     the chat as a transcript. A run that fails while resuming drops the session. Sessions show in
-    Claude Code's `/resume`, as the terminal's do.
+    Claude Code's `/resume`, as the terminal's do. Its would-have-cost note is the run's own share:
+    Claude Code reports a resumed session's running total, so the total so far is kept (`spent`)
+    and taken off.
   - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
     src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
     it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16, below.
