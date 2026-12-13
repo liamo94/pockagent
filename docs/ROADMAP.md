@@ -98,7 +98,10 @@ and recovery better than we would.
     EventKit in the Swift helper), once Liam can answer macOS's permission prompts: the development
     Electron app has no usage text for them, so the helper has to ask in its own name. Concept
     page: tools.
-11. **Run code** in a sandbox.
+11. **Run code** in a sandbox. Done (9.11): `run_code` takes JavaScript (QuickJS, WebAssembly, inside
+    pockagent) and Python (the Mac's `python3` under `sandbox-exec`: no network, no home folder,
+    writes only to scratch), with copies of the chat's attached files; it doesn't ask, stops after
+    30 seconds, and returns what it prints. Concept page: tools.
 12. **Claude Code with tools on.** Done (9.12): the hammer by the composer, in a chat linked to a
     folder, lets Claude Code work there with its own tools, set up as in your terminal; where its
     permissions would ask, pockagent's card asks (Allow once, Allow in this chat, by program for a

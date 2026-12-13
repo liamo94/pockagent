@@ -34,6 +34,7 @@
     "mermaid": "^12.3.0",
     "nearmatch": "0.1.0",
     "ollama-ai-provider-v2": "4.1.0",
+    "quickjs-emscripten": "0.32.0",
     "saxes": "^6.0.0",
     "turndown": "^7.2.5",
     "unpdf": "^2.2.3",

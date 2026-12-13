@@ -499,6 +499,9 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
           <div className="-mx-3">
             <Diff text={editDiff(part)!} />
           </div>
+        ) : codeOf(part) !== null ? (
+          // Code it ran in the sandbox (9.11), as code.
+          <pre className="overflow-x-auto rounded bg-muted/50 px-2 py-1.5 whitespace-pre">{codeOf(part)}</pre>
         ) : (
           <pre className="whitespace-pre-wrap">{pretty(part.input)}</pre>
         )}
@@ -714,4 +717,11 @@ function RememberedChip({ fact }: { fact: string }) {
       )}
     </div>
   )
+}
+
+/** The program a run_code call ran (9.11), or null for any other call. */
+function codeOf(part: ToolPart): string | null {
+  if (part.toolName !== 'run_code') return null
+  const code = (part.input as { code?: unknown } | null)?.code
+  return typeof code === 'string' ? code : null
 }

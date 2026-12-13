@@ -306,6 +306,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll open that for you. ',
     toolCall: { toolName: 'open_link', input: { url: 'https://example.com/' } },
   },
+  'run-code': {
+    about: 'works out a sum with the run_code tool, in JavaScript in its sandbox; add "python" for Python (9.11)',
+    text: 'Let me work that out. ',
+    toolCall: { toolName: 'run_code', input: { language: 'javascript', code: 'console.log(6 * 7)' } },
+  },
   'remember-tool': {
     about: 'saves the rest of your message to memory with the remember tool, which shows as a chip with Undo (9.21)',
     text: 'I’ll keep that in mind. ',
@@ -598,6 +603,9 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   const named = message.trim().split(/\s+/)[1]
   if (scenario?.toolCall?.toolName === 'skill' && named)
     return { ...scenario, toolCall: { toolName: 'skill', input: { name: named } } }
+  // "run-code python" runs the sum in Python instead (9.11).
+  if (scenario?.toolCall?.toolName === 'run_code' && /\bpython\b/i.test(message))
+    return { ...scenario, toolCall: { toolName: 'run_code', input: { language: 'python', code: 'print(6 * 7)' } } }
   // "remember-tool I use pnpm" remembers "I use pnpm" (9.21).
   const fact = message.trim().split(/\s+/).slice(1).join(' ')
   if (scenario?.toolCall?.toolName === 'remember' && fact)
@@ -645,7 +653,10 @@ function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool
     return { about: '', text: `The tool said: ${said}` }
   if (result?.type === 'tool-result' && result.toolName === 'fetch_page')
     return { about: '', text: `I read it. It starts: “${said.replace(/\s+/g, ' ').slice(0, 160)}…”` }
-  if (result?.type === 'tool-result' && ['open_link', 'list_shortcuts', 'remember'].includes(result.toolName))
+  if (
+    result?.type === 'tool-result' &&
+    ['open_link', 'list_shortcuts', 'remember', 'run_code'].includes(result.toolName)
+  )
     return { about: '', text: `Done: ${said.replace(/\s+/g, ' ').slice(0, 160)}` }
   return { about: '', text: `The dictionary says: ${said}` }
 }

@@ -456,3 +456,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.15 Scheduled prompts:** a saved prompt can run by itself (days at a time, or every few hours),
   each run a background task in a new chat named after it and when it was due; a missed run runs
   once when pockagent is back. #224
+- **9.11 Run code in a sandbox:** `run_code` runs JavaScript in QuickJS (WebAssembly) or Python under
+  macOS's sandbox, with copies of the chat's files and no network or home folder, without asking,
+  and returns what it prints. #225
