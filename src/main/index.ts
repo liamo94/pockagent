@@ -34,6 +34,7 @@ import { clearCopies } from './attachment-copies'
 import { registerSchemes, serveAttachments } from './attachments'
 import { PreviewPages } from './previews'
 import { DocumentReader } from '@core/ai/context/document-reader'
+import { macDocuments } from '@core/ai/context/mac-documents'
 import createOfficeWorker from '@core/ai/context/office-worker?nodeWorker'
 import { ClipboardOffers } from './clipboard'
 import { registerHotkeys } from './hotkeys'
@@ -127,7 +128,11 @@ async function start(): Promise<void> {
   const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
   const previews = new PreviewPages()
-  const documents = new DocumentReader(() => createOfficeWorker({}))
+  // Documents only macOS reads (8.11) go through textutil, Spotlight and the iWork apps.
+  const documents = new DocumentReader(
+    () => createOfficeWorker({}),
+    process.platform === 'darwin' ? macDocuments() : null,
+  )
 
   const chatWindow = new ChatWindow(state)
   const emit = chatWindow.send.bind(chatWindow)
@@ -335,6 +340,7 @@ async function start(): Promise<void> {
       emit,
       clipboardText: () => clipboard.text(),
       date: () => today(new Date(), app.getLocale()),
+      readDocument: (name, format, data) => documents.read(name, format, data),
     }),
     providers,
     transcriber: new Transcriber({

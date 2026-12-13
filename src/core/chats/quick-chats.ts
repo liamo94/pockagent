@@ -21,6 +21,8 @@ interface Deps {
   clipboardText: () => Promise<string | null>
   /** Today for `{{date}}` (`today` in shared/placeholders.ts). */
   date: () => string
+  /** Reads a saved prompt's documents: DocumentReader in the app. */
+  readDocument?: Parameters<typeof promptFiles>[2]
 }
 
 /**
@@ -64,7 +66,7 @@ export class QuickChats {
     // The prompt's own system prompt replaces the persona's, so the chat isn't that persona's.
     const own = prompt.systemPrompt !== null
     const systemPrompt = own ? prompt.systemPrompt : start.systemPrompt
-    const files = await promptFiles(this.deps.store, prompt)
+    const files = await promptFiles(this.deps.store, prompt, this.deps.readDocument)
     const clipboard = await this.placeholderClipboard(prompt.text)
     const message = savedPromptMessage(prompt.text, text, { clipboard, date: this.deps.date() })
     const chat = { ...start, model, systemPrompt, personaId: own ? null : start.personaId }

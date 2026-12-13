@@ -82,6 +82,16 @@ describe('readDocument', () => {
     expect(read.info).toMatchObject({ format: 'excel', parts: 2 })
   })
 
+  it('leaves out the summary sheet Numbers adds to a file it exports', () => {
+    const xlsx = makeXlsx({
+      'Export Summary': [['This document was exported from Numbers. Each table was converted to an Excel worksheet.']],
+      Budget: [['Item'], ['Desk']],
+    })
+    const read = readDocument('budget.xlsx', 'excel', xlsx)
+    expect(read.text).toBe('## Sheet: Budget\nItem\nDesk')
+    expect(read.info.parts).toBe(1)
+  })
+
   it('tells a custom date or time format from a number format', () => {
     for (const code of ['dd/mm/yyyy', '"Due" d mmm', 'hh:mm:ss', 'mm:ss.0', 'h:mm AM/PM', '[$-409]mmmm yyyy']) {
       expect(isDateFormat(code), code).toBe(true)

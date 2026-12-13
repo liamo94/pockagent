@@ -5,6 +5,7 @@ import {
   documentLine,
   documentRuns,
   documentSummary,
+  documentType,
   exportTip,
   pictureMarker,
   picturePlan,
@@ -13,29 +14,27 @@ import {
 } from './documents'
 
 describe('documents', () => {
-  it('knows Office files by their extension', () => {
+  it('knows documents by their extension, and how each is read', () => {
     expect(documentFormat('Q3 Plan.DOCX')).toBe('word')
     expect(documentFormat('budget.xlsx')).toBe('excel')
     expect(documentFormat('deck.pptx')).toBe('powerpoint')
     expect(documentFormat('notes.txt')).toBeNull()
-    expect(documentFormat('old.doc')).toBeNull()
+    expect(documentType('old.doc')).toMatchObject({
+      format: 'word',
+      name: 'Word 97',
+      reading: 'textutil',
+      app: 'Pages',
+    })
+    expect(documentType('sheet.ods')).toMatchObject({ format: 'excel', reading: 'odf' })
+    expect(documentType('budget.xls')).toMatchObject({ reading: 'spotlight', app: 'Numbers' })
+    expect(documentType('talk.KEY')).toMatchObject({ format: 'powerpoint', name: 'Keynote', app: 'Keynote' })
   })
 
-  it('says how to export an iWork file', () => {
-    expect(exportTip('Plan.pages')).toBe(
-      'pockagent can’t read Pages files yet. In Pages, choose File › Export To › Word or PDF, then attach that.',
-    )
-    expect(exportTip('budget.numbers')).toContain('Excel or CSV')
-    expect(exportTip('deck.key')).toContain('Keynote')
+  it('says what to do with a document that couldn’t be read', () => {
+    expect(exportTip('Plan.pages')).toBe('In Pages, choose File › Export To › Word, then attach that.')
+    expect(exportTip('budget.xls')).toBe('Open it in Excel or Numbers and save it as .xlsx, then attach that.')
+    expect(exportTip('letter.rtf')).toBe('Open it in Word and save it as .docx, then attach that.')
     expect(exportTip('deck.pptx')).toBeNull()
-  })
-
-  it('says how to save an older Office file as one it reads', () => {
-    expect(exportTip('Report.DOC')).toBe(
-      'pockagent can’t read older Word files (.doc) yet. In Word, choose File › Save As and pick .docx, then attach that.',
-    )
-    expect(exportTip('budget.xls')).toContain('Excel files (.xls)')
-    expect(exportTip('deck.ppt')).toContain('pick .pptx')
     expect(exportTip('notes.docs')).toBeNull()
   })
 
@@ -121,5 +120,18 @@ describe('pictures in Office files (8.10)', () => {
     expect(documentLine(info, { sees: false }).text).toBe('12 slides · 8 pictures, not seen')
     expect(documentLine(info, { off: true, sees: true }).text).toBe('12 slides · without pictures')
     expect(documentLine({ ...info, pictures: [] }, { sees: true }).text).toBe('12 slides')
+  })
+
+  it('says a document read without its structure is text only, and which app reads all of it', () => {
+    const info = { format: 'excel' as const, words: 40, parts: 0, textOnly: true }
+    expect(documentLine(info, { sees: true, app: 'Numbers' })).toEqual({
+      text: '40 words · no numbers',
+      title:
+        'Only its words were found, none of its numbers, by macOS’s Spotlight. ⋯ › Read with Numbers opens it in Numbers and reads all of it.',
+    })
+    expect(documentLine({ ...info, format: 'word' }, { sees: true }).text).toBe('40 words · text only')
+    expect(documentLine({ format: 'word', words: 3, parts: 0, from: 'Plan.pages' }, { sees: true }).title).toContain(
+      'Exported from Plan.pages.',
+    )
   })
 })

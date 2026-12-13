@@ -67,11 +67,9 @@ each extra key its own provider.
 10. **Pictures in Office files.** Done (8.10): Word's and PowerPoint's pictures go to models that
     see, each after the text where it sat (up to 20 a file, 50 a request), and their charts go to
     every model as tables of their numbers.
-11. **More document formats.** Older Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`),
-    OpenDocument (`.odt`, `.ods`, `.odp`) and RTF. macOS's `textutil` reads `.doc`, `.rtf` and
-    `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
-    export a copy), which needs the app and an Automation permission. Until then, old Office and
-    iWork files get a tip to save them in a format we read (`exportTip` in `shared/documents.ts`).
+11. **More document formats.** Done (8.11): `.doc` and RTF through `textutil`, OpenDocument read
+    in full, old Excel and PowerPoint and Pages, Numbers and Keynote as Spotlight's text, and
+    "Read with Pages" (Numbers, Keynote) exporting a copy as Office's own format for all of it.
 13. **Video files.** Transcribe a video's soundtrack (`.mp4`, `.mov`): OpenAI takes `.mp4`, and
     `afconvert` can pull the audio out of a bigger one first.
 14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
@@ -345,6 +343,18 @@ screen.
     its scanned pages could go as pictures instead (PDFKit draws them already, in
     `native/helper/scans.swift`), so charts and handwriting count, at about 1,000 tokens a page
     and so fewer pages. A choice on the chip, or by itself when they fit.
+  - **Read with Pages for sent files** (from 8.11). "Read with Pages/Numbers/Keynote" is only on
+    the composer's chip (`readDraftWithApp` in `renderer/src/lib/attach.ts`). A text-only file
+    already in a chat could be exported the same way and its text saved
+    (`store.setDocumentText`), like 8.10's old files.
+  - **Pictures in OpenDocument files** (from 8.11). `odf.ts` leaves `draw:image` out; `.odt` and
+    `.odp` keep pictures in `Pictures/`, so 8.10's placing (`pictureMark`, `keepPictures`) could
+    work for them too.
+  - **iWork files saved as packages** (from 8.11). A Pages, Numbers or Keynote "package" is a
+    folder, so dropping one attaches a folder. Zip it (or read it with Spotlight from its path)
+    when its name ends in `.pages`, `.numbers` or `.key`.
+  - **Numbers' export summary in other languages** (from 8.11). The "Export Summary" sheet Numbers
+    adds is recognised by its English text (`NUMBERS_SUMMARY` in `core/ai/context/office.ts`).
   - **Office pictures in more formats** (from 8.10). EMF and WMF pictures can't go: no model
     takes them and ImageIO can't draw them, so their line says so (`pictureType` in
     `core/ai/context/office-pictures.ts`). Quick Look (`qlmanage -t`) or LibreOffice, when it's

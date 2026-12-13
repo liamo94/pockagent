@@ -5,7 +5,7 @@ import { checkAttachments } from '../attachments'
 
 const named = (name: string): string => name.trim() || 'Untitled'
 
-export const promptsApi = ({ store, chats, emit }: AppContext): ApiGroups['prompts'] => {
+export const promptsApi = ({ store, chats, documents, emit }: AppContext): ApiGroups['prompts'] => {
   /** Runs a change, then tells the UI to reload the prompts. */
   const changing =
     <A extends unknown[], R>(change: (...args: A) => Promise<R>) =>
@@ -44,7 +44,7 @@ export const promptsApi = ({ store, chats, emit }: AppContext): ApiGroups['promp
     files: async (promptId) => {
       const prompt = await store.getPrompt(promptId)
       if (!prompt) throw new Error('That saved prompt no longer exists.')
-      return promptFiles(store, prompt)
+      return promptFiles(store, prompt, (name, format, data) => documents.read(name, format, data))
     },
   }
 }

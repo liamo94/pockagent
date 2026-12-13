@@ -1,14 +1,16 @@
 import type { DocumentPicture, Message } from './types'
 
 /**
- * Office files: Word, Excel and PowerPoint, turned into text on your Mac when you attach them
- * (core/ai/context/office.ts), since no model reads them directly. The original is kept too, and
- * Word's and PowerPoint's pictures go to models that see, where they sat in the text (8.10).
- * See docs/concepts/context.md.
+ * Documents: Word, Excel and PowerPoint, their older and OpenDocument cousins, RTF, and Pages,
+ * Numbers and Keynote, turned into text on your Mac when you attach them (core/ai/context/), since
+ * no model reads them directly. The original is kept too, and Word's and PowerPoint's pictures go
+ * to models that see, where they sat in the text (8.10). See docs/concepts/context.md.
  */
 
+/** What's in a document, whatever its file: text, sheets or slides. */
 export type DocumentFormat = 'word' | 'excel' | 'powerpoint'
 
+/** Office's own formats, one for each kind of document. */
 export const DOCUMENT_FORMATS: Record<DocumentFormat, { name: string; extension: string; mediaType: string }> = {
   word: {
     name: 'Word',
@@ -27,33 +29,109 @@ export const DOCUMENT_FORMATS: Record<DocumentFormat, { name: string; extension:
   },
 }
 
+/**
+ * How a kind of file is read (8.11): `office` and `odf` are zipped XML, read in the worker;
+ * `textutil` is macOS's converter, for `.doc` and RTF; `spotlight` is the text macOS's Spotlight
+ * importers find, without tables or slides (and an old Excel file's words without its numbers).
+ */
+export type DocumentReading = 'office' | 'odf' | 'textutil' | 'spotlight'
+
+/** The apps that can open a file and export it in an Office format, for its tables, slides and pictures. */
+export type ExportApp = 'Pages' | 'Numbers' | 'Keynote'
+
+export interface DocumentType {
+  format: DocumentFormat
+  /** What the chip calls it: "Word", "Excel 97", "Pages". */
+  name: string
+  mediaType: string
+  reading: DocumentReading
+  /** The app that can export it as Office's own format, when it's read without its structure. */
+  app?: ExportApp
+}
+
+const office = (format: DocumentFormat): DocumentType => ({ format, ...DOCUMENT_FORMATS[format], reading: 'office' })
+
+/** Every document pockagent reads, by extension. */
+export const DOCUMENT_TYPES: Record<string, DocumentType> = {
+  docx: office('word'),
+  xlsx: office('excel'),
+  pptx: office('powerpoint'),
+  // With macros, which aren't run or read; the rest is the same XML.
+  docm: { ...office('word'), mediaType: 'application/vnd.ms-word.document.macroEnabled.12' },
+  xlsm: { ...office('excel'), mediaType: 'application/vnd.ms-excel.sheet.macroEnabled.12' },
+  pptm: { ...office('powerpoint'), mediaType: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12' },
+  odt: { format: 'word', name: 'OpenDocument', mediaType: 'application/vnd.oasis.opendocument.text', reading: 'odf' },
+  ods: {
+    format: 'excel',
+    name: 'OpenDocument',
+    mediaType: 'application/vnd.oasis.opendocument.spreadsheet',
+    reading: 'odf',
+  },
+  odp: {
+    format: 'powerpoint',
+    name: 'OpenDocument',
+    mediaType: 'application/vnd.oasis.opendocument.presentation',
+    reading: 'odf',
+  },
+  doc: { format: 'word', name: 'Word 97', mediaType: 'application/msword', reading: 'textutil', app: 'Pages' },
+  rtf: { format: 'word', name: 'RTF', mediaType: 'application/rtf', reading: 'textutil' },
+  xls: {
+    format: 'excel',
+    name: 'Excel 97',
+    mediaType: 'application/vnd.ms-excel',
+    reading: 'spotlight',
+    app: 'Numbers',
+  },
+  ppt: {
+    format: 'powerpoint',
+    name: 'PowerPoint 97',
+    mediaType: 'application/vnd.ms-powerpoint',
+    reading: 'spotlight',
+    app: 'Keynote',
+  },
+  pages: {
+    format: 'word',
+    name: 'Pages',
+    mediaType: 'application/vnd.apple.pages',
+    reading: 'spotlight',
+    app: 'Pages',
+  },
+  numbers: {
+    format: 'excel',
+    name: 'Numbers',
+    mediaType: 'application/vnd.apple.numbers',
+    reading: 'spotlight',
+    app: 'Numbers',
+  },
+  key: {
+    format: 'powerpoint',
+    name: 'Keynote',
+    mediaType: 'application/vnd.apple.keynote',
+    reading: 'spotlight',
+    app: 'Keynote',
+  },
+}
+
 const extensionOf = (name: string): string => /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? ''
 
-/** The Office format a file name says it is, or null. */
-export const documentFormat = (name: string): DocumentFormat | null =>
-  (Object.keys(DOCUMENT_FORMATS) as DocumentFormat[]).find(
-    (f) => DOCUMENT_FORMATS[f].extension === extensionOf(name),
-  ) ?? null
+/** The kind of document a file name says it is, or null for one pockagent doesn't read as a document. */
+export const documentType = (name: string): DocumentType | null => DOCUMENT_TYPES[extensionOf(name)] ?? null
 
-const IWORK: Record<string, string> = { pages: 'Pages', numbers: 'Numbers', key: 'Keynote' }
-/** Office's formats from before 2007, which are binary rather than zipped XML. */
-const OLD_OFFICE: Record<string, DocumentFormat> = { doc: 'word', xls: 'excel', ppt: 'powerpoint' }
+/** What a file name says is in it, text, sheets or slides, or null when it isn't a document. */
+export const documentFormat = (name: string): DocumentFormat | null => documentType(name)?.format ?? null
 
 /**
- * What to say about a file in a format we can't read but you can save as one we can: Pages,
- * Numbers and Keynote, and Office's older formats (`.doc`, `.xls`, `.ppt`). Null for any other file.
+ * What to do about a document that couldn't be read at all (locked, broken, or nothing found in
+ * it): save or export it as Office's own format, which reads best. Null for Office's own formats.
  */
 export function exportTip(name: string): string | null {
-  const extension = extensionOf(name)
-  const old = OLD_OFFICE[extension]
-  if (old) {
-    const { name: app, extension: modern } = DOCUMENT_FORMATS[old]
-    return `pockagent can’t read older ${app} files (.${extension}) yet. In ${app}, choose File › Save As and pick .${modern}, then attach that.`
+  const type = documentType(name)
+  if (!type || type.reading === 'office') return null
+  const { name: office, extension } = DOCUMENT_FORMATS[type.format]
+  if (type.app && type.name === type.app) {
+    return `In ${type.app}, choose File › Export To › ${office}, then attach that.`
   }
-  const app = IWORK[extension]
-  if (!app) return null
-  const to = app === 'Numbers' ? 'Excel or CSV' : app === 'Keynote' ? 'PowerPoint or PDF' : 'Word or PDF'
-  return `pockagent can’t read ${app} files yet. In ${app}, choose File › Export To › ${to}, then attach that.`
+  return `Open it in ${office}${type.app ? ` or ${type.app}` : ''} and save it as .${extension}, then attach that.`
 }
 
 const count = (n: number, one: string): string => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
@@ -72,10 +150,39 @@ export function documentSummary(info: {
 }
 
 /**
- * What a Word or PowerPoint chip says of its pictures, and why on hover: "12 slides · 8 pictures",
- * "· without pictures" when you turned them off, "· 8 pictures, not seen" when the model can't see.
+ * What a document's chip says after its kind, and why on hover: "12 slides · 8 pictures", "·
+ * without pictures" when you turned them off, "· 8 pictures, not seen" when the model can't see,
+ * and "1,200 words · text only" for one read without its structure (8.11), saying which app
+ * (`how.app`) can read all of it.
  */
 export function documentLine(
+  info: {
+    format: DocumentFormat
+    words: number
+    parts: number
+    pictures?: DocumentPicture[]
+    charts?: number
+    textOnly?: boolean
+    from?: string
+  },
+  how: { off?: boolean | undefined; sees: boolean; app?: ExportApp | undefined },
+): { text: string; title: string } {
+  if (info.textOnly) {
+    const numbers = info.format === 'excel'
+    const read = numbers
+      ? 'Only its words were found, none of its numbers'
+      : 'Its text was found without its tables, slides or pictures'
+    const app = how.app ? ` ⋯ › Read with ${how.app} opens it in ${how.app} and reads all of it.` : ''
+    return {
+      text: `${count(info.words, 'word')} · ${numbers ? 'no numbers' : 'text only'}`,
+      title: `${read}, by macOS’s Spotlight.${app}`,
+    }
+  }
+  const line = picturesLine(info, how)
+  return info.from ? { ...line, title: `${line.title} Exported from ${info.from}.` } : line
+}
+
+function picturesLine(
   info: { format: DocumentFormat; words: number; parts: number; pictures?: DocumentPicture[]; charts?: number },
   how: { off?: boolean | undefined; sees: boolean },
 ): { text: string; title: string } {

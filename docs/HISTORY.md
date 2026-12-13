@@ -350,3 +350,6 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **8.10 Pictures in Office files:** Word's and PowerPoint's pictures go to models that see, each
   after the text where it sat, and their charts go to every model as tables of their numbers;
   files sent before are read again on their next send. #194
+- **8.11 More document formats:** `.doc` and RTF through macOS's `textutil`, OpenDocument read in
+  full, and old Excel, PowerPoint and iWork files as Spotlight's text, with "Read with Pages"
+  (Numbers, Keynote) exporting a copy that reads in full. #195

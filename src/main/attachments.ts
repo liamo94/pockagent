@@ -59,7 +59,6 @@ export function checkAttachments(attachments: AttachmentInput[]): void {
       throw new Error(`${a.name} has no link.`)
     if (a.kind === 'folder' && a.mediaType !== 'text/plain') throw new Error(`${a.name} isn’t a folder’s tree.`)
     if (a.kind === 'chat' && !(a.chat && a.mediaType === 'text/markdown')) throw new Error(`${a.name} isn’t a chat.`)
-    if (a.kind === 'document' && !documentFormat(a.name))
-      throw new Error(`${a.name} isn’t a Word, Excel or PowerPoint file.`)
+    if (a.kind === 'document' && !documentFormat(a.name)) throw new Error(`${a.name} isn’t a document pockagent reads.`)
   }
 }

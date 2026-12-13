@@ -1,5 +1,5 @@
 import { audioType } from '@shared/audio'
-import { DOCUMENT_FORMATS, documentFormat, exportTip } from '@shared/documents'
+import { documentType } from '@shared/documents'
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE } from '@shared/images'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
@@ -51,15 +51,13 @@ const isPdf = (data: Uint8Array): boolean => new TextDecoder().decode(data.subar
  * ticked in a folder is named by its path there.
  */
 export async function fileToAttachment(file: File, name = file.name): Promise<AttachmentInput> {
-  const tip = exportTip(name)
-  if (tip) throw new Error(tip)
   // Transcribing costs money, so audio only goes through audioToAttachment, for a message.
   if (audioType(name)) throw new Error(`${name}: audio can only be attached to a message.`)
   const data = new Uint8Array(await file.arrayBuffer())
-  const format = documentFormat(name)
-  if (format) {
+  const type = documentType(name)
+  if (type) {
     const document = await api.attachments.describeDocument(name, data)
-    return { kind: 'document', name, mediaType: DOCUMENT_FORMATS[format].mediaType, data, document }
+    return { kind: 'document', name, mediaType: type.mediaType, data, document }
   }
   if (file.type.startsWith('image/')) {
     if (!IMAGE_TYPES.includes(file.type)) throw new Error(`${name}: use PNG, JPEG, GIF or WebP images.`)

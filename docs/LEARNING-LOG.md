@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: a model can't see what its input left out (8.11 More formats)
+
+- **What turns a file into text decides what the model knows.** Spotlight's reader for old Excel
+  files keeps the words, for search, and drops every number. Sent that, a model summarising a
+  budget sees "Item, Cost, Laptop, Desk" and nothing else, and nothing in its input says numbers
+  were there; it can only work from what it's given. So the gap has to be said outside the model,
+  to you: the chip says "no numbers".
+- **Search text isn't reading text.** An index needs the words a person might type; a model needs
+  the structure (which number is in which row). The same file read two ways gave seven words or a
+  full table.
+
+See [context](concepts/context.md#office-files).
+
 ## 2026-12-13: where a picture sits in the request matters (8.10 Office pictures)
 
 - **A request is a sequence, and images can sit anywhere in it.** The model reads text and images

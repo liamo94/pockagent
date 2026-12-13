@@ -1,6 +1,7 @@
 import type { AttachmentInput, SavedPrompt } from '@shared/types'
-import { documentFormat } from '@shared/documents'
-import { readDocument } from '../ai/context/office'
+import { documentFormat, type DocumentFormat } from '@shared/documents'
+import { readZipped } from '../ai/context/document-reader'
+import type { ReadDocument } from '../ai/context/office'
 import { readPdf } from '../ai/context/pdf'
 import type { ChatStore } from './chat-store'
 
@@ -9,7 +10,13 @@ import type { ChatStore } from './chat-store'
  * audio brings the transcript written when it was added, so it isn't transcribed again, and an
  * image its description, for models that can't see (6.37).
  */
-export function promptFiles(store: ChatStore, prompt: SavedPrompt): Promise<AttachmentInput[]> {
+export function promptFiles(
+  store: ChatStore,
+  prompt: SavedPrompt,
+  /** Reads a document: DocumentReader in the app, for the formats only macOS reads (8.11). */
+  read: (name: string, format: DocumentFormat, data: Uint8Array) => Promise<ReadDocument> = async (...args) =>
+    readZipped(...args),
+): Promise<AttachmentInput[]> {
   return Promise.all(
     prompt.attachments.map(async (a) => {
       const found = await store.getAttachmentData(a.id)
@@ -19,7 +26,7 @@ export function promptFiles(store: ChatStore, prompt: SavedPrompt): Promise<Atta
       if (a.kind === 'audio' && a.audio) return { ...file, audio: { ...a.audio, transcript: found.text ?? '' } }
       if (a.kind === 'image' && found.text) return { ...file, description: found.text }
       const format = a.kind === 'document' ? documentFormat(a.name) : null
-      return format ? { ...file, document: readDocument(a.name, format, found.data).info } : file
+      return format ? { ...file, document: (await read(a.name, format, found.data)).info } : file
     }),
   )
 }

@@ -322,6 +322,13 @@ export interface DocumentInfo {
   pictures?: DocumentPicture[]
   /** How many charts went into the text as tables of their numbers (8.10). */
   charts?: number
+  /**
+   * Read without its structure, by Spotlight (8.11): no tables or slides, and for an old Excel
+   * file, no numbers. Its app can read all of it (shared/documents.ts's `app`).
+   */
+  textOnly?: boolean
+  /** The file it was exported from by its app (Read with Pages, 8.11): "Report.pages". */
+  from?: string
 }
 
 /** A picture in a Word or PowerPoint file (8.10), sent where it sat (shared/documents.ts). */

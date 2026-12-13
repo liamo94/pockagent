@@ -48,7 +48,9 @@ core/
                   turns Word, Excel and PowerPoint files into text, over the zip and XML
                   helpers in office-files.ts; office-charts.ts turns their charts into tables,
                   and office-pictures.ts notes where their pictures sat and, with PictureReader,
-                  gets them ready to send (8.10). folder.ts lists a folder
+                  gets them ready to send (8.10). odf.ts reads OpenDocument files, and
+                  mac-documents.ts the rest through macOS: textutil, Spotlight's importers, and
+                  Pages, Numbers or Keynote exporting a copy (8.11). folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
                   link and keeps its article as Markdown. describe-image.ts has a model that
                   sees write down an image, for models that can't.

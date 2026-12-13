@@ -138,8 +138,15 @@ code (closing fences, ↩ and Tab inside a code block).
 - **What the model reads before sending** (Ongoing). An Office file's text, pictures and chart
   tables show in What the model reads only once it's sent; the composer's chip could show them
   too.
-- **More document formats** (Phase 8). Older Office files, OpenDocument, RTF, and Pages, Numbers
-  and Keynote. Older Office files and iWork files get a tip to save them in a format we read.
+- **More document formats** (shipped, 8.11). `.doc` and RTF through macOS's `textutil`,
+  OpenDocument read in full, and old Excel, PowerPoint and iWork files as the text Spotlight finds,
+  with "Read with Pages" (Numbers, Keynote) for all of it, tables and pictures included.
+- **Read with Pages for sent files** (Ongoing). Read with Pages, Numbers or Keynote is only in the
+  composer; a text-only file already in a chat could be read again the same way.
+- **Pictures in OpenDocument files** (Ongoing). `.odt` and `.odp` pictures could go to models that
+  see, where they sat, as Word's and PowerPoint's do.
+- **iWork files saved as packages** (Ongoing). Pages, Numbers and Keynote can save a file as a
+  folder (a package) rather than one file; dropping one attaches it as a folder.
 - **Pages that need JavaScript** (Phase 9). A page from a link is fetched without running its
   scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
   would get what you see in a browser.

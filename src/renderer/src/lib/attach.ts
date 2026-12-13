@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
+import { documentType } from '@shared/documents'
 import { siteOf } from '@shared/pages'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
@@ -83,6 +84,32 @@ export async function describeDraftImage(to: string | null, key: number): Promis
     const description = await api.attachments.describeImage(image.input.mediaType, image.input.data, to ?? '')
     change((p) => ({ ...p, waiting: undefined, input: { ...p.input, description } }))
     toast(`Described ${image.input.name}. Models that can’t see read that in its place.`)
+  } catch (error) {
+    change((p) => ({ ...p, waiting: undefined }))
+    toast.error((error as Error).message)
+  }
+}
+
+/**
+ * Has a document in the draft opened in its app (Pages, Numbers or Keynote) and exported as
+ * Office's own format, which takes its place (8.11), with its chip waiting meanwhile. The first time,
+ * macOS asks whether pockagent may control the app.
+ */
+export async function readDraftWithApp(to: string | null, key: number): Promise<void> {
+  const { updateDraft } = useStore.getState()
+  const change = (patch: (p: DraftAttachment) => DraftAttachment): void =>
+    updateDraft(to, (draft) => ({
+      ...draft,
+      attachments: draft.attachments.map((p) => (p.key === key ? patch(p) : p)),
+    }))
+  const file = useStore.getState().drafts[to ?? '']?.attachments.find((p) => p.key === key)
+  const app = file && documentType(file.input.name)?.app
+  if (!file || !app || file.waiting) return
+  change((p) => ({ ...p, waiting: `Reading with ${app}…` }))
+  try {
+    const exported = await api.attachments.readWithApp(file.input.name, file.input.data)
+    change((p) => ({ ...p, waiting: undefined, input: exported }))
+    toast(`${app} read ${file.input.name}: it goes as ${exported.name} from now on.`)
   } catch (error) {
     change((p) => ({ ...p, waiting: undefined }))
     toast.error((error as Error).message)

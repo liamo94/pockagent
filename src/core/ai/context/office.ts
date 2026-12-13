@@ -60,23 +60,30 @@ export function readDocument(name: string, format: DocumentFormat, data: Uint8Ar
   const placed = read.found
     ? keepPictures(read.text.trim(), read.found, data)
     : { text: read.text.trim(), pictures: undefined }
-  const full = placed.text
-  const text =
-    full.length > MAX_TEXT ? `${full.slice(0, MAX_TEXT)}\n\n[The rest of ${name} is left out: it's too long.]` : full
   const pictures = placed.pictures?.filter((p) => p.at <= MAX_TEXT)
-  const done: ReadDocument = {
-    info: {
-      format,
-      chars: full.length,
-      words: full.match(/[\p{L}\p{N}]+/gu)?.length ?? 0,
-      parts: read.parts,
-      ...(pictures && { pictures, charts: read.charts ?? 0 }),
-    },
-    text,
-  }
+  const done = documentRead(name, format, placed.text, read.parts, pictures && { pictures, charts: read.charts ?? 0 })
   recent.set(key, done)
   if (recent.size > KEEP) recent.delete(recent.keys().next().value!)
   return done
+}
+
+/**
+ * Any document's text as it's kept, with what's in it: cut after MAX_TEXT, saying so, and its
+ * words counted. `extra` adds to its info: pictures and charts, or that it's text only.
+ */
+export function documentRead(
+  name: string,
+  format: DocumentFormat,
+  full: string,
+  parts: number,
+  extra: Partial<DocumentInfo> = {},
+): ReadDocument {
+  const text =
+    full.length > MAX_TEXT ? `${full.slice(0, MAX_TEXT)}\n\n[The rest of ${name} is left out: it's too long.]` : full
+  return {
+    info: { format, chars: full.length, words: full.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, parts, ...extra },
+    text,
+  }
 }
 
 /** What a reader found: the text, its slides or sheets, and for Word and PowerPoint its pictures and charts. */
@@ -243,7 +250,7 @@ function altText(attributes: Record<string, string>): string | undefined {
   return text.length > 200 ? `${text.slice(0, 199)}…` : text
 }
 
-function markdownTable(rows: string[][]): string {
+export function markdownTable(rows: string[][]): string {
   const cells = rows.map((row) => row.map((cell) => cell.replace(/\|/g, '\\|').replace(/\n/g, ' ')))
   if (cells.length === 0) return ''
   const width = Math.max(...cells.map((row) => row.length))
@@ -268,14 +275,19 @@ function readExcel(xml: Xml): Read | null {
   const targets = relationships(xml, 'xl/workbook.xml')
   const strings = sharedStrings(xml('xl/sharedStrings.xml'))
   const dateStyles = dateStyleIndexes(xml('xl/styles.xml'))
-  const out = sheets.map((sheet) => {
+  const out = sheets.flatMap((sheet) => {
     const path = targets.get(sheet.id)
     const source = path ? xml(path) : null
     const rows = source ? sheetRows(source, strings, dateStyles, date1904) : []
-    return `## Sheet: ${sheet.name}\n${rows.map((row) => row.map(csvCell).join(',')).join('\n')}`.trim()
+    // Numbers adds a sheet saying the file was exported from it (Read with Numbers, 8.11).
+    if (sheet.name === 'Export Summary' && rows.flat().some((cell) => cell.startsWith(NUMBERS_SUMMARY))) return []
+    return [`## Sheet: ${sheet.name}\n${rows.map((row) => row.map(csvCell).join(',')).join('\n')}`.trim()]
   })
-  return { text: out.join('\n\n'), parts: sheets.length }
+  return { text: out.join('\n\n'), parts: out.length }
 }
+
+/** How the sheet Numbers adds to a file it exports starts, in English. */
+const NUMBERS_SUMMARY = 'This document was exported from Numbers.'
 
 /** The workbook's strings, which cells point at by index. Phonetic guides (`rPh`) are left out. */
 function sharedStrings(source: string | null): string[] {
@@ -412,7 +424,7 @@ function excelDate(serial: number, date1904: boolean): string {
   return serial % 1 === 0 ? day : serial < 1 ? time : `${day} ${time}`
 }
 
-function csvCell(value: string): string {
+export function csvCell(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
