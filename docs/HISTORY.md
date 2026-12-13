@@ -397,3 +397,7 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.5 Agent progress:** a step line while a reply uses tools, its calls folded into one row once
   it's done, a message sent while tools run read before the next step, and a question at the step
   limit. #205
+- **Review** of group A: fetch's "Allow in this chat" on a link with no site allowing every site,
+  and its redirects carrying an allowed site on to another; the provider's search not counting as
+  outside text; Stop failing a step's other calls and waiting out a fetch; Gemini's search fees;
+  steps with no text between them counted as one; and more. Three follow-ups. #206
