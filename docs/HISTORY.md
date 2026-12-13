@@ -404,3 +404,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.6 MCP over stdio:** MCP servers on your Mac, added in Settings (or from Claude Code's JSON),
   started when a chat first needs them and again after a crash, on in every chat with a plug menu
   to turn one off; every tool asks first. #207
+- **9.7 MCP over HTTP:** MCP servers on the web, by Streamable HTTP or the older HTTP+SSE, with a
+  key in their headers or an OAuth sign-in in your browser, from Settings or a card in the reply.
+  #208
