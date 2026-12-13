@@ -84,6 +84,14 @@ normal quality: a bigger file is shrunk first with macOS's `afconvert` to one ch
 and 24 kbps, which is how transcription models listen anyway, and fits about two hours. Ogg and
 WebM, which macOS can't read, have to be under 25 MB to start with.
 
+## Video
+
+A transcription model only hears: OpenAI's takes an `.mp4`, but uses only its sound. So for a
+video (8.13), pockagent takes the soundtrack out on your Mac first, with `avconvert`, which uses
+the same AVFoundation that plays videos in QuickTime, and keeps that, shrunk to speech quality,
+rather than the video. A two-hour film is gigabytes; its speech is about 20 MB. Main reads the
+video from where it is on disk, so even a huge one never passes through the window.
+
 ## Cost
 
 On your Mac it's free. Chat models are priced by the token. Transcription models are priced by the minute of audio:

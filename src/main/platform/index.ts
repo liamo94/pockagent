@@ -39,6 +39,12 @@ export interface Platform {
   /** How long a recording is, in seconds, or null when it can't tell. `name` says its format. */
   audioSeconds(data: Uint8Array, name: string): Promise<number | null>
   /**
+   * A video's soundtrack (8.13), as audio made small enough to transcribe, like shrinkAudio's:
+   * read from its path, or from its bytes when it has none. Throws a sentence to show you when it
+   * has no sound or can't be read.
+   */
+  soundtrack(video: { path: string } | { data: Uint8Array }, name: string, signal?: AbortSignal): Promise<Uint8Array>
+  /**
    * Marks a file we wrote for another app as from outside, as a browser marks a download (macOS:
    * the quarantine flag), so the OS asks before anything in it runs. Never throws.
    */
@@ -83,6 +89,9 @@ const fallback: Platform = {
     throw new Error('Shrinking audio only works on macOS so far. Attach a file under 25 MB.')
   },
   audioSeconds: async () => null,
+  soundtrack: async () => {
+    throw new Error('Transcribing a video only works on macOS so far.')
+  },
   quarantine: async () => {},
   appPath: async () => null,
   openInGhostty: async () => {

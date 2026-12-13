@@ -8,6 +8,7 @@ import { fetchLink } from '@core/ai/context/web-page'
 import { attachmentFileName } from '@core/lib/file-name'
 import type { ApiGroups } from '@shared/api'
 import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
+import { MAX_VIDEO_BYTES, soundtrackName, videoType } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import type { AttachmentFile, AttachmentInput } from '@shared/types'
 import type { AppContext } from '../app-context'
@@ -31,6 +32,29 @@ export const attachmentsApi = ({
 }: AppContext): ApiGroups['attachments'] => {
   /** Transcriptions running, by the id the UI gave each, to stop when its chip goes (7.22). */
   const transcribing = new Map<string, AbortController>()
+
+  /** Transcribes audio for a message, telling the chip `id` when the Mac downloads a language first. */
+  const transcribe = async (input: {
+    name: string
+    data: Uint8Array
+    seconds: number | null
+    chatId: string
+    id: string
+    signal: AbortSignal
+  }): Promise<AttachmentInput> => {
+    const { id, ...rest } = input
+    const done = await transcriber.transcribe({
+      ...rest,
+      downloading: (language) => emit({ type: 'transcription-downloading', id, language }),
+    })
+    return {
+      kind: 'audio',
+      name: done.name,
+      mediaType: done.mediaType,
+      data: done.data,
+      audio: { ...done.info, transcript: done.text },
+    }
+  }
 
   /**
    * An attachment's bytes, and the name to write them under (attachmentFileName): from the database
@@ -71,22 +95,29 @@ export const attachmentsApi = ({
     transcribe: async (name, data, seconds, chatId, id) => {
       const stop = new AbortController()
       transcribing.set(id, stop)
-      const done = await transcriber
-        .transcribe({
-          name,
+      return transcribe({ name, data, seconds, chatId, id, signal: stop.signal }).finally(() => transcribing.delete(id))
+    },
+    transcribeVideo: async (video, name, chatId, id) => {
+      if (!videoType(name)) throw new Error(`${name} isn’t a video pockagent can transcribe.`)
+      if ('data' in video && video.data.byteLength > MAX_VIDEO_BYTES) throw new Error(`${name} is too large to attach.`)
+      if ('path' in video && !videoType(video.path)) throw new Error(`${name} isn’t a video pockagent can transcribe.`)
+      const stop = new AbortController()
+      transcribing.set(id, stop)
+      try {
+        const data = await platform.soundtrack(video, name, stop.signal)
+        stop.signal.throwIfAborted()
+        emit({ type: 'soundtrack-taken', id })
+        const done = await transcribe({
+          name: soundtrackName(name),
           data,
-          seconds,
+          seconds: null,
           chatId,
+          id,
           signal: stop.signal,
-          downloading: (language) => emit({ type: 'transcription-downloading', id, language }),
         })
-        .finally(() => transcribing.delete(id))
-      return {
-        kind: 'audio',
-        name: done.name,
-        mediaType: done.mediaType,
-        data: done.data,
-        audio: { ...done.info, transcript: done.text },
+        return { ...done, audio: { ...done.audio!, video: name } }
+      } finally {
+        transcribing.delete(id)
       }
     },
     stopTranscribing: async (id) => transcribing.get(id)?.abort(),

@@ -6,7 +6,10 @@ import {
   macReadsAudio,
   countWords,
   formatDuration,
+  soundtrackName,
   TRANSCRIPTION_PRICE,
+  videoTip,
+  videoType,
 } from './audio'
 import { costOf, formatPrice } from './pricing'
 
@@ -31,6 +34,18 @@ describe('audio', () => {
     expect(audioSummary({ seconds: 192.4, words: 450 })).toBe('3:12 · 450 words')
     expect(audioSummary({ seconds: null, words: 1 })).toBe('1 word')
     expect(countWords('Hello, it’s me.')).toBe(4)
+  })
+
+  it('knows the videos whose sound it transcribes, and says what to do with the rest (8.13)', () => {
+    expect(videoType('Call.MOV')).toBe('video/quicktime')
+    expect(videoType('clip.mp4')).toBe('video/mp4')
+    expect(videoType('talk.webm')).toBeNull()
+    expect(soundtrackName('Team call.mov')).toBe('Team call.m4a')
+    expect(videoTip('demo.mkv')).toBe(
+      'pockagent transcribes the sound of .mp4, .mov and .m4v videos. Save demo.mkv as one of those, then attach that.',
+    )
+    expect(videoTip('Call.mov')).toBeNull()
+    expect(audioSummary({ seconds: 720, words: 1500, video: 'Call.mov' })).toBe('12:00 · 1,500 words · from video')
   })
 
   it('prices transcription by the minute', () => {

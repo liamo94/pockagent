@@ -50,6 +50,7 @@ import { attachmentActions, type AttachmentActions } from '@/lib/attachment-acti
 import {
   addAudio,
   addFiles,
+  addVideo,
   addLink,
   attachClipboard,
   describeDraftImage,
@@ -236,6 +237,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       }
       const found = await attachPath(path, to)
       if (found && 'audio' in found) void addAudio(found.audio, to).then((a) => a && renameMention(path, a.name, to))
+      else if (found && 'video' in found)
+        void addVideo(found.video, to).then((a) => a && renameMention(path, a.name, to))
       else if (found) renameMention(path, found.name, to)
       return !!found
     } catch (error) {

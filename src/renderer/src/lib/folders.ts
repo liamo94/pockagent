@@ -60,13 +60,14 @@ export async function attachPath(
   path: string,
   chatId: string | null,
   { pick = false } = {},
-): Promise<{ name: string } | { audio: File } | null> {
+): Promise<{ name: string } | { audio: File } | { video: { name: string; path: string } } | null> {
   const found = await api.folders.open(path, folderOf(chatId))
   if (!found) return null
   if ('folder' in found) {
     addFolder(found.folder, chatId, { pick })
     return { name: found.folder.name }
   }
+  if ('video' in found) return { video: found.video }
   const file = toFile(found.file.name, found.file.data)
   if (audioType(file.name)) return { audio: file }
   const input = await fileToAttachment(file)
@@ -209,7 +210,7 @@ export async function freshenDraft(chatId: string | null): Promise<{ key: number
 async function readAgain(a: DraftAttachment): Promise<Pick<DraftAttachment, 'input' | 'url' | 'source'>> {
   const { folderId, path } = a.source!
   const read = folderId !== undefined ? (await api.folders.read(folderId, [path]))[0] : await api.folders.open(path)
-  const file = !read ? null : 'file' in read ? read.file : 'data' in read ? read : null
+  const file = !read || 'video' in read ? null : 'file' in read ? read.file : 'data' in read ? read : null
   if (!file) throw new Error(`${path} can’t be read any more.`)
   const input = await fileToAttachment(toFile(a.input.name, file.data), a.input.name)
   const { url } = draftAttachment({ ...input, asText: a.input.asText })

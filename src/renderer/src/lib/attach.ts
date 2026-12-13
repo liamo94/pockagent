@@ -1,10 +1,17 @@
 import { toast } from 'sonner'
-import { audioType } from '@shared/audio'
+import { audioType, soundtrackName, videoType } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { siteOf } from '@shared/pages'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
-import { audioToAttachment, fileToAttachment, linkToAttachment, shrinkImage, type ChipWork } from './attachments'
+import {
+  audioToAttachment,
+  fileToAttachment,
+  linkToAttachment,
+  shrinkImage,
+  videoToAttachment,
+  type ChipWork,
+} from './attachments'
 import { toFile } from './folders'
 import { addToDraft, draftAttachment, useStore, type DraftAttachment } from './store'
 
@@ -64,6 +71,18 @@ export const addAudio = (file: File, to: string | null): Promise<AttachmentInput
     { kind: 'audio', name: file.name, mediaType: audioType(file.name)!, data: new Uint8Array() },
     'Transcribing…',
     (work) => audioToAttachment(file, to, work),
+  )
+
+/** Adds a video's soundtrack, transcribed (8.13), with a chip saying what it's doing meanwhile. */
+export const addVideo = (
+  video: File | { name: string; path: string },
+  to: string | null,
+): Promise<AttachmentInput | null> =>
+  addWhile(
+    to,
+    { kind: 'audio', name: soundtrackName(video.name), mediaType: 'audio/mp4', data: new Uint8Array() },
+    'Taking the sound out…',
+    (work) => videoToAttachment(video, to, work),
   )
 
 /**
@@ -128,9 +147,13 @@ export const addLink = (url: string, to: string | null): Promise<AttachmentInput
 /** Adds files from Attach file…, a paste or a drop. Each that can't be attached says why in a toast. */
 export async function addFiles(files: Iterable<File>, to: string | null): Promise<void> {
   for (const file of files) {
-    // Transcribing takes a while, so audio doesn't hold up the files after it.
+    // Transcribing takes a while, so audio and video don't hold up the files after them.
     if (audioType(file.name)) {
       void addAudio(file, to)
+      continue
+    }
+    if (videoType(file.name)) {
+      void addVideo(file, to)
       continue
     }
     try {
@@ -163,6 +186,7 @@ export async function chooseFiles(): Promise<void> {
     try {
       const found = await api.folders.open(path)
       if (!found) toast.error(`${path.slice(path.lastIndexOf('/') + 1)} isn’t there any more.`)
+      else if ('video' in found) void addVideo(found.video, to)
       else if ('file' in found) await addFiles([toFile(found.file.name, found.file.data)], to)
     } catch (error) {
       toast.error((error as Error).message)

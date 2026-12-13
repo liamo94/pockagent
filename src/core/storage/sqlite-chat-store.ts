@@ -5,6 +5,7 @@ import { sameModel } from '@shared/model-ref'
 import type {
   AttachmentKind,
   AttachmentMeta,
+  AudioInfo,
   Chat,
   DeletedVersion,
   DocumentInfo,
@@ -559,6 +560,13 @@ interface PromptRow {
   deleted_at: number | null
 }
 
+/** What's saved of an audio file's info: not its transcript, which is saved as its text. */
+const audioMeta = ({ seconds, words, video }: NonNullable<AttachmentInput['audio']>): AudioInfo => ({
+  seconds,
+  words,
+  ...(video && { video }),
+})
+
 const toPrompt = (row: PromptRow, attachments: AttachmentMeta[]): SavedPrompt => ({
   id: row.id,
   name: row.name,
@@ -1016,7 +1024,7 @@ export class SqliteChatStore implements ChatStore {
           Buffer.from(a.data),
           a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
           a.document ? JSON.stringify({ ...a.document, ...(a.noPictures && { noPictures: true }) }) : null,
-          a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
+          a.audio ? JSON.stringify(audioMeta(a.audio)) : null,
           a.page ? JSON.stringify(a.page) : null,
           a.chat ? JSON.stringify(a.chat) : null,
           a.text ?? null,
@@ -1607,7 +1615,7 @@ export class SqliteChatStore implements ChatStore {
         a.mediaType,
         a.data.byteLength,
         Buffer.from(a.data),
-        a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
+        a.audio ? JSON.stringify(audioMeta(a.audio)) : null,
         // Audio's transcript, or an image's description for models that can't see (6.37).
         a.audio?.transcript ?? a.description ?? null,
         now,

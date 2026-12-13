@@ -680,6 +680,20 @@ describe('SqliteChatStore', () => {
     ])
   })
 
+  it('keeps which video a soundtrack is from (8.13)', async () => {
+    const chat = await store.createChat(model)
+    const sound = {
+      kind: 'audio' as const,
+      name: 'Call.m4a',
+      mediaType: 'audio/mp4',
+      data: new Uint8Array(4),
+      audio: { seconds: 60, words: 2, video: 'Call.mov', transcript: 'Hi there.' },
+    }
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Notes?'), attachments: [sound] })
+    const [message] = await store.listMessages(chat.id)
+    expect(message!.attachments[0]!.audio).toEqual({ seconds: 60, words: 2, video: 'Call.mov' })
+  })
+
   it('keeps a saved prompt’s image with its description, for models that can’t see', async () => {
     const prompt = await store.createPrompt('Diagram')
     const png = { kind: 'image' as const, name: 'flow.png', mediaType: 'image/png', data: new Uint8Array(4) }

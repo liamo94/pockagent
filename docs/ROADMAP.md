@@ -70,8 +70,9 @@ each extra key its own provider.
 11. **More document formats.** Done (8.11): `.doc` and RTF through `textutil`, OpenDocument read
     in full, old Excel and PowerPoint and Pages, Numbers and Keynote as Spotlight's text, and
     "Read with Pages" (Numbers, Keynote) exporting a copy as Office's own format for all of it.
-13. **Video files.** Transcribe a video's soundtrack (`.mp4`, `.mov`): OpenAI takes `.mp4`, and
-    `afconvert` can pull the audio out of a bigger one first.
+13. **Video files.** Done (8.13): a `.mp4`, `.mov` or `.m4v` video's soundtrack is taken out on
+    your Mac (`avconvert`, from its path), shrunk to speech quality and transcribed like audio;
+    the soundtrack is kept, not the video.
 14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
     February 2027; check what replaces it. A meeting recording reads far better with names.
 15. **A more powerful ⌘K** (Liam, before Phase 8). Most of this phase's features are ⌘K pages
@@ -355,6 +356,11 @@ screen.
     when its name ends in `.pages`, `.numbers` or `.key`.
   - **Numbers' export summary in other languages** (from 8.11). The "Export Summary" sheet Numbers
     adds is recognised by its English text (`NUMBERS_SUMMARY` in `core/ai/context/office.ts`).
+  - **Video frames as pictures** (from 8.13). A video goes as its soundtrack only. A few frames
+    (AVFoundation's image generator, in the helper) could go to models that see, placed in the
+    transcript by time, as 8.10 places Office pictures, for screen recordings and talks.
+  - **Videos in saved prompts** (from 8.13). Saved prompts transcribe audio in their own editor
+    (`SavedPrompts.tsx`); a video there says it can only be attached to a message.
   - **Office pictures in more formats** (from 8.10). EMF and WMF pictures can't go: no model
     takes them and ImageIO can't draw them, so their line says so (`pictureType` in
     `core/ai/context/office-pictures.ts`). Quick Look (`qlmanage -t`) or LibreOffice, when it's
