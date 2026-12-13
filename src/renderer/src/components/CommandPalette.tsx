@@ -20,6 +20,7 @@ const ARGUMENT_PAGES: Record<ArgumentCommand, PalettePage> = {
   'pin-note': 'pin-note',
   'attach-page': 'link',
   'link-folder': 'folder',
+  'background-task': 'task',
 }
 
 /** The model and question an "Ask <model>: …" row (`argument:ask/<provider>/<model>`) runs with. */

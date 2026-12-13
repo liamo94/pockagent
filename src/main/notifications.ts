@@ -43,6 +43,22 @@ export function notifyNeedsYou(chat: Chat, toolName: string, onClick: () => void
   notification.show()
 }
 
+/**
+ * A reply you aren't looking at (a background task, 9.14) reached its step limit and waits for you
+ * to say whether it goes on. Clicking it opens the chat, where the question is.
+ */
+export function notifyStepLimit(chat: Chat, steps: number, onClick: () => void): void {
+  if (!Notification.isSupported()) return
+  const notification = new Notification({
+    title: chat.temporary ? 'Temporary chat' : chat.title,
+    body: `Waiting for you: it’s taken ${steps} steps. Keep going?`,
+  })
+  notification.on('click', onClick)
+  notification.on('close', () => shown.delete(notification))
+  shown.add(notification)
+  notification.show()
+}
+
 /** A spending warning (core/ai/spending-limit.ts) while the window is hidden. Clicking it opens Usage. */
 export function notifySpending(spending: Spending, onClick: () => void): void {
   if (!Notification.isSupported()) return

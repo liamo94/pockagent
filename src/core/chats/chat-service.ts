@@ -97,6 +97,10 @@ interface Deps {
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
+  /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
+  onStepLimit?: (chatId: string, steps: number) => void
+  /** A background task started or ended (9.14), for the menu bar's count. */
+  onTasksChanged?: () => void
   /**
    * Reads a document's text: in the app through DocumentReader (a worker thread, or macOS for the
    * formats only it reads); here by default, Office and OpenDocument files only.
@@ -739,6 +743,11 @@ export class ChatService {
 
   stop(chatId: string): void {
     this.runner.stop(chatId)
+  }
+
+  /** How many background tasks (9.14) are running, for the menu bar. */
+  runningTasks(): number {
+    return this.runner.runningTasks()
   }
 
   /** Stops every reply, for quitting. */

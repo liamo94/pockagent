@@ -5,7 +5,8 @@ import type { ModelInfo } from './types'
  * Tab on one makes it a chip in the search box, with the box for its input; typing its name and
  * a space does the same in one go ("rename Tax notes").
  */
-export type ArgumentCommand = 'rename-chat' | 'remember' | 'pin-note' | 'attach-page' | 'link-folder'
+export type ArgumentCommand =
+  'rename-chat' | 'remember' | 'pin-note' | 'attach-page' | 'link-folder' | 'background-task'
 
 /** Each one's chip, and the words that start it when typed, longest first. */
 export const ARGUMENT_COMMANDS: Record<ArgumentCommand, { chip: string; words: string[] }> = {
@@ -14,6 +15,7 @@ export const ARGUMENT_COMMANDS: Record<ArgumentCommand, { chip: string; words: s
   'pin-note': { chip: 'Pin note', words: ['pin a note', 'pin note', 'pin'] },
   'attach-page': { chip: 'Attach page', words: ['attach page', 'attach'] },
   'link-folder': { chip: 'Link folder', words: ['link folder', 'cd'] },
+  'background-task': { chip: 'In the background', words: ['do in the background', 'in the background', 'background'] },
 }
 
 export const isArgumentCommand = (id: string): id is ArgumentCommand => id in ARGUMENT_COMMANDS

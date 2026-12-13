@@ -93,6 +93,7 @@ export type PalettePage =
   | 'continue'
   | 'remember'
   | 'pin-note'
+  | 'task'
   | 'ask'
   | 'setting'
 

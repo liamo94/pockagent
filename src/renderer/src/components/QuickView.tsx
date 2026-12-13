@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
+import { startInBackground } from '@/lib/ask'
 import { replaceSelection, runCommand } from '@/lib/commands'
 import { modelName, sameModel } from '@/lib/format'
 import { secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
@@ -219,6 +220,11 @@ function QuickAsk({ shot }: { shot?: string }) {
                 }
                 if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
                 e.preventDefault()
+                // ⌥↩: a background task (9.14) instead of a quick answer; the view closes.
+                if (e.altKey) {
+                  reportErrors(startInBackground(question).then(() => runCommand('hide-window')))
+                  return
+                }
                 ask()
               }}
               className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"

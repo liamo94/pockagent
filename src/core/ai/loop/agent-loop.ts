@@ -189,7 +189,7 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
       if (!(await run.askToKeepGoing(step)) || run.signal.aborted) {
         return { usage, steps: step, finishReason: reply.finishReason }
       }
-      maxSteps += MAX_STEPS
+      maxSteps += run.maxSteps ?? MAX_STEPS
     }
 
     // Run the tools and send the results back. 3. Then loop. Once stopped, the rest never run: they

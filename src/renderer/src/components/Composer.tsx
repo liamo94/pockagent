@@ -21,6 +21,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { startInBackground } from '@/lib/ask'
 import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
 import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
@@ -384,12 +385,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }
 
   /** `anyway`: send any secrets as they are, rather than stopping or masking them. */
-  const submit = async (anyway = false): Promise<void> => {
+  const submit = async (anyway = false, background = false): Promise<void> => {
     if (submitting.current) return
     submitting.current = true
     try {
       setPreview(false)
-      await sendDraft(anyway)
+      await sendDraft(anyway, background)
     } finally {
       submitting.current = false
     }
@@ -406,7 +407,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     requestAnimationFrame(() => composerElement()?.setSelectionRange(first.start + offset, first.end + offset))
   }
 
-  const sendDraft = async (anyway: boolean): Promise<void> => {
+  /** Sends the draft; `background` (⌥↩) starts it as a background task instead (9.14). */
+  const sendDraft = async (anyway: boolean, background = false): Promise<void> => {
     // `!git diff` you typed runs, and what it prints joins the draft in place of the line (8.5).
     // Nothing is sent: you ask about it with the next ↩.
     if (bangLine) {
@@ -501,6 +503,18 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     pastedMentions.current.delete(chatId ?? '')
     goneShown.current.delete(chatId ?? '')
     markBang(chatId ?? '', false)
+    // ⌥↩: a background task (9.14), in a new chat that runs without opening. The draft clears once
+    // it has started, so a failure leaves it to send again.
+    if (background) {
+      await startInBackground(
+        message,
+        pending.map((p) => p.input),
+        chatId,
+      )
+      revokeUrls(pending)
+      updateDraft(chatId, () => ({ text: '', attachments: [] }))
+      return
+    }
     // While the reply is between tool steps, it goes in before the next one (9.5); files wait.
     if (busy && chatId && betweenSteps && pending.length === 0 && (await steer(chatId, message))) {
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
@@ -892,6 +906,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             if (change) {
               e.preventDefault()
               applyEdit(input, change)
+              return
+            }
+            if (e.key === 'Enter' && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+              e.preventDefault()
+              void submit(false, true).catch((error: Error) => toast.error(error.message))
               return
             }
             if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {

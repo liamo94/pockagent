@@ -7,7 +7,7 @@ import { MessageActionsPage } from './actions'
 import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
 import { HandoffPage } from './handoff-page'
-import { AskModelPage, PinNotePage, RememberPage } from './argument-pages'
+import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pages'
 import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
@@ -73,6 +73,12 @@ export const PAGES: Record<PalettePage, Page> = {
     empty: 'Type what to remember.',
   },
   'pin-note': { placeholder: 'A note to pin…', Body: PinNotePage, chip: 'Pin note', empty: 'Type a note to pin.' },
+  task: {
+    placeholder: 'What should it do?',
+    Body: TaskPage,
+    chip: 'In the background',
+    empty: 'Type what it should do. It runs in a new chat, and you’re told when it’s done.',
+  },
   ask: { placeholder: 'Your question…', Body: AskModelPage, empty: 'Type a question.' },
   setting: { placeholder: 'Choose…', Body: SettingChoicePage },
 }

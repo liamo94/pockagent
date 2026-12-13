@@ -54,6 +54,26 @@ describe('QuickChats', () => {
     expect(send).toHaveBeenCalledWith(chatId, 'What is this error?', [shot], { quick: true })
   })
 
+  it('starts a background task in a new chat marked as one, with the folder it came from (9.14)', async () => {
+    const { store, send, quick } = setup()
+    const chatId = await quick.task(' Tidy my notes ', {
+      model: opus,
+      systemPrompt: null,
+      folder: '/dev/notes',
+      webSearch: false,
+    })
+    expect(send).toHaveBeenCalledWith(chatId, 'Tidy my notes', [])
+    expect(await store.getChat(chatId)).toMatchObject({
+      model: opus,
+      task: true,
+      folder: '/dev/notes',
+      webSearch: false,
+    })
+    // A quick answer isn't one.
+    expect((await store.getChat(await quick.ask('Hi', defaults)))?.task).toBe(false)
+    await expect(quick.task('  ', defaults)).rejects.toThrow(/what it should do/)
+  })
+
   it('starts a new chat on the default model when you haven’t picked one', async () => {
     const { store, quick } = setup()
     const chatId = await quick.ask('Hi', defaults)

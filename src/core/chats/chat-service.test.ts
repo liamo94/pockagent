@@ -125,6 +125,10 @@ function setup(
     snapshots?: Snapshots
     /** Chats that use memory get the remember tool (9.21). */
     remembers?: boolean
+    /** A reply you aren't looking at reached its step limit (9.14). */
+    onStepLimit?: (chatId: string, steps: number) => void
+    /** A background task started or ended (9.14). */
+    onTasksChanged?: () => void
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -193,6 +197,8 @@ function setup(
     ...(options.skillsFor ? { skillsFor: options.skillsFor, readSkillFile: async () => 'A file.' } : {}),
     ...(options.snapshots ? { snapshots: options.snapshots } : {}),
     ...(options.remembers ? { remembers: true } : {}),
+    ...(options.onStepLimit ? { onStepLimit: options.onStepLimit } : {}),
+    ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
   })
   return { store, service, events, unseen, titler, languageModel, settings }
 }
@@ -1401,6 +1407,37 @@ describe('ChatService', () => {
       await service.send(chat.id, 'And again', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
+    })
+
+    it('gives a background task 50 steps, pings you at the limit, and counts it while it runs (9.14)', async () => {
+      // The model asks for the tool every time, so the reply reaches its limit.
+      let calls = 0
+      const again = async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'tool-call', toolCallId: `call-${++calls}`, toolName: 'lookup', input: '{}' })
+            controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+            controller.close()
+          },
+        }),
+      })
+      const tools = new ToolRegistry()
+      tools.register(lookup)
+      const limits: number[] = []
+      const counts: number[] = []
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: again }), {
+        tools,
+        onStepLimit: (_chatId, steps) => void limits.push(steps),
+        onTasksChanged: () => void counts.push(service.runningTasks()),
+      })
+      const chat = await store.createChat(model, { task: true })
+      await service.send(chat.id, 'Go', [])
+      await vi.waitFor(() => expect(limits).toEqual([50]))
+      expect(calls).toBe(50)
+      expect(service.runningTasks()).toBe(1)
+      service.stop(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(counts).toEqual([1, 0])
     })
 
     it('gives a chat that uses memory the remember tool, but not a temporary one or one without memory (9.21)', async () => {

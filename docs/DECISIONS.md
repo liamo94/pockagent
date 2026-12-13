@@ -1755,6 +1755,19 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Background tasks** (9.14, `QuickChats.task`, `chats.task`, Liam's choices, all as recommended).
+  See [agent loop](concepts/agent-loop.md).
+  - **Started from anywhere:** ⌘K → "Do in the background…" (or typing "in the background …"), ⌥↩
+    in the composer, ⌥↩ in the quick answer view. Each makes a new chat (`chats.task`) and sends to
+    it without opening it; from a chat, the task takes its model, instructions, persona, folder and
+    Web toggle, otherwise a new chat's. A toast says it started, with Open.
+  - **Nothing runs unasked:** a tool's card waits in the task's chat, the menu bar shows it needs
+    you, and a notification says so (as for any chat you aren't looking at).
+  - **50 steps, then it asks** (`TASK_STEPS`; a chat reply takes 20), and a notification says it's
+    waiting. Keep going gives 50 more.
+  - **Finished:** the usual reply notification, titled with the task's text (its title until a model
+    writes one), and an unread chat in the sidebar with a timer mark. The menu bar shows how many
+    tasks are running beside its icon.
 - **The remember tool** (9.21, `core/ai/tools/remember.ts`, Liam's choices, all as recommended).
   See [memory](concepts/memory.md).
   - **It saves on its own, with Undo:** a short fact (under 300 characters, first letter capital,

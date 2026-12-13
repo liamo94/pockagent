@@ -311,6 +311,8 @@ export const MIGRATIONS = [
   // Claude Code works in the chat's folder (9.12), and the session it carries on, as JSON.
   `ALTER TABLE chats ADD COLUMN works_in_folder INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE chats ADD COLUMN harness_session TEXT;`,
+  // A chat started as a background task (9.14).
+  `ALTER TABLE chats ADD COLUMN task INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 /**
@@ -419,6 +421,7 @@ interface ChatRow {
   mcp_off: string
   web_search: number | null
   works_in_folder: number
+  task: number
   harness_session: string | null
   last_active_at: number
 }
@@ -613,6 +616,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   webSearch: row.web_search === null ? null : row.web_search === 1,
   mcpOff: JSON.parse(row.mcp_off) as string[],
   worksInFolder: row.works_in_folder === 1,
+  task: row.task === 1,
   harnessSession: row.harness_session ? (JSON.parse(row.harness_session) as HarnessSession) : null,
 })
 
@@ -770,9 +774,9 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
-            previous_provider_id, previous_model_id, folder, web_search, mcp_off, works_in_folder, created_at,
-            updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            previous_provider_id, previous_model_id, folder, web_search, mcp_off, works_in_folder, task,
+            created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -787,6 +791,7 @@ export class SqliteChatStore implements ChatStore {
         settings.webSearch === undefined || settings.webSearch === null ? null : settings.webSearch ? 1 : 0,
         JSON.stringify(settings.mcpOff ?? []),
         settings.worksInFolder ? 1 : 0,
+        settings.task ? 1 : 0,
         now,
         now,
       )

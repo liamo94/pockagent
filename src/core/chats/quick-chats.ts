@@ -27,8 +27,8 @@ interface Deps {
 
 /**
  * The chats the compact answer view starts from outside the window: a quick answer (⌃⌥Q, or ⌃⌥S
- * with a screenshot), and acting on selected text (⌃⌥A). Each is an ordinary new chat, so it's in
- * your history and opens in full. Both resolve to the chat once its reply has started.
+ * with a screenshot), and acting on selected text (⌃⌥A); and background tasks (9.14), started from
+ * anywhere. Each is an ordinary new chat, so it's in your history and opens in full. Both resolve to the chat once its reply has started.
  */
 export class QuickChats {
   constructor(private deps: Deps) {}
@@ -104,10 +104,31 @@ export class QuickChats {
     return chatId
   }
 
-  private async create({ model, systemPrompt, reasoning, personaId }: NewChat): Promise<string> {
+  /**
+   * A background task (9.14): `text` in a new chat that runs without opening, with more steps
+   * before it asks to go on, and pings you when it's done. `start` can carry a folder and the Web
+   * toggle, from the chat you started it in.
+   */
+  async task(text: string, start: NewChat, files: AttachmentInput[] = []): Promise<string> {
+    if (!text.trim() && files.length === 0) throw new Error('Say what it should do.')
+    const chatId = await this.create(start, { task: true })
+    await this.deps.chats.send(chatId, text.trim(), files)
+    return chatId
+  }
+
+  private async create(
+    { model, systemPrompt, reasoning, personaId, folder, webSearch }: NewChat,
+    extra: { task?: boolean } = {},
+  ): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const level = reasoning ?? this.deps.settings.settings.newChatThinking
-    return (await this.deps.store.createChat(chosen, { systemPrompt, reasoning: level, personaId })).id
+    const settings = {
+      systemPrompt,
+      reasoning: level,
+      personaId,
+      ...(extra.task && { task: true, folder: folder ?? null, webSearch: webSearch ?? null }),
+    }
+    return (await this.deps.store.createChat(chosen, settings)).id
   }
 }

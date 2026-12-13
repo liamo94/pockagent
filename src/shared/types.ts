@@ -272,6 +272,11 @@ export interface Chat extends Timestamps {
    */
   worksInFolder: boolean
   /**
+   * Started as a background task (9.14): it ran without opening, and its reply pinged you. Its step
+   * limit is higher (50), and the sidebar marks it.
+   */
+  task: boolean
+  /**
    * The Claude Code session it works in (9.12), to carry on, and the reply it got to: a send that
    * follows that reply carries on; an edit or a retry before it starts a new one.
    */
@@ -1050,6 +1055,9 @@ export interface NewChat {
   /** Claude Code works in its folder (9.12), switched on before its first message. */
   worksInFolder?: boolean
 }
+
+/** The steps a background task (9.14) takes before asking whether to go on; a chat reply takes 20. */
+export const TASK_STEPS = 50
 
 /** Events the main process pushes to the UI. */
 export type AppEvent =

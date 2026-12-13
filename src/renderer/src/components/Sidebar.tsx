@@ -9,6 +9,7 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  TimerIcon,
   XIcon,
 } from 'lucide-react'
 import { chatPlace, filterChoices, filterName, inFilter, placeMatches, type ChatFilter } from '@shared/chat-filter'
@@ -69,7 +70,11 @@ function ChatRow({
             className="w-full px-1 text-xs"
           />
         ) : (
-          <div className="truncate text-xs font-medium">{chat.title}</div>
+          <div className="flex items-center gap-1 text-xs font-medium">
+            {/* Started as a background task (9.14). */}
+            {chat.task && <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />}
+            <span className="truncate">{chat.title}</span>
+          </div>
         )}
         {snippet && (
           <div className="truncate text-[11px] text-muted-foreground">

@@ -32,7 +32,15 @@ Each step:
    result. Then the loop goes round again.
 4. `maxSteps` (20 by default) stops a confused model from looping forever. In the app it asks
    first (9.5): the reply pauses, "It's used 20 steps. Keep going, or stop here?", and goes on for
-   20 more or ends with what it has.
+   20 more or ends with what it has. A background task (9.14), which nobody is watching, gets 50,
+   and a notification when it pauses.
+
+A **background task** (9.14) is the same loop in a chat you aren't looking at: ⌘K's "Do in the
+background…", or ⌥↩ in the composer or the quick answer view, starts a new chat that runs without
+opening. It needs nothing new from the loop. What's new is around it: more steps before it asks, the
+menu bar's count of running tasks, and a notification when it's done, or when it waits for you (a
+tool's card, the step limit). Nothing runs that you didn't allow: a card waits in its chat until you
+answer.
 
 Stop is the run's `AbortSignal`. It ends a model call mid-stream, a wait for your answer, and a
 tool that's running, which gets the signal too (`fetch_page` passes it to its request). Once
