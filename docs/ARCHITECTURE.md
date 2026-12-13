@@ -74,7 +74,8 @@ core/
     usage-meter.ts  Logs every model call's tokens and cost, for the usage dashboard. Middleware
                   on every model ProviderRegistry hands out, always on.
     transcription.ts  Turns audio you attach into text with a transcription model, shrinking a
-                  big file first, and logs what it cost.
+                  big file first, and logs what it cost. diarization.ts reads who said what
+                  out of Google's reply, for "Who said what" (8.14).
     spending-limit.ts  Adds up each day's or month's spend after every logged call, and warns
                   once near your limit and once past it. It never blocks a call.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the

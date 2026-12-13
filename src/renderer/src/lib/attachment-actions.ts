@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
-import type { AttachmentFile, AttachmentKind, ChatLink, DocumentPicture, PageInfo } from '@shared/types'
+import { namedTranscript } from '@shared/audio'
+import type { AttachmentFile, AttachmentKind, AudioInfo, ChatLink, DocumentPicture, PageInfo } from '@shared/types'
 import { api, reportErrors } from './api'
 import { useStore, type AttachmentTextKind } from './store'
 
@@ -40,6 +41,7 @@ export function attachmentActions(
     chat?: ChatLink
     described?: boolean
     document?: { pictures?: DocumentPicture[] }
+    audio?: AudioInfo
   },
   /** A saved attachment's ID, or one in the composer with its bytes, and its text if it has some. */
   from: { id: string } | { data: Uint8Array; text?: string },
@@ -61,7 +63,8 @@ export function attachmentActions(
             const show = (text: string | null): void =>
               useStore.getState().showAttachmentText({
                 name: a.name,
-                text: text ?? '',
+                // A sent recording's speakers by the names you gave them (8.14).
+                text: 'id' in from ? namedTranscript(text ?? '', a.audio?.names) : (text ?? ''),
                 kind: textKind,
                 ...(list?.length && { pictures: { list, file } }),
               })

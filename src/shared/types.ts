@@ -299,6 +299,10 @@ export interface AudioInfo {
   words: number
   /** The video it's the soundtrack of (8.13): "Call.mov". */
   video?: string
+  /** How many voices were told apart, when you asked who said what (8.14). */
+  speakers?: number
+  /** The names you gave them, by number: `{ 1: 'Sam' }` for "Speaker 1" (8.14). */
+  names?: Record<number, string>
 }
 
 /** The languages this Mac can transcribe (7.7), and which is its own. */

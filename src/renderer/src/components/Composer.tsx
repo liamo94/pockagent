@@ -28,6 +28,7 @@ import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistorySt
 import { findMentions, folderName, mayHoldSecrets, mentionBefore, renameMentions, shortPath } from '@shared/folders'
 import { linkedLines, pathAndLines, pastedLines, rangeLabel } from '@shared/linked-lines'
 import { commandLine } from '@shared/shell-commands'
+import { namedTranscript } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { currentFolder } from '@shared/command-context'
 import { oneLine } from '@shared/format'
@@ -54,6 +55,7 @@ import {
   addLink,
   attachClipboard,
   describeDraftImage,
+  labelDraftSpeakers,
   readDraftWithApp,
   stopWaiting,
 } from '@/lib/attach'
@@ -291,11 +293,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const actions = attachmentActions(input, {
       data: input.data,
       text:
-        input.audio?.transcript ??
+        (input.audio && namedTranscript(input.audio.transcript, input.audio.names)) ??
         input.description ??
         pdfText ??
         (input.page || input.chat ? new TextDecoder().decode(input.data) : undefined),
     })
+    // Who said what in a recording (8.14), then names for its speakers.
+    if (input.kind === 'audio' && input.audio) {
+      actions.menu.push(
+        input.audio.speakers
+          ? { label: 'Name speakers…', run: () => useStore.getState().nameSpeakers({ to: chatId, key }) }
+          : { label: 'Who said what', run: () => void labelDraftSpeakers(chatId, key) },
+      )
+    }
     // A document an app reads better (8.11): Pages, Numbers or Keynote exports it as Office's own.
     const app = input.kind === 'document' ? documentType(input.name)?.app : undefined
     if (app) actions.menu.push({ label: `Read with ${app}`, run: () => void readDraftWithApp(chatId, key) })

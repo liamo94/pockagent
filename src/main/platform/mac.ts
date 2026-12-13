@@ -183,6 +183,27 @@ export const mac: Platform = {
       throw new Error(`The sound couldn’t be taken out of ${name}. It may have none.`, { cause: error })
     }
   },
+  splitAudio: (data, name, seconds) =>
+    withAudioFile(`in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`, data, async (from, folder) => {
+      const total = afinfoSeconds((await run('afinfo', [from])).stdout)
+      if (!total) throw new Error(`How long ${name} is couldn’t be read, so it can’t be cut into parts.`)
+      const parts: Uint8Array[] = []
+      for (let start = 0; start < total; start += seconds) {
+        const to = join(folder, `part${parts.length}.m4a`)
+        const length = String(Math.min(seconds, total - start))
+        await run(
+          'avconvert',
+          ['--source', from, '--preset', 'PresetAppleM4A', '--output', to, '--replace'].concat([
+            '--start',
+            String(start),
+            '--duration',
+            length,
+          ]),
+        )
+        parts.push(new Uint8Array(await readFile(to)))
+      }
+      return parts
+    }),
   audioSeconds: (data, name) =>
     withAudioFile(`in${/\.[^.]+$/.exec(name)?.[0] ?? ''}`, data, async (file) =>
       afinfoSeconds((await run('afinfo', [file])).stdout),

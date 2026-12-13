@@ -76,6 +76,14 @@ export const MAX_AUDIO_BYTES = 200 * 1024 * 1024
 export const TRANSCRIPTION_MODEL = 'gpt-transcribe'
 export const TRANSCRIPTION_PRICE: ModelPrice = { input: 0, output: 0, audioMinute: 0.0045 }
 
+/**
+ * The model that tells who said what (8.14), and its price: Google's, priced by the token, about
+ * $0.0032 a minute of speech ($0.0019 for the audio and $0.0013 for the text, at its own reckoning
+ * of 25 audio tokens a second and 175 words' tokens a minute): https://ai.google.dev/gemini-api/docs/pricing
+ */
+export const SPEAKERS_MODEL = 'gemini-transcribe-1'
+export const SPEAKERS_PRICE: ModelPrice = { input: 0, output: 0, audioMinute: 0.0032 }
+
 /** "3:12", "1:04:30". */
 export function formatDuration(seconds: number): string {
   const total = Math.round(seconds)
@@ -91,7 +99,20 @@ export function formatDuration(seconds: number): string {
 export function audioSummary(info: AudioInfo): string {
   const words = `${info.words.toLocaleString('en-US')} ${info.words === 1 ? 'word' : 'words'}`
   const summary = info.seconds ? `${formatDuration(info.seconds)} · ${words}` : words
-  return info.video ? `${summary} · from video` : summary
+  const speakers = info.speakers ? ` · ${info.speakers} ${info.speakers === 1 ? 'speaker' : 'speakers'}` : ''
+  return `${summary}${speakers}${info.video ? ' · from video' : ''}`
+}
+
+/**
+ * A transcript that says who said what (8.14) with the names you gave its speakers: "Speaker 1:"
+ * at the start of a line becomes "Sam:". The labels are kept as they came, so names can change.
+ */
+export function namedTranscript(text: string, names: Record<number, string> | undefined): string {
+  if (!names) return text
+  return text.replace(/^Speaker (\d+):/gm, (label, n: string) => {
+    const name = names[Number(n)]?.trim()
+    return name ? `${name}:` : label
+  })
 }
 
 export const countWords = (text: string): number => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0

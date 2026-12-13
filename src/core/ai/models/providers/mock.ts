@@ -41,6 +41,8 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   languageModel: (_connection, modelId) => new MockModel(modelId),
   // Only used without an OpenAI key, which comes first.
   transcription: { modelId: 'mock-transcribe', model: () => new MockTranscriptionModel() },
+  // Only used without a Gemini key, which comes first: two scripted speakers, as Gemini answers.
+  speakers: { modelId: 'mock-speakers', model: () => new MockTranscriptionModel({ speakers: true }) },
 }
 
 /**

@@ -135,6 +135,41 @@ export async function readDraftWithApp(to: string | null, key: number): Promise<
   }
 }
 
+/**
+ * Has a recording in the draft transcribed again, telling who said what (8.14), with its chip
+ * waiting meanwhile; × stops it. Its new transcript takes the old one's place.
+ */
+export async function labelDraftSpeakers(to: string | null, key: number): Promise<void> {
+  const { updateDraft } = useStore.getState()
+  const change = (patch: (p: DraftAttachment) => DraftAttachment): void =>
+    updateDraft(to, (draft) => ({
+      ...draft,
+      attachments: draft.attachments.map((p) => (p.key === key ? patch(p) : p)),
+    }))
+  const audio = useStore.getState().drafts[to ?? '']?.attachments.find((p) => p.key === key)
+  if (!audio?.input.audio || audio.waiting) return
+  const id = crypto.randomUUID()
+  const stop = new AbortController()
+  stop.signal.addEventListener('abort', () => void api.attachments.stopTranscribing(id))
+  working.set(key, stop)
+  change((p) => ({ ...p, waiting: 'Telling voices apart…' }))
+  try {
+    const { input } = audio
+    const labelled = await api.attachments.labelSpeakers(input.name, input.data, input.audio!.seconds, to ?? '', id)
+    // Which video it's from stays; names given to the old labels don't.
+    change((p) => ({
+      ...p,
+      waiting: undefined,
+      input: { ...p.input, audio: { ...labelled.audio!, ...(input.audio!.video && { video: input.audio!.video }) } },
+    }))
+  } catch (error) {
+    change((p) => ({ ...p, waiting: undefined }))
+    if (!stop.signal.aborted) toast.error((error as Error).message)
+  } finally {
+    working.delete(key)
+  }
+}
+
 /** Fetches a link's page (or the file it links to), with a chip saying "Fetching…" meanwhile. */
 export const addLink = (url: string, to: string | null): Promise<AttachmentInput | null> =>
   addWhile(

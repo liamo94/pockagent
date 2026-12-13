@@ -17,7 +17,7 @@ const { text, durationInSeconds } = await transcribe({ model, audio: bytes })
 There's no conversation, no system prompt and nothing streamed back: one file goes up, one
 transcript comes down. Providers that have one say so on their definition (`transcription` in
 `core/ai/models/definition.ts`); today that's OpenAI's `gpt-transcribe`, plus Mock's in
-development. Your Mac has one too (below). `chooseTranscription` picks which transcribes each
+development. One that also tells who said what says `speakers`: Google's (below). Your Mac has one too (below). `chooseTranscription` picks which transcribes each
 file, and `core/ai/transcription.ts` does the rest.
 
 ## On your Mac
@@ -83,6 +83,27 @@ Your Mac takes any size. OpenAI takes files up to 25 MB, about 25 minutes of aud
 normal quality: a bigger file is shrunk first with macOS's `afconvert` to one channel at 16 kHz
 and 24 kbps, which is how transcription models listen anyway, and fits about two hours. Ogg and
 WebM, which macOS can't read, have to be under 25 MB to start with.
+
+## Who said what
+
+A transcript is just the words. In a meeting, who said them matters as much, and the chat model
+can't tell from the text alone. Telling voices apart is a job of its own, **diarization**: the
+model hears where one voice stops and another starts, and labels each stretch "Speaker 1",
+"Speaker 2". It doesn't know who anyone is, only that these stretches sound like the same person,
+so naming them is yours ("Name speakers…").
+
+OpenAI's last model that did it shuts in February 2027, and its new one doesn't, so pockagent
+asks Google's `gemini-transcribe-1`, with its diarization switch on (8.14,
+`core/ai/diarization.ts`). Google labels each stretch of its reply with a speaker (`spk:0`), which
+pockagent turns into a line per turn. Two things follow from how it works:
+
+- **The labels only mean something within one request.** Google can label up to 15 minutes at a
+  time, so a longer recording goes in parts, and "Speaker 1" in one part is just whoever spoke
+  first there. Each part says so.
+- **The AI SDK's tidy result left the labels out.** `transcribe()` hands back text and segment
+  times, the same for every provider, and Google's `speaker` isn't one of those fields. So for
+  this pockagent goes one level down, to the model's own `doGenerate`, whose reply keeps the raw
+  body. A common shape across providers is handy until you need what makes one different.
 
 ## Video
 

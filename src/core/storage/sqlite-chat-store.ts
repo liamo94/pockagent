@@ -561,10 +561,12 @@ interface PromptRow {
 }
 
 /** What's saved of an audio file's info: not its transcript, which is saved as its text. */
-const audioMeta = ({ seconds, words, video }: NonNullable<AttachmentInput['audio']>): AudioInfo => ({
+const audioMeta = ({ seconds, words, video, speakers, names }: NonNullable<AttachmentInput['audio']>): AudioInfo => ({
   seconds,
   words,
   ...(video && { video }),
+  ...(speakers && { speakers }),
+  ...(names && { names }),
 })
 
 const toPrompt = (row: PromptRow, attachments: AttachmentMeta[]): SavedPrompt => ({

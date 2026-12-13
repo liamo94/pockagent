@@ -3,6 +3,7 @@ import { transcribe } from 'ai'
 import { audioType, countWords, macReadsAudio, MAX_AUDIO_BYTES } from '@shared/audio'
 import { LOCAL_ONLY } from '@shared/local-only'
 import type { AudioInfo, ModelPrice, ModelRef, RequestLabel } from '@shared/types'
+import { joinParts, MAX_SPEAKER_SECONDS, speakerTurns } from './diarization'
 import { describeError } from './errors'
 import type { LogUsage } from './usage-meter'
 
@@ -108,6 +109,13 @@ export class Transcriber {
       shrink: (data: Uint8Array, name: string) => Promise<Uint8Array>
       /** How long audio is (macOS's afinfo), or null when it can't tell. Asked last, when no one else knows. */
       measure?: (data: Uint8Array, name: string) => Promise<number | null>
+      /**
+       * The model that tells who said what (8.14), for `chatId`: Gemini's, or null when there's no
+       * key for one. Throws a sentence when it can't be used (local-only mode).
+       */
+      speakers?: (chatId: string) => Promise<TranscriptionChoice | null>
+      /** Audio cut into M4As of `seconds` each (macOS's avconvert), for speakers in a long recording. */
+      split?: (data: Uint8Array, name: string, seconds: number) => Promise<Uint8Array[]>
       /** Wraps the model so the inspector records the call, when Record requests is on (RequestRecorder). */
       record?: (
         model: TranscriptionModelV4,
@@ -188,6 +196,76 @@ export class Transcriber {
     this.logCall(input.chatId, choice, seconds)
     const text = result.text.trim()
     return { text, info: { seconds, words: countWords(text) }, ...sent }
+  }
+
+  /**
+   * Transcribes audio again, telling who said what (8.14): "Speaker 1: …" a line per turn, by
+   * Google's model, for `chatId`. A recording longer than Google labels at once goes in parts
+   * (MAX_SPEAKER_SECONDS each), each saying where it starts. `signal` stops it. Resolves to the
+   * labelled transcript, with the audio as it was. Throws a sentence to show you.
+   */
+  async labelSpeakers(input: {
+    name: string
+    data: Uint8Array
+    seconds: number | null
+    chatId: string
+    signal?: AbortSignal
+  }): Promise<Transcribed> {
+    const { name, signal } = input
+    const type = audioType(name)
+    if (!type) throw new Error(`${name} isn’t an audio file pockagent can read.`)
+    const choice = await this.deps.speakers?.(input.chatId)
+    if (!choice) throw new Error('Add a Gemini key in Settings to tell who said what.')
+    let sent = { data: input.data, mediaType: type }
+    if (choice.maxBytes && sent.data.byteLength > choice.maxBytes) {
+      if (!macReadsAudio(name)) throw new Error(`${name} is too big to tell its speakers apart.`)
+      sent = { data: await this.deps.shrink(input.data, name), mediaType: 'audio/mp4' }
+    }
+    const seconds = input.seconds ?? (await this.deps.measure?.(sent.data, name)) ?? null
+    let parts = [sent]
+    if (seconds !== null && seconds > MAX_SPEAKER_SECONDS) {
+      if (!this.deps.split || !macReadsAudio(name)) {
+        throw new Error(`${name} is longer than 15 minutes, so it has to be cut into parts, which only works on a Mac.`)
+      }
+      parts = (await this.deps.split(sent.data, name, MAX_SPEAKER_SECONDS)).map((data) => ({
+        data,
+        mediaType: 'audio/mp4',
+      }))
+    }
+    const label: RequestLabel = { kind: 'transcription', chatId: input.chatId, fileName: name }
+    const model =
+      this.deps.record?.(choice.model, { ref: choice.ref, label, price: choice.price, seconds }) ?? choice.model
+    const read: { text: string; speakers: number }[] = []
+    for (const part of parts) {
+      signal?.throwIfAborted()
+      let body: unknown
+      try {
+        // The AI SDK's transcribe() leaves Google's speaker labels out of its result, so this asks
+        // the model itself, whose reply keeps the body they're in.
+        const result = await model.doGenerate({
+          audio: part.data,
+          mediaType: part.mediaType,
+          providerOptions: { google: { diarization: true } },
+          ...(signal ? { abortSignal: signal } : {}),
+        })
+        body = result.response.body
+      } catch (error) {
+        if (signal?.aborted) throw new Error(`Stopped telling who said what in ${name}.`, { cause: error })
+        throw new Error(`Who said what in ${name} couldn’t be worked out. ${describeError(error)}`, { cause: error })
+      }
+      const turns = speakerTurns(body)
+      if (!turns) throw new Error(`No voices were found in ${name}.`)
+      read.push(turns)
+    }
+    this.logCall(input.chatId, choice, seconds)
+    const { text, speakers } = joinParts(read, MAX_SPEAKER_SECONDS)
+    return {
+      text,
+      info: { seconds, words: countWords(text), speakers },
+      name,
+      mediaType: type,
+      data: input.data,
+    }
   }
 
   private logCall(chatId: string, choice: TranscriptionChoice, seconds: number | null, estimated = false): void {

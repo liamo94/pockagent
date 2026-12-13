@@ -320,3 +320,90 @@ describe('chooseTranscription', () => {
     )
   })
 })
+
+describe('Transcriber.labelSpeakers (8.14)', () => {
+  /** Google's model: answers with two voices, and says how many bytes it heard each time. */
+  const google = (): TranscriptionModelV4 & { heard: number[] } => {
+    const heard: number[] = []
+    return {
+      heard,
+      specificationVersion: 'v4',
+      provider: 'google',
+      modelId: 'gemini-transcribe-1',
+      doGenerate: async ({ audio, providerOptions }) => {
+        heard.push((audio as Uint8Array).byteLength)
+        expect(providerOptions).toEqual({ google: { diarization: true } })
+        const annotations = [
+          { type: 'word_info', speaker: 'spk:0', text: 'Hello.' },
+          { type: 'word_info', speaker: 'spk:1', text: 'Hi.' },
+        ]
+        return {
+          text: 'Hello. Hi.',
+          segments: [],
+          language: undefined,
+          durationInSeconds: undefined,
+          warnings: [],
+          response: {
+            timestamp: new Date(0),
+            modelId: 'gemini-transcribe-1',
+            body: { steps: [{ content: [{ type: 'text', text: 'Hello. Hi.', annotations }] }] },
+          },
+        }
+      },
+    }
+  }
+  const make = (speakers: (TranscriptionModelV4 & { heard: number[] }) | null) => {
+    const logged: UsageEntry[] = []
+    const split = vi.fn(async (_: Uint8Array, __: string, seconds: number) =>
+      [new Uint8Array(3), new Uint8Array(4)].slice(0, seconds ? 2 : 1),
+    )
+    const transcriber = new Transcriber({
+      model: async () => null,
+      speakers: async () =>
+        speakers && {
+          model: speakers,
+          ref: { providerId: 'gemini', modelId: 'gemini-transcribe-1' },
+          price: { input: 0, output: 0, audioMinute: 0.0032 },
+        },
+      split,
+      shrink: async () => new Uint8Array(1),
+      log: (entry) => logged.push(entry),
+      now: () => 5,
+    })
+    return { transcriber, logged, split }
+  }
+
+  it('labels who said what and logs it, keeping the audio as it was', async () => {
+    const google1 = google()
+    const { transcriber, logged, split } = make(google1)
+    const audio = new Uint8Array(10)
+    const done = await transcriber.labelSpeakers({ name: 'call.m4a', data: audio, seconds: 60, chatId: 'c' })
+    expect(done).toMatchObject({
+      text: 'Speaker 1: Hello.\nSpeaker 2: Hi.',
+      info: { seconds: 60, words: 6, speakers: 2 },
+      data: audio,
+    })
+    expect(split).not.toHaveBeenCalled()
+    expect(logged[0]!.usage).toMatchObject({ audioSeconds: 60 })
+  })
+
+  it('sends a recording over 15 minutes in parts', async () => {
+    const google1 = google()
+    const { transcriber, split } = make(google1)
+    const done = await transcriber.labelSpeakers({
+      name: 'call.m4a',
+      data: new Uint8Array(10),
+      seconds: 1200,
+      chatId: 'c',
+    })
+    expect(split).toHaveBeenCalledWith(expect.any(Uint8Array), 'call.m4a', 900)
+    expect(google1.heard).toEqual([3, 4])
+    expect(done.text).toContain('[Part 2 of 2, from 15:00; speaker numbers start again]')
+  })
+
+  it('says to add a Gemini key when there’s none', async () => {
+    await expect(
+      make(null).transcriber.labelSpeakers({ name: 'call.m4a', data: new Uint8Array(1), seconds: 5, chatId: '' }),
+    ).rejects.toThrow('Add a Gemini key in Settings to tell who said what.')
+  })
+})

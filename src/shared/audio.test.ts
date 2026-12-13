@@ -46,6 +46,9 @@ describe('audio', () => {
     )
     expect(videoTip('Call.mov')).toBeNull()
     expect(audioSummary({ seconds: 720, words: 1500, video: 'Call.mov' })).toBe('12:00 · 1,500 words · from video')
+    expect(audioSummary({ seconds: 720, words: 1500, speakers: 2, video: 'Call.mov' })).toBe(
+      '12:00 · 1,500 words · 2 speakers · from video',
+    )
   })
 
   it('prices transcription by the minute', () => {

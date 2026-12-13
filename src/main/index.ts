@@ -23,6 +23,7 @@ import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
 import { today } from '@shared/placeholders'
+import { LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
@@ -367,6 +368,15 @@ async function start(): Promise<void> {
         }),
       shrink: (data, name) => platform.shrinkAudio(data, name),
       measure: (data, name) => platform.audioSeconds(data, name),
+      // Who said what goes to Google (8.14), the chat's key first, so not in local-only mode.
+      speakers: async (chatId) => {
+        if (settings.settings.localOnly) throw new Error(`${LOCAL_ONLY}, so who said what can’t go to Google.`)
+        return providers.speakersModel(
+          undefined,
+          ((chatId ? await store.getChat(chatId) : null)?.model ?? settings.settings.defaultModel)?.providerId,
+        )
+      },
+      split: (data, name, seconds) => platform.splitAudio(data, name, seconds),
       record: (model, info) => recorder.wrapTranscription(model, info),
       log: logUsage,
     }),

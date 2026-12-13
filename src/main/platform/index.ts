@@ -44,6 +44,8 @@ export interface Platform {
    * has no sound or can't be read.
    */
   soundtrack(video: { path: string } | { data: Uint8Array }, name: string, signal?: AbortSignal): Promise<Uint8Array>
+  /** Audio cut into M4As of `seconds` each (8.14), for telling speakers apart in a long recording. */
+  splitAudio(data: Uint8Array, name: string, seconds: number): Promise<Uint8Array[]>
   /**
    * Marks a file we wrote for another app as from outside, as a browser marks a download (macOS:
    * the quarantine flag), so the OS asks before anything in it runs. Never throws.
@@ -91,6 +93,9 @@ const fallback: Platform = {
   audioSeconds: async () => null,
   soundtrack: async () => {
     throw new Error('Transcribing a video only works on macOS so far.')
+  },
+  splitAudio: async () => {
+    throw new Error('Cutting audio into parts only works on macOS so far.')
   },
   quarantine: async () => {},
   appPath: async () => null,

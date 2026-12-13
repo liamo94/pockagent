@@ -1,4 +1,5 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { SPEAKERS_MODEL, SPEAKERS_PRICE } from '@shared/audio'
 import type { ModelInfo } from '@shared/types'
 import { withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
@@ -101,6 +102,14 @@ export const gemini: ApiKeyProvider = {
     return geminiModels(listed)
   },
   languageModel: (key, modelId, fetch) => createGoogleGenerativeAI({ apiKey: key, fetch })(modelId),
+  // Who said what (8.14): Google's transcription model labels speakers, which OpenAI's doesn't.
+  // Inline audio goes up to 100 MB a request.
+  speakers: {
+    modelId: SPEAKERS_MODEL,
+    price: SPEAKERS_PRICE,
+    maxBytes: 90 * 1024 * 1024,
+    model: (key, fetch) => createGoogleGenerativeAI({ apiKey: key, fetch }).transcription(SPEAKERS_MODEL),
+  },
   // Gemini's thoughts come only with `includeThoughts`, beside the level the AI SDK works out.
   showThinking: (params) =>
     params.reasoning === 'none'

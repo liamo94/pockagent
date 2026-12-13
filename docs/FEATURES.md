@@ -110,9 +110,17 @@ code (closing fences, ↩ and Tab inside a code block).
   like audio; the soundtrack is kept, not the video.
 - **Video frames as pictures** (Ongoing). A few still frames of a video, for models that see, so
   a screen recording or a slide talk keeps what was shown, not just what was said.
-- **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
+- **Who said what** (shipped, 8.14). "Who said what" on a recording labels its speakers with
+  Google's transcription model, and "Name speakers…" turns Speaker 1 into a name.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._
+- **Who said what for sent recordings** (Ongoing). "Who said what" and "Name speakers…" are only
+  in the composer; a recording already in a chat could get them too.
+- **The same speaker across parts** (Ongoing). A recording over 15 minutes is labelled in parts,
+  and each numbers its speakers afresh. Matching voices between parts would keep Speaker 1 the
+  same person throughout.
+  _Idea: speaker embeddings: a model turns a stretch of voice into numbers, and stretches whose
+  numbers are close are the same person._
 - **Ticked files as they are when you send** (shipped). A folder's ticked files, and files
   attached by `@path`, are read again when you send if they've changed, so a draft left for an
   hour doesn't send the old version of a file you've since changed.

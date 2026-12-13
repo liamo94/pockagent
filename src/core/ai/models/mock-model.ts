@@ -653,7 +653,12 @@ export class MockModel implements LanguageModelV4 {
 export class MockTranscriptionModel implements TranscriptionModelV4 {
   readonly specificationVersion = 'v4'
   readonly provider = 'mock'
-  readonly modelId = 'mock-transcribe'
+  readonly modelId: string
+
+  /** `speakers`: answers as Gemini does when asked who said what (8.14), with two speakers. */
+  constructor(private readonly options: { speakers?: boolean } = {}) {
+    this.modelId = options.speakers ? 'mock-speakers' : 'mock-transcribe'
+  }
 
   async doGenerate({
     audio,
@@ -665,6 +670,36 @@ export class MockTranscriptionModel implements TranscriptionModelV4 {
     // Stops when its chip is removed, as a real one does (7.22).
     await sleep(800, undefined, { signal: abortSignal })
     const size = typeof audio === 'string' ? Math.round((audio.length * 3) / 4) : audio.byteLength
+    if (this.options.speakers) {
+      const turns = [
+        ['spk:0', `This is Mock telling ${Math.round(size / 1024)} KB of audio apart.`],
+        ['spk:1', 'And this is its second voice.'],
+        ['spk:0', 'Add a Gemini key for real speakers.'],
+      ]
+      const body = {
+        status: 'completed',
+        steps: [
+          {
+            type: 'model_output',
+            content: [
+              {
+                type: 'text',
+                text: turns.map(([, text]) => text).join(' '),
+                annotations: turns.map(([speaker, text]) => ({ type: 'word_info', speaker, text })),
+              },
+            ],
+          },
+        ],
+      }
+      return {
+        text: body.steps[0]!.content[0]!.text,
+        segments: [],
+        language: 'en',
+        durationInSeconds: undefined,
+        warnings: [],
+        response: { timestamp: new Date(), modelId: this.modelId, body },
+      }
+    }
     return {
       text: `This is Mock's transcript of ${Math.round(size / 1024)} KB of audio. Add an OpenAI key for a real one.`,
       segments: [],

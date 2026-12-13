@@ -1,4 +1,5 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
+import { namedTranscript } from '@shared/audio'
 import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
 import { documentRuns, pictureMarker, picturePlan, type PictureGoing } from '@shared/documents'
@@ -241,7 +242,14 @@ async function userMessage(
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || noPdfText(a.name)) })
     else if (a.kind === 'document') content.push(...(await documentParts(a, stored, pictures)))
     else if (a.kind === 'audio')
-      content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no speech in it]`) })
+      content.push({
+        type: 'text',
+        // With the names you gave its speakers, when it says who said what (8.14).
+        text: inlineFile(
+          a.name,
+          namedTranscript(stored.text ?? '', a.audio?.names) || `[${a.name} has no speech in it]`,
+        ),
+      })
     else if (a.kind === 'page' && a.page)
       content.push({ type: 'text', text: inlinePage(a.page, new TextDecoder().decode(stored.data)) })
     else if (a.kind === 'folder')
