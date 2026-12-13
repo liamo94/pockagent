@@ -15,6 +15,21 @@ describe('estimateDraft', () => {
     const file = { kind: 'text' as const, name: 'a.md', data: bytes(400) }
     expect(estimateDraft('', [image, file])).toBe(4 + IMAGE_TOKENS + Math.ceil(424 / 4))
   })
+
+  it('counts a Word or PowerPoint file’s pictures for a model that sees, up to a file’s cap (8.10)', () => {
+    const picture = (i: number) => ({ at: 0, path: `ppt/media/image${i}.png` })
+    const pictures = [...Array.from({ length: 25 }, (_, i) => picture(i)), { ...picture(99), unreadable: 'EMF' }]
+    const deck = {
+      kind: 'document' as const,
+      name: 'deck.pptx',
+      data: bytes(10),
+      document: { format: 'powerpoint' as const, chars: 380, words: 60, parts: 3, pictures },
+    }
+    const text = 4 + Math.ceil((380 + 'deck.pptx'.length + 20) / 4)
+    expect(estimateDraft('', [deck])).toBe(text)
+    expect(estimateDraft('', [deck], undefined, true)).toBe(text + 20 * IMAGE_TOKENS)
+    expect(estimateDraft('', [{ ...deck, noPictures: true }], undefined, true)).toBe(text)
+  })
 })
 
 describe('composerCount', () => {

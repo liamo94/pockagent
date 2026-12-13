@@ -267,8 +267,8 @@ pages, and Backspace goes back.
 - **Pin or star chat** (Phase 11).
 - **New temporary chat and Keep this chat** (shipped). ⇧⌘N, kept in memory until you leave it.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
-  folder…, side by side so "att" lists them all, and in the composer's attach button menu. Link
-  code joins them in Phase 8.
+  folder…, side by side so "att" lists them all, and in the composer's attach button menu, with
+  Link code… (8.3) as "Code lines…".
 - **Next unread chat and Running chats** (shipped). With replies running in the background, this
   is how you find the one that just finished.
 - **Reopen deleted chat** (shipped). The undo toast goes after a few seconds. This brings back

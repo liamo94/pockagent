@@ -653,7 +653,9 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
 - **The composer counts the next request as you type,** left of Send, from 80% of what the model
   can read: the chat's size plus an estimate of your message and attachments, against that limit
   ("113K / 136K"), amber, and red past it. Below 80% it's hidden, as noise you don't need; ⌘K →
-  Chat info has the numbers any time. Drafts are never sent to be counted.
+  Chat info has the numbers any time. Drafts are never sent to be counted. A Word or PowerPoint
+  file's pictures count for a model that sees, up to a file's 20, unless you turned them off
+  (end-of-phase review of Phase 8: only its text counted).
 - **Counting exactly is a choice in Chat info, not automatic.** It's free, but it's a network
   call, and the provider's count already arrives with every reply. Not in the inspector, as
   planned: a sent request already has the provider's count there, as tokens in. It counts by
@@ -1413,7 +1415,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     code. Changed files just go fresh, with nothing to confirm. One that's gone, or can't be read
     now, stops ↩ once ("notes.md is gone since you attached it"), and the next ↩ sends without it.
     A folder whose handle main has forgotten (past 100) keeps what was read. A message queued
-    behind a running reply is freshened when you press ↩, not when it goes.
+    behind a running reply is freshened when you press ↩, not when it goes. A file read again
+    keeps what you chose for it, a PDF as text or an Office file without its pictures (8.10), and
+    one Pages, Numbers or Keynote exported (8.11) is read again as the file it came from, since
+    that's what changed (end-of-phase review: the choice was dropped, and the export failed to
+    read, stopping ↩).
   - **Main only reads files inside a folder you picked, dropped or typed,** by a handle it gave
     out, and refuses `..` and symlinks that lead outside it. It keeps the last 100 handles; a chip
     older than that says to attach the folder again. Saved prompts can't hold a folder or a page

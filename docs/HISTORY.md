@@ -289,12 +289,18 @@ and at the end.
 Then ⌘K, several keys per provider and back from Settings went into the plan (#164), and Liam's
 ideas before Phase 8 (#165).
 
-## Phase 8: Files and folders (from 12 December 2026)
+## Phase 8: Files and folders (12 to 13 December 2026)
 
-Planned with Liam before any code (in ROADMAP.md's Phase 8 section): four groups, a review after
+Planned with Liam before any code, in ROADMAP.md until the phase ended: four groups, a review after
 each of the first three and one at the end. A, ⌘K first, since most of the phase's features are
 ⌘K pages, with the Fix-first items that touch its keys and search; B, folders; C, accounts,
-projects and handing off, with the rest of 8.15; D, documents and audio.
+projects and handing off, with the rest of 8.15; D, documents and audio. Decided while planning: a
+project is a folder, not a group; linking a folder sends the model nothing by itself; Claude Code
+keeps running in an empty folder until Phase 9 decides whether it runs in the linked one, since
+loading a repo's own settings would load its hooks; and each extra key is its own provider. Group
+D got a review of its own too, so reviews ended up after each group and at the end. 8.13 and 8.14
+were to be one paid OpenAI sitting, but OpenAI's speaker model is going with no replacement, so
+8.14 went to Google.
 
 - **Back to the chat from Settings, by keyboard** (Fix first): ⌘, toggles Settings, ⌘[ goes back.
   #166
@@ -362,3 +368,6 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   weren't; "Who said what" counting its labels as words and not logging parts paid for before
   one failed; a pasted video read whole before its size was checked; old files that couldn't be
   read being read again on every send; and more. Two follow-ups. #198
+- **End-of-phase review** of all of Phase 8: a ticked or `@path` file that changed before sending
+  lost "Send without pictures", and one read with Pages failed to read again; the composer's count
+  left out Office files' pictures; the roadmap's Phase 8 section moved here. #PR

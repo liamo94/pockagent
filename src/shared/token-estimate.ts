@@ -1,3 +1,4 @@
+import { PICTURES_A_FILE } from './documents'
 import { formatTokens } from './format'
 import type { AttachmentInput, ContextSize, ModelLimits } from './types'
 
@@ -47,11 +48,14 @@ export const estimateTextTokens = (text: string): number => Math.ceil(text.lengt
  * A message you haven't sent yet, as buildContext will send it: images as images, text files
  * inlined as `<file name="…">` blocks (about 20 characters around the file's), Office files as
  * their text, audio as its transcript, and PDFs as files where `pdfAsFile` says so, otherwise as their text (shared/pdf.ts).
+ * For a model that `seesImages`, a Word or PowerPoint file's pictures count too, up to a file's
+ * cap, unless you turned them off (8.10).
  */
 export function estimateDraft(
   text: string,
-  attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data' | 'pdf' | 'document' | 'audio'>[],
+  attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data' | 'pdf' | 'document' | 'audio' | 'noPictures'>[],
   pdfAsFile: (index: number) => boolean = () => false,
+  seesImages = false,
 ): number {
   if (!text.trim() && attachments.length === 0) return 0
   const wrapped = (chars: number, name: string): number => Math.ceil((chars + name.length + 20) / CHARS_PER_TOKEN)
@@ -59,7 +63,15 @@ export function estimateDraft(
     (total, a, i) => {
       if (a.kind === 'image') return total + IMAGE_TOKENS
       // An Office file goes as its text; until main has read it, its zipped size is a guess.
-      if (a.kind === 'document') return total + wrapped(a.document?.chars ?? a.data.byteLength, a.name)
+      if (a.kind === 'document') {
+        const pictures =
+          seesImages && !a.noPictures ? (a.document?.pictures?.filter((p) => !p.unreadable).length ?? 0) : 0
+        return (
+          total +
+          wrapped(a.document?.chars ?? a.data.byteLength, a.name) +
+          Math.min(pictures, PICTURES_A_FILE) * IMAGE_TOKENS
+        )
+      }
       // Audio goes as its transcript; until it has one, it adds nothing.
       if (a.kind === 'audio') return total + (a.audio ? wrapped(a.audio.transcript.length, a.name) : 0)
       if (a.kind !== 'pdf') return total + wrapped(a.data.byteLength, a.name)

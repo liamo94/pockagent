@@ -1088,12 +1088,14 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
   const models = useStore((s) => s.models)
   const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chatId ? s.contextSize.size : null))
   const pdfs = usePdfSending(attachments)
+  const modelInfo = useCurrentModelInfo()
   const count = composerCount({
     chat: size,
     draft: estimateDraft(
       text,
       attachments.map((a) => a.input),
       (i) => !!pdfs.sending(attachments[i]!)?.asFile,
+      seesImages(modelInfo),
     ),
     modelName: modelName(models, chat?.model),
   })

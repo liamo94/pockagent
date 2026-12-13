@@ -27,69 +27,13 @@ to each other. "Concept page" means the change adds or updates a page in
    selected text, screenshots, quick answers and every kind of attachment. Phase 5, done, made
    replies render better and stay fast: diagrams, maths, previews, images and formatted copy.
    Phase 6, done, gave control over the model and its context.
-3. **Phase 7, done, added privacy before Phase 8 starts pulling files into chats,** and Phase 9
+3. **Phase 7, done, added privacy before Phase 8 pulled files into chats.** Phase 8, done, gave
+   chats folders, projects and more kinds of files, and made ⌘K the way to all of it. Phase 9
    lets the model act through tools.
 4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
-
-## Phase 8: Files and folders
-
-The order agreed at the start of the phase, one PR a task, in four groups with a review after
-each of the first three and one at the end:
-
-- **A. ⌘K first,** since most of this phase's features are ⌘K pages: the Fix-first items that
-  touch its keys and search (back from Settings, no default Delete shortcut, active chats first
-  in search, switching models by key, and Remember Pin window), then 15's foundations: the audit,
-  ranking, scopes with suggestions, and the action panel.
-- **B. Folders:** 1, 2, 3, 12, 5 and 4.
-- **C. Accounts, projects and handing off:** 16 (API keys, then a second Claude Code login), 6,
-  7, 8, then the rest of 15 (typed arguments with asking from ⌘K, every setting, previews).
-- **D. Documents and audio:** 9, 10, 11, then 13 and 14 in one sitting with the OpenAI key.
-
-Decided while planning: a project (6) is a folder, not a group; linking a folder sends the model
-nothing by itself; Claude Code keeps running in an empty folder until Phase 9 decides whether it
-runs in the linked one, since loading a repo's own settings would load its hooks; and 16 makes
-each extra key its own provider.
-
-6. **Projects.** Done (8.6): a project is a folder you named and gave instructions, notes and
-   defaults for new chats; chats linked to it, or a folder inside it, are in it. Folders Claude
-   Code or Codex work in become projects when linked.
-7. **Chats by folder.** Done (8.7): the sidebar shows one project's or folder's chats until you
-   clear it, rows name their project or folder, and ⌘K finds chats by folder and lists one's.
-8. **Continue on…** Done (8.8): ⌘K hands the chat, as a summary or in full, to Claude Code,
-   Codex, Claude, ChatGPT, T3 Code, or claude/codex in Ghostty, in its folder where the app takes
-   one, ready to send.
-9. **Scans to models that only read text.** Done (8.9): a PDF's pages without text of their own
-   are read on your Mac with Vision when you attach it, up to 100, and their text goes with the
-   typed pages', marked as read from a scan.
-10. **Pictures in Office files.** Done (8.10): Word's and PowerPoint's pictures go to models that
-    see, each after the text where it sat (up to 20 a file, 50 a request), and their charts go to
-    every model as tables of their numbers.
-11. **More document formats.** Done (8.11): `.doc` and RTF through `textutil`, OpenDocument read
-    in full, old Excel and PowerPoint and Pages, Numbers and Keynote as Spotlight's text, and
-    "Read with Pages" (Numbers, Keynote) exporting a copy as Office's own format for all of it.
-13. **Video files.** Done (8.13): a `.mp4`, `.mov` or `.m4v` video's soundtrack is taken out on
-    your Mac (`avconvert`, from its path), shrunk to speech quality and transcribed like audio;
-    the soundtrack is kept, not the video.
-14. **Who said what.** Done (8.14): OpenAI's speaker model shuts down with no replacement, so
-    "Who said what" on a recording asks Google's `gemini-transcribe-1` to label its speakers, in
-    15-minute parts for longer ones, and "Name speakers…" puts names in their place.
-15. **A more powerful ⌘K** (Liam, before Phase 8). Most of this phase's features are ⌘K pages
-    (Link folder, Link chats, Continue on…), so its foundations go first. The audit is done:
-    every chat- and app-level button has a command, ⌘K finds a command by its name as well as its
-    label, a command that doesn't apply says why once you search for it, and the palette is one
-    file per page (`components/palette/`). Ranking by how often and lately you pick, aliases,
-    typo tolerance (`nearmatch`) and a fast "Open chat…" with thousands of chats are done too,
-    and so are scopes (`>` `@` `/` `#`), a Suggested group before you type, and actions on a
-    result (⌘↩), typed arguments with asking from ⌘K (8.15e), every setting (8.15f), and
-    previews beside the list in the expanded window (8.15g). All done.
-16. **More than one key or account per provider** (Liam, before Phase 8). Done: several API keys
-    per provider (8.16a) and a second Claude Code login (8.16b). Each extra key or login is a
-    provider of its own, "Anthropic · Work" or "Claude Code · Work", with its own models, usage
-    and limit, and nothing falls over between them. A project (8.6) will pick its key, which is
-    where it pays: a work folder always bills the work key.
 
 ## Phase 9: Tools, MCP and agents
 
