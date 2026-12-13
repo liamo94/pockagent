@@ -44,9 +44,18 @@ export function pdfText(pages: PdfPage[], unread: number[] = []): string {
   return shown.join('\n\n')
 }
 
-/** "Page 7", "Pages 101–140". */
-const pageList = (pages: number[]): string =>
-  pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages[0]}–${pages.at(-1)}`
+/** "Page 7", "Pages 101–140", "Pages 101–120, 125 and 130–140": scans needn't be one run of pages. */
+function pageList(pages: number[]): string {
+  if (pages.length === 1) return `Page ${pages[0]}`
+  const runs: [number, number][] = []
+  for (const page of pages) {
+    const last = runs.at(-1)
+    if (last && page === last[1] + 1) last[1] = page
+    else runs.push([page, page])
+  }
+  const named = runs.map(([from, to]) => (from === to ? String(from) : `${from}–${to}`))
+  return `Pages ${named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`}`
+}
 
 /** The last few read, by their bytes: attaching a PDF reads it, and sending it reads it again. */
 const recent = new Map<string, ReadPdf>()

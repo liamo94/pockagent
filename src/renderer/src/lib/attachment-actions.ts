@@ -40,7 +40,9 @@ export function attachmentActions(
     page?: PageInfo
     chat?: ChatLink
     described?: boolean
-    document?: { pictures?: DocumentPicture[] }
+    document?: { pictures?: DocumentPicture[]; noPictures?: boolean }
+    /** One in the composer you chose to send without its pictures (8.10). */
+    noPictures?: boolean
     audio?: AudioInfo
   },
   /** A saved attachment's ID, or one in the composer with its bytes, and its text if it has some. */
@@ -66,7 +68,7 @@ export function attachmentActions(
                 // A sent recording's speakers by the names you gave them (8.14).
                 text: 'id' in from ? namedTranscript(text ?? '', a.audio?.names) : (text ?? ''),
                 kind: textKind,
-                ...(list?.length && { pictures: { list, file } }),
+                ...(list?.length && { pictures: { list, file, off: !!(a.document?.noPictures || a.noPictures) } }),
               })
             if ('id' in from) reportErrors(api.attachments.text(from.id).then(show))
             else show(draftText ?? '')

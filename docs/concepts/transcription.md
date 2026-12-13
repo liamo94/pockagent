@@ -99,7 +99,9 @@ pockagent turns into a line per turn. Two things follow from how it works:
 
 - **The labels only mean something within one request.** Google can label up to 15 minutes at a
   time, so a longer recording goes in parts, and "Speaker 1" in one part is just whoever spoke
-  first there. Each part says so.
+  first there. Each part says so. Each part is also its own paid request: Google charges for
+  one as soon as it's done, whatever happens to the next, so pockagent logs each part's cost as it
+  comes back rather than once at the end.
 - **The AI SDK's tidy result left the labels out.** `transcribe()` hands back text and segment
   times, the same for every provider, and Google's `speaker` isn't one of those fields. So for
   this pockagent goes one level down, to the model's own `doGenerate`, whose reply keeps the raw

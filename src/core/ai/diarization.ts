@@ -61,3 +61,6 @@ export function joinParts(
     .join('\n\n')
   return { text, speakers: Math.max(...parts.map((p) => p.speakers)) }
 }
+
+/** A transcript from speakerTurns without its "Speaker 1:" labels, for counting its words. */
+export const withoutLabels = (text: string): string => text.replace(/^Speaker \d+: /gm, '')

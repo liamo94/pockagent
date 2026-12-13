@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: a long job split up is several bills (Review 4 of Phase 8)
+
+- **There's no "all or nothing" across requests.** A recording over 15 minutes goes to Google's
+  speaker model in parts, and each part is a request Google charges for once it answers. If part
+  three fails, parts one and two were still paid for. pockagent logged the cost only after the
+  last part worked, so a failed run showed $0. Cost has to be counted per request, as each comes
+  back.
+- **A transcript's labels aren't speech.** "Speaker 1:" on every turn is text the chat model
+  reads (and pays tokens for), but it isn't something anyone said, so counting it as words made
+  a short clip look three times longer.
+
+See [transcription](concepts/transcription.md#who-said-what).
+
 ## 2026-12-13: telling voices apart isn't knowing who's speaking (8.14 Who said what)
 
 - **Diarization groups sounds, it doesn't recognise people.** Google's model heard two macOS

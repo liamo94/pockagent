@@ -3,7 +3,7 @@ import { transcribe } from 'ai'
 import { audioType, countWords, macReadsAudio, MAX_AUDIO_BYTES } from '@shared/audio'
 import { LOCAL_ONLY } from '@shared/local-only'
 import type { AudioInfo, ModelPrice, ModelRef, RequestLabel } from '@shared/types'
-import { joinParts, MAX_SPEAKER_SECONDS, speakerTurns } from './diarization'
+import { joinParts, MAX_SPEAKER_SECONDS, speakerTurns, withoutLabels } from './diarization'
 import { describeError } from './errors'
 import type { LogUsage } from './usage-meter'
 
@@ -216,18 +216,24 @@ export class Transcriber {
     if (!type) throw new Error(`${name} isn’t an audio file pockagent can read.`)
     const choice = await this.deps.speakers?.(input.chatId)
     if (!choice) throw new Error('Add a Gemini key in Settings to tell who said what.')
-    let sent = { data: input.data, mediaType: type }
+    let sent = { name, data: input.data, mediaType: type }
     if (choice.maxBytes && sent.data.byteLength > choice.maxBytes) {
       if (!macReadsAudio(name)) throw new Error(`${name} is too big to tell its speakers apart.`)
-      sent = { data: await this.deps.shrink(input.data, name), mediaType: 'audio/mp4' }
+      // The smaller copy is an M4A, and it's named as one for the Mac's tools that read it next.
+      sent = {
+        name: name.replace(/\.[^.]+$/, '.m4a'),
+        data: await this.deps.shrink(input.data, name),
+        mediaType: 'audio/mp4',
+      }
     }
-    const seconds = input.seconds ?? (await this.deps.measure?.(sent.data, name)) ?? null
+    const seconds = input.seconds ?? (await this.deps.measure?.(sent.data, sent.name)) ?? null
     let parts = [sent]
     if (seconds !== null && seconds > MAX_SPEAKER_SECONDS) {
       if (!this.deps.split || !macReadsAudio(name)) {
         throw new Error(`${name} is longer than 15 minutes, so it has to be cut into parts, which only works on a Mac.`)
       }
-      parts = (await this.deps.split(sent.data, name, MAX_SPEAKER_SECONDS)).map((data) => ({
+      parts = (await this.deps.split(sent.data, sent.name, MAX_SPEAKER_SECONDS)).map((data) => ({
+        name: sent.name,
         data,
         mediaType: 'audio/mp4',
       }))
@@ -236,7 +242,10 @@ export class Transcriber {
     const model =
       this.deps.record?.(choice.model, { ref: choice.ref, label, price: choice.price, seconds }) ?? choice.model
     const read: { text: string; speakers: number }[] = []
-    for (const part of parts) {
+    // Each part is logged once it's done, so parts paid for before one fails, or you stop it, count.
+    const partSeconds = (i: number): number | null =>
+      seconds === null ? null : Math.min(MAX_SPEAKER_SECONDS, seconds - i * MAX_SPEAKER_SECONDS)
+    for (const [i, part] of parts.entries()) {
       signal?.throwIfAborted()
       let body: unknown
       try {
@@ -253,15 +262,16 @@ export class Transcriber {
         if (signal?.aborted) throw new Error(`Stopped telling who said what in ${name}.`, { cause: error })
         throw new Error(`Who said what in ${name} couldn’t be worked out. ${describeError(error)}`, { cause: error })
       }
+      this.logCall(input.chatId, choice, parts.length === 1 ? seconds : partSeconds(i))
       const turns = speakerTurns(body)
       if (!turns) throw new Error(`No voices were found in ${name}.`)
       read.push(turns)
     }
-    this.logCall(input.chatId, choice, seconds)
     const { text, speakers } = joinParts(read, MAX_SPEAKER_SECONDS)
     return {
       text,
-      info: { seconds, words: countWords(text), speakers },
+      // The words spoken: "Speaker 1:" and the parts' lines aren't.
+      info: { seconds, words: countWords(read.map((part) => withoutLabels(part.text)).join('\n')), speakers },
       name,
       mediaType: type,
       data: input.data,

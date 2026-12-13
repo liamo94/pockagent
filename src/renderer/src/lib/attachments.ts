@@ -1,4 +1,4 @@
-import { audioType, videoTip, videoType } from '@shared/audio'
+import { audioType, MAX_VIDEO_BYTES, videoTip, videoType } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE } from '@shared/images'
 import type { AttachmentInput } from '@shared/types'
@@ -144,6 +144,8 @@ export async function videoToAttachment(
   { signal, waiting }: ChipWork = {},
 ): Promise<AttachmentInput> {
   const path = video instanceof File ? api.pathForFile(video) : video.path
+  // Checked before it's read: a pasted video's bytes load in the window, then go to main.
+  if (!path && (video as File).size > MAX_VIDEO_BYTES) throw new Error(`${video.name} is too large to attach.`)
   const source = path ? { path } : { data: new Uint8Array(await (video as File).arrayBuffer()) }
   signal?.throwIfAborted()
   const id = crypto.randomUUID()

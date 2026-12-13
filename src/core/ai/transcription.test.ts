@@ -380,7 +380,7 @@ describe('Transcriber.labelSpeakers (8.14)', () => {
     const done = await transcriber.labelSpeakers({ name: 'call.m4a', data: audio, seconds: 60, chatId: 'c' })
     expect(done).toMatchObject({
       text: 'Speaker 1: Hello.\nSpeaker 2: Hi.',
-      info: { seconds: 60, words: 6, speakers: 2 },
+      info: { seconds: 60, words: 2, speakers: 2 },
       data: audio,
     })
     expect(split).not.toHaveBeenCalled()
@@ -389,7 +389,7 @@ describe('Transcriber.labelSpeakers (8.14)', () => {
 
   it('sends a recording over 15 minutes in parts', async () => {
     const google1 = google()
-    const { transcriber, split } = make(google1)
+    const { transcriber, split, logged } = make(google1)
     const done = await transcriber.labelSpeakers({
       name: 'call.m4a',
       data: new Uint8Array(10),
@@ -399,6 +399,8 @@ describe('Transcriber.labelSpeakers (8.14)', () => {
     expect(split).toHaveBeenCalledWith(expect.any(Uint8Array), 'call.m4a', 900)
     expect(google1.heard).toEqual([3, 4])
     expect(done.text).toContain('[Part 2 of 2, from 15:00; speaker numbers start again]')
+    // Each part is logged as it's done, so one paid for before a later part fails still counts.
+    expect(logged.map((l) => l.usage.audioSeconds)).toEqual([900, 300])
   })
 
   it('says to add a Gemini key when there’s none', async () => {
