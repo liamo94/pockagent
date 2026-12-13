@@ -138,9 +138,9 @@ export class ChatService {
       const { chatId } = request
       let asked = false
       try {
-        return await approve(request, signal, () => {
+        return await approve(request, signal, (again) => {
           asked = true
-          waiting?.()
+          waiting?.(again)
           this.statuses.set(chatId, { type: 'replying', needsYou: true })
           if (!this.statuses.isSeen(chatId)) this.deps.onNeedsYou?.(chatId, request.toolName)
         })

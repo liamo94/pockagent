@@ -272,6 +272,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll look that up. ',
     toolCall: { toolName: 'look_up', input: { word: 'mangle' } },
   },
+  'tool-twice': {
+    about: 'uses its tool twice, so the second asks again though you allowed it (its answer is outside text)',
+    text: 'I’ll look that up. ',
+    toolCall: { toolName: 'look_up', input: { word: 'mangle' } },
+  },
   'tool-drop': {
     about: 'uses its tool, then loses the connection, so Retry can pick up after the tool',
     text: 'I’ll look that up. ',
@@ -505,7 +510,11 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
     // The reply's own words come back with its tool call the first time; a Retry that picks up
     // after the tool (9.2) sends the call alone, and gets through.
     const said = prompt.at(-2)?.role === 'assistant' && JSON.stringify(prompt.at(-2)).includes('"type":"text"')
-    return firstWord(message) === 'tool-drop' && said ? { ...after, drop: true } : after
+    if (firstWord(message) === 'tool-drop' && said) return { ...after, drop: true }
+    // Once more, with what the first brought back in the request.
+    if (firstWord(message) === 'tool-twice' && prompt.filter((m) => m.role === 'tool').length === 1)
+      return { about: '', text: 'And one more. ', toolCall: { toolName: 'look_up', input: { word: 'pock' } } }
+    return after
   }
   if (message === PROMPTS.continue) return continuation(prompt)
   if (system.includes(PROMPTS.summary)) return summaryOf(message)

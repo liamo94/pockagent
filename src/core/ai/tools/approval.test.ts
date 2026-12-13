@@ -66,6 +66,17 @@ describe('Approvals (9.1)', () => {
     expect(approvals.waitingIn('chat')).toBe(false)
   })
 
+  it('asks again for a tool you allowed once the reply has read outside text (9.19)', async () => {
+    const { approvals, waiting } = setup(['fetch'])
+    const said = vi.fn()
+    const asked = approvals.approve({ ...request(), afterOutside: true }, new AbortController().signal, said)
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalled())
+    // Told it was allowed, so the card can say why it asks anyway.
+    expect(said).toHaveBeenCalledWith(true)
+    await approvals.answer('call-1', { allow: 'once' })
+    expect(await asked).toEqual({ allow: true })
+  })
+
   it('says what the model is told', () => {
     expect(deniedText()).toBe('The user said no.')
     expect(deniedText(' ')).toBe('The user said no.')

@@ -161,6 +161,12 @@ function ApprovalCard({ part }: { part: ToolPart }) {
           The model wants to use <span className="font-mono">{part.toolName}</span>
         </span>
       </div>
+      {part.askedAgain && (
+        // 9.19: what a tool brought back could have asked for this call, so allowed isn't enough.
+        <div className="border-t px-2.5 py-1.5 text-muted-foreground">
+          You allowed it, but this reply has read text from outside since, which could have asked for this.
+        </div>
+      )}
       <pre className="selectable max-h-40 overflow-auto border-t px-3 py-2 font-mono whitespace-pre-wrap">
         {pretty(part.input)}
       </pre>
@@ -189,9 +195,17 @@ function ApprovalCard({ part }: { part: ToolPart }) {
           <Button size="sm" className="h-7" disabled={sent} ref={allowRef} onClick={() => answer({ allow: 'once' })}>
             Allow once
           </Button>
-          <Button size="sm" variant="outline" className="h-7" disabled={sent} onClick={() => answer({ allow: 'chat' })}>
-            Allow in this chat
-          </Button>
+          {!part.askedAgain && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7"
+              disabled={sent}
+              onClick={() => answer({ allow: 'chat' })}
+            >
+              Allow in this chat
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"

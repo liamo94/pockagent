@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Message } from '@shared/types'
 import { buildContext } from './build-context'
 import { chatSize } from './chat-size'
+import { estimateTextTokens } from '@shared/token-estimate'
+import { PROMPTS } from '../prompts'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
 
@@ -51,8 +53,9 @@ describe('chatSize', () => {
   })
 
   it('estimates throughout for a harness, whose count includes its own prompt', async () => {
-    // "Be brief." (3 + 4), then each message.
-    expect(await size(chat, false)).toEqual({ tokens: 7 + 104 + 14 + 24, counted: false })
+    // "Be brief." (3 + 4) after the outside-content note (9.19), then each message.
+    const note = estimateTextTokens(`${PROMPTS.outsideContent}\n\nBe brief.`) - estimateTextTokens('Be brief.')
+    expect(await size(chat, false)).toEqual({ tokens: 7 + note + 104 + 14 + 24, counted: false })
   })
 
   it('estimates when the reply’s count is missing, estimated or from another model', async () => {

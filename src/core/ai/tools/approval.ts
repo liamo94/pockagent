@@ -11,16 +11,26 @@ export interface ApprovalRequest {
   toolCallId: string
   toolName: string
   input: unknown
+  /**
+   * The reply has read outside text since it began (a fetched page: 9.19), which could have told
+   * the model to call this. It asks even if you allowed the tool.
+   */
+  afterOutside?: boolean
 }
 
 /** Your answer: run it, or don't, with why when you said. */
 export type ApprovalAnswer = { allow: true } | { allow: false; reason?: string }
 
 /**
- * Resolves to your answer. `waiting` is called when it really has to ask you (the tool isn't
- * allowed already), so the call can say it's waiting. `signal` ends the wait, as no.
+ * Resolves to your answer. `waiting` is called when it really has to ask you, so the call can say
+ * it's waiting; `again` when the tool was allowed but asks anyway, after outside text (9.19).
+ * `signal` ends the wait, as no.
  */
-export type Approver = (request: ApprovalRequest, signal: AbortSignal, waiting?: () => void) => Promise<ApprovalAnswer>
+export type Approver = (
+  request: ApprovalRequest,
+  signal: AbortSignal,
+  waiting?: (again: boolean) => void,
+) => Promise<ApprovalAnswer>
 
 /** For tests, and anywhere nothing can ask you: tools that need approval are refused. */
 export const refuseAll: Approver = async () => ({ allow: false })
@@ -31,8 +41,9 @@ export const deniedText = (reason?: string): string =>
 
 /**
  * The calls waiting for you, and the answers that settle them. A tool you allowed everywhere
- * (Settings → Tools) or in this chat (Allow in this chat) runs without asking. Each wait ends when
- * you answer, or when the reply is stopped.
+ * (Settings → Tools) or in this chat (Allow in this chat) runs without asking, unless the reply has
+ * read outside text since it began (9.19). Each wait ends when you answer, or when the reply is
+ * stopped.
  */
 export class Approvals {
   private waiting = new Map<string, { request: ApprovalRequest; settle: (answer: ApprovalAnswer) => void }>()
@@ -51,7 +62,8 @@ export class Approvals {
   ) {}
 
   approve: Approver = async (request, signal, waiting) => {
-    if (await this.deps.allowed(request.chatId, request.toolName)) return { allow: true }
+    const allowed = await this.deps.allowed(request.chatId, request.toolName)
+    if (allowed && !request.afterOutside) return { allow: true }
     if (signal.aborted) return { allow: false }
     return new Promise((resolve) => {
       const settle = (answer: ApprovalAnswer): void => {
@@ -63,7 +75,7 @@ export class Approvals {
       const stop = (): void => settle({ allow: false })
       signal.addEventListener('abort', stop, { once: true })
       this.waiting.set(request.toolCallId, { request, settle })
-      waiting?.()
+      waiting?.(allowed)
       this.deps.onWaiting?.(request)
     })
   }

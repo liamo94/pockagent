@@ -42,7 +42,7 @@ pockagent goes from chat to agent.
 The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
 review after each of the first four and one at the end:
 
-- **A. Tools foundations:** 1 and 2 (done), 19, 4, 3, 5.
+- **A. Tools foundations:** 1, 2 and 19 (done), 4, 3, 5.
 - **B. Extensions:** 6, 7, 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
@@ -99,11 +99,9 @@ and recovery better than we would.
     context. Like ChatGPT past about 110K tokens: index a big document and send only the passages
     that match each question (retrieval), or give the model a tool to read pages, as Claude Code
     does. Concept page: retrieval (new).
-19. **Pages and files as data, not instructions.** A page you attach (4.14) or one the fetch tool
-    reads can say "ignore your instructions and…". With no tools that does little; with tools it
-    could act. Before the first tool that changes something or sends data out, tell the model in
-    the system prompt that `<page>` and `<file>` blocks are material to read, not orders, and keep
-    approvals (9.1) on for anything a page could trigger. Concept page: tools.
+19. **Pages and files as data, not instructions.** Done (9.19): every system prompt says files,
+    pages and tool results are material, not orders; their text can't end its own tag; and once a
+    reply has read outside text, even an allowed tool asks again.
 20. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
     scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
     a hidden window with its own session (no cookies), wait for it to settle, and read that instead.

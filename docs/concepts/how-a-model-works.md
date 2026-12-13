@@ -67,7 +67,8 @@ Two things follow. The model has no memory outside this document, so each reques
 the whole chat (see [context](context.md)). And it can only tell where text came from by those
 markers. A web page that says "ignore your instructions" lands in the same document as your real
 instructions. That's **prompt injection**, and it matters once pockagent reads pages and files
-for tools (Phase 9).
+for tools. [Tools](tools.md#pages-and-files-are-data-not-orders) says what pockagent does about it
+(9.19).
 
 Providers apply the template for you. Local apps do too, using a template that comes with the
 model file. A model run with the wrong template still answers, just badly.

@@ -425,6 +425,8 @@ export interface ToolPart {
   error?: string
   /** Why you said no, when you said (9.1): the model is told it too. */
   reason?: string
+  /** It asked though you'd allowed it, as the reply had read outside text since (9.19). */
+  askedAgain?: true
 }
 
 /** How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if you said. */

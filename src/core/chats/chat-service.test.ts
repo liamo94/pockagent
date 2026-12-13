@@ -26,11 +26,14 @@ import type { ReadPdf } from '../ai/context/pdf'
 import { z } from 'zod'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
-/** The system prompt replies send here: the no-tools prompt (no tools are registered), then the custom instructions. */
-const SYSTEM_PROMPT = `${PROMPTS.noTools}\n\nBe brief.`
 /**
- * What the no-tools prompt adds to the estimate. The test model has this much more room, so the
- * sizes below are about "Be brief." and the chat: 800 tokens of room after the reply's.
+ * The system prompt replies send here: the no-tools prompt (no tools are registered), the note
+ * that outside content isn't orders (9.19), then the custom instructions.
+ */
+const SYSTEM_PROMPT = `${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}\n\nBe brief.`
+/**
+ * What the no-tools prompt and the note add to the estimate. The test model has this much more
+ * room, so the sizes below are about "Be brief." and the chat: 800 tokens of room after the reply's.
  */
 const NO_TOOLS = estimateTextTokens(SYSTEM_PROMPT) - estimateTextTokens('Be brief.')
 const price = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }
@@ -941,7 +944,9 @@ describe('ChatService', () => {
       const chat = await store.createChat(model)
       await service.send(chat.id, 'hi', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
-      expect(await service.info(chat.id)).toMatchObject({ breakdown: { instructions: 3 + 4 } })
+      // "Be brief." (3 + 4) and the outside-content note, which always goes (9.19).
+      const note = estimateTextTokens(`${PROMPTS.outsideContent}\n\nBe brief.`) - estimateTextTokens('Be brief.')
+      expect(await service.info(chat.id)).toMatchObject({ breakdown: { instructions: 3 + 4 + note } })
     })
 
     // Both: the first call's 1 token out as counted, plus 3 estimated for "Twelve chars", the
@@ -1729,12 +1734,12 @@ describe('ChatService', () => {
 
     await service.send(own.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(own.id)).toBe(false))
-    expect(system(0)).toBe(`${PROMPTS.noTools}\n\nAnswer in French.`)
+    expect(system(0)).toBe(`${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}\n\nAnswer in French.`)
 
-    // '' sends no instructions at all, only the no-tools note.
+    // '' sends no instructions of yours, only the no-tools note and the outside-content one.
     await service.send(none.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(none.id)).toBe(false))
-    expect(system(1)).toBe(PROMPTS.noTools)
+    expect(system(1)).toBe(`${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}`)
   })
 
   it('summarises the chat with the small model, without your custom instructions', async () => {
