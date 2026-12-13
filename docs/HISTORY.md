@@ -361,4 +361,4 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **Review** of group D: What the model reads showing an Office file's pictures as sent when they
   weren't; "Who said what" counting its labels as words and not logging parts paid for before
   one failed; a pasted video read whole before its size was checked; old files that couldn't be
-  read being read again on every send; and more. Two follow-ups. #PR
+  read being read again on every send; and more. Two follow-ups. #198
