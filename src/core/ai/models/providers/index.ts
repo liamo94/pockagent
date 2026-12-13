@@ -2,6 +2,7 @@ import type { ProviderDefinition } from '../definition'
 import { anthropic } from './anthropic'
 import { appleIntelligence } from './apple'
 import { claudeCode } from './claude-code'
+import { codex } from './codex'
 import { gemini } from './gemini'
 import { lmStudio } from './lm-studio'
 import { mock, mockApi } from './mock'
@@ -19,6 +20,7 @@ export const providers = ({ helper }: { helper: string }): ProviderDefinition[] 
   gemini,
   openrouter,
   claudeCode,
+  codex,
   ollama,
   lmStudio,
   appleIntelligence(helper),

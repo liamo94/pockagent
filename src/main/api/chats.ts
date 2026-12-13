@@ -90,7 +90,7 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   // The chat moves to Claude Code working in its folder, and your last message goes again there (9.17).
   continueInClaudeCode: async (chatId) => {
     const model = harnessModel(await store.listChats(), await providers.models())
-    if (!model) throw new Error('Connect Claude Code first, in Settings → Providers.')
+    if (!model) throw new Error('Connect Claude Code or Codex first, in Settings → Providers.')
     const chat = await store.getChat(chatId)
     if (!chat?.folder) throw new Error('Link the chat to a folder first, for Claude Code to work in.')
     await store.updateChat(chatId, {

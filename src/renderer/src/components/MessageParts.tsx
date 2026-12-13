@@ -620,7 +620,7 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
             >
               {/* A command allowed only as written (9.12) is too long to name on the button. */}
               {part.scope
-                ? part.toolName === 'Bash' && /[\s;&|]/.test(part.scope)
+                ? (part.toolName === 'Bash' || part.toolName === 'shell') && /[\s;&|]/.test(part.scope)
                   ? 'Allow this command in this chat'
                   : `Allow ${part.scope} in this chat`
                 : 'Allow in this chat'}

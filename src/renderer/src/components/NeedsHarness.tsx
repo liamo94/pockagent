@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HammerIcon } from 'lucide-react'
+import { providerKind } from '@shared/accounts'
 import type { ModelInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
@@ -24,6 +25,8 @@ export function NeedsHarnessNote({ chatId, messageId }: { chatId: string; messag
     }
   }, [])
   const folder = chat?.folder?.split('/').filter(Boolean).at(-1) ?? 'this folder'
+  // Codex (9.13) when it's the one you used last, else Claude Code.
+  const harness = model && providerKind(model.providerId) === 'codex' ? 'Codex' : 'Claude Code'
   const store = useStore.getState()
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-xs">
@@ -31,7 +34,7 @@ export function NeedsHarnessNote({ chatId, messageId }: { chatId: string; messag
         <HammerIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span>
           This model can’t change the files in {folder}.{' '}
-          {model ? `Claude Code can: ${model.name} works in the folder, asking before it changes anything.` : ''}
+          {model ? `${harness} can: ${model.name} works in the folder, asking before it changes anything.` : ''}
         </span>
       </div>
       {latest && (
@@ -46,7 +49,7 @@ export function NeedsHarnessNote({ chatId, messageId }: { chatId: string; messag
                 reportErrors(api.chats.continueInClaudeCode(chatId).finally(() => setBusy(false)))
               }}
             >
-              Continue in Claude Code
+              Continue in {harness}
             </Button>
           ) : (
             model === null && (

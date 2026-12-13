@@ -1697,6 +1697,25 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
     src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
     it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16, below.
+- **Codex, as Claude Code is** (9.13, `core/ai/harness/codex/`, `providers/codex.ts`, Liam's
+  choices, all as recommended). See [harnesses](concepts/harnesses.md#codex-913).
+  - **A provider you Connect:** your ChatGPT plan through Codex's own sign-in, never seen by
+    pockagent; API key variables are taken out of its environment. Settings says who it's signed in
+    as and which plan. Its models come from Codex's list, with the thinking levels pockagent has
+    names for (its `ultra` isn't offered).
+  - **The program:** a `codex` on your login shell's PATH (Homebrew, npm), else Codex.app's own.
+  - **Through `codex app-server`**, one per reply, as its VS Code extension does: threads, turns,
+    streamed items, and approval requests answered on pockagent's card.
+  - **Plain chat by default:** an empty folder, a read-only sandbox, never asks, your prompt as its
+    base instructions, the chat as a transcript, nothing kept (`ephemeral`).
+  - **The hammer works for it too:** the folder, a `workspace-write` sandbox (no network, nothing
+    outside the folder) and the `untrusted` policy, so edits and commands it doesn't know to be
+    safe ask, with Allow in this chat by program as for Claude Code (a chained command only as
+    written). Your prompt goes after Codex's own (`developerInstructions`). Its thread carries on
+    from message to message (`thread/resume`). 9.16's snapshots, diffs and Undo, and 9.17's note,
+    which offers whichever harness you used last, cover it.
+  - **Not yet:** a reason you give for Deny isn't passed on (Codex's answer is just `decline`), and
+    its other requests (more permissions, a question for you) are declined.
 - **Noticing a chat needs a harness** (9.17, `prompts/needs-harness.md`, `shared/needs-harness.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#noticing-a-chat-needs-one-917).
   - **The model's own marker:** in a chat linked to a folder whose model can't change files (any but

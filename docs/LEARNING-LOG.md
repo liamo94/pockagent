@@ -8,6 +8,14 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: the same task, another harness (9.13 Codex)
+
+- **Harnesses differ in how they act, not just in which model.** Asked to change a word in a file,
+  Claude Code used its Edit tool; Codex (GPT-6-Luna) wrote a one-line Python script and ran it as a
+  shell command. Both worked, but a permission system built around "edits" would have missed Codex's.
+  That's one reason pockagent snapshots the folder rather than trusting the tool calls to say what
+  changed.
+
 ## 2026-12-13: an agent on a real codebase (after 9.17)
 
 - **Most of an agent's tokens are reading.** Sonnet adding a small function and its tests to

@@ -76,4 +76,4 @@ export function claudeToolScope(name: string, input: Input): string | undefined 
 
 /** Whether a call's result is text from outside: a page, a search, an MCP server's (9.19). */
 export const readsOutside = (name: string): boolean =>
-  name === 'WebFetch' || name === 'WebSearch' || name.startsWith('mcp__')
+  name === 'WebFetch' || name === 'WebSearch' || name === 'web_search' || name.startsWith('mcp__')

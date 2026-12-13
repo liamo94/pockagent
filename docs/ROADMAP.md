@@ -97,7 +97,11 @@ and recovery better than we would.
     folder, lets Claude Code work there with its own tools, set up as in your terminal; where its
     permissions would ask, pockagent's card asks (Allow once, Allow in this chat, by program for a
     command, Deny); its session carries on from message to message. Concept page: harnesses.
-13. **Codex** on your ChatGPT plan, the way Claude Code works.
+13. **Codex.** Done (9.13): a provider for your ChatGPT plan through `codex` (on your PATH, else
+    Codex.app's), plain chat, and working in a chat's folder with the hammer, through
+    `codex app-server`: its commands and edits show and ask on pockagent's card (`untrusted`
+    policy, `workspace-write` sandbox), its thread carries on, and 9.16's diffs and Undo and 9.17's
+    Continue in… cover it. Concept page: harnesses.
 14. **Background tasks:** "do this and ping me when done", using the menu bar states and
     notifications we have.
 15. **Scheduled prompts:** "every weekday at 9, summarise my calendar". Results show up as unread

@@ -60,7 +60,10 @@ _Idea_ line says what it is.
   them, for when you move between more than two.
 - **xAI (Grok)** (Ongoing). Grok works through OpenRouter today; a direct provider would take an
   xAI key.
-- **Codex** on your ChatGPT plan (Phase 9).
+- **Codex** on your ChatGPT plan (shipped, 9.13): chat through it, and let it work in a chat's
+  folder as Claude Code does, through `codex app-server`.
+  _Idea: two harnesses, one interface. Claude Code and Codex each run their own agent loop; to
+  pockagent both are a model whose tool calls it shows and whose approvals it answers._
 - **Act on a structured reply** (Phase 9). An Event card with "Add to Calendar", a contact with
   "Add to Contacts": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step

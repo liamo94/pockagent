@@ -40,6 +40,7 @@ import { personaSummary } from '@shared/personas'
 import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import { providerKind } from '@shared/accounts'
 import { isLocalAddress } from '@shared/local-only'
+import { HARNESSES } from '@shared/needs-harness'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
@@ -291,9 +292,10 @@ export function WorkToggle() {
   const draftFolder = useStore((s) => s.draftFolder)
   const setWorksInFolder = useStore((s) => s.setWorksInFolder)
   const folder = chat ? chat.folder : draftFolder
-  if (!provider || providerKind(provider.id) !== 'claude-code' || !folder) return null
+  if (!provider || !HARNESSES.includes(providerKind(provider.id)) || !folder) return null
   const on = chat ? chat.worksInFolder : draft
   const name = folder.split('/').filter(Boolean).at(-1) ?? folder
+  const harness = providerKind(provider.id) === 'codex' ? 'Codex' : 'Claude Code'
   return (
     <button
       type="button"
@@ -301,8 +303,8 @@ export function WorkToggle() {
       aria-label={`Work in ${name}`}
       title={
         on
-          ? `Claude Code works in ${name} with its own tools: it reads files, edits them and runs commands there, and asks before anything that changes something. Click to make it plain chat.`
-          : `Claude Code only chats here. Click to let it work in ${name} with its own tools, asking before anything that changes something.`
+          ? `${harness} works in ${name} with its own tools: it reads files, edits them and runs commands there, and asks before anything that changes something. Click to make it plain chat.`
+          : `${harness} only chats here. Click to let it work in ${name} with its own tools, asking before anything that changes something.`
       }
       onClick={() => void setWorksInFolder(!on)}
       className={cn(

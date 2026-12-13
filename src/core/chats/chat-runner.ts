@@ -38,7 +38,7 @@ import type {
   ToolRun,
 } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
-import { takeMarker } from '@shared/needs-harness'
+import { HARNESSES, takeMarker } from '@shared/needs-harness'
 import { buildContext, type BuiltContext, type LoadPictures, type ModelContext } from '../ai/context/build-context'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
@@ -802,7 +802,7 @@ export class ChatRunner {
 
   /** Whether Claude Code works in `chat`'s folder with its tools on (9.12), for `model`. */
   worksIn(chat: Pick<Chat, 'worksInFolder' | 'folder'>, model: ModelRef): boolean {
-    return chat.worksInFolder && !!chat.folder && providerKind(model.providerId) === 'claude-code'
+    return chat.worksInFolder && !!chat.folder && HARNESSES.includes(providerKind(model.providerId))
   }
 
   /**
@@ -865,14 +865,15 @@ export class ChatRunner {
           )
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
-      approve: async ({ toolCallId, toolName, input }, signal) => {
+      approve: async ({ toolCallId, toolName, input, ...said }, signal) => {
         // A call it asks about before its row arrived (still on its way, or a subagent's): the row
-        // goes in first, and the row arriving later only fills it in.
+        // goes in first, and the row arriving later only fills it in. The harness may say what the
+        // call does and what allowing it covers (Codex does); else Claude Code's names are read.
         if (!this.toolPart(live, toolCallId)) {
-          const summary = describeClaudeTool(toolName, input, folder)
+          const summary = said.summary ?? describeClaudeTool(toolName, input, folder)
           onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', harness: true, step: 1, summary })
         }
-        const scope = claudeToolScope(toolName, input)
+        const scope = said.scope ?? claudeToolScope(toolName, input)
         const answer = await (this.deps.approve ?? refuseAll)(
           {
             chatId: chat.id,

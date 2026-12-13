@@ -42,6 +42,10 @@ export interface HarnessCall {
   toolCallId: string
   toolName: string
   input: Record<string, unknown>
+  /** What it does in a few words, when the harness knows best ("Run `pnpm test`"). */
+  summary?: string
+  /** What "Allow in this chat" covers, when not the whole tool: a command by its program. */
+  scope?: string
 }
 
 /**

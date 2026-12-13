@@ -1,0 +1,270 @@
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  LanguageModelV4Content,
+  LanguageModelV4FinishReason,
+  LanguageModelV4Prompt,
+  LanguageModelV4StreamPart,
+  LanguageModelV4Usage,
+} from '@ai-sdk/provider'
+import type { ModelInfo, ReasoningLevel } from '@shared/types'
+import { toClaudeInput, toWorkInput, type ClaudeContent } from '../claude-code/model'
+import { HARNESS_METADATA, type HarnessWork, type WorksInFolder } from '../work'
+import { codexItemCall } from './tools'
+
+/**
+ * Codex as an AI SDK model (9.13), the way Claude Code is one (claude-code/model.ts): your ChatGPT
+ * plan through the `codex` app you've signed in to. Plain chat sends the chat as a transcript in one
+ * message; working in a folder, Codex runs its own loop there and its commands and edits come
+ * through as calls it ran, asking you first through `codex app-server`'s approval requests.
+ */
+
+/** One of Codex's notifications, as the turn goes. */
+export interface CodexEvent {
+  method: string
+  params: unknown
+}
+
+/** What Codex is given: one message's pieces (`UserInput` in its protocol). */
+export type CodexInput = { type: 'text'; text: string; text_elements: [] } | { type: 'image'; url: string }
+
+/** Runs one Codex turn. Injected so tests don't need the real app. */
+export type RunCodex = (input: {
+  system: string
+  content: CodexInput[]
+  /** Codex's reasoning effort, when one is asked for. */
+  effort?: string
+  abortSignal?: AbortSignal
+  work?: HarnessWork
+}) => { events: AsyncIterable<CodexEvent>; denied: ReadonlySet<string> }
+
+/** The thinking levels Codex takes that pockagent has names for; its own `ultra` and the rest aren't offered. */
+const LEVELS: ReasoningLevel[] = ['low', 'medium', 'high', 'xhigh', 'max']
+
+/** A model from Codex's list, as pockagent shows it. */
+export function codexModelInfo(model: {
+  id: string
+  displayName: string
+  description: string
+  supportedReasoningEfforts: { reasoningEffort: string }[]
+}): ModelInfo {
+  const levels = model.supportedReasoningEfforts
+    .map((e) => e.reasoningEffort as ReasoningLevel)
+    .filter((level) => LEVELS.includes(level))
+  return {
+    providerId: 'codex',
+    modelId: model.id,
+    name: model.displayName,
+    about: model.description,
+    billing: 'plan',
+    capabilities: levels.length ? { reasoning: true, reasoningLevels: levels } : { reasoning: false },
+  }
+}
+
+/** The AI SDK's reasoning level as Codex's effort: Minimal is Low; Off and the default go without. */
+const effortOf = (reasoning: LanguageModelV4CallOptions['reasoning']): string | undefined =>
+  reasoning === 'minimal' ? 'low' : reasoning && LEVELS.includes(reasoning as ReasoningLevel) ? reasoning : undefined
+
+/** Claude Code's message blocks, which the transcript is built from, as Codex's input pieces. */
+function toCodex(content: ClaudeContent): CodexInput[] {
+  return content.map((block): CodexInput => {
+    if (block.type === 'text') return { type: 'text', text: block.text, text_elements: [] }
+    if (block.type === 'image' && block.source.type === 'base64') {
+      return { type: 'image', url: `data:${block.source.media_type};base64,${block.source.data}` }
+    }
+    return { type: 'text', text: '[An attachment that couldn’t be sent to Codex]', text_elements: [] }
+  })
+}
+
+/** Codex's count of one turn: input includes what was read from the cache, output its reasoning. */
+function usageOf(last?: {
+  inputTokens: number
+  cachedInputTokens: number
+  outputTokens: number
+  reasoningOutputTokens: number
+}): LanguageModelV4Usage {
+  if (!last)
+    return {
+      inputTokens: { total: undefined, noCache: undefined, cacheRead: undefined, cacheWrite: undefined },
+      outputTokens: { total: undefined, text: undefined, reasoning: undefined },
+    }
+  return {
+    inputTokens: {
+      total: last.inputTokens,
+      noCache: last.inputTokens - last.cachedInputTokens,
+      cacheRead: last.cachedInputTokens,
+      cacheWrite: 0,
+    },
+    outputTokens: {
+      total: last.outputTokens,
+      text: last.outputTokens - last.reasoningOutputTokens,
+      reasoning: last.reasoningOutputTokens,
+    },
+  }
+}
+
+interface Item {
+  type: string
+  id: string
+  text?: string
+  [field: string]: unknown
+}
+
+/**
+ * Codex's notifications as AI SDK stream parts: its message as text, its reasoning summary as
+ * reasoning, and, working in a folder, its commands, edits, searches and MCP calls as calls it ran.
+ */
+export async function* codexStreamParts(
+  events: AsyncIterable<CodexEvent>,
+  work?: { folder: string; denied?: ReadonlySet<string> },
+): AsyncGenerator<LanguageModelV4StreamPart> {
+  yield { type: 'stream-start', warnings: [] }
+  const open = new Map<string, 'text' | 'reasoning'>()
+  const streamed = new Set<string>()
+  const called = new Set<string>()
+  let usage: Parameters<typeof usageOf>[0]
+  for await (const { method, params } of events) {
+    const p = params as {
+      itemId?: string
+      delta?: string
+      item?: Item
+      tokenUsage?: { last: Parameters<typeof usageOf>[0] }
+      turn?: { status: string; error?: { message: string } | null }
+      error?: { message?: string }
+      message?: string
+      willRetry?: boolean
+    }
+    if (method === 'item/agentMessage/delta' && p.itemId && p.delta) {
+      if (!open.has(p.itemId)) {
+        open.set(p.itemId, 'text')
+        yield { type: 'text-start', id: p.itemId }
+      }
+      streamed.add(p.itemId)
+      yield { type: 'text-delta', id: p.itemId, delta: p.delta }
+    } else if (method === 'item/reasoning/summaryTextDelta' && p.itemId && p.delta) {
+      if (!open.has(p.itemId)) {
+        open.set(p.itemId, 'reasoning')
+        yield { type: 'reasoning-start', id: p.itemId }
+      }
+      yield { type: 'reasoning-delta', id: p.itemId, delta: p.delta }
+    } else if ((method === 'item/started' || method === 'item/completed') && p.item) {
+      const item = p.item
+      if (method === 'item/completed' && open.has(item.id)) {
+        yield { type: open.get(item.id) === 'text' ? 'text-end' : 'reasoning-end', id: item.id }
+        open.delete(item.id)
+      } else if (method === 'item/completed' && item.type === 'agentMessage' && item.text && !streamed.has(item.id)) {
+        // A message that came whole, without deltas.
+        yield { type: 'text-start', id: item.id }
+        yield { type: 'text-delta', id: item.id, delta: item.text }
+        yield { type: 'text-end', id: item.id }
+      }
+      const call = work ? codexItemCall(item, work.folder) : null
+      if (!call) continue
+      if (!called.has(item.id)) {
+        called.add(item.id)
+        yield {
+          type: 'tool-call',
+          toolCallId: item.id,
+          toolName: call.toolName,
+          input: JSON.stringify(call.input),
+          providerExecuted: true,
+          dynamic: true,
+          providerMetadata: { [HARNESS_METADATA]: { summary: call.summary } },
+        }
+      }
+      // Done: what it returned. One you said no to keeps its no.
+      if (method === 'item/completed' && !work!.denied?.has(item.id)) {
+        yield {
+          type: 'tool-result',
+          toolCallId: item.id,
+          toolName: call.toolName,
+          result: call.output ?? '',
+          ...(call.failed && { isError: true }),
+          dynamic: true,
+        }
+      }
+    } else if (method === 'thread/tokenUsage/updated' && p.tokenUsage) {
+      usage = p.tokenUsage.last
+    } else if (method === 'error' && !p.willRetry) {
+      throw new Error(p.error?.message ?? p.message ?? 'Codex couldn’t answer.')
+    } else if (method === 'turn/completed' && p.turn) {
+      for (const [id, kind] of open) yield { type: kind === 'text' ? 'text-end' : 'reasoning-end', id }
+      if (p.turn.status === 'failed') throw new Error(p.turn.error?.message ?? 'Codex couldn’t answer.')
+      yield {
+        type: 'finish',
+        usage: usageOf(usage),
+        finishReason: { unified: p.turn.status === 'interrupted' ? 'other' : 'stop', raw: p.turn.status },
+      }
+      return
+    }
+  }
+  throw new Error('Codex stopped without replying.')
+}
+
+/** Codex as an AI SDK model. `withWork` gives a copy that works in a folder with its tools (9.13). */
+export class CodexModel implements LanguageModelV4, WorksInFolder {
+  readonly specificationVersion = 'v4'
+  readonly provider = 'codex'
+  readonly supportedUrls = {}
+
+  constructor(
+    readonly modelId: string,
+    private runCodex: RunCodex,
+    private readonly work?: HarnessWork,
+  ) {}
+
+  withWork(work: HarnessWork): CodexModel {
+    return new CodexModel(this.modelId, this.runCodex, work)
+  }
+
+  doStream(options: LanguageModelV4CallOptions) {
+    return Promise.resolve(this.run(options))
+  }
+
+  async doGenerate(options: LanguageModelV4CallOptions) {
+    const { stream, request } = this.run(options)
+    let reply = ''
+    let usage: LanguageModelV4Usage | undefined
+    let finishReason: LanguageModelV4FinishReason = { unified: 'other', raw: undefined }
+    for await (const part of stream) {
+      if (part.type === 'text-delta') reply += part.delta
+      else if (part.type === 'error') throw part.error
+      else if (part.type === 'finish') ({ usage, finishReason } = part)
+    }
+    const content: LanguageModelV4Content[] = [{ type: 'text', text: reply }]
+    return { content, finishReason, usage: usage ?? usageOf(), request, warnings: [] }
+  }
+
+  private run(options: LanguageModelV4CallOptions) {
+    const work = this.work
+    const prompt: LanguageModelV4Prompt = options.prompt
+    const { system, content } = work ? toWorkInput(prompt, !!work.sessionId, work.note) : toClaudeInput(prompt)
+    const effort = effortOf(options.reasoning)
+    const input = toCodex(content)
+    const run = this.runCodex({
+      system,
+      content: input,
+      ...(effort && { effort }),
+      ...(options.abortSignal && { abortSignal: options.abortSignal }),
+      ...(work && { work }),
+    })
+    const parts = codexStreamParts(run.events, work && { folder: work.folder, denied: run.denied })
+    const stream = new ReadableStream<LanguageModelV4StreamPart>({
+      async pull(controller) {
+        try {
+          const next = await parts.next()
+          if (next.done) controller.close()
+          else controller.enqueue(next.value)
+        } catch (error) {
+          controller.enqueue({ type: 'error', error })
+          controller.close()
+        }
+      },
+      async cancel() {
+        await parts.return(undefined)
+      },
+    })
+    const working = work && { cwd: work.folder, ...(work.sessionId && { resume: work.sessionId }) }
+    return { stream, request: { body: { system, input, ...(effort && { effort }), ...working } } }
+  }
+}
