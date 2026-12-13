@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: an agent inside an agent (9.12 Claude Code with tools on)
+
+- **The harness is what changes, not the model.** The same Claude model that only describes a fix
+  through plain chat makes it when Claude Code's tools are on. The tools, the loop that feeds results
+  back, and the permission rules are all the harness's.
+- **One loop can sit inside another.** To pockagent's loop, a whole Claude Code task is one model
+  call; inside it, Claude Code ran a dozen. Its tool calls look like a provider's server tools: run
+  elsewhere, and only shown here. Where the loops meet is the approval: the inner one asks the outer
+  one, and you answer in pockagent.
+- **A session is the model's memory of the work, not the chat's text.** Carrying on Claude Code's
+  session keeps every file it read and command it ran, which a transcript of the chat wouldn't: the
+  chat shows a tool row, the session holds its whole output. That's also why an edit must start a
+  new session: the old one remembers a history that isn't there any more.
+
 ## 2026-12-13: what a model reads before any result (Review 2 of Phase 9)
 
 - **A tool's description is a prompt, and with MCP someone else writes it.** pockagent marks what a

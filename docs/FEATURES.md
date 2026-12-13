@@ -236,7 +236,7 @@ pages, and Backspace goes back.
   code and `!` commands start there, and agents work there later. Recent folders, including the
   ones Claude Code and Codex have worked in, with fuzzy search on the path. Paths relative to it
   work (`apps/item`, `../mangle`), and you can change it as the chat goes, the way `cd` does.
-  Claude Code still runs in an empty folder; with Phase 9's approvals it could run in this one.
+  Claude Code works in it with its tools on when you let it (9.12).
   _Idea: an agent's working directory is where its file tools and relative paths start, and
   harnesses like Claude Code scope what they read and change to it (and pick up the folder's
   CLAUDE.md), so the folder decides what the agent can see._
@@ -495,6 +495,17 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   when the model needs them, once they add thousands of tokens.
   _Idea: tool definitions are prompt text on every request; deferring them keeps the prompt small
   and the cache steady, at the cost of one more step when a tool is needed._
+- **Claude Code works in the chat's folder** (shipped, 9.12). The hammer by the composer lets it read,
+  edit and run commands there with its own tools, asking on pockagent's card before anything its
+  permissions would ask about, and carrying on its session from message to message.
+  _Idea: a harness is the program around a model that makes it an agent. Here pockagent is the
+  outer app and Claude Code the harness: its whole loop is one step for ours, and only its
+  approvals cross back._
+- **Talk to Claude Code while it works** (from 9.12). Send a message into its run, as its terminal
+  takes one, rather than after the reply.
+- **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
+  not running.
+- **Claude Code's subagents in the reply** (from 9.12). Show a Task's own calls folded under it.
 - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). Keep each server's tool
   descriptions as first seen; when they change, show what changed and leave its tools out until you
   look.

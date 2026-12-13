@@ -97,6 +97,7 @@ import {
   ProviderPicker,
   ThinkingPicker,
   WebToggle,
+  WorkToggle,
 } from './ModelPicker'
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
@@ -921,6 +922,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <AlongsidePicker />
             <ThinkingPicker />
             <WebToggle />
+            <WorkToggle />
             <McpPicker />
           </div>
           <TokenCounter chatId={chatId} />
@@ -1097,7 +1099,8 @@ function ReplaceBar() {
 
 /**
  * Whether the chat's reply is between tool steps (9.5): a tool is waiting, running or about to, so
- * the model makes another call after, which a message from you can join.
+ * the model makes another call after, which a message from you can join. Not Claude Code's own
+ * tools (9.12): it runs its loop itself, so a message waits for its reply to end.
  */
 function useBetweenSteps(chatId: string | null): boolean {
   return useStore((s) => {
@@ -1106,7 +1109,11 @@ function useBetweenSteps(chatId: string | null): boolean {
       last?.role === 'assistant' &&
       last.status === 'streaming' &&
       last.parts.some(
-        (p) => p.type === 'tool' && !p.provider && ['queued', 'running', 'awaiting-approval'].includes(p.state),
+        (p) =>
+          p.type === 'tool' &&
+          !p.provider &&
+          !p.harness &&
+          ['queued', 'running', 'awaiting-approval'].includes(p.state),
       )
     )
   })

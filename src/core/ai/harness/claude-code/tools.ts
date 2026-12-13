@@ -1,0 +1,75 @@
+import { relative, isAbsolute } from 'node:path'
+
+/**
+ * Claude Code's own tools (9.12), as pockagent shows and allows them. Claude Code runs them; this
+ * only says what each call does in a few words, what "Allow in this chat" covers, and which ones
+ * bring in text from outside (9.19).
+ */
+
+type Input = Record<string, unknown>
+
+const str = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+/** A path as short as it reads: inside the folder, from there. */
+const shortPath = (path: string, folder: string): string => {
+  if (!path || !isAbsolute(path)) return path
+  const inside = relative(folder, path)
+  return inside && !inside.startsWith('..') && !isAbsolute(inside) ? inside : path
+}
+
+/** One line of a command, cut short. */
+const oneLine = (text: string, max = 80): string => {
+  const line = text.trim().split('\n')[0]!
+  return line.length > max || text.trim().includes('\n') ? `${line.slice(0, max)}…` : line
+}
+
+/** What a call does, for its row and card: "Edit src/app.ts", "Run `pnpm test`". */
+export function describeClaudeTool(name: string, input: Input, folder: string): string {
+  const path = shortPath(str(input.file_path) || str(input.notebook_path) || str(input.path), folder)
+  switch (name) {
+    case 'Bash':
+      return `Run \`${oneLine(str(input.command))}\``
+    case 'Read':
+      return `Read ${path}`
+    case 'Write':
+      return `Write ${path}`
+    case 'Edit':
+    case 'MultiEdit':
+    case 'NotebookEdit':
+      return `Edit ${path}`
+    case 'Glob':
+      return `Find files matching ${str(input.pattern)}${path ? ` in ${path}` : ''}`
+    case 'Grep':
+      return `Search for ${oneLine(str(input.pattern), 50)}${path ? ` in ${path}` : ''}`
+    case 'LS':
+      return `List ${path || 'the folder'}`
+    case 'WebFetch':
+      return `Read ${str(input.url).replace(/^https?:\/\//, '')}`
+    case 'WebSearch':
+      return `Search the web for ${oneLine(str(input.query), 60)}`
+    case 'Task':
+    case 'Agent':
+      return `Hand off: ${oneLine(str(input.description), 60)}`
+    case 'TodoWrite':
+      return 'Update its to-do list'
+  }
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(name)
+  return mcp ? `Use ${mcp[2]} from ${mcp[1]}` : `Use ${name}`
+}
+
+/**
+ * What "Allow in this chat" covers for a call: a command by its program (`Bash:git`), so allowing
+ * `git status` doesn't allow `rm`; the rest, the whole tool.
+ */
+export function claudeToolScope(name: string, input: Input): string | undefined {
+  if (name !== 'Bash') return undefined
+  const program = str(input.command)
+    .trim()
+    .replace(/^(\w+=\S*\s+)+/, '') // FOO=bar before it
+    .split(/\s+/)[0]
+  return program || undefined
+}
+
+/** Whether a call's result is text from outside: a page, a search, an MCP server's (9.19). */
+export const readsOutside = (name: string): boolean =>
+  name === 'WebFetch' || name === 'WebSearch' || name.startsWith('mcp__')

@@ -222,7 +222,8 @@ something, and paste the answer back where you were.
   - pockagent runs the `claude` CLI you've installed and signed in to, through Anthropic's Claude Agent SDK.
     It never sees or copies your Claude login, and usage counts against your plan instead of an API bill.
   - It's plain chat: tools, MCP servers, skills and settings files are all off, and it runs in an empty
-    folder. It only connects when you press Connect, and it requires a Claude plan login (not an API key).
+    folder, unless you let it work in the chat's folder (9.12, below). It only connects when you press
+    Connect, and it requires a Claude plan login (not an API key).
   - API key variables are removed from its environment, so it can't bill an API account by surprise.
   - Each run stands alone: the chat goes in the message as a transcript, so regenerate and edit
     work as usual. Each reply has a short startup delay (about 1.5 seconds to the first words).
@@ -1669,6 +1670,29 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
     otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
     input and the output. It works in the small window.
+- **Claude Code works in the chat's folder** (9.12, `core/ai/harness/claude-code/`, `harness/work.ts`,
+  Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+  - **A switch per chat:** the hammer by the composer, shown for Claude Code models in a chat linked
+    to a folder (`chats.works_in_folder`), off by default. Off, it's plain chat as before.
+  - **Its permissions decide, pockagent's card asks:** reading inside the folder doesn't ask, as in
+    Claude Code; where its rules would ask (an edit, a write, a command, a page, an MCP tool), the SDK's
+    `canUseTool` puts the 9.1 card in the reply: Allow once, Allow in this chat (a command by its
+    program, `Bash:git`, so allowing `git status` doesn't allow `rm`), Deny with a reason, which
+    Claude Code's model is told. After a page, a search or an MCP result it asks again (9.19). Rules
+    you made in Claude Code that allow a call still allow it here.
+  - **Set up like your terminal:** your settings, the folder's CLAUDE.md, skills and permissions
+    (`settingSources: user, project, local`), Claude Code's own system prompt with the chat's after
+    it. The project's agent files aren't added by pockagent then (Claude Code reads them). Its MCP
+    servers are Claude Code's for that folder as pockagent's answers have them (9.24), passed in
+    with `strictMcpConfig`; the folder's `.mcp.json` card asks first.
+  - **Its session carries on:** each chat keeps Claude Code's session and the reply it got to
+    (`chats.harness_session`); a message after that reply resumes it and sends only what you typed.
+    An edit, a Retry, a reply from another model in between, or another folder starts a new one from
+    the chat as a transcript. A run that fails while resuming drops the session. Sessions show in
+    Claude Code's `/resume`, as the terminal's do.
+  - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
+    src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
+    it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16.
 - **Plugins in Claude Code's format** (9.9, `core/ai/plugins/`, Liam's choices, all as recommended).
   See [skills](concepts/skills.md#plugins).
   - **From a folder, a git address, or Claude Code:** Settings → Plugins → From a folder… (copied into

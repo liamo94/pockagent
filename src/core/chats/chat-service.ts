@@ -84,6 +84,8 @@ interface Deps {
   mcpFor?: (chat: Chat) => string[]
   /** The chat's folder's `.mcp.json` servers that wait for your yes (9.24), or null. */
   folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
+  /** The MCP servers Claude Code gets when it works in a chat's folder (9.12), in its config format. */
+  harnessMcp?: (chat: Chat) => Promise<Record<string, unknown>> | Record<string, unknown>
   /** Keeps your answer about a folder's `.mcp.json` servers. */
   answerFolderServers?: (folder: string, allow: boolean) => Promise<void> | void
   /** The skills a chat has (9.8). */

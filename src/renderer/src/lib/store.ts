@@ -197,6 +197,8 @@ interface State {
   draftWebSearch: boolean | null
   /** The MCP servers the new chat won't use (9.6), until it's created. */
   draftMcpOff: string[]
+  /** Whether Claude Code works in the new chat's folder (9.12), until it's created. */
+  draftWorksInFolder: boolean
   /** Every MCP server, yours and Claude Code's (9.24), for the composer's plug menu. */
   mcpServers: McpServerInfo[]
   /** Where the tool log opens (9.3): a chat's runs, and a call to show, until it's shown. */
@@ -412,6 +414,8 @@ interface Actions {
   setWebSearch(webSearch: boolean): Promise<void>
   /** Turns an MCP server off or on for the chat on screen (9.6), or the new chat before it's created. */
   setMcpOff(serverId: string, off: boolean): Promise<void>
+  /** Lets Claude Code work in the chat's folder with its tools, or not (9.12); or the new chat's. */
+  setWorksInFolder(worksInFolder: boolean): Promise<void>
   /** A new chat with the messages up to and including `message`, opened. */
   forkFrom(message: Message): Promise<void>
   /** A new chat from a summary of the chat on screen, which is archived; opened. */
@@ -1004,6 +1008,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftFolder: null,
     draftWebSearch: null,
     draftMcpOff: [],
+    draftWorksInFolder: false,
     mcpServers: [],
     toolLogFocus: null,
     home: '',
@@ -1281,6 +1286,11 @@ export const useStore = create<StoreState>()((set, get) => {
         set({ draftMcpOff: off ? [...rest, serverId] : rest })
       }
     },
+    async setWorksInFolder(worksInFolder) {
+      const chatId = get().currentChatId
+      if (chatId) await api.chats.setWorksInFolder(chatId, worksInFolder)
+      else set({ draftWorksInFolder: worksInFolder })
+    },
     async setReasoning(reasoning) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setReasoning(chatId, reasoning)
@@ -1438,6 +1448,7 @@ export const useStore = create<StoreState>()((set, get) => {
           folder: get().draftFolder,
           webSearch: get().draftWebSearch,
           mcpOff: get().draftMcpOff,
+          worksInFolder: get().draftWorksInFolder,
         })
         chatId = chat.id
         moveMasks(null, chat.id)
@@ -1450,6 +1461,7 @@ export const useStore = create<StoreState>()((set, get) => {
           draftFolder: null,
           draftWebSearch: null,
           draftMcpOff: [],
+          draftWorksInFolder: false,
           draftSystemPrompt: null,
           draftReasoning: null,
           draftPersonaId: undefined,

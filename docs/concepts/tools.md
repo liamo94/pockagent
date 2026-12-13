@@ -171,4 +171,6 @@ tested. The first tools are the provider's own web search and `fetch_page` (9.4,
 `core/ai/tools/fetch-page.ts`), which reads a page the way attaching a link does, in parts of
 about 10,000 tokens, asks per site, and counts as outside text (9.19). In development, Mock has
 `look_up`, and searches on its side when a message starts with "search". [MCP](mcp.md) servers on
-your Mac (9.6) add their tools beside these, each asking first.
+your Mac (9.6) add their tools beside these, each asking first. Claude Code working in a folder
+(9.12) brings its own, which it runs and pockagent shows and asks about (see
+[harnesses](harnesses.md#letting-the-harness-work-912)).

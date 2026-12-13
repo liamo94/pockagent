@@ -17,6 +17,7 @@ import type { AllowedBy, FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, 
 import { deniedText, type Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
+import { HARNESS_METADATA } from '../harness/work'
 import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
 /**
@@ -44,6 +45,11 @@ export type AgentEvent =
       state: ToolState
       /** It runs at the provider (its web search, 9.4), not here. */
       provider?: true
+      /**
+       * The harness ran it with its own tools (Claude Code in a folder, 9.12): it shows and asks as
+       * ours do, but the harness runs it and keeps its result.
+       */
+      harness?: true
       /** The call in a few words, for its card (Tool.describe). */
       summary?: string
       /** Which of the run's model calls asked for it, from 1. */
@@ -279,7 +285,22 @@ async function streamReply(
     // its start already opens a thought that says it's thinking.
     else if (part.type === 'reasoning-start') onEvent({ type: 'reasoning', text: '' })
     else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
-    else if (part.type === 'tool-call' && part.providerExecuted) {
+    else if (part.type === 'tool-call' && part.providerExecuted && part.dynamic) {
+      // A harness's own tool (Claude Code working in a folder, 9.12): it runs there, asking you
+      // first through the harness when it needs to; here it only shows.
+      const { toolCallId, toolName, input } = part
+      const summary = (part.providerMetadata?.[HARNESS_METADATA] as { summary?: string } | undefined)?.summary
+      onEvent({
+        type: 'tool-call',
+        toolCallId,
+        toolName,
+        input,
+        state: 'running',
+        harness: true,
+        step,
+        ...(summary && { summary }),
+      })
+    } else if (part.type === 'tool-call' && part.providerExecuted) {
       // The provider's own search (9.4): it runs on its side and streams the result back, so
       // there's nothing for us to run, ask or send back.
       const { toolCallId, toolName, input } = part

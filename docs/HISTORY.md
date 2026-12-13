@@ -421,3 +421,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   visits to the sign-in's address, process groups on a crash, quitting during a start, local-only
   gaps, Stop on the reply's cards, folder skills by any spelling, Claude Code's name precedence,
   duplicate tool names, secret `${VAR}`s in Settings, and plugin updates that change servers. #213
+- **9.12 Claude Code with tools on:** in a chat linked to a folder, Claude Code works there with its
+  own tools, set up as in your terminal, asking on pockagent's card before what its permissions would
+  ask about, and carrying on its session from message to message. #214

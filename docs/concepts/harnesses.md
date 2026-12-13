@@ -14,7 +14,7 @@ pockagent can chat through Claude Code using your Claude subscription. It runs t
 installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cli.ts`):
 
 - Tools, MCP servers, skills and settings files are all switched off, and it runs in an empty
-  folder. It's plain chat.
+  folder. It's plain chat, unless you let it work in the chat's folder (below).
 - API key environment variables are removed, so it can only use your subscription.
 - Each run takes one message, so the chat goes inside it as a transcript of `<user>` and
   `<assistant>` turns (see [Context](context.md)). The inspector's Wire tab shows exactly that
@@ -50,6 +50,36 @@ really is to the SDK.
 Anthropic's terms limit using Claude.ai sign-in from third-party apps, so this is for personal use
 until we check (DECISIONS.md).
 
+## Letting the harness work (9.12)
+
+In a chat linked to a folder, the hammer by the composer lets Claude Code work there with its own
+tools on. Now pockagent is the outer app and Claude Code the harness doing the work: it reads files,
+edits them, runs commands and searches, in a loop of its own, as in your terminal.
+
+- **Its loop, not ours.** Claude Code runs its agent loop inside one call. To pockagent's
+  [agent loop](agent-loop.md) the whole task is a single step, and each of Claude Code's tool calls
+  arrives in the stream as a call the provider ran (`providerExecuted`), as a web search does, marked
+  `dynamic` because no tool of ours stands behind it (`toStreamParts` in `model.ts`). The loop shows
+  it ("Edit src/app.ts", "Run `pnpm test`") and never runs it.
+- **Approvals cross the boundary.** Claude Code decides what needs a yes from its permission rules,
+  as in the terminal: reading inside the folder doesn't ask; an edit, a command, a page does. Where
+  it would ask, it calls the SDK's `canUseTool`, and pockagent answers with the same card its own
+  tools get (9.1): Allow once, Allow in this chat (for a command, by its program: `git`, not every
+  command) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
+  it asks again, as for outside text (9.19).
+- **Set up like your terminal:** your Claude Code settings, the folder's `CLAUDE.md`, skills and
+  permissions (`settingSources`), Claude Code's own system prompt with pockagent's added after it.
+  MCP servers are only the ones pockagent's folder answers allow (9.24), passed in.
+- **A session instead of a transcript.** Plain chat sends the whole chat every run. Working, Claude
+  Code keeps a session (it's in its `/resume` list), and the next message carries it on, sending
+  only what you typed: Claude Code still has every file it read and every command's output. An edit
+  or a Retry before its last reply starts a new session from the chat, since the old one has a
+  history the chat no longer does.
+- **What it keeps, it keeps.** Its tool calls stay in the reply for you, but aren't sent to another
+  model later: no other model has its tools, and Claude Code has them in its session.
+
+What it changed and Undo come with 9.16.
+
 ## A helper for Apple's model
 
 Apple Intelligence's on-device model has no HTTP API: apps reach it through Swift, with Apple's
@@ -81,6 +111,5 @@ the same model behind a slower door.
 
 ## Later
 
-Codex works the same way with a ChatGPT subscription, and is a planned `CliProvider`. Turning
-Claude Code's own tools on would let pockagent hand whole tasks to it. Then pockagent would be the
-outer app and Claude Code the harness doing the work (ROADMAP.md, Phase 9).
+Codex works the same way with a ChatGPT subscription, and is a planned `CliProvider` (9.13), which
+can work in a folder the same way.

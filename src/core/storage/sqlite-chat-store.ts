@@ -9,6 +9,7 @@ import type {
   Chat,
   DeletedVersion,
   DocumentInfo,
+  HarnessSession,
   ErrorAction,
   Message,
   MessagePart,
@@ -307,6 +308,9 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN mcp_off TEXT NOT NULL DEFAULT '[]';`,
   // A skill picked for a message (9.8): its name and where it came from, as JSON.
   `ALTER TABLE attachments ADD COLUMN skill TEXT;`,
+  // Claude Code works in the chat's folder (9.12), and the session it carries on, as JSON.
+  `ALTER TABLE chats ADD COLUMN works_in_folder INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE chats ADD COLUMN harness_session TEXT;`,
 ]
 
 /**
@@ -414,6 +418,8 @@ interface ChatRow {
   allowed_tools: string
   mcp_off: string
   web_search: number | null
+  works_in_folder: number
+  harness_session: string | null
   last_active_at: number
 }
 
@@ -606,6 +612,8 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   allowedTools: JSON.parse(row.allowed_tools) as string[],
   webSearch: row.web_search === null ? null : row.web_search === 1,
   mcpOff: JSON.parse(row.mcp_off) as string[],
+  worksInFolder: row.works_in_folder === 1,
+  harnessSession: row.harness_session ? (JSON.parse(row.harness_session) as HarnessSession) : null,
 })
 
 interface PromptRow {
@@ -762,8 +770,9 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
-            previous_provider_id, previous_model_id, folder, web_search, mcp_off, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            previous_provider_id, previous_model_id, folder, web_search, mcp_off, works_in_folder, created_at,
+            updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -777,6 +786,7 @@ export class SqliteChatStore implements ChatStore {
         settings.folder ?? null,
         settings.webSearch === undefined || settings.webSearch === null ? null : settings.webSearch ? 1 : 0,
         JSON.stringify(settings.mcpOff ?? []),
+        settings.worksInFolder ? 1 : 0,
         now,
         now,
       )
@@ -801,12 +811,14 @@ export class SqliteChatStore implements ChatStore {
       allowedTools: patch.allowedTools ?? current.allowedTools,
       webSearch: patch.webSearch === undefined ? current.webSearch : patch.webSearch,
       mcpOff: patch.mcpOff ?? current.mcpOff,
+      worksInFolder: patch.worksInFolder ?? current.worksInFolder,
+      harnessSession: patch.harnessSession === undefined ? current.harnessSession : patch.harnessSession,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
            persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, folder = ?,
-           allowed_tools = ?, web_search = ?, mcp_off = ?, updated_at = ?
+           allowed_tools = ?, web_search = ?, mcp_off = ?, works_in_folder = ?, harness_session = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -824,6 +836,8 @@ export class SqliteChatStore implements ChatStore {
         JSON.stringify(next.allowedTools),
         next.webSearch === null ? null : next.webSearch ? 1 : 0,
         JSON.stringify(next.mcpOff),
+        next.worksInFolder ? 1 : 0,
+        next.harnessSession ? JSON.stringify(next.harnessSession) : null,
         this.now(),
         id,
       )

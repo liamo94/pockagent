@@ -38,6 +38,7 @@ import {
   type SigningIn,
 } from './definition'
 import type { SecretStore } from './secret-store'
+import { worksInFolder, type HarnessWork } from '../harness/work'
 
 /**
  * Ties provider definitions to how you've connected them: API keys in the SecretStore,
@@ -503,9 +504,10 @@ export class ProviderRegistry {
    * The model to call, its usage logged and recorded (when that's on) under `label`, which says
    * what the call is for. A per-token model's price goes with both, so its cost can be shown. For a
    * model that needs them, cache breakpoints, a router's session and the ask for its thinking are
-   * added outside the recorder, so the record shows them.
+   * added outside the recorder, so the record shows them. With `work`, a model that can work in a
+   * folder (Claude Code, 9.12) does, inside the logging, so its runs are counted as any other.
    */
-  async languageModel(ref: ModelRef, label: RequestLabel): Promise<LanguageModelV4> {
+  async languageModel(ref: ModelRef, label: RequestLabel, work?: HarnessWork): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
     if (!this.allowed(provider)) {
       throw new KnownError('model-unavailable', `${LOCAL_ONLY}. Switch this chat to a model on this Mac to send.`)
@@ -517,8 +519,9 @@ export class ProviderRegistry {
         ? new CacheDiagnoser(this.recorder.lastMessageId(label.chatId, ref))
         : undefined
     const search = this.searchCounting(provider, ref)
+    const base = await this.signedIn(provider, ref, diagnoser?.fetch)
     const metered = meterUsage(
-      await this.signedIn(provider, ref, diagnoser?.fetch),
+      work && worksInFolder(base) ? base.withWork(work) : base,
       { ref, label, price, ...search },
       this.logUsage,
     )

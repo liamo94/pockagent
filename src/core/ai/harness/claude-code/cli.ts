@@ -3,10 +3,19 @@ import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { query, type EffortLevel, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import {
+  query,
+  type CanUseTool,
+  type EffortLevel,
+  type McpServerConfig,
+  type Options,
+  type Query,
+  type SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
+import type { HarnessWork } from '../work'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
@@ -215,6 +224,30 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
   }
 }
 
+/**
+ * Working in a folder (9.12): Claude Code's own tools, in the chat's folder, set up as when you run
+ * `claude` there (your settings, the folder's CLAUDE.md, skills and permissions), its session kept
+ * to carry on next time. A call its permissions would ask about asks on pockagent's card instead
+ * (`canUseTool`). MCP servers are only those given, as pockagent's folder answers have them (9.24).
+ */
+function workOptions(work: HarnessWork, canUseTool: CanUseTool, system: string): Partial<Options> {
+  return {
+    cwd: work.folder,
+    tools: { type: 'preset', preset: 'claude_code' },
+    skills: 'all',
+    // No limit on its turns: it carries on until the task is done, or you stop it.
+    maxTurns: undefined,
+    settingSources: ['user', 'project', 'local'],
+    systemPrompt: { type: 'preset', preset: 'claude_code', ...(system && { append: system }) },
+    mcpServers: (work.mcpServers ?? {}) as Record<string, McpServerConfig>,
+    strictMcpConfig: true,
+    persistSession: true,
+    ...(work.sessionId && { resume: work.sessionId }),
+    permissionMode: 'default',
+    canUseTool,
+  }
+}
+
 /** The models your plan offers, from Claude Code itself. Starts `claude` without sending anything. */
 export async function listModels(connection: Pick<ClaudeCodeConnection, 'path' | 'folder'>): Promise<ModelInfo[]> {
   const abortController = new AbortController()
@@ -276,9 +309,20 @@ async function appliedEffort(session: Query, signal: AbortSignal): Promise<Effor
 }
 
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
-  const runClaude: RunClaude = ({ system, content, effort, thinkingOff, showThinking, abortSignal }) => {
+  const runClaude: RunClaude = ({ system, content, effort, thinkingOff, showThinking, abortSignal, work }) => {
     const abortController = new AbortController()
     abortSignal?.addEventListener('abort', () => abortController.abort(), { once: true })
+    // A call its permissions would ask about asks you on its card; a no goes back as why.
+    const denied = new Set<string>()
+    const canUseTool: CanUseTool = async (toolName, input, { signal, toolUseID }) => {
+      const answer = await work!.approve({ toolCallId: toolUseID, toolName, input }, signal)
+      if (answer.allow) return { behavior: 'allow', updatedInput: input }
+      denied.add(toolUseID)
+      return {
+        behavior: 'deny',
+        message: answer.reason ? `The user said no, and why: ${answer.reason}` : 'The user said no.',
+      }
+    }
     const prompt = (async function* () {
       yield { type: 'user' as const, parent_tool_use_id: null, message: { role: 'user' as const, content } }
     })()
@@ -296,6 +340,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
+        ...(work && workOptions(work, canUseTool, system)),
       },
     })
     const messages = (async function* () {
@@ -305,7 +350,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         session.close()
       }
     })()
-    return { messages, effort: appliedEffort(session, abortController.signal) }
+    return { messages, effort: appliedEffort(session, abortController.signal), ...(work && { denied }) }
   }
   return new ClaudeCodeModel(modelId, runClaude)
 }

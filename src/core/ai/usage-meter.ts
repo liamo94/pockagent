@@ -56,7 +56,9 @@ export function meterUsage(
         const meter = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
           transform: (part, controller) => {
             if (part.type === 'text-delta' || part.type === 'reasoning-delta') written += part.delta
-            else if (part.type === 'tool-call' && part.providerExecuted) searchCalls.push(parsed(part.input))
+            // The provider's searches; a harness's own tools (9.12, `dynamic`) aren't charged as searches.
+            else if (part.type === 'tool-call' && part.providerExecuted && !part.dynamic)
+              searchCalls.push(parsed(part.input))
             else if (part.type === 'finish') {
               logged = true
               const queries = info.searchQueries?.(part.providerMetadata) ?? []

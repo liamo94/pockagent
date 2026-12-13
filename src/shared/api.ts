@@ -94,6 +94,8 @@ export interface PockagentApi {
     setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
     /** Whether the chat's model may search the web with its provider's own search (9.4). */
     setWebSearch(chatId: string, webSearch: boolean): Promise<void>
+    /** Claude Code works in the chat's folder with its tools on, or doesn't (9.12). */
+    setWorksInFolder(chatId: string, worksInFolder: boolean): Promise<void>
     /** Turns an MCP server off or on for one chat (9.6). */
     setMcpOff(chatId: string, serverId: string, off: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
@@ -701,6 +703,7 @@ export const API_METHODS = {
     configure: true,
     setUsesMemory: true,
     setWebSearch: true,
+    setWorksInFolder: true,
     setMcpOff: true,
     fork: true,
     moveToNewChat: true,

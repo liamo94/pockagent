@@ -6,6 +6,9 @@ import { pinsLevel } from '@shared/capabilities'
 import { messageText, textParts } from '@shared/message-parts'
 import type { AppEvent, Chat, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
 import type { Skill } from '../ai/skills/library'
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { ClaudeCodeModel, type RunClaude } from '../ai/harness/claude-code/model'
+import { worksInFolder, type HarnessWork } from '../ai/harness/work'
 import { ChatRunner } from './chat-runner'
 import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
@@ -127,7 +130,10 @@ function setup(
       warnings: [],
     }),
   })
-  const languageModel = vi.fn((ref: { modelId: string }) => (ref.modelId === 'claude-haiku' ? titler : chat))
+  // A model that works in a folder (Claude Code, 9.12) gets its work, as the registry gives it.
+  const languageModel = vi.fn((ref: { modelId: string }, _label?: unknown, work?: HarnessWork) =>
+    ref.modelId === 'claude-haiku' ? titler : work && worksInFolder(chat) ? chat.withWork(work) : chat,
+  )
   const providers = {
     languageModel,
     models: () => [
@@ -1147,6 +1153,89 @@ describe('ChatService', () => {
       await service.send(chat.id, 'again', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect((await lastMessage(store, chat.id)).parts.some((p) => p.type === 'folder-servers')).toBe(false)
+    })
+
+    it('lets Claude Code work in the chat’s folder: its calls show and ask, and its session carries on (9.12)', async () => {
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        // Its title is written by a run of its own, without the work.
+        if (input.work) runs.push(input)
+        const first = !!input.work && runs.length === 1
+        const edit = { file_path: '/dev/app/src/a.ts', old_string: 'a', new_string: 'b' }
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+            if (first) {
+              yield {
+                type: 'assistant',
+                parent_tool_use_id: null,
+                message: { content: [{ type: 'tool_use', id: 't1', name: 'Edit', input: edit }] },
+              } as unknown as SDKMessage
+              const answer = await input.work!.approve(
+                { toolCallId: 't1', toolName: 'Edit', input: edit },
+                new AbortController().signal,
+              )
+              yield {
+                type: 'user',
+                parent_tool_use_id: null,
+                message: {
+                  role: 'user',
+                  content: [{ type: 'tool_result', tool_use_id: 't1', content: answer.allow ? 'Edited.' : 'No.' }],
+                },
+              } as unknown as SDKMessage
+            }
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: first ? 'Done.' : 'You’re welcome.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 10, output_tokens: 3 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: approvals.approve,
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true },
+      )
+      await service.send(chat.id, 'Fix a.ts', [])
+      const tool = async () => (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool')
+      await vi.waitFor(async () =>
+        expect(await tool()).toMatchObject({ state: 'awaiting-approval', harness: true, summary: 'Edit src/a.ts' }),
+      )
+      expect(runs[0]!.work).toMatchObject({ folder: '/dev/app', sessionId: null })
+      // It has tools of its own, so the system prompt doesn't say it has none.
+      expect(runs[0]!.system).not.toContain(PROMPTS.noTools)
+      await approvals.answer(chat.id, 't1', { allow: 'once' })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const reply = await lastMessage(store, chat.id)
+      expect(reply.parts.map((p) => (p.type === 'tool' ? `tool:${p.state}:${p.output}` : p.type))).toEqual([
+        'tool:done:Edited.',
+        'text',
+      ])
+      expect((await store.getChat(chat.id))!.harnessSession).toEqual({
+        id: 'session-1',
+        through: reply.id,
+        folder: '/dev/app',
+      })
+
+      // The next message carries on its session: only it goes.
+      await service.send(chat.id, 'Thanks', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(runs[1]!.work!.sessionId).toBe('session-1')
+      expect(runs[1]!.content).toEqual([{ type: 'text', text: 'Thanks' }])
     })
 
     it('lists skills, loads one when the model asks, and sends one you picked with your message (9.8)', async () => {

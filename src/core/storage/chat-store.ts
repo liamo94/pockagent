@@ -7,6 +7,7 @@ import type {
   DocumentInfo,
   ErrorAction,
   FinishReason,
+  HarnessSession,
   Message,
   MessagePart,
   MessageRole,
@@ -86,6 +87,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   webSearch?: boolean | null
   /** The MCP servers it doesn't use (9.6). */
   mcpOff?: string[]
+  /** Claude Code works in its folder (9.12). */
+  worksInFolder?: boolean
 }
 
 /** Every row of one chat, as SQLite has them, to move it between stores. */
@@ -112,6 +115,10 @@ export interface ChatPatch {
   webSearch?: boolean | null
   /** The MCP servers it doesn't use (9.6). */
   mcpOff?: string[]
+  /** Claude Code works in its folder (9.12). */
+  worksInFolder?: boolean
+  /** The Claude Code session it works in (9.12), or null to start a new one. */
+  harnessSession?: HarnessSession | null
 }
 
 /**

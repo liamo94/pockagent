@@ -4,6 +4,7 @@ import {
   ChevronDownIcon,
   ColumnsIcon,
   GlobeIcon,
+  HammerIcon,
   KeyRoundIcon,
   PlugIcon,
   TriangleAlertIcon,
@@ -273,6 +274,43 @@ export function WebToggle() {
       )}
     >
       <GlobeIcon className="size-3.5" />
+      {!on && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
+    </button>
+  )
+}
+
+/**
+ * Claude Code working in the chat's folder (9.12): with its own tools on, it reads, edits files
+ * and runs commands there, asking before anything that changes something. Shown for Claude Code
+ * models in a chat linked to a folder; off, it's plain chat.
+ */
+export function WorkToggle() {
+  const provider = useCurrentProvider()
+  const chat = useCurrentChat()
+  const draft = useStore((s) => s.draftWorksInFolder)
+  const draftFolder = useStore((s) => s.draftFolder)
+  const setWorksInFolder = useStore((s) => s.setWorksInFolder)
+  const folder = chat ? chat.folder : draftFolder
+  if (!provider || providerKind(provider.id) !== 'claude-code' || !folder) return null
+  const on = chat ? chat.worksInFolder : draft
+  const name = folder.split('/').filter(Boolean).at(-1) ?? folder
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={`Work in ${name}`}
+      title={
+        on
+          ? `Claude Code works in ${name} with its own tools: it reads files, edits them and runs commands there, and asks before anything that changes something. Click to make it plain chat.`
+          : `Claude Code only chats here. Click to let it work in ${name} with its own tools, asking before anything that changes something.`
+      }
+      onClick={() => void setWorksInFolder(!on)}
+      className={cn(
+        'relative flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+        on ? 'text-foreground' : 'text-muted-foreground/60',
+      )}
+    >
+      <HammerIcon className="size-3.5" />
       {!on && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
     </button>
   )

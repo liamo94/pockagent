@@ -93,8 +93,10 @@ and recovery better than we would.
    servers join MCP; agents, hooks and language servers aren't used. Update pulls a git plugin.
 10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps.
 11. **Run code** in a sandbox.
-12. **Claude Code with tools on,** in the chat's folder, with approvals from 9.1. Concept page:
-    harnesses.
+12. **Claude Code with tools on.** Done (9.12): the hammer by the composer, in a chat linked to a
+    folder, lets Claude Code work there with its own tools, set up as in your terminal; where its
+    permissions would ask, pockagent's card asks (Allow once, Allow in this chat, by program for a
+    command, Deny); its session carries on from message to message. Concept page: harnesses.
 13. **Codex** on your ChatGPT plan, the way Claude Code works.
 14. **Background tasks:** "do this and ping me when done", using the menu bar states and
     notifications we have.
@@ -418,6 +420,14 @@ screen.
   - **Tools by need** (from 9.6). Every server's tool definitions go with every request. Once
     servers add thousands of tokens, send a short list and let the model load a server's tools when
     it needs them, as Claude Code's tool search does.
+  - **Talk to Claude Code while it works** (from 9.12). Working in a folder, Claude Code runs its loop
+    in one call, so a message you send waits for the reply to end. Its SDK takes more messages while
+    it runs (streaming input), as its terminal does: send them in, as 9.5 does between steps.
+  - **Claude Code's calls waiting their turn** (from 9.12). Claude Code can ask for several tools in
+    one message; each shows Running at once, though one may be waiting for another's card. Its SDK
+    says nothing when a call starts, so show the later ones as queued until the earlier finish.
+  - **Claude Code's subagents in the reply** (from 9.12). A Task call's own tool calls aren't shown,
+    only the Task (one that asks still gets its card). Show them folded under it.
   - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). A tool's description
     is a prompt the server writes, sent with every request, and a server can change it after you
     added it (`tools/list_changed`, an update, a new version from `npx`). pockagent marks a tool's
