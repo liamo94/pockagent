@@ -1057,6 +1057,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       later reply sends the same bytes and the prompt cache still matches. EMF, WMF and SVG can't
       go: no model takes them and macOS can't draw them, so their line says so. Off a Mac, only
       pictures already small enough go.
+    - **Why the helper, not Electron's `nativeImage`:** tried first, `nativeImage` decodes only
+      PNG and JPEG (TIFF, BMP and GIF came back empty, from bytes or from a path), and resizing in
+      main would hold it up while a reply streams. Its PNG output was the same bytes each time,
+      which the prompt cache needs; ImageIO's are too, and it runs as its own process.
   - **The original is kept,** with its text (`attachments.document`, `extracted_text`), so
     Open an attachment (4.15) can open the real file. The chip says what's in it: "Word · 1,200
     words", "Excel · 3 sheets", "PowerPoint · 12 slides".
@@ -1095,6 +1099,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       The app quits afterwards only if it wasn't open. macOS asks once whether pockagent may
       control the app. A missing app, a refused permission, and an app waiting on a welcome
       screen (2 minutes) each get a sentence. Numbers' "Export Summary" sheet is left out.
+    - **Learned driving Numbers live** (four tries, `exportScript` in `mac-documents.ts`): an
+      app's first launch shows a welcome screen that waits for a click, so the script times out
+      with a sentence saying to close it; `open` in AppleScript hands back nothing for a file the
+      app imports (an `.xls`) rather than its own, so the script waits for a document by the
+      unique name the file was given; `before` is a reserved word, so a variable called that
+      won't compile; and a sandboxed app can't read a file AppleScript asks it to open, but can
+      one Launch Services hands it. A test compiles the scripts for all three apps with
+      `osacompile`, which reads their dictionaries without opening them. Testing it opens your
+      apps: a test only quits an app it started itself.
     - **The chip names the file's own kind:** "Word 97 · 1,200 words", "OpenDocument · 3 sheets",
       "Pages · 1,200 words · text only", "Excel 97 · 40 words · no numbers" (in amber), and why on
       hover, naming the app that reads all of it.
@@ -1224,7 +1237,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       each segment's text and times but drops its `speaker`, so `labelSpeakers` calls the model's
       `doGenerate` and reads the reply's `word_info` annotations itself.
     - **Not in local-only mode,** which says why; no Gemini key says to add one. Mock answers with
-      two scripted voices in development, only when no real provider has a speakers model.
+      two scripted voices in development, only when no real provider has a speakers model. Mock
+      now comes last for transcription too, even on a chat that uses it, as its comment always
+      said (`firstModel` in `core/ai/models/registry.ts`).
     - Checked live: a 16-second two-voice clip (two macOS voices), turns and both voices exactly
       right, about $0.001.
   - **Cost:** nothing on the Mac, logged in Usage at $0. OpenAI's is $0.0045 a minute, logged in
