@@ -26,7 +26,7 @@ import type {
 
 /** The parts of the UI's state that commands read. The UI's store (renderer/src/lib/store.ts) has them all. */
 export interface CommandState {
-  view: 'chat' | 'settings' | 'inspector' | 'usage'
+  view: 'chat' | 'settings' | 'inspector' | 'usage' | 'tool-log'
   /** Every chat, archived ones too, most recently active first. */
   chats: Chat[]
   /** null for a new chat that hasn't been sent yet. */

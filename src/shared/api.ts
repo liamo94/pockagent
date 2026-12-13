@@ -24,6 +24,7 @@ import type {
   Pin,
   ToolAnswer,
   ToolInfo,
+  ToolRun,
   PinPatch,
   Project,
   ProjectPatch,
@@ -544,6 +545,8 @@ export interface PockagentApi {
     answer(toolCallId: string, answer: ToolAnswer): Promise<boolean>
     /** Stops `name` running without asking in `chatId` (Settings → Tools' Remove). */
     disallowInChat(chatId: string, name: string): Promise<void>
+    /** The tool log (9.3), newest first: one chat's or all, one tool's or all. */
+    log(filter?: { chatId?: string; toolName?: string }): Promise<ToolRun[]>
   }
   /** Images in replies (shared/reply-images.ts). */
   images: {
@@ -771,7 +774,7 @@ export const API_METHODS = {
     describeAttachment: true,
     files: true,
   },
-  tools: { list: true, answer: true, disallowInChat: true },
+  tools: { list: true, answer: true, disallowInChat: true, log: true },
   images: { fetch: true },
   previews: { open: true },
   privacy: {

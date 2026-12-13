@@ -134,6 +134,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'open-inspector': <ScanSearchIcon />,
   'toggle-recording': <CircleDotIcon />,
   'open-usage': <ChartColumnIcon />,
+  'open-tool-log': <ScrollTextIcon />,
   'paste-last-reply': <ClipboardPasteIcon />,
   'paste-last-reply-markdown': <ClipboardPasteIcon />,
   'paste-last-reply-plain': <ClipboardTypeIcon />,

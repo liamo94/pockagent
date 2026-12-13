@@ -4,6 +4,7 @@ import type { ToolInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
+import { runCommand } from '@/lib/commands'
 import { useStore } from '@/lib/store'
 import { Row, Section } from './SettingsParts'
 
@@ -23,6 +24,11 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
 
   return (
     <Section title="Tools">
+      <Row label="Tool log" hint="Every tool that ran, what it was given and returned, and who let it run">
+        <Button size="sm" variant="outline" onClick={() => runCommand('open-tool-log')}>
+          Open
+        </Button>
+      </Row>
       <Row
         label="Web search"
         hint="Models whose provider has a search of its own use it when a question needs it, at about a cent a search. Each chat's Web toggle can turn it off"

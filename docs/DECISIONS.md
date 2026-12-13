@@ -1623,6 +1623,22 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
 - **Replies run through our own agent loop** (`core/ai/loop/`), so tools and approvals could be
   added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
+- **The tool log keeps every tool call** (9.3, `shared/tool-log.ts`, Liam's choices, all as
+  recommended):
+  - **Every call, asked or not:** our tools and the provider's searches, each with when, its chat
+    and model, its input, how it ended (ran, failed, you said no, stopped), how long it ran, and
+    who let it run: you on its card, allowed in this chat or everywhere already, one that doesn't
+    ask, or the provider. A refusal keeps your reason. A call stopped while its card waited is
+    "stopped", not "you said no" (the reply used to save it as refused).
+  - **Kept with its chat** (`tool_runs` in chats.sqlite, encrypted), erased with it and by Keep
+    chats; a temporary chat's runs aren't kept. Each output is kept to its first 4,000 characters,
+    with its full length, since the whole is in the reply. Written by `ChatRunner` as each call
+    ends, and once more for calls a reply left unfinished.
+  - **Its own view, like Usage:** ⌘K → Tool log (this chat's runs, × for every chat's), Settings →
+    Tools → Tool log, and "In the tool log" in a call's fold, which opens at that call. Newest
+    first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
+    otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
+    input and the output. It works in the small window.
 - **The first tools: the provider's web search and our own fetch** (9.4, Liam's choices, all as
   recommended). See [tools](concepts/tools.md#server-tools-and-client-tools).
   - **Search is the provider's own,** a server tool it runs inside the request (`webSearch` on the

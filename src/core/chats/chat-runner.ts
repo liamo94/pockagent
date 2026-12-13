@@ -7,7 +7,9 @@ import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
 import { levelToSend } from '@shared/reasoning'
+import { randomUUID } from 'node:crypto'
 import type {
+  AllowedBy,
   AppEvent,
   Chat,
   ErrorAction,
@@ -20,7 +22,11 @@ import type {
   ReplyFormat,
   RequestLabel,
   TokenUsage,
+  ToolOutcome,
+  ToolPart,
+  ToolRun,
 } from '@shared/types'
+import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
 import { buildContext, type BuiltContext, type LoadPictures, type ModelContext } from '../ai/context/build-context'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
@@ -105,6 +111,11 @@ interface LiveReply {
   written: string
   /** The thinking level the latest model call's request carried, as the provider was sent it. */
   sent: ReasoningLevel | null
+  /** The chat and model, for the tool log (9.3). */
+  chatId: string
+  model: ModelRef
+  /** Its tool calls so far, by ID: when each started and who let it run, for the tool log. */
+  tools: Map<string, { startedAt: number; allowedBy: AllowedBy | null; logged?: true }>
 }
 
 /** How one go at the agent loop turned out. Whether you stopped it is read from the run's signal. */
@@ -366,7 +377,20 @@ export class ChatRunner {
 
     const parts = new PartsBuilder(message.parts)
     const partsBefore = parts.parts.length
-    const live: LiveReply = { messageId: message.id, parts, seq: 0, finished: null, written: '', sent: null }
+    const live: LiveReply = {
+      messageId: message.id,
+      parts,
+      seq: 0,
+      finished: null,
+      written: '',
+      sent: null,
+      chatId,
+      model,
+      // Calls a Retry picked up after (9.2) are in the log already.
+      tools: new Map(
+        finishedTools(message.parts).map((p) => [p.toolCallId, { startedAt: 0, allowedBy: null, logged: true }]),
+      ),
+    }
     run.replies.push(live)
     await options.onStarted?.(message.id)
     const onEvent = this.streamTo(chatId, live)
@@ -438,6 +462,8 @@ export class ChatRunner {
       ...shape,
     })
     emit({ type: 'message-updated', message })
+    // Calls the reply left unfinished (stopped, or it failed first) go in the log as stopped.
+    for (const part of parts.parts) if (part.type === 'tool') this.logTool(live, part, 'stopped')
     return { chat, message, status: ending.status, question: question ? messageText(question) : '' }
   }
 
@@ -562,11 +588,23 @@ export class ChatRunner {
       if (event.type === 'text' || event.type === 'reasoning') {
         reply.written += event.text
         send(parts.append(event.type, event.text))
-      } else if (event.type === 'tool-call') send(parts.add({ ...event, type: 'tool' }))
-      else if (event.type === 'source') send(parts.addSource(event.url, event.title))
+      } else if (event.type === 'tool-call') {
+        send(parts.add({ ...event, type: 'tool' }))
+        reply.tools.set(event.toolCallId, { startedAt: Date.now(), allowedBy: event.provider ? 'provider' : null })
+        // One that's over already: a search the provider ran, or input that didn't fit the schema.
+        if (event.state === 'done' || event.state === 'error')
+          this.logTool(reply, this.toolPart(reply, event.toolCallId))
+      } else if (event.type === 'source') send(parts.addSource(event.url, event.title))
       else {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
+        const known = reply.tools.get(toolCallId)
+        if (event.state === 'running' && known) {
+          known.startedAt = Date.now()
+          if (event.allowedBy) known.allowedBy = event.allowedBy
+        }
+        if (event.state === 'done' || event.state === 'error' || event.state === 'denied')
+          this.logTool(reply, this.toolPart(reply, toolCallId))
       }
     }
   }
@@ -576,6 +614,49 @@ export class ChatRunner {
     const price = (await this.infoOf(model))?.price
     const search = this.deps.providers.searchPrice?.(model)
     return price && search ? { ...price, search } : price
+  }
+
+  private toolPart(reply: LiveReply, toolCallId: string): ToolPart | undefined {
+    const part = reply.parts.parts.find((p) => p.type === 'tool' && p.toolCallId === toolCallId)
+    return part?.type === 'tool' ? part : undefined
+  }
+
+  /**
+   * Puts a finished tool call in the tool log (9.3), once: what it was given and returned (the
+   * first TOOL_OUTPUT_KEPT characters), how it ended and who let it run. Without `outcome`, it's
+   * the call's own state; a call the reply left unfinished goes as stopped.
+   */
+  private logTool(reply: LiveReply, part: ToolPart | undefined, outcome?: ToolOutcome): void {
+    if (!part) return
+    const known = reply.tools.get(part.toolCallId) ?? { startedAt: Date.now(), allowedBy: null }
+    if (known.logged) return
+    const ended: ToolOutcome =
+      part.state === 'done' || part.state === 'error' || part.state === 'denied' ? part.state : (outcome ?? 'stopped')
+    reply.tools.set(part.toolCallId, { ...known, logged: true })
+    const output =
+      part.output === undefined ? null : typeof part.output === 'string' ? part.output : JSON.stringify(part.output)
+    const run: ToolRun = {
+      id: randomUUID(),
+      chatId: reply.chatId,
+      messageId: reply.messageId,
+      toolCallId: part.toolCallId,
+      toolName: part.toolName,
+      model: reply.model,
+      input: part.input,
+      output: output === null ? null : output.slice(0, TOOL_OUTPUT_KEPT),
+      outputLength: output?.length ?? 0,
+      outcome: ended,
+      allowedBy: ended === 'denied' ? null : (part.allowedBy ?? known.allowedBy),
+      ...(part.reason && { reason: part.reason }),
+      ...(part.error && { error: part.error }),
+      ...(part.summary && { summary: part.summary }),
+      startedAt: known.startedAt,
+      finishedAt: Date.now(),
+    }
+    void this.deps.store
+      .addToolRun(run)
+      .then(() => this.deps.emit({ type: 'tool-runs-changed', chatId: reply.chatId }))
+      .catch(() => {})
   }
 
   /** What's known about the model now: its price, saved with the reply's usage, and whether it thinks. */

@@ -23,8 +23,11 @@ export interface ApprovalRequest {
 /** What a chat keeps for an allowed tool: its name, or its name and scope ("fetch_page:example.com"). */
 export const allowanceOf = (toolName: string, scope?: string): string => (scope ? `${toolName}:${scope}` : toolName)
 
-/** Your answer: run it, or don't, with why when you said. */
-export type ApprovalAnswer = { allow: true } | { allow: false; reason?: string }
+/**
+ * Your answer: run it, or don't, with why when you said. A yes says who gave it (9.3): you on its
+ * card, or the chat's or Settings' allowance.
+ */
+export type ApprovalAnswer = { allow: true; by: 'asked' | 'chat' | 'everywhere' } | { allow: false; reason?: string }
 
 /**
  * Resolves to your answer. `waiting` is called when it really has to ask you, so the call can say
@@ -59,7 +62,11 @@ export class Approvals {
        * Whether `toolName` runs without asking in `chatId`: allowed everywhere, or in that chat, all
        * of it or for `scope` (fetch's site).
        */
-      allowed: (chatId: string, toolName: string, scope?: string) => Promise<boolean> | boolean
+      allowed: (
+        chatId: string,
+        toolName: string,
+        scope?: string,
+      ) => Promise<'chat' | 'everywhere' | false> | 'chat' | 'everywhere' | false
       /** Allows `toolName` (for `scope`, when it has one) for the rest of `chatId` (Allow in this chat). */
       allowInChat: (chatId: string, toolName: string, scope?: string) => Promise<void> | void
       /** A call started waiting for you: tell you, if you aren't looking. */
@@ -71,7 +78,7 @@ export class Approvals {
 
   approve: Approver = async (request, signal, waiting) => {
     const allowed = await this.deps.allowed(request.chatId, request.toolName, request.scope)
-    if (allowed && !request.afterOutside) return { allow: true }
+    if (allowed && !request.afterOutside) return { allow: true, by: allowed }
     if (signal.aborted) return { allow: false }
     return new Promise((resolve) => {
       const settle = (answer: ApprovalAnswer): void => {
@@ -83,7 +90,7 @@ export class Approvals {
       const stop = (): void => settle({ allow: false })
       signal.addEventListener('abort', stop, { once: true })
       this.waiting.set(request.toolCallId, { request, settle })
-      waiting?.(allowed)
+      waiting?.(!!allowed)
       this.deps.onWaiting?.(request)
     })
   }
@@ -100,7 +107,7 @@ export class Approvals {
       const { chatId, toolName, scope } = found.request
       await this.deps.allowInChat(chatId, toolName, scope)
     }
-    found.settle({ allow: true })
+    found.settle({ allow: true, by: 'asked' })
     return true
   }
 

@@ -974,7 +974,8 @@ describe('ChatService', () => {
       // The store is made by setup, which needs the approver first.
       const made: { store?: SqliteChatStore } = {}
       const approvals = new Approvals({
-        allowed: async (chatId, tool) => !!(await made.store!.getChat(chatId))?.allowedTools.includes(tool),
+        allowed: async (chatId, tool) =>
+          (await made.store!.getChat(chatId))?.allowedTools.includes(tool) ? 'chat' : false,
         allowInChat: async (chatId, tool) => void (await made.store!.updateChat(chatId, { allowedTools: [tool] })),
       })
       const { store, service, events } = setup(
@@ -1006,6 +1007,34 @@ describe('ChatService', () => {
       await service.send(chat.id, 'again', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(onNeedsYou).toHaveBeenCalledOnce()
+      // The tool log (9.3) has both runs, newest first, with who let each run.
+      await vi.waitFor(async () => expect(await store.listToolRuns({ chatId: chat.id })).toHaveLength(2))
+      expect(await store.listToolRuns({ chatId: chat.id })).toEqual([
+        expect.objectContaining({ toolName: 'lookup', outcome: 'done', allowedBy: 'chat', output: '{"found":true}' }),
+        expect.objectContaining({ toolName: 'lookup', outcome: 'done', allowedBy: 'asked', outputLength: 14 }),
+      ])
+    })
+
+    it('logs a call stopped while it waited as stopped, not refused (9.3)', async () => {
+      const tools = new ToolRegistry()
+      tools.register({ ...lookup, needsApproval: true })
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: looksItUp }), {
+        tools,
+        approve: approvals.approve,
+      })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true))
+      service.stop(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const part = (await lastMessage(store, chat.id)).parts.find((p) => p.type === 'tool')
+      expect(part).toMatchObject({ state: 'awaiting-approval' })
+      await vi.waitFor(async () =>
+        expect(await store.listToolRuns({ chatId: chat.id })).toEqual([
+          expect.objectContaining({ outcome: 'stopped', allowedBy: null }),
+        ]),
+      )
     })
 
     describe('a reply that fails after its tools ran (9.2)', () => {

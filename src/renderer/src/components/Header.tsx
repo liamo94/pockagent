@@ -293,6 +293,8 @@ export function Header() {
           <span className="font-medium">Inspector</span>
         ) : view === 'usage' ? (
           <span className="font-medium">Usage</span>
+        ) : view === 'tool-log' ? (
+          <span className="font-medium">Tool log</span>
         ) : (
           <>
             <Title />

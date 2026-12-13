@@ -270,9 +270,9 @@ async function start(): Promise<void> {
   if (!app.isPackaged) tools.register(mockTool)
   const approvals = new Approvals({
     allowed: async (chatId, tool, scope) => {
-      if (settings.settings.alwaysAllowedTools.includes(tool)) return true
+      if (settings.settings.alwaysAllowedTools.includes(tool)) return 'everywhere'
       const allowed = (await store.getChat(chatId))?.allowedTools ?? []
-      return allowed.includes(tool) || (!!scope && allowed.includes(allowanceOf(tool, scope)))
+      return allowed.includes(tool) || (!!scope && allowed.includes(allowanceOf(tool, scope))) ? 'chat' : false
     },
     allowInChat: async (chatId, tool, scope) => {
       const chat = await store.getChat(chatId)

@@ -359,8 +359,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   exact answer._
 - **Agent progress** (Phase 9). For long runs, show the steps so far and what's next, and let you
   stop or redirect between steps. The agent loop already reports each step.
-- **Tool log** (Phase 9). Every tool that ran, with its input, output and who approved it. You
-  should be able to check what an agent did on your behalf.
+- **Tool log** (shipped, 9.3). Every tool that ran, the provider's searches too, with its input,
+  output, how it ended and who let it run, kept with its chat. ⌘K → Tool log, or "In the tool log"
+  on a call.
 - **Use pockagent from elsewhere** (Phase 10). A Shortcuts action and a URL scheme
   (`pockagent://ask?q=...`), so other apps and scripts can start a chat.
 - **Spotlight, Raycast and Alfred** (Phase 10). Ask from the launcher you already use: extensions

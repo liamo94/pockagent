@@ -9,4 +9,5 @@ export const toolsApi = ({ tools, approvals, store }: AppContext): ApiGroups['to
     if (!chat) return
     await store.updateChat(chatId, { allowedTools: chat.allowedTools.filter((tool) => tool !== name) })
   },
+  log: (filter) => store.listToolRuns(filter),
 })

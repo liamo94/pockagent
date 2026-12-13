@@ -62,7 +62,7 @@ import { api, reportErrors } from './api'
 import { shrinkImage } from './attachments'
 import { keepMasks, maskForNewChat, moveMasks } from './secrets'
 
-export type View = 'chat' | 'settings' | 'inspector' | 'usage'
+export type View = 'chat' | 'settings' | 'inspector' | 'usage' | 'tool-log'
 
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
@@ -194,6 +194,8 @@ interface State {
   draftFolder: string | null
   /** The new chat's Web toggle (9.4), until it's created: null for the default in Settings. */
   draftWebSearch: boolean | null
+  /** Where the tool log opens (9.3): a chat's runs, and a call to show, until it's shown. */
+  toolLogFocus: { chatId: string; toolCallId?: string } | null
   /** Your home folder, which paths show as `~`. */
   home: string
   /** A new chat's own system prompt, set before its first message, and kept like draftModel. Null uses your custom instructions. */
@@ -372,6 +374,8 @@ interface Actions {
   openInspector(messageId?: string): void
   /** Opens the usage dashboard. Closes ⌘K. */
   openUsage(): void
+  /** Opens the tool log (9.3), at one chat's runs and a call in it when given; null clears that. */
+  openToolLog(focus: { chatId: string; toolCallId?: string } | null): void
   inspectRequest(requestId: string): void
   /** Lets go of the recorded requests once the inspector closes, so none stay in the UI. */
   forgetRequests(): void
@@ -968,6 +972,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftPreviousModel: null,
     draftFolder: null,
     draftWebSearch: null,
+    toolLogFocus: null,
     home: '',
     draftSystemPrompt: null,
     draftReasoning: null,
@@ -1142,6 +1147,8 @@ export const useStore = create<StoreState>()((set, get) => {
     },
     setAddingKey: (addingKey) => set({ addingKey }),
     openUsage: () => set({ view: 'usage', palette: null }),
+    openToolLog: (focus) =>
+      set(focus ? { view: 'tool-log', palette: null, toolLogFocus: focus } : { toolLogFocus: null }),
     openInspector: (messageId) => {
       set({
         view: 'inspector',
