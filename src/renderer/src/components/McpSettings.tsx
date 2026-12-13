@@ -48,7 +48,7 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
     <Section title="MCP servers">
       <Row
         label="MCP servers"
-        hint="Programs on this Mac that give the model more tools, started when a chat first needs them. Each tool asks before it runs"
+        hint="Programs on this Mac, or servers on the web, that give the model more tools, started when a chat first needs them. Each tool asks before it runs"
       >
         {editing === null && (
           <Button size="sm" variant="outline" onClick={() => setEditing('new')}>
@@ -57,7 +57,10 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
         )}
       </Row>
       {settings.localOnly && (
-        <Row label="Local only is on" hint="MCP servers' tools are left out: a server can reach the internet itself" />
+        <Row
+          label="Local only is on"
+          hint="Only web servers on your own network are used. The rest are left out: a server can reach the internet itself"
+        />
       )}
       {editing === 'new' && <ServerForm onDone={() => setEditing(null)} />}
       {(servers ?? [])

@@ -3,6 +3,7 @@ import type { McpServerConfig } from '@shared/mcp'
 import { McpClient, McpError } from './client'
 import { startDemoHttpServer, type DemoHttpOptions, type DemoHttpServer } from './fixtures/demo-http-server'
 import { httpTransport, NEEDS_SIGN_IN, readEvents } from './http'
+import { listenForCallback } from './loopback'
 import { OAuth, type OAuthState } from './oauth'
 import { McpServers } from './servers'
 
@@ -72,6 +73,64 @@ describe('MCP over HTTP (9.7)', () => {
       { event: 'endpoint', data: '/messages' },
       { event: 'message', data: 'one\ntwo' },
     ])
+  })
+})
+
+describe('what a web server may not do', () => {
+  /** A fake server: `answer` gets each request and its JSON-RPC message, if it sent one. */
+  function fake(answer: (url: string, method: string, message: { id?: number; method?: string } | null) => Response) {
+    return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as { id?: number; method?: string }) : null
+      return answer(String(input), init?.method ?? 'GET', body)
+    }) as unknown as typeof globalThis.fetch
+  }
+  const hello = (id: number | undefined) =>
+    Response.json({ jsonrpc: '2.0', id, result: { protocolVersion: '2025-06-18', capabilities: {} } })
+  const client = (fetch: typeof globalThis.fetch, headers: Record<string, string> = {}) => {
+    const mcp = new McpClient(httpTransport({ url: 'https://mcp.example.com/mcp', headers, fetch }), {
+      name: 'pockagent',
+      version: '1',
+    })
+    open.push(() => mcp.close())
+    return mcp
+  }
+
+  it('follows a redirect on its own address, and no other, so its key stays with it', async () => {
+    const fetch = fake((url, method, message) => {
+      if (url.endsWith('/mcp')) return new Response(null, { status: 308, headers: { location: '/mcp/' } })
+      if (url.endsWith('/mcp/') && method === 'POST') return hello(message?.id)
+      return new Response(null, { status: 202 })
+    })
+    await client(fetch).connect()
+    const away = fake(() => new Response(null, { status: 307, headers: { location: 'https://elsewhere.example/mcp' } }))
+    await expect(client(away, { 'X-API-Key': 'k' }).connect()).rejects.toThrow('which it doesn’t follow')
+    expect(vi.mocked(away).mock.calls.map(([url]) => String(url))).toEqual(['https://mcp.example.com/mcp'])
+  })
+
+  it('won’t post to another address an older server names', async () => {
+    const fetch = fake((_url, method) =>
+      method === 'POST'
+        ? new Response(null, { status: 405 })
+        : new Response('event: endpoint\ndata: https://elsewhere.example/messages\n\n', {
+            headers: { 'content-type': 'text/event-stream' },
+          }),
+    )
+    await expect(client(fetch).connect()).rejects.toThrow('another address')
+  })
+
+  it('fails a call whose answer stream stops before the answer, rather than waiting forever', async () => {
+    const fetch = fake((_url, _method, message) =>
+      message?.method === 'initialize'
+        ? hello(message.id)
+        : message?.method === 'tools/call'
+          ? new Response('event: message\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\n\n', {
+              headers: { 'content-type': 'text/event-stream' },
+            })
+          : new Response(null, { status: 202 }),
+    )
+    const mcp = client(fetch)
+    await mcp.connect()
+    await expect(mcp.callTool('echo', {})).rejects.toThrow('stopped answering')
   })
 })
 
@@ -167,5 +226,57 @@ describe('signing in with OAuth (9.7)', () => {
     expect(saved()).toMatchObject({ client: { clientId: 'client-1' } })
     expect(saved()?.tokens).toBeUndefined()
     expect(await mcp.ensure(['web'])).toEqual([expect.objectContaining({ signIn: true })])
+  })
+})
+
+describe('keeping a sign-in safe', () => {
+  const signedIn = (serverUrl: string): OAuthState => ({
+    authorizationEndpoint: 'https://auth.example/authorize',
+    tokenEndpoint: 'https://auth.example/token',
+    resource: serverUrl,
+    serverUrl,
+    client: { clientId: 'c', redirectUri: 'http://127.0.0.1:1/callback' },
+    tokens: { accessToken: 'old', refreshToken: 'r', expiresAt: 1 },
+  })
+
+  it('doesn’t send a sign-in to a server that moved to another address', async () => {
+    const auth = new OAuth({
+      serverUrl: 'https://new.example/mcp',
+      serverName: 'Moved',
+      load: async () => ({ ...signedIn('https://old.example/mcp'), tokens: { accessToken: 'old' } }),
+      save: async () => {},
+      openBrowser: () => {},
+    })
+    expect(await auth.token()).toBeNull()
+  })
+
+  it('keeps the tokens when renewing fails for want of an answer, and drops them when it’s refused', async () => {
+    let saved: OAuthState | null = signedIn('https://mcp.example/mcp')
+    let answer: () => Promise<Response> = () => Promise.reject(new TypeError('fetch failed'))
+    const auth = new OAuth({
+      serverUrl: 'https://mcp.example/mcp',
+      serverName: 'Web',
+      load: async () => saved,
+      save: async (state) => void (saved = state),
+      openBrowser: () => {},
+      fetch: (() => answer()) as unknown as typeof globalThis.fetch,
+    })
+    await expect(auth.token()).rejects.toThrow('fetch failed')
+    expect(saved?.tokens?.refreshToken).toBe('r')
+    answer = async () => new Response('', { status: 503 })
+    await expect(auth.token()).rejects.toThrow('didn’t answer (503)')
+    expect(saved?.tokens?.refreshToken).toBe('r')
+    answer = async () => Response.json({ error: 'invalid_grant' }, { status: 400 })
+    expect(await auth.token()).toBeNull()
+    expect(saved?.tokens).toBeUndefined()
+  })
+
+  it('turns away a visit to the sign-in’s address that isn’t this sign-in, and goes on waiting', async () => {
+    const loopback = await listenForCallback(0, 'Web', 'expected')
+    open.push(async () => loopback.close())
+    const stray = await fetch(`${loopback.redirectUri}?code=bad&state=other`)
+    expect(stray.status).toBe(400)
+    await fetch(`${loopback.redirectUri}?code=good&state=expected`)
+    expect(await loopback.result).toEqual({ code: 'good', state: 'expected' })
   })
 })

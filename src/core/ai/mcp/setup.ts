@@ -33,12 +33,17 @@ export class McpSetup {
   /** The servers `chat` uses, by ID: on, for its folder, not turned off in it, and reachable. */
   usedBy(chat: { folder: string | null; mcpOff: string[] }): string[] {
     const { mcpServers } = this.deps.settings()
+    const claudeCode = this.deps.claudeCode.forFolder(chat.folder).filter((s) => this.uses(s))
+    // One name in more than one place: the folder's own wins, then its .mcp.json's, then the user
+    // one, as in Claude Code.
+    const rank = { local: 0, project: 1, user: 2 }
+    const best = new Map<string, ClaudeCodeServer>()
+    for (const s of claudeCode.toSorted((a, b) => rank[a.scope] - rank[b.scope])) {
+      if (!best.has(s.config.name)) best.set(s.config.name, s)
+    }
     const ids = [
       ...mcpServers.filter((c) => c.enabled).map((c) => c.id),
-      ...this.deps.claudeCode
-        .forFolder(chat.folder)
-        .filter((s) => this.uses(s))
-        .map((s) => s.config.id),
+      ...claudeCode.filter((s) => best.get(s.config.name) === s).map((s) => s.config.id),
       // A plugin's go to every chat while it's on, as its skills do.
       ...this.plugins()
         .filter((s) => !this.turnedOff(s.config.id))
@@ -75,7 +80,9 @@ export class McpSetup {
   }
 
   private plugins(): { config: McpServerConfig; plugin: string }[] {
-    return this.deps.pluginServers?.() ?? []
+    const all = this.deps.pluginServers?.() ?? []
+    // A plugin both yours and Claude Code's has one server ID: yours (listed first) is used.
+    return all.filter((s, i) => all.findIndex((t) => t.config.id === s.config.id) === i)
   }
 
   /** One of the servers read from elsewhere that you turned off here. */

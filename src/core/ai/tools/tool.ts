@@ -81,9 +81,12 @@ export class ToolRegistry {
   }
 
   list(): Tool[] {
+    // Two with one name (`a.b` and `a_b` both become `a_b`) would make the provider refuse the
+    // request, so the first keeps it.
+    const names = new Set(this.tools.keys())
     const more = this.sources
       .flatMap((tools) => tools())
-      .filter((tool) => !this.tools.has(tool.name))
+      .filter((tool) => !names.has(tool.name) && names.add(tool.name))
       .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     return [...this.tools.values(), ...more]
   }

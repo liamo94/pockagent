@@ -416,3 +416,8 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.9 Plugins:** Claude Code's plugin format, added from a folder or git after a look at what they
   add, and Claude Code's enabled ones; their commands join /, their skills join skills and their MCP
   servers join MCP. #212
+- **Review 2** of group B: web servers' redirects and older-transport addresses kept on the server,
+  streams that end early, a sign-in kept through a network blip and tied to its address, stray
+  visits to the sign-in's address, process groups on a crash, quitting during a start, local-only
+  gaps, Stop on the reply's cards, folder skills by any spelling, Claude Code's name precedence,
+  duplicate tool names, secret `${VAR}`s in Settings, and plugin updates that change servers. #PR

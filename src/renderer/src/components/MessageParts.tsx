@@ -311,7 +311,9 @@ function FolderServersCard({ chatId, part, live }: { chatId: string; part: Folde
       <div className="text-xs text-muted-foreground">
         {part.state === 'allowed'
           ? `Using ${folder}’s MCP servers: ${names}.`
-          : `Not using ${folder}’s MCP servers (${names}). Settings → MCP servers can change that.`}
+          : part.state === 'denied'
+            ? `Not using ${folder}’s MCP servers (${names}). Settings → MCP servers can change that.`
+            : `Stopped before you said whether to use ${folder}’s MCP servers (${names}). It asks again next time.`}
       </div>
     )
   }
@@ -348,10 +350,14 @@ function FolderServersCard({ chatId, part, live }: { chatId: string; part: Folde
  */
 function SignInCard({ chatId, part, live }: { chatId: string; part: SignInPart; live: boolean }) {
   const answer = (signIn: boolean): void => reportErrors(api.messages.answerSignIn(chatId, part.serverId, signIn))
-  if (!live || part.state === 'signed-in' || part.state === 'skipped') {
+  if (!live || part.state === 'signed-in' || part.state === 'skipped' || part.state === 'stopped') {
     return (
       <div className="text-xs text-muted-foreground">
-        {part.state === 'signed-in' ? `Signed in to ${part.server}.` : `Went on without ${part.server}: not signed in.`}
+        {part.state === 'signed-in'
+          ? `Signed in to ${part.server}.`
+          : part.state === 'skipped'
+            ? `Went on without ${part.server}: not signed in.`
+            : `Stopped before signing in to ${part.server}.`}
       </div>
     )
   }

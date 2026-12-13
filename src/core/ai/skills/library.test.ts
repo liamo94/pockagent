@@ -100,6 +100,8 @@ describe('skills (9.8)', () => {
     await expect(run({ name: 'nope' })).rejects.toThrow('no skill called nope')
     const outside = tool.readsOutside as (input: unknown) => boolean
     expect(outside({ name: 'db' })).toBe(true)
+    // Loaded by another spelling, it's still the folder's skill.
+    expect(outside({ name: 'DB' })).toBe(true)
     expect(outside({ name: 'how' })).toBe(false)
     expect(tool.needsApproval).toBe(false)
     expect(skillsText(skills)).toContain('<skills>\n- db: Works with this repo’s database.\n- how: Explains')

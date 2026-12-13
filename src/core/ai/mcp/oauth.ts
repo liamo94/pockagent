@@ -27,6 +27,11 @@ export interface OAuthState {
   registrationEndpoint?: string
   /** The server the tokens are for. */
   resource: string
+  /**
+   * The MCP server's address when you signed in. A server read from Claude Code or a plugin keeps
+   * its ID when its address changes, so a sign-in for another address is set aside, not sent there.
+   */
+  serverUrl?: string
   scope?: string
   client?: { clientId: string; clientSecret?: string; redirectUri: string; authMethod?: string }
   tokens?: { accessToken: string; refreshToken?: string; expiresAt?: number }
@@ -42,7 +47,7 @@ export interface OAuthDeps {
   /** Opens your browser at the sign-in page. */
   openBrowser: (url: string) => void
   fetch?: typeof globalThis.fetch
-  listen?: (port: number, serverName: string) => Promise<Loopback>
+  listen?: (port: number, serverName: string, state: string) => Promise<Loopback>
   now?: () => number
 }
 
@@ -69,16 +74,17 @@ export class OAuth implements HttpAuth {
 
   private async current(): Promise<OAuthState | null> {
     if (!this.loaded) {
-      this.state = await this.deps.load()
+      const saved = await this.deps.load()
+      this.state = saved && (!saved.serverUrl || saved.serverUrl === this.deps.serverUrl) ? saved : null
       this.loaded = true
     }
     return this.state
   }
 
   private async store(state: OAuthState | null): Promise<void> {
-    this.state = state
+    this.state = state && { ...state, serverUrl: this.deps.serverUrl }
     this.loaded = true
-    await this.deps.save(state)
+    await this.deps.save(this.state)
   }
 
   /** Whether there's a sign-in to use, as far as it's been read. */
@@ -117,7 +123,9 @@ export class OAuth implements HttpAuth {
         tokens: { ...tokens, refreshToken: tokens.refreshToken ?? state.tokens.refreshToken },
       })
       return tokens.accessToken
-    } catch {
+    } catch (error) {
+      // No answer (offline, its service down) keeps the tokens for next time, and says why.
+      if (!(error instanceof SignInRefused)) throw error
       // The refresh token ran out or was taken back: sign in again.
       await this.store({ ...state, tokens: undefined })
       return null
@@ -134,13 +142,13 @@ export class OAuth implements HttpAuth {
       ...(before?.client && before.tokenEndpoint === found.tokenEndpoint && { client: before.client }),
     }
     const port = state.client ? Number(new URL(state.client.redirectUri).port) : 0
-    const loopback = await (this.deps.listen ?? listenForCallback)(port, this.deps.serverName)
+    const nonce = base64url(randomBytes(16))
+    const loopback = await (this.deps.listen ?? listenForCallback)(port, this.deps.serverName, nonce)
     try {
       if (!state.client || state.client.redirectUri !== loopback.redirectUri) {
         state.client = await this.register(state, loopback.redirectUri)
       }
       const verifier = base64url(randomBytes(32))
-      const nonce = base64url(randomBytes(16))
       const url = new URL(state.authorizationEndpoint)
       url.searchParams.set('response_type', 'code')
       url.searchParams.set('client_id', state.client.clientId)
@@ -272,6 +280,8 @@ export class OAuth implements HttpAuth {
       headers.authorization = `Basic ${Buffer.from(`${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.clientSecret)}`).toString('base64')}`
     } else if (client.clientSecret) form.set('client_secret', client.clientSecret)
     const response = await this.fetch(state.tokenEndpoint, { method: 'POST', headers, body: form })
+    // Its service failing isn't a no: only an answer that refuses the grant is.
+    if (response.status >= 500) throw new Error(`Its sign-in service didn’t answer (${response.status}).`)
     const body = (await response.json().catch(() => ({}))) as {
       access_token?: string
       refresh_token?: string
@@ -280,7 +290,7 @@ export class OAuth implements HttpAuth {
       error_description?: string
     }
     if (!response.ok || !body.access_token) {
-      throw new Error(`Its sign-in refused: ${body.error_description ?? body.error ?? response.status}.`)
+      throw new SignInRefused(`Its sign-in refused: ${body.error_description ?? body.error ?? response.status}.`)
     }
     return {
       accessToken: body.access_token,
@@ -302,6 +312,9 @@ export class OAuth implements HttpAuth {
     return null
   }
 }
+
+/** The sign-in service said no to a code or a refresh token: signing in again is the fix. */
+class SignInRefused extends Error {}
 
 /** The server's address as a sign-in names it: no fragment, no trailing slash on a bare host. */
 export const canonical = (url: URL): string => {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ClaudeCodeServers, expand } from './claude-code'
+import { ClaudeCodeServers, expand, readOnlyServer } from './claude-code'
 import { McpSetup } from './setup'
 
 const made: string[] = []
@@ -92,14 +92,44 @@ describe('Claude Code’s MCP servers (9.24)', () => {
   it('fills in variables as Claude Code does', () => {
     expect(expand('${A}-${B:-two}-${C}', { A: 'one', C: '' })).toBe('one-two-')
   })
+
+  it('runs with a secret variable in its arguments, but shows it unfilled', () => {
+    const parsed = {
+      name: 'gh',
+      type: 'stdio' as const,
+      command: 'gh-mcp',
+      args: ['--token', '${GITHUB_TOKEN}', '--dir', '${HOME}'],
+      env: {},
+      cwd: null,
+      url: null,
+      headers: {},
+    }
+    const { config, shown } = readOnlyServer(parsed, 'cc-gh', null, { GITHUB_TOKEN: 'ghp_secret', HOME: '/Users/me' })
+    expect(config.args).toEqual(['--token', 'ghp_secret', '--dir', '/Users/me'])
+    expect(shown.args).toEqual(['--token', '${GITHUB_TOKEN}', '--dir', '/Users/me'])
+  })
 })
 
 describe('which servers a chat uses (9.24)', () => {
   function withSettings(claudeCodeMcp = { off: [] as string[], folders: {} as Record<string, 'allowed' | 'denied'> }) {
-    const { claudeCode, project } = setup()
+    const { claudeCode, project, claudeJson, home } = setup()
     const settings = { mcpServers: [], claudeCodeMcp, localOnly: false }
-    return { mcpSetup: new McpSetup({ settings: () => settings, claudeCode }), project, settings }
+    return { mcpSetup: new McpSetup({ settings: () => settings, claudeCode }), project, settings, claudeJson, home }
   }
+
+  it('uses one server for a name set up in more than one place: the folder’s, as Claude Code does', () => {
+    const { mcpSetup, project, claudeJson, home } = withSettings()
+    claudeJson({
+      mcpServers: { github: { command: 'npx' }, db: { command: 'user-db' } },
+      projects: { [project]: { mcpServers: { github: { command: 'local-github' }, db: { command: 'local-db' } } } },
+    })
+    utimesSync(join(home, '.claude.json'), new Date(), new Date(Date.now() + 5000))
+    const used = mcpSetup.usedBy({ folder: project, mcpOff: [] })
+    expect(used).toHaveLength(2)
+    expect(used.every((id) => /^cc-(github|db)-/.test(id))).toBe(true)
+    // Its local db and its .mcp.json's db share an ID; Settings lists it once.
+    expect(new Set(mcpSetup.configs().map((c) => c.id)).size).toBe(mcpSetup.configs().length)
+  })
 
   it('gives Claude Code’s user servers to every chat, and a folder’s local ones to its chats', () => {
     const { mcpSetup, project } = withSettings()

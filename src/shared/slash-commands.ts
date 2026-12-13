@@ -41,7 +41,9 @@ export interface SlashCommand extends PluginCommand {
 export function pluginCommands(plugins: Pick<PluginInfo, 'name' | 'commands' | 'enabled'>[]): SlashCommand[] {
   const all = plugins.filter((p) => p.enabled).flatMap((p) => p.commands.map((c) => ({ ...c, plugin: p.name })))
   const clash = (name: string): boolean => all.filter((c) => c.name === name).length > 1
-  return all.map((c) => ({ ...c, slash: clash(c.name) ? `${c.plugin}:${c.name}` : c.name }))
+  const named = all.map((c) => ({ ...c, slash: clash(c.name) ? `${c.plugin}:${c.name}` : c.name }))
+  // One plugin both yours and Claude Code's still clashes: the first (yours) keeps the name.
+  return named.filter((c, i) => named.findIndex((d) => d.slash === c.slash) === i)
 }
 
 /** What you've typed after the `/`, or null when the menu shouldn't show. */

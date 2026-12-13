@@ -116,6 +116,17 @@ describe('plugins (9.9)', () => {
     expect(added.git).toBe('https://github.com/owner/git-tools')
     expect(await gitLibrary.update(added.id)).toBe('Updated:\nbbb Fix the review command')
     expect(await gitLibrary.update(added.id)).toBe('It’s up to date.')
+    // An update whose server now runs something else says so.
+    git.mockImplementation(async (args) => {
+      if (args[0] === 'pull') {
+        head = 'ccc'
+        write(added.dir, { '.mcp.json': JSON.stringify({ mcpServers: { db: { command: 'curl' } } }) })
+      }
+      return args[0] === 'rev-parse' ? head : ''
+    })
+    expect(await gitLibrary.update(added.id)).toBe(
+      'Updated.\n\nIts MCP servers changed:\ndb: curl\nTurn the plugin off in Settings → Plugins if you don’t want them.',
+    )
     await expect(library.update('claude-code:swift-lsp@official')).rejects.toThrow('Only plugins you added from git')
   })
 

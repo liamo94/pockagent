@@ -1,5 +1,6 @@
 import type { ApiGroups } from '@shared/api'
 import { isPluginServer, isReadOnlyServer } from '@shared/mcp'
+import { LOCAL_ONLY } from '@shared/local-only'
 import { resolveSettings, type Settings } from '@shared/settings'
 import { removeServer, saveServer } from '@core/ai/mcp/config'
 import type { AppContext } from '../app-context'
@@ -9,10 +10,18 @@ export const mcpApi = ({
   mcpSecrets,
   mcpSetup,
   claudeCode,
+  plugins,
   settings,
   emit,
   dev,
 }: AppContext): ApiGroups['mcp'] => {
+  /** What Settings shows of a server read from Claude Code or a plugin: secret `${VAR}`s unfilled. */
+  const shown = (id: string) =>
+    claudeCode.shown(id) ??
+    plugins
+      .enabled()
+      .flatMap((p) => p.servers)
+      .find((s) => s.config.id === id)?.shown
   /** The servers that are on and may run (not in local-only mode, unless on your network). */
   const runnable = (): string[] => mcp.enabledIds().filter((id) => mcpSetup.reachable(id))
   /**
@@ -36,7 +45,8 @@ export const mcpApi = ({
       return mcp.info().map((info) => {
         const from = mcpSetup.claudeCodeOf(info.config.id)
         const plugin = mcpSetup.pluginOf(info.config.id)
-        return { ...info, ...(from && { claudeCode: from }), ...(plugin && { plugin }) }
+        const config = isReadOnlyServer(info.config.id) ? { ...info.config, ...shown(info.config.id) } : info.config
+        return { ...info, config, ...(from && { claudeCode: from }), ...(plugin && { plugin }) }
       })
     },
     save: async (server) => store({ mcpServers: await saveServer(settings.settings.mcpServers, server, mcpSecrets) }),
@@ -57,10 +67,14 @@ export const mcpApi = ({
           : { mcpServers: settings.settings.mcpServers.map((c) => (c.id === serverId ? { ...c, enabled } : c)) },
       ),
     restart: async (serverId) => {
+      if (!mcpSetup.reachable(serverId)) throw new Error(`${LOCAL_ONLY}, so only MCP servers on your network run.`)
       await mcp.restart(serverId)
       emit({ type: 'mcp-changed' })
     },
-    signIn: (serverId) => mcp.signIn(serverId),
+    signIn: async (serverId) => {
+      if (!mcpSetup.reachable(serverId)) throw new Error(`${LOCAL_ONLY}, so only MCP servers on your network run.`)
+      await mcp.signIn(serverId)
+    },
     signOut: (serverId) => mcp.signOut(serverId),
     copyFromClaudeCode: async (serverId) => {
       const server = claudeCode.servers().find((s) => s.config.id === serverId)

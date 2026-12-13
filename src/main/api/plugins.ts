@@ -1,5 +1,6 @@
 import type { ApiGroups } from '@shared/api'
 import type { PluginInfo } from '@shared/plugins'
+import { LOCAL_ONLY } from '@shared/local-only'
 import { resolveSettings } from '@shared/settings'
 import type { Plugin } from '@core/ai/plugins/library'
 import type { AppContext } from '../app-context'
@@ -19,10 +20,15 @@ export const pluginsApi = ({ plugins, mcp, settings, chatWindow, emit, dev }: Ap
     emit({ type: 'skills-changed' })
     await mcp.sync()
   }
+  /** git reaches the internet itself, past local-only mode's guard on fetch. */
+  const online = (): void => {
+    if (settings.settings.localOnly) throw new Error(`${LOCAL_ONLY}, so pockagent won’t run git to reach a repository.`)
+  }
   return {
     list: async () => plugins.list().map(info),
     preview: async (gitUrl) => {
       if (gitUrl) {
+        online()
         const { token, plugin } = await plugins.stageGit(gitUrl)
         return { token, plugin: info(plugin) }
       }
@@ -42,6 +48,7 @@ export const pluginsApi = ({ plugins, mcp, settings, chatWindow, emit, dev }: Ap
     },
     cancel: (token) => plugins.cancel(token),
     update: async (pluginId) => {
+      online()
       const said = await plugins.update(pluginId)
       await changed()
       return said

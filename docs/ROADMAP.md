@@ -43,7 +43,7 @@ The order agreed at the start of the phase (13 December 2026), one PR a task, in
 review after each of the first four and one at the end:
 
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
-- **B. Extensions:** 6, 7, 24 (MCP), 8 and 9 (done). Review 2 next.
+- **B. Extensions:** 6, 7, 24 (MCP), 8 and 9, and Review 2 (done).
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
 - **E. The rest:** 18, 20, 23.
@@ -418,6 +418,27 @@ screen.
   - **Tools by need** (from 9.6). Every server's tool definitions go with every request. Once
     servers add thousands of tokens, send a short list and let the model load a server's tools when
     it needs them, as Claude Code's tool search does.
+  - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). A tool's description
+    is a prompt the server writes, sent with every request, and a server can change it after you
+    added it (`tools/list_changed`, an update, a new version from `npx`). pockagent marks a tool's
+    results as outside text but not its description. Keep each server's descriptions as first seen,
+    and when they change, show what changed in Settings → MCP servers and leave the server's tools
+    out until you look.
+  - **A plugin's update asks before new servers run** (from Review 2 of Phase 9). Update pulls, then
+    says when an MCP server now runs something else (`PluginLibrary.update`), but the new one starts
+    on the next send. Fetch first, show what would change (commands, skills, what each server
+    runs), and pull on your yes, as adding does.
+  - **Don't retry a server that just failed to start** (from Review 2 of Phase 9). `McpServers`
+    restarts a crashed server after 1, 5 and 30 seconds, but one that fails to start is tried again
+    on every send: a missing command adds a toast each time, and one that never answers holds each
+    reply for 30 seconds. Wait a while before trying again, unless you press Restart.
+  - **Claude Code's `${VAR}`s from your shell** (from Review 2 of Phase 9). pockagent fills in
+    `${GITHUB_TOKEN}` in Claude Code's config from its own environment, which an app opened from
+    the Dock doesn't share with your terminal, so it comes out empty. Read the variables from the
+    login shell, as the servers' PATH is.
+  - **Forget the sign-ins of servers that went away** (from Review 2 of Phase 9). Removing one of
+    your servers deletes its Keychain sign-in; one of Claude Code's or a plugin's that goes away
+    leaves its sign-in in `mcp-secrets.json`. Clear them when their server isn't there any more.
   - **Tools described for people in Settings → Tools** (from Review 1 of Phase 9). Each tool's row
     shows its description, which is written for the model ("Use it to read a link the user
     gives…"). Give tools a short line for people too.

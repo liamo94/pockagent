@@ -30,8 +30,8 @@ export interface PluginInfo {
   git?: string
   commands: PluginCommand[]
   skills: string[]
-  /** Its MCP servers, by name, with what each runs. */
-  mcpServers: { name: string; runs: string }[]
+  /** Its MCP servers, by name, with what each runs (or, on the web, its address). */
+  mcpServers: { name: string; runs: string; web?: true }[]
   /** Parts it has that pockagent doesn't use: "agents", "hooks", "language servers"… */
   unused: string[]
   /** Off in Settings, or (Claude Code's) not enabled in Claude Code. */

@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: what a model reads before any result (Review 2 of Phase 9)
+
+- **A tool's description is a prompt, and with MCP someone else writes it.** pockagent marks what a
+  server's tool returns as outside text (9.19), but the model reads every tool's name, description
+  and schema on every request, before it has called anything. A server that changes its
+  descriptions after you added it can steer the model without a single call. That's why some
+  clients pin descriptions and say when they change (a follow-up).
+- **Tool names must be unique in a request.** Two servers' tools that clean up to the same name
+  (`a.b` and `a_b`) would make the provider refuse the whole request, not just skip one tool: the
+  model chooses by name, so a name has to mean one thing.
+- **Trust is about where text came from, not how it's spelled.** A skill from a cloned repo loaded
+  as "DB" rather than "db" is the same text; the check has to find it the way loading does.
+
 ## 2026-12-13: a model can be told what it could know, and fetch it when needed (9.8 Skills)
 
 - **Progressive disclosure.** Ten skills cost ten lines on every request, not ten documents: the

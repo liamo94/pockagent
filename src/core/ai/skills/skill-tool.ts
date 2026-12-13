@@ -13,8 +13,10 @@ import type { Skill } from './library'
  * counts as outside text (9.19). See docs/concepts/skills.md.
  */
 export function skillTool(skills: Skill[], readFile: (skill: Skill, file: string) => Promise<string>): Tool {
+  const lookup = (name: string): Skill | undefined =>
+    skills.find((s) => s.name === name) ?? skills.find((s) => s.name.toLowerCase() === name.toLowerCase())
   const find = (name: string): Skill => {
-    const skill = skills.find((s) => s.name === name) ?? skills.find((s) => s.name.toLowerCase() === name.toLowerCase())
+    const skill = lookup(name)
     if (!skill)
       throw new Error(`There's no skill called ${name}. The skills are: ${skills.map((s) => s.name).join(', ')}.`)
     return skill
@@ -33,7 +35,8 @@ export function skillTool(skills: Skill[], readFile: (skill: Skill, file: string
         .describe('A file in the skill’s folder, like references/guide.md. Leave out for the skill itself.'),
     }),
     needsApproval: false,
-    readsOutside: ({ name }: { name: string }) => skills.find((s) => s.name === name)?.source === 'folder',
+    // Found as `execute` finds it, so a name in other capitals is still a folder's skill.
+    readsOutside: ({ name }: { name: string }) => lookup(name)?.source === 'folder',
     describe: ({ name, file }: { name: string; file?: string }) =>
       file ? `Read ${file} from the ${name} skill` : `Load the ${name} skill`,
     execute: async ({ name, file }: { name: string; file?: string }) => {

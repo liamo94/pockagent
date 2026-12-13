@@ -458,6 +458,14 @@ async function start(): Promise<void> {
     if (next.localOnly !== localOnly) {
       localOnly = next.localOnly
       void providers.refreshModels()
+      // MCP servers that could reach the internet stop (all but web ones on your network).
+      if (localOnly)
+        void Promise.all(
+          mcp
+            .enabledIds()
+            .filter((id) => !mcpSetup.reachable(id))
+            .map((id) => mcp.stop(id)),
+        )
     }
   }
 

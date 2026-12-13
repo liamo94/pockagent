@@ -1687,8 +1687,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Its skills join skills** (source "Plugin", after yours and before Claude Code's), and **its MCP
     servers join MCP** (`pl-<plugin>-<server>`, `${CLAUDE_PLUGIN_ROOT}` filled in, secret values kept
     off the UI as Claude Code's are), in every chat while it's on, each with its own switch.
-  - **Update** pulls a git plugin (`git pull --ff-only`) and says what changed, a line a commit; nothing
-    updates by itself. Only yours can be removed.
+  - **Update** pulls a git plugin (`git pull --ff-only`) and says what changed, a line a commit, and
+    any MCP server that now runs something else (Review 2: your yes was to what it ran before; asking
+    before pulling is a follow-up); nothing updates by itself. Only yours can be removed. Local-only
+    mode doesn't run git, so it can't clone or update.
 - **Skills: listed by name, loaded when needed** (9.8, `core/ai/skills/`, Liam's choices, all as
   recommended). See [skills](concepts/skills.md).
   - **From three places:** yours (Settings → Skills → Add skill…, a folder with a SKILL.md copied into
@@ -1724,12 +1726,16 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     servers: db. They run programs on this Mac. Use them in chats linked to this folder?", Use them
     / Not in this folder), kept per folder (`claudeCodeMcp.folders`), also answerable in Settings.
     Your yes or no in Claude Code counts (`enabledMcpjsonServers`, `disabledMcpjsonServers`,
-    `enableAllProjectMcpServers`): it doesn't ask again. Stop doesn't answer, so it asks next time.
+    `enableAllProjectMcpServers`): it doesn't ask again. Stop doesn't answer, so it asks next time,
+    and the card says so ("Stopped before you said…").
+  - **One name in more than one place is one server**, as in Claude Code (Review 2): the folder's own
+    (`projects[folder]`), then its `.mcp.json`'s, then the user one.
   - **On by default:** you set them up already, and every tool still asks before it runs.
   - **Kept in step:** `${VAR}` and `${VAR:-default}` are filled in from the environment as Claude
     Code does; the files are re-read when they change (checked every 3 seconds: Claude Code replaces
     `~/.claude.json` whole, which a file watch would lose), and a changed server restarts when next
-    needed. Their environment values and headers never reach the UI, only their names.
+    needed. Their environment values and headers never reach the UI, only their names, and a secret
+    `${VAR}` in a command, argument or address shows unfilled there (Review 2).
   - Claude Code's own sign-ins to web servers aren't shared: pockagent signs in for itself (9.7).
 - **MCP servers on the web, with OAuth sign-in** (9.7, `core/ai/mcp/http.ts`, `oauth.ts`, Liam's
   choices, all as recommended). See [MCP](concepts/mcp.md#servers-on-the-web).
@@ -1754,9 +1760,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     to sign in before the model can use its tools", Sign in / Skip) holds the reply, and the chat
     shows Needs you; Sign in opens the browser ("Finish signing in to Linear in your browser…") and
     the reply carries on with the server, retrying the call; Skip goes on without it (the call fails,
-    saying you aren't signed in); Stop ends it.
+    saying you aren't signed in, and the reply's other calls to it don't ask again); Stop ends it
+    ("Stopped before signing in to Linear").
   - **Local-only mode** keeps web servers on your own network (`isLocalAddress`) and leaves out the
-    rest, and servers on this Mac.
+    rest, and servers on this Mac: turning it on stops those that are running, Restart and Sign in
+    refuse them, and the plug menu lists only the ones that run.
+  - **A server's headers and token stay with it** (Review 2): redirects are followed only on its own
+    address (by hand, so local-only mode's check sees each one), and an older server's event stream
+    can't name another address to POST to. A refresh that gets no answer keeps the tokens; a sign-in
+    is kept with its server's address and set aside if the address changes.
   - In development, `core/ai/mcp/fixtures/demo-http-server.ts` is a web server with its own sign-in
     service (`node … --oauth`, `--legacy`, `--key=…`).
 - **MCP servers on this Mac** (9.6, `core/ai/mcp/`, Liam's choices, all as recommended). See
@@ -1773,10 +1785,13 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **On in every chat, off per chat:** each server that's on goes to every chat whose model takes
     tools (not Claude Code or Apple Intelligence), and the composer's plug menu turns one off for
     that chat (`chats.mcp_off`). Settings shows how many tokens each server's tool definitions add
-    to every request. Local-only mode leaves MCP tools out, since a server can reach the internet.
+    to every request. Local-only mode leaves servers on this Mac out, since a server can reach the
+    internet (and, from 9.7, keeps web servers on your network).
   - **Started when first needed:** when a chat that has it sends, when one of its tools is called,
     or when Settings shows it (opening Settings, or saving a server). It keeps running, starts again
-    after a crash (after 1, 5 and 30 seconds, then when next needed), and stops when you quit. One
+    after a crash (after 1, 5 and 30 seconds, then when next needed), and stops when you quit. It
+    runs in a process group of its own, which is stopped with it or when it crashes, and quitting
+    cuts short a start still going (Review 2). One
     that can't start is left out of that reply, with a toast saying why; Settings shows its state
     and the end of its log.
   - **Started through your login shell**, so `npx`, `uvx` and the rest are on its PATH as in your

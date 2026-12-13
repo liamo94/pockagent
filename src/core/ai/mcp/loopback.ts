@@ -14,8 +14,12 @@ export interface Loopback {
   close(): void
 }
 
-/** Listens on `port` (a past sign-in's, so its registration still fits) or any free one. */
-export async function listenForCallback(port = 0, serverName = 'the server'): Promise<Loopback> {
+/**
+ * Listens on `port` (a past sign-in's, so its registration still fits) or any free one. With
+ * `expected`, a visit that brings another `state` isn't this sign-in (another page, an old tab):
+ * it's turned away, and the wait goes on.
+ */
+export async function listenForCallback(port = 0, serverName = 'the server', expected?: string): Promise<Loopback> {
   let settle: { resolve: (r: { code: string; state: string }) => void; reject: (e: Error) => void } | null = null
   const result = new Promise<{ code: string; state: string }>((resolve, reject) => (settle = { resolve, reject }))
   // Nothing should wait on it if nobody asks; a rejection unseen is not an error.
@@ -28,6 +32,10 @@ export async function listenForCallback(port = 0, serverName = 'the server'): Pr
     const code = url.searchParams.get('code')
     const state = url.searchParams.get('state') ?? ''
     const error = url.searchParams.get('error')
+    if (expected !== undefined && state !== expected) {
+      res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' })
+      return void res.end(page('Not this sign-in', 'This link isn’t from the sign-in pockagent is waiting for.'))
+    }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     if (code) {
       res.end(
