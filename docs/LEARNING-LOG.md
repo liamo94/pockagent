@@ -200,6 +200,23 @@ from a scan]`, so it can allow for a misread number instead of trusting it as ty
 
 See [context](concepts/context.md#pdfs).
 
+## 2026-12-12: a small model is for working on text, not knowing things (Apple Intelligence)
+
+- **Size limits what a model knows.** Apple's on-device model has about 3B parameters, hundreds
+  of times fewer than a frontier model, so it holds little world knowledge. Asked about the world,
+  it got things wrong or declined. Given the text to work on, it does better: rewriting,
+  summarising, pulling out names and dates, tagging, filling a reply shape.
+- **A model knows the world only up to its training data.** It said the current macOS was Sonoma
+  (2023). Nothing in a model changes after training, so anything current, like a price, has to
+  come in with the request: pasted in, or fetched by a tool. pockagent gives it no tools yet
+  (9.23).
+- **Refusing is something a model is trained to do.** It declined "the price of an iPhone" and
+  "gaming agents" rather than guess, and said it could only talk about Apple products, which isn't
+  a real limit. Apple seems to have trained it to decline when it might be wrong, and a model
+  describing its own scope is guessing too.
+
+See [models on your Mac](concepts/models-and-providers.md#models-on-your-mac).
+
 ## 2026-12-12: a prompt chosen by folder reaches further than it looks (Review 3 of Phase 8)
 
 - **Instructions picked by place apply to everything under that place.** A project's block goes to
