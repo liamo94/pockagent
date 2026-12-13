@@ -221,6 +221,8 @@ interface State {
   folderPicker: { draft: string; key: number } | null
   /** What the model reads of an attachment, open to read: a transcript, a page's text, a folder's tree. */
   attachmentText: AttachmentText | null
+  /** Audio in a chat's draft whose speakers are being named (8.14): the draft (null for a new chat) and its key. */
+  namingSpeakers: { to: string | null; key: number } | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -441,6 +443,8 @@ interface Actions {
   setFolderPicker(picker: { draft: string; key: number } | null): void
   /** Shows what the model reads of an attachment, or closes it (null). */
   showAttachmentText(shown: AttachmentText | null): void
+  /** Opens the form that names a draft recording's speakers (8.14), or closes it (null). */
+  nameSpeakers(naming: { to: string | null; key: number } | null): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */
@@ -970,6 +974,7 @@ export const useStore = create<StoreState>()((set, get) => {
     recoveryCodeOpen: false,
     folderPicker: null,
     attachmentText: null,
+    namingSpeakers: null,
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
@@ -1328,6 +1333,11 @@ export const useStore = create<StoreState>()((set, get) => {
     showAttachmentText(attachmentText) {
       set({ attachmentText })
       if (!attachmentText) get().focusComposer()
+    },
+
+    nameSpeakers(namingSpeakers) {
+      set({ namingSpeakers })
+      if (!namingSpeakers) get().focusComposer()
     },
 
     setFolderPicker(picker) {

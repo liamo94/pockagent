@@ -73,8 +73,9 @@ each extra key its own provider.
 13. **Video files.** Done (8.13): a `.mp4`, `.mov` or `.m4v` video's soundtrack is taken out on
     your Mac (`avconvert`, from its path), shrunk to speech quality and transcribed like audio;
     the soundtrack is kept, not the video.
-14. **Who said what.** OpenAI's `gpt-4o-transcribe-diarize` labels speakers, but shuts down in
-    February 2027; check what replaces it. A meeting recording reads far better with names.
+14. **Who said what.** Done (8.14): OpenAI's speaker model shuts down with no replacement, so
+    "Who said what" on a recording asks Google's `gemini-transcribe-1` to label its speakers, in
+    15-minute parts for longer ones, and "Name speakers…" puts names in their place.
 15. **A more powerful ⌘K** (Liam, before Phase 8). Most of this phase's features are ⌘K pages
     (Link folder, Link chats, Continue on…), so its foundations go first. The audit is done:
     every chat- and app-level button has a command, ⌘K finds a command by its name as well as its
@@ -356,6 +357,12 @@ screen.
     when its name ends in `.pages`, `.numbers` or `.key`.
   - **Numbers' export summary in other languages** (from 8.11). The "Export Summary" sheet Numbers
     adds is recognised by its English text (`NUMBERS_SUMMARY` in `core/ai/context/office.ts`).
+  - **Who said what for sent recordings** (from 8.14). "Who said what" and "Name speakers…" are
+    composer-only (`labelDraftSpeakers` in `renderer/src/lib/attach.ts`, `NameSpeakersDialog`).
+    For a sent one, save the new transcript (`store.setAttachmentText`) and names on the message.
+  - **The same speaker across parts** (from 8.14). Each 15-minute part of a long recording is
+    labelled on its own (`joinParts` in `core/ai/diarization.ts`). Overlapping the parts by a
+    minute and matching the voices in the overlap would carry Speaker 1 across.
   - **Video frames as pictures** (from 8.13). A video goes as its soundtrack only. A few frames
     (AVFoundation's image generator, in the helper) could go to models that see, placed in the
     transcript by time, as 8.10 places Office pictures, for screen recordings and talks.

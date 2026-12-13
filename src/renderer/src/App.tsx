@@ -5,6 +5,7 @@ import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
 import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
+import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { FindBar } from './components/FindBar'
@@ -138,6 +139,7 @@ export function App() {
       <RememberDialog />
       <FolderPicker />
       <AttachmentTextDialog />
+      <NameSpeakersDialog />
       <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
     </TooltipProvider>
   )

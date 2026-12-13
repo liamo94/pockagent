@@ -83,6 +83,8 @@ export interface ApiKeyProvider extends Base {
   tokenCounter?: TokenCounter
   /** A model that turns audio into text (core/ai/transcription.ts), signed in with your key. */
   transcription?: Transcription<string>
+  /** A model that also tells who said what (core/ai/diarization.ts, 8.14), signed in with your key. */
+  speakers?: Transcription<string>
 }
 
 /** A provider's transcription model: which one, its price, and how to make it from a sign-in. */
@@ -116,6 +118,7 @@ export interface CliProvider<Connection = unknown> extends Base {
   listModels(connection: Connection): Promise<ModelInfo[]>
   languageModel(connection: Connection, modelId: string): LanguageModelV4
   transcription?: Transcription<Connection>
+  speakers?: Transcription<Connection>
   /**
    * Other logins of the app, each in a config folder of its own (8.16b): "Claude Code · Work" is
    * a provider of its own, like a second key (shared/accounts.ts).

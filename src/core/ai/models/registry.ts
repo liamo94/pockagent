@@ -535,20 +535,40 @@ export class ProviderRegistry {
    * requests, when given. `prefer` goes first: the chat's provider, so a chat on your work OpenAI
    * key transcribes with it (8.16a).
    */
-  async transcriptionModel(fetch?: typeof globalThis.fetch, prefer?: ProviderId): Promise<TranscriptionChoice | null> {
+  transcriptionModel(fetch?: typeof globalThis.fetch, prefer?: ProviderId): Promise<TranscriptionChoice | null> {
+    return this.firstModel('transcription', fetch, prefer)
+  }
+
+  /**
+   * The first connected provider's model that tells who said what (core/ai/diarization.ts, 8.14),
+   * or null when none has one: Gemini's, and Mock's in development.
+   */
+  speakersModel(fetch?: typeof globalThis.fetch, prefer?: ProviderId): Promise<TranscriptionChoice | null> {
+    return this.firstModel('speakers', fetch, prefer)
+  }
+
+  /** The first connected provider's `kind` of audio model, `prefer`'s first. */
+  private async firstModel(
+    kind: 'transcription' | 'speakers',
+    fetch?: typeof globalThis.fetch,
+    prefer?: ProviderId,
+  ): Promise<TranscriptionChoice | null> {
     const all = this.all
-    for (const provider of [...all.filter((d) => d.id === prefer), ...all.filter((d) => d.id !== prefer)]) {
+    // Mock's are for when no real provider has one, so it goes last, whatever's preferred.
+    const order = [...all.filter((d) => d.id === prefer), ...all.filter((d) => d.id !== prefer)]
+    for (const provider of [...order.filter((d) => d.id !== 'mock'), ...order.filter((d) => d.id === 'mock')]) {
       if (provider.auth === 'local' || !this.allowed(provider)) continue
+      const audio = provider[kind]
       let model: TranscriptionModelV4 | null = null
-      if (provider.auth === 'api-key' && provider.transcription) {
+      if (provider.auth === 'api-key' && provider[kind]) {
         const key = await this.secrets.get(provider.id)
-        if (key) model = provider.transcription.model(key, fetch)
-      } else if (provider.auth === 'cli' && provider.transcription) {
+        if (key) model = provider[kind].model(key, fetch)
+      } else if (provider.auth === 'cli' && provider[kind]) {
         const connection = this.state.connection(provider.id)
-        if (connection) model = provider.transcription.model(connection, fetch)
+        if (connection) model = provider[kind].model(connection, fetch)
       }
-      if (!model || !provider.transcription) continue
-      const { modelId, price, maxBytes } = provider.transcription
+      if (!model || !audio) continue
+      const { modelId, price, maxBytes } = audio
       return {
         model,
         ref: { providerId: provider.id, modelId },

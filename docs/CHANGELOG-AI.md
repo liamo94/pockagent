@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-13: speaker labels move from OpenAI to Google (8.14)
+
+- **OpenAI's `gpt-4o-transcribe-diarize` shuts down on 26 February 2027** with `whisper-1` and
+  the other `gpt-4o-*-transcribe` models. Its named replacement, `gpt-transcribe` (which we
+  already use), doesn't label speakers: no `diarized_json`, and OpenAI's guide documents speaker
+  labels only for the model that's going.
+- **Google's `gemini-transcribe-1`** (Interactions API) labels up to 8 speakers with
+  `transcription_config.mode.diarization_mode: "speaker"`, up to 15 minutes a request, at about
+  $0.0032 a minute. The AI SDK's Google provider (`@ai-sdk/google` 4.0.110) supports it as
+  `transcription(…)` with `providerOptions.google.diarization`, but its result drops each
+  segment's `speaker`, so we read the reply from the model's `doGenerate`
+  (`labelSpeakers` in `core/ai/transcription.ts`). Concept page:
+  [transcription](concepts/transcription.md#who-said-what).
+
 ## 2026-12-12: Apple's Vision reads scanned pages (8.9)
 
 - **Vision's text recognition** (`RecognizeTextRequest`, the Swift API from macOS 15) reads the

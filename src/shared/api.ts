@@ -244,6 +244,18 @@ export interface PockagentApi {
       chatId: string,
       id: string,
     ): Promise<AttachmentInput>
+    /**
+     * Transcribes audio in the composer again, telling who said what (8.14): "Speaker 1: …" a line
+     * per turn, by Gemini, for `chatId`. Stopped with stopTranscribing(`id`). Resolves to the audio
+     * with its new transcript and how many speakers. Throws a sentence to show you.
+     */
+    labelSpeakers(
+      name: string,
+      data: Uint8Array,
+      seconds: number | null,
+      chatId: string,
+      id: string,
+    ): Promise<AttachmentInput>
     /** Stops transcribing the audio `transcribe` was given `id` for (7.22): its chip was removed. */
     stopTranscribing(id: string): Promise<void>
     /** What this Mac can transcribe, for Settings → Audio (7.7). Empty off a Mac. */
@@ -659,6 +671,7 @@ export const API_METHODS = {
     describeDocument: true,
     transcribe: true,
     transcribeVideo: true,
+    labelSpeakers: true,
     stopTranscribing: true,
     transcriptionLanguages: true,
     text: true,

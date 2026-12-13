@@ -355,3 +355,6 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
   (Numbers, Keynote) exporting a copy that reads in full. #195
 - **8.13 Video files:** a `.mp4`, `.mov` or `.m4v` video's soundtrack is taken out on your Mac
   from its path and transcribed like audio; the soundtrack is kept, not the video. #196
+- **8.14 Who said what:** "Who said what" on a recording labels its speakers with Google's
+  `gemini-transcribe-1` (OpenAI's speaker model is going with no replacement), and "Name
+  speakers…" puts names in their place. #197

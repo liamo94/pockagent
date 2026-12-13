@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: telling voices apart isn't knowing who's speaking (8.14 Who said what)
+
+- **Diarization groups sounds, it doesn't recognise people.** Google's model heard two macOS
+  voices in a 16-second clip and split them turn for turn, but all it can say is "these stretches
+  sound alike": Speaker 1 is whoever spoke first. Names come from you.
+- **Its labels are only good within one request.** Each call numbers voices afresh, so a long
+  recording sent in parts can call the same person Speaker 1 in one part and Speaker 2 in the
+  next. Matching across parts needs something that compares voices (speaker embeddings).
+- **A shared shape hides what's special.** The AI SDK gives every transcription model the same
+  result, text and timed segments, which left out the one field that mattered here. Going down a
+  level, to the provider's raw reply, got it back.
+
+See [transcription](concepts/transcription.md#who-said-what).
+
 ## 2026-12-13: a model can't see what its input left out (8.11 More formats)
 
 - **What turns a file into text decides what the model knows.** Spotlight's reader for old Excel

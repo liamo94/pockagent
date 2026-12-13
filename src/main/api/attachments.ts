@@ -120,6 +120,23 @@ export const attachmentsApi = ({
         transcribing.delete(id)
       }
     },
+    labelSpeakers: async (name, data, seconds, chatId, id) => {
+      checkAttachments([
+        { kind: 'audio', name, mediaType: 'audio/mp4', data, audio: { seconds, words: 0, transcript: '' } },
+      ])
+      const stop = new AbortController()
+      transcribing.set(id, stop)
+      const done = await transcriber
+        .labelSpeakers({ name, data, seconds, chatId, signal: stop.signal })
+        .finally(() => transcribing.delete(id))
+      return {
+        kind: 'audio',
+        name: done.name,
+        mediaType: done.mediaType,
+        data: done.data,
+        audio: { ...done.info, transcript: done.text },
+      }
+    },
     stopTranscribing: async (id) => transcribing.get(id)?.abort(),
     transcriptionLanguages: async () =>
       process.platform === 'darwin' ? macLanguages(helper) : { current: null, languages: [] },
