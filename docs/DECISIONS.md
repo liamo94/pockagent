@@ -1668,8 +1668,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Checked live, paid, with Liam's own keys** (a read-only copy of `keys.json` in a scratch
     folder, about $0.04): Claude Haiku 5.5 searched once (10 sources, $0.0118 with the $0.01 fee)
     and fetched example.com after Allow once; GPT-5.4 mini searched once (17 sources, $0.017) and
-    fetched. Gemini wasn't: its key's account was out of credit (Gemini 3.8 Flash) and refused
-    Gemini 2.5 Flash, so Gemini's search and its older models' limit are untried.
+    fetched. Gemini, on a new free-tier key: chat works (Gemini 3.8 Flash, 3.5 Flash Lite), but
+    with search on Google refuses at once, "You exceeded your current quota", so **its free tier
+    has no web search**; it needs billing on the key's project. That refusal used to read "out of
+    credit", wrong for a free key with no credit to add: it now says the free tier lacks web search
+    and to turn Web off for the chat (or set up billing). Gemini 2.5 is "no longer available to new
+    users", so the before-3 limit only touches older keys.
 - **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
   Liam's choices, all as recommended:
   - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,

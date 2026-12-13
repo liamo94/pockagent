@@ -18,6 +18,10 @@ we did about it, and where. When a concept page goes out of date, fix it and log
   warns and sends only the provider tool. Gemini 3 takes both
   (`includeServerSideToolInvocations`), and then reports searches as tool calls; before 3 they're
   only in `groundingMetadata.webSearchQueries`.
+- **Gemini's free tier has no web search** (found on a free key): the same request answers with
+  search off and is refused with search on ("You exceeded your current quota", `RESOURCE_EXHAUSTED`,
+  no free-tier detail). And **Gemini 2.5 is "no longer available to new users"**: Google points
+  them to `gemini-3.5-flash-lite`.
 - Concept page: [tools](concepts/tools.md#server-tools-and-client-tools).
 
 ## 2026-12-13: speaker labels move from OpenAI to Google (8.14)

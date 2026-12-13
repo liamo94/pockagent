@@ -50,6 +50,19 @@ describe('classifyError', () => {
     expect(kindOf(freeTier(15))).toBe('rate-limited')
   })
 
+  it('says what Gemini’s quota past its free tier means, not that credit ran out (9.4)', () => {
+    // What Google said on Liam's free key with web search on (2026-12-13).
+    const quota = apiError(
+      429,
+      gemini(
+        429,
+        'RESOURCE_EXHAUSTED',
+        'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits.',
+      ),
+    )
+    expect(classifyError(quota)).toEqual({ kind: 'out-of-credit', message: expect.stringContaining('turn Web off') })
+  })
+
   it('reads Gemini’s and OpenRouter’s ways of saying it', () => {
     expect(
       kindOf(

@@ -109,12 +109,22 @@ const FREE_TIER: Record<'model-unavailable' | 'rate-limited', string> = {
   'rate-limited': 'You’ve used Gemini’s free-tier allowance for this model for now. Wait a minute, or pick another.',
 }
 
+/** Gemini's quota, past its free tier's own limits: the free tier lacks it (web search), or the plan ran out. */
+const GEMINI_QUOTA =
+  'Google refused this as over the key’s quota. Its free tier doesn’t include web search, so turn Web off for this chat (or set up billing for the key’s project in Google AI Studio). On a paid plan, check its usage and limits there.'
+
 function classifyProblem({ status, code, type, message }: ProviderProblem): ErrorInfo {
   const said = `${code ?? ''} ${type ?? ''} ${message}`
   // Its quota message reads like OpenAI's out of credit, but there's no credit to add.
   if (/free_tier/i.test(said)) {
     const kind = /limit: 0\b/.test(said) ? 'model-unavailable' : 'rate-limited'
     return { kind, message: FREE_TIER[kind] }
+  }
+  // Gemini's quota with no free-tier detail: on a free key, often web search, which its free tier
+  // doesn't include (9.4, found on Liam's free key: chat answered, the same model with search was
+  // refused). There may be no credit to add, so it says what to do instead.
+  if (/exceeded your current quota/i.test(said) && /RESOURCE_EXHAUSTED|aistudio\.google\.com|ai\.dev\//i.test(said)) {
+    return { kind: 'out-of-credit', message: GEMINI_QUOTA }
   }
   // Before rate limits: OpenAI sends this as a 429 too, but waiting won't help.
   // OpenRouter sends running out as a 402.
