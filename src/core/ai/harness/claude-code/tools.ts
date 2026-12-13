@@ -57,17 +57,21 @@ export function describeClaudeTool(name: string, input: Input, folder: string): 
   return mcp ? `Use ${mcp[2]} from ${mcp[1]}` : `Use ${name}`
 }
 
+/** What a command's output may be piped through and still count as the command: it only reads. */
+const READING_TAIL = /(\s+2>&1)?(\s*\|\s*(head|tail|wc|grep|sort|uniq)(\s+[^|;&<>`$()\n]*)?)*\s*$/
+
 /**
  * What "Allow in this chat" covers for a call: a command by its program (`Bash:git`), so allowing
- * `git status` doesn't allow `rm`; the rest, the whole tool.
+ * `git status` doesn't allow `rm`; the rest, the whole tool. A command that chains others (`;`,
+ * `&&`, a pipe into anything but a reader, `$(…)`, a redirect) is only allowed as it's written:
+ * allowing `grep x; sed -i …` by `grep` would let the next `grep x; rm …` through.
  */
 export function claudeToolScope(name: string, input: Input): string | undefined {
   if (name !== 'Bash') return undefined
-  const program = str(input.command)
-    .trim()
-    .replace(/^(\w+=\S*\s+)+/, '') // FOO=bar before it
-    .split(/\s+/)[0]
-  return program || undefined
+  const command = str(input.command).trim()
+  const own = command.replace(READING_TAIL, '').replace(/^(\w+=\S*\s+)+/, '') // and FOO=bar before it
+  if (/[;&|<>`$()\n]/.test(own)) return command
+  return own.split(/\s+/)[0] || undefined
 }
 
 /** Whether a call's result is text from outside: a page, a search, an MCP server's (9.19). */

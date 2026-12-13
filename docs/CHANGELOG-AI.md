@@ -34,6 +34,12 @@ message }`. With `strictMcpConfig`, only the `mcpServers` passed in run.
   (Claude Code counts them as safe), the file changed, and the next message resumed the session
   (same ID) and remembered the edit. The first run read about 66,000 tokens (Claude Code's own
   prompt and tool definitions); the resumed one 22,000, mostly from its cache.
+- **A resumed session's `total_cost_usd` is its running total**, not the run's: Sonnet's second and
+  third replies in a session showed $0.145 and $0.151 where each cost about $0.02 and $0.006. pockagent
+  keeps the total and shows each run's share. Its token counts (`usage`) are the run's own.
+- **Claude Code often pipes a command into `tail`** (`pnpm vitest run … 2>&1 | tail -20`), and chains
+  others into one call (`grep -rl … ; sed -i …`). Allowing a command by its program now ignores a
+  reading tail, and a chained one is allowed only as written.
 - **A wrapped model loses `withWork`:** the registry wraps every model (usage meter, recorder,
   middleware), so the work has to be given before that, in `languageModel(ref, label, work)`.
 - **`canUseTool` can come before the AI SDK has passed the call on**, so the card can be asked for

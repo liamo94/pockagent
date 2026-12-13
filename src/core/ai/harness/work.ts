@@ -28,6 +28,13 @@ export interface HarnessWork {
   beforeEdit?(path: string): Promise<void>
   /** Said before your message, carrying on its session: that you undid some of its changes (9.16). */
   note?: string
+  /**
+   * What its session had cost at API prices before this run. Claude Code reports a resumed
+   * session's running total, so this run's share is the total less this.
+   */
+  spentBefore?: number
+  /** The session's running total once this run ends, to subtract next time. */
+  onSpent?(total: number): void
 }
 
 /** One of the harness's tool calls, as it asks to run it. */

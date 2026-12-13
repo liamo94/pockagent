@@ -392,3 +392,25 @@ describe('Claude Code working in a folder (9.12)', () => {
     expect(calls[2]!.work).toBeUndefined()
   })
 })
+
+describe('what a resumed session cost (9.12)', () => {
+  it('counts only this run’s share of the session’s running total, and passes the total on', async () => {
+    const { model } = fakeClaude(reply(['Again.']))
+    const totals: number[] = []
+    const work = {
+      folder: '/dev/app',
+      sessionId: 'session-1',
+      onSession: () => {},
+      approve: async () => ({ allow: true as const }),
+      spentBefore: 0.03,
+      onSpent: (total: number) => void totals.push(total),
+    }
+    const result = streamText({ model: model.withWork(work), prompt: 'Go on' })
+    let cost: unknown
+    for await (const part of result.fullStream) {
+      if (part.type === 'finish-step') cost = (part.providerMetadata?.plan as { apiCost?: number } | undefined)?.apiCost
+    }
+    expect(cost).toBeCloseTo(0.01)
+    expect(totals).toEqual([0.04])
+  })
+})

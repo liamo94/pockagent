@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: an agent on a real codebase (after 9.17)
+
+- **Most of an agent's tokens are reading.** Sonnet adding a small function and its tests to
+  pockagent read about 99,000 tokens and wrote 1,500: Claude Code's own prompt and tool definitions,
+  the CLAUDE.md, the two files, and the test output. The follow-up rename, resuming the session,
+  read 55,000, much of it from the cache.
+- **A command is a program, not a word.** The model wrote `grep -rl wordCount src; sed -i '' …` as
+  one call. Allowing "grep" because the line starts with it would have allowed whatever came after
+  the `;`. A permission has to match what actually runs.
+- **It follows the project's own rules.** It ran the one test file it was asked to, and said it
+  hadn't run the full check that CLAUDE.md asks for before committing.
+
 ## 2026-12-13: a model can flag its own limits (9.17 Notice when a chat needs a harness)
 
 - **Asked for a fixed signal, a small model gives it reliably.** With one system-prompt line, Haiku
