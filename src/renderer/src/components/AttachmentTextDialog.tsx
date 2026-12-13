@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react'
 import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, ImageIcon, MessagesSquareIcon } from 'lucide-react'
+import { documentRuns, pictureMarker } from '@shared/documents'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { useStore, type AttachmentTextKind } from '@/lib/store'
+import { api, reportErrors } from '@/lib/api'
+import { useStore, type AttachmentText, type AttachmentTextKind } from '@/lib/store'
 
 const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: string; empty: string }> = {
   audio: {
@@ -26,7 +29,8 @@ const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: stri
   },
   document: {
     icon: FileTextIcon,
-    about: 'The model reads this text in place of the file. Pictures and formatting are left out.',
+    about:
+      'The model reads this text in place of the file, with its pictures where they sat when it can see them, and its charts as tables. Formatting is left out.',
     empty: 'It has no text.',
   },
   image: {
@@ -57,9 +61,69 @@ export function AttachmentTextDialog() {
           <DialogDescription>{about}</DialogDescription>
         </DialogHeader>
         <div className="max-h-[50vh] overflow-y-auto text-sm whitespace-pre-wrap select-text">
-          {shown?.text || empty}
+          {shown?.pictures && shown.text ? (
+            <WithPictures shown={shown} pictures={shown.pictures} />
+          ) : (
+            shown?.text || empty
+          )}
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * A Word or PowerPoint file's text with each picture where it sat, named by the line the model
+ * gets, and shown as the model would get it (8.10).
+ */
+function WithPictures({
+  shown,
+  pictures,
+}: {
+  shown: AttachmentText
+  pictures: NonNullable<AttachmentText['pictures']>
+}) {
+  const [urls, setUrls] = useState<(string | null)[] | null>(null)
+  useEffect(() => {
+    let made: (string | null)[] = []
+    let gone = false
+    reportErrors(
+      api.attachments
+        .pictures(
+          pictures.file,
+          pictures.list.map((p) => p.path),
+        )
+        .then((got) => {
+          if (gone) return
+          made = got.map((p) => (p ? URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.mediaType })) : null))
+          setUrls(made)
+        }),
+    )
+    return () => {
+      gone = true
+      for (const url of made) if (url) URL.revokeObjectURL(url)
+    }
+  }, [pictures])
+  const { list } = pictures
+  const going = (i: number) => (list[i]!.unreadable ? 'unreadable' : urls && !urls[i] ? 'failed' : 'sent')
+  const runs = documentRuns(
+    shown.text,
+    list,
+    (i) => pictureMarker(list[i]!, i, going(i)),
+    (i) => going(i) === 'sent',
+  )
+  return runs.map((run, i) =>
+    'text' in run ? (
+      <div key={i}>{run.text}</div>
+    ) : urls ? (
+      <img
+        key={i}
+        src={urls[run.picture]!}
+        alt={list[run.picture]!.alt ?? ''}
+        className="my-2 max-h-48 rounded border"
+      />
+    ) : (
+      <div key={i} className="my-2 h-24 w-36 animate-pulse rounded border bg-muted" />
+    ),
   )
 }

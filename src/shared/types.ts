@@ -315,6 +315,27 @@ export interface DocumentInfo {
   words: number
   /** Excel's sheets or PowerPoint's slides; 0 for Word. */
   parts: number
+  /**
+   * Word's and PowerPoint's pictures, where they sit in the text (8.10), for models that see.
+   * Missing for Excel, and for a file read before 8.10, which is read again when it's next sent.
+   */
+  pictures?: DocumentPicture[]
+  /** How many charts went into the text as tables of their numbers (8.10). */
+  charts?: number
+}
+
+/** A picture in a Word or PowerPoint file (8.10), sent where it sat (shared/documents.ts). */
+export interface DocumentPicture {
+  /** Where it sat: how far into the document's text, at the end of what came before it. */
+  at: number
+  /** Its file inside the Office file: `ppt/media/image3.png`. */
+  path: string
+  /** The slide it's on, in a PowerPoint file. */
+  slide?: number
+  /** Its alt text, when it has some. */
+  alt?: string
+  /** A format no model takes and this Mac can't turn into one, like EMF: its name. */
+  unreadable?: string
 }
 
 /** What main read from a PDF: its pages, and how much text they have (none for a scan). */
@@ -342,8 +363,8 @@ export interface AttachmentMeta {
   size: number
   /** A PDF's pages and text, and whether you chose to send its text rather than the file. */
   pdf?: PdfInfo & { asText: boolean }
-  /** An Office file's format and what's in it. */
-  document?: DocumentInfo
+  /** An Office file's format and what's in it, and whether you chose to send it without its pictures. */
+  document?: DocumentInfo & { noPictures?: boolean }
   /** An audio file's length and its transcript's words. */
   audio?: AudioInfo
   /** A page's link and title. */
@@ -721,6 +742,8 @@ export interface AttachmentInput {
   asText?: boolean
   /** An Office file's format and what's in it, read by main when you attach it. */
   document?: DocumentInfo
+  /** A Word or PowerPoint file you chose to send without its pictures (8.10). */
+  noPictures?: boolean
   /** An audio file's transcript, written when you attach it, since writing it costs money. */
   audio?: AudioInfo & { transcript: string }
   /** A page's link and title. Its Markdown is the data. */

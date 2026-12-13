@@ -1,5 +1,6 @@
 import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
+import { documentFormat, type DocumentFormat } from '@shared/documents'
 import { messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
@@ -18,7 +19,7 @@ import type {
   RequestLabel,
   TokenUsage,
 } from '@shared/types'
-import { buildContext, type BuiltContext, type ModelContext } from '../ai/context/build-context'
+import { buildContext, type BuiltContext, type LoadPictures, type ModelContext } from '../ai/context/build-context'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
@@ -31,6 +32,7 @@ import type { ToolRegistry } from '../ai/tools/tool'
 import { estimateTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
+import { readDocument as readHere, type ReadDocument } from '../ai/context/office'
 import { readAgentFiles } from '../folders/projects'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
@@ -52,6 +54,10 @@ export interface RunnerDeps {
   onUnseenReply: (chat: Chat, message: Message) => void
   /** Reads a PDF's text with its scans (8.9), for a scan sent before pockagent read them. */
   readPdf?: (name: string, data: Uint8Array) => Promise<ReadPdf>
+  /** Reads an Office file's text again, for one sent before pockagent read its pictures (8.10). */
+  readDocument?: (name: string, format: DocumentFormat, data: Uint8Array) => Promise<ReadDocument>
+  /** Word's and PowerPoint's pictures, ready to send to a model that sees (PictureReader, 8.10). */
+  loadPictures?: LoadPictures
 }
 
 interface Run {
@@ -517,7 +523,9 @@ export class ChatRunner {
    */
   private async contextFor(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext> {
     let messages = await this.deps.store.listMessages(chat.id)
-    if (await this.readOldScans(chat, messages)) messages = await this.deps.store.listMessages(chat.id)
+    const scans = await this.readOldScans(chat, messages)
+    const documents = await this.readOldDocuments(messages)
+    if (scans || documents) messages = await this.deps.store.listMessages(chat.id)
     const context = await this.contextOf(chat, messages)
     // The model sees its cut-off reply, then a request to go on that you never see.
     if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
@@ -550,6 +558,30 @@ export class ChatRunner {
     return old.length > 0
   }
 
+  /**
+   * Word and PowerPoint files sent before pockagent read their pictures and charts (8.10) are
+   * read again from the file kept with the message the first time a reply sends them, and saved,
+   * so their pictures go from then on. Resolves to whether there were any.
+   */
+  private async readOldDocuments(messages: Message[]): Promise<boolean> {
+    const { store } = this.deps
+    const read = this.deps.readDocument ?? (async (...args: Parameters<typeof readHere>) => readHere(...args))
+    const from = messages.findLastIndex((m) => m.role === 'summary')
+    const old = messages
+      .slice(from + 1)
+      .flatMap((m) => m.attachments)
+      .filter((a) => a.document && a.document.format !== 'excel' && !a.document.pictures)
+    for (const a of old) {
+      const format = documentFormat(a.name)
+      const stored = format && (await store.getAttachmentData(a.id))
+      if (!format || !stored) continue
+      // One that can't be read now goes as before.
+      const done = await read(a.name, format, stored.data).catch(() => null)
+      if (done) await store.setDocumentText(a.id, done.text, done.info)
+    }
+    return old.length > 0
+  }
+
   /** Whether replies go without tools, so the system prompt starts with the no-tools note. */
   get noTools(): boolean {
     return this.deps.tools.list().length === 0
@@ -574,6 +606,7 @@ export class ChatRunner {
       noTools: this.noTools,
       pdfPages: pdfPageLimit(model),
       seesImages: seesImages(model),
+      loadPictures: this.deps.loadPictures,
       memory: chat.usesMemory ? await store.listMemories() : [],
       pinned: await store.listPins(chat.id),
       project: project && {

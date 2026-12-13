@@ -8,7 +8,7 @@ import {
   PDF_PAGE_TOKENS,
 } from '@shared/token-estimate'
 import type { TokenBreakdown } from '@shared/types'
-import { isInlinedFile, PDF_PAGES_OPTION, type ModelContext } from './build-context'
+import { isAttachmentPiece, isInlinedFile, PDF_PAGES_OPTION, type ModelContext } from './build-context'
 
 /**
  * A rough count of the tokens in a context, without asking the provider: about four characters a
@@ -52,7 +52,9 @@ export function estimateBreakdown(context: ModelContext): TokenBreakdown {
     }
     for (const part of message.content) {
       const attachment =
-        part.type === 'image' || part.type === 'file' || (part.type === 'text' && isInlinedFile(part.text))
+        part.type === 'image' ||
+        part.type === 'file' ||
+        (part.type === 'text' && (isInlinedFile(part.text) || isAttachmentPiece(part)))
       breakdown[attachment ? 'attachments' : part.type === 'tool-call' ? 'tools' : kind] += partTokens(part)
     }
   }

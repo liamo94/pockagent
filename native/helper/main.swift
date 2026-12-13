@@ -7,6 +7,7 @@
 //   pockagent-helper languages    The languages this Mac can transcribe.
 //   pockagent-helper transcribe   An audio file's transcript, a segment at a time.
 //   pockagent-helper recognize    The text on a PDF's scanned pages, a page at a time (8.9).
+//   pockagent-helper shrink       Pictures from Office files made small enough to send (8.10).
 
 import Foundation
 
@@ -44,6 +45,8 @@ case "transcribe":
   await Transcription.transcribe(readRequest(Transcription.Request.self))
 case "recognize":
   await Scans.recognize(readRequest(Scans.Request.self))
+case "shrink":
+  Pictures.shrink(readRequest(Pictures.Request.self))
 default:
   fail("bad-request", "Unknown command “\(command)”.")
 }

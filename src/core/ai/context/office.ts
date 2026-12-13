@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto'
-import { Unzip, UnzipInflate } from 'fflate'
-import { SaxesParser } from 'saxes'
 import { DOCUMENT_FORMATS, type DocumentFormat } from '@shared/documents'
 import type { DocumentInfo } from '@shared/types'
+import { chartText } from './office-charts'
+import { relationships, TooBig, unzip, walk, type Xml } from './office-files'
+import { keepPictures, pictureMark, type FoundPicture } from './office-pictures'
 
 /**
  * Turning Word, Excel and PowerPoint files into text, on your Mac. No model reads them directly,
  * so they always go as text. Each is a zip of XML files: Word becomes Markdown-ish text (headings,
  * lists, tables), each Excel sheet becomes CSV under its name, and each slide its text and notes.
- * Pictures and formatting are left out. See docs/concepts/context.md.
+ * Word's and PowerPoint's charts become tables of their numbers (office-charts.ts), and their
+ * pictures are noted where they sat, for models that see to get them (office-pictures.ts, 8.10).
+ * Formatting is left out. See docs/concepts/context.md.
  */
 
 export interface ReadDocument {
@@ -40,7 +43,8 @@ export function readDocument(name: string, format: DocumentFormat, data: Uint8Ar
   if (cached) return cached
   let files: Record<string, Uint8Array>
   try {
-    files = unzipXml(data)
+    // Pictures aren't unpacked here: keepPictures looks at the ones the text points at.
+    files = unzip(data, (file) => file.endsWith('.xml') || file.endsWith('.rels'), MAX_UNPACKED)
   } catch (error) {
     if (error instanceof TooBig) {
       throw new Error(`${name} is too big to read: its text unpacks to more than 64 MB.`, { cause: error })
@@ -53,11 +57,21 @@ export function readDocument(name: string, format: DocumentFormat, data: Uint8Ar
   const xml = (path: string): string | null => (files[path] ? new TextDecoder().decode(files[path]) : null)
   const read = format === 'word' ? readWord(xml) : format === 'excel' ? readExcel(xml) : readPowerPoint(xml)
   if (!read) throw new Error(`${name} couldn’t be read as ${fileOf(format)}.`)
-  const full = read.text.trim()
+  const placed = read.found
+    ? keepPictures(read.text.trim(), read.found, data)
+    : { text: read.text.trim(), pictures: undefined }
+  const full = placed.text
   const text =
     full.length > MAX_TEXT ? `${full.slice(0, MAX_TEXT)}\n\n[The rest of ${name} is left out: it's too long.]` : full
+  const pictures = placed.pictures?.filter((p) => p.at <= MAX_TEXT)
   const done: ReadDocument = {
-    info: { format, chars: full.length, words: full.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, parts: read.parts },
+    info: {
+      format,
+      chars: full.length,
+      words: full.match(/[\p{L}\p{N}]+/gu)?.length ?? 0,
+      parts: read.parts,
+      ...(pictures && { pictures, charts: read.charts ?? 0 }),
+    },
     text,
   }
   recent.set(key, done)
@@ -65,148 +79,41 @@ export function readDocument(name: string, format: DocumentFormat, data: Uint8Ar
   return done
 }
 
-class TooBig extends Error {}
-
-/** How much of the zip goes in at a time, so a file that unpacks hugely is stopped soon after the limit. */
-const SLICE = 16 * 1024
-
-/**
- * The zip's XML files (and `.rels`, which are XML too), unpacked. Pictures are skipped without
- * unpacking. Throws TooBig once more than MAX_UNPACKED has come out, counting what really did:
- * the sizes in a zip's headers can lie.
- */
-function unzipXml(data: Uint8Array): Record<string, Uint8Array> {
-  const files: Record<string, Uint8Array> = {}
-  let unpacked = 0
-  let found = false
-  const unzip = new Unzip((file) => {
-    found = true
-    if (!file.name.endsWith('.xml') && !file.name.endsWith('.rels')) return
-    const chunks: Uint8Array[] = []
-    file.ondata = (error, chunk, final) => {
-      if (error) throw error
-      unpacked += chunk.length
-      if (unpacked > MAX_UNPACKED) throw new TooBig()
-      chunks.push(chunk)
-      if (final) files[file.name] = join(chunks)
-    }
-    file.start()
-  })
-  unzip.register(UnzipInflate)
-  for (let at = 0; at < data.length; at += SLICE) {
-    unzip.push(data.subarray(at, at + SLICE), at + SLICE >= data.length)
-  }
-  if (!found) throw new Error('Not a zip')
-  return files
-}
-
-function join(chunks: Uint8Array[]): Uint8Array {
-  if (chunks.length === 1) return chunks[0]!
-  const out = new Uint8Array(chunks.reduce((total, c) => total + c.length, 0))
-  let at = 0
-  for (const c of chunks) {
-    out.set(c, at)
-    at += c.length
-  }
-  return out
-}
-
-type Xml = (path: string) => string | null
-
-interface Tag {
-  name: string
-  /** By local name: `w:val` is `val`. */
-  attributes: Record<string, string>
-  /**
-   * A prefixed `id` (`r:id`): which relationship the tag points at. Kept apart, since a slide's
-   * `<p:sldId id="256" r:id="rId2">` has both.
-   */
-  relationship?: string
-}
-
-/**
- * Walks an XML file, calling back with each tag's local name (`w:p` is `p`) and the text. What's
- * in `mc:Fallback` is skipped: newer content (a text box, an equation) is saved twice, once as it
- * is and once as a fallback for older apps, so reading both would say it twice.
- */
-function walk(
-  source: string,
-  on: { open?: (tag: Tag) => void; close?: (name: string) => void; text?: (text: string) => void },
-): void {
-  const parser = new SaxesParser()
-  const local = (name: string): string => name.slice(name.indexOf(':') + 1)
-  let fallback = 0
-  const open = (tag: Tag): void => {
-    if (tag.name === 'Fallback') fallback++
-    else if (!fallback) on.open?.(tag)
-  }
-  const close = (name: string): void => {
-    if (name === 'Fallback') fallback--
-    else if (!fallback) on.close?.(name)
-  }
-  parser.on('opentag', (tag) => {
-    const attributes: Record<string, string> = {}
-    let relationship: string | undefined
-    for (const [key, value] of Object.entries(tag.attributes)) {
-      if (local(key) === 'id' && key.includes(':')) relationship = String(value)
-      else attributes[local(key)] = String(value)
-    }
-    open({ name: local(tag.name), attributes, relationship })
-    if (tag.isSelfClosing) close(local(tag.name))
-  })
-  parser.on('closetag', (tag) => {
-    if (!tag.isSelfClosing) close(local(tag.name))
-  })
-  parser.on('text', (text) => {
-    if (!fallback) on.text?.(text)
-  })
-  parser.write(source).close()
-}
-
-/** A file's relationships: which file each `r:id` points at, as a path from the zip's root. */
-function relationships(xml: Xml, from: string): Map<string, string> {
-  const dir = from.slice(0, from.lastIndexOf('/'))
-  const rels = xml(`${dir}/_rels/${from.slice(dir.length + 1)}.rels`)
-  const targets = new Map<string, string>()
-  if (!rels) return targets
-  walk(rels, {
-    open: (tag) => {
-      const { Id: id, Target: target } = tag.attributes
-      if (tag.name !== 'Relationship' || !id || !target) return
-      targets.set(id, target.startsWith('/') ? target.slice(1) : resolve(dir, target))
-    },
-  })
-  return targets
-}
-
-/** `word` + `../media/a.png` is `media/a.png`. */
-function resolve(dir: string, target: string): string {
-  const parts = dir.split('/').filter(Boolean)
-  for (const part of target.split('/')) {
-    if (part === '..') parts.pop()
-    else if (part !== '.') parts.push(part)
-  }
-  return parts.join('/')
+/** What a reader found: the text, its slides or sheets, and for Word and PowerPoint its pictures and charts. */
+interface Read {
+  text: string
+  parts: number
+  /** Pictures in the order they sat, each marked in the text with `pictureMark`. */
+  found?: FoundPicture[]
+  charts?: number
 }
 
 // Word -------------------------------------------------------------------------------------------
 
-/** A paragraph being read: its text, style, whether it's in a list, and the text boxes in it. */
+/**
+ * A paragraph being read: its text, style, whether it's in a list, the text boxes in it, and the
+ * pictures and charts in it, which go after it (after its table, in a table).
+ */
 interface WordParagraph {
   text: string
   style: string
   list: boolean
   boxes: string[]
+  after: string[]
 }
 
 /**
  * Paragraphs in order, headings as `#`, list items as `-`, and tables as Markdown tables, which
  * models read well. A text box's text goes after the paragraph it sits in, since it's anchored
- * there in the middle of the paragraph's own text. Headers, footers and footnotes are left out.
+ * there in the middle of the paragraph's own text, and so do its pictures and charts. Headers,
+ * footers and footnotes are left out.
  */
-function readWord(xml: Xml): { text: string; parts: number } | null {
+function readWord(xml: Xml): Read | null {
   const source = xml('word/document.xml')
   if (!source) return null
+  const targets = relationships(xml, 'word/document.xml')
+  const found: FoundPicture[] = []
+  let charts = 0
   let blocks: string[] = []
   let paragraph: WordParagraph | null = null
   let inText = false
@@ -214,6 +121,10 @@ function readWord(xml: Xml): { text: string; parts: number } | null {
   let inRun = false
   /** Tables being read, innermost last: rows of cells. */
   let tables: string[][][] = []
+  /** Pictures and charts met in a table, which go after it. */
+  let afterTable: string[] = []
+  /** The alt text of the picture or chart being read. */
+  let alt: string | undefined
   /** What a text box interrupted, to go back to at its end, innermost last. */
   const outside: {
     blocks: string[]
@@ -221,7 +132,19 @@ function readWord(xml: Xml): { text: string; parts: number } | null {
     inText: boolean
     inRun: boolean
     tables: string[][][]
+    afterTable: string[]
   }[] = []
+
+  /** A picture or chart, after the paragraph it's in, or the table, or where it is. */
+  const place = (block: string): void => {
+    if (paragraph) paragraph.after.push(block)
+    else if (tables.length > 0) afterTable.push(block)
+    else blocks.push(block)
+  }
+  const picture = (id: string | undefined): void => {
+    const path = id && targets.get(id)
+    if (path) place(pictureMark(found, { path, alt }))
+  }
 
   /** Text that goes in the table cell being read, if any: a line each. Else false. */
   const addToCell = (text: string): boolean => {
@@ -240,20 +163,32 @@ function readWord(xml: Xml): { text: string; parts: number } | null {
       blocks.push(level ? `${'#'.repeat(Number(level))} ${text}` : paragraph.list ? `- ${text}` : text)
     }
     for (const box of paragraph.boxes) if (!addToCell(box)) blocks.push(box)
+    if (tables.length > 0) afterTable.push(...paragraph.after)
+    else blocks.push(...paragraph.after)
     paragraph = null
   }
 
   walk(source, {
-    open: ({ name, attributes }) => {
+    open: ({ name, attributes, relationship }) => {
       if (name === 'txbxContent') {
-        outside.push({ blocks, paragraph, inText, inRun, tables })
+        outside.push({ blocks, paragraph, inText, inRun, tables, afterTable })
         blocks = []
         paragraph = null
         inText = inRun = false
         tables = []
+        afterTable = []
       } else if (name === 'p') {
         finishParagraph()
-        paragraph = { text: '', style: '', list: false, boxes: [] }
+        paragraph = { text: '', style: '', list: false, boxes: [], after: [] }
+      } else if (name === 'drawing' || name === 'pict') alt = undefined
+      else if (name === 'docPr' || name === 'cNvPr' || name === 'shape') alt = altText(attributes) ?? alt
+      else if (name === 'blip') picture(attributes.embed)
+      // A picture in Word's older form.
+      else if (name === 'imagedata') picture(relationship)
+      else if (name === 'chart' && relationship) {
+        const path = targets.get(relationship)
+        place(chartText(path ? xml(path) : null, '', alt))
+        charts++
       } else if (name === 'pStyle' && paragraph) paragraph.style = attributes.val ?? ''
       else if (name === 'numPr' && paragraph) paragraph.list = true
       else if (name === 'r') inRun = true
@@ -272,8 +207,9 @@ function readWord(xml: Xml): { text: string; parts: number } | null {
       else if (name === 'p') finishParagraph()
       else if (name === 'txbxContent') {
         finishParagraph()
-        const box = blocks.join('\n\n')
-        ;({ blocks, paragraph, inText, inRun, tables } = outside.pop()!)
+        // A text box's pictures and charts go with its text, after its own table if it has one.
+        const box = [...blocks, ...afterTable].join('\n\n')
+        ;({ blocks, paragraph, inText, inRun, tables, afterTable } = outside.pop()!)
         if (box && paragraph) paragraph.boxes.push(box)
         else if (box && !addToCell(box)) blocks.push(box)
       } else if (name === 'tbl') {
@@ -283,13 +219,28 @@ function readWord(xml: Xml): { text: string; parts: number } | null {
         // A table inside a cell goes into that cell, on one line.
         if (row && row.length > 0) row[row.length - 1] = `${row.at(-1)} ${text.replace(/\n/g, ' ')}`.trim()
         else if (text) blocks.push(text)
+        if (tables.length === 0) {
+          blocks.push(...afterTable)
+          afterTable = []
+        }
       }
     },
     text: (text) => {
       if (inText && paragraph) paragraph.text += text
     },
   })
-  return { text: blocks.join('\n\n'), parts: 0 }
+  finishParagraph()
+  return { text: [...blocks, ...afterTable].join('\n\n'), parts: 0, found, charts }
+}
+
+/**
+ * A picture's or chart's alt text (`descr`, else `title`; `alt` in Word's older form), on one
+ * line. Older PowerPoint put the picture's file name there, which says nothing, so that's left out.
+ */
+function altText(attributes: Record<string, string>): string | undefined {
+  const text = (attributes.descr || attributes.title || attributes.alt || '').replace(/\s+/g, ' ').trim()
+  if (!text || /^[^/\\]{1,100}\.(png|jpe?g|gif|bmp|tiff?|emf|wmf|svg|webp|heic)$/i.test(text)) return undefined
+  return text.length > 200 ? `${text.slice(0, 199)}…` : text
 }
 
 function markdownTable(rows: string[][]): string {
@@ -303,7 +254,7 @@ function markdownTable(rows: string[][]): string {
 // Excel ------------------------------------------------------------------------------------------
 
 /** Each sheet as CSV under `## Sheet: name`, with dates as dates and formulas as their values. */
-function readExcel(xml: Xml): { text: string; parts: number } | null {
+function readExcel(xml: Xml): Read | null {
   const workbook = xml('xl/workbook.xml')
   if (!workbook) return null
   const sheets: { name: string; id: string }[] = []
@@ -467,8 +418,11 @@ function csvCell(value: string): string {
 
 // PowerPoint -------------------------------------------------------------------------------------
 
-/** Each slide's text in order under `## Slide N`, then its speaker notes. */
-function readPowerPoint(xml: Xml): { text: string; parts: number } | null {
+/**
+ * Each slide's text in order under `## Slide N`, with its pictures and charts where they sit among
+ * its shapes, then its speaker notes.
+ */
+function readPowerPoint(xml: Xml): Read | null {
   const presentation = xml('ppt/presentation.xml')
   if (!presentation) return null
   const ids: string[] = []
@@ -482,30 +436,54 @@ function readPowerPoint(xml: Xml): { text: string; parts: number } | null {
     const path = targets.get(id)
     return path && xml(path) ? [path] : []
   })
+  const found: FoundPicture[] = []
+  let charts = 0
   const out = slides.map((path, i) => {
-    const text = slideText(xml(path)!)
-    const notesPath = [...relationships(xml, path).values()].find((target) => target.includes('notesSlide'))
+    const targets = relationships(xml, path)
+    const slide = { number: i + 1, targets, xml, found, charted: () => charts++ }
+    const text = slideText(xml(path)!, slide)
+    const notesPath = [...targets.values()].find((target) => target.includes('notesSlide'))
     const notes = notesPath && xml(notesPath) ? slideText(xml(notesPath)!) : ''
     return [`## Slide ${i + 1}`, text, notes && `Notes: ${notes}`].filter(Boolean).join('\n')
   })
-  return { text: out.join('\n\n'), parts: slides.length }
+  return { text: out.join('\n\n'), parts: slides.length, found, charts }
 }
 
-/** A slide's paragraphs, one a line. Field codes like the slide number (`a:fld`) are left out. */
-function slideText(source: string): string {
+/**
+ * A slide's paragraphs, one a line, and its pictures and charts on lines of their own where they
+ * sit among its shapes (`slide`; notes have none). Field codes like the slide number (`a:fld`)
+ * are left out, and so is a picture behind the slide (`p:bg`), as it's decoration.
+ */
+function slideText(
+  source: string,
+  slide?: { number: number; targets: Map<string, string>; xml: Xml; found: FoundPicture[]; charted: () => void },
+): string {
   const lines: string[] = []
   let line: string | null = null
   let inText = false
   let inField = false
+  let inBackground = false
+  /** The alt text of the shape being read. */
+  let alt: string | undefined
   walk(source, {
-    open: ({ name }) => {
+    open: ({ name, attributes, relationship }) => {
       if (name === 'p') line = ''
-      else if (name === 'fld') inField = true
+      else if (name === 'bg') inBackground = true
+      else if (name === 'cNvPr') alt = altText(attributes)
+      else if (name === 'blip' && slide && !inBackground) {
+        const path = attributes.embed && slide.targets.get(attributes.embed)
+        if (path) lines.push(pictureMark(slide.found, { path, alt, slide: slide.number }))
+      } else if (name === 'chart' && relationship && slide) {
+        const path = slide.targets.get(relationship)
+        lines.push(chartText(path ? slide.xml(path) : null, `, slide ${slide.number}`, alt))
+        slide.charted()
+      } else if (name === 'fld') inField = true
       else if (name === 't') inText = true
       else if (name === 'br' && line !== null) line += '\n'
     },
     close: (name) => {
       if (name === 't') inText = false
+      else if (name === 'bg') inBackground = false
       else if (name === 'fld') inField = false
       else if (name === 'p' && line !== null) {
         if (line.trim()) lines.push(line.trim())

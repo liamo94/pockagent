@@ -18,7 +18,9 @@ import { refuseAll } from '../ai/tools/approval'
 import { defineTool, ToolRegistry } from '../ai/tools/tool'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
-import { makeDocx, wordParagraph } from '../testing/make-office'
+import { fakePng, makeDocx, makePptx, slidePicture, wordParagraph } from '../testing/make-office'
+import type { LoadPictures } from '../ai/context/build-context'
+import { readDocument } from '../ai/context/office'
 import { makePdf } from '../testing/make-pdf'
 import type { ReadPdf } from '../ai/context/pdf'
 import { z } from 'zod'
@@ -91,6 +93,9 @@ function setup(
     unheld?: boolean
     /** Reads PDFs' scanned pages too, as the app's ScanReader does (8.9). */
     readPdf?: (name: string, data: Uint8Array) => Promise<ReadPdf>
+    /** Takes Office files' pictures out to send, as the app's PictureReader does (8.10). */
+    loadPictures?: LoadPictures
+    readDocument?: typeof readDocument
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -144,6 +149,8 @@ function setup(
     onStatusesChanged: () => {},
     tools: options.tools,
     ...(options.readPdf ? { readPdf: options.readPdf } : {}),
+    ...(options.loadPictures ? { loadPictures: options.loadPictures } : {}),
+    ...(options.readDocument ? { readDocument: async (...args) => options.readDocument!(...args) } : {}),
   })
   return { store, service, events, unseen, titler, languageModel }
 }
@@ -310,11 +317,103 @@ describe('ChatService', () => {
     await service.send(chat.id, 'Summarise', [plan])
     await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
     const [question] = await store.listMessages(chat.id)
-    expect(question!.attachments[0]!.document).toEqual({ format: 'word', chars: 17, words: 3, parts: 0 })
+    expect(question!.attachments[0]!.document).toEqual({
+      format: 'word',
+      chars: 17,
+      words: 3,
+      parts: 0,
+      pictures: [],
+      charts: 0,
+    })
     expect(chatModel.doStreamCalls[0]!.prompt[1]!.content).toEqual([
       { type: 'text', text: '<file name="plan.docx">\n# Goals\n\nShip it.\n</file>' },
       { type: 'text', text: 'Summarise' },
     ])
+  })
+
+  describe('pictures in Office files (8.10)', () => {
+    const deck = (alt = 'Chart of sales') => ({
+      kind: 'document' as const,
+      name: 'deck.pptx',
+      mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      data: makePptx(
+        [
+          { text: ['Sales'], shapes: slidePicture('rId2', alt), links: { rId2: '../media/image1.png' } },
+          { text: ['Thanks'] },
+        ],
+        { 'ppt/media/image1.png': fakePng(800, 600) },
+      ),
+    })
+    const picture = { mediaType: 'image/png', data: new Uint8Array([7]) }
+    /** A request's message as its texts, and its pictures as their type, with what marks a piece. */
+    const shape = (call: { prompt: { content: unknown }[] }, at = 1) =>
+      (
+        call.prompt[at]!.content as { type: string; text?: string; mediaType?: string; providerOptions?: unknown }[]
+      ).map((p) => (p.type === 'file' ? `<${p.mediaType}>` : p.providerOptions ? { piece: p.text } : p.text))
+
+    it('sends a picture after the text where it sat, and a line in its place when it can’t go', async () => {
+      const loadPictures = vi.fn<LoadPictures>(async (_, __, paths) => paths.map(() => picture))
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+      const { store, service, unseen } = setup(chatModel, { readsPdf: true, loadPictures })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Explain', [deck()])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+      expect(shape(chatModel.doStreamCalls[0]!)).toEqual([
+        { piece: '<file name="deck.pptx">\n## Slide 1\nSales\n\n[Picture 1, slide 1: Chart of sales]' },
+        '<image/png>',
+        { piece: '## Slide 2\nThanks\n</file>' },
+        'Explain',
+      ])
+      expect(loadPictures).toHaveBeenCalledWith(expect.any(String), expect.any(Uint8Array), ['ppt/media/image1.png'])
+
+      // Turned off, it's named where it sat.
+      const [sent] = (await store.listMessages(chat.id))[0]!.attachments
+      await service.sendPictures(sent!.id, false)
+      await service.send(chat.id, 'Again', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+      expect(shape(chatModel.doStreamCalls[1]!)).toContain(
+        '<file name="deck.pptx">\n## Slide 1\nSales\n\n[Picture 1, slide 1: Chart of sales (not sent)]\n\n## Slide 2\nThanks\n</file>',
+      )
+      await expect(service.sendPictures('missing', true)).rejects.toThrow('no longer in the chat')
+    })
+
+    it('tells a model that can’t see where each picture was', async () => {
+      const loadPictures = vi.fn<LoadPictures>(async (_, __, paths) => paths.map(() => picture))
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+      const { store, service, unseen } = setup(chatModel, { blind: true, loadPictures })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Explain', [deck('')])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+      expect(shape(chatModel.doStreamCalls[0]!)).toContain(
+        '<file name="deck.pptx">\n## Slide 1\nSales\n\n[Picture 1, slide 1 (a picture this model can\'t see)]\n\n## Slide 2\nThanks\n</file>',
+      )
+      expect(loadPictures).not.toHaveBeenCalled()
+    })
+
+    it('reads a file sent before 8.10 again on the next reply, once, so its pictures go', async () => {
+      const read = vi.fn(readDocument)
+      const loadPictures = vi.fn<LoadPictures>(async (_, __, paths) => paths.map(() => picture))
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+      const { store, service, unseen } = setup(chatModel, { readsPdf: true, loadPictures, readDocument: read })
+      const chat = await store.createChat(model)
+      // As saved before 8.10: its text, and nothing about pictures.
+      const old = await store.addMessage({
+        chatId: chat.id,
+        role: 'user',
+        parts: textParts('Here'),
+        attachments: [
+          { ...deck(), document: { format: 'powerpoint', chars: 30, words: 3, parts: 2 }, text: '## Slide 1\nSales' },
+        ],
+      })
+      await service.send(chat.id, 'What’s in it?', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+      const [saved] = (await store.listMessages(chat.id)).find((m) => m.id === old.id)!.attachments
+      expect(saved!.document!.pictures).toHaveLength(1)
+      expect(shape(chatModel.doStreamCalls[0]!)).toContain('<image/png>')
+      await service.send(chat.id, 'And?', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+      expect(read).toHaveBeenCalledOnce()
+    })
   })
 
   it('asks for a short reply to a quick answer, and only to that reply', async () => {

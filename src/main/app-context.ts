@@ -1,5 +1,6 @@
 import type { RunHelper } from '@core/ai/harness/helper/helper'
 import type { ScanReader } from '@core/ai/context/scans'
+import type { PictureReader } from '@core/ai/context/office-pictures'
 import type { ProviderRegistry } from '@core/ai/models/registry'
 import type { RequestRecorder } from '@core/ai/recorder'
 import type { Transcriber } from '@core/ai/transcription'
@@ -27,6 +28,8 @@ export interface AppContext {
   helper: RunHelper
   /** Reads PDFs' scanned pages with Vision, once each (core/ai/context/scans.ts, 8.9). */
   scans: ScanReader
+  /** Word's and PowerPoint's pictures, ready to send (8.10), for What the model reads too. */
+  pictures: PictureReader
   settings: SettingsStore
   /** The key chats.sqlite is encrypted with (core/storage/database-key.ts), for the recovery code. */
   databaseKey: () => string

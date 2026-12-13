@@ -4,6 +4,7 @@ import type {
   AttachmentKind,
   Chat,
   ChatSettings,
+  DocumentInfo,
   ErrorAction,
   FinishReason,
   Message,
@@ -164,6 +165,13 @@ export interface ChatStore {
   setAttachmentText(attachmentId: string, text: string): Promise<void>
   /** A sent PDF's text and what's in it, read again: a scan read after it was sent (8.9). */
   setPdfText(attachmentId: string, text: string, info: PdfInfo): Promise<void>
+  /** A sent Office file's text and what's in it, read again: one sent before 8.10 had its pictures. */
+  setDocumentText(attachmentId: string, text: string, info: DocumentInfo): Promise<void>
+  /**
+   * Whether a sent Word or PowerPoint file's pictures go from now on (8.10). Resolves to its
+   * message, or null when there's no such file.
+   */
+  setDocumentPictures(attachmentId: string, send: boolean): Promise<{ chatId: string; messageId: string } | null>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,

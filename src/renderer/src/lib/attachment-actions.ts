@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import type { AttachmentFile, AttachmentKind, ChatLink, PageInfo } from '@shared/types'
+import type { AttachmentFile, AttachmentKind, ChatLink, DocumentPicture, PageInfo } from '@shared/types'
 import { api, reportErrors } from './api'
 import { useStore, type AttachmentTextKind } from './store'
 
@@ -32,7 +32,15 @@ const TEXT_KINDS: Partial<Record<AttachmentKind, AttachmentTextKind>> = {
 }
 
 export function attachmentActions(
-  a: { kind: AttachmentKind; name: string; mediaType: string; page?: PageInfo; chat?: ChatLink; described?: boolean },
+  a: {
+    kind: AttachmentKind
+    name: string
+    mediaType: string
+    page?: PageInfo
+    chat?: ChatLink
+    described?: boolean
+    document?: { pictures?: DocumentPicture[] }
+  },
   /** A saved attachment's ID, or one in the composer with its bytes, and its text if it has some. */
   from: { id: string } | { data: Uint8Array; text?: string },
 ): AttachmentActions {
@@ -48,8 +56,15 @@ export function attachmentActions(
       ? {
           label: 'What the model reads',
           run: () => {
+            // A Word or PowerPoint file shows its pictures where they sat (8.10).
+            const list = a.document?.pictures
             const show = (text: string | null): void =>
-              useStore.getState().showAttachmentText({ name: a.name, text: text ?? '', kind: textKind })
+              useStore.getState().showAttachmentText({
+                name: a.name,
+                text: text ?? '',
+                kind: textKind,
+                ...(list?.length && { pictures: { list, file } }),
+              })
             if ('id' in from) reportErrors(api.attachments.text(from.id).then(show))
             else show(draftText ?? '')
           },

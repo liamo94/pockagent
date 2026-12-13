@@ -124,8 +124,20 @@ code (closing fences, ↩ and Tab inside a code block).
   sending only the passages that match each question would keep the context small.
   _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,
   and send only those._
-- **Pictures in Office files** (Phase 8). Word and PowerPoint files go as their text; their
-  pictures could go to models that read images.
+- **Pictures in Office files** (shipped, 8.10). A Word or PowerPoint file's pictures go to models
+  that see, each after the text where it sat, and its charts go to every model as tables of their
+  numbers.
+  _Idea: a request can interleave text and images, and the model reads them in order, so a
+  picture placed by the words about it is understood with them. A chart is data, so its numbers
+  say more, for fewer tokens, than a picture of it._
+- **Office pictures in more formats** (Ongoing). EMF and WMF pictures, common in files made on
+  Windows, can't go: no model takes them and macOS can't draw them. Quick Look or LibreOffice
+  could turn them into PNGs.
+- **SmartArt and newer charts** (Ongoing). A slide's SmartArt diagram keeps its text in a part
+  of its own, which isn't read, and newer chart kinds (waterfall, treemap, funnel) are only named.
+- **What the model reads before sending** (Ongoing). An Office file's text, pictures and chart
+  tables show in What the model reads only once it's sent; the composer's chip could show them
+  too.
 - **More document formats** (Phase 8). Older Office files, OpenDocument, RTF, and Pages, Numbers
   and Keynote. Older Office files and iWork files get a tip to save them in a format we read.
 - **Pages that need JavaScript** (Phase 9). A page from a link is fetched without running its

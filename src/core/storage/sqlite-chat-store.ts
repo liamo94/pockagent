@@ -7,6 +7,7 @@ import type {
   AttachmentMeta,
   Chat,
   DeletedVersion,
+  DocumentInfo,
   ErrorAction,
   Message,
   MessagePart,
@@ -1014,7 +1015,7 @@ export class SqliteChatStore implements ChatStore {
           a.data.byteLength,
           Buffer.from(a.data),
           a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
-          a.document ? JSON.stringify(a.document) : null,
+          a.document ? JSON.stringify({ ...a.document, ...(a.noPictures && { noPictures: true }) }) : null,
           a.audio ? JSON.stringify({ seconds: a.audio.seconds, words: a.audio.words }) : null,
           a.page ? JSON.stringify(a.page) : null,
           a.chat ? JSON.stringify(a.chat) : null,
@@ -1212,6 +1213,43 @@ export class SqliteChatStore implements ChatStore {
       .prepare('UPDATE attachments SET pdf = ?, extracted_text = ?, updated_at = ? WHERE id = ?')
       .run(JSON.stringify({ ...info, asText }), text, this.now(), attachmentId)
     this.changed(row.chat_id)
+  }
+
+  async setDocumentText(attachmentId: string, text: string, info: DocumentInfo): Promise<void> {
+    const row = this.db
+      .prepare(
+        `SELECT a.document, m.chat_id FROM attachments a JOIN messages m ON m.id = a.message_id
+         WHERE a.id = ? AND a.kind = 'document' AND a.deleted_at IS NULL`,
+      )
+      .get(attachmentId) as { document: string | null; chat_id: string } | undefined
+    if (!row) return
+    // Whether its pictures go is yours, so it's kept.
+    const off = row.document ? !!(JSON.parse(row.document) as { noPictures?: boolean }).noPictures : false
+    this.db
+      .prepare('UPDATE attachments SET document = ?, extracted_text = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify({ ...info, ...(off && { noPictures: true }) }), text, this.now(), attachmentId)
+    this.changed(row.chat_id)
+  }
+
+  async setDocumentPictures(
+    attachmentId: string,
+    send: boolean,
+  ): Promise<{ chatId: string; messageId: string } | null> {
+    const row = this.db
+      .prepare(
+        `SELECT a.document, a.message_id, m.chat_id FROM attachments a JOIN messages m ON m.id = a.message_id
+         WHERE a.id = ? AND a.kind = 'document' AND a.deleted_at IS NULL`,
+      )
+      .get(attachmentId) as { document: string | null; message_id: string; chat_id: string } | undefined
+    if (!row?.document) return null
+    const info = JSON.parse(row.document) as NonNullable<AttachmentMeta['document']>
+    if (send) delete info.noPictures
+    else info.noPictures = true
+    this.db
+      .prepare('UPDATE attachments SET document = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(info), this.now(), attachmentId)
+    this.changed(row.chat_id)
+    return { chatId: row.chat_id, messageId: row.message_id }
   }
 
   async getAttachmentData(

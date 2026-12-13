@@ -64,9 +64,9 @@ each extra key its own provider.
 9. **Scans to models that only read text.** Done (8.9): a PDF's pages without text of their own
    are read on your Mac with Vision when you attach it, up to 100, and their text goes with the
    typed pages', marked as read from a scan.
-10. **Pictures in Office files.** Word and PowerPoint files are sent as their text, without the
-    pictures in them. Send those to models that read images, after the text where they sat, the
-    way a slide's chart matters as much as its title.
+10. **Pictures in Office files.** Done (8.10): Word's and PowerPoint's pictures go to models that
+    see, each after the text where it sat (up to 20 a file, 50 a request), and their charts go to
+    every model as tables of their numbers.
 11. **More document formats.** Older Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`),
     OpenDocument (`.odt`, `.ods`, `.odp`) and RTF. macOS's `textutil` reads `.doc`, `.rtf` and
     `.odt`. Pages, Numbers and Keynote could go through their apps (AppleScript asking them to
@@ -345,6 +345,17 @@ screen.
     its scanned pages could go as pictures instead (PDFKit draws them already, in
     `native/helper/scans.swift`), so charts and handwriting count, at about 1,000 tokens a page
     and so fewer pages. A choice on the chip, or by itself when they fit.
+  - **Office pictures in more formats** (from 8.10). EMF and WMF pictures can't go: no model
+    takes them and ImageIO can't draw them, so their line says so (`pictureType` in
+    `core/ai/context/office-pictures.ts`). Quick Look (`qlmanage -t`) or LibreOffice, when it's
+    installed, could turn them into PNGs in the helper's `shrink`.
+  - **SmartArt and newer charts** (from 8.10). SmartArt keeps its text in
+    `ppt/diagrams/data*.xml`, which `slideText` (`core/ai/context/office.ts`) never reads, so a
+    diagram's labels are missing; and chartEx charts (waterfall, treemap, funnel) are named
+    without their numbers (`chartText` in `office-charts.ts` reads only the older chart XML).
+  - **What the model reads before sending** (from 8.10). The composer's Office chip has no What the
+    model reads, since main reads the text only as the message goes. Read it at attach (the
+    worker caches it) and show the text with its pictures and chart tables, as a sent chip does.
   - **Remember a project you deleted** (from Review 3 of Phase 8). Linking a folder Claude Code or
     Codex works in makes it a project (`agentProject` in `core/folders/projects.ts`), even one you
     deleted, so it comes back with its CLAUDE.md switch on. Keep the folders of deleted agent

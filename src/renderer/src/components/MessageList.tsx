@@ -39,7 +39,8 @@ import { folderChangedTo, shortPath } from '@shared/folders'
 import { linkedLines, rangeLabel } from '@shared/linked-lines'
 import { commandOf } from '@shared/shell-commands'
 import { foldKey } from '@shared/open-folds'
-import { documentSummary } from '@shared/documents'
+import { documentLine } from '@shared/documents'
+import { seesImages } from '@shared/capabilities'
 import { messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import { pageSummary } from '@shared/pages'
@@ -72,6 +73,7 @@ import {
   pasteReply,
   runCommand,
   sendPdfAsText,
+  sendPictures,
   useShortcutHint,
 } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
@@ -154,7 +156,14 @@ function Attachments({
 /** One sent attachment. Clicking opens it (lib/attachment-actions.ts); ⋯ or a right-click has the rest. */
 function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; files: AttachmentMeta[] }) {
   const pdf = useSentPdf(a)
+  const sees = useStore((s) => seesImages(currentModelInfo(s)))
   const actions = attachmentActions(a, { id: a.id })
+  // A Word or PowerPoint file's pictures can stop going, or start again (8.10).
+  if (a.document?.pictures?.length)
+    actions.menu.push({
+      label: a.document.noPictures ? 'Send with pictures from now on' : 'Send without pictures from now on',
+      run: () => sendPictures(a, !!a.document?.noPictures),
+    })
   // A PDF already in the chat can switch between the file and its text too (6.22).
   if (pdf?.canSwitch)
     actions.menu.push({
@@ -189,7 +198,7 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
       </div>,
     )
   }
-  const { icon: Icon, detail, title } = describeSent(a, files, pdf)
+  const { icon: Icon, detail, title } = describeSent(a, files, pdf, sees)
   return menu.wrap(
     <div className="group relative max-w-full">
       <button
@@ -234,6 +243,7 @@ function describeSent(
   a: AttachmentMeta,
   files: AttachmentMeta[],
   pdf?: SentPdf,
+  sees = true,
 ): { icon: typeof FileTextIcon; detail: string; title?: string } {
   if (a.kind === 'folder') {
     const detail = files.length ? `tree + ${files.length} ${files.length === 1 ? 'file' : 'files'}` : 'tree only'
@@ -265,7 +275,11 @@ function describeSent(
   // Lines of a file (Link code, 8.3) say which, rather than how big they are.
   const lines = linkedLines(a.name)
   if (lines) return { icon: FileTextIcon, detail: rangeLabel(lines.range) }
-  return { icon: FileTextIcon, detail: a.document ? documentSummary(a.document) : formatBytes(a.size) }
+  if (a.document) {
+    const line = documentLine(a.document, { off: a.document.noPictures, sees })
+    return { icon: FileTextIcon, detail: line.text, title: line.title }
+  }
+  return { icon: FileTextIcon, detail: formatBytes(a.size) }
 }
 
 export function TypingDots() {

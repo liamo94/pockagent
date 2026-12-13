@@ -33,6 +33,59 @@ const build = (messages: Message[], systemPrompt = '') =>
   buildContext({ messages, systemPrompt, loadAttachment: async () => null })
 
 describe('buildContext', () => {
+  describe('pictures in Office files (8.10)', () => {
+    const deck = {
+      id: 'd',
+      kind: 'document' as const,
+      name: 'deck.pptx',
+      mediaType: '',
+      size: 1,
+      document: {
+        format: 'powerpoint' as const,
+        chars: 14,
+        words: 2,
+        parts: 1,
+        pictures: [{ at: 14, path: 'ppt/media/image1.png', slide: 1 }],
+      },
+    }
+    const load = async () => ({ mediaType: '', data: new Uint8Array(), text: '## Slide 1\nHi' })
+    const picture = { mediaType: 'image/png', data: new Uint8Array([1]) }
+
+    it('closes the file after a picture that ends it, and counts it all as the attachment', async () => {
+      const context = await buildContext({
+        messages: [message('user', [], { attachments: [deck] })],
+        systemPrompt: '',
+        loadAttachment: load,
+        loadPictures: async () => [picture],
+      })
+      const content = context.messages[0]!.content as { type: string; text?: string }[]
+      expect(content.map((p) => p.text ?? p.type)).toEqual([
+        '<file name="deck.pptx">\n## Slide 1\nHi\n\n[Picture 1, slide 1]',
+        'file',
+        '</file>',
+      ])
+      const breakdown = estimateBreakdown(context)
+      expect(breakdown.user).toBe(
+        estimateBreakdown({ instructions: undefined, messages: [{ role: 'user', content: [] }] }).user,
+      )
+      expect(breakdown.attachments).toBeGreaterThan(0)
+    })
+
+    it('names a picture that couldn’t be read, and names them all for a summary', async () => {
+      const sent = (loadPictures?: () => Promise<null[]>) =>
+        buildContext({
+          messages: [message('user', [], { attachments: [deck] })],
+          systemPrompt: '',
+          loadAttachment: load,
+          ...(loadPictures && { loadPictures }),
+        }).then((c) => (c.messages[0]!.content as { text: string }[])[0]!.text)
+      expect(await sent(async () => [null])).toBe(
+        '<file name="deck.pptx">\n## Slide 1\nHi\n\n[Picture 1, slide 1 (couldn\'t be read)]\n</file>',
+      )
+      expect(await sent()).toBe('<file name="deck.pptx">\n## Slide 1\nHi\n\n[Picture 1, slide 1]\n</file>')
+    })
+  })
+
   describe('PDFs', () => {
     const data = new Uint8Array([37, 80, 68, 70])
     const pdf = (id: string, pages: number, chars = 100, asText = false) => ({

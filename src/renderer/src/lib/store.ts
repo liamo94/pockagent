@@ -2,11 +2,13 @@ import { create } from 'zustand'
 import { toast } from 'sonner'
 import type {
   AppEvent,
+  AttachmentFile,
   AttachmentInput,
   Chat,
   ChatStatus,
   ClipboardOffer,
   ContextSize,
+  DocumentPicture,
   Memory,
   Message,
   ModelInfo,
@@ -97,6 +99,14 @@ type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
 /** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
 export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image' | 'chat'
+
+/** What the model reads of an attachment, open to read, with a Word or PowerPoint file's pictures (8.10). */
+export interface AttachmentText {
+  name: string
+  text: string
+  kind: AttachmentTextKind
+  pictures?: { list: DocumentPicture[]; file: AttachmentFile }
+}
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */
 export interface DraftAttachment {
@@ -210,7 +220,7 @@ interface State {
   /** The folder picker is open, on a folder in a chat's draft: the chat ('' for a new one) and the folder's key. */
   folderPicker: { draft: string; key: number } | null
   /** What the model reads of an attachment, open to read: a transcript, a page's text, a folder's tree. */
-  attachmentText: { name: string; text: string; kind: AttachmentTextKind } | null
+  attachmentText: AttachmentText | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -430,7 +440,7 @@ interface Actions {
   /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
   setFolderPicker(picker: { draft: string; key: number } | null): void
   /** Shows what the model reads of an attachment, or closes it (null). */
-  showAttachmentText(shown: { name: string; text: string; kind: AttachmentTextKind } | null): void
+  showAttachmentText(shown: AttachmentText | null): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */

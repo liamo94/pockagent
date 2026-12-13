@@ -171,7 +171,55 @@ Word, Excel and PowerPoint files are zips of XML, and no model reads them direct
 them into text on your Mac when you attach them (`core/ai/context/office.ts`), in a shape models
 read well: Word as Markdown (headings, lists, tables), each Excel sheet as CSV, each slide's text
 and notes. CSV costs fewer tokens than a Markdown table for the same cells, since there's no
-padding or `|` between them. Pictures in the files are left out for now.
+padding or `|` between them.
+
+**Charts go as their numbers** (8.10, `office-charts.ts`). A chart in Word or PowerPoint isn't a
+picture: it's XML with each series' values saved in it, and the app draws it. So pockagent sends
+what the chart is made of, a line naming it and a table, a row per category and a column per
+series:
+
+```
+[Chart, slide 2: Revenue by quarter, a column chart]
+|  | 2023 | 2024 |
+| --- | --- | --- |
+| Q1 | 10.5 | 11 |
+```
+
+Every model can read that, it's a few dozen tokens, and it says exactly what a picture of the
+chart only shows. Excel's charts are left as they are: they only redraw cells its CSV sends anyway.
+
+**Pictures go to models that see, where they sat** (8.10, `office-pictures.ts`). Reading the file
+notes where each picture was in the text (after the paragraph it's in, or among a slide's
+shapes), with its alt text, leaving out bullets and icons (under 64 pixels each way), repeats (a
+logo on every slide) and the slide's background. Sending it, `buildContext` cuts the file's text
+at each picture and puts the picture there, so the model reads slide 3's title, then a line
+naming the picture, then the picture, then slide 4:
+
+```
+<file name="deck.pptx">
+## Slide 3
+Q3 review
+
+[Picture 2, slide 3: The new office]
+  (the picture)
+## Slide 4 …
+</file>
+```
+
+A request can mix text and images in any order, and the model reads it in order, so a picture
+next to the words about it is understood with them, the way it would be on the page. The line
+gives it a name to refer to ("Picture 2 shows…"), and says why when the picture isn't there: a
+model that can't see, a file you sent without its pictures, past the caps (20 a file, 50 from
+files a request, newest files first), or a format no model takes, like EMF. Each picture costs
+about 1,600 tokens, again with every message, which is why the caps exist.
+
+The pictures aren't saved separately. They come out of the original file, kept with the message,
+when a reply first sends them (in the worker), and pockagent's helper shrinks the big ones to
+1,568 pixels on their longest side, as attached images are, and turns TIFF and BMP into PNG or
+JPEG. They're kept in memory by attachment, so later replies send the same bytes: the
+[prompt cache](prompt-caching.md) only matches a request that's identical from its start, and a
+picture shrunk slightly differently would miss it. A file sent before 8.10 is read again the first
+time a reply sends it, so it gets its pictures and charts too.
 
 Two things in the XML catch out a simple reader. Newer content, like a text box, is saved twice:
 as it is, and again under `mc:Fallback` for older apps, so the fallback is skipped. And a zip

@@ -6,6 +6,8 @@ import { chooseTranscription, Transcriber } from '@core/ai/transcription'
 import { helperAt } from '@core/ai/harness/helper/helper'
 import { macTranscription } from '@core/ai/harness/helper/mac-transcription'
 import { recognizeWith } from '@core/ai/harness/helper/recognize-text'
+import { shrinkWith } from '@core/ai/harness/helper/shrink-pictures'
+import { PictureReader } from '@core/ai/context/office-pictures'
 import { ScanReader } from '@core/ai/context/scans'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -217,6 +219,11 @@ async function start(): Promise<void> {
   const runHelper = helperAt(helper)
   // Scanned PDF pages, read by Vision through the helper (8.9).
   const scans = new ScanReader(process.platform === 'darwin' ? recognizeWith(runHelper) : null)
+  // Word's and PowerPoint's pictures, taken out in the worker and shrunk by the helper (8.10).
+  const pictures = new PictureReader({
+    unpack: (data, paths) => documents.pictures(data, paths),
+    shrink: process.platform === 'darwin' ? shrinkWith(runHelper) : null,
+  })
   const definitions = [...allProviders({ helper }), ...(app.isPackaged ? [] : DEV_PROVIDERS)]
   const catalogueIds = Object.fromEntries(definitions.flatMap((p) => (p.catalogueId ? [[p.id, p.catalogueId]] : [])))
   const providers = new ProviderRegistry(
@@ -253,6 +260,7 @@ async function start(): Promise<void> {
     isWindowVisible: () => chatWindow.isVisible(),
     readDocument: (name, format, data) => documents.read(name, format, data),
     readPdf: (name, data) => scans.read(name, data),
+    loadPictures: (id, data, paths) => pictures.read(id, data, paths),
     onStatusesChanged: (statuses) => tray.setStatuses(statuses),
     onUnseenReply: (chat, message) => {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
@@ -364,6 +372,7 @@ async function start(): Promise<void> {
     databaseSize: () => chatsFile.size(),
     helper: runHelper,
     scans,
+    pictures,
     state,
     commands,
     clipboard,

@@ -1,6 +1,7 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
 import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
+import { documentRuns, pictureMarker, picturePlan, type PictureGoing } from '@shared/documents'
 import { messageText } from '@shared/message-parts'
 import { noPdfText, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import type { AttachmentMeta, ChatLink, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
@@ -32,10 +33,18 @@ export type LoadAttachment = (
 ) => Promise<{ mediaType: string; data: Uint8Array; text?: string | null } | null>
 
 /**
- * Where a PDF sent as a file says how many pages it has, for the token estimate. Providers only
- * read their own namespace in `providerOptions`, so they ignore it.
+ * Where a PDF sent as a file says how many pages it has, for the token estimate, and a piece of
+ * an Office file's text cut by its pictures says it's part of an attachment (isInlinedFile can't
+ * tell by its text). Providers only read their own namespace in `providerOptions`, so they ignore it.
  */
 export const PDF_PAGES_OPTION = 'pockagent'
+
+/** Word's and PowerPoint's pictures at `paths`, ready to send (office-pictures.ts), each null when it couldn't be read. */
+export type LoadPictures = (
+  id: string,
+  data: Uint8Array,
+  paths: string[],
+) => Promise<({ mediaType: string; data: Uint8Array } | null)[]>
 
 export async function buildContext(input: {
   messages: Message[]
@@ -54,6 +63,11 @@ export async function buildContext(input: {
    * such a model doesn't break a chat that had one.
    */
   seesImages?: boolean
+  /**
+   * Word's and PowerPoint's pictures, for a model that sees (8.10). Without it, a file's pictures
+   * are only named where they sat, as for a summary.
+   */
+  loadPictures?: LoadPictures
   /** Facts from your memory, when the chat uses it (memoryText). */
   memory?: Pick<Memory, 'text'>[]
   /** Text pinned to the chat, sent with every request (pinnedText). */
@@ -71,6 +85,11 @@ export async function buildContext(input: {
     input.pdfPages ?? 0,
   )
   const pdfFiles = new Set(pdfs.filter((_, i) => asFiles[i]).map((a) => a.id))
+  const seesImages = input.seesImages ?? true
+  const pictures: Pictures = {
+    plan: input.loadPictures ? picturePlan(input.messages, seesImages) : new Map(),
+    load: input.loadPictures,
+  }
   const messages: ModelMessage[] = []
   const messageIds: string[] = []
   const add = (id: string, ...some: ModelMessage[]): void => {
@@ -79,7 +98,7 @@ export async function buildContext(input: {
   }
   for (const message of sent) {
     if (message.role === 'user')
-      add(message.id, await userMessage(message, input.loadAttachment, pdfFiles, input.seesImages ?? true))
+      add(message.id, await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures))
     else if (message.role === 'assistant' && message.status !== 'error') add(message.id, ...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
@@ -167,7 +186,10 @@ const inlineChat = (chat: ChatLink, text: string): string =>
 const inlineImage = (name: string, description: string): string =>
   `<image name="${attribute(name)}">\n${description}\n</image>`
 
-/** Whether a text part is an attached file or folder, inlined by buildContext. */
+/**
+ * Whether a text part is an attached file or folder, inlined by buildContext. A piece of an Office
+ * file cut by its pictures is marked in its options instead (isAttachmentPiece).
+ */
 export const isInlinedFile = (text: string): boolean =>
   (text.startsWith('<file name="') && text.endsWith('</file>')) ||
   (text.startsWith('<image name="') && text.endsWith('</image>')) ||
@@ -175,16 +197,32 @@ export const isInlinedFile = (text: string): boolean =>
   (text.startsWith('<page url="') && text.endsWith('</page>')) ||
   (text.startsWith('<chat title="') && text.endsWith('</chat>'))
 
+/** Marks a piece of an Office file's text cut by its pictures, for the token estimate. */
+const PIECE = { [PDF_PAGES_OPTION]: { attachment: true } }
+
+/** Whether a text part is a piece of an Office file cut by its pictures. */
+export const isAttachmentPiece = (part: { providerOptions?: Record<string, Record<string, unknown>> }): boolean =>
+  part.providerOptions?.[PDF_PAGES_OPTION]?.attachment === true
+
+/** How Office files' pictures go in this request (picturePlan), and where they come from. */
+interface Pictures {
+  plan: Map<string, PictureGoing[]>
+  load: LoadPictures | undefined
+}
+
 /**
  * Text files are inlined as text, a folder as its file tree, audio as its transcript and a page as
  * its Markdown; images go as files, which vision models can read, or for a model that can't
- * (`seesImages`) as their description if you asked for one, else a line naming them. PDFs in `pdfFiles` go as files too, and the rest as the text read from them.
+ * (`seesImages`) as their description if you asked for one, else a line naming them. PDFs in
+ * `pdfFiles` go as files too, and the rest as the text read from them. An Office file goes as its
+ * text, with Word's and PowerPoint's pictures where they sat (documentParts).
  */
 async function userMessage(
   message: Message,
   loadAttachment: LoadAttachment,
   pdfFiles: Set<string>,
   seesImages: boolean,
+  pictures: Pictures,
 ): Promise<ModelMessage> {
   const text = messageText(message)
   if (message.attachments.length === 0) return { role: 'user', content: text }
@@ -201,8 +239,7 @@ async function userMessage(
     else if (a.kind === 'pdf' && pdfFiles.has(a.id)) content.push(pdfFile(a, stored.data))
     else if (a.kind === 'pdf')
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || noPdfText(a.name)) })
-    else if (a.kind === 'document')
-      content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no text]`) })
+    else if (a.kind === 'document') content.push(...(await documentParts(a, stored, pictures)))
     else if (a.kind === 'audio')
       content.push({ type: 'text', text: inlineFile(a.name, stored.text || `[${a.name} has no speech in it]`) })
     else if (a.kind === 'page' && a.page)
@@ -218,6 +255,53 @@ async function userMessage(
   }
   if (text) content.push({ type: 'text', text })
   return { role: 'user', content }
+}
+
+/**
+ * A Word or PowerPoint file's text, cut where each of its pictures that goes sat, with the picture
+ * after the text before it (8.10). Every picture is named by a line where it sat, saying why it
+ * isn't there when it isn't (pictureMarker). Excel files, and files without pictures, go whole.
+ */
+async function documentParts(
+  a: AttachmentMeta,
+  stored: { data: Uint8Array; text?: string | null },
+  pictures: Pictures,
+): Promise<Exclude<UserContent, string>> {
+  const text = stored.text || `[${a.name} has no text]`
+  const found = a.document?.pictures ?? []
+  if (found.length === 0) return [{ type: 'text', text: inlineFile(a.name, text) }]
+  const plan = pictures.plan.get(a.id)
+  const sending = found.flatMap((_, i) => (plan?.[i] === 'sent' ? [i] : []))
+  const loaded =
+    sending.length > 0 && pictures.load
+      ? await pictures.load(
+          a.id,
+          stored.data,
+          sending.map((i) => found[i]!.path),
+        )
+      : []
+  const got = new Map(sending.map((i, n) => [i, loaded[n] ?? null]))
+  // Without a plan (a summary), pictures are named as if they went.
+  const going = (i: number): PictureGoing => (!plan ? 'sent' : plan[i] === 'sent' && !got.get(i) ? 'failed' : plan[i]!)
+  const runs = documentRuns(
+    text,
+    found,
+    (i) => pictureMarker(found[i]!, i, going(i)),
+    (i) => !!got.get(i),
+  )
+  if (runs.length === 1 && 'text' in runs[0]!) return [{ type: 'text', text: inlineFile(a.name, runs[0].text) }]
+  const open = `<file name="${attribute(a.name)}">\n`
+  const parts: Exclude<UserContent, string> = runs.map((run, i) => {
+    if ('picture' in run) {
+      const picture = got.get(run.picture)!
+      return { type: 'file', data: picture.data, mediaType: picture.mediaType }
+    }
+    const piece = `${i === 0 ? open : ''}${run.text}${i === runs.length - 1 ? '\n</file>' : ''}`
+    return { type: 'text', text: piece, providerOptions: PIECE }
+  })
+  // Ending on a picture, the file still closes after it.
+  if ('picture' in runs.at(-1)!) parts.push({ type: 'text', text: '</file>', providerOptions: PIECE })
+  return parts
 }
 
 const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, string>[number] => ({
