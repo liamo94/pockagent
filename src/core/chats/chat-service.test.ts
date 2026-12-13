@@ -1679,6 +1679,18 @@ describe('ChatService', () => {
       expect(reply!.format).toEqual({ ...format, fits: true })
     })
 
+    it('keeps a shape’s action on your message and its reply, for the card’s button (9.22)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['{"title": "Lunch"}']) })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model)
+      const acting = { ...format, action: { kind: 'calendar' as const } }
+      await service.send(chat.id, 'Lunch with Sam tomorrow', [], { format: acting })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const [mine, reply] = await store.listMessages(chat.id)
+      expect(mine!.format?.action).toEqual({ kind: 'calendar' })
+      expect(reply!.format).toEqual({ ...acting, fits: true })
+    })
+
     it('checks a reply against its shape without a needs-harness marker (Review 3)', async () => {
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['{"title": "Lunch"}', '\n\n[[needs-harness]]']) })
       const { store, service } = setup(chatModel, { asks: true })

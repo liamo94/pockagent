@@ -38,6 +38,39 @@ export async function shortcutNames(run: RunShortcuts = runShortcuts, signal = n
     .filter(Boolean)
 }
 
+/**
+ * Runs your shortcut `name` with `input` as its text, and resolves to the text it gives back, cut
+ * short past `SHORTCUT_OUTPUT_CHARS`. For run_shortcut, and a structured reply's card (9.22).
+ */
+export async function runShortcut(
+  name: string,
+  input: string | undefined,
+  signal: AbortSignal,
+  run: RunShortcuts = runShortcuts,
+): Promise<string> {
+  const names = await shortcutNames(run, signal)
+  if (!names.includes(name)) {
+    throw new Error(`There’s no shortcut called “${name}”. Its name has to match one from list_shortcuts exactly.`)
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'pockagent-shortcut-'))
+  try {
+    const out = join(dir, 'output.txt')
+    const args = ['run', name, '--output-path', out, '--output-type', 'public.plain-text']
+    if (input !== undefined) {
+      await writeFile(join(dir, 'input.txt'), input)
+      args.push('--input-path', join(dir, 'input.txt'))
+    }
+    await run(args, signal)
+    const output = await readFile(out, 'utf8').catch(() => '')
+    if (!output.trim()) return `“${name}” ran, and gave nothing back.`
+    return output.length > SHORTCUT_OUTPUT_CHARS
+      ? `${output.slice(0, SHORTCUT_OUTPUT_CHARS)}\n[Cut short: it gave back ${output.length.toLocaleString('en-US')} characters.]`
+      : output
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 export function shortcutTools(deps: { run?: RunShortcuts } = {}): Tool[] {
   const run = deps.run ?? runShortcuts
   const list = defineTool({
@@ -69,29 +102,7 @@ export function shortcutTools(deps: { run?: RunShortcuts } = {}): Tool[] {
     scope: ({ name }: { name: string }) => name.trim(),
     // Settings → Tools allows one shortcut everywhere, not every shortcut at once.
     scopes: () => shortcutNames(run),
-    execute: async ({ name, input }: { name: string; input?: string }, { signal }) => {
-      const names = await shortcutNames(run, signal)
-      if (!names.includes(name)) {
-        throw new Error(`There’s no shortcut called “${name}”. Its name has to match one from list_shortcuts exactly.`)
-      }
-      const dir = await mkdtemp(join(tmpdir(), 'pockagent-shortcut-'))
-      try {
-        const out = join(dir, 'output.txt')
-        const args = ['run', name, '--output-path', out, '--output-type', 'public.plain-text']
-        if (input !== undefined) {
-          await writeFile(join(dir, 'input.txt'), input)
-          args.push('--input-path', join(dir, 'input.txt'))
-        }
-        await run(args, signal)
-        const output = await readFile(out, 'utf8').catch(() => '')
-        if (!output.trim()) return `“${name}” ran, and gave nothing back.`
-        return output.length > SHORTCUT_OUTPUT_CHARS
-          ? `${output.slice(0, SHORTCUT_OUTPUT_CHARS)}\n[Cut short: it gave back ${output.length.toLocaleString('en-US')} characters.]`
-          : output
-      } finally {
-        await rm(dir, { recursive: true, force: true })
-      }
-    },
+    execute: ({ name, input }: { name: string; input?: string }, { signal }) => runShortcut(name, input, signal, run),
   })
   return [list, runOne]
 }

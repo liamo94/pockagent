@@ -863,10 +863,19 @@ export interface ShapeField {
   description: string
 }
 
+/**
+ * What a structured reply's card can do with it (9.22): add it to Calendar or Contacts (through the
+ * app's own Add dialog), or hand its JSON to one of your shortcuts. You press the button; the model
+ * can't.
+ */
+export type ShapeAction = { kind: 'calendar' } | { kind: 'contacts' } | { kind: 'shortcut'; shortcut: string }
+
 /** The shape a saved prompt's reply fits: its fields, or your own JSON Schema, which wins. */
 export interface ReplyShape {
   fields: ShapeField[]
   schema: JsonSchema | null
+  /** What its card can do with the reply (9.22). */
+  action?: ShapeAction
 }
 
 /**
@@ -877,6 +886,8 @@ export interface ReplyFormat {
   name: string
   schema: JsonSchema
   fits?: boolean
+  /** What its card can do with the reply (9.22), from the shape. */
+  action?: ShapeAction
 }
 
 /** A prompt you saved to run again (Settings → Saved prompts). */

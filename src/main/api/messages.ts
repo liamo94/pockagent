@@ -1,5 +1,13 @@
+import { execFile } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
 import type { ApiGroups } from '@shared/api'
+import { messageText } from '@shared/message-parts'
+import { parseReply } from '@shared/structured'
 import { isSelectionMessage } from '@core/ai/prompts/selection'
+import { actOn } from '@core/ai/reply-actions'
+import { runShortcut } from '@core/ai/tools/shortcuts'
 import type { AppContext } from '../app-context'
 import { checkAttachments } from '../attachments'
 
@@ -20,6 +28,19 @@ export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages']
   regenerate: (chatId, messageId, model, fromStart) => chats.regenerate(chatId, messageId, model, !!fromStart),
   steer: async (chatId, text) => chats.steer(chatId, text),
   keepGoing: async (chatId, yes) => chats.keepGoing(chatId, yes),
+  // You pressed the card's button, so it doesn't ask again (9.22).
+  act: async (chatId, messageId) => {
+    const message = (await chats.listMessages(chatId)).find((m) => m.id === messageId)
+    const action = message?.format?.action
+    if (!message || !action) throw new Error('That reply has nothing to do.')
+    const data = parseReply(messageText(message))
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('That reply isn’t data to act on.')
+    return actOn(action, data as Record<string, unknown>, {
+      dir: join(tmpdir(), 'pockagent-actions'),
+      open: async (file, app) => void (await promisify(execFile)('/usr/bin/open', ['-a', app, file])),
+      runShortcut: (name, input) => runShortcut(name, input, new AbortController().signal),
+    })
+  },
   answerSignIn: async (chatId, serverId, signIn) => chats.answerSignIn(chatId, serverId, signIn),
   answerFolderServers: async (chatId, allow) => chats.answerFolderServers(chatId, allow),
   edit: (chatId, messageId, text) => chats.edit(chatId, messageId, text),

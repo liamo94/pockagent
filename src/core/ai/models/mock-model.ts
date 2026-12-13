@@ -488,7 +488,10 @@ export function exampleOf(schema: Record<string, unknown>, key = 'value'): unkno
     case 'null':
       return null
     default:
-      return s.format === 'date' ? '2026-12-08' : `Example ${key.replace(/[_-]+/g, ' ')}`
+      if (s.format === 'date') return '2026-12-08'
+      // An event's times as Calendar reads them, so Add to Calendar can be tried (9.22).
+      if (/^(start|end)/i.test(key)) return /^start/i.test(key) ? '2026-12-08T13:00' : '2026-12-08T14:00'
+      return `Example ${key.replace(/[_-]+/g, ' ')}`
   }
 }
 

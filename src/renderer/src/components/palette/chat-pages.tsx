@@ -4,7 +4,7 @@ import { oneLine } from '@shared/format'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
-import { sameShape, savedShapes, shapeFieldNames } from '@shared/structured'
+import { sameShape, shapeChoices, shapeFieldNames } from '@shared/structured'
 import type { Appearance, ReplyFormat, SavedPrompt } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
@@ -33,13 +33,16 @@ export function PinsPage({ query }: PageProps) {
   )
 }
 
-/** The shape the message you're writing asks for (6.34): from your saved prompts', for this message only. */
+/**
+ * The shape the message you're writing asks for (6.34): your saved prompts', then the built-in Event
+ * and Contact (9.22), for this message only.
+ */
 export function ShapePage({ query, close }: PageProps) {
   const prompts = useStore((s) => s.prompts)
   const draftFormat = useStore((s) => s.drafts[s.currentChatId ?? '']?.format ?? null)
   const setDraftFormat = (format: ReplyFormat | null): void =>
     useStore.getState().updateDraft(useStore.getState().currentChatId, (draft) => ({ ...draft, format }))
-  const shapes = savedShapes(prompts)
+  const shapes = shapeChoices(prompts)
   return (
     <CommandGroup heading="Reply shape, for this message">
       {draftFormat && fuzzyScore(query, 'None') !== null && (
@@ -63,11 +66,6 @@ export function ShapePage({ query, close }: PageProps) {
           {sameShape(format, draftFormat) && <CheckIcon className="text-teal" />}
         </CommandItem>
       ))}
-      {shapes.length === 0 && (
-        <CommandItem value="shape:none-saved" disabled>
-          No saved prompt has a reply shape yet. Give one a shape in Settings → Saved prompts.
-        </CommandItem>
-      )}
     </CommandGroup>
   )
 }

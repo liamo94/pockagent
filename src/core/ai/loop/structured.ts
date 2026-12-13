@@ -19,5 +19,6 @@ export function askForFormat(context: ModelContext, format: ReplyFormat): ModelC
 /** The format as a finished reply saves it: with whether the reply fits. */
 export function checked(format: ReplyFormat, text: string): ReplyFormat {
   const value = parseReply(text)
-  return { name: format.name, schema: format.schema, fits: value !== undefined && fitsSchema(value, format.schema) }
+  const { name, schema, action } = format
+  return { name, schema, ...(action && { action }), fits: value !== undefined && fitsSchema(value, schema) }
 }

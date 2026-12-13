@@ -69,3 +69,26 @@ that isn't, and the AI SDK asks for strict by default, so a schema you wrote you
 strict goes non-strict (`strictSchema`, and `strictWhenItCan` in the OpenAI and OpenRouter
 providers): still held to JSON, but less tightly, and the check after catches what slips. A field that might not be known is still required,
 and the instructions say to leave it empty rather than make something up.
+
+## Acting on it (9.22)
+
+A shape makes a reply data, so a program can use it, and the card can hand it to an app. A shape
+can name what its card's button does (`ShapeAction`): **Add to Calendar**, **Add to Contacts**, or
+**Run "a shortcut"** with the reply's JSON as its input. pockagent comes with two shapes that have
+one, Event and Contact (`BUILT_IN_SHAPES`), in the shape menu after your saved prompts' shapes; a
+shape of your own picks one in its editor.
+
+The data goes the way a file from anywhere would (`core/ai/reply-actions.ts`): the event as an
+iCalendar (`.ics`) file opened in Calendar, the contact as a vCard (`.vcf`) opened in Contacts. Each
+app shows its own Add dialog, so nothing is added without you seeing it, and pockagent needs no
+permission to your calendar or contacts. The fields are found by name, so a shape of your own works
+too: an event needs a start (`start`, `date` or `when`), a contact a name (`name`, or `firstName`
+and `lastName`).
+
+That's also why the Event shape's descriptions are so exact: "as YYYY-MM-DDTHH:MM in local time, or
+YYYY-MM-DD for an all-day event". A field's description is a prompt, and it's the only place the
+model learns that a program, not a person, will read the value. "Tomorrow at 1" reads well on a
+card and can't go in a calendar.
+
+Only you press the button: it's your yes, so nothing else asks, and the model can't start an action
+itself (adding to your calendar on its own is 9.10's tools' job, and asks on a card).

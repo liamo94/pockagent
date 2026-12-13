@@ -1,7 +1,11 @@
 import { useState } from 'react'
-import { BracesIcon, TriangleAlertIcon } from 'lucide-react'
-import { fieldLabel, parseReply, partialReply, valueText } from '@shared/structured'
-import type { ReplyFormat } from '@shared/types'
+import { BookUserIcon, BracesIcon, CalendarPlusIcon, PlayIcon, TriangleAlertIcon } from 'lucide-react'
+import { toast } from 'sonner'
+import { actionLabel, fieldLabel, parseReply, partialReply, valueText } from '@shared/structured'
+import type { ReplyFormat, ShapeAction } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import { api, reportErrors } from '@/lib/api'
+import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 
@@ -54,6 +58,44 @@ export function StructuredReply({
           {value && typeof value === 'object' ? <Fields value={value as Record<string, unknown>} /> : null}
         </div>
       )}
+      {/* What its shape does with it (9.22), once it's whole and fits. */}
+      {format.action && !streaming && format.fits === true && !!value && typeof value === 'object' && (
+        <ActionButton messageId={messageId} action={format.action} />
+      )}
+    </div>
+  )
+}
+
+const ACTION_ICONS = { calendar: CalendarPlusIcon, contacts: BookUserIcon, shortcut: PlayIcon }
+
+/**
+ * The card's action (9.22): Add to Calendar or Contacts opens the app's own Add dialog with the
+ * reply in it; a shortcut runs with the reply's JSON. Pressing it is the yes, so nothing else asks.
+ */
+function ActionButton({ messageId, action }: { messageId: string; action: ShapeAction }) {
+  const chatId = useStore((s) => s.currentChatId)
+  const [busy, setBusy] = useState(false)
+  const Icon = ACTION_ICONS[action.kind]
+  return (
+    <div>
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-7 gap-1.5"
+        disabled={busy || !chatId}
+        onClick={() => {
+          setBusy(true)
+          reportErrors(
+            api.messages
+              .act(chatId!, messageId)
+              .then((said) => void toast.success(said.length > 300 ? `${said.slice(0, 300)}…` : said))
+              .finally(() => setBusy(false)),
+          )
+        }}
+      >
+        <Icon className="size-3.5" />
+        {actionLabel(action)}
+      </Button>
     </div>
   )
 }
