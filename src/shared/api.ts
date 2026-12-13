@@ -134,9 +134,10 @@ export interface PockagentApi {
     stop(chatId: string): Promise<void>
     /**
      * Writes the last reply, or `messageId`, again as another version beside it, with `model` if
-     * given (the chat keeps its own). A failed reply is replaced instead (Retry).
+     * given (the chat keeps its own). A failed reply is replaced instead (Retry); one whose tools
+     * ran goes on from them, so nothing runs twice (9.2), unless `fromStart` (Retry from the start).
      */
-    regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void>
+    regenerate(chatId: string, messageId?: string, model?: ModelRef, fromStart?: boolean): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */

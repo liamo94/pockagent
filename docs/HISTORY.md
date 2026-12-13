@@ -383,3 +383,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.1 Approvals:** a tool that asks first shows a card in the reply (Allow once, Allow in this
   chat, Deny with a reason the model is told); Settings → Tools lets a tool run everywhere; a chat
   waiting for you says "Needs you" in its status, the menu bar and a notification. #200
+- **9.2 Failed replies' tools:** later requests send a failed reply's finished tool calls and
+  results, and Retry goes on from them so nothing runs twice; Retry from the start runs them
+  again. #PR

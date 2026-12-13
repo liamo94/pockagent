@@ -3,7 +3,7 @@ import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { documentFormat } from '@shared/documents'
 import { memoryTokens } from '@shared/memory'
-import { messageText, textParts } from '@shared/message-parts'
+import { finishedTools, messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { leastThinking, recordedReasoning, sentReasoning } from '@shared/reasoning'
 import { canReplay, replyOf } from '@shared/requests'
@@ -249,10 +249,10 @@ export class ChatService {
    * Writes a reply again: the last one, or `messageId`, with the chat's model or `model` (Rerun
    * with model, which leaves the chat's own alone). The new one goes beside it as another
    * version, so the old one and anything after it stay a ‹ › away. A failed reply is replaced
-   * instead (Retry), since there's nothing in it to go back to. With your message last, it's
-   * answered.
+   * instead (Retry), since there's nothing in it to go back to; one whose tools ran goes on from
+   * them, so nothing runs twice (9.2), unless `fromStart`. With your message last, it's answered.
    */
-  async regenerate(chatId: string, messageId?: string, model?: ModelRef): Promise<void> {
+  async regenerate(chatId: string, messageId?: string, model?: ModelRef, fromStart = false): Promise<void> {
     if (this.runner.isRunning(chatId)) return
     const { store, emit } = this.deps
     const reply = messageId
@@ -260,7 +260,12 @@ export class ChatService {
       : (await store.listMessages(chatId)).findLast((m) => m.role !== 'summary')
     if (!reply) return
     if (reply.comparedWith) await store.settleComparison(reply.id)
-    if (reply.role === 'assistant' && reply.status === 'error') await store.deleteMessagesFrom(chatId, reply.id)
+    const failed = reply.role === 'assistant' && reply.status === 'error'
+    if (failed && !fromStart && finishedTools(reply.parts).length > 0) {
+      this.runner.start(chatId, { model, resuming: reply })
+      return
+    }
+    if (failed) await store.deleteMessagesFrom(chatId, reply.id)
     else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
     emit({ type: 'messages-changed', chatId })
     this.runner.start(chatId, { model })

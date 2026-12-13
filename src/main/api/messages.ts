@@ -17,7 +17,7 @@ export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages']
   },
   keep: (chatId, messageId) => chats.keep(chatId, messageId),
   stop: async (chatId) => chats.stop(chatId),
-  regenerate: (chatId, messageId, model) => chats.regenerate(chatId, messageId, model),
+  regenerate: (chatId, messageId, model, fromStart) => chats.regenerate(chatId, messageId, model, !!fromStart),
   edit: (chatId, messageId, text) => chats.edit(chatId, messageId, text),
   switchBranch: (chatId, messageId, step) => chats.switchBranch(chatId, messageId, step),
   deleteVersion: (chatId, messageId) => chats.deleteVersion(chatId, messageId),

@@ -101,7 +101,7 @@ export async function buildContext(input: {
   for (const message of sent) {
     if (message.role === 'user')
       add(message.id, await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures))
-    else if (message.role === 'assistant' && message.status !== 'error') add(message.id, ...assistantMessages(message))
+    else if (message.role === 'assistant') add(message.id, ...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
@@ -327,10 +327,13 @@ const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, stri
  * continues. We store a reply as one list of parts, so this splits it at each round of tools.
  *
  * Thinking from earlier turns is left out: providers don't need it once the turn is over, and
- * it would cost tokens on every request. Empty replies are left out too. Failed ones never get
- * here (see buildContext): the model shouldn't see half an answer as something it said.
+ * it would cost tokens on every request. Empty replies are left out too. A failed one sends only its
+ * tool calls: the model shouldn't see half an answer as something it said.
  */
 function assistantMessages(message: Message): ModelMessage[] {
+  // A failed reply's text is half an answer, but its tool calls happened: what they fetched or
+  // did, the model should know (9.2). One cut off while running says it was interrupted.
+  const parts = message.status === 'error' ? message.parts.filter((p) => p.type === 'tool') : message.parts
   const result: ModelMessage[] = []
   let said: Exclude<AssistantContent, string> = []
   let results: ToolContent = []
@@ -341,7 +344,7 @@ function assistantMessages(message: Message): ModelMessage[] {
     results = []
   }
 
-  for (const part of message.parts) {
+  for (const part of parts) {
     if (part.type === 'text' && part.text.trim()) {
       if (results.length > 0) flush()
       said.push({ type: 'text', text: part.text })

@@ -89,3 +89,13 @@ export function messageText(message: Pick<Message, 'parts'>): string {
 }
 
 export const textParts = (text: string): MessagePart[] => (text ? [{ type: 'text', text }] : [])
+
+/**
+ * A reply's tool calls that finished (ran, failed or were refused), which a failed reply keeps
+ * for the model (9.2): what they did happened, whatever became of the reply. One that was waiting
+ * or running when it failed isn't finished.
+ */
+export const finishedTools = (parts: MessagePart[]): Extract<MessagePart, { type: 'tool' }>[] =>
+  parts.flatMap((p) =>
+    p.type === 'tool' && (p.state === 'done' || p.state === 'denied' || p.state === 'error') ? [p] : [],
+  )

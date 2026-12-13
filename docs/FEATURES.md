@@ -449,6 +449,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
-- **Keep tool parts of failed replies in the context** (Phase 9, from PR #2's review). Failed replies
-  are left out entirely. Once tools exist, a failed reply may already have run a tool, and the
-  model needs to know it did, or it may run it again.
+- **Keep tool parts of failed replies in the context** (shipped, 9.2, from PR #2's review). A
+  failed reply's finished tools go in later requests, and Retry goes on from them rather than
+  running them again; Retry from the start runs them again.
