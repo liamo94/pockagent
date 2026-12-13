@@ -48,6 +48,8 @@ export function appleIntelligence(helper: string): CliProvider<AppleConnection> 
     name: 'Apple Intelligence',
     auth: 'cli',
     billing: 'local',
+    // The helper sends Apple's model text only.
+    clientTools: false,
     about: 'Apple’s on-device model, free and private. Needs Apple Intelligence on.',
     connect: () => findAppleIntelligence(run),
     check: () => findAppleIntelligence(run),

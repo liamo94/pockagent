@@ -9,7 +9,8 @@ import { recognizeWith } from '@core/ai/harness/helper/recognize-text'
 import { shrinkWith } from '@core/ai/harness/helper/shrink-pictures'
 import { PictureReader } from '@core/ai/context/office-pictures'
 import { ScanReader } from '@core/ai/context/scans'
-import { Approvals } from '@core/ai/tools/approval'
+import { allowanceOf, Approvals } from '@core/ai/tools/approval'
+import { fetchPage } from '@core/ai/tools/fetch-page'
 import { mockTool } from '@core/ai/tools/mock-tool'
 import { ToolRegistry } from '@core/ai/tools/tool'
 import { SpendingWatcher } from '@core/ai/spending-limit'
@@ -261,18 +262,23 @@ async function start(): Promise<void> {
     },
   })
 
-  // Tools the model can use (Phase 9), and your answers when one asks first (9.1). Mock's tool is
-  // for trying them in development; only Mock's models are given it.
+  // Tools the model can use (Phase 9), and your answers when one asks first (9.1): fetching a
+  // page (9.4), which asks per site. Mock's tool is for trying them in development; only Mock's
+  // models are given it. The provider's own web search isn't one of these: it runs on its side.
   const tools = new ToolRegistry()
+  tools.register(fetchPage({ localOnly: () => settings.settings.localOnly }))
   if (!app.isPackaged) tools.register(mockTool)
   const approvals = new Approvals({
-    allowed: async (chatId, tool) =>
-      settings.settings.alwaysAllowedTools.includes(tool) ||
-      !!(await store.getChat(chatId))?.allowedTools.includes(tool),
-    allowInChat: async (chatId, tool) => {
+    allowed: async (chatId, tool, scope) => {
+      if (settings.settings.alwaysAllowedTools.includes(tool)) return true
+      const allowed = (await store.getChat(chatId))?.allowedTools ?? []
+      return allowed.includes(tool) || (!!scope && allowed.includes(allowanceOf(tool, scope)))
+    },
+    allowInChat: async (chatId, tool, scope) => {
       const chat = await store.getChat(chatId)
-      if (chat && !chat.allowedTools.includes(tool))
-        await store.updateChat(chatId, { allowedTools: [...chat.allowedTools, tool] })
+      const allowance = allowanceOf(tool, scope)
+      if (chat && !chat.allowedTools.includes(allowance))
+        await store.updateChat(chatId, { allowedTools: [...chat.allowedTools, allowance] })
     },
   })
 

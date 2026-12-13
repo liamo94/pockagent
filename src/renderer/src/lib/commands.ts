@@ -159,6 +159,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-persona': () => useStore.getState().openPalette('persona'),
   remember: () => useStore.getState().setRemembering(''),
   'toggle-chat-memory': (ctx) => ctx.chat && reportErrors(useStore.getState().setUsesMemory(!ctx.chat.usesMemory)),
+  'toggle-web-search': (ctx) =>
+    ctx.webSearch !== null && reportErrors(useStore.getState().setWebSearch(!ctx.webSearch)),
   // The selected message, else the last.
   'fork-chat': (ctx) => {
     const { selectedMessageId } = useStore.getState()

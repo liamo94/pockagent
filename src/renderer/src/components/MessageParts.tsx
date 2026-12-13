@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BrainIcon, ChevronRightIcon, LoaderCircleIcon, ShieldQuestionIcon, WrenchIcon } from 'lucide-react'
+import { BrainIcon, ChevronRightIcon, GlobeIcon, LoaderCircleIcon, ShieldQuestionIcon, WrenchIcon } from 'lucide-react'
 import { foldKey } from '@shared/open-folds'
-import type { MessagePart, ReasoningPart, ReplyFormat, ToolAnswer, ToolPart, ToolState } from '@shared/types'
+import type {
+  MessagePart,
+  ReasoningPart,
+  ReplyFormat,
+  SourcePart,
+  ToolAnswer,
+  ToolPart,
+  ToolState,
+} from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, reportErrors } from '@/lib/api'
@@ -60,12 +68,112 @@ export function MessageParts({
             // A call waiting for you asks where it is, while the reply is still running (9.1).
             return streaming && part.state === 'awaiting-approval' ? (
               <ApprovalCard key={i} part={part} />
+            ) : part.provider ? (
+              <SearchRow key={i} fold={foldKey(messageId, i)} part={part} />
             ) : (
               <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
             )
+          case 'source':
+            // Listed together at the end (Sources).
+            return null
         }
       })}
+      <Sources parts={parts} />
     </div>
+  )
+}
+
+/** How many sites the Sources row shows before "+3 more". */
+const SITES_SHOWN = 6
+
+/**
+ * The pages a provider's web search drew on (9.4), at the end of the reply, by site: each site's
+ * name once, opening its first page, with its pages on hover. OpenAI can cite a dozen pages of one
+ * site, so a site is one chip, and past six sites the rest wait behind "+3 more".
+ */
+function Sources({ parts }: { parts: MessagePart[] }) {
+  const [all, setAll] = useState(false)
+  const bySite = new Map<string, SourcePart[]>()
+  for (const p of parts)
+    if (p.type === 'source') bySite.set(siteOfSource(p), [...(bySite.get(siteOfSource(p)) ?? []), p])
+  if (bySite.size === 0) return null
+  const sites = [...bySite.entries()]
+  const shown = all ? sites : sites.slice(0, SITES_SHOWN)
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <span>Sources:</span>
+      {shown.map(([site, pages]) => (
+        <button
+          key={site}
+          type="button"
+          title={pages.map((page) => page.title ?? page.url).join('\n')}
+          onClick={() => reportErrors(api.window.openLink(pages[0]!.url))}
+          className="rounded-md border bg-card/50 px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
+        >
+          {site}
+          {pages.length > 1 && <span className="text-muted-foreground/70"> · {pages.length}</span>}
+        </button>
+      ))}
+      {sites.length > shown.length && (
+        <button type="button" className="hover:text-foreground hover:underline" onClick={() => setAll(true)}>
+          +{sites.length - shown.length} more
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A source's site. Gemini links every source through a Google redirect
+ * (`vertexaisearch.cloud.google.com/grounding-api-redirect/…`) and puts the real site in its title.
+ */
+const siteOfSource = (source: SourcePart): string =>
+  source.title && /grounding-api-redirect/.test(source.url) ? source.title : siteName(source.url)
+
+const siteName = (url: string): string => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+/**
+ * A search the provider ran on its side (9.4): "Searched: rust async traits", and what it found
+ * when you open it. Nothing to approve: it's the provider's own tool.
+ */
+function SearchRow({ fold, part }: { fold: string; part: ToolPart }) {
+  // Anthropic's and OpenAI's carry a query; Gemini's its queries.
+  const input = part.input as { query?: unknown; queries?: unknown } | null
+  const query = Array.isArray(input?.queries) ? input.queries.join(' · ') : input?.query
+  const results = Array.isArray(part.output)
+    ? (part.output as { url?: unknown; title?: unknown }[]).filter((r) => typeof r?.url === 'string')
+    : []
+  return (
+    <Fold fold={fold}>
+      <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
+        <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
+        {part.state === 'running' ? (
+          <LoaderCircleIcon className="size-3.5 animate-spin" />
+        ) : (
+          <GlobeIcon className="size-3.5" />
+        )}
+        <span className="truncate">
+          {part.state === 'running' ? 'Searching' : 'Searched'}
+          {typeof query === 'string' && query ? `: ${query}` : ' the web'}
+        </span>
+      </summary>
+      <div className="selectable space-y-1 border-t px-3 py-2">
+        {results.length > 0
+          ? results.map((r) => (
+              <div key={r.url as string} className="truncate">
+                {typeof r.title === 'string' && r.title ? r.title : (r.url as string)}{' '}
+                <span className="text-muted-foreground">{siteName(r.url as string)}</span>
+              </div>
+            ))
+          : 'The provider ran this search on its side.'}
+      </div>
+    </Fold>
   )
 }
 
@@ -158,7 +266,13 @@ function ApprovalCard({ part }: { part: ToolPart }) {
       <div className="flex items-center gap-1.5 px-2.5 py-1.5">
         <ShieldQuestionIcon className="size-3.5 text-amber-600 dark:text-amber-400" />
         <span>
-          The model wants to use <span className="font-mono">{part.toolName}</span>
+          {part.summary ? (
+            <>The model wants to {part.summary.charAt(0).toLowerCase() + part.summary.slice(1)}</>
+          ) : (
+            <>
+              The model wants to use <span className="font-mono">{part.toolName}</span>
+            </>
+          )}
         </span>
       </div>
       {part.askedAgain && (
@@ -203,7 +317,7 @@ function ApprovalCard({ part }: { part: ToolPart }) {
               disabled={sent}
               onClick={() => answer({ allow: 'chat' })}
             >
-              Allow in this chat
+              {part.scope ? `Allow ${part.scope} in this chat` : 'Allow in this chat'}
             </Button>
           )}
           <Button

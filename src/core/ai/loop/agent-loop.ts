@@ -10,6 +10,7 @@ import {
   type ModelMessage,
   type ProviderMetadata,
   type ToolResultPart,
+  type ToolSet,
 } from 'ai'
 import { sentReasoning } from '@shared/reasoning'
 import type { FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, ToolState } from '@shared/types'
@@ -35,7 +36,19 @@ export type AgentEvent =
   | { type: 'text'; text: string }
   /** A piece of thinking. Empty when the model starts thinking, before any of it arrives. */
   | { type: 'reasoning'; text: string }
-  | { type: 'tool-call'; toolCallId: string; toolName: string; input: unknown; state: ToolState }
+  | {
+      type: 'tool-call'
+      toolCallId: string
+      toolName: string
+      input: unknown
+      state: ToolState
+      /** It runs at the provider (its web search, 9.4), not here. */
+      provider?: true
+      /** The call in a few words, for its card (Tool.describe). */
+      summary?: string
+    }
+  /** A page the provider's search drew on (9.4). */
+  | { type: 'source'; url: string; title?: string }
   | {
       type: 'tool-state'
       toolCallId: string
@@ -45,6 +58,8 @@ export type AgentEvent =
       reason?: string
       /** It asks though you'd allowed it: the reply has read outside text since (9.19). */
       askedAgain?: true
+      /** What allowing it in the chat covers: fetch's site (9.4). */
+      scope?: string
     }
   /** A model call failed before saying anything; trying again after `delay` ms. */
   | { type: 'retrying'; attempt: number; delay: number; reason: string }
@@ -80,6 +95,13 @@ export interface AgentRun {
    * which brought some in. Every tool that asks first asks, as later in the run (9.19).
    */
   readOutside?: boolean
+  /**
+   * Tools the provider runs itself (its web search, 9.4), by the name the model calls them. The
+   * model asks for them like ours, but the provider runs them and streams the results back.
+   */
+  providerTools?: Record<string, unknown>
+  /** A provider whose searches come back only in its metadata (Gemini): the queries each call ran. */
+  searchQueries?: (metadata: unknown) => string[]
 }
 
 export interface AgentResult {
@@ -91,7 +113,7 @@ export interface AgentResult {
 
 export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => void): Promise<AgentResult> {
   const messages = [...run.messages]
-  const tools = toSdkTools(run.tools)
+  const tools = toSdkTools(run.tools, run.providerTools)
   const maxSteps = run.maxSteps ?? 20
   let usage = NO_USAGE
   // Whether a tool has brought outside text into this run (9.19), after which every tool that asks
@@ -104,6 +126,8 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
     if (!reply) return { usage, steps: step, finishReason: null } // stopped
     if (reply.usage) {
       const step = fromSdkUsage(reply.usage, reply.metadata)
+      // Each search is charged on top of the tokens (9.4).
+      if (reply.searches) step.searches = reply.searches
       usage = sumUsage(usage, step)
       onEvent({ type: 'step-usage', usage: step })
     }
@@ -132,6 +156,8 @@ interface ModelReply {
   /** What the provider added about the call, e.g. what it would have cost at API prices. */
   metadata?: ProviderMetadata
   finishReason: FinishReason | null
+  /** Web searches the provider ran in it (9.4). */
+  searches: number
 }
 
 /**
@@ -182,7 +208,14 @@ async function streamReply(
     maxRetries: 0, // we retry ourselves, in callModel
     onError: () => {}, // errors arrive as stream parts below
   })
-  const reply: ModelReply = { messages: [], calls: [], askedForTools: false, usage: null, finishReason: null }
+  const reply: ModelReply = {
+    messages: [],
+    calls: [],
+    askedForTools: false,
+    usage: null,
+    finishReason: null,
+    searches: 0,
+  }
   for await (const part of result.fullStream) {
     if (part.type === 'start-step')
       onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
@@ -191,7 +224,17 @@ async function streamReply(
     // its start already opens a thought that says it's thinking.
     else if (part.type === 'reasoning-start') onEvent({ type: 'reasoning', text: '' })
     else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
-    else if (part.type === 'tool-call') {
+    else if (part.type === 'tool-call' && part.providerExecuted) {
+      // The provider's own search (9.4): it runs on its side and streams the result back, so
+      // there's nothing for us to run, ask or send back.
+      reply.searches++
+      const { toolCallId, toolName, input } = part
+      onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', provider: true })
+    } else if (part.type === 'tool-result' && part.providerExecuted) {
+      onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'done', output: part.output })
+    } else if (part.type === 'source' && part.sourceType === 'url') {
+      onEvent({ type: 'source', url: part.url, ...(part.title && { title: part.title }) })
+    } else if (part.type === 'tool-call') {
       reply.askedForTools = true
       const { toolCallId, toolName, input } = part
       // The SDK checks input against the tool's schema. When it doesn't fit, it answers the
@@ -201,6 +244,7 @@ async function streamReply(
         continue
       }
       reply.calls.push({ toolCallId, toolName, input })
+      const summary = run.tools.find((t) => t.name === toolName)?.describe?.(input)
       onEvent({
         type: 'tool-call',
         toolCallId,
@@ -208,10 +252,25 @@ async function streamReply(
         input,
         // Tools run once the reply has finished, one at a time.
         state: 'queued',
+        ...(summary && { summary }),
       })
     } else if (part.type === 'tool-error') {
       onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
     } else if (part.type === 'finish-step') {
+      // Gemini before 3 says what it searched only here, not as calls: a row for each, done.
+      const queries = reply.searches ? [] : (run.searchQueries?.(part.providerMetadata) ?? [])
+      queries.forEach((query, i) => {
+        const toolCallId = `search-${Date.now()}-${i}`
+        onEvent({
+          type: 'tool-call',
+          toolCallId,
+          toolName: 'web_search',
+          input: { query },
+          state: 'done',
+          provider: true,
+        })
+      })
+      reply.searches += queries.length
       reply.usage = part.usage
       reply.metadata = part.providerMetadata
       reply.finishReason = part.finishReason
@@ -245,11 +304,25 @@ async function runTool(
 
   if (tool.needsApproval) {
     // Waits here, mid-loop, until you answer: the card in the reply says so only if it has to ask.
+    const scope = tool.scope?.(call.input)
     const answer = await run.approve(
-      { chatId: run.chatId, toolCallId, toolName, input: call.input, ...(read.outside && { afterOutside: true }) },
+      {
+        chatId: run.chatId,
+        toolCallId,
+        toolName,
+        input: call.input,
+        ...(read.outside && { afterOutside: true }),
+        ...(scope && { scope }),
+      },
       run.signal,
       (again) =>
-        onEvent({ type: 'tool-state', toolCallId, state: 'awaiting-approval', ...(again && { askedAgain: true }) }),
+        onEvent({
+          type: 'tool-state',
+          toolCallId,
+          state: 'awaiting-approval',
+          ...(again && { askedAgain: true }),
+          ...(scope && { scope }),
+        }),
     )
     if (!answer.allow) {
       const reason = answer.reason
@@ -276,11 +349,15 @@ const errorText = (error: unknown): string => (error instanceof Error ? error.me
 
 /**
  * What the provider sees: each tool's description and input schema. No `execute`, so the SDK
- * stops after the model asks for a tool and hands the call to us.
+ * stops after the model asks for a tool and hands the call to us. The provider's own tools (its
+ * search) go as they are: it runs those itself.
  */
-function toSdkTools(tools: Tool[]) {
-  if (tools.length === 0) return undefined
-  return Object.fromEntries(
-    tools.map((t) => [t.name, sdkTool({ description: t.description, inputSchema: t.inputSchema })]),
-  )
+export function toSdkTools(tools: Tool[], providerTools: Record<string, unknown> = {}): ToolSet | undefined {
+  if (tools.length === 0 && Object.keys(providerTools).length === 0) return undefined
+  return {
+    ...(providerTools as ToolSet),
+    ...Object.fromEntries(
+      tools.map((t) => [t.name, sdkTool({ description: t.description, inputSchema: t.inputSchema })]),
+    ),
+  }
 }

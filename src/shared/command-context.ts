@@ -41,6 +41,8 @@ export interface CommandState {
   draftPreviousModel: ModelRef | null
   /** The folder a new chat is linked to before its first message (8.1). */
   draftFolder: string | null
+  /** A new chat's Web toggle before its first message (9.4): null for the default. */
+  draftWebSearch: boolean | null
   /** The chats that link each opened chat in (8.4). */
   linkedFrom: Record<string, unknown[]>
   /** A new chat's own system prompt, set before its first message. Null uses your custom instructions. */
@@ -82,6 +84,16 @@ export interface CommandState {
 }
 
 const NO_MESSAGES: Message[] = []
+
+/**
+ * Whether the chat on screen (or the new one) may search the web with its provider's own search
+ * (9.4), or null where it can't: no search at its provider, or local-only mode.
+ */
+export function webSearchOn(s: CommandState): boolean | null {
+  if (!s.settings || s.settings.localOnly || !currentProvider(s)?.webSearch) return null
+  const chat = currentChat(s)
+  return (chat ? chat.webSearch : s.draftWebSearch) ?? s.settings.webSearch
+}
 
 /** The open chat, or null for a new one. */
 export const currentChat = (s: Pick<CommandState, 'chats' | 'currentChatId'>): Chat | null =>
@@ -286,6 +298,7 @@ export function commandContext(s: CommandState): CommandContext {
     savedPrompts: s.prompts.length,
     providers: s.providers,
     localOnly: s.settings?.localOnly ?? false,
+    webSearch: onScreen ? webSearchOn(s) : null,
     appearance: s.settings?.appearance ?? 'system',
     editor: s.settings?.editor ?? 'default',
   }

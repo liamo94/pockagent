@@ -342,7 +342,8 @@ const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, stri
 function assistantMessages(message: Message): ModelMessage[] {
   // A failed reply's text is half an answer, but its tool calls happened: what they fetched or
   // did, the model should know (9.2). One cut off while running says it was interrupted.
-  const parts = message.status === 'error' ? message.parts.filter((p) => p.type === 'tool') : message.parts
+  const parts =
+    message.status === 'error' ? message.parts.filter((p) => p.type === 'tool' && !p.provider) : message.parts
   const result: ModelMessage[] = []
   let said: Exclude<AssistantContent, string> = []
   let results: ToolContent = []
@@ -357,7 +358,9 @@ function assistantMessages(message: Message): ModelMessage[] {
     if (part.type === 'text' && part.text.trim()) {
       if (results.length > 0) flush()
       said.push({ type: 'text', text: part.text })
-    } else if (part.type === 'tool') {
+    } else if (part.type === 'tool' && !part.provider) {
+      // The provider's own searches (9.4) aren't sent back: it ran them, and its answer says what
+      // they found. Nor are their sources.
       said.push({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input })
       results.push(toolResult(part))
     }

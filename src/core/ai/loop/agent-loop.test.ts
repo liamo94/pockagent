@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { APICallError } from 'ai'
+import { APICallError, jsonSchema } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { z } from 'zod'
@@ -247,6 +247,86 @@ describe('runAgent', () => {
     await run(model, [fetchPage, send], { approve }).result
     // Before the page, as you'd allowed it; after, asked again.
     expect(approve.mock.calls.map(([request]) => !!request.afterOutside)).toEqual([false, true])
+  })
+
+  describe('the provider’s own web search (9.4)', () => {
+    const search = {
+      web_search: {
+        type: 'provider',
+        id: 'mock.web_search',
+        args: {},
+        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } } }),
+        isProviderExecuted: true,
+      },
+    }
+
+    it('shows the search and its sources, runs nothing itself, and counts it', async () => {
+      const model = new MockLanguageModelV4({
+        doStream: [
+          reply([
+            {
+              type: 'tool-call',
+              toolCallId: 's1',
+              toolName: 'web_search',
+              input: '{"query":"otters"}',
+              providerExecuted: true,
+            },
+            { type: 'tool-result', toolCallId: 's1', toolName: 'web_search', result: [{ url: 'https://a.example' }] },
+            { type: 'source', sourceType: 'url', id: 'x', url: 'https://a.example', title: 'A' },
+            ...say('Otters hold hands.'),
+          ]),
+        ],
+      })
+      const { result, events, usages } = run(model, [], { providerTools: search })
+      expect((await result).steps).toBe(1)
+      expect(model.doStreamCalls[0]!.tools).toEqual([expect.objectContaining({ type: 'provider', name: 'web_search' })])
+      expect(events).toEqual([
+        {
+          type: 'tool-call',
+          toolCallId: 's1',
+          toolName: 'web_search',
+          input: { query: 'otters' },
+          state: 'running',
+          provider: true,
+        },
+        { type: 'tool-state', toolCallId: 's1', state: 'done', output: [{ url: 'https://a.example' }] },
+        { type: 'source', url: 'https://a.example', title: 'A' },
+        { type: 'text', text: 'Otters hold hands.' },
+      ])
+      expect(usages[0]).toMatchObject({ searches: 1 })
+    })
+
+    it('reads what Gemini searched from its metadata, when it says nothing else', async () => {
+      const finish = (metadata: unknown) => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            for (const part of say('Found.')) controller.enqueue(part)
+            controller.enqueue({
+              type: 'finish',
+              usage,
+              finishReason: { unified: 'stop', raw: 'stop' },
+              providerMetadata: metadata as never,
+            })
+            controller.close()
+          },
+        }),
+      })
+      const model = new MockLanguageModelV4({
+        doStream: [finish({ google: { groundingMetadata: { webSearchQueries: ['otter facts', 'otter hands'] } } })],
+      })
+      const { result, events, usages } = run(model, [], {
+        providerTools: search,
+        searchQueries: (m) =>
+          (m as { google: { groundingMetadata: { webSearchQueries: string[] } } }).google.groundingMetadata
+            .webSearchQueries,
+      })
+      await result
+      expect(events.filter((e) => e.type === 'tool-call').map((e) => e.type === 'tool-call' && e.input)).toEqual([
+        { query: 'otter facts' },
+        { query: 'otter hands' },
+      ])
+      expect(usages[0]).toMatchObject({ searches: 2 })
+    })
   })
 
   it('reports bad input back to the model instead of running the tool', async () => {

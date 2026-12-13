@@ -19,6 +19,8 @@ export const claudeCode: CliProvider<ClaudeCodeConnection> = {
   name: 'Claude Code',
   auth: 'cli',
   billing: 'plan',
+  // It runs with its own tools off (harness/claude-code/), so it takes none of ours.
+  clientTools: false,
   // Claude Code runs Anthropic's models, so their context limits are on models.dev's Anthropic list.
   catalogueId: 'anthropic',
   // The CLI has no way to pass a response format through.

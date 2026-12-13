@@ -1,5 +1,5 @@
 import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
-import { wrapLanguageModel } from 'ai'
+import { wrapLanguageModel, type ToolSet } from 'ai'
 import {
   extraKeys,
   isExtraKey,
@@ -104,7 +104,7 @@ export class ProviderRegistry {
   list(): Promise<ProviderInfo[]> {
     return Promise.all(
       this.all.map(async (d): Promise<ProviderInfo> => {
-        const base = { id: d.id, name: d.name, billing: d.billing }
+        const base = { id: d.id, name: d.name, billing: d.billing, ...(d.webSearch ? { webSearch: true } : {}) }
         if (d.auth === 'api-key') {
           const hint = await this.secrets.hint(d.id)
           const keyName = this.settings.settings.accounts[d.id]?.name
@@ -510,9 +510,10 @@ export class ProviderRegistry {
       this.recorder.on && provider.cacheDiagnostics && repeats(label)
         ? new CacheDiagnoser(this.recorder.lastMessageId(label.chatId, ref))
         : undefined
+    const queries = provider.webSearch?.queries
     const metered = meterUsage(
       await this.signedIn(provider, ref, diagnoser?.fetch),
-      { ref, label, price },
+      { ref, label, price, ...(queries ? { searchQueries: queries } : {}) },
       this.logUsage,
     )
     const recorded = this.recorder.wrap(metered, { ref, label, price, ...(diagnoser ? { diagnoser } : {}) })
@@ -592,7 +593,7 @@ export class ProviderRegistry {
   }
 
   /** How many tokens `context` is for the model, counted by its provider. Null when the provider can't count. */
-  async countTokens(ref: ModelRef, context: ModelContext): Promise<number | null> {
+  async countTokens(ref: ModelRef, context: ModelContext & { tools?: ToolSet | undefined }): Promise<number | null> {
     const provider = this.find(ref.providerId)
     if (provider.auth !== 'api-key' || !provider.tokenCounter || !this.allowed(provider)) return null
     const key = await this.secrets.get(provider.id)
@@ -707,9 +708,38 @@ export class ProviderRegistry {
    * (OpenRouter's, and a local app's $0).
    */
   private priceOf(provider: ProviderDefinition, ref: ModelRef): ModelPrice | undefined {
-    return (
+    const price =
       this.catalogue.get(ref).price ?? this.state.models(provider.id).find((m) => sameModel(m, ref))?.price ?? undefined
-    )
+    // A web search's own fee goes with the tokens' prices, so a call's cost includes it (9.4).
+    const search = provider.webSearch?.price?.(ref.modelId)
+    return price && search ? { ...price, search } : price
+  }
+
+  /**
+   * The provider's own web search for `ref` (9.4): its tool, and for Gemini how to read the
+   * queries from a call's metadata. Null where it has none, or in local-only mode.
+   */
+  webSearch(ref: ModelRef): { tools: Record<string, unknown>; queries?: (metadata: unknown) => string[] } | null {
+    const provider = this.lookup(ref.providerId)
+    if (!provider?.webSearch || this.settings.settings.localOnly || !this.allowed(provider)) return null
+    const tools = provider.webSearch.tools(ref.modelId)
+    return tools ? { tools, ...(provider.webSearch.queries ? { queries: provider.webSearch.queries } : {}) } : null
+  }
+
+  /** What one of `ref`'s web searches costs, in USD, when the provider says and doesn't report it itself. */
+  searchPrice(ref: ModelRef): number | undefined {
+    return this.lookup(ref.providerId)?.webSearch?.price?.(ref.modelId)
+  }
+
+  /**
+   * Whether `ref` can be given tools pockagent runs: not by a harness with its own (Claude Code),
+   * and not a model its provider or models.dev says calls none.
+   */
+  takesTools(ref: ModelRef): boolean {
+    const provider = this.lookup(ref.providerId)
+    if (!provider || provider.clientTools === false) return false
+    const listed = this.state.models(provider.id).find((m) => sameModel(m, ref))
+    return (this.catalogue.get(ref).capabilities?.tools ?? listed?.capabilities?.tools) !== false
   }
 
   /** Whether the model thinks, as models.dev or the provider's own list says. */

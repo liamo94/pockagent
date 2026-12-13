@@ -1623,6 +1623,62 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
 - **Replies run through our own agent loop** (`core/ai/loop/`), so tools and approvals could be
   added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
+- **The first tools: the provider's web search and our own fetch** (9.4, Liam's choices, all as
+  recommended). See [tools](concepts/tools.md#server-tools-and-client-tools).
+  - **Search is the provider's own,** a server tool it runs inside the request (`webSearch` on the
+    provider): Anthropic's `web_search` (version 20250305, five searches a call at most), OpenAI's
+    Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
+    model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
+    have none, and local-only mode turns it off.
+  - **On by default, the model decides** when a question needs it. The composer's Web toggle (a
+    globe beside Thinking, struck through when off, only where the provider has search; an icon so
+    the provider's and model's names keep their room) turns it off or on for a chat (`chats.web_search`,
+    null for the default), and Settings → Tools → Web search sets the default; ⌘K has "Turn web
+    search off for this chat". A new chat's toggle goes with it when it's created.
+  - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
+    results' titles; the pages the provider drew on are listed at the end of the reply as
+    "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first
+    page, its pages on hover, and past six sites "+4 more" (a real OpenAI search cited 17 pages,
+    most of them one site's). Citations the provider marks become those
+    sources. The searches and sources aren't sent back in later requests: the provider ran them,
+    and the reply says what they found.
+  - **Each search's fee counts:** about a cent (Anthropic and OpenAI $0.01, Gemini 3 $0.014 and older
+    Gemini $0.035; OpenRouter's is in its own reported cost), on the model's price as `search` and
+    counted per call as `searches`, by the usage meter and the reply, so the reply's cost, Usage and
+    the spending limit include it. Gemini before 3 says what it searched only in its metadata
+    (`groundingMetadata.webSearchQueries`), which is read for the rows and the count.
+  - **Gemini before 3 can't mix:** its search and our tools can't go in one request, and the AI SDK
+    then sends only the search, so those models can't fetch while search is on.
+  - **Fetch is ours,** `fetch_page` (`core/ai/tools/fetch-page.ts`), since a fetch goes wherever the
+    model points it: Anthropic's and Gemini's fetch tools run at the provider, where nothing could
+    ask you. It reads a link as attaching one does (`web-page.ts`): a page's article as Markdown, a
+    PDF's text, or a text file; an image is refused. About 40,000 characters (10,000 tokens) a
+    part, saying how many are left, and the model asks for the next part; a page read in the last
+    ten minutes isn't fetched again for its next part. Fenced (9.19) and marked as outside text.
+  - **Fetch asks per site:** the card says "The model wants to read example.com/docs" and offers
+    "Allow example.com in this chat" (saved as `fetch_page:example.com`); another site asks again.
+    Settings → Tools can allow it everywhere, all sites. Local-only mode only reads pages on your
+    own network.
+  - **Tools go only where they can:** a provider marked `clientTools: false` (Claude Code, Apple
+    Intelligence) or a model models.dev says calls no tools gets none of ours, and keeps the
+    no-tools note; a model with search or fetch doesn't get it. Count exactly (Chat info) now sends
+    the chat's tools, so their definitions count, and the estimate of a reply that broke off adds
+    them, as the usage log's guess already did.
+  - Mock searches on its side when a message starts with "search", and calls `fetch_page` for
+    "fetch https://…". Mock API's searches are priced, to see the fee.
+  - **Checked live, paid, with Liam's own keys** (a read-only copy of `keys.json` in a scratch
+    folder, about $0.04): Claude Haiku 5.5 searched once (10 sources, $0.0118 with the $0.01 fee)
+    and fetched example.com after Allow once; GPT-5.4 mini searched once (17 sources, $0.017) and
+    fetched. Gemini, on a new free-tier key: chat works (Gemini 3.8 Flash, 3.5 Flash Lite), but
+    with search on Google refuses at once, "You exceeded your current quota", so **its free tier
+    has no web search**; it needs billing on the key's project. That refusal used to read "out of
+    credit", wrong for a free key with no credit to add: it now says the free tier lacks web search
+    and to turn Web off for the chat (or set up billing). Gemini 2.5 is "no longer available to new
+    users", so the before-3 limit only touches older keys. With funds on the key: Gemini 3.8 Flash
+    searched once ($0.0153 with its $0.014 fee) and, with search on, still fetched example.com after
+    Allow once, so Gemini 3 takes its search and our tools together. Its search comes back as a
+    tool call named `server:GOOGLE_SEARCH_WEB` with its `queries`, and its sources as Google redirect
+    links whose titles are the sites, so the row lists the queries and Sources names the title's site.
 - **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
   Liam's choices, all as recommended:
   - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,

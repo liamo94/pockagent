@@ -42,7 +42,15 @@ interface Scenario {
   failures?: number
   /** After `text`, ask for this tool (core/ai/tools/mock-tool.ts), when the request offers it. */
   toolCall?: { toolName: string; input: Record<string, unknown> }
+  /** Before `text`, search the web on Mock's side, as a provider's server tool does (9.4). */
+  search?: string
 }
+
+/** What Mock's search "finds" (providers/mock.ts). */
+const SEARCH_RESULTS = [
+  { url: 'https://example.com/guide', title: 'A guide on example.com' },
+  { url: 'https://example.org/notes', title: 'Notes on example.org' },
+]
 
 const errorBody = (type: string, message: string): string => JSON.stringify({ type: 'error', error: { type, message } })
 
@@ -271,6 +279,16 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'asks to use a tool (Mock’s own, which asks you first), then says what came back',
     text: 'I’ll look that up. ',
     toolCall: { toolName: 'look_up', input: { word: 'mangle' } },
+  },
+  search: {
+    about: 'searches the web on its side, like a provider’s own search, then answers with sources',
+    text: 'Two sites agree on it: the guide on example.com and the notes on example.org.',
+    search: 'what the guide says',
+  },
+  fetch: {
+    about: 'reads a page with pockagent’s fetch tool (which asks per site); add a link after the word',
+    text: 'I’ll read that page. ',
+    toolCall: { toolName: 'fetch_page', input: { url: 'https://example.com/' } },
   },
   'tool-twice': {
     about: 'uses its tool twice, so the second asks again though you allowed it (its answer is outside text)',
@@ -526,6 +544,14 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   // Asking for a tool the request didn't offer would fail, so without it Mock just says so.
   if (scenario?.toolCall && !tools.includes(scenario.toolCall.toolName))
     return { about: '', text: 'I’d use a tool for that, but this request gave me none.' }
+  if (scenario?.search && !tools.includes('web_search'))
+    return { about: '', text: 'I’d search the web for that, but web search is off here.' }
+  if (scenario?.search)
+    return { ...scenario, search: message.trim().split(/\s+/).slice(1).join(' ') || scenario.search }
+  // "fetch https://…" reads that link.
+  const link = /https?:\/\/\S+/.exec(message)?.[0]
+  if (scenario?.toolCall?.toolName === 'fetch_page' && link)
+    return { ...scenario, toolCall: { toolName: 'fetch_page', input: { url: link } } }
   return scenario ?? defaultReply(message, system)
 }
 
@@ -537,6 +563,8 @@ function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool
     return { about: '', text: `You said no, so I didn’t look it up. (I was told: “${output.reason ?? 'no'}”)` }
   }
   const said = output?.type === 'text' || output?.type === 'error-text' ? output.value : JSON.stringify(output?.value)
+  if (result?.type === 'tool-result' && result.toolName === 'fetch_page')
+    return { about: '', text: `I read it. It starts: “${said.replace(/\s+/g, ' ').slice(0, 160)}…”` }
   return { about: '', text: `The dictionary says: ${said}` }
 }
 
@@ -576,6 +604,17 @@ async function* play(
   const pace = (scenario.pace ?? 30) * speed
   const wait = () => (pace ? sleep(pace, undefined, { signal }) : Promise.resolve())
   yield { type: 'stream-start', warnings: [] }
+
+  if (scenario.search) {
+    // A server tool: the provider runs it and streams the call and its result itself.
+    const toolCallId = `mock-search-${Date.now()}`
+    const input = JSON.stringify({ query: scenario.search })
+    yield { type: 'tool-call', toolCallId, toolName: 'web_search', input, providerExecuted: true }
+    await wait()
+    yield { type: 'tool-result', toolCallId, toolName: 'web_search', result: SEARCH_RESULTS }
+    for (const [i, result] of SEARCH_RESULTS.entries())
+      yield { type: 'source', sourceType: 'url', id: `source-${i}`, url: result.url, title: result.title }
+  }
 
   if (scenario.reasoning) {
     yield { type: 'reasoning-start', id: 'thinking' }

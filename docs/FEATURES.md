@@ -328,7 +328,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   facts close to your message are sent.
   _Idea: retrieval. Embeddings turn each fact into numbers for what it means, so the app can send
   the few that match the message instead of every fact every time._
-- **First tools: web search and fetch** (Phase 9).
+- **First tools: web search and fetch** (shipped, 9.4). The provider's own search when a question
+  needs it (a Web toggle per chat), with the sources it used at the end of the reply; and
+  `fetch_page`, which reads a link in parts and asks per site.
   _Idea: with a fetch tool the model decides mid-reply to read a page; the app fetches it and hands
   the text back as a tool result, and the model carries on. Attaching a page (shipped) sends the
   same text, but you choose it up front, with any model and no extra round._

@@ -1,4 +1,4 @@
-import { createOpenAI } from '@ai-sdk/openai'
+import { createOpenAI, openai as openaiSdk } from '@ai-sdk/openai'
 import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import { MAX_TRANSCRIBE_BYTES, TRANSCRIPTION_MODEL, TRANSCRIPTION_PRICE } from '@shared/audio'
@@ -36,6 +36,11 @@ export const openai: ApiKeyProvider = {
   keyPlaceholder: 'sk-…',
   catalogueId: 'openai',
   readsPdf: true,
+  // The Responses API's own search, $10 per 1,000 calls: https://developers.openai.com/api/docs/pricing.
+  webSearch: {
+    tools: () => ({ web_search: openaiSdk.tools.webSearch({}) }),
+    price: () => 0.01,
+  },
   async listModels(key) {
     const body = (await getJson('https://api.openai.com/v1/models', {
       Authorization: `Bearer ${key}`,

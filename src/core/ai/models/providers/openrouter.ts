@@ -229,6 +229,11 @@ export const openrouter: ApiKeyProvider = {
     return routerModels(body.data)
   },
   shortList: routerShortList,
+  // OpenRouter's search runs the model's own where it has one, else Exa's; what it cost comes back
+  // in the call's usage (`cost`), so no price here: https://openrouter.ai/docs/guides/features/server-tools/web-search.
+  webSearch: {
+    tools: () => ({ web_search: createOpenRouter({ apiKey: '' }).tools.webSearch({ maxResults: 5 }) }),
+  },
   languageModel: (key, modelId, fetch): LanguageModelV4 =>
     wrapLanguageModel({
       // Usage accounting puts what the call cost in its metadata (core/ai/usage.ts).

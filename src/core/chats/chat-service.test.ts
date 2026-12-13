@@ -83,6 +83,8 @@ function setup(
     tools?: ToolRegistry
     /** Asks you before tools that need it (9.1). */
     approve?: Approver
+    /** The provider's own web search (9.4), as its tools. */
+    search?: Record<string, unknown>
     onNeedsYou?: (chatId: string, toolName: string) => void
     price?: () => ModelPrice
     /** The provider's counts are the chat's size, and it can count exactly (returning this). */
@@ -142,6 +144,7 @@ function setup(
     holdsToSchema: () => !options.asks,
     counting: () => ({ chatSize: options.counts !== undefined, exact: options.counts !== undefined }),
     countTokens: async () => options.counts ?? null,
+    webSearch: () => (options.search ? { tools: options.search } : null),
   } as unknown as ProviderRegistry
   const settings = new SettingsStore(null)
   settings.update({ systemPrompt: 'Be brief.' })
@@ -1068,6 +1071,35 @@ describe('ChatService', () => {
       expect(reply.status).toBe('error')
       expect(reply.usage).toMatchObject({ outputTokens: 1 + 3, estimated: true })
     })
+  })
+
+  it('gives the model its provider’s own search while the chat’s Web toggle is on (9.4)', async () => {
+    const search = {
+      web_search: {
+        type: 'provider',
+        id: 'mock.web_search',
+        args: {},
+        inputSchema: z.object({}),
+        isProviderExecuted: true,
+      },
+    }
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel, { search })
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(chatModel.doStreamCalls[0]!.tools).toEqual([
+      expect.objectContaining({ type: 'provider', name: 'web_search' }),
+    ])
+    // It can search, so it isn't told it has no tools.
+    const system = (call: number) => chatModel.doStreamCalls[call]!.prompt.find((m) => m.role === 'system')?.content
+    expect(system(0)).not.toContain(PROMPTS.noTools)
+
+    await store.updateChat(chat.id, { webSearch: false })
+    await service.send(chat.id, 'again', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(chatModel.doStreamCalls[1]!.tools).toBeUndefined()
+    expect(system(1)).toContain(PROMPTS.noTools)
   })
 
   it('says how full a chat is for its model, when its limit is known', async () => {

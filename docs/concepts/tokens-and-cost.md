@@ -146,6 +146,17 @@ to mark where the cached part ends, which pockagent does at the end of the syste
 the latest message. Cached tokens show up in `TokenUsage.cachedInputTokens`, and tokens written to
 the cache in `cacheWriteTokens`. See [prompt caching](prompt-caching.md).
 
+## Web searches
+
+A provider's own web search (9.4) is charged per search, on top of the tokens its results add to
+the request: $10 per 1,000 searches at Anthropic and OpenAI, $14 per 1,000 for Gemini 3 after 5,000
+free a month ($35 per 1,000 prompts that searched on older Gemini); Gemini's free tier, with no
+billing on the key's project, has no web search at all. Each search's price goes with
+the model's price (`price.search`), and a call's usage counts its searches (`searches`), so a
+reply's cost, Usage and the spending limit include them. OpenRouter reports what each call cost
+itself, searches included, so it has no separate price. The results' tokens are usually the bigger
+part: a search can bring several thousand tokens of pages into the request.
+
 ## What we record
 
 Every reply saves its `usage` (`shared/types.ts`, `TokenUsage`), added up over every step of the

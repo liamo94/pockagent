@@ -192,6 +192,8 @@ interface State {
   draftPreviousModel: ModelRef | null
   /** The folder a new chat is linked to (8.1), kept like draftModel. New chats start with none. */
   draftFolder: string | null
+  /** The new chat's Web toggle (9.4), until it's created: null for the default in Settings. */
+  draftWebSearch: boolean | null
   /** Your home folder, which paths show as `~`. */
   home: string
   /** A new chat's own system prompt, set before its first message, and kept like draftModel. Null uses your custom instructions. */
@@ -395,6 +397,8 @@ interface Actions {
   setRemembering(text: string | null): void
   /** Turns memory on or off for the chat on screen. */
   setUsesMemory(usesMemory: boolean): Promise<void>
+  /** Turns the chat's web search on or off (9.4), or the new chat's before it's created. */
+  setWebSearch(webSearch: boolean): Promise<void>
   /** A new chat with the messages up to and including `message`, opened. */
   forkFrom(message: Message): Promise<void>
   /** A new chat from a summary of the chat on screen, which is archived; opened. */
@@ -963,6 +967,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftModel: null,
     draftPreviousModel: null,
     draftFolder: null,
+    draftWebSearch: null,
     home: '',
     draftSystemPrompt: null,
     draftReasoning: null,
@@ -1221,6 +1226,11 @@ export const useStore = create<StoreState>()((set, get) => {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setUsesMemory(chatId, usesMemory)
     },
+    async setWebSearch(webSearch) {
+      const chatId = get().currentChatId
+      if (chatId) await api.chats.setWebSearch(chatId, webSearch)
+      else set({ draftWebSearch: webSearch })
+    },
     async setReasoning(reasoning) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setReasoning(chatId, reasoning)
@@ -1376,6 +1386,7 @@ export const useStore = create<StoreState>()((set, get) => {
           temporary: get().draftTemporary,
           previousModel: get().draftPreviousModel,
           folder: get().draftFolder,
+          webSearch: get().draftWebSearch,
         })
         chatId = chat.id
         moveMasks(null, chat.id)
@@ -1386,6 +1397,7 @@ export const useStore = create<StoreState>()((set, get) => {
           draftModel: null,
           draftPreviousModel: null,
           draftFolder: null,
+          draftWebSearch: null,
           draftSystemPrompt: null,
           draftReasoning: null,
           draftPersonaId: undefined,

@@ -23,6 +23,12 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
 
   return (
     <Section title="Tools">
+      <Row
+        label="Web search"
+        hint="Models whose provider has a search of its own use it when a question needs it, at about a cent a search. Each chat's Web toggle can turn it off"
+      >
+        <Switch checked={settings.webSearch} onCheckedChange={(webSearch) => update({ webSearch })} />
+      </Row>
       {tools && asking.length === 0 && (
         <Row
           label="No tools ask first yet"
@@ -40,7 +46,7 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
       ))}
       {chats.flatMap((chat) =>
         chat.allowedTools.map((tool) => (
-          <Row key={`${chat.id}:${tool}`} label={chat.title} hint={`Allowed in this chat: ${tool}`}>
+          <Row key={`${chat.id}:${tool}`} label={chat.title} hint={`Allowed in this chat: ${tool.replace(':', ' · ')}`}>
             <Button size="sm" variant="outline" onClick={() => reportErrors(api.tools.disallowInChat(chat.id, tool))}>
               Remove
             </Button>

@@ -1,0 +1,106 @@
+import { z } from 'zod'
+import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
+import { siteOf } from '@shared/pages'
+import { fenced } from '../context/build-context'
+import { readPdf } from '../context/pdf'
+import { fetchLink, type FetchedLink } from '../context/web-page'
+import { defineTool } from './tool'
+
+/**
+ * Fetching a page (9.4): pockagent's own tool, run on this Mac, unlike the provider's web search,
+ * which runs on its side. It reads a link the way attaching one does (web-page.ts): the article as
+ * Markdown, a PDF's text, or a text file. A long one comes in parts the model asks for one at a
+ * time, so one page can't fill the chat. It asks first, per site, since a page could steer the
+ * model into a URL that leaks the chat, and what it returns is outside text (9.19).
+ * See docs/concepts/tools.md.
+ */
+
+/** About 10,000 tokens: what one call returns. The model asks for the next part to read on. */
+export const PART_CHARS = 40_000
+
+/** Pages read lately, by link, so asking for part 2 doesn't fetch the page again. */
+const KEEP = 8
+const MINUTES = 10
+
+export function fetchPage(deps: {
+  /** Whether local-only mode is on (7.6): then only pages on your own network. */
+  localOnly: () => boolean
+  /** Fetches a link; the reader's, in tests a fake. */
+  fetch?: (url: string) => Promise<FetchedLink>
+  now?: () => number
+}) {
+  const recent = new Map<string, { at: number; title: string; text: string }>()
+  const now = deps.now ?? Date.now
+  const read = async (url: string): Promise<{ title: string; text: string }> => {
+    const known = recent.get(url)
+    if (known && now() - known.at < MINUTES * 60_000) return known
+    const fetched = await (deps.fetch ?? fetchLink)(url)
+    const page = await asText(fetched, url)
+    recent.set(url, { at: now(), ...page })
+    if (recent.size > KEEP) recent.delete(recent.keys().next().value!)
+    return page
+  }
+
+  return defineTool({
+    name: 'fetch_page',
+    description:
+      'Reads a web page (or a PDF or text file at a link) and returns its main text as Markdown. ' +
+      `Long ones come in parts of about ${PART_CHARS.toLocaleString('en-US')} characters: ask for the next part ` +
+      'to read on. Use it to read a link the user gives, or one from search results, when you need what it says.',
+    inputSchema: z.object({
+      url: z.string().describe('The full link, starting with https:// or http://.'),
+      part: z.number().int().min(1).optional().describe('Which part of a long page to read, from 1. Leave out for 1.'),
+    }),
+    needsApproval: true,
+    readsOutside: true,
+    describe: ({ url, part }: { url: string; part?: number }) =>
+      `Read ${shortLink(url)}${part && part > 1 ? `, part ${part}` : ''}`,
+    // Allowing one site in a chat doesn't allow them all.
+    scope: ({ url }: { url: string }) => {
+      try {
+        return siteOf(url) || undefined
+      } catch {
+        // Not a link: it can't be allowed by site, and it fails when it runs.
+        return undefined
+      }
+    },
+    execute: async ({ url, part = 1 }: { url: string; part?: number }) => {
+      if (!/^https?:\/\/[^/\s]+/i.test(url)) throw new Error('Only http and https links can be read.')
+      if (deps.localOnly() && !isLocalAddress(url)) {
+        throw new Error(`${LOCAL_ONLY}, so pages on the internet can't be read.`)
+      }
+      const { title, text } = await read(url)
+      const parts = Math.max(1, Math.ceil(text.length / PART_CHARS))
+      if (part > parts) throw new Error(`It has ${parts} ${parts === 1 ? 'part' : 'parts'}; there's no part ${part}.`)
+      const body = text.slice((part - 1) * PART_CHARS, part * PART_CHARS)
+      const more =
+        part < parts
+          ? `\n[Part ${part} of ${parts}. Ask for part ${part + 1} to read on.]`
+          : parts > 1
+            ? `\n[Part ${part} of ${parts}, the last.]`
+            : ''
+      const attr = (value: string): string => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      return `<page url="${attr(url)}" title="${attr(title)}">\n${fenced(body)}\n</page>${more}`
+    },
+  })
+}
+
+/** A fetched link as text: a page's article, a PDF's text, or a text file. Throws for anything else. */
+async function asText(fetched: FetchedLink, url: string): Promise<{ title: string; text: string }> {
+  if (fetched.kind === 'page') return { title: fetched.info.title, text: fetched.text }
+  if (fetched.mediaType === 'application/pdf') {
+    const pdf = await readPdf(fetched.name, fetched.data)
+    if (!pdf.text) throw new Error(`${fetched.name} has no text to read: it may be a scan.`)
+    return { title: fetched.name, text: pdf.text }
+  }
+  if (fetched.mediaType.startsWith('text/') || fetched.mediaType === 'application/json') {
+    return { title: fetched.name, text: new TextDecoder().decode(fetched.data) }
+  }
+  throw new Error(`${siteOf(url)} sent an image, which this tool can't read. The user can attach it instead.`)
+}
+
+/** "example.com/docs/intro" without the scheme, and cut short past 60 characters. */
+const shortLink = (url: string): string => {
+  const bare = url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+  return bare.length > 60 ? `${bare.slice(0, 59)}…` : bare
+}

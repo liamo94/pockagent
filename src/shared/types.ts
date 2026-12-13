@@ -29,6 +29,8 @@ export interface ModelPrice {
   cacheWriteHour?: number
   /** A transcription model's price per minute of audio, in USD (shared/audio.ts). */
   audioMinute?: number
+  /** What one web search by the provider costs, in USD (9.4): its own fee, on top of the tokens. */
+  search?: number
   /**
    * Higher prices for a long prompt (7.23), smallest first: a call whose prompt is over `above`
    * tokens (cache reads and writes included) is charged the tier's price for every token, output
@@ -157,6 +159,8 @@ interface ProviderBase {
   billing: 'per-token' | 'plan' | 'local'
   /** Ready to chat with: a key is saved, Claude Code is connected, or a local app was found. */
   connected: boolean
+  /** It has a web search of its own, which its models can use (9.4): the composer's Web toggle shows. */
+  webSearch?: boolean
   /** One line for Settings, e.g. "Key ending 4f2a" or "Signed in · Pro plan". */
   status: string | null
   models: ModelInfo[]
@@ -253,6 +257,11 @@ export interface Chat extends Timestamps {
   folder: string | null
   /** The tools that run without asking in it: those you allowed with "Allow in this chat" (9.1). */
   allowedTools: string[]
+  /**
+   * Whether its model may search the web with its provider's own search (9.4), or null for the
+   * default in Settings (on). The Web toggle in the composer sets it.
+   */
+  webSearch: boolean | null
   /**
    * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
    * leave it out.
@@ -395,7 +404,14 @@ export interface AttachmentMeta {
  * a tool call, more text. User messages are a single text part (attachments sit alongside).
  * See docs/concepts/messages-and-parts.md.
  */
-export type MessagePart = TextPart | ReasoningPart | ToolPart
+export type MessagePart = TextPart | ReasoningPart | ToolPart | SourcePart
+
+/** A page the provider's web search drew on (9.4), listed at the end of the reply. */
+export interface SourcePart {
+  type: 'source'
+  url: string
+  title?: string
+}
 
 export interface TextPart {
   type: 'text'
@@ -427,6 +443,12 @@ export interface ToolPart {
   reason?: string
   /** It asked though you'd allowed it, as the reply had read outside text since (9.19). */
   askedAgain?: true
+  /** It ran at the provider, not here: its web search (9.4). Never asks, and isn't sent back later. */
+  provider?: true
+  /** What it does in a few words, for its card: "Read example.com/docs" (Tool.describe). */
+  summary?: string
+  /** What allowing it covers, when it isn't the whole tool: fetch's site (9.4). */
+  scope?: string
 }
 
 /** How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if you said. */
@@ -482,6 +504,8 @@ export interface TokenUsage {
   promptTokens?: number
   /** Audio transcribed, for a transcription model priced by the minute. */
   audioSeconds?: number
+  /** Web searches the provider ran (9.4), each charged `price.search` on top of the tokens. */
+  searches?: number
 }
 
 /** What a model call was for, and the chat and reply it belongs to. */
@@ -822,6 +846,8 @@ export interface NewChat {
   previousModel?: ModelRef | null
   /** The folder it's linked to (8.1), picked before its first message. */
   folder?: string | null
+  /** Whether it searches the web (9.4), set with the Web toggle before its first message; null for the default. */
+  webSearch?: boolean | null
 }
 
 /** Events the main process pushes to the UI. */

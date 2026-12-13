@@ -42,7 +42,7 @@ pockagent goes from chat to agent.
 The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
 review after each of the first four and one at the end:
 
-- **A. Tools foundations:** 1, 2 and 19 (done), 4, 3, 5.
+- **A. Tools foundations:** 1, 2, 19 and 4 (done), 3, 5.
 - **B. Extensions:** 6, 7, 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
@@ -65,10 +65,11 @@ and recovery better than we would.
    tool calls and results, and Retry goes on from them, so nothing runs twice; Retry from the start
    runs them again.
 3. **Tool log:** every tool run, its input and output, and who approved it.
-4. **Web search and fetch a URL,** the first tools. Fetch can use the reader that attaching a
-   link uses (`core/ai/context/web-page.ts`). Pass the chat's tools to `countTokens` too
-   (`core/ai/count-tokens.ts`), or Count exactly in Chat info leaves their definitions out, and
-   count them in `ChatRunner`'s estimate of a reply that broke off, as the usage log's does.
+4. **Web search and fetch a URL.** Done (9.4): the provider's own search (Anthropic, OpenAI,
+   Gemini, OpenRouter), on by default with a Web toggle per chat, its searches shown as rows and
+   its sources at the end, each search's fee in the cost; and pockagent's own `fetch_page`, in parts
+   of about 10,000 tokens, asking per site. Tools' definitions are counted in Count exactly and in
+   the estimate of a reply that broke off.
 5. **Agent progress:** steps so far, and stop or redirect between steps. Concept page: agent loop.
 6. **MCP over stdio.** Servers in Settings, on or off per chat. Concept page: MCP.
 7. **MCP over HTTP,** with OAuth sign-in.

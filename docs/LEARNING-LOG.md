@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: some tools run at the provider (9.4 Web search and fetch)
+
+- **Server tools happen inside the request.** With a client tool the model's turn ends at the call
+  and the app runs it. With a server tool (web search) the provider runs it mid-reply, feeds the
+  results to the model and lets it carry on, so the app only watches it go by. Nothing can ask
+  you first, which is why fetch, which goes wherever the model points it, stays a client tool.
+- **Search results are mostly tokens.** The fee is a cent, but the pages a search brings in can be
+  thousands of tokens in that request, which is why a provider caps searches per call.
+- **Not every model can mix them.** Gemini before 3 takes either its own search or the app's
+  tools in a request, not both: a limit of how its API was built, not of the model's skill.
+- **Providers cite differently.** Asked the same question, Claude's search cited 10 pages from 10
+  sites; OpenAI's cited 17, most of them nodejs.org with tracking parameters. What counts as a
+  source is the provider's choice, so the app groups them by site.
+
+See [tools](concepts/tools.md#server-tools-and-client-tools).
+
 ## 2026-12-13: a model can't be told which text to trust, only helped (9.19 Data, not orders)
 
 - **Everything is one document.** Tags like `<page>` are just more text; a page can write

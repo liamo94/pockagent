@@ -389,3 +389,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.19 Pages and files as data:** every system prompt says outside content is material, not
   orders; its text can't fake the end of its tag; and after a reply reads outside text, even an
   allowed tool asks again. #202
+- **9.4 Web search and fetch:** the provider's own web search, on by default with a Web toggle per
+  chat, shown as rows with its sources at the end and each search's fee in the cost; and
+  `fetch_page`, which reads a link in parts and asks per site. #203

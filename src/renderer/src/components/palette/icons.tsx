@@ -99,6 +99,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-persona': <DramaIcon />,
   remember: <BrainIcon />,
   'toggle-chat-memory': <BrainIcon />,
+  'toggle-web-search': <GlobeIcon />,
   'rerun-with-model': <RotateCcwIcon />,
   'side-by-side': <ColumnsIcon />,
   'stop-side-by-side': <XIcon />,

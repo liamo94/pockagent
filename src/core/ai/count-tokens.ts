@@ -1,5 +1,5 @@
 import type { LanguageModelV4 } from '@ai-sdk/provider'
-import { APICallError, generateText } from 'ai'
+import { APICallError, generateText, type ToolSet } from 'ai'
 import type { ModelContext } from './context/build-context'
 
 /**
@@ -27,12 +27,13 @@ class Captured extends Error {}
 
 /**
  * How many tokens `context` is for the model `build` makes, as the provider counts it. `build` gets
- * a fetch to make the model with, which catches the reply's request.
+ * a fetch to make the model with, which catches the reply's request. With the chat's `tools`, their
+ * definitions count too: a reply sends them (9.4).
  */
 export async function countTokens(
   build: (fetch: typeof globalThis.fetch) => LanguageModelV4,
   counter: TokenCounter,
-  context: ModelContext,
+  context: ModelContext & { tools?: ToolSet | undefined },
   fetch: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<number> {
   const caught: { url?: string; init?: RequestInit } = {}
@@ -46,6 +47,7 @@ export async function countTokens(
     model: build(capture),
     instructions: context.instructions,
     messages: context.messages,
+    ...(context.tools ? { tools: context.tools } : {}),
     maxRetries: 0,
   }).catch((error: unknown) => {
     if (!caught.url) throw error
