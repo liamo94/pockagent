@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, ImageIcon, MessagesSquareIcon } from 'lucide-react'
+import {
+  AudioLinesIcon,
+  FileTextIcon,
+  FolderIcon,
+  GlobeIcon,
+  ImageIcon,
+  MessagesSquareIcon,
+  SparklesIcon,
+} from 'lucide-react'
 import { seesImages } from '@shared/capabilities'
 import { currentModelInfo } from '@shared/command-context'
 import { documentRuns, pictureMarker, PICTURES_A_FILE, type PictureGoing } from '@shared/documents'
@@ -17,6 +25,11 @@ const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: stri
     icon: MessagesSquareIcon,
     about: 'What the model reads of the linked chat: its summary, or all of it as Markdown.',
     empty: 'The chat had nothing in it.',
+  },
+  skill: {
+    icon: SparklesIcon,
+    about: 'The skill’s instructions, which go with the message for the model to follow.',
+    empty: 'The skill has no instructions.',
   },
   page: {
     icon: GlobeIcon,

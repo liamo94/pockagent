@@ -7,6 +7,7 @@ import {
   FolderIcon,
   GlobeIcon,
   MessagesSquareIcon,
+  SparklesIcon,
   TerminalIcon,
   LoaderCircleIcon,
   ScanTextIcon,
@@ -102,6 +103,7 @@ export function AttachmentChip({
   audio,
   page,
   chat,
+  skill,
   waiting,
   unseen,
   described,
@@ -130,6 +132,8 @@ export function AttachmentChip({
   page?: PageInfo
   /** A linked chat (8.4): its title is the name, and whether its summary or full text goes. */
   chat?: ChatLink
+  /** A skill you picked for the message (9.8): its name is the name. */
+  skill?: boolean
   /** What it's doing while it can't be sent yet: "Transcribing…", "Fetching…". */
   waiting?: string
   /** Opening it, and its ⋯ menu. None while it's still `waiting`. */
@@ -148,9 +152,11 @@ export function AttachmentChip({
       ? GlobeIcon
       : chat
         ? MessagesSquareIcon
-        : command !== null
-          ? TerminalIcon
-          : FileTextIcon
+        : skill
+          ? SparklesIcon
+          : command !== null
+            ? TerminalIcon
+            : FileTextIcon
   const open = waiting ? undefined : actions?.open
   const menu = attachmentMenu(name, waiting ? undefined : actions, 'absolute -top-1.5 right-4')
   return menu.wrap(
@@ -173,7 +179,9 @@ export function AttachmentChip({
           title={actions?.openLabel}
           className={cn(
             size === 'sm' ? 'h-12' : 'h-14',
-            pdf || document || audio || page || chat || waiting || lines || command !== null ? 'max-w-60' : 'max-w-40',
+            pdf || document || audio || page || chat || skill || waiting || lines || command !== null
+              ? 'max-w-60'
+              : 'max-w-40',
             'relative flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
             open && 'cursor-default hover:border-teal',
           )}
@@ -194,6 +202,7 @@ export function AttachmentChip({
                 Chat · {chat.form === 'full' ? 'full text' : 'summary'}
               </div>
             )}
+            {skill && !waiting && <div className="truncate text-muted-foreground">Skill</div>}
             {lines && <div className="truncate text-muted-foreground">{rangeLabel(lines.range)}</div>}
             {pdf && <PdfLine pdf={pdf} />}
             {document && <DocumentLine name={name} document={document} seesImages={seesImages} />}

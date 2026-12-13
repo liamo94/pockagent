@@ -30,6 +30,7 @@ const TEXT_KINDS: Partial<Record<AttachmentKind, AttachmentTextKind>> = {
   document: 'document',
   folder: 'folder',
   chat: 'chat',
+  skill: 'skill',
 }
 
 export function attachmentActions(
@@ -54,7 +55,9 @@ export function attachmentActions(
       : { kind: a.kind, name: a.name, mediaType: a.mediaType, data: from.data }
   // An image has text of its own once it's described (6.29).
   const textKind = TEXT_KINDS[a.kind] ?? (a.kind === 'image' && (a.described || 'text' in from) ? 'image' : undefined)
-  const draftText = 'id' in from ? undefined : from.text
+  // A skill in the composer is its instructions (9.8).
+  const draftText =
+    'id' in from ? undefined : (from.text ?? (a.kind === 'skill' ? new TextDecoder().decode(from.data) : undefined))
   const read: AttachmentMenuItem | null =
     textKind && ('id' in from || draftText !== undefined)
       ? {

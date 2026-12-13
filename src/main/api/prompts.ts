@@ -27,7 +27,7 @@ export const promptsApi = ({ store, chats, documents, emit }: AppContext): ApiGr
       // page's link, a folder's ticked files or a linked chat yet.
       if (attachment.kind === 'audio' && !attachment.audio)
         throw new Error(`${attachment.name} has to be transcribed before it’s saved with a prompt.`)
-      if (attachment.kind === 'page' || attachment.kind === 'folder' || attachment.kind === 'chat')
+      if (['page', 'folder', 'chat', 'skill'].includes(attachment.kind))
         throw new Error(`A ${attachment.kind} can’t be saved with a prompt yet.`)
       checkAttachments([attachment])
       await store.addPromptAttachment(promptId, attachment)

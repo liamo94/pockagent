@@ -56,6 +56,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { ToolSettings } from './ToolSettings'
 import { McpSettings } from './McpSettings'
+import { SkillSettings } from './SkillSettings'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
@@ -673,6 +674,7 @@ export function SettingsView() {
 
         <ToolSettings settings={settings} update={update} />
         <McpSettings settings={settings} update={update} />
+        <SkillSettings />
 
         <Section title="Privacy">
           <Row

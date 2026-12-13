@@ -62,6 +62,9 @@ core/
                   site (9.4); mock-tool.ts is Mock's, for trying tools in development. A
                   provider's own web search isn't here: it's `webSearch` on its definition, and
                   the provider runs it.
+    skills/       Skills (9.8): library.ts finds yours, Claude Code's and a linked folder's, each a
+                  folder with a SKILL.md (front matter read by shared/skills.ts); skill-tool.ts is
+                  the tool the model loads one with, and the system prompt's list of them.
     mcp/          MCP servers on this Mac (9.6). client.ts is McpClient, the protocol's JSON-RPC
                   over a Transport; stdio.ts starts a server through your login shell; servers.ts
                   is McpServers, which starts each when first needed and again after a crash;

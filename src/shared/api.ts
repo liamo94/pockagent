@@ -2,6 +2,7 @@ import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { McpServerInfo, McpServerInput } from './mcp'
+import type { SkillInfo } from './skills'
 import type { CommandRun } from './shell-commands'
 import type {
   AppEvent,
@@ -565,6 +566,17 @@ export interface PockagentApi {
     /** The tool log (9.3), newest first: one chat's or all, one tool's or all. */
     log(filter?: { chatId?: string; toolName?: string }): Promise<ToolRun[]>
   }
+  /** Skills (9.8, core/ai/skills/): yours, Claude Code's and a linked folder's. */
+  skills: {
+    /** Every skill for chats linked to `folder` (or none), on or off. */
+    list(folder?: string | null): Promise<SkillInfo[]>
+    /** Asks for a folder with a SKILL.md and copies it into your skills. Null if you cancelled. */
+    add(): Promise<string | null>
+    remove(skillId: string): Promise<void>
+    setEnabled(skillId: string, enabled: boolean): Promise<void>
+    /** A skill as an attachment, for the / menu's chip: that message goes with it loaded. */
+    attachment(skillId: string, folder?: string | null): Promise<AttachmentInput>
+  }
   /** MCP servers on this Mac (9.6, core/ai/mcp/), for Settings → Tools. */
   mcp: {
     /** Every server, how it's doing and its tools. With `start`, servers that are on start first, to list them. */
@@ -815,6 +827,7 @@ export const API_METHODS = {
     files: true,
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true },
+  skills: { list: true, add: true, remove: true, setEnabled: true, attachment: true },
   mcp: {
     list: true,
     save: true,

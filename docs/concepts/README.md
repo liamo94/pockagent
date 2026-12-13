@@ -21,6 +21,7 @@ it. Read them in order the first time; each one builds on the last.
 12. [Tools](tools.md): letting a model ask us to do things
 13. [The agent loop](agent-loop.md): tools in a loop is all an agent is
 14. [MCP](mcp.md): tools from other programs, through one standard
+    - [Skills](skills.md): instructions the model loads only when a task needs them
 15. [Harnesses](harnesses.md): Claude Code, Codex, and what pockagent does with them
 
 These pages describe how things work as of the date in [CHANGELOG-AI.md](../CHANGELOG-AI.md).

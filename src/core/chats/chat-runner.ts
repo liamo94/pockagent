@@ -47,6 +47,8 @@ import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
+import type { Skill } from '../ai/skills/library'
+import { skillsText, skillTool } from '../ai/skills/skill-tool'
 import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
@@ -95,6 +97,10 @@ export interface RunnerDeps {
   folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
   /** Keeps your answer about a folder's `.mcp.json` servers. */
   answerFolderServers?: (folder: string, allow: boolean) => Promise<void> | void
+  /** The skills `chat` has (9.8): yours, Claude Code's and its folder's, on and not shadowed. */
+  skillsFor?: (chat: Chat) => Skill[]
+  /** Reads one of a skill's other files, inside its folder. */
+  readSkillFile?: (skill: Skill, file: string) => Promise<string>
 }
 
 interface Run {
@@ -567,9 +573,12 @@ export class ChatRunner {
     const shaped = (base: ModelContext): ModelContext => (asking && !held ? askForFormat(base, asking) : base)
     // A Retry that picks up after a tool that brought outside text in (9.2) has read it already (9.19).
     // The provider's searches count: their results are outside text too.
-    const outside = tools.filter((t) => t.readsOutside)
+    const readsOutside = (name: string, input: unknown): boolean => {
+      const tool = tools.find((t) => t.name === name)
+      return typeof tool?.readsOutside === 'function' ? tool.readsOutside(input) : !!tool?.readsOutside
+    }
     const readOutside = !!resuming?.parts.some(
-      (p) => p.type === 'tool' && p.state === 'done' && (p.provider || outside.some((t) => t.name === p.toolName)),
+      (p) => p.type === 'tool' && p.state === 'done' && (p.provider || readsOutside(p.toolName, p.input)),
     )
     const search = this.searchFor(chat, model)
     // Asked between steps once the reply reaches its step limit (9.5): a card in the reply, and the
@@ -981,9 +990,17 @@ export class ChatRunner {
     const kind = providerKind(model.providerId)
     const used = chat && this.deps.mcpFor?.(chat)
     const uses = (server: string): boolean => (used ? used.includes(server) : !chat?.mcpOff.includes(server))
-    return this.deps.tools
+    const tools = this.deps.tools
       .list()
       .filter((tool) => (!tool.onlyFor || tool.onlyFor.includes(kind)) && (!tool.server || uses(tool.server)))
+    // Skills the model may load (9.8), with the tool that loads them.
+    const skills = this.modelSkills(chat)
+    return skills.length > 0 && this.deps.readSkillFile ? [...tools, skillTool(skills, this.deps.readSkillFile)] : tools
+  }
+
+  /** The skills the model may load in `chat`: not those only you can pick. */
+  private modelSkills(chat?: Chat): Skill[] {
+    return chat ? (this.deps.skillsFor?.(chat) ?? []).filter((s) => !s.youOnly) : []
   }
 
   /** The provider's own web search, when the chat has it on and `model`'s provider has one (9.4). */
@@ -1015,6 +1032,8 @@ export class ChatRunner {
       seesImages: seesImages(model),
       loadPictures: this.deps.loadPictures,
       memory: chat.usesMemory ? await store.listMemories() : [],
+      // Listed only where the model can load them: it takes tools.
+      skills: providers.takesTools?.(chat.model) === false ? '' : skillsText(this.modelSkills(chat)),
       pinned: await store.listPins(chat.id),
       project: project && {
         name: project.name,

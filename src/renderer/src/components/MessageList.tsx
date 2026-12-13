@@ -22,6 +22,7 @@ import {
   PinIcon,
   RotateCcwIcon,
   MessagesSquareIcon,
+  SparklesIcon,
   ScanSearchIcon,
   TerminalIcon,
   Trash2Icon,
@@ -267,6 +268,8 @@ function describeSent(
       title: pdfWhyText(pdf.why, pdf.limit) + scan,
     }
   }
+  // A skill you picked for the message (9.8).
+  if (a.kind === 'skill') return { icon: SparklesIcon, detail: 'Skill' }
   // Another chat linked in (8.4).
   if (a.kind === 'chat')
     return { icon: MessagesSquareIcon, detail: a.chat?.form === 'full' ? 'Chat · full text' : 'Chat · summary' }

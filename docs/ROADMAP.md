@@ -43,7 +43,7 @@ The order agreed at the start of the phase (13 December 2026), one PR a task, in
 review after each of the first four and one at the end:
 
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
-- **B. Extensions:** 6, 7 and 24 (done, MCP), 8, 9.
+- **B. Extensions:** 6, 7, 24 (MCP) and 8 (done), 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
 - **E. The rest:** 18, 20, 23.
@@ -83,9 +83,10 @@ and recovery better than we would.
    fallback, headers kept in the Keychain, OAuth (discovery, registration, PKCE, refresh) through
    your browser and a one-time 127.0.0.1 redirect, and a sign-in card in the reply when one is
    needed.
-8. **Skills.** The model sees each skill's name and description, and loads the rest when it needs
-   it. Also reads Claude Code's skills (`~/.claude/skills`, a folder's `.claude/skills`), read only,
-   as 9.24 does for MCP. Concept page: skills (new).
+8. **Skills.** Done (9.8): yours, Claude Code's (`~/.claude/skills`) and a linked folder's
+   (`.claude/skills`); the system prompt lists their names and descriptions, the model loads one
+   with the `skill` tool (and its other files), and / in the composer picks one for a message.
+   Scripts wait for 11 or 12. Concept page: skills.
 9. **Plugins** in Claude Code's format: commands, skills and MCP servers, installed from a folder or
    a git URL. Also reads the plugins installed in Claude Code (`~/.claude/plugins`), as 9.24 does.
 10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps.
@@ -400,6 +401,8 @@ screen.
     prompt (as outside text) for chats that have the server.
   - **MCP servers from ⌘K** (from 9.6). "Turn GitHub off for this chat" and "MCP servers…" in ⌘K,
     as the composer's plug menu does.
+  - **A saved prompt with a skill** (from 9.8). A prompt can't keep a skill picked from / yet, as it
+    can't keep a page or a linked chat. Let it, by the skill's name, loaded when the prompt runs.
   - **Servers whose sign-in won't register apps** (from 9.7). Dynamic registration is optional for a
     sign-in service; one without it can't be signed in to. Let the server's form take a client ID
     (and secret) made in the service's settings, registered for `http://127.0.0.1/callback`.

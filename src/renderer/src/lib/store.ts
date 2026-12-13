@@ -99,7 +99,7 @@ export type PalettePage =
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
 /** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
-export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image' | 'chat'
+export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image' | 'chat' | 'skill'
 
 /** What the model reads of an attachment, open to read, with a Word or PowerPoint file's pictures (8.10). */
 export interface AttachmentText {

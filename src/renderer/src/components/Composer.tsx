@@ -31,6 +31,7 @@ import { commandLine } from '@shared/shell-commands'
 import { namedTranscript } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { currentFolder } from '@shared/command-context'
+import type { SkillInfo } from '@shared/skills'
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
@@ -53,6 +54,7 @@ import {
   addFiles,
   addVideo,
   addLink,
+  addWhile,
   attachClipboard,
   describeDraftImage,
   labelDraftSpeakers,
@@ -169,8 +171,28 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
+  // Skills for the / menu (9.8): yours, Claude Code's and the linked folder's, those that are on.
+  const folder = linked
+  const [slashSkills, setSlashSkills] = useState<SkillInfo[]>([])
+  useEffect(() => {
+    let current = true
+    const load = (): void =>
+      reportErrors(
+        api.skills
+          .list(folder)
+          .then((list) => current && setSlashSkills(list.filter((s) => s.enabled && !s.shadowedBy))),
+      )
+    load()
+    const stop = api.onEvent((event) => {
+      if (event.type === 'skills-changed') load()
+    })
+    return () => {
+      current = false
+      stop()
+    }
+  }, [folder])
   const query = slashQuery(text)
-  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query) : []
+  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query, slashSkills) : []
   const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
   // Where the caret is, for the `@` menu (MentionMenu.tsx).
   const [caret, setCaret] = useState<number | null>(null)
@@ -529,6 +551,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const pickSlash = (item: SlashItem): void => {
     setText('')
     if (item.kind === 'prompt') return reportErrors(runPrompt(item.prompt))
+    // A skill joins the message as a chip, so the model gets its instructions with it (9.8).
+    if (item.kind === 'skill') {
+      void addWhile(
+        chatId,
+        { kind: 'skill', name: item.skill.name, mediaType: 'text/markdown', data: new Uint8Array() },
+        'Loading…',
+        () => api.skills.attachment(item.skill.id, folder),
+      )
+      return
+    }
     const store = useStore.getState()
     if (item.id === 'model') store.openPalette('model')
     else if (item.id === 'shape') store.openPalette('shape')
@@ -729,6 +761,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   audio={p.input.audio}
                   page={p.input.page}
                   chat={p.input.chat}
+                  skill={p.input.kind === 'skill'}
                   waiting={p.waiting}
                   unseen={
                     p.input.kind === 'image' && !p.input.description && !seesImages(modelInfo)
@@ -918,7 +951,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 }
 
 const slashOptionId = (item: SlashItem): string =>
-  item.kind === 'prompt' ? `slash-prompt-${item.prompt.id}` : `slash-${item.id}`
+  item.kind === 'prompt'
+    ? `slash-prompt-${item.prompt.id}`
+    : item.kind === 'skill'
+      ? `slash-skill-${item.skill.id.replace(/[^\w-]/g, '-')}`
+      : `slash-${item.id}`
 
 /** The `/` menu above the composer. The text box keeps the keyboard; a click picks without taking it. */
 function SlashMenu({
@@ -941,7 +978,7 @@ function SlashMenu({
       ref={list}
       id="slash-menu"
       role="listbox"
-      aria-label="Commands and saved prompts"
+      aria-label="Commands, saved prompts and skills"
       className="absolute right-0 bottom-full left-0 mb-2 max-h-64 overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg"
     >
       {items.map((item, index) => (
@@ -960,7 +997,8 @@ function SlashMenu({
             item === picked && 'bg-accent',
           )}
         >
-          <span className="shrink-0 font-medium">/{item.kind === 'prompt' ? item.name : item.id}</span>
+          <span className="shrink-0 font-medium">/{item.kind === 'builtin' ? item.id : item.name}</span>
+          {item.kind === 'skill' && <span className="shrink-0 text-[11px] text-teal">Skill</span>}
           <span className="truncate text-xs text-muted-foreground">{item.title}</span>
         </div>
       ))}

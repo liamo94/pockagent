@@ -1669,6 +1669,25 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
     otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
     input and the output. It works in the small window.
+- **Skills: listed by name, loaded when needed** (9.8, `core/ai/skills/`, Liam's choices, all as
+  recommended). See [skills](concepts/skills.md).
+  - **From three places:** yours (Settings → Skills → Add skill…, a folder with a SKILL.md copied into
+    pockagent's `skills` folder), Claude Code's (`~/.claude/skills`, read and never changed), and a
+    linked folder's (`.claude/skills`, for that folder's chats). Each has an on/off switch
+    (`skills.off`), all on by default. Two with one name: the folder's, then yours, then Claude
+    Code's; Settings says which wins.
+  - **The system prompt lists each skill's name and description** (after the project, before
+    memory; sorted, so the cache holds), and the model loads one with the `skill` tool. It doesn't
+    ask (your files), but a folder's skills count as outside text (9.19), so tools asked for after
+    one ask again. Models that take no tools get no list.
+  - **A skill's other files** are listed when it loads, and the tool reads them by path inside the
+    skill's folder only (no `..`, no link out), text only, up to 100,000 characters. Scripts can't
+    run until 9.11 or 9.12; the model is told, and can read them.
+  - **You pick one from the / menu** ("/how", marked Skill): it joins the message as a chip, an
+    attachment of the new kind `skill`, sent as a `<skill name="…">` block the model follows. A
+    skill marked `disable-model-invocation: true` is only for you to pick, as in Claude Code.
+  - The front matter is read with a small parser (quoted, plain and block values), not a YAML
+    library. Mock loads one for "skill how".
 - **Claude Code's MCP servers are read, never written** (9.24, `core/ai/mcp/claude-code.ts` and
   `setup.ts`, Liam's choices, all as recommended). See [MCP](concepts/mcp.md#claude-codes-servers).
   - **MCP now; skills and plugins with 9.8 and 9.9**, read from Claude Code's folders the same way.
