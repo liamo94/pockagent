@@ -357,8 +357,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Run code** (Phase 9). A sandboxed Python or JavaScript tool for sums, data and quick scripts.
   _Idea: models are unreliable at arithmetic but good at writing code; running the code gives an
   exact answer._
-- **Agent progress** (Phase 9). For long runs, show the steps so far and what's next, and let you
-  stop or redirect between steps. The agent loop already reports each step.
+- **Agent progress** (shipped, 9.5). A step line while a reply uses tools, its tool calls folded
+  into one row once it's done, a message sent while it works read before its next step, and a
+  question at 20 steps rather than a hard stop.
+  _Idea: each step of the agent loop is a fresh request, so a message from you can join the
+  conversation between steps, and the model changes course as if you'd said it at the start._
 - **Tool log** (shipped, 9.3). Every tool that ran, the provider's searches too, with its input,
   output, how it ended and who let it run, kept with its chat. ⌘K → Tool log, or "In the tool log"
   on a call.

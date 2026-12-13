@@ -130,6 +130,16 @@ export class ChatService {
     deps.store.onChange((chatId) => this.storeChanged(chatId))
   }
 
+  /** Adds what you sent to the running reply, before its next step (9.5). False when none is running. */
+  steer(chatId: string, text: string): boolean {
+    return this.runner.steer(chatId, text)
+  }
+
+  /** Answers the running reply's step-limit question (9.5). */
+  keepGoing(chatId: string, yes: boolean): void {
+    this.runner.keepGoing(chatId, yes)
+  }
+
   /**
    * The approver, saying in the chat's status while a call waits for you ("Needs you", for the
    * chat list and the menu bar icon), and telling you when you aren't looking at the chat (9.1).

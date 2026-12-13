@@ -232,6 +232,8 @@ interface State {
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
   queued: Record<string, QueuedMessage>
+  /** What you sent between steps that the model hasn't read yet, by chat (9.5): the chip says it. */
+  steering: Record<string, string>
   /** Chats you opened this session, latest first, for ⌃Tab. */
   recentChatIds: string[]
   /** A ⌃Tab in progress (shared/recent-chats.ts). */
@@ -466,6 +468,11 @@ interface Actions {
   queueMessage(chatId: string, draft: Draft): void
   /** Puts the queued message back in the composer, unsent. */
   unqueueMessage(chatId: string): void
+  /**
+   * Sends `text` into the chat's running reply, before its next step (9.5). Resolves to false when
+   * it couldn't (the reply had ended), so the caller queues it instead.
+   */
+  steer(chatId: string, text: string): Promise<boolean>
   /** Moves a chat out of the list, with Undo. Archiving the open chat starts a new one. */
   archive(chat: Chat): void
   /** Brings an archived chat back to the list, with Undo. */
@@ -876,6 +883,19 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'context-size':
         set({ contextSize: { chatId: event.chatId, size: event.size } })
         break
+      case 'steer-taken':
+        set((s) => ({ steering: withoutKey(s.steering, event.chatId) }))
+        break
+      case 'steer-returned':
+        // The reply ended before reading it: it goes now as a message of its own, or back to the
+        // composer after a reply that stopped or failed, as a queued message does (9.5).
+        set((s) => ({ steering: withoutKey(s.steering, event.chatId) }))
+        if (event.send) get().queueMessage(event.chatId, { text: event.text, attachments: [] })
+        else {
+          handBack(event.chatId, { text: event.text, attachments: [] })
+          toast('The reply didn’t finish, so what you sent between its steps is back in the composer.')
+        }
+        break
       case 'statuses':
         set({ statuses: event.statuses })
         // Something queued behind a reply goes once the chat is free.
@@ -1032,6 +1052,7 @@ export const useStore = create<StoreState>()((set, get) => {
     unrecordedReply: false,
     drafts: {},
     queued: {},
+    steering: {},
 
     async init() {
       api.onEvent(handleEvent)
@@ -1445,6 +1466,14 @@ export const useStore = create<StoreState>()((set, get) => {
       get().focusComposer()
     },
 
+    async steer(chatId, text) {
+      if (!(await api.messages.steer(chatId, text))) return false
+      set((s) => ({
+        steering: { ...s.steering, [chatId]: [s.steering[chatId], text].filter(Boolean).join('\n\n') },
+      }))
+      return true
+    },
+
     archive(chat) {
       reportErrors(api.chats.archive(chat.id))
       if (chat.id === get().currentChatId) void get().openChat(null)
@@ -1530,6 +1559,10 @@ export function useFold(key: string): [boolean, (open: boolean) => void] {
   const setFoldOpen = useStore((s) => s.setFoldOpen)
   return [open, (next) => setFoldOpen(key, next)]
 }
+
+/** `record` without `key`. */
+const withoutKey = <T>(record: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
 
 export const useDraft = (chatId: string | null): Draft => useStore((s) => s.drafts[chatId ?? ''] ?? EMPTY_DRAFT)
 export const useQueued = (chatId: string | null): QueuedMessage | null =>

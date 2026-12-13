@@ -141,6 +141,13 @@ export interface PockagentApi {
      * ran goes on from them, so nothing runs twice (9.2), unless `fromStart` (Retry from the start).
      */
     regenerate(chatId: string, messageId?: string, model?: ModelRef, fromStart?: boolean): Promise<void>
+    /**
+     * Adds `text` to the chat's running reply, read by the model before its next step (9.5).
+     * Resolves to false when no reply is running, so it goes as a message instead.
+     */
+    steer(chatId: string, text: string): Promise<boolean>
+    /** Answers the running reply's step-limit question: keep going, or stop there (9.5). */
+    keepGoing(chatId: string, yes: boolean): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */
@@ -657,6 +664,8 @@ export const API_METHODS = {
     send: true,
     stop: true,
     regenerate: true,
+    steer: true,
+    keepGoing: true,
     edit: true,
     keep: true,
     switchBranch: true,

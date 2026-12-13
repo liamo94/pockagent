@@ -42,7 +42,7 @@ pockagent goes from chat to agent.
 The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
 review after each of the first four and one at the end:
 
-- **A. Tools foundations:** 1, 2, 19, 4 and 3 (done), 5.
+- **A. Tools foundations:** 1, 2, 19, 4, 3 and 5 (done). Review 1 next.
 - **B. Extensions:** 6, 7, 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
@@ -72,7 +72,9 @@ and recovery better than we would.
    its sources at the end, each search's fee in the cost; and pockagent's own `fetch_page`, in parts
    of about 10,000 tokens, asking per site. Tools' definitions are counted in Count exactly and in
    the estimate of a reply that broke off.
-5. **Agent progress:** steps so far, and stop or redirect between steps. Concept page: agent loop.
+5. **Agent progress.** Done (9.5): a step line while it runs, tool calls folded into "Used 4 tools
+   in 3 steps" once it's done, a message sent while tools run read before the next step, and a
+   question at the step limit.
 6. **MCP over stdio.** Servers in Settings, on or off per chat. Concept page: MCP.
 7. **MCP over HTTP,** with OAuth sign-in.
 8. **Skills.** The model sees each skill's name and description, and loads the rest when it needs

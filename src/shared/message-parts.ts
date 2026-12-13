@@ -65,6 +65,12 @@ export class PartsBuilder {
     return { index: this.parts.length - 1, part: { ...part } }
   }
 
+  /** Replaces the part at `index` (a step-limit question being answered, 9.5). */
+  replace(index: number, part: MessagePart): PartUpdate {
+    this.parts[index] = part
+    return { index, part: { ...part } }
+  }
+
   /** A page the provider's search drew on (9.4), once each. Null when it's there already. */
   addSource(url: string, title?: string): PartUpdate | null {
     if (this.parts.some((p) => p.type === 'source' && p.url === url)) return null

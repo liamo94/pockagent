@@ -6,6 +6,7 @@ import type {
   ReasoningPart,
   ReplyFormat,
   SourcePart,
+  StepLimitPart,
   ToolAnswer,
   ToolPart,
   ToolState,
@@ -50,10 +51,16 @@ export function MessageParts({
       </div>
     )
   }
+  // A finished reply that used several tools shows them as one row, so its answer isn't buried (9.5).
+  const tools = parts.flatMap((p, i) => (p.type === 'tool' ? [i] : []))
+  const folded = !streaming && tools.length >= 2
   return (
     <div className="flex flex-col gap-2">
       {parts.map((part, i) => {
         const last = i === parts.length - 1
+        if (folded && part.type === 'tool') {
+          return i === tools[0] ? <ToolsSummary key={i} messageId={messageId} parts={parts} tools={tools} /> : null
+        }
         switch (part.type) {
           case 'text':
             return part.text ? (
@@ -76,8 +83,13 @@ export function MessageParts({
           case 'source':
             // Listed together at the end (Sources).
             return null
+          case 'steer':
+            return <SteerNote key={i} text={part.text} />
+          case 'step-limit':
+            return <StepLimit key={i} part={part} live={streaming} />
         }
       })}
+      {streaming && tools.length > 0 && <StepLine parts={parts} />}
       <Sources parts={parts} />
     </div>
   )
@@ -175,6 +187,123 @@ function SearchRow({ fold, part }: { fold: string; part: ToolPart }) {
         <InToolLog toolCallId={part.toolCallId} />
       </div>
     </Fold>
+  )
+}
+
+/** How many steps a reply's tools took: runs of tool calls with the model's words or thinking between. */
+function stepsOf(parts: MessagePart[]): number {
+  let steps = 0
+  let inTools = false
+  for (const p of parts) {
+    if (p.type === 'tool') {
+      if (!inTools) steps++
+      inTools = true
+    } else if (p.type !== 'source') inTools = false
+  }
+  return steps
+}
+
+/**
+ * While a reply that uses tools runs (9.5): which step it's on and what it's doing, "Step 3 ·
+ * reading example.com…". Stop and a message between steps are in the composer.
+ */
+function StepLine({ parts }: { parts: MessagePart[] }) {
+  const tools = parts.filter((p): p is ToolPart => p.type === 'tool')
+  const busy = tools.findLast((p) => p.state === 'running' || p.state === 'awaiting-approval' || p.state === 'queued')
+  const lastPart = parts.findLast((p) => p.type !== 'source')
+  const doing = busy
+    ? busy.state === 'awaiting-approval'
+      ? 'waiting for you'
+      : busy.provider
+        ? 'searching'
+        : busy.summary
+          ? busy.summary.charAt(0).toLowerCase() + busy.summary.slice(1)
+          : `using ${busy.toolName}`
+    : lastPart?.type === 'reasoning'
+      ? 'thinking'
+      : lastPart?.type === 'text'
+        ? 'writing'
+        : 'going on'
+  // A step that's started past the last tools counts as the next one.
+  const step = stepsOf(parts) + (busy || lastPart?.type === 'tool' ? 0 : 1)
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <LoaderCircleIcon className="size-3 animate-spin" />
+      Step {step} · {doing}…
+    </div>
+  )
+}
+
+/** A finished reply's tool calls as one row, "Used 4 tools in 3 steps", opening to each (9.5). */
+function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: MessagePart[]; tools: number[] }) {
+  const steps = stepsOf(parts)
+  const failed = tools.filter((i) => {
+    const p = parts[i]
+    // Failed, refused, or never run (the reply stopped first).
+    return p?.type === 'tool' && p.state !== 'done'
+  }).length
+  return (
+    <Fold fold={foldKey(messageId, tools[0]!)}>
+      <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
+        <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
+        <WrenchIcon className="size-3.5" />
+        Used {tools.length} tools in {steps} {steps === 1 ? 'step' : 'steps'}
+        {failed > 0 && <span className="ml-auto">{failed} didn’t run</span>}
+      </summary>
+      <div className="flex flex-col gap-1.5 border-t p-2">
+        {tools.map((i) => {
+          const part = parts[i]
+          if (part?.type !== 'tool') return null
+          return part.provider ? (
+            <SearchRow key={i} fold={foldKey(messageId, i)} part={part} />
+          ) : (
+            <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
+          )
+        })}
+      </div>
+    </Fold>
+  )
+}
+
+/** What you sent between steps (9.5), where the model read it. */
+function SteerNote({ text }: { text: string }) {
+  return (
+    <div className="flex justify-end">
+      <div className="max-w-[85%] rounded-2xl bg-teal/10 px-3 py-1.5 text-sm">
+        <div className="text-[11px] text-muted-foreground">You, between steps</div>
+        <div className="selectable whitespace-pre-wrap">{text}</div>
+      </div>
+    </div>
+  )
+}
+
+/** The step limit's question (9.5): keep going, or stop with what it has. Once answered, a quiet line. */
+function StepLimit({ part, live }: { part: StepLimitPart; live: boolean }) {
+  const chatId = useStore((s) => s.currentChatId)
+  const answer = (yes: boolean): void => {
+    if (chatId) reportErrors(api.messages.keepGoing(chatId, yes))
+  }
+  if (part.state !== 'asking' || !live) {
+    return (
+      <div className="text-xs text-muted-foreground">
+        {part.state === 'kept-going' ? `Kept going after ${part.steps} steps.` : `Stopped after ${part.steps} steps.`}
+      </div>
+    )
+  }
+  return (
+    <div
+      role="group"
+      aria-label="Keep going?"
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/5 px-2.5 py-2 text-xs"
+    >
+      <span className="flex-1">It’s used {part.steps} steps. Keep going, or stop here with what it has?</span>
+      <Button size="sm" className="h-7" onClick={() => answer(true)}>
+        Keep going
+      </Button>
+      <Button size="sm" variant="outline" className="h-7" onClick={() => answer(false)}>
+        Stop here
+      </Button>
+    </div>
   )
 }
 

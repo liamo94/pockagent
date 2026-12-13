@@ -30,7 +30,29 @@ Each step:
    stopped or fails in a later step still keeps the counts of the steps before.
 3. If the model asked for tools, `runTool` checks for approval, runs each one, and records the
    result. Then the loop goes round again.
-4. `maxSteps` (20 by default) stops a confused model from looping forever.
+4. `maxSteps` (20 by default) stops a confused model from looping forever. In the app it asks
+   first (9.5): the reply pauses, "It's used 20 steps. Keep going, or stop here?", and goes on for
+   20 more or ends with what it has.
+
+## Changing course between steps
+
+Each step is a fresh request: the loop sends the whole conversation again, with the last tool
+results on the end. So between steps the conversation can take anything that's a valid turn, and
+a message from you is one (9.5). While a reply is waiting on or running its tools, ↩ in the
+composer puts your message in a queue the loop empties before its next model call: the request
+then ends with the tool results and your "actually, use the docs site", and the model reads it like
+any message of yours and changes course. That's how Claude Code takes what you type while it
+works. There's no special channel: the model can't tell it from a message you'd sent at the start
+of a turn.
+
+It only works between steps. A model call that's already writing can't be told anything until it
+finishes, so a message sent while the reply is only writing waits for the reply to end, as a queued
+message does, and one that arrives too late for another step is sent as a new message then. The
+reply keeps your message where the model read it, and later requests send it there, as yours.
+
+While it runs, a line under the reply says which step it's on and what it's doing ("Step 3 ·
+reading example.com…"); once it's done, its tool calls fold into one row, "Used 4 tools in 3
+steps".
 
 Plain chat goes through the same loop with no tools, so it always stops after one step.
 

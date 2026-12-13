@@ -295,6 +295,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll look that up. ',
     toolCall: { toolName: 'look_up', input: { word: 'mangle' } },
   },
+  'tool-loop': {
+    about: 'keeps using its tool, step after step, to reach the step limit or send it a message between steps',
+    text: 'Looking it up. ',
+    toolCall: { toolName: 'look_up', input: { word: 'again' } },
+  },
   'tool-drop': {
     about: 'uses its tool, then loses the connection, so Retry can pick up after the tool',
     text: 'I’ll look that up. ',
@@ -529,6 +534,7 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
     // after the tool (9.2) sends the call alone, and gets through.
     const said = prompt.at(-2)?.role === 'assistant' && JSON.stringify(prompt.at(-2)).includes('"type":"text"')
     if (firstWord(message) === 'tool-drop' && said) return { ...after, drop: true }
+    if (firstWord(message) === 'tool-loop') return SCENARIOS['tool-loop']!
     // Once more, with what the first brought back in the request.
     if (firstWord(message) === 'tool-twice' && prompt.filter((m) => m.role === 'tool').length === 1)
       return { about: '', text: 'And one more. ', toolCall: { toolName: 'look_up', input: { word: 'pock' } } }

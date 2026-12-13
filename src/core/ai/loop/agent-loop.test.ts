@@ -329,6 +329,46 @@ describe('runAgent', () => {
     })
   })
 
+  it('sends what you said between steps before the next one (9.5)', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'), reply(say('Docs it is.'))],
+    })
+    const steers = ['Use the docs site instead.']
+    const { result, events } = run(model, [addTool], { takeSteers: () => steers.shift() ?? null })
+    await result
+    // Not before the first step: your message started it.
+    expect(model.doStreamCalls[0]!.prompt.map((m) => m.role)).toEqual(['system', 'user'])
+    expect(model.doStreamCalls[1]!.prompt.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'user'])
+    expect(model.doStreamCalls[1]!.prompt.at(-1)).toMatchObject({
+      content: [{ type: 'text', text: 'Use the docs site instead.' }],
+    })
+    expect(events).toContainEqual({ type: 'steer', text: 'Use the docs site instead.' })
+  })
+
+  it('asks before going past its step limit, and stops there with what it has when told to (9.5)', async () => {
+    const execute = vi.fn(async () => ({ sum: 2 }))
+    const adder = defineTool({ ...addTool, execute })
+    const asked: number[] = []
+    const looping = () =>
+      new MockLanguageModelV4({
+        doStream: [
+          reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'),
+          reply([callTool('add', { a: 1, b: 1 }, 'call-2')], 'tool-calls'),
+          reply(say('Done.')),
+        ],
+      })
+    const stopped = await run(looping(), [adder], {
+      maxSteps: 1,
+      askToKeepGoing: async (steps) => (asked.push(steps), false),
+    }).result
+    expect(asked).toEqual([1])
+    expect(stopped.steps).toBe(1)
+    expect(execute).not.toHaveBeenCalled()
+    const going = run(looping(), [adder], { maxSteps: 1, askToKeepGoing: async () => true })
+    expect((await going.result).steps).toBe(3)
+    expect(execute).toHaveBeenCalledTimes(2)
+  })
+
   it('reports bad input back to the model instead of running the tool', async () => {
     const model = new MockLanguageModelV4({
       doStream: [reply([callTool('add', { a: 'two' })], 'tool-calls'), reply(say('Sorry.'))],

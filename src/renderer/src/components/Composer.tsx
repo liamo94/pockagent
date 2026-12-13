@@ -112,6 +112,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
   const queueMessage = useStore((s) => s.queueMessage)
+  const steer = useStore((s) => s.steer)
+  const betweenSteps = useBetweenSteps(chatId)
   const replacing = useReplacing(chatId) && !busy
   const stopHint = useShortcutHint('stop-reply')
   /** Where ↑ and ↓ are in what you've sent (shared/message-history.ts). */
@@ -459,6 +461,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     pastedMentions.current.delete(chatId ?? '')
     goneShown.current.delete(chatId ?? '')
     markBang(chatId ?? '', false)
+    // While the reply is between tool steps, it goes in before the next one (9.5); files wait.
+    if (busy && chatId && betweenSteps && pending.length === 0 && (await steer(chatId, message))) {
+      updateDraft(chatId, () => ({ text: '', attachments: [] }))
+      return
+    }
     if (busy && chatId) {
       // It goes when the reply finishes.
       queueMessage(chatId, { text: message, attachments: pending, format: draft.format ?? null })
@@ -583,6 +590,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         />
       )}
       {chatId && <PinnedStrip chatId={chatId} />}
+      {chatId && <SteerChip chatId={chatId} />}
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
       {linkOffer && text.includes(linkOffer) && (
@@ -769,7 +777,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           autoFocus
           rows={1}
           value={text}
-          placeholder={dragging ? 'Drop to attach' : busy ? 'Queue a message…' : 'Ask anything…'}
+          placeholder={
+            dragging
+              ? 'Drop to attach'
+              : busy
+                ? betweenSteps
+                  ? 'Add to its next step…'
+                  : 'Queue a message…'
+                : 'Ask anything…'
+          }
           onChange={(e) => typed(e.target.value, e.target.selectionStart)}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onPaste={onPaste}
@@ -1009,6 +1025,41 @@ function ReplaceBar() {
 }
 
 /** A message you sent while the reply streams, waiting for it to finish. Click to edit it instead. */
+/**
+ * Whether the chat's reply is between tool steps (9.5): a tool is waiting, running or about to, so
+ * the model makes another call after, which a message from you can join.
+ */
+function useBetweenSteps(chatId: string | null): boolean {
+  return useStore((s) => {
+    const last = chatId ? s.messages[chatId]?.at(-1) : undefined
+    return (
+      last?.role === 'assistant' &&
+      last.status === 'streaming' &&
+      last.parts.some(
+        (p) => p.type === 'tool' && !p.provider && ['queued', 'running', 'awaiting-approval'].includes(p.state),
+      )
+    )
+  })
+}
+
+/** What you sent between steps, until the model reads it before its next one (9.5). */
+function SteerChip({ chatId }: { chatId: string }) {
+  const text = useStore((s) => s.steering[chatId])
+  if (!text) return null
+  return (
+    <div className="mx-auto mb-2 flex max-w-3xl">
+      <div
+        title="The model reads it before its next step. If the reply ends first, it's sent as a message."
+        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs"
+      >
+        <ClockIcon className="size-3.5 shrink-0 text-teal" />
+        <span className="shrink-0">Next step</span>
+        <span className="truncate text-muted-foreground">{oneLine(text)}</span>
+      </div>
+    </div>
+  )
+}
+
 function QueuedChip({ chatId }: { chatId: string }) {
   const queued = useQueued(chatId)
   const unqueueMessage = useStore((s) => s.unqueueMessage)

@@ -1623,6 +1623,26 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
 - **Replies run through our own agent loop** (`core/ai/loop/`), so tools and approvals could be
   added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
+- **A reply that uses tools shows its progress, takes a message between steps, and asks at its
+  step limit** (9.5, Liam's choices, all as recommended). See
+  [agent loop](concepts/agent-loop.md#changing-course-between-steps).
+  - **A step line while it runs**, under the reply once it has used a tool: "Step 3 · reading
+    example.com…" (or searching, waiting for you, thinking, writing), counted from its parts.
+  - **Its tool calls fold into one row once it's done**, where the first was: "Used 4 tools in 3
+    steps", with "1 didn't run" when one failed, was refused or never ran; it opens to each call.
+    Its text stays where it was. One tool call stays a row of its own.
+  - **A message sent while its tools run joins before the next step.** While a tool waits, runs or
+    is about to, ↩ sends the message to the running reply (`messages.steer`) rather than queueing
+    it; the composer says "Add to its next step…" and a "Next step" chip shows it until the model
+    reads it. The loop puts it after the tools' results, before its next model call, as your
+    message; it shows in the reply as "You, between steps", and later requests send it there.
+    Files go in the queue instead. While the reply is only writing, ↩ queues as before. If the
+    reply ends before another step, it's sent as a new message (after a finished reply) or goes
+    back to the composer (after a stopped or failed one), as a queued message does.
+  - **At 20 steps it asks** ("It's used 20 steps. Keep going, or stop here with what it has?"), and
+    the chat needs you meanwhile. Keep going allows 20 more; Stop here ends the reply as complete,
+    its last tool calls never run. Stop does the same.
+  - Mock's `tool-loop` keeps calling its tool, to try both.
 - **The tool log keeps every tool call** (9.3, `shared/tool-log.ts`, Liam's choices, all as
   recommended):
   - **Every call, asked or not:** our tools and the provider's searches, each with when, its chat

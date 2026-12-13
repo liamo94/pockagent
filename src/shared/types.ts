@@ -404,7 +404,23 @@ export interface AttachmentMeta {
  * a tool call, more text. User messages are a single text part (attachments sit alongside).
  * See docs/concepts/messages-and-parts.md.
  */
-export type MessagePart = TextPart | ReasoningPart | ToolPart | SourcePart
+export type MessagePart = TextPart | ReasoningPart | ToolPart | SourcePart | SteerPart | StepLimitPart
+
+/**
+ * A message you sent while the reply was between tool steps (9.5): the model read it before its
+ * next step. It's yours, so later requests send it as your message, where it came.
+ */
+export interface SteerPart {
+  type: 'steer'
+  text: string
+}
+
+/** The reply reached its step limit and asked whether to go on (9.5); then what you said. */
+export interface StepLimitPart {
+  type: 'step-limit'
+  steps: number
+  state: 'asking' | 'kept-going' | 'stopped'
+}
 
 /** A page the provider's web search drew on (9.4), listed at the end of the reply. */
 export interface SourcePart {
@@ -936,6 +952,13 @@ export type AppEvent =
    * was given `id` for (7.22). `language` is an identifier like `fr_FR`, and null once it's done.
    */
   | { type: 'transcription-downloading'; id: string; language: string | null }
+  /** The model read what you sent between steps (9.5), so its chip goes. */
+  | { type: 'steer-taken'; chatId: string }
+  /**
+   * The reply ended before the model read what you sent between steps (9.5): `send` it now (the
+   * reply finished), or put it back in the composer (stopped or failed).
+   */
+  | { type: 'steer-returned'; chatId: string; text: string; send: boolean }
   /** A tool run went into the tool log (9.3), so the log view, if open, lists it. */
   | { type: 'tool-runs-changed'; chatId: string }
   /** A video's sound has been taken out, and it's being transcribed (8.13). */

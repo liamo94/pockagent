@@ -394,3 +394,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   `fetch_page`, which reads a link in parts and asks per site. #203
 - **9.3 Tool log:** every tool call, the provider's searches too, with its input, output, how it
   ended and who let it run, kept with its chat, in a view like Usage. #204
+- **9.5 Agent progress:** a step line while a reply uses tools, its calls folded into one row once
+  it's done, a message sent while tools run read before the next step, and a question at the step
+  limit. #PR
