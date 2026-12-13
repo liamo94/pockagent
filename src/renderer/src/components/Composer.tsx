@@ -534,6 +534,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     else if (item.id === 'shape') store.openPalette('shape')
     else if (item.id === 'new') runCommand('new-chat')
     else if (item.id === 'system') store.setSystemPromptOpen(true)
+    // Your MCP servers, how each is doing and its tools (9.6), as Claude Code's /mcp shows them.
+    else if (item.id === 'mcp') store.showSetting('MCP servers')
     else {
       revokeUrls(pending)
       // Audio still being transcribed stops, as × on its chip stops it (7.22).

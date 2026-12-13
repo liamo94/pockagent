@@ -1928,7 +1928,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a
   message never opens it (`shared/slash-commands.ts`).
   - Built-ins: `/model` opens ⌘K's models, `/new` starts a new chat, `/system` opens the System
-    prompt dialog, `/clear` empties the composer, attachments too.
+    prompt dialog, `/mcp` opens Settings at MCP servers (9.6, as Claude Code's `/mcp` lists them),
+    `/clear` empties the composer, attachments too.
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
