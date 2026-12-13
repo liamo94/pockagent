@@ -151,6 +151,12 @@ export const settingsSchema = z
      */
     webSearch: z.boolean().default(true).catch(true),
     /**
+     * Whether models get your calendar's and reminders' tools (9.10, Settings → Tools). Off until
+     * you turn one on, which is when macOS asks.
+     */
+    macCalendar: z.boolean().default(false).catch(false),
+    macReminders: z.boolean().default(false).catch(false),
+    /**
      * MCP servers you've added (9.6, Settings → Tools), run on this Mac. Their secret environment
      * values are in the Keychain (mcp-secrets.json), not here.
      */

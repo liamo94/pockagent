@@ -198,6 +198,8 @@ const schemaTextOf = (shape: ReplyShape | null): string =>
 const ACTION_FIELDS: Record<ShapeAction['kind'], string> = {
   calendar: 'It reads fields named title, start (YYYY-MM-DD or YYYY-MM-DDTHH:MM), end, location and notes.',
   contacts: 'It reads fields named name, phone, email, company, jobTitle, address, birthday and notes.',
+  reminders:
+    'It reads fields named title, due (YYYY-MM-DD or YYYY-MM-DDTHH:MM), notes and list, and adds it at once, with Undo. Reminders has to be on in Settings → Tools.',
   shortcut: 'The shortcut gets the reply’s JSON as its input.',
 }
 
@@ -227,12 +229,13 @@ function ActionPicker({
             const picked = e.target.value
             if (!picked) return onChange(null)
             if (picked.startsWith('shortcut:')) return onChange({ kind: 'shortcut', shortcut: picked.slice(9) })
-            onChange({ kind: picked as 'calendar' | 'contacts' })
+            onChange({ kind: picked as 'calendar' | 'contacts' | 'reminders' })
           }}
         >
           <option value="">None</option>
           <option value="calendar">Add to Calendar</option>
           <option value="contacts">Add to Contacts</option>
+          <option value="reminders">Add to Reminders</option>
           {/* One you saved that's gone from Shortcuts still shows, so it isn't lost silently. */}
           {[...new Set([...shortcuts, ...(action?.kind === 'shortcut' ? [action.shortcut] : [])])].map((name) => (
             <option key={name} value={`shortcut:${name}`}>

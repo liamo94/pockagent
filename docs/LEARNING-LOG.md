@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: a model doesn't know what day it is (9.10 Calendar and Reminders)
+
+- **"Tomorrow" needs a date the model hasn't got.** A model knows roughly when its training data
+  ends, and nothing about now: unless something in the request says the date, "add lunch tomorrow
+  at 1" can't become `2026-12-14T13:00`. Chat apps usually put the date in the system prompt;
+  pockagent doesn't, because a system prompt that changes every day misses the prompt cache every
+  day. So the calendar tools carry it instead: both reading tools start with "Now: Sun 13 Dec 2026,
+  21:45 (Europe/London)", and the adding tools' descriptions tell the model to read first when
+  unsure. The date arrives only when it's needed, after the cached part of the request.
+- **Whose writing is it?** A calendar looks like your own data, but an invite's title and notes are
+  written by whoever sent it, the same as a web page. Deciding what counts as outside text (9.19)
+  is about who could have written it, not where it's stored.
+
 ## 2026-12-13: what a sandbox for model-written code has to stop (Phase 9 Review 4)
 
 - **A model's code runs with whatever the sandbox forgets.** 9.11's Python sandbox blocked the

@@ -73,10 +73,10 @@ and the instructions say to leave it empty rather than make something up.
 ## Acting on it (9.22)
 
 A shape makes a reply data, so a program can use it, and the card can hand it to an app. A shape
-can name what its card's button does (`ShapeAction`): **Add to Calendar**, **Add to Contacts**, or
-**Run "a shortcut"** with the reply's JSON as its input. pockagent comes with two shapes that have
-one, Event and Contact (`BUILT_IN_SHAPES`), in the shape menu after your saved prompts' shapes; a
-shape of your own picks one in its editor.
+can name what its card's button does (`ShapeAction`): **Add to Calendar**, **Add to Contacts**,
+**Add to Reminders**, or **Run "a shortcut"** with the reply's JSON as its input. pockagent comes
+with three shapes that have one, Event, Contact and Reminder (`BUILT_IN_SHAPES`), in the shape menu
+after your saved prompts' shapes; a shape of your own picks one in its editor.
 
 The data goes the way a file from anywhere would (`core/ai/reply-actions.ts`): the event as an
 iCalendar (`.ics`) file opened in Calendar, the contact as a vCard (`.vcf`) opened in Contacts. Each
@@ -86,6 +86,10 @@ too: an event needs a start (`start`, `date` or `when`), a contact a name (`name
 and `lastName`). An end that doesn't go with the start (a date for a timed event, or one before the
 start) is left out, and the event takes its usual length, since Calendar refuses such a file (Review
 4).
+
+Reminders opens no file, so Add to Reminders goes through EventKit (9.10): it adds the reminder at
+once (`title`, `due`, `notes`, `list`), and the toast has Undo, which removes just that one. It
+needs Reminders turned on in Settings → Tools, where macOS was asked.
 
 That's also why the Event shape's descriptions are so exact: "as YYYY-MM-DDTHH:MM in local time, or
 YYYY-MM-DD for an all-day event". A field's description is a prompt, and it's the only place the

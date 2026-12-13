@@ -198,9 +198,13 @@ describe('shapes that act (9.22)', () => {
     expect(format?.action).toEqual({ kind: 'shortcut', shortcut: 'Log it' })
     expect(replyFormat({ name: 'Plain', shape })).not.toHaveProperty('action')
     const choices = shapeChoices([{ name: 'Log', shape }])
-    expect(choices.map((c) => c.name)).toEqual(['Log', 'Event', 'Contact'])
+    expect(choices.map((c) => c.name)).toEqual(['Log', 'Event', 'Contact', 'Reminder'])
     // Strict modes take them as they are.
     for (const built of BUILT_IN_SHAPES) expect(strictSchema(built.schema)).toBe(true)
-    expect(BUILT_IN_SHAPES.map((s) => actionLabel(s.action!))).toEqual(['Add to Calendar', 'Add to Contacts'])
+    expect(BUILT_IN_SHAPES.map((s) => actionLabel(s.action!))).toEqual([
+      'Add to Calendar',
+      'Add to Contacts',
+      'Add to Reminders',
+    ])
   })
 })

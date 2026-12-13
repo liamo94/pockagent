@@ -870,10 +870,23 @@ export interface ShapeField {
 
 /**
  * What a structured reply's card can do with it (9.22): add it to Calendar or Contacts (through the
- * app's own Add dialog), or hand its JSON to one of your shortcuts. You press the button; the model
- * can't.
+ * app's own Add dialog), add it to Reminders (at once, with Undo: 9.10's EventKit), or hand its
+ * JSON to one of your shortcuts. You press the button; the model can't.
  */
-export type ShapeAction = { kind: 'calendar' } | { kind: 'contacts' } | { kind: 'shortcut'; shortcut: string }
+export type ShapeAction =
+  { kind: 'calendar' } | { kind: 'contacts' } | { kind: 'reminders' } | { kind: 'shortcut'; shortcut: string }
+
+/** What macOS lets pockagent do with your calendar or reminders (9.10): `allowed` is full access. */
+export type MacAccess = 'allowed' | 'write-only' | 'denied' | 'restricted' | 'not-asked'
+
+/** Calendar's events, or Reminders' reminders (9.10). */
+export type EventKitKind = 'events' | 'reminders'
+
+/** What pressing a card's button did (9.22): what to tell you, and the reminder it added, for Undo. */
+export interface ActResult {
+  said: string
+  reminderId?: string
+}
 
 /** The shape a saved prompt's reply fits: its fields, or your own JSON Schema, which wins. */
 export interface ReplyShape {

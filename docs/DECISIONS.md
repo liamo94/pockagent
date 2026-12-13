@@ -1755,6 +1755,27 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Calendar and Reminders** (9.10's second part, `core/ai/tools/mac-calendar.ts`,
+  `harness/helper/event-kit.ts`, `native/helper/calendar.swift`, Liam's choices, all as
+  recommended). See [tools](concepts/tools.md#calendar-and-reminders-910).
+  - **A switch each, off until you turn it on** (Settings → Tools → Calendar, Reminders,
+    `settings.macCalendar`/`macReminders`). Turning one on is the only time macOS asks
+    (`tools.allowMac`); its tools are given to models only while it's on. A prompt never appears
+    mid-reply: every other helper command checks access and says how to allow it.
+  - **Four tools:** `calendar_events` (a range of days, every calendar, today when left out, at
+    most 366 days and 200 events), `add_calendar_event` (an hour without an end, all day for a
+    date), `list_reminders` (open ones, all lists or one), `add_reminder`. Adds go to your default
+    calendar or list unless the model names one of yours that can take them. Reading doesn't ask;
+    adding asks on the card, showing what it adds; nothing is changed or deleted.
+  - **Today's date in the result:** both reading tools start with "Now: …, Europe/London", since the
+    system prompt leaves the date out for the cache; the adding tools say to read first if unsure.
+  - **Calendar is outside text, Reminders isn't:** invites are other people's writing (9.19).
+  - **The helper asks in its own name:** started disclaimed, so it's responsible for itself, with
+    an Info.plist linked in (bundle ID `co.liamo.pockagent.helper`, name "pockagent", a reason for
+    each) and signed ad hoc under that ID. In development a rebuilt helper may be asked about again.
+  - **Checked live** (Liam, 2026-12-13, on Mock): both prompts showed as pockagent and were allowed,
+    today's events and open reminders read, `add_reminder` added a test reminder after its card, and
+    a Reminder card's button added one that Undo removed.
 - **Review 4 of Phase 9: Mac and background** (group D). See [tools](concepts/tools.md#running-code-911).
   - **Python's sandbox keeps it from other programs and the Mac's services.** The 9.11 profile
     allowed everything but the network, writing and reading /Users, so a program could run `open` or
@@ -1843,17 +1864,18 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   choices, all as recommended). See [structured output](concepts/structured-output.md#acting-on-it-922).
   - **What a card can do:** Add to Calendar, Add to Contacts, or Run "a shortcut" with the reply's
     JSON as its input (`ShapeAction` on the shape, carried on the message's `format`). Add to
-    Reminders waits for 9.10's Calendar and Reminders sitting: Reminders opens no file, so it needs
-    EventKit and macOS's permission.
+    Reminders (built in with the Reminder shape, 9.10's sitting) opens no file, so it adds at once
+    through EventKit, the toast has Undo (removes just that reminder), and it needs Reminders on in
+    Settings → Tools.
   - **Through each app's own import:** an `.ics` opened in Calendar (`open -a Calendar`), a `.vcf` in
     Contacts, each showing its own Add dialog. No permission to your calendar or contacts, nothing
     added unseen. The files go in the temporary folder's `pockagent-actions` and are cleared after a
     day. A local time goes floating (your Mac's time zone); a date alone is all day; no end is an
     hour (or the day).
-  - **Which shapes:** built-in Event and Contact shapes come with their action, in the shape menu
-    after your saved prompts' (`BUILT_IN_SHAPES`, `shapeChoices`); a shape of your own picks one in
-    the editor ("Card button"), its fields found by name (title, start, end, location, notes; name,
-    phone, email, company, jobTitle, address, birthday, notes).
+  - **Which shapes:** built-in Event, Contact and Reminder shapes come with their action, in the
+    shape menu after your saved prompts' (`BUILT_IN_SHAPES`, `shapeChoices`); a shape of your own
+    picks one in the editor ("Card button"), its fields found by name (title, start, end, location,
+    notes; name, phone, email, company, jobTitle, address, birthday, notes; title, due, notes, list).
   - **Only you:** the button shows once the reply is whole and fits, and pressing it is the yes; the
     model can't start one. Checked for real (Liam, 2026-12-13): Calendar and Contacts each showed their
     Add dialog ("Are you sure you want to add 1 card?"). A toast says what happened, or why not ("Calendar can't read …").
@@ -1868,9 +1890,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     example.com in this chat), and in local-only mode only links on your network; `open_app` opens an
     app by name (`open -a`, a name, never a path or flags), asking per app. Both tell the model only
     that it opened.
-  - **Calendar and Reminders wait** (Liam, 2026-12-13) for a sitting where he can answer macOS's
-    permission prompts. Agreed already: reading doesn't ask, adding an event or reminder asks on the
-    card showing what it adds, nothing is changed or deleted.
+  - **Calendar and Reminders** followed in their own sitting: see "Calendar and Reminders" above.
 - **Review 3 of Phase 9: harnesses** (group C). See [harnesses](concepts/harnesses.md).
   - **A folder's own harness settings need your trust, as in the terminal.** A cloned repo's
     `.claude/settings.json` (hooks, permissions) or `.codex/config.toml` (MCP servers, hooks) ran

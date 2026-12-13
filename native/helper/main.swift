@@ -8,6 +8,9 @@
 //   pockagent-helper transcribe   An audio file's transcript, a segment at a time.
 //   pockagent-helper recognize    The text on a PDF's scanned pages, a page at a time (8.9).
 //   pockagent-helper shrink       Pictures from Office files made small enough to send (8.10).
+//   pockagent-helper calendar-*   Your calendar and reminders through EventKit (9.10): status,
+//                                 access, events, add-event, reminders, add-reminder,
+//                                 remove-reminder. Run on their own (below).
 
 import Foundation
 
@@ -33,7 +36,37 @@ func readRequest<T: Decodable>(_ type: T.Type) -> T {
   }
 }
 
+// macOS asks about your calendar in the name of the app responsible for a process: started by
+// pockagent, that's Electron, whose Info.plist (in development) gives no reason, so the request would
+// fail. A copy of the helper started "disclaimed" is responsible for itself, and macOS asks in its
+// name, with the reasons in its own Info.plist (linked in by scripts/build-helper.mjs).
+@_silgen_name("responsibility_spawnattrs_setdisclaim")
+func responsibility_spawnattrs_setdisclaim(_ attrs: UnsafeMutablePointer<posix_spawnattr_t?>, _ disclaim: Int32) -> Int32
+
+/// Runs this command again in a copy of the helper responsible for itself, with the same stdin and
+/// stdout, and exits as it does.
+func runOnItsOwn() -> Never {
+  var attributes: posix_spawnattr_t? = nil
+  posix_spawnattr_init(&attributes)
+  _ = responsibility_spawnattrs_setdisclaim(&attributes, 1)
+  var environment = ProcessInfo.processInfo.environment
+  environment["POCKAGENT_HELPER_ON_ITS_OWN"] = "1"
+  let path = Bundle.main.executablePath ?? CommandLine.arguments[0]
+  let argv = ([path] + CommandLine.arguments.dropFirst()).map { strdup($0) } + [nil]
+  let envp = environment.map { strdup("\($0)=\($1)") } + [nil]
+  var pid: pid_t = 0
+  guard posix_spawn(&pid, path, nil, &attributes, argv, envp) == 0 else {
+    fail("bad-request", "The helper couldn’t start on its own.")
+  }
+  var status: Int32 = 0
+  while waitpid(pid, &status, 0) == -1 && errno == EINTR {}
+  exit((status & 0x7f) == 0 ? (status >> 8) & 0xff : 1)
+}
+
 let command = CommandLine.arguments.dropFirst().first ?? ""
+if command.hasPrefix("calendar-") && ProcessInfo.processInfo.environment["POCKAGENT_HELPER_ON_ITS_OWN"] == nil {
+  runOnItsOwn()
+}
 switch command {
 case "status":
   await AppleModel.status()
@@ -47,6 +80,20 @@ case "recognize":
   await Scans.recognize(readRequest(Scans.Request.self))
 case "shrink":
   Pictures.shrink(readRequest(Pictures.Request.self))
+case "calendar-status":
+  EventKitStore.status()
+case "calendar-access":
+  await EventKitStore.access(readRequest(EventKitStore.AccessRequest.self))
+case "calendar-events":
+  EventKitStore.events(readRequest(EventKitStore.EventsRequest.self))
+case "calendar-add-event":
+  EventKitStore.addEvent(readRequest(EventKitStore.AddEventRequest.self))
+case "calendar-reminders":
+  await EventKitStore.reminders(readRequest(EventKitStore.RemindersRequest.self))
+case "calendar-add-reminder":
+  EventKitStore.addReminder(readRequest(EventKitStore.AddReminderRequest.self))
+case "calendar-remove-reminder":
+  EventKitStore.removeReminder(readRequest(EventKitStore.RemoveRequest.self))
 default:
   fail("bad-request", "Unknown command “\(command)”.")
 }

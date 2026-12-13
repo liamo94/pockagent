@@ -37,6 +37,9 @@ import type {
   RecordedRequest,
   ReplayOptions,
   ReplyFormat,
+  ActResult,
+  EventKitKind,
+  MacAccess,
   RequestSummary,
   SavedPrompt,
   SavedPromptPatch,
@@ -169,10 +172,12 @@ export interface PockagentApi {
     keepGoing(chatId: string, yes: boolean): Promise<void>
     /**
      * Does a structured reply's action (9.22): opens its event in Calendar or its contact in
-     * Contacts, each app's own Add dialog, or runs its shortcut with the reply's JSON. Resolves to
-     * what to tell you.
+     * Contacts, each app's own Add dialog, adds its reminder, or runs its shortcut with the reply's
+     * JSON. Resolves to what to tell you, and the reminder's ID for Undo.
      */
-    act(chatId: string, messageId: string): Promise<string>
+    act(chatId: string, messageId: string): Promise<ActResult>
+    /** Takes back the reminder a card's Add to Reminders just added (its toast's Undo, 9.22). */
+    undoReminder(reminderId: string): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */
@@ -584,6 +589,13 @@ export interface PockagentApi {
     disallowInChat(chatId: string, name: string): Promise<void>
     /** The tool log (9.3), newest first: one chat's or all, one tool's or all. */
     log(filter?: { chatId?: string; toolName?: string }): Promise<ToolRun[]>
+    /** What macOS lets pockagent do with your calendar and reminders (9.10), without asking. */
+    macAccess(): Promise<Record<EventKitKind, MacAccess>>
+    /**
+     * Asks macOS for `kind` (the first time it shows its prompt), and turns its tools on if it says
+     * yes. Resolves to what macOS allows now.
+     */
+    allowMac(kind: EventKitKind): Promise<MacAccess>
   }
   /** Plugins (9.9, core/ai/plugins/): yours, added from a folder or git, and Claude Code's. */
   plugins: {
@@ -758,6 +770,7 @@ export const API_METHODS = {
     steer: true,
     keepGoing: true,
     act: true,
+    undoReminder: true,
     answerSignIn: true,
     answerFolderServers: true,
     edit: true,
@@ -877,7 +890,7 @@ export const API_METHODS = {
     describeAttachment: true,
     files: true,
   },
-  tools: { list: true, answer: true, disallowInChat: true, log: true },
+  tools: { list: true, answer: true, disallowInChat: true, log: true, macAccess: true, allowMac: true },
   changes: { diff: true, plan: true, undo: true, open: true },
   skills: { list: true, add: true, remove: true, setEnabled: true, attachment: true },
   plugins: { list: true, preview: true, add: true, cancel: true, update: true, remove: true, setEnabled: true },

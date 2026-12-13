@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookUserIcon, BracesIcon, CalendarPlusIcon, PlayIcon, TriangleAlertIcon } from 'lucide-react'
+import { BookUserIcon, BracesIcon, CalendarPlusIcon, ListTodoIcon, PlayIcon, TriangleAlertIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { actionLabel, fieldLabel, parseReply, partialReply, valueText } from '@shared/structured'
 import type { ReplyFormat, ShapeAction } from '@shared/types'
@@ -66,11 +66,12 @@ export function StructuredReply({
   )
 }
 
-const ACTION_ICONS = { calendar: CalendarPlusIcon, contacts: BookUserIcon, shortcut: PlayIcon }
+const ACTION_ICONS = { calendar: CalendarPlusIcon, contacts: BookUserIcon, reminders: ListTodoIcon, shortcut: PlayIcon }
 
 /**
  * The card's action (9.22): Add to Calendar or Contacts opens the app's own Add dialog with the
- * reply in it; a shortcut runs with the reply's JSON. Pressing it is the yes, so nothing else asks.
+ * reply in it; Add to Reminders adds it at once, with Undo on the toast; a shortcut runs with the
+ * reply's JSON. Pressing it is the yes, so nothing else asks.
  */
 function ActionButton({ messageId, action }: { messageId: string; action: ShapeAction }) {
   const chatId = useStore((s) => s.currentChatId)
@@ -88,7 +89,18 @@ function ActionButton({ messageId, action }: { messageId: string; action: ShapeA
           reportErrors(
             api.messages
               .act(chatId!, messageId)
-              .then((said) => void toast.success(said.length > 300 ? `${said.slice(0, 300)}…` : said))
+              .then(({ said, reminderId }) =>
+                toast.success(said.length > 300 ? `${said.slice(0, 300)}…` : said, {
+                  // A reminder is added at once, so it can be taken back (9.10).
+                  ...(reminderId && {
+                    action: {
+                      label: 'Undo',
+                      onClick: () =>
+                        reportErrors(api.messages.undoReminder(reminderId).then(() => void toast('Reminder removed.'))),
+                    },
+                  }),
+                }),
+              )
               .finally(() => setBusy(false)),
           )
         }}

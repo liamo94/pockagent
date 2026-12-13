@@ -162,6 +162,15 @@ page and Vision's text recognition reads it, and shrinking pictures from Office 
 in on stdin as base64, so they're never written to disk, and each page's text or picture comes
 back as a line. As its own process, it never holds up main.
 
+It also reads and adds to your calendar and reminders through EventKit (9.10). macOS asks before
+an app reads those, and it asks in the name of the app _responsible_ for the process: started by
+pockagent in development, that's the Electron app, whose Info.plist gives no reason, so the request
+would just fail. So for these commands the helper starts a copy of itself "disclaimed"
+(`responsibility_spawnattrs_setdisclaim`, as Chromium and LLDB do), which is responsible for
+itself, and macOS asks in the helper's own name ("pockagent"), with the reasons from the Info.plist
+linked into the binary (`native/helper/Info.plist`). macOS knows a program by its signature, so
+in development a rebuilt helper is a new program and may ask again.
+
 It's the same trick as the Claude Code wrapper, a few lines of `LanguageModelV4` around a program
 that isn't an API, but here we wrote the program. Until 7.13 pockagent went through a shortcut
 instead, Shortcuts' "Use Model" action, which handed back finished text after a few seconds:

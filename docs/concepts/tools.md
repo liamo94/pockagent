@@ -201,6 +201,27 @@ A shortcut's name goes to `/usr/bin/shortcuts` after `--`, so one named "-v" is 
 option (Review 4). Local-only mode doesn't hold a shortcut back: it may reach the internet itself,
 which is why each run asks you.
 
+### Calendar and Reminders (9.10)
+
+`calendar_events` and `list_reminders` read without asking; `add_calendar_event` and
+`add_reminder` ask on the card, which shows what they add. Nothing changes or deletes. They go
+through EventKit in the Swift helper (see [harnesses](harnesses.md)), and models only get them once
+you turn Calendar or Reminders on in Settings → Tools, which is the one moment macOS asks. That
+keeps the prompt out of the middle of a reply (or a background task nobody is watching), and keeps
+four tools' definitions out of every request for people who don't use them.
+
+Two details are about models, not Macs:
+
+- **A model doesn't know today's date.** It knows roughly when its training data ends, and nothing
+  about now. pockagent doesn't put the date in the system prompt (it would change every day and
+  miss the [prompt cache](prompt-caching.md)), so both reading tools start their result with "Now:
+  Sun 13 Dec 2026, 21:45 (Europe/London)", and the adding tools' descriptions say to read first
+  when unsure. "Tomorrow at 1" needs a date to be turned into one.
+- **An invite is someone else's text.** An event's title, place and notes can be written by
+  whoever sent the invite, so what `calendar_events` returns is outside text (9.19), as a page is:
+  after it, tools that ask ask again, and `remember` asks. Reminders are almost always your own,
+  so they aren't.
+
 ### What all these tools cost
 
 Every tool's name, description and input schema go with every request in a chat that has tools,

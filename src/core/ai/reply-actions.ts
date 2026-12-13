@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ShapeAction } from '@shared/types'
+import type { ActResult, ShapeAction } from '@shared/types'
 
 /**
  * Acting on a structured reply (9.22). A reply shape makes a reply data, so its card can hand that
  * data to an app: an event to Calendar as an `.ics` file, a contact to Contacts as a `.vcf`, which
- * each app opens in its own Add dialog, so nothing is added without you seeing it. The fields are
+ * each app opens in its own Add dialog, so nothing is added without you seeing it. Reminders opens
+ * no file, so a reminder is added through EventKit (9.10) at once, and the toast has Undo. The fields are
  * found by name ("title", "start", "email"…), so a shape of your own works as the built-in ones do.
  * See docs/concepts/structured-output.md.
  */
@@ -56,7 +57,7 @@ export function readWhen(text: string): When | null {
  * `end`, if it goes with `start`: both days or both times, and not before it. A day with a time, or
  * an end before the start, would make a file Calendar refuses, so the event takes its usual length.
  */
-function endAfter(start: When, end: When | null): When | null {
+export function endAfter(start: When, end: When | null): When | null {
   if (!end || 'day' in start !== 'day' in end) return null
   if ('day' in start && 'day' in end) return end.day >= start.day ? end : null
   return 'at' in start && 'at' in end && end.at.getTime() > start.at.getTime() ? end : null
@@ -204,6 +205,18 @@ export function vcardOf(contact: Contact): string {
   return `${lines.map(fold).join('\r\n')}\r\n`
 }
 
+/** The reminder in a reply's data, as text fields, or why it can't be one. */
+export function reminderFrom(data: Data): { title: string; due: string; notes: string; list: string } {
+  const title = pick(data, ['title', 'name', 'reminder', 'task', 'todo', 'what', 'summary', 'subject'])
+  if (!title) throw new Error('The reply has no title for the reminder (a field named title).')
+  return {
+    title,
+    due: pick(data, ['due', 'duedate', 'dueat', 'when', 'date', 'deadline', 'by', 'start']),
+    notes: pick(data, ['notes', 'note', 'description', 'details']),
+    list: pick(data, ['list', 'listname']),
+  }
+}
+
 /** What running an action needs: opening a file in an app, and running a shortcut. Injected in tests. */
 export interface ActionDeps {
   /** Where the files for the apps go. */
@@ -212,6 +225,13 @@ export interface ActionDeps {
   open: (file: string, app: string) => Promise<void>
   /** Runs your shortcut with `input`, resolving to what it gives back. */
   runShortcut: (name: string, input: string) => Promise<string>
+  /** Adds a reminder through EventKit (9.10), resolving to its ID, list and due date in words. */
+  addReminder?: (fields: {
+    title: string
+    due: string
+    notes: string
+    list: string
+  }) => Promise<{ id: string; list: string; due: string }>
   now?: () => Date
 }
 
@@ -220,12 +240,22 @@ const KEPT_MS = 24 * 60 * 60_000
 
 /**
  * Does a structured reply's action with its data (9.22). Resolves to what to tell you: that the app
- * has it open to add, or what the shortcut gave back.
+ * has it open to add, that the reminder was added (with its ID, for Undo), or what the shortcut gave
+ * back.
  */
-export async function actOn(action: ShapeAction, data: Data, deps: ActionDeps): Promise<string> {
+export async function actOn(action: ShapeAction, data: Data, deps: ActionDeps): Promise<ActResult> {
   if (action.kind === 'shortcut') {
     const said = await deps.runShortcut(action.shortcut, JSON.stringify(data, null, 2))
-    return `“${action.shortcut}” ran. ${said}`
+    return { said: `“${action.shortcut}” ran. ${said}` }
+  }
+  if (action.kind === 'reminders') {
+    if (!deps.addReminder) throw new Error('Reminders can only be used on a Mac.')
+    const fields = reminderFrom(data)
+    const added = await deps.addReminder(fields)
+    return {
+      said: `Added “${fields.title}” to ${added.list}${added.due ? `, due ${added.due}` : ''}.`,
+      reminderId: added.id,
+    }
   }
   await mkdir(deps.dir, { recursive: true })
   const now = deps.now?.() ?? new Date()
@@ -239,11 +269,13 @@ export async function actOn(action: ShapeAction, data: Data, deps: ActionDeps): 
     const file = join(deps.dir, `event-${id}.ics`)
     await writeFile(file, icsOf(event, now))
     await deps.open(file, 'Calendar')
-    return `Calendar has “${event.title}” open to add.`
+    return { said: `Calendar has “${event.title}” open to add.` }
   }
   const contact = contactFrom(data)
   const file = join(deps.dir, `contact-${id}.vcf`)
   await writeFile(file, vcardOf(contact))
   await deps.open(file, 'Contacts')
-  return `Contacts has ${[contact.first, contact.last].filter(Boolean).join(' ') || contact.company} open to add.`
+  return {
+    said: `Contacts has ${[contact.first, contact.last].filter(Boolean).join(' ') || contact.company} open to add.`,
+  }
 }

@@ -5,6 +5,7 @@ import { app, dialog, nativeTheme, powerMonitor, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
 import { chooseTranscription, Transcriber } from '@core/ai/transcription'
+import { eventKitWith } from '@core/ai/harness/helper/event-kit'
 import { helperAt } from '@core/ai/harness/helper/helper'
 import { macTranscription } from '@core/ai/harness/helper/mac-transcription'
 import { recognizeWith } from '@core/ai/harness/helper/recognize-text'
@@ -15,6 +16,7 @@ import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
 import { openTools } from '@core/ai/tools/open-on-mac'
 import { findPython, inWorker } from '@core/ai/tools/run-code'
+import { calendarTools, reminderTools } from '@core/ai/tools/mac-calendar'
 import createCodeWorker from '@core/ai/tools/code-worker?nodeWorker'
 import { shortcutTools } from '@core/ai/tools/shortcuts'
 import { mockTool } from '@core/ai/tools/mock-tool'
@@ -243,6 +245,8 @@ async function start(): Promise<void> {
     ? join(process.resourcesPath, 'helper', 'pockagent-helper')
     : join(app.getAppPath(), 'out', 'helper', 'pockagent-helper')
   const runHelper = helperAt(helper)
+  // Your calendar and reminders (9.10), through EventKit in the helper, which macOS asks about.
+  const eventKit = process.platform === 'darwin' ? eventKitWith(runHelper) : null
   // Scanned PDF pages, read by Vision through the helper (8.9).
   const scans = new ScanReader(process.platform === 'darwin' ? recognizeWith(runHelper) : null)
   // Word's and PowerPoint's pictures, taken out in the worker and shrunk by the helper (8.10).
@@ -291,6 +295,14 @@ async function start(): Promise<void> {
   }))
     tools.register(tool)
   if (!app.isPackaged) tools.register(mockTool)
+  // Calendar and Reminders (9.10): only once you've turned them on in Settings → Tools, which is when
+  // macOS asks. Off a Mac there are none.
+  const calendar = eventKit ? calendarTools({ eventKit }) : []
+  const reminders = eventKit ? reminderTools({ eventKit }) : []
+  tools.addSource(() => [
+    ...(settings.settings.macCalendar ? calendar : []),
+    ...(settings.settings.macReminders ? reminders : []),
+  ])
   // MCP servers you've added: on this Mac (9.6), started when a chat first needs them, or on the web
   // (9.7), signed in to in your browser. Their tools join the registry while they run. Local-only
   // mode leaves out all but web servers on your own network: one on this Mac can reach anywhere.
@@ -594,6 +606,7 @@ async function start(): Promise<void> {
     },
     databaseSize: () => chatsFile.size(),
     helper: runHelper,
+    eventKit,
     scans,
     pictures,
     tools,

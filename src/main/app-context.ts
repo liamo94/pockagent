@@ -1,3 +1,4 @@
+import type { EventKit } from '@core/ai/harness/helper/event-kit'
 import type { RunHelper } from '@core/ai/harness/helper/helper'
 import type { ScanReader } from '@core/ai/context/scans'
 import type { Approvals } from '@core/ai/tools/approval'
@@ -35,6 +36,8 @@ export interface AppContext {
   transcriber: Transcriber
   /** Runs pockagent's Swift helper (native/helper). */
   helper: RunHelper
+  /** Your calendar and reminders through the helper (9.10); null off a Mac. */
+  eventKit: EventKit | null
   /** Reads PDFs' scanned pages with Vision, once each (core/ai/context/scans.ts, 8.9). */
   scans: ScanReader
   /** The tools the model can use (core/ai/tools/tool.ts). */

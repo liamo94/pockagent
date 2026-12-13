@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Linked into the helper (scripts/build-helper.mjs), so macOS knows what it is and why it asks when
+  it runs on its own (calendar.swift, 9.10): the prompt for your calendar or reminders names it,
+  and shows the reason below.
+-->
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>co.liamo.pockagent.helper</string>
+  <key>CFBundleName</key>
+  <string>pockagent</string>
+  <key>CFBundleDisplayName</key>
+  <string>pockagent</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>pockagent reads your calendar when you ask a model about it, and adds events you say yes to.</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>pockagent reads your reminders when you ask a model about them, and adds reminders you say yes to.</string>
+</dict>
+</plist>

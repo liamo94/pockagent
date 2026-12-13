@@ -64,9 +64,9 @@ _Idea_ line says what it is.
   folder as Claude Code does, through `codex app-server`.
   _Idea: two harnesses, one interface. Claude Code and Codex each run their own agent loop; to
   pockagent both are a model whose tool calls it shows and whose approvals it answers._
-- **Act on a structured reply** (shipped, 9.22; Add to Reminders with 9.10's Reminders). An Event card
-  with "Add to Calendar", a contact with "Add to Contacts", any shape's card with "Run a shortcut": a
-  structured reply is data, so a button can hand it to an app.
+- **Act on a structured reply** (shipped, 9.22). An Event card with "Add to Calendar", a contact
+  with "Add to Contacts", a reminder with "Add to Reminders" (at once, with Undo), any shape's card
+  with "Run a shortcut": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step
   between chatting and an agent doing things._
 
@@ -380,7 +380,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   join skills and their MCP servers join MCP. Update pulls a git plugin's changes.
   _Idea: a plugin is packaging, not a new kind of thing: prompts (commands), instructions loaded when
   needed (skills) and tools from other programs (MCP), installed and shared together._
-- **Mac tools** (Shortcuts and opening links and apps shipped, 9.10; calendar and reminders next).
+- **Mac tools** (shipped, 9.10: Shortcuts, opening links and apps, and Calendar and Reminders once
+  you turn them on in Settings → Tools).
   Run Apple Shortcuts as tools, read your calendar and reminders, open URLs and apps. A menu bar app is close to the rest of the Mac, and these are cheap to build.
 - **Run code** (shipped, 9.11). A sandboxed Python or JavaScript tool for sums, data and quick scripts,
   with copies of the chat's files to read; it can't reach the network or your files, so it doesn't ask.
@@ -557,6 +558,8 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   are running, and quit only on your yes.
 - **Only the task counts as a task** (from Review 4 of Phase 9). A message you send later in a
   task's chat is an ordinary reply: 20 steps, and not in the menu bar's count.
+- **Undo what the model added to Calendar or Reminders** (from 9.10). An "Added: …" chip with Undo
+  and Open on the tool's row, as remember has.
 - **Shortcuts in local-only mode** (from Review 4 of Phase 9). Leave them out, or say on the card
   that a shortcut may go online.
 - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). Keep each server's tool

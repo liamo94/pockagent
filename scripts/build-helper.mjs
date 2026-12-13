@@ -13,12 +13,21 @@ if (process.platform !== 'darwin') process.exit(0)
 const sources = readdirSync(SOURCE)
   .filter((name) => name.endsWith('.swift'))
   .map((name) => join(SOURCE, name))
-const newest = Math.max(...[...sources, 'scripts/build-helper.mjs'].map((path) => statSync(path).mtimeMs))
+const PLIST = join(SOURCE, 'Info.plist')
+const newest = Math.max(...[...sources, PLIST, 'scripts/build-helper.mjs'].map((path) => statSync(path).mtimeMs))
 if (existsSync(OUT) && statSync(OUT).mtimeMs > newest) process.exit(0)
 
 mkdirSync('out/helper', { recursive: true })
 process.stdout.write('Building the Swift helper…\n')
-// Apple Intelligence needs Apple silicon and macOS 26, so that's all it's built for.
-execFileSync('xcrun', ['swiftc', '-O', '-target', 'arm64-apple-macos26.0', ...sources, '-o', OUT], {
+// Apple Intelligence needs Apple silicon and macOS 26, so that's all it's built for. Its Info.plist
+// goes inside the binary, so macOS can name it when it asks about your calendar (9.10). Each rebuild
+// is a new program to macOS, so in development it may ask again after one.
+const plist = ['-Xlinker', '-sectcreate', '-Xlinker', '__TEXT', '-Xlinker', '__info_plist', '-Xlinker', PLIST]
+execFileSync('xcrun', ['swiftc', '-O', '-target', 'arm64-apple-macos26.0', ...sources, ...plist, '-o', OUT], {
+  stdio: 'inherit',
+})
+// Signed again (ad hoc) under its bundle ID, so the signature covers the Info.plist and macOS knows
+// it by that name rather than the file's.
+execFileSync('codesign', ['--sign', '-', '--force', '--identifier', 'co.liamo.pockagent.helper', OUT], {
   stdio: 'inherit',
 })

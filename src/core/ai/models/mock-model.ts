@@ -322,6 +322,21 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'Let me see what shortcuts you have. ',
     toolCall: { toolName: 'list_shortcuts', input: {} },
   },
+  calendar: {
+    about: 'reads today’s events with calendar_events (9.10; Calendar has to be on in Settings → Tools)',
+    text: 'Let me look at your calendar. ',
+    toolCall: { toolName: 'calendar_events', input: {} },
+  },
+  reminders: {
+    about: 'lists your open reminders with list_reminders (9.10; Reminders has to be on in Settings → Tools)',
+    text: 'Let me look at your reminders. ',
+    toolCall: { toolName: 'list_reminders', input: {} },
+  },
+  'add-reminder': {
+    about: 'adds the rest of your message as a reminder with add_reminder, which asks first (9.10)',
+    text: 'I’ll add that. ',
+    toolCall: { toolName: 'add_reminder', input: { title: 'pockagent test, delete me' } },
+  },
   'needs-harness': {
     about:
       'answers as a chat model asked to change files it can’t (9.17): in a chat with a folder, it ends with the marker that shows the Continue in Claude Code note',
@@ -502,6 +517,8 @@ export function exampleOf(schema: Record<string, unknown>, key = 'value'): unkno
       if (s.format === 'date') return '2026-12-08'
       // An event's times as Calendar reads them, so Add to Calendar can be tried (9.22).
       if (/^(start|end)/i.test(key)) return /^start/i.test(key) ? '2026-12-08T13:00' : '2026-12-08T14:00'
+      // And a reminder's, so Add to Reminders can be (9.10).
+      if (/^due/i.test(key)) return '2026-12-08T09:00'
       return `Example ${key.replace(/[_-]+/g, ' ')}`
   }
 }
@@ -617,6 +634,9 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   const fact = message.trim().split(/\s+/).slice(1).join(' ')
   if (scenario?.toolCall?.toolName === 'remember' && fact)
     return { ...scenario, toolCall: { toolName: 'remember', input: { fact } } }
+  // "add-reminder Call Sam" adds "Call Sam" (9.10).
+  if (scenario?.toolCall?.toolName === 'add_reminder' && fact)
+    return { ...scenario, toolCall: { toolName: 'add_reminder', input: { title: fact } } }
   // "fetch https://…" reads that link, and "open-link https://…" opens it (9.10).
   const link = /https?:\/\/\S+/.exec(message)?.[0]
   const linked = scenario?.toolCall?.toolName
