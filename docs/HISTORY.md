@@ -450,3 +450,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.21 A remember tool:** the model saves a lasting fact to your memory, shown as "Remembered: …"
   with Undo, asking first only after the reply has read outside text. Memory by relevance follows.
   #222
+- **9.14 Background tasks:** ⌘K's "Do in the background…" or ⌥↩ starts a new chat that runs without
+  opening, counted in the menu bar; it gets 50 steps before asking, cards wait and ping you, and a
+  notification says when it's done. #223
