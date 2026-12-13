@@ -345,6 +345,14 @@ screen.
     its scanned pages could go as pictures instead (PDFKit draws them already, in
     `native/helper/scans.swift`), so charts and handwriting count, at about 1,000 tokens a page
     and so fewer pages. A choice on the chip, or by itself when they fit.
+  - **Stop reading a scan when its chip goes** (from Review 4 of Phase 8). Removing a scanned
+    PDF's chip leaves Vision reading up to 100 pages in the helper (`ScanReader` in
+    `core/ai/context/scans.ts` takes no signal). Stop the helper once no chip or send is waiting
+    for that reading, as × stops a transcription (7.22).
+  - **Read a failed scan again** (from Review 4 of Phase 8). When Vision fails, the PDF is saved
+    with the text it has (`read: 0`), so a sent one never gets its scans read: `readOldScans`
+    only looks at PDFs saved before 8.9. Offer "Read scan again" on its chip, or try again on the
+    next send while the app is open.
   - **Read with Pages for sent files** (from 8.11). "Read with Pages/Numbers/Keynote" is only on
     the composer's chip (`readDraftWithApp` in `renderer/src/lib/attach.ts`). A text-only file
     already in a chat could be exported the same way and its text saved

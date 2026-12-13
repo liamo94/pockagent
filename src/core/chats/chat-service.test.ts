@@ -414,6 +414,29 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
       expect(read).toHaveBeenCalledOnce()
     })
+
+    it('tries an old file that can’t be read again only once, and sends it as before', async () => {
+      const read = vi.fn<typeof readDocument>(() => {
+        throw new Error('Broken.')
+      })
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Noted.']) })
+      const { store, service, unseen } = setup(chatModel, { readsPdf: true, readDocument: read })
+      const chat = await store.createChat(model)
+      await store.addMessage({
+        chatId: chat.id,
+        role: 'user',
+        parts: textParts('Here'),
+        attachments: [
+          { ...deck(), document: { format: 'powerpoint', chars: 30, words: 3, parts: 2 }, text: '## Slide 1\nSales' },
+        ],
+      })
+      await service.send(chat.id, 'What’s in it?', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+      expect(shape(chatModel.doStreamCalls[0]!)).toContainEqual(expect.stringContaining('Sales'))
+      await service.send(chat.id, 'And?', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+      expect(read).toHaveBeenCalledOnce()
+    })
   })
 
   it('asks for a short reply to a quick answer, and only to that reply', async () => {

@@ -993,12 +993,15 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       send meanwhile: sending waits for the same reading, which runs once per PDF. Saved with the
       message, so it's never read again.
     - **Up to 100 scanned pages,** the providers' PDF page limit; the text names the rest as
-      unread. Vision takes a fraction of a second a page once it's loaded (its first use after a
+      unread, in runs (`[Pages 101–120 and 125 are scans not read]`), since the typed pages
+      between them went (Review 4: it named the first to the last as one run). Vision takes a fraction of a second a page once it's loaded (its first use after a
       restart of the Mac takes longer).
     - **Scans sent before 8.9** have no text saved: the first reply that sends one as text reads
-      it then and saves it with the message (`readOldScans` in `core/chats/chat-runner.ts`).
-    - When Vision fails, the PDF goes as the text it has, a toast says why, and the next attempt
-      tries again. Off a Mac, scans go as before.
+      it then and saves it with the message (`readOldScans` in `core/chats/chat-runner.ts`). One
+      that can't be read at all is tried once while the app is open, not on every send (Review 4).
+    - When Vision fails, the PDF goes as the text it has and a toast says why. Attaching it again
+      tries again; one already sent keeps the text it went with (a follow-up). Off a Mac, scans go
+      as before.
   - **Main reads the PDF** when you attach it, for the chip, and again when you send it, to save
     its text with the message (`attachments.extracted_text`), so a model that needs the text
     later doesn't read the PDF again. Attaching up to 20 MB; requests top out at 32 MB, and a PDF
@@ -1042,14 +1045,18 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       picture, as 8.9 does for scans.
     - **The chip says so:** "PowerPoint · 12 slides · 8 pictures", "· 8 pictures, not seen" when
       the model can't see, "· without pictures" when you turned them off, and how they go on
-      hover (charts too). What the model reads shows each picture where it sits in the text.
+      hover (charts too). What the model reads shows each picture where it sits in the text, and
+      only those that go to the chat's model: one turned off, past a file's 20 or for a model that
+      can't see shows its line saying why, as the request has it (Review 4: all of them showed,
+      as if sent). The cap of 50 a request isn't shown there, as it depends on the rest of the chat.
     - **"Send without pictures"** in a Word or PowerPoint chip's ⋯ menu in the composer, and "Send
       without pictures from now on" (or with) on a sent one, with a toast and Undo, like a PDF's
       Send as text. Saved with the message (`attachments.document.noPictures`). The file is still
       named where each picture was, "(not sent)".
     - **Files sent before 8.10** are read again from the file kept with the message the first
       time a reply sends them (`readOldDocuments` in `core/chats/chat-runner.ts`), so they get
-      their pictures and charts; that reply writes the chat to the cache again from there.
+      their pictures and charts; that reply writes the chat to the cache again from there. One
+      that can't be read is tried once while the app is open, not on every send (Review 4).
     - **How they're got:** not saved separately. The first reply that sends them takes them out of
       the file in the worker, and the helper's `shrink` (`native/helper/pictures.swift`, ImageIO)
       makes big ones small enough and turns TIFF and BMP into PNG or JPEG; PNG, JPEG, GIF and WebP
@@ -1096,7 +1103,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       gives the sandboxed app access; AppleScript's own `open` didn't) and AppleScript exports
       it as `.docx`, `.xlsx` or `.pptx`, which takes the chip's place ("Report.docx", "Exported
       from Report.pages" on hover) and is read like any Office file, pictures and charts included.
-      The app quits afterwards only if it wasn't open. macOS asks once whether pockagent may
+      The app quits afterwards only if it wasn't open. When exporting fails, the script still
+      closes the document and quits an app it opened, then reports the error (Review 4); a
+      refused permission can't, as the app then takes no orders. macOS asks once whether pockagent may
       control the app. A missing app, a refused permission, and an app waiting on a welcome
       screen (2 minutes) each get a sentence. Numbers' "Export Summary" sheet is left out.
     - **Learned driving Numbers live** (four tries, `exportScript` in `mac-documents.ts`): an
@@ -1203,7 +1212,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     transcribed like any audio, by the Mac or OpenAI as Settings says.
     - **Read from its path,** where it has one (a drop, Attach file…, `@path`: `api.pathForFile`,
       and `folders.open` finds a video rather than reading it), so a video of any size never
-      loads in the window. A paste with no path sends its bytes, up to 500 MB.
+      loads in the window. A paste with no path sends its bytes, up to 500 MB, checked before
+      they're read in the window (Review 4: a bigger one was read whole, then refused by main).
     - **The soundtrack is what's kept, not the video,** which can be gigabytes: `Call.mov` becomes
       `Call.m4a`, and the chip says "12:00 · 1,500 words · from video" (`audio.video` names the
       video). The chip says "Taking the sound out…", then "Transcribing…" (a `soundtrack-taken`
@@ -1226,13 +1236,17 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     - **Per recording, when you ask:** "Who said what" in an audio chip's ⋯ menu in the composer
       transcribes it again with speaker labels (one paid call; "Telling voices apart…", × stops
       it). The transcript becomes a line per turn, "Speaker 1: …", numbered as voices first
-      speak, and the chip says "2 speakers". Works for a video's soundtrack (8.13) too.
+      speak, and the chip says "2 speakers". Works for a video's soundtrack (8.13) too. The chip's
+      word count leaves out the labels (Review 4: "Speaker 1:" counted as two words a turn).
     - **"Name speakers…"** then names them: "Speaker 1" becomes "Sam" in what the model reads
       (`namedTranscript`), and in What the model reads. The transcript keeps its labels, so names
       can change; one left empty stays Speaker N. Saved with the message (`audio.names`).
     - **Longer than 15 minutes** (Google's limit with speaker labels) goes in 15-minute parts,
       cut on the Mac with `avconvert` (`splitAudio`); each part starts with a line saying where,
-      and that its speaker numbers start again, since Google numbers each part afresh.
+      and that its speaker numbers start again, since Google numbers each part afresh. Name
+      speakers… says so for such a recording: a name is only sure to fit in the first part. Each
+      part is logged in Usage once it's done, so parts paid for before a later one fails, or you
+      stop it, still count (Review 4: nothing was logged unless every part worked).
     - **Google's reply has the labels, the AI SDK's transcript doesn't:** `transcribe()` keeps
       each segment's text and times but drops its `speaker`, so `labelSpeakers` calls the model's
       `doGenerate` and reads the reply's `word_info` annotations itself.

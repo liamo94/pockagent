@@ -27,6 +27,9 @@ describe('readPdf', () => {
     expect(pdfText([{ text: 'Typed.' }, { text: 'Read.', fromScan: true }, { text: '' }], [4, 5])).toBe(
       '[Page 1]\nTyped.\n\n[Page 2, read from a scan]\nRead.\n\n[Pages 4–5 are scans not read]',
     )
+    // Typed pages between unread scans aren't named as unread.
+    expect(pdfText([], [101, 102, 103, 107, 110, 111])).toBe('[Pages 101–103, 107 and 110–111 are scans not read]')
+    expect(pdfText([], [7])).toBe('[Page 7 is a scan not read]')
   })
 
   it('leaves the bytes it was given alone', async () => {

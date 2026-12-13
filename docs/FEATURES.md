@@ -131,6 +131,10 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Scanned pages as pictures** (Ongoing). For a model that sees images but can't read PDFs, the
   pages themselves rather than their read text, so charts and handwriting count, at about 1,000
   tokens a page.
+- **Stop reading a scan when its chip goes** (Ongoing, from Review 4 of Phase 8). Removing a
+  scanned PDF from the composer leaves the Mac reading up to 100 of its pages.
+- **Read a failed scan again** (Ongoing, from Review 4 of Phase 8). A scan Vision couldn't read
+  goes as the text it has from then on; its chip could offer to try again.
 - **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
   sending only the passages that match each question would keep the context small.
   _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,

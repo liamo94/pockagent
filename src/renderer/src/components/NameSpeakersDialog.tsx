@@ -16,6 +16,8 @@ export function NameSpeakersDialog() {
   )
   const nameSpeakers = useStore((s) => s.nameSpeakers)
   const open = !!naming && !!audio?.audio?.speakers
+  // A recording told apart in 15-minute parts numbers its voices afresh in each (joinParts).
+  const parts = !!audio?.audio?.transcript.startsWith('[Part ')
   return (
     <Dialog open={open} onOpenChange={(next) => !next && nameSpeakers(null)}>
       <DialogContent className="gap-3 bg-popover p-4 sm:max-w-sm">
@@ -25,6 +27,8 @@ export function NameSpeakersDialog() {
           </DialogTitle>
           <DialogDescription>
             The model reads these names in place of Speaker 1, 2… in {audio?.name}. Leave one empty to keep its number.
+            {parts &&
+              ' It went in parts, and each numbers its voices afresh, so a name is only sure to be right in the first part.'}
           </DialogDescription>
         </DialogHeader>
         {/* Keyed by the recording, so the fields start from its names each time it opens. */}

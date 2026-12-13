@@ -113,8 +113,10 @@ export function macDocuments(run: RunProgram = runProgram): MacDocuments {
 /**
  * The AppleScript that has `app`, which already has the file open, export it to the first
  * argument, then close it, and quit when the third says so. It waits for the document named by the
- * second (opening takes a moment, and importing an `.xls` longer). The paths and names come in as
- * arguments, so nothing in a file name can change the script.
+ * second (opening takes a moment, and importing an `.xls` longer). When the export fails, it still
+ * closes the document and quits as asked, then passes the error on, so the app isn't left with a
+ * file whose folder is gone. The paths and names come in as arguments, so nothing in a file name
+ * can change the script.
  */
 export function exportScript(app: ExportApp, as: string): string {
   return [
@@ -126,10 +128,18 @@ export function exportScript(app: ExportApp, as: string): string {
     '      if found is not {} then exit repeat',
     '      delay 0.5',
     '    end repeat',
-    '    if found is {} then error "It didn’t open the file."',
-    '    set opened to item 1 of found',
-    `    export opened to (POSIX file (item 1 of argv)) as ${as}`,
-    '    close opened saving no',
+    '    try',
+    '      if found is {} then error "It didn’t open the file."',
+    '      set opened to item 1 of found',
+    `      export opened to (POSIX file (item 1 of argv)) as ${as}`,
+    '      close opened saving no',
+    '    on error message number code',
+    '      try',
+    '        close (documents whose name starts with (item 2 of argv)) saving no',
+    '      end try',
+    '      if (item 3 of argv) is "quit" then quit',
+    '      error message number code',
+    '    end try',
     '    if (item 3 of argv) is "quit" then quit',
     '  end tell',
     'end run',

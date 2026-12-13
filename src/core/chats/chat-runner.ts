@@ -138,6 +138,11 @@ function continued(reply: TokenUsage, more: TokenUsage): TokenUsage {
  */
 export class ChatRunner {
   private runs = new Map<string, Run>()
+  /**
+   * Old scans and Office files that couldn't be read again (readOldScans, readOldDocuments), by
+   * attachment, so a broken one isn't read again on every send while the app is open.
+   */
+  private unreadable = new Set<string>()
 
   constructor(private deps: RunnerDeps) {}
 
@@ -538,7 +543,7 @@ export class ChatRunner {
   /**
    * Scans sent before pockagent read them (8.9) have no text saved. The first reply that sends
    * one as text reads it now and saves what it read with it, so it's read once. Resolves to
-   * whether there were any.
+   * whether it saved any.
    */
   private async readOldScans(chat: Chat, messages: Message[]): Promise<boolean> {
     const { readPdf, store } = this.deps
@@ -548,21 +553,27 @@ export class ChatRunner {
       pdfs.map((a) => a.pdf!),
       pdfPageLimit(await this.infoOf(chat.model)),
     )
-    const old = pdfs.filter((a, i) => !asFiles[i] && a.pdf!.scanned === undefined && a.pdf!.chars === 0)
+    const old = pdfs.filter(
+      (a, i) => !asFiles[i] && a.pdf!.scanned === undefined && a.pdf!.chars === 0 && !this.unreadable.has(a.id),
+    )
+    let saved = false
     for (const a of old) {
       const stored = await store.getAttachmentData(a.id)
-      if (!stored) continue
       // One that can't be read at all goes as before, saying it has no text.
-      const read = await readPdf(a.name, stored.data).catch(() => null)
-      if (read) await store.setPdfText(a.id, read.text, read.info)
+      const read = stored && (await readPdf(a.name, stored.data).catch(() => null))
+      if (!read) this.unreadable.add(a.id)
+      else {
+        await store.setPdfText(a.id, read.text, read.info)
+        saved = true
+      }
     }
-    return old.length > 0
+    return saved
   }
 
   /**
    * Word and PowerPoint files sent before pockagent read their pictures and charts (8.10) are
    * read again from the file kept with the message the first time a reply sends them, and saved,
-   * so their pictures go from then on. Resolves to whether there were any.
+   * so their pictures go from then on. Resolves to whether it saved any.
    */
   private async readOldDocuments(messages: Message[]): Promise<boolean> {
     const { store } = this.deps
@@ -577,17 +588,22 @@ export class ChatRunner {
           a.document &&
           a.document.format !== 'excel' &&
           !a.document.pictures &&
-          documentType(a.name)?.reading === 'office',
+          documentType(a.name)?.reading === 'office' &&
+          !this.unreadable.has(a.id),
       )
+    let saved = false
     for (const a of old) {
       const format = documentFormat(a.name)
       const stored = format && (await store.getAttachmentData(a.id))
-      if (!format || !stored) continue
       // One that can't be read now goes as before.
-      const done = await read(a.name, format, stored.data).catch(() => null)
-      if (done) await store.setDocumentText(a.id, done.text, done.info)
+      const done = format && stored && (await read(a.name, format, stored.data).catch(() => null))
+      if (!done) this.unreadable.add(a.id)
+      else {
+        await store.setDocumentText(a.id, done.text, done.info)
+        saved = true
+      }
     }
-    return old.length > 0
+    return saved
   }
 
   /** Whether replies go without tools, so the system prompt starts with the no-tools note. */

@@ -105,7 +105,8 @@ export interface AttachmentText {
   name: string
   text: string
   kind: AttachmentTextKind
-  pictures?: { list: DocumentPicture[]; file: AttachmentFile }
+  /** `off` when you chose to send it without them. */
+  pictures?: { list: DocumentPicture[]; file: AttachmentFile; off?: boolean }
 }
 
 /** A file waiting in the composer. `url` shows an image's thumbnail. */

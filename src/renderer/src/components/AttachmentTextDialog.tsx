@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AudioLinesIcon, FileTextIcon, FolderIcon, GlobeIcon, ImageIcon, MessagesSquareIcon } from 'lucide-react'
-import { documentRuns, pictureMarker } from '@shared/documents'
+import { seesImages } from '@shared/capabilities'
+import { currentModelInfo } from '@shared/command-context'
+import { documentRuns, pictureMarker, PICTURES_A_FILE, type PictureGoing } from '@shared/documents'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api, reportErrors } from '@/lib/api'
 import { useStore, type AttachmentText, type AttachmentTextKind } from '@/lib/store'
@@ -74,7 +76,8 @@ export function AttachmentTextDialog() {
 
 /**
  * A Word or PowerPoint file's text with each picture where it sat, named by the line the model
- * gets, and shown as the model would get it (8.10).
+ * gets, and shown as the model would get it (8.10): only the pictures that go to this chat's
+ * model, the others named with why not, as in the request (picturePlan).
  */
 function WithPictures({
   shown,
@@ -83,19 +86,37 @@ function WithPictures({
   shown: AttachmentText
   pictures: NonNullable<AttachmentText['pictures']>
 }) {
+  const sees = useStore((s) => seesImages(currentModelInfo(s)))
+  const { list, off } = pictures
+  // How each would go, as picturePlan says, but for the cap on a whole request, which depends on the chat.
+  const planned = useMemo(() => {
+    let inFile = 0
+    return list.map((p): PictureGoing => {
+      if (p.unreadable) return 'unreadable'
+      if (off) return 'off'
+      if (!sees) return 'unseen'
+      return inFile++ < PICTURES_A_FILE ? 'sent' : 'file-cap'
+    })
+  }, [list, off, sees])
   const [urls, setUrls] = useState<(string | null)[] | null>(null)
   useEffect(() => {
+    const sending = planned.flatMap((going, i) => (going === 'sent' ? [i] : []))
+    if (sending.length === 0) return
     let made: (string | null)[] = []
     let gone = false
     reportErrors(
       api.attachments
         .pictures(
           pictures.file,
-          pictures.list.map((p) => p.path),
+          sending.map((i) => list[i]!.path),
         )
         .then((got) => {
           if (gone) return
-          made = got.map((p) => (p ? URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.mediaType })) : null))
+          made = list.map(() => null)
+          sending.forEach((at, n) => {
+            const p = got[n]
+            made[at] = p ? URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.mediaType })) : null
+          })
           setUrls(made)
         }),
     )
@@ -103,9 +124,8 @@ function WithPictures({
       gone = true
       for (const url of made) if (url) URL.revokeObjectURL(url)
     }
-  }, [pictures])
-  const { list } = pictures
-  const going = (i: number) => (list[i]!.unreadable ? 'unreadable' : urls && !urls[i] ? 'failed' : 'sent')
+  }, [pictures.file, list, planned])
+  const going = (i: number): PictureGoing => (planned[i] === 'sent' && urls && !urls[i] ? 'failed' : planned[i]!)
   const runs = documentRuns(
     shown.text,
     list,
