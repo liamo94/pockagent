@@ -467,4 +467,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.10 Calendar and Reminders, and 9.22's Add to Reminders:** switches in Settings → Tools (the
   only time macOS asks, in the helper's own name); `calendar_events` and `list_reminders` read
   without asking, `add_calendar_event` and `add_reminder` ask on the card; a Reminder card adds at
-  once with Undo. #PR
+  once with Undo. #227
