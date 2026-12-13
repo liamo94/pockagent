@@ -376,8 +376,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   for Raycast and Alfred, and App Intents for Spotlight and Shortcuts.
 - **A command-line tool** (Phase 10). `git diff | pockagent ask "review this"` prints the reply
   and keeps the chat in your history. It goes through the running app, which holds the keys.
-- **Share setup with Claude Code** (Phase 9). Use the MCP servers, skills and plugins you've set
-  up for Claude Code, and pick up changes to them, rather than setting them up twice.
+- **Share setup with Claude Code** (MCP shipped, 9.24; skills and plugins with 9.8 and 9.9). The MCP
+  servers you set up for Claude Code show in pockagent, read and never changed: user ones in every
+  chat, a folder's in chats linked to it (its `.mcp.json` asks once), picked up without a restart,
+  and copied to pockagent to edit.
 - **Plugins for pockagent itself** (Later). Plugins that add commands, renderers or panels to the
   app, beyond Claude Code's plugins (Phase 9). They'd run inside an app holding your keys and
   chats, so they wait until MCP and skills show what's missing.

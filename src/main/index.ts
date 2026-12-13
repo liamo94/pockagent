@@ -1,3 +1,5 @@
+import { unwatchFile, watchFile } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, dialog, nativeTheme, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
@@ -16,6 +18,9 @@ import { ToolRegistry } from '@core/ai/tools/tool'
 import { oauthName, secretHeaderName, secretName } from '@core/ai/mcp/config'
 import { OAuth, type OAuthState } from '@core/ai/mcp/oauth'
 import { McpServers } from '@core/ai/mcp/servers'
+import { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
+import { McpSetup } from '@core/ai/mcp/setup'
+import { isClaudeCodeServer } from '@shared/mcp'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -30,7 +35,7 @@ import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
 import { today } from '@shared/placeholders'
-import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
+import { LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
@@ -277,9 +282,13 @@ async function start(): Promise<void> {
   const mcpSecrets = new KeyVault(join(dataDir, 'mcp-secrets.json'))
   const secretsOf = async (names: string[], key: (name: string) => string): Promise<Record<string, string>> =>
     Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await mcpSecrets.get(key(name))) ?? ''])))
+  // Claude Code's servers (9.24), read from ~/.claude.json and folders' .mcp.json, never written.
+  const claudeCode = new ClaudeCodeServers({ home: () => homedir() })
+  const mcpSetup = new McpSetup({ settings: () => settings.settings, claudeCode })
   const mcp = new McpServers({
-    configs: () => settings.settings.mcpServers,
+    configs: () => mcpSetup.configs(),
     secrets: async (serverId) => {
+      if (isClaudeCodeServer(serverId)) return claudeCode.secrets(serverId)
       const config = settings.settings.mcpServers.find((c) => c.id === serverId)
       return {
         env: await secretsOf(config?.secretEnv ?? [], (name) => secretName(serverId, name)),
@@ -301,12 +310,20 @@ async function start(): Promise<void> {
     onChange: () => emit({ type: 'mcp-changed' }),
     version: app.getVersion(),
   })
-  const reachable = (serverId: string | undefined): boolean => {
-    if (!settings.settings.localOnly) return true
-    const config = settings.settings.mcpServers.find((c) => c.id === serverId)
-    return config?.type === 'http' && !!config.url && isLocalAddress(config.url)
+  tools.addSource(() => mcp.tools().filter((tool) => !tool.server || mcpSetup.reachable(tool.server)))
+  // A change to Claude Code's files reaches pockagent without a restart: they're checked every few
+  // seconds (Claude Code replaces ~/.claude.json whole, which a file watch would lose).
+  const watchedMcpFiles = new Set<string>()
+  const watchClaudeCode = (): void => {
+    for (const file of claudeCode.files()) {
+      if (watchedMcpFiles.has(file)) continue
+      watchedMcpFiles.add(file)
+      watchFile(file, { interval: 3000 }, (now, before) => {
+        if (now.mtimeMs !== before.mtimeMs) void mcp.sync()
+      })
+    }
   }
-  tools.addSource(() => mcp.tools().filter((tool) => reachable(tool.server)))
+  watchClaudeCode()
   const approvals = new Approvals({
     allowed: async (chatId, tool, scope) => {
       if (settings.settings.alwaysAllowedTools.includes(tool)) return 'everywhere'
@@ -328,7 +345,20 @@ async function start(): Promise<void> {
     emit,
     tools,
     approve: approvals.approve,
-    prepareTools: (chat) => mcp.ensure(mcp.enabledIds().filter((id) => !chat.mcpOff.includes(id) && reachable(id))),
+    prepareTools: (chat) => {
+      const ids = mcpSetup.usedBy(chat)
+      watchClaudeCode()
+      return mcp.ensure(ids)
+    },
+    mcpFor: (chat) => mcpSetup.usedBy(chat),
+    folderServers: (chat) => mcpSetup.folderQuestion(chat),
+    answerFolderServers: async (folder, allow) => {
+      const now = settings.settings.claudeCodeMcp
+      settings.update({
+        claudeCodeMcp: { ...now, folders: { ...now.folders, [folder]: allow ? 'allowed' : 'denied' } },
+      })
+      await mcp.sync()
+    },
     signIn: (serverId, signal) => mcp.signIn(serverId, signal),
     onNeedsYou: (chatId, tool) => {
       if (!settings.settings.notifications) return
@@ -464,6 +494,8 @@ async function start(): Promise<void> {
     approvals,
     mcp,
     mcpSecrets,
+    mcpSetup,
+    claudeCode,
     state,
     commands,
     clipboard,
@@ -507,6 +539,7 @@ async function start(): Promise<void> {
     })
   })
   app.on('will-quit', () => {
+    for (const file of watchedMcpFiles) unwatchFile(file)
     clearInterval(purgeTimer)
     store.close()
     clearCopies()

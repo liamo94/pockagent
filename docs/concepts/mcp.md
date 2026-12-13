@@ -98,9 +98,18 @@ without it). The same card comes up mid-reply when a tool call finds the sign-in
 not, the way ours do. Settings shows roughly how many for each server. A server with 30 tools can
 add thousands of tokens, which is why agents increasingly load tools only when they're needed.
 
-Claude Code also speaks MCP. pockagent turns it off there for now (`mcpServers: {}` in
-`core/ai/harness/claude-code/cli.ts`), because Claude Code runs as plain chat. Reading the servers
-you set up for Claude Code is 9.24.
+## Claude Code's servers
+
+MCP's config has become a shared format: Claude Code, Claude Desktop, Cursor and others describe
+servers the same way (`mcpServers`, each with a `command` or a `url`). pockagent reads the ones you
+set up for Claude Code (9.24, `claude-code.ts`), without changing them: your user ones in
+`~/.claude.json` go to every chat, and a folder's (in `~/.claude.json`, or its `.mcp.json`) to chats
+linked to that folder. A `.mcp.json` comes with a repo, so it could start anything: pockagent asks
+once per folder before using it, unless you already answered in Claude Code. `McpSetup` (`setup.ts`)
+decides which servers each chat gets.
+
+Claude Code itself runs inside pockagent with MCP off (`mcpServers: {}` in
+`core/ai/harness/claude-code/cli.ts`), because it runs as plain chat.
 
 Not supported yet: resources, prompts, and the requests a server can make of the client (sampling,
 asking for roots). pockagent answers `ping`, and says it doesn't support the rest.

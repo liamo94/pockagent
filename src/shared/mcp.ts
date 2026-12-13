@@ -56,7 +56,15 @@ export interface McpServerInfo {
   transport: McpTransportKind | null
   /** Whether you're signed in to it with OAuth (9.7). */
   signedIn: boolean
+  /**
+   * Set up in Claude Code, which pockagent reads (9.24): user ones go to every chat, a folder's
+   * (`local`, or its `.mcp.json`: `project`) to chats linked to that folder.
+   */
+  claudeCode?: { scope: 'user' | 'local' | 'project'; folder?: string; waiting?: true }
 }
+
+/** Whether a server ID is one of Claude Code's, read rather than added here (9.24). */
+export const isClaudeCodeServer = (id: string): boolean => id.startsWith('cc-')
 
 /** A server you're adding or changing: its settings, and its secret values to keep in the Keychain. */
 export interface McpServerInput {
@@ -86,8 +94,10 @@ export function serverIdOf(name: string, taken: string[]): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 24) || 'server'
-  let id = base
-  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`
+  // `cc-` is how Claude Code's servers are told apart (9.24).
+  let id = base.startsWith('cc-') ? `my-${base}` : base
+  const start = id
+  for (let n = 2; taken.includes(id); n++) id = `${start}-${n}`
   return id
 }
 

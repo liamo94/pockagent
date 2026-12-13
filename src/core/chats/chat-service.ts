@@ -79,6 +79,12 @@ interface Deps {
   prepareTools?: (chat: Chat) => Promise<{ id: string; name: string; error: string; signIn?: true }[]>
   /** Signs in to a web MCP server in your browser, then connects to it again (9.7). */
   signIn?: (serverId: string, signal: AbortSignal) => Promise<void>
+  /** The MCP servers a chat uses, by ID: its own, and Claude Code's for it (9.24). */
+  mcpFor?: (chat: Chat) => string[]
+  /** The chat's folder's `.mcp.json` servers that wait for your yes (9.24), or null. */
+  folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
+  /** Keeps your answer about a folder's `.mcp.json` servers. */
+  answerFolderServers?: (folder: string, allow: boolean) => Promise<void> | void
   /**
    * Reads a document's text: in the app through DocumentReader (a worker thread, or macOS for the
    * formats only it reads); here by default, Office and OpenDocument files only.
@@ -145,6 +151,11 @@ export class ChatService {
   /** Answers a running reply's sign-in card (9.7): sign in now, or go on without the server. */
   answerSignIn(chatId: string, serverId: string, signIn: boolean): void {
     this.runner.answerSignIn(chatId, serverId, signIn)
+  }
+
+  /** Answers a running reply's question about its folder's `.mcp.json` servers (9.24). */
+  answerFolderServers(chatId: string, allow: boolean): void {
+    this.runner.answerFolderServers(chatId, allow)
   }
 
   /** Answers the running reply's step-limit question (9.5). */

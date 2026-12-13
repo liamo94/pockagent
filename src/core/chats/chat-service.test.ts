@@ -108,6 +108,9 @@ function setup(
     prepareTools?: (chat: Chat) => Promise<{ id: string; name: string; error: string; signIn?: true }[]>
     /** Signs in to a web MCP server (9.7). */
     signIn?: (serverId: string, signal: AbortSignal) => Promise<void>
+    /** A folder's .mcp.json servers waiting for a yes, and your answer (9.24). */
+    folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
+    answerFolderServers?: (folder: string, allow: boolean) => void
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -168,6 +171,8 @@ function setup(
     ...(options.readDocument ? { readDocument: async (...args) => options.readDocument!(...args) } : {}),
     ...(options.prepareTools ? { prepareTools: options.prepareTools } : {}),
     ...(options.signIn ? { signIn: options.signIn } : {}),
+    ...(options.folderServers ? { folderServers: options.folderServers } : {}),
+    ...(options.answerFolderServers ? { answerFolderServers: options.answerFolderServers } : {}),
   })
   return { store, service, events, unseen, titler, languageModel }
 }
@@ -1103,6 +1108,33 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect((await lastMessage(store, chat.id)).parts[0]).toMatchObject({ type: 'sign-in', state: 'skipped' })
       expect(signIn).toHaveBeenCalledOnce()
+    })
+
+    it('asks once about its folder’s .mcp.json servers before they start (9.24)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+      let answered: boolean | null = null
+      const folderServers = vi.fn((chat: Chat) =>
+        chat.folder && answered === null ? { folder: chat.folder, servers: ['db'] } : null,
+      )
+      const answerFolderServers = vi.fn((_folder: string, allow: boolean) => void (answered = allow))
+      const prepareTools = vi.fn(async () => [])
+      const { store, service } = setup(chatModel, { folderServers, answerFolderServers, prepareTools })
+      const chat = await store.createChat(model, { folder: '/dev/app' })
+      await service.send(chat.id, 'hi', [])
+      const card = async () =>
+        (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'folder-servers')
+      await vi.waitFor(async () => expect(await card()).toMatchObject({ state: 'asking', servers: ['db'] }))
+      // Nothing starts until you answer.
+      expect(prepareTools).not.toHaveBeenCalled()
+      service.answerFolderServers(chat.id, true)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(answerFolderServers).toHaveBeenCalledWith('/dev/app', true)
+      expect(prepareTools).toHaveBeenCalledOnce()
+      expect((await lastMessage(store, chat.id)).parts[0]).toMatchObject({ type: 'folder-servers', state: 'allowed' })
+      // Answered: the next reply doesn't ask.
+      await service.send(chat.id, 'again', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).parts.some((p) => p.type === 'folder-servers')).toBe(false)
     })
 
     it('logs a call stopped while it waited as stopped, not refused (9.3)', async () => {

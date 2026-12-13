@@ -154,6 +154,8 @@ export interface PockagentApi {
      * on with it, or go on without it.
      */
     answerSignIn(chatId: string, serverId: string, signIn: boolean): Promise<void>
+    /** Answers a running reply's question about its folder's `.mcp.json` servers (9.24). */
+    answerFolderServers(chatId: string, allow: boolean): Promise<void>
     /** Answers the running reply's step-limit question: keep going, or stop there (9.5). */
     keepGoing(chatId: string, yes: boolean): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
@@ -576,6 +578,10 @@ export interface PockagentApi {
     /** Signs in to a web server in your browser (9.7), and connects. Rejects with why it didn't work. */
     signIn(serverId: string): Promise<void>
     signOut(serverId: string): Promise<void>
+    /** Makes your own editable copy of one of Claude Code's servers, and turns Claude Code's off here (9.24). */
+    copyFromClaudeCode(serverId: string): Promise<void>
+    /** Whether to use a folder's `.mcp.json` servers in chats linked to it (9.24). */
+    answerFolder(folder: string, allow: boolean): Promise<void>
   }
   /** Images in replies (shared/reply-images.ts). */
   images: {
@@ -690,6 +696,7 @@ export const API_METHODS = {
     steer: true,
     keepGoing: true,
     answerSignIn: true,
+    answerFolderServers: true,
     edit: true,
     keep: true,
     switchBranch: true,
@@ -808,7 +815,17 @@ export const API_METHODS = {
     files: true,
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true },
-  mcp: { list: true, save: true, remove: true, setEnabled: true, restart: true, signIn: true, signOut: true },
+  mcp: {
+    list: true,
+    save: true,
+    remove: true,
+    setEnabled: true,
+    restart: true,
+    signIn: true,
+    signOut: true,
+    copyFromClaudeCode: true,
+    answerFolder: true,
+  },
   images: { fetch: true },
   previews: { open: true },
   privacy: {

@@ -278,17 +278,25 @@ export function WebToggle() {
 }
 
 /**
- * The MCP servers the chat uses (9.6): every server that's on, until you turn one off here for this
- * chat. Shown once you've added a server, where the model takes tools and local-only mode is off.
+ * The MCP servers the chat uses (9.6): every server that's on, yours and Claude Code's for its folder
+ * (9.24), until you turn one off here for this chat. Shown once there's a server, where the model
+ * takes tools and local-only mode is off.
  */
 export function McpPicker() {
   const provider = useCurrentProvider()
   const chat = useCurrentChat()
   const draft = useStore((s) => s.draftMcpOff)
+  const draftFolder = useStore((s) => s.draftFolder)
   const settings = useStore((s) => s.settings)
+  const all = useStore((s) => s.mcpServers)
   const setMcpOff = useStore((s) => s.setMcpOff)
   const showSetting = useStore((s) => s.showSetting)
-  const servers = settings?.mcpServers.filter((server) => server.enabled) ?? []
+  const folder = chat ? chat.folder : draftFolder
+  const servers = all
+    .filter(
+      (s) => s.config.enabled && (!s.claudeCode || s.claudeCode.scope === 'user' || s.claudeCode.folder === folder),
+    )
+    .map((s) => s.config)
   if (!settings || settings.localOnly || servers.length === 0 || provider?.clientTools === false) return null
   const off = chat ? chat.mcpOff : draft
   const on = servers.filter((server) => !off.includes(server.id)).length

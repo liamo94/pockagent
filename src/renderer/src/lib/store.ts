@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
+import type { McpServerInfo } from '@shared/mcp'
 import type {
   AppEvent,
   AttachmentFile,
@@ -196,6 +197,8 @@ interface State {
   draftWebSearch: boolean | null
   /** The MCP servers the new chat won't use (9.6), until it's created. */
   draftMcpOff: string[]
+  /** Every MCP server, yours and Claude Code's (9.24), for the composer's plug menu. */
+  mcpServers: McpServerInfo[]
   /** Where the tool log opens (9.3): a chat's runs, and a call to show, until it's shown. */
   toolLogFocus: { chatId: string; toolCallId?: string } | null
   /** Your home folder, which paths show as `~`. */
@@ -547,6 +550,7 @@ export const useStore = create<StoreState>()((set, get) => {
   const loadPersonas = async (): Promise<void> => set({ personas: await api.personas.list() })
   const loadProjects = async (): Promise<void> => set({ projects: await api.projects.list() })
   const loadMemories = async (): Promise<void> => set({ memories: await api.memory.list() })
+  const loadMcpServers = async (): Promise<void> => set({ mcpServers: await api.mcp.list() })
 
   /**
    * A message that starts "remember …" keeps the rest as a fact (rememberedFact), with Undo. The
@@ -887,6 +891,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'context-size':
         set({ contextSize: { chatId: event.chatId, size: event.size } })
         break
+      case 'mcp-changed':
+        void loadMcpServers()
+        break
       case 'steer-taken':
         set((s) => ({ steering: withoutKey(s.steering, event.chatId) }))
         break
@@ -997,6 +1004,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftFolder: null,
     draftWebSearch: null,
     draftMcpOff: [],
+    mcpServers: [],
     toolLogFocus: null,
     home: '',
     draftSystemPrompt: null,
@@ -1073,6 +1081,7 @@ export const useStore = create<StoreState>()((set, get) => {
         loadPersonas(),
         loadProjects(),
         loadMemories(),
+        loadMcpServers(),
       ])
       set({ settings, picks, home, chatFilter, ready: true })
     },
