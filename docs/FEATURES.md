@@ -352,7 +352,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: the model's turn ends at a tool call, so the app holds it and runs nothing until you say;
   a no goes back as a tool result, which the model can work around._
 - **Background tasks and scheduled prompts** (Phase 9).
-- **Skills** (Phase 9).
+- **Skills** (shipped, 9.8). Yours, Claude Code's and a linked folder's: the model sees each one's
+  name and description and loads it when a task matches; / in the composer picks one for a message.
   _Idea: a skill is a folder of instructions (and sometimes scripts) that the model only loads when
   a task needs it, so the context stays small until then._
 - **Plugins** (Phase 9). A folder with a manifest that can add slash commands, skills, MCP servers
@@ -476,6 +477,8 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **Pictures from MCP tools, a server's instructions, and MCP in ⌘K** (from 9.6). Images a tool
   returns go to models that see; a server's own advice on its tools may go in the system prompt;
   ⌘K turns servers off for a chat.
+- **A saved prompt with a skill** (from 9.8). Keep a skill picked from / with a saved prompt, loaded
+  when it runs.
 - **Servers whose sign-in won't register apps** (from 9.7). Some sign-in services don't allow
   dynamic registration; let you paste a client ID (and secret) made in the service's own settings.
 - **A web server's own messages** (from 9.7). Open Streamable HTTP's optional GET stream, so a web

@@ -27,6 +27,7 @@ import type {
 } from '@shared/types'
 import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '../ai/context/build-context'
 import { toSdkTools } from '../ai/loop/agent-loop'
+import type { Skill } from '../ai/skills/library'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -85,6 +86,10 @@ interface Deps {
   folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
   /** Keeps your answer about a folder's `.mcp.json` servers. */
   answerFolderServers?: (folder: string, allow: boolean) => Promise<void> | void
+  /** The skills a chat has (9.8). */
+  skillsFor?: (chat: Chat) => Skill[]
+  /** Reads one of a skill's other files, inside its folder. */
+  readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /**
    * Reads a document's text: in the app through DocumentReader (a worker thread, or macOS for the
    * formats only it reads); here by default, Office and OpenDocument files only.

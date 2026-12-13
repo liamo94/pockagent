@@ -410,3 +410,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.24 Share MCP setup with Claude Code:** Claude Code's MCP servers show in pockagent, read and
   never written: user ones in every chat, a folder's in chats linked to it (its `.mcp.json` asks
   once), picked up without a restart. Skills and plugins follow with 9.8 and 9.9. #210
+- **9.8 Skills:** yours, Claude Code's and a linked folder's; the model sees their names and
+  descriptions and loads one with the `skill` tool when a task matches, and / in the composer picks
+  one for a message. #211

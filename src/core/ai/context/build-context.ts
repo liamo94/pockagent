@@ -76,6 +76,8 @@ export async function buildContext(input: {
   pinned?: Pick<Pin, 'name' | 'text'>[]
   /** The project the chat is in (8.6), with its folder's agent files when it sends them (projectText). */
   project?: ProjectContext | null
+  /** The skills the model can load, as the system prompt lists them (skillsText, 9.8). */
+  skills?: string
 }): Promise<BuiltContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -113,6 +115,7 @@ export async function buildContext(input: {
     PROMPTS.outsideContent,
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',
+    input.skills ?? '',
     memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
@@ -193,6 +196,12 @@ const inlinePage = (page: PageInfo, text: string): string =>
 const inlineChat = (chat: ChatLink, text: string): string =>
   `<chat title="${attribute(chat.title)}" form="${chat.form === 'full' ? 'full text' : 'summary'}">\n${fenced(text)}\n</chat>`
 
+/**
+ * A skill you picked for the message (9.8): its instructions, which the model follows (the skills
+ * prompt says so). Not fenced: they're yours to give, not outside text.
+ */
+const inlineSkill = (name: string, body: string): string => `<skill name="${attribute(name)}">\n${body}\n</skill>`
+
 /** An image's description, for a model that can't see it (describe-image.ts). */
 const inlineImage = (name: string, description: string): string =>
   `<image name="${attribute(name)}">\n${fenced(description)}\n</image>`
@@ -266,6 +275,8 @@ async function userMessage(
       content.push({ type: 'text', text: inlineFolder(a.name, new TextDecoder().decode(stored.data)) })
     else if (a.kind === 'chat' && a.chat)
       content.push({ type: 'text', text: inlineChat(a.chat, new TextDecoder().decode(stored.data)) })
+    else if (a.kind === 'skill' && a.skill)
+      content.push({ type: 'text', text: inlineSkill(a.skill.name, new TextDecoder().decode(stored.data)) })
     else {
       const body = new TextDecoder().decode(stored.data)
       content.push({ type: 'text', text: inlineFile(a.name, body) })

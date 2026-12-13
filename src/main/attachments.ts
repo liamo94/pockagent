@@ -25,7 +25,8 @@ const LIMITS = {
   audio: MAX_TRANSCRIBE_BYTES,
   page: MAX_TEXT_BYTES,
   chat: MAX_TEXT_BYTES,
-}
+  skill: MAX_TEXT_BYTES,
+} satisfies Record<AttachmentInput['kind'], number>
 
 /**
  * The app's own schemes: attachments, and previews of HTML and SVG (main/previews.ts). Must run
@@ -50,7 +51,9 @@ export function serveAttachments(store: ChatStore): void {
 export function checkAttachments(attachments: AttachmentInput[]): void {
   for (const a of attachments) {
     if (!Object.hasOwn(LIMITS, a.kind))
-      throw new Error('Only images, PDFs, Office files, audio, text files, folders, pages and chats can be attached.')
+      throw new Error(
+        'Only images, PDFs, Office files, audio, text files, folders, pages, chats and skills can be attached.',
+      )
     if (a.data.byteLength > LIMITS[a.kind]) throw new Error(`${a.name} is too large to attach.`)
     if (a.kind === 'pdf' && a.mediaType !== 'application/pdf') throw new Error(`${a.name} isn’t a PDF.`)
     if (a.kind === 'audio' && !a.audio) throw new Error(`${a.name} hasn’t been transcribed.`)
@@ -59,6 +62,7 @@ export function checkAttachments(attachments: AttachmentInput[]): void {
       throw new Error(`${a.name} has no link.`)
     if (a.kind === 'folder' && a.mediaType !== 'text/plain') throw new Error(`${a.name} isn’t a folder’s tree.`)
     if (a.kind === 'chat' && !(a.chat && a.mediaType === 'text/markdown')) throw new Error(`${a.name} isn’t a chat.`)
+    if (a.kind === 'skill' && !(a.skill && a.mediaType === 'text/markdown')) throw new Error(`${a.name} isn’t a skill.`)
     if (a.kind === 'document' && !documentFormat(a.name)) throw new Error(`${a.name} isn’t a document pockagent reads.`)
   }
 }

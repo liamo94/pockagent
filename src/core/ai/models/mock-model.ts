@@ -290,6 +290,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll read that page. ',
     toolCall: { toolName: 'fetch_page', input: { url: 'https://example.com/' } },
   },
+  skill: {
+    about: 'loads a skill with the skill tool: add its name, like “skill how”',
+    text: 'I’ll load that skill. ',
+    toolCall: { toolName: 'skill', input: { name: 'how' } },
+  },
   mcp: {
     about: 'uses an MCP server’s tool: add its name and JSON input, like “mcp echo {"text":"hi"}”',
     text: 'I’ll use that tool. ',
@@ -561,6 +566,10 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
     return { about: '', text: 'I’d search the web for that, but web search is off here.' }
   if (scenario?.search)
     return { ...scenario, search: message.trim().split(/\s+/).slice(1).join(' ') || scenario.search }
+  // "skill how" loads that skill (9.8).
+  const named = message.trim().split(/\s+/)[1]
+  if (scenario?.toolCall?.toolName === 'skill' && named)
+    return { ...scenario, toolCall: { toolName: 'skill', input: { name: named } } }
   // "fetch https://…" reads that link.
   const link = /https?:\/\/\S+/.exec(message)?.[0]
   if (scenario?.toolCall?.toolName === 'fetch_page' && link)
@@ -597,6 +606,8 @@ function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool
     return { about: '', text: `You said no, so I didn’t look it up. (I was told: “${output.reason ?? 'no'}”)` }
   }
   const said = output?.type === 'text' || output?.type === 'error-text' ? output.value : JSON.stringify(output?.value)
+  if (result?.type === 'tool-result' && result.toolName === 'skill')
+    return { about: '', text: `The skill says: ${said.replace(/\s+/g, ' ').slice(0, 160)}` }
   if (result?.type === 'tool-result' && result.toolName.startsWith('mcp__'))
     return { about: '', text: `The tool said: ${said}` }
   if (result?.type === 'tool-result' && result.toolName === 'fetch_page')

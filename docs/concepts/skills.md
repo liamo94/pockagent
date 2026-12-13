@@ -1,0 +1,63 @@
+# Skills
+
+A **skill** is a folder of instructions for one kind of task: how to review a diff, how to write
+release notes, how to explain a codebase. Its `SKILL.md` starts with a little front matter saying
+what it's called and when to use it, then the instructions; the folder can hold more files the
+instructions point to (a style guide, a template, a script).
+
+```markdown
+---
+name: how
+description: Use for "how does X work" questions and code walkthroughs.
+---
+
+# How
+
+Read the code first, then explain it in layers…
+```
+
+The format is Anthropic's Agent Skills, which Claude Code uses, so a skill written for one works in
+the other.
+
+## Progressive disclosure
+
+The idea that makes skills cheap is **progressive disclosure**: the model doesn't get every skill's
+instructions up front. It gets one line per skill, its name and description, in the system prompt.
+When a task matches one, it loads that skill's instructions (and, if they say so, its other files)
+as it needs them.
+
+So ten skills cost ten lines on every request, not ten documents. The descriptions do the same job
+as a tool's description (see [tools](tools.md#what-the-model-sees)): they're all the model has to
+decide by, so a skill with a vague description gets used badly or not at all. And the list is the
+same on every request, so it sits in the [prompt cache](prompt-caching.md) with the rest of the
+system prompt.
+
+Loading is a tool call like any other. In Claude Code it's its `Skill` tool, or the model reads the
+file itself; in pockagent it's a `skill` tool (`core/ai/skills/skill-tool.ts`): the model calls it
+with a name and gets the instructions back as the result, or with `file` to read another file in the
+skill's folder.
+
+## In pockagent
+
+Skills come from three places (`core/ai/skills/library.ts`), each a folder of skill folders:
+
+- **Yours**, added in Settings → Skills (a folder with a SKILL.md, copied into pockagent's own).
+- **Claude Code's**, `~/.claude/skills`, read and never changed, as with its MCP servers (9.24).
+- **A linked folder's**, its `.claude/skills`, for chats linked to that folder.
+
+Two with the same name: the folder's wins, then yours, then Claude Code's. Each can be turned off.
+
+- **The model loads them** with the `skill` tool. It doesn't ask first: they're files you put there.
+  But a folder's skills came with the folder, perhaps in a repo you cloned, so what they say counts
+  as [outside text](tools.md#pages-and-files-are-data-not-orders), and tools asked for after it ask
+  again.
+- **You can pick one** from the composer's `/` menu: it joins the message as a chip, and goes as a
+  `<skill>` block the model follows, so it doesn't have to decide. A skill marked
+  `disable-model-invocation: true` (as in Claude Code) is only for you to pick: the model never sees
+  it listed.
+- **Scripts can't run yet.** A skill's scripts need a place to run: code in a sandbox (9.11) or
+  Claude Code with its tools (9.12). Until then the model can read them, and is told it can't run
+  them.
+
+A model that takes no tools (Claude Code as pockagent runs it, Apple Intelligence) gets no list, as
+it couldn't load one; skills you pick still go with your message.

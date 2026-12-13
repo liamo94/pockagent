@@ -20,6 +20,7 @@ import { OAuth, type OAuthState } from '@core/ai/mcp/oauth'
 import { McpServers } from '@core/ai/mcp/servers'
 import { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
 import { McpSetup } from '@core/ai/mcp/setup'
+import { SkillLibrary } from '@core/ai/skills/library'
 import { isClaudeCodeServer } from '@shared/mcp'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -311,6 +312,13 @@ async function start(): Promise<void> {
     version: app.getVersion(),
   })
   tools.addSource(() => mcp.tools().filter((tool) => !tool.server || mcpSetup.reachable(tool.server)))
+  // Skills (9.8): yours in the data folder, Claude Code's in ~/.claude/skills, and a linked
+  // folder's in its .claude/skills. The model loads one with the `skill` tool when it needs it.
+  const skills = new SkillLibrary({
+    ownDir: join(dataDir, 'skills'),
+    home: () => homedir(),
+    enabled: (id) => !settings.settings.skills.off.includes(id),
+  })
   // A change to Claude Code's files reaches pockagent without a restart: they're checked every few
   // seconds (Claude Code replaces ~/.claude.json whole, which a file watch would lose).
   const watchedMcpFiles = new Set<string>()
@@ -351,6 +359,8 @@ async function start(): Promise<void> {
       return mcp.ensure(ids)
     },
     mcpFor: (chat) => mcpSetup.usedBy(chat),
+    skillsFor: (chat) => skills.usable(chat.folder),
+    readSkillFile: (skill, file) => skills.readFile(skill, file),
     folderServers: (chat) => mcpSetup.folderQuestion(chat),
     answerFolderServers: async (folder, allow) => {
       const now = settings.settings.claudeCodeMcp
@@ -496,6 +506,7 @@ async function start(): Promise<void> {
     mcpSecrets,
     mcpSetup,
     claudeCode,
+    skills,
     state,
     commands,
     clipboard,

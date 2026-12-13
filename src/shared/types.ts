@@ -287,7 +287,7 @@ export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
  * A 'folder' is its file tree as text; the files ticked in it are attachments of their own. 'audio'
  * goes as its transcript, and a 'page' (from a link) as its article in Markdown.
  */
-export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio' | 'page' | 'chat'
+export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio' | 'page' | 'chat' | 'skill'
 
 /**
  * Another chat linked into a message (8.4): which one, its title then, and whether its summary or
@@ -399,6 +399,8 @@ export interface AttachmentMeta {
   page?: PageInfo
   /** A linked chat (8.4). */
   chat?: ChatLink
+  /** A skill you picked for the message (9.8). */
+  skill?: SkillLink
   /** An image described for models that can't see (6.29): they read the description in its place. */
   described?: boolean
 }
@@ -897,6 +899,8 @@ export interface AttachmentInput {
   page?: PageInfo
   /** A linked chat (8.4). Its summary or full text is the data. */
   chat?: ChatLink
+  /** A skill you picked for the message (9.8). Its instructions are the data. */
+  skill?: SkillLink
   /** An image's description, written when you asked, for models that can't see (6.29). */
   description?: string
 }
@@ -914,6 +918,7 @@ export interface SearchResult {
 }
 
 export type { Appearance, Settings } from './settings'
+import type { SkillLink } from './skills'
 export type { ChatStatus, RetryNote } from './chat-status'
 
 export interface ClipboardOffer {
@@ -1002,6 +1007,8 @@ export type AppEvent =
   | { type: 'tool-runs-changed'; chatId: string }
   /** An MCP server started, stopped or changed its tools, or Settings' list of them changed (9.6). */
   | { type: 'mcp-changed' }
+  /** A skill was added, removed, or turned on or off (9.8). */
+  | { type: 'skills-changed' }
   /** A video's sound has been taken out, and it's being transcribed (8.13). */
   | { type: 'soundtrack-taken'; id: string }
   /** How far reading a PDF's scanned pages has got (8.9), for the one readScan was given `id` for. */

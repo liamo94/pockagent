@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: a model can be told what it could know, and fetch it when needed (9.8 Skills)
+
+- **Progressive disclosure.** Ten skills cost ten lines on every request, not ten documents: the
+  model sees names and descriptions, and loads one's instructions only when a task matches. It's
+  the same trade as retrieval, made by the model itself through a tool call.
+- **The description decides everything.** The model picks a skill only from its one line, as it
+  picks a tool from its description, so how a skill is described matters more than what it says.
+- **Instructions from a file are only as trusted as the file.** A skill you wrote is yours to give;
+  one that came with a cloned repo is outside text, which could steer the model, so pockagent
+  treats them differently.
+
+See [skills](concepts/skills.md).
+
 ## 2026-12-13: an app can sign in to a server it's never seen (9.7 MCP over HTTP)
 
 - **Discovery replaces setup.** A 401 points at the server's metadata, that points at its sign-in

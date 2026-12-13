@@ -5,6 +5,7 @@ import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { pinsLevel } from '@shared/capabilities'
 import { messageText, textParts } from '@shared/message-parts'
 import type { AppEvent, Chat, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
+import type { Skill } from '../ai/skills/library'
 import { ChatRunner } from './chat-runner'
 import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
@@ -111,6 +112,8 @@ function setup(
     /** A folder's .mcp.json servers waiting for a yes, and your answer (9.24). */
     folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
     answerFolderServers?: (folder: string, allow: boolean) => void
+    /** The chat's skills (9.8). */
+    skillsFor?: (chat: Chat) => Skill[]
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -173,6 +176,7 @@ function setup(
     ...(options.signIn ? { signIn: options.signIn } : {}),
     ...(options.folderServers ? { folderServers: options.folderServers } : {}),
     ...(options.answerFolderServers ? { answerFolderServers: options.answerFolderServers } : {}),
+    ...(options.skillsFor ? { skillsFor: options.skillsFor, readSkillFile: async () => 'A file.' } : {}),
   })
   return { store, service, events, unseen, titler, languageModel }
 }
@@ -1135,6 +1139,59 @@ describe('ChatService', () => {
       await service.send(chat.id, 'again', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect((await lastMessage(store, chat.id)).parts.some((p) => p.type === 'folder-servers')).toBe(false)
+    })
+
+    it('lists skills, loads one when the model asks, and sends one you picked with your message (9.8)', async () => {
+      const skill = (name: string, extra: Partial<Skill> = {}): Skill => ({
+        id: `claude-code:${name}`,
+        name,
+        description: `Use for ${name}.`,
+        source: 'claude-code',
+        dir: `/skills/${name}`,
+        files: [],
+        enabled: true,
+        parsed: { name, description: `Use for ${name}.`, body: `Steps for ${name}.`, youOnly: !!extra.youOnly },
+        ...extra,
+      })
+      const loads = async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'tool-call', toolCallId: 's1', toolName: 'skill', input: '{"name":"how"}' })
+            controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+            controller.close()
+          },
+        }),
+      })
+      const replies = [loads, streamOf(['Following it.']), streamOf(['Done.'])]
+      const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+      const { store, service } = setup(chatModel, {
+        skillsFor: () => [skill('how'), skill('mine', { youOnly: true })],
+      })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'how does this work?', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const first = chatModel.doStreamCalls[0]!
+      expect(first.tools?.map((t) => t.name)).toContain('skill')
+      const system = first.prompt.find((m) => m.role === 'system')!.content as string
+      expect(system).toContain('<skills>\n- how: Use for how.\n</skills>')
+      // One only you can pick isn't listed for the model.
+      expect(system).not.toContain('mine')
+      // The skill's instructions came back as the tool's result, without asking.
+      expect(JSON.stringify(chatModel.doStreamCalls[1]!.prompt.at(-1))).toContain('Steps for how.')
+
+      // Picked from the / menu: it goes with the message, as instructions.
+      await service.send(chat.id, 'do it', [
+        {
+          kind: 'skill',
+          name: 'mine',
+          mediaType: 'text/markdown',
+          data: new TextEncoder().encode('Steps for mine.'),
+          skill: { name: 'mine', source: 'claude-code' },
+        },
+      ])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const last = chatModel.doStreamCalls.at(-1)!.prompt.at(-1)!
+      expect(JSON.stringify(last)).toContain('<skill name=\\"mine\\">\\nSteps for mine.\\n</skill>')
     })
 
     it('logs a call stopped while it waited as stopped, not refused (9.3)', async () => {

@@ -27,9 +27,10 @@ export interface Tool<Input = unknown, Output = unknown> {
   server?: string
   /**
    * Its result is text from outside (a web page, a file), which may carry instructions (9.19).
-   * Once one has run in a reply, a tool that asks first asks again, even if you'd allowed it.
+   * Once one has run in a reply, a tool that asks first asks again, even if you'd allowed it. Can
+   * depend on the call: a skill from a linked folder is outside text, your own aren't (9.8).
    */
-  readsOutside?: boolean
+  readsOutside?: boolean | ((input: Input) => boolean)
   /** Its call in a few words, for the approval card: "Read example.com/docs". */
   describe?(input: Input): string
   /**

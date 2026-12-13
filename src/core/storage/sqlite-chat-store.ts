@@ -305,6 +305,8 @@ export const MIGRATIONS = [
   `,
   // The MCP servers a chat doesn't use (9.6), as a JSON list of their IDs.
   `ALTER TABLE chats ADD COLUMN mcp_off TEXT NOT NULL DEFAULT '[]';`,
+  // A skill picked for a message (9.8): its name and where it came from, as JSON.
+  `ALTER TABLE attachments ADD COLUMN skill TEXT;`,
 ]
 
 /**
@@ -577,6 +579,7 @@ interface AttachmentRow {
   audio?: string | null
   page?: string | null
   chat?: string | null
+  skill?: string | null
   /** 1 when it has text beside it: for an image, a description. */
   has_text?: number | null
 }
@@ -651,6 +654,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   ...(row.audio ? { audio: JSON.parse(row.audio) as AttachmentMeta['audio'] } : {}),
   ...(row.page ? { page: JSON.parse(row.page) as AttachmentMeta['page'] } : {}),
   ...(row.chat ? { chat: JSON.parse(row.chat) as AttachmentMeta['chat'] } : {}),
+  ...(row.skill ? { skill: JSON.parse(row.skill) as AttachmentMeta['skill'] } : {}),
   ...(row.kind === 'image' && row.has_text ? { described: true } : {}),
 })
 
@@ -939,7 +943,7 @@ export class SqliteChatStore implements ChatStore {
     const rows = ids.map((id) => tree.row(id)!)
     const attachments = this.db
       .prepare(
-        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page, a.chat,
+        `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page, a.chat, a.skill,
            a.extracted_text IS NOT NULL AS has_text FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
@@ -1008,7 +1012,7 @@ export class SqliteChatStore implements ChatStore {
     if (!row) throw new Error(`No message ${id}`)
     const attachments = this.db
       .prepare(
-        `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, chat,
+        `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, chat, skill,
            extracted_text IS NOT NULL AS has_text
          FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`,
       )
@@ -1078,9 +1082,9 @@ export class SqliteChatStore implements ChatStore {
         )
       const insertAttachment = this.db.prepare(
         `INSERT INTO attachments
-           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, extracted_text,
-            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill,
+            extracted_text, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       for (const a of input.attachments ?? []) {
         insertAttachment.run(
@@ -1096,6 +1100,7 @@ export class SqliteChatStore implements ChatStore {
           a.audio ? JSON.stringify(audioMeta(a.audio)) : null,
           a.page ? JSON.stringify(a.page) : null,
           a.chat ? JSON.stringify(a.chat) : null,
+          a.skill ? JSON.stringify(a.skill) : null,
           a.text ?? null,
           now,
           now,
@@ -1143,9 +1148,9 @@ export class SqliteChatStore implements ChatStore {
       .all(fromId) as { id: string }[]
     const copy = this.db.prepare(
       `INSERT INTO attachments
-         (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, extracted_text,
-          created_at, updated_at)
-       SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, chat, extracted_text, ?, ?
+         (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill,
+          extracted_text, created_at, updated_at)
+       SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill, extracted_text, ?, ?
        FROM attachments WHERE id = ?`,
     )
     for (const { id } of ids) copy.run(randomUUID(), toId, now, now, id)

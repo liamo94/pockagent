@@ -14,6 +14,7 @@ import pinned from './pinned.md?raw'
 import project from './project.md?raw'
 import quickAnswer from './quick-answer.md?raw'
 import recap from './recap.md?raw'
+import skills from './skills.md?raw'
 import rewrite from './rewrite.md?raw'
 import structured from './structured.md?raw'
 import summary from './summary.md?raw'
@@ -21,6 +22,8 @@ import title from './title.md?raw'
 import translate from './translate.md?raw'
 
 export const PROMPTS = {
+  /** Above the list of skills in the system prompt (9.8): how to load and follow one. */
+  skills: skills.trim(),
   /** Sent to a small, cheap model after the first reply, to name the chat. */
   title: title.trim(),
   /** Sent after a reply that hit the output limit, as if you'd asked it to go on. */

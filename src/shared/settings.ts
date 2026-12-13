@@ -159,6 +159,11 @@ export const settingsSchema = z
      * What you said about Claude Code's MCP servers (9.24), which pockagent reads but never changes:
      * the ones you turned off here, and for each folder whose .mcp.json adds servers, whether to use them.
      */
+    /** Skills you turned off (9.8), by ID; every other skill is on. */
+    skills: z
+      .object({ off: z.array(z.string()).default([]) })
+      .default({ off: [] })
+      .catch({ off: [] }),
     claudeCodeMcp: z
       .object({
         off: z.array(z.string()).default([]),

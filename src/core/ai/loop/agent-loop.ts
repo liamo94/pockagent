@@ -403,7 +403,7 @@ async function runTool(
   try {
     // Already checked against the schema by the SDK.
     const output = await tool.execute(call.input, { signal: run.signal, ...(run.signIn && { signIn: run.signIn }) })
-    if (tool.readsOutside) read.outside = true
+    if (typeof tool.readsOutside === 'function' ? tool.readsOutside(call.input) : tool.readsOutside) read.outside = true
     onEvent({ type: 'tool-state', toolCallId, state: 'done', output })
     return result(
       typeof output === 'string' ? { type: 'text', value: output } : { type: 'json', value: output as JSONValue },
