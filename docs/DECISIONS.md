@@ -1767,6 +1767,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     the model takes tools.
   - **Relevance later:** sending only the closest facts (embeddings) is its own task, with its own
     questions, once memory passes a few dozen facts.
+  - **Checked on Haiku 5.5** (Liam's key, read-only copy): "I'm vegetarian" saved without a card,
+    small talk saved nothing, and after reading a page, "I always want metric units" asked first.
 - **Act on a structured reply** (9.22, `core/ai/reply-actions.ts`, `shared/structured.ts`, Liam's
   choices, all as recommended). See [structured output](concepts/structured-output.md#acting-on-it-922).
   - **What a card can do:** Add to Calendar, Add to Contacts, or Run "a shortcut" with the reply's
