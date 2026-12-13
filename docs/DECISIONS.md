@@ -1755,6 +1755,18 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
+  See [tools](concepts/tools.md#running-code-911).
+  - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in
+    pockagent's process, 128 MB memory limit), and Python with Homebrew's or the Command Line Tools'
+    `python3` (never `/usr/bin`'s stub, which offers to install them) under `sandbox-exec`, run
+    isolated (`-I`) with a bare environment. No Python: JavaScript only.
+  - **Reaches nothing:** no network; Python can't read under /Users (but its scratch folder, and its
+    own folder if it lives there) or write anywhere else; JavaScript has no files or modules at all.
+    Copies of the chat's attached files (up to 20 MB) go in the scratch folder, `readFile(name)` in
+    JavaScript.
+  - **Doesn't ask:** it can't touch anything. 30 seconds, or Stop. It returns what it printed (and
+    the error), cut at 20,000 characters; the row shows the code. Images later (FEATURES).
 - **Scheduled prompts** (9.15, `shared/schedule.ts`, `core/chats/scheduler.ts`, `QuickChats.scheduled`,
   Liam's choices, all as recommended). See [agent loop](concepts/agent-loop.md).
   - **On a saved prompt:** Settings → Saved prompts → Schedule: Off, Every day, Weekdays, On days… (tick

@@ -382,7 +382,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   needed (skills) and tools from other programs (MCP), installed and shared together._
 - **Mac tools** (Shortcuts and opening links and apps shipped, 9.10; calendar and reminders next).
   Run Apple Shortcuts as tools, read your calendar and reminders, open URLs and apps. A menu bar app is close to the rest of the Mac, and these are cheap to build.
-- **Run code** (Phase 9). A sandboxed Python or JavaScript tool for sums, data and quick scripts.
+- **Run code** (shipped, 9.11). A sandboxed Python or JavaScript tool for sums, data and quick scripts,
+  with copies of the chat's files to read; it can't reach the network or your files, so it doesn't ask.
+- **Pictures from run code** (from 9.11). A run returns printed text; let it return the pictures it
+  saves (a matplotlib chart), shown in the reply and sent to models that see.
   _Idea: models are unreliable at arithmetic but good at writing code; running the code gives an
   exact answer._
 - **Agent progress** (shipped, 9.5). A step line while a reply uses tools, its tool calls folded

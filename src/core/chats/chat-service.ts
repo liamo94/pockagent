@@ -97,6 +97,8 @@ interface Deps {
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
+  /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
+  runsCode?: { python: string | null }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
   onStepLimit?: (chatId: string, steps: number) => void
   /** A background task started or ended (9.14), for the menu bar's count. */

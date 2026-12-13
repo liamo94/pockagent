@@ -171,7 +171,8 @@ tested. The first tools are the provider's own web search and `fetch_page` (9.4,
 `core/ai/tools/fetch-page.ts`), which reads a page the way attaching a link does, in parts of
 about 10,000 tokens, asks per site, and counts as outside text (9.19). In development, Mock has
 `look_up`, and searches on its side when a message starts with "search". The Mac's own (9.10):
-`remember` (9.21) saves a fact to your [memory](memory.md), asking only after outside text.
+`remember` (9.21) saves a fact to your [memory](memory.md), asking only after outside text, and
+`run_code` (9.11) runs a short program in a sandbox (below).
 `list_shortcuts` and `run_shortcut` (`core/ai/tools/shortcuts.ts`) run your Apple Shortcuts through
 macOS's `shortcuts` command, and `open_link` and `open_app` (`open-on-mac.ts`) open a link in your
 browser or an app. [MCP](mcp.md) servers on
@@ -194,3 +195,23 @@ and "Allow in this chat" covers that one shortcut (its `scope` is the name). For
 Settings → Tools has a switch per shortcut (`Tool.scopes`), never one for all of them. What a
 shortcut gives back counts as outside text (9.19). Opening a link asks per site, as `fetch_page`
 does: a link's address can carry the chat out (`?q=…`) even though nothing comes back to the model.
+
+## Running code (9.11)
+
+Models are unreliable at arithmetic, counting and dates: they predict digits as they predict words.
+They're good at writing a short program that computes the answer, though, so `run_code`
+(`core/ai/tools/run-code.ts`) runs one and hands back what it prints: the exact answer comes from
+the computer, and the model only has to read it.
+
+It runs without asking, because it can't reach anything:
+
+- **JavaScript** runs in QuickJS, a JavaScript engine compiled to WebAssembly, inside pockagent. It
+  has no network, no files and no modules, only `console.log`, and `readFile(name)` for the chat's
+  attached files.
+- **Python** runs with the Mac's own `python3` under macOS's sandbox (`sandbox-exec`, the mechanism
+  Codex's sandbox uses): no network, nothing under your home folder, and writes only to a scratch
+  folder where copies of the chat's files are put.
+
+Both stop after 30 seconds, or on Stop, and the reply's row shows the code and what it printed. A
+Mac without Python (no Homebrew, no Command Line Tools) gets JavaScript only, and the tool's
+description says so.

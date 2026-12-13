@@ -60,6 +60,7 @@ import {
 } from '../ai/harness/claude-code/tools'
 import { skillsText, skillTool } from '../ai/skills/skill-tool'
 import { rememberTool } from '../ai/tools/remember'
+import { runCodeTool } from '../ai/tools/run-code'
 import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
@@ -114,6 +115,8 @@ export interface RunnerDeps {
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
+  /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
+  runsCode?: { python: string | null }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
   onStepLimit?: (chatId: string, steps: number) => void
   /** A background task started or ended (9.14), for the menu bar's count. */
@@ -1220,7 +1223,27 @@ export class ChatRunner {
     const withSkills =
       skills.length > 0 && this.deps.readSkillFile ? [...tools, skillTool(skills, this.deps.readSkillFile)] : tools
     // A chat that uses memory can add to it (9.21); a temporary one keeps nothing, so it can't.
-    return this.deps.remembers && chat?.usesMemory && !chat.temporary ? [...withSkills, this.remember] : withSkills
+    const withMemory =
+      this.deps.remembers && chat?.usesMemory && !chat.temporary ? [...withSkills, this.remember] : withSkills
+    // Code in a sandbox (9.11), with copies of the chat's files to read.
+    return this.deps.runsCode && chat ? [...withMemory, this.runCode(chat.id)] : withMemory
+  }
+
+  /** The run_code tool for `chatId` (9.11): its runs get copies of the chat's attached files. */
+  private runCode(chatId: string): Tool {
+    return runCodeTool({
+      python: this.deps.runsCode!.python,
+      files: async () => {
+        const messages = await this.deps.store.listMessages(chatId)
+        const files: { name: string; data: Uint8Array }[] = []
+        for (const attachment of messages.flatMap((m) => m.attachments ?? [])) {
+          if (attachment.kind === 'folder' || attachment.kind === 'skill') continue
+          const stored = await this.deps.store.getAttachmentData(attachment.id).catch(() => null)
+          if (stored) files.push({ name: attachment.name, data: stored.data })
+        }
+        return files
+      },
+    })
   }
 
   /** The remember tool (9.21): saves to your memory, and tells the UI, which reloads it. */
