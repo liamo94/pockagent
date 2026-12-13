@@ -100,7 +100,9 @@ core/
                   `cd` takes one, and lists recent folders from your chats and from Claude Code's
                   and Codex's session files. mention-search.ts is the composer's `@` menu (8.2):
                   fuzzy over the folder's files, or folder by folder for a path.
-                  linked-code.ts reads a text file's lines for Link code (8.3).
+                  linked-code.ts reads a text file's lines for Link code (8.3). projects.ts reads
+                  a project's CLAUDE.md and AGENTS.md, and makes a folder Claude Code or Codex
+                  works in a project when you link it (8.6).
   shell/          shell-command.ts runs a `!` command (8.5) in your login shell, in a folder,
                   with a timeout, and returns what it printed and how it ended.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
@@ -176,7 +178,11 @@ those until you choose in Settings. `keyNote` puts a line under its key field. S
 model picker and the Connect button pick it up from there. There are three kinds of sign-in: an
 API key, a program on this Mac (Claude Code, or pockagent's helper for Apple Intelligence), and an
 app serving models at an address (`LocalProvider`: Ollama, LM Studio). A new kind needs a type in
-`definition.ts` and cases in `registry.ts`.
+`definition.ts` and cases in `registry.ts`. Give it `transcription` if it turns audio into text,
+and `speakers` if it can also say who said what (Gemini's, 8.14). Each extra key you add is a
+provider of its own, `anthropic~work` beside `anthropic` (`shared/accounts.ts`, 8.16a): the
+registry makes them from the one definition, so a provider never needs to know about them, but
+code that checks for a provider should check its kind (`providerKind`), not its ID.
 
 **A tool.** Write it with `defineTool` and register it in the `ToolRegistry` that main passes to
 `ChatService`. Set `needsApproval` to true for anything that changes something or sends data out.
@@ -199,14 +205,18 @@ placeholder and a component that takes the search and `close`. The command opens
 `openPalette(page)`. Pages live in `components/palette/`, grouped by what they pick (models, the
 chat, chats); the top level, before you open a page, is `palette/top-level.tsx`. What ⌘↩ offers on
 a result is in `palette/actions.tsx`; a new kind of result needs a row value `targetOf` reads
-(`shared/palette-targets.ts`).
+(`shared/palette-targets.ts`). What the expanded window shows beside a row is in
+`palette/preview.tsx`, by its value. A command that takes what you type after its name (Rename
+chat › …) is an entry in `ARGUMENT_COMMANDS` (`shared/command-args.ts`).
 
 **A global shortcut.** Give the command a `globalShortcut` (its default, or `''` for none).
 Settings lists it automatically. Shortcuts are written the way `toAccelerator`
 (`shared/shortcuts.ts`) writes them, modifiers in the order Control, Alt, Shift, Command; a test
 checks the defaults.
 
-**A setting.** Add one line to `settingsSchema` in `shared/settings.ts`, with its default.
+**A setting.** Add one line to `settingsSchema` in `shared/settings.ts`, with its default, and an
+entry to `SETTING_ENTRIES` (`shared/setting-entries.ts`, 8.15f), labelled as its row in Settings
+is, so ⌘K finds it.
 
 **A prompt.** Add a `.md` file to `core/ai/prompts/` and export it from `prompts/index.ts`.
 

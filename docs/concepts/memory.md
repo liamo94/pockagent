@@ -36,5 +36,5 @@ request writes its whole history to the [prompt cache](prompt-caching.md) again.
 
 Bigger memories are where retrieval comes in: store the facts with embeddings (a list of numbers
 for what each one means), and send only the few that are close to the current message. That's
-the same idea as searching your files for a question (Phase 8). It trades the simple, predictable
+the same idea as searching a long document for a question (Phase 9). It trades the simple, predictable
 "everything, always" for a smaller request that can miss a fact it should have sent.

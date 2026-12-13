@@ -183,7 +183,7 @@ export async function freshenDraft(chatId: string | null): Promise<{ key: number
       if (stamp === 'unknown' || (stamp.at === a.source!.at && stamp.size === a.source!.size)) return
       try {
         const read = await readAgain(a)
-        fresh.set(a.key, (now) => ({ ...now, ...read, input: { ...read.input, asText: now.input.asText } }))
+        fresh.set(a.key, (now) => ({ ...now, ...read, input: { ...read.input, ...yourChoices(now) } }))
       } catch {
         gone.push(a)
       }
@@ -206,15 +206,26 @@ export async function freshenDraft(chatId: string | null): Promise<{ key: number
   return gone.map((a) => ({ key: a.key, name: a.input.name.slice(a.input.name.lastIndexOf('/') + 1) }))
 }
 
-/** A ticked or `@path` file read again: what changes in its draft attachment, keeping its name and whether a PDF goes as text. */
+/** What you chose about a file in the draft, which reading it again keeps: a PDF as text, an Office file without pictures. */
+const yourChoices = (a: DraftAttachment): Pick<AttachmentInput, 'asText' | 'noPictures'> => ({
+  asText: a.input.asText,
+  ...(a.input.noPictures && { noPictures: true }),
+})
+
+/**
+ * A ticked or `@path` file read again: what changes in its draft attachment, keeping its name and
+ * your choices. One Pages, Numbers or Keynote exported (8.11) is read as the file it was exported
+ * from, which is what changed; the export was of the file as it was.
+ */
 async function readAgain(a: DraftAttachment): Promise<Pick<DraftAttachment, 'input' | 'url' | 'source'>> {
   const { folderId, path } = a.source!
   const read = folderId !== undefined ? (await api.folders.read(folderId, [path]))[0] : await api.folders.open(path)
   const file = !read || 'video' in read ? null : 'file' in read ? read.file : 'data' in read ? read : null
   if (!file) throw new Error(`${path} can’t be read any more.`)
-  const input = await fileToAttachment(toFile(a.input.name, file.data), a.input.name)
-  const { url } = draftAttachment({ ...input, asText: a.input.asText })
-  return { input: { ...input, asText: a.input.asText }, url, source: { ...a.source!, at: file.at, size: file.size } }
+  const name = a.input.document?.from ?? a.input.name
+  const input = { ...(await fileToAttachment(toFile(name, file.data), name)), ...yourChoices(a) }
+  const { url } = draftAttachment(input)
+  return { input, url, source: { ...a.source!, at: file.at, size: file.size } }
 }
 
 /** A draft without the attachments `keys` names, a ticked file's folder no longer listing it as ticked. */
