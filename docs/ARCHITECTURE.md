@@ -115,7 +115,8 @@ core/
   lib/            Small helpers, like atomic JSON file writes, safe names for attachment copies
                   (file-name.ts), and oneAtATime for shortcuts that mustn't overlap. web-fetch.ts
                   fetches as a signed-out visitor, for pages from links and for fetch-image.ts,
-                  which fetches an image in a reply once you click to load it. audio-files.ts
+                  which fetches an image in a reply once you click to load it; for fetch_page it
+                  follows redirects only within the site you allowed (`sameSite`). audio-files.ts
                   writes audio to the temp folder for the moment a macOS tool reads it.
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```

@@ -145,18 +145,29 @@ export class ChatService {
    * chat list and the menu bar icon), and telling you when you aren't looking at the chat (9.1).
    */
   private approveIn(approve: Approver): Approver {
+    // How many calls wait in each chat: side by side's two replies can each show a card, and the
+    // chat needs you until both are answered.
+    const waitingIn = new Map<string, number>()
     return async (request, signal, waiting) => {
       const { chatId } = request
       let asked = false
       try {
         return await approve(request, signal, (again) => {
           asked = true
+          waitingIn.set(chatId, (waitingIn.get(chatId) ?? 0) + 1)
           waiting?.(again)
           this.statuses.set(chatId, { type: 'replying', needsYou: true })
           if (!this.statuses.isSeen(chatId)) this.deps.onNeedsYou?.(chatId, request.toolName)
         })
       } finally {
-        if (asked && this.statuses.get(chatId)?.type === 'replying') this.statuses.set(chatId, { type: 'replying' })
+        if (asked) {
+          const left = (waitingIn.get(chatId) ?? 1) - 1
+          if (left > 0) waitingIn.set(chatId, left)
+          else waitingIn.delete(chatId)
+          if (left === 0 && this.statuses.get(chatId)?.type === 'replying') {
+            this.statuses.set(chatId, { type: 'replying' })
+          }
+        }
       }
     }
   }

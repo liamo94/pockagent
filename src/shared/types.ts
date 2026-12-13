@@ -467,6 +467,11 @@ export interface ToolPart {
   scope?: string
   /** Who let it run (9.3). */
   allowedBy?: AllowedBy
+  /**
+   * Which of the reply's model calls asked for it, from 1, so "Used 4 tools in 3 steps" can count
+   * steps that wrote nothing between them (Review 1). Missing on replies saved before.
+   */
+  step?: number
 }
 
 /**

@@ -549,7 +549,7 @@ export interface PockagentApi {
      * Answers a tool call waiting for you. Resolves to false when it isn't waiting any more (the
      * reply was stopped, or it was answered already).
      */
-    answer(toolCallId: string, answer: ToolAnswer): Promise<boolean>
+    answer(chatId: string, toolCallId: string, answer: ToolAnswer): Promise<boolean>
     /** Stops `name` running without asking in `chatId` (Settings → Tools' Remove). */
     disallowInChat(chatId: string, name: string): Promise<void>
     /** The tool log (9.3), newest first: one chat's or all, one tool's or all. */

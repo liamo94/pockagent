@@ -1617,7 +1617,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **After outside text, an allowed tool asks again:** a tool marked `readsOutside` (fetch, when
     it ships) marks the rest of the reply, and every tool that asks first asks from then on, even
     one allowed in the chat or everywhere. The card says why ("You allowed it, but this reply has
-    read text from outside since…") and leaves out Allow in this chat. Attachments in your own
+    read text from outside since…") and leaves out Allow in this chat. The provider's web search
+    counts too: its results are outside text the model read (fixed at Review 1, when a search
+    didn't count). Attachments in your own
     messages don't count, or every chat with a file would ask every time. Mock's `look_up` counts
     as outside text, and `tool-twice` calls it twice to try it.
 - **Replies run through our own agent loop** (`core/ai/loop/`), so tools and approvals could be
@@ -1642,6 +1644,14 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **At 20 steps it asks** ("It's used 20 steps. Keep going, or stop here with what it has?"), and
     the chat needs you meanwhile. Keep going allows 20 more; Stop here ends the reply as complete,
     its last tool calls never run. Stop does the same.
+  - **Steps are counted by model call** (Review 1): each tool call saves which of the reply's model
+    calls asked for it, so two steps that wrote nothing between them are two steps. It used to
+    count runs of tool calls between text, which made "Used 2 tools in 1 step" of a model that
+    calls a tool, then another, without a word between (common on OpenAI and Gemini). A Retry's
+    steps go on from the ones it picked up after.
+  - **A call the reply never finished says so once it's over:** "Didn't run" for one that was
+    waiting or asking, "Interrupted" for one that was running, not "Waiting for you" or a spinner
+    forever (Review 1). A search whose results never came reads "Searched".
   - Mock's `tool-loop` keeps calling its tool, to try both.
 - **The tool log keeps every tool call** (9.3, `shared/tool-log.ts`, Liam's choices, all as
   recommended):
@@ -1681,7 +1691,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Each search's fee counts:** about a cent (Anthropic and OpenAI $0.01, Gemini 3 $0.014 and older
     Gemini $0.035; OpenRouter's is in its own reported cost), on the model's price as `search` and
     counted per call as `searches`, by the usage meter and the reply, so the reply's cost, Usage and
-    the spending limit include it. Gemini before 3 says what it searched only in its metadata
+    the spending limit include it. Counted the way each charges (`WebSearch.charged`, Review 1):
+    Gemini 3 charges each query, and one of its search calls can carry several; older Gemini
+    charges each request that searched, however many queries. Both used to count one a call, or
+    one a query from the metadata. Gemini before 3 says what it searched only in its metadata
     (`groundingMetadata.webSearchQueries`), which is read for the rows and the count.
   - **Gemini before 3 can't mix:** its search and our tools can't go in one request, and the AI SDK
     then sends only the search, so those models can't fetch while search is on.
@@ -1694,7 +1707,16 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Fetch asks per site:** the card says "The model wants to read example.com/docs" and offers
     "Allow example.com in this chat" (saved as `fetch_page:example.com`); another site asks again.
     Settings → Tools can allow it everywhere, all sites. Local-only mode only reads pages on your
-    own network.
+    own network. Since Review 1:
+    - **A redirect to another site stops there** (`sameSite` in `core/lib/web-fetch.ts`): fetch
+      follows redirects only within the site you allowed, and tells the model where the other goes
+      ("example.com redirects to https://…, another site. Fetch that link to read it."), so reading
+      it asks for that site. An open redirect on a site you allowed can't carry the chat elsewhere.
+      Links you attach still follow redirects anywhere: you chose them.
+    - **Something that isn't a full http or https link fails before asking.** Its card used to
+      offer "Allow in this chat", which with no site to allow saved the whole tool, every site.
+    - **Stop ends a fetch at once:** the tool passes Stop on to the request, rather than waiting
+      out the site's 15 seconds, and the call reads "Interrupted" (stopped, in the tool log).
   - **Tools go only where they can:** a provider marked `clientTools: false` (Claude Code, Apple
     Intelligence) or a model models.dev says calls no tools gets none of ours, and keeps the
     no-tools note; a model with search or fetch doesn't get it. Count exactly (Chat info) now sends
@@ -1720,7 +1742,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,
     Allow in this chat and Deny. Allow once has focus when it appears, unless you're typing a
     message, so ↩ allows it and Esc says no. The reply waits there for as long as it takes; Stop
-    ends it, and a call stopped while waiting is denied.
+    ends it, and a call stopped while waiting never ran ("Didn't run"; stopped in the tool log,
+    9.3), rather than being denied as it first was.
   - **Deny tells the model, with your reason if you give one:** "Deny with a reason…" (or ⌥-click
     Deny) opens a field, and the model gets a tool result, `execution-denied`, saying "The user said
     no, and why: …", so it can try another way. The reason is saved with the call and shown in it.
@@ -1731,12 +1754,14 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     allowed, each with Remove. A fork or a new chat starts asking again. A tool that's allowed
     never shows a card.
   - **When you aren't looking:** the chat's status says "Needs you" (an amber dot in the chat list,
-    "Needs you" in the menu bar's Active list), the menu bar icon shows the steady dot rather than
+    "Needs you" in the menu bar's Active list, until every card in it is answered: side by side can
+    show two, Review 1), the menu bar icon shows the steady dot rather than
     the busy blink, and a notification (with Notifications on) names the chat and the tool, not
     its input, which can be private. Clicking it opens the chat.
   - **A call is "Waiting to run" until its turn** (`queued`): tools run one at a time once the reply
     finishes, so a second call doesn't show a card before the first is answered, and a tool that's
-    allowed already never shows one.
+    allowed already never shows one. A card is answered by its chat and call ID together, since a
+    local model's server can number its calls the same in every chat (`call_0`; Review 1).
   - **No real tool asks yet.** In development Mock has one, `look_up` (`core/ai/tools/mock-tool.ts`),
     given only to Mock's models (`onlyFor`), so real models' requests don't change; start a message
     with "tool".
@@ -1766,6 +1791,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       runs twice (a fetch, a message sent). A call that hadn't finished is dropped, and the model
       can ask for it again, asking you again if it needs approval. Its usage adds what the failed
       run used, which was paid for too. Retry's hover says so.
+    - **What you sent between its steps (9.5) stays,** in later requests and on Retry, where the
+      model read it: it's yours (Review 1; it was dropped with the reply's text).
     - **Retry from the start** (beside it, or ⌥-click Retry) throws the reply away and asks again,
       running its tools again. A failed reply that ran no tools has Retry alone, as before.
     - Mock's `tool-drop` loses the connection after its tool, to try it.

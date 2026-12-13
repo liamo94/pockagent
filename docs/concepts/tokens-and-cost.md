@@ -157,6 +157,12 @@ reply's cost, Usage and the spending limit include them. OpenRouter reports what
 itself, searches included, so it has no separate price. The results' tokens are usually the bigger
 part: a search can bring several thousand tokens of pages into the request.
 
+"A search" isn't the same unit everywhere, so each provider says how a call's searches are
+counted (`WebSearch.charged`). Anthropic and OpenAI charge each search call. Gemini 3 charges each
+query, and one of its search calls can run several (`{ queries: [...] }`); older Gemini charges each
+request that searched, however many queries it ran. pockagent doesn't know how much of Gemini 3's
+free allowance is left, so its cost can read a little high while you're inside it.
+
 ## What we record
 
 Every reply saves its `usage` (`shared/types.ts`, `TokenUsage`), added up over every step of the

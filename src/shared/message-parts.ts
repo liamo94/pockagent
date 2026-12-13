@@ -1,4 +1,4 @@
-import type { Message, MessagePart } from './types'
+import type { Message, MessagePart, ToolPart } from './types'
 
 /**
  * Building a reply out of parts as it streams in. Main builds the parts with PartsBuilder and
@@ -112,6 +112,14 @@ export const textParts = (text: string): MessagePart[] => (text ? [{ type: 'text
  * or running when it failed isn't finished.
  */
 export const finishedTools = (parts: MessagePart[]): Extract<MessagePart, { type: 'tool' }>[] =>
-  parts.flatMap((p) =>
-    p.type === 'tool' && (p.state === 'done' || p.state === 'denied' || p.state === 'error') ? [p] : [],
-  )
+  parts.flatMap((p) => (p.type === 'tool' && isFinished(p) ? [p] : []))
+
+const isFinished = (p: ToolPart): boolean => p.state === 'done' || p.state === 'denied' || p.state === 'error'
+
+/**
+ * What a failed reply keeps (9.2): its finished tool calls, and what you sent between its steps
+ * (9.5), which is yours and was read, in the order they came. Retry goes on from these, and later
+ * requests send them.
+ */
+export const keptOfFailed = (parts: MessagePart[]): MessagePart[] =>
+  parts.filter((p) => (p.type === 'tool' && isFinished(p)) || p.type === 'steer')

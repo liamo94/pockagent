@@ -42,7 +42,7 @@ pockagent goes from chat to agent.
 The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
 review after each of the first four and one at the end:
 
-- **A. Tools foundations:** 1, 2, 19, 4, 3 and 5 (done). Review 1 next.
+- **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
 - **B. Extensions:** 6, 7, 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
@@ -373,6 +373,21 @@ screen.
     (8.15), and a pair of keys that grow and shrink it a step at a time. Sizes stay separate for
     the small and expanded window, as they are now (`state.json`). Not ⌘+ and ⌘−, which belong to
     text size (Accessibility): ⌥⌘= and ⌥⌘− perhaps, checked first.
+  - **Outside text from earlier replies** (from Review 1 of Phase 9). An allowed tool asks again
+    after outside text only within the reply that read it (9.19), but the page stays in the chat:
+    the next reply can call fetch on a site you allowed in the chat without asking, with whatever
+    the page planted in the URL. Decide whether a chat that has read outside text (a fetch or a
+    search in an earlier reply, not your own attachments) asks again for tools allowed in the chat,
+    and how the card says so without asking every time.
+  - **Older Claude models' thinking after tools** (from Review 1 of Phase 9). With manual thinking
+    (a budget: Haiku 4.5, Sonnet 4.x), Anthropic wants the last assistant turn of a request to
+    start with its thinking, and pockagent doesn't send old thinking back. So Retry that picks up
+    after tools (9.2), a send after a failed reply that ran tools, or after Stop here (9.5) may be
+    refused on those models with Thinking on. Adaptive thinking (Claude 5) doesn't ask for it.
+    Check with a paid call; if it's refused, send that request without thinking.
+  - **Tools described for people in Settings → Tools** (from Review 1 of Phase 9). Each tool's row
+    shows its description, which is written for the model ("Use it to read a link the user
+    gives…"). Give tools a short line for people too.
   - Empty states that help: a new chat suggests what to try, no search results offers to clear the
     search, no providers goes straight to adding one.
   - Loading states for model lists, key tests and Claude Code's slow start (about 1.5 seconds), so

@@ -34,6 +34,11 @@ Each step:
    first (9.5): the reply pauses, "It's used 20 steps. Keep going, or stop here?", and goes on for
    20 more or ends with what it has.
 
+Stop is the run's `AbortSignal`. It ends a model call mid-stream, a wait for your answer, and a
+tool that's running, which gets the signal too (`fetch_page` passes it to its request). Once
+stopped, the loop runs none of the step's other calls: they stay calls that never ran, which later
+requests send as "Interrupted before it finished", so each call still has its result.
+
 ## Changing course between steps
 
 Each step is a fresh request: the loop sends the whole conversation again, with the last tool
@@ -52,7 +57,8 @@ reply keeps your message where the model read it, and later requests send it the
 
 While it runs, a line under the reply says which step it's on and what it's doing ("Step 3 ·
 reading example.com…"); once it's done, its tool calls fold into one row, "Used 4 tools in 3
-steps".
+steps". A step is one model call, and each tool call saves which one asked for it: a model often
+calls a tool, reads the result and calls another without writing a word, and those are two steps.
 
 Plain chat goes through the same loop with no tools, so it always stops after one step.
 

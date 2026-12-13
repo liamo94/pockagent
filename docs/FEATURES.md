@@ -456,6 +456,18 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
+- **Outside text from earlier replies** (from Review 1 of Phase 9). A page fetched or searched in
+  one reply is still in the chat for the next, which can call a tool you allowed in the chat
+  without asking. Decide whether that should ask again.
+  _Idea: prompt injection can wait a turn. The model rereads the whole chat on every request, so
+  what a page planted is still there after the reply that read it has ended._
+- **Older Claude models' thinking after tools** (from Review 1 of Phase 9). With a thinking
+  budget, Anthropic wants the last assistant turn to start with its thinking, which a Retry after
+  tools doesn't send. Check it, and drop thinking for that request if it's refused.
+  _Idea: thinking is part of the turn it belongs to. Mid-turn (during tool use) the provider needs
+  the model's own thinking back to carry on; once the turn is over, it can go._
+- **Tools described for people** (from Review 1 of Phase 9). Settings → Tools shows each tool's
+  description written for the model; give it a line for people too.
 - **Keep tool parts of failed replies in the context** (shipped, 9.2, from PR #2's review). A
   failed reply's finished tools go in later requests, and Retry goes on from them rather than
   running them again; Retry from the start runs them again.

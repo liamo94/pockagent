@@ -1467,11 +1467,14 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     async steer(chatId, text) {
-      if (!(await api.messages.steer(chatId, text))) return false
+      // The chip shows first: the loop can read it (steer-taken) before the call comes back.
+      const before = get().steering[chatId]
       set((s) => ({
         steering: { ...s.steering, [chatId]: [s.steering[chatId], text].filter(Boolean).join('\n\n') },
       }))
-      return true
+      if (await api.messages.steer(chatId, text)) return true
+      set((s) => ({ steering: before ? { ...s.steering, [chatId]: before } : withoutKey(s.steering, chatId) }))
+      return false
     },
 
     archive(chat) {

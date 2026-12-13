@@ -337,13 +337,17 @@ const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, stri
  *
  * Thinking from earlier turns is left out: providers don't need it once the turn is over, and
  * it would cost tokens on every request. Empty replies are left out too. A failed one sends only its
- * tool calls: the model shouldn't see half an answer as something it said.
+ * tool calls, and your messages between its steps: the model shouldn't see half an answer as
+ * something it said.
  */
 function assistantMessages(message: Message): ModelMessage[] {
   // A failed reply's text is half an answer, but its tool calls happened: what they fetched or
-  // did, the model should know (9.2). One cut off while running says it was interrupted.
+  // did, the model should know (9.2). One cut off while running says it was interrupted. What you
+  // sent between its steps is yours, so it stays too (9.5).
   const parts =
-    message.status === 'error' ? message.parts.filter((p) => p.type === 'tool' && !p.provider) : message.parts
+    message.status === 'error'
+      ? message.parts.filter((p) => (p.type === 'tool' && !p.provider) || p.type === 'steer')
+      : message.parts
   const result: ModelMessage[] = []
   let said: Exclude<AssistantContent, string> = []
   let results: ToolContent = []
@@ -358,7 +362,7 @@ function assistantMessages(message: Message): ModelMessage[] {
     if (part.type === 'text' && part.text.trim()) {
       if (results.length > 0) flush()
       said.push({ type: 'text', text: part.text })
-    } else if (part.type === 'steer' && message.status !== 'error') {
+    } else if (part.type === 'steer') {
       // Your message from between steps (9.5): the reply splits around it, as it did when sent.
       flush()
       result.push({ role: 'user', content: part.text })

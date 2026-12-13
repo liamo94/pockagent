@@ -156,4 +156,44 @@ describe('fetchLink', () => {
     }
     await expect(fetchLink('https://example.com/x', offline)).rejects.toThrow('couldn’t be reached')
   })
+
+  it('for fetch_page, follows redirects only within the site (Review 1)', async () => {
+    // A site that redirects: http to https and on within itself, then out to another site.
+    const routes: Record<string, string> = {
+      'http://example.com/old': 'https://www.example.com/new',
+      'https://www.example.com/new': '/post',
+      'https://example.com/away': 'https://evil.example/?leak=1',
+    }
+    const asked: { url: string; redirect?: RequestInit['redirect'] }[] = []
+    const site = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const url = String(input)
+      asked.push({ url, redirect: init?.redirect })
+      const to = routes[url]
+      if (to) return new Response(null, { status: 302, headers: { location: to } })
+      return new Response(article(words(50)), { headers: { 'content-type': 'text/html' } })
+    }
+    const page = await fetchLink('http://example.com/old', site, { sameSite: true })
+    expect(page.kind).toBe('page')
+    expect(asked.map((a) => a.url)).toEqual([
+      'http://example.com/old',
+      'https://www.example.com/new',
+      'https://www.example.com/post',
+    ])
+    expect(asked.every((a) => a.redirect === 'manual')).toBe(true)
+    asked.length = 0
+    await expect(fetchLink('https://example.com/away', site, { sameSite: true })).rejects.toThrow(
+      'example.com redirects to https://evil.example/?leak=1, another site. Fetch that link to read it.',
+    )
+    // The other site was never asked.
+    expect(asked.map((a) => a.url)).toEqual(['https://example.com/away'])
+  })
+
+  it('stops when you stop it, rather than saying the site couldn’t be reached', async () => {
+    const stop = new AbortController()
+    const hangs = (_: unknown, init?: RequestInit): Promise<Response> =>
+      new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)))
+    const fetching = fetchLink('https://example.com/x', hangs, { signal: stop.signal })
+    stop.abort()
+    await expect(fetching).rejects.toThrow(/abort/i)
+  })
 })

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
-import { siteOf } from '@shared/pages'
+import { isWebUrl, siteOf } from '@shared/pages'
 import { fenced } from '../context/build-context'
 import { readPdf } from '../context/pdf'
 import { fetchLink, type FetchedLink } from '../context/web-page'
@@ -25,16 +25,20 @@ const MINUTES = 10
 export function fetchPage(deps: {
   /** Whether local-only mode is on (7.6): then only pages on your own network. */
   localOnly: () => boolean
-  /** Fetches a link; the reader's, in tests a fake. */
-  fetch?: (url: string) => Promise<FetchedLink>
+  /**
+   * Fetches a link, following redirects only within its site; the reader's, in tests a fake.
+   * `signal` is Stop.
+   */
+  fetch?: (url: string, signal: AbortSignal) => Promise<FetchedLink>
   now?: () => number
 }) {
   const recent = new Map<string, { at: number; title: string; text: string }>()
   const now = deps.now ?? Date.now
-  const read = async (url: string): Promise<{ title: string; text: string }> => {
+  const fetch = deps.fetch ?? ((url, signal) => fetchLink(url, globalThis.fetch, { signal, sameSite: true }))
+  const read = async (url: string, signal: AbortSignal): Promise<{ title: string; text: string }> => {
     const known = recent.get(url)
     if (known && now() - known.at < MINUTES * 60_000) return known
-    const fetched = await (deps.fetch ?? fetchLink)(url)
+    const fetched = await fetch(url, signal)
     const page = await asText(fetched, url)
     recent.set(url, { at: now(), ...page })
     if (recent.size > KEEP) recent.delete(recent.keys().next().value!)
@@ -55,21 +59,18 @@ export function fetchPage(deps: {
     readsOutside: true,
     describe: ({ url, part }: { url: string; part?: number }) =>
       `Read ${shortLink(url)}${part && part > 1 ? `, part ${part}` : ''}`,
-    // Allowing one site in a chat doesn't allow them all.
+    // Allowing one site in a chat doesn't allow them all. Something that isn't a web link has no
+    // site to allow, so it fails before asking: "Allow in this chat" would otherwise allow every site.
     scope: ({ url }: { url: string }) => {
-      try {
-        return siteOf(url) || undefined
-      } catch {
-        // Not a link: it can't be allowed by site, and it fails when it runs.
-        return undefined
-      }
+      if (!isWebUrl(url)) throw new Error('Only full http and https links can be read.')
+      return siteOf(url)
     },
-    execute: async ({ url, part = 1 }: { url: string; part?: number }) => {
-      if (!/^https?:\/\/[^/\s]+/i.test(url)) throw new Error('Only http and https links can be read.')
+    execute: async ({ url, part = 1 }: { url: string; part?: number }, { signal }) => {
+      if (!isWebUrl(url)) throw new Error('Only full http and https links can be read.')
       if (deps.localOnly() && !isLocalAddress(url)) {
         throw new Error(`${LOCAL_ONLY}, so pages on the internet can't be read.`)
       }
-      const { title, text } = await read(url)
+      const { title, text } = await read(url, signal)
       const parts = Math.max(1, Math.ceil(text.length / PART_CHARS))
       if (part > parts) throw new Error(`It has ${parts} ${parts === 1 ? 'part' : 'parts'}; there's no part ${part}.`)
       const body = text.slice((part - 1) * PART_CHARS, part * PART_CHARS)

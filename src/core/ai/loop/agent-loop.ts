@@ -17,7 +17,7 @@ import type { AllowedBy, FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, 
 import { deniedText, type Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
-import { fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
+import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
 /**
  * The agent loop: the idea behind Claude Code, Codex and every other agent.
@@ -46,6 +46,8 @@ export type AgentEvent =
       provider?: true
       /** The call in a few words, for its card (Tool.describe). */
       summary?: string
+      /** Which of the run's model calls asked for it, from 1. */
+      step: number
     }
   /** A page the provider's search drew on (9.4). */
   | { type: 'source'; url: string; title?: string }
@@ -116,6 +118,11 @@ export interface AgentRun {
   providerTools?: Record<string, unknown>
   /** A provider whose searches come back only in its metadata (Gemini): the queries each call ran. */
   searchQueries?: (metadata: unknown) => string[]
+  /**
+   * How many searches one model call is charged for, from its search calls' inputs and its
+   * metadata's queries (WebSearch.charged). Without it, one a call.
+   */
+  searchesCharged?: (calls: unknown[], queries: string[]) => number
 }
 
 export interface AgentResult {
@@ -146,8 +153,10 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
     }
 
     // 1. One model call. Its reply streams in as parts.
-    const reply = await callModel(run, messages, tools, onEvent)
+    const reply = await callModel(run, messages, tools, step, onEvent)
     if (!reply) return { usage, steps: step, finishReason: null } // stopped
+    // The provider's search results are outside text too (9.19): the model read them in this call.
+    if (reply.searches > 0) read.outside = true
     if (reply.usage) {
       const step = fromSdkUsage(reply.usage, reply.metadata)
       // Each search is charged on top of the tokens (9.4).
@@ -172,9 +181,14 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
       maxSteps += MAX_STEPS
     }
 
-    // Run the tools and send the results back. 3. Then loop.
+    // Run the tools and send the results back. 3. Then loop. Once stopped, the rest never run: they
+    // stay calls that didn't, rather than failing one by one.
     const results: ToolResultPart[] = []
-    for (const call of reply.calls) results.push(await runTool(run, call, onEvent, read))
+    for (const call of reply.calls) {
+      if (run.signal.aborted) return { usage, steps: step, finishReason: null }
+      results.push(await runTool(run, call, onEvent, read))
+    }
+    if (run.signal.aborted) return { usage, steps: step, finishReason: null }
     if (results.length > 0) messages.push({ role: 'tool', content: results })
   }
 }
@@ -200,12 +214,13 @@ async function callModel(
   run: AgentRun,
   messages: ModelMessage[],
   tools: ReturnType<typeof toSdkTools>,
+  step: number,
   onEvent: (event: AgentEvent) => void,
 ): Promise<ModelReply | null> {
   for (let retries = 0; ; retries++) {
     let heard = false
     try {
-      return await streamReply(run, messages, tools, (event) => {
+      return await streamReply(run, messages, tools, step, (event) => {
         // The request going out says nothing yet, and nor does thinking starting.
         if (event.type !== 'sent' && !(event.type === 'reasoning' && !event.text)) heard = true
         onEvent(event)
@@ -224,6 +239,7 @@ async function streamReply(
   run: AgentRun,
   messages: ModelMessage[],
   tools: ReturnType<typeof toSdkTools>,
+  step: number,
   onEvent: (event: AgentEvent) => void,
 ): Promise<ModelReply | null> {
   const result = streamText({
@@ -248,6 +264,8 @@ async function streamReply(
     finishReason: null,
     searches: 0,
   }
+  // The inputs of the searches the provider ran as calls, to count what they're charged (9.4).
+  const searchCalls: unknown[] = []
   for await (const part of result.fullStream) {
     if (part.type === 'start-step')
       onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
@@ -259,9 +277,9 @@ async function streamReply(
     else if (part.type === 'tool-call' && part.providerExecuted) {
       // The provider's own search (9.4): it runs on its side and streams the result back, so
       // there's nothing for us to run, ask or send back.
-      reply.searches++
       const { toolCallId, toolName, input } = part
-      onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', provider: true })
+      searchCalls.push(input)
+      onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', provider: true, step })
     } else if (part.type === 'tool-result' && part.providerExecuted) {
       onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'done', output: part.output })
     } else if (part.type === 'source' && part.sourceType === 'url') {
@@ -272,7 +290,7 @@ async function streamReply(
       // The SDK checks input against the tool's schema. When it doesn't fit, it answers the
       // model with the error itself (the tool-error part below), so the model can try again.
       if (part.invalid) {
-        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'error' })
+        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'error', step })
         continue
       }
       reply.calls.push({ toolCallId, toolName, input })
@@ -285,24 +303,28 @@ async function streamReply(
         // Tools run once the reply has finished, one at a time.
         state: 'queued',
         ...(summary && { summary }),
+        step,
       })
     } else if (part.type === 'tool-error') {
       onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
     } else if (part.type === 'finish-step') {
       // Gemini before 3 says what it searched only here, not as calls: a row for each, done.
-      const queries = reply.searches ? [] : (run.searchQueries?.(part.providerMetadata) ?? [])
-      queries.forEach((query, i) => {
-        const toolCallId = `search-${Date.now()}-${i}`
-        onEvent({
-          type: 'tool-call',
-          toolCallId,
-          toolName: 'web_search',
-          input: { query },
-          state: 'done',
-          provider: true,
+      const queries = run.searchQueries?.(part.providerMetadata) ?? []
+      if (searchCalls.length === 0) {
+        queries.forEach((query, i) => {
+          const toolCallId = `search-${Date.now()}-${i}`
+          onEvent({
+            type: 'tool-call',
+            toolCallId,
+            toolName: 'web_search',
+            input: { query },
+            state: 'done',
+            provider: true,
+            step,
+          })
         })
-      })
-      reply.searches += queries.length
+      }
+      reply.searches = (run.searchesCharged ?? chargedPerCall)(searchCalls, queries)
       reply.usage = part.usage
       reply.metadata = part.providerMetadata
       reply.finishReason = part.finishReason
@@ -336,8 +358,14 @@ async function runTool(
 
   let allowedBy: AllowedBy = 'no-ask'
   if (tool.needsApproval) {
+    // What allowing it in the chat covers; input with nothing to allow fails here, before asking.
+    let scope: string | undefined
+    try {
+      scope = tool.scope?.(call.input)
+    } catch (error) {
+      return failed(errorText(error))
+    }
     // Waits here, mid-loop, until you answer: the card in the reply says so only if it has to ask.
-    const scope = tool.scope?.(call.input)
     const answer = await run.approve(
       {
         chatId: run.chatId,
@@ -358,7 +386,7 @@ async function runTool(
         }),
     )
     // Stopped while it waited: you didn't say no, so it stays a call that never ran.
-    if (!answer.allow && run.signal.aborted) return result({ type: 'error-text', value: 'Stopped before it ran.' })
+    if (run.signal.aborted) return result({ type: 'error-text', value: 'Stopped before it ran.' })
     if (!answer.allow) {
       const reason = answer.reason
       onEvent({ type: 'tool-state', toolCallId, state: 'denied', ...(reason && { reason }) })
@@ -366,7 +394,6 @@ async function runTool(
     }
     allowedBy = answer.by
   }
-  if (run.signal.aborted) return failed('Stopped before it ran.')
   onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy })
   try {
     // Already checked against the schema by the SDK.
@@ -377,6 +404,9 @@ async function runTool(
       typeof output === 'string' ? { type: 'text', value: output } : { type: 'json', value: output as JSONValue },
     )
   } catch (error) {
+    // Stopped while it ran: it was cut off, not broken, so it stays running in the reply (shown as
+    // interrupted) and the tool log has it as stopped.
+    if (run.signal.aborted) return result({ type: 'error-text', value: 'Stopped before it finished.' })
     return failed(errorText(error))
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { geminiModels } from './gemini'
+import { gemini, geminiModels } from './gemini'
 
 const model = (id: string, extra: object = {}) => ({
   name: `models/${id}`,
@@ -53,5 +53,21 @@ describe('geminiModels', () => {
       limits: { context: 1_048_576, input: 1_048_576, output: 65_536 },
       capabilities: { vision: true, reasoning: true },
     })
+  })
+})
+
+describe('Gemini’s web search fees (Review 1)', () => {
+  const charged = gemini.webSearch!.charged!
+
+  it('charges Gemini 3 by the query, and one search call can run several', () => {
+    expect(charged('gemini-3.8-flash', [{ queries: ['otter facts', 'otter hands'] }], [])).toBe(2)
+    expect(charged('gemini-3.8-flash', [{ queries: ['a'] }, {}], [])).toBe(2)
+    // Queries only in its metadata.
+    expect(charged('gemini-3.8-flash', [], ['a', 'b', 'c'])).toBe(3)
+  })
+
+  it('charges older Gemini once for a request that searched, however many queries', () => {
+    expect(charged('gemini-2.5-flash', [], ['a', 'b', 'c'])).toBe(1)
+    expect(charged('gemini-2.5-flash', [], [])).toBe(0)
   })
 })

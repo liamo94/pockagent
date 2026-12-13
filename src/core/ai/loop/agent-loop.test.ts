@@ -159,7 +159,7 @@ describe('runAgent', () => {
       { inputTokens: 10, outputTokens: 5, contextTokens: 10 },
     ])
     expect(events).toEqual([
-      { type: 'tool-call', toolCallId: 'call-1', toolName: 'add', input: { a: 2, b: 3 }, state: 'queued' },
+      { type: 'tool-call', toolCallId: 'call-1', toolName: 'add', input: { a: 2, b: 3 }, state: 'queued', step: 1 },
       { type: 'tool-state', toolCallId: 'call-1', state: 'running', allowedBy: 'no-ask' },
       { type: 'tool-state', toolCallId: 'call-1', state: 'done', output: { sum: 5 } },
       { type: 'text', text: 'It is 5.' },
@@ -249,6 +249,46 @@ describe('runAgent', () => {
     expect(approve.mock.calls.map(([request]) => !!request.afterOutside)).toEqual([false, true])
   })
 
+  it('stops running tools once stopped, leaving the rest unrun rather than failed (Review 1)', async () => {
+    const stop = new AbortController()
+    const first = defineTool({
+      ...addTool,
+      name: 'first',
+      execute: async () => {
+        stop.abort()
+        throw new Error('The fetch was aborted.')
+      },
+    })
+    const second = defineTool({ ...addTool, name: 'second', execute: vi.fn(async () => 'ran') })
+    const model = new MockLanguageModelV4({
+      doStream: [
+        reply([callTool('first', { a: 1, b: 1 }), callTool('second', { a: 1, b: 1 }, 'call-2')], 'tool-calls'),
+        reply(say('Never.')),
+      ],
+    })
+    const { result, events } = run(model, [first, second], { signal: stop.signal })
+    expect((await result).finishReason).toBeNull()
+    expect(second.execute).not.toHaveBeenCalled()
+    expect(model.doStreamCalls).toHaveLength(1)
+    // Cut off while running: no error for it, and none for the call that never started.
+    expect(events.filter((e) => e.type === 'tool-state').map((e) => e.type === 'tool-state' && e.state)).toEqual([
+      'running',
+    ])
+  })
+
+  it('numbers each tool call by the model call that asked for it (Review 1)', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'),
+        reply([callTool('add', { a: 2, b: 2 }, 'call-2'), callTool('add', { a: 3, b: 3 }, 'call-3')], 'tool-calls'),
+        reply(say('Done.')),
+      ],
+    })
+    const { result, events } = run(model, [addTool])
+    await result
+    expect(events.flatMap((e) => (e.type === 'tool-call' ? [e.step] : []))).toEqual([1, 2, 2])
+  })
+
   describe('the provider’s own web search (9.4)', () => {
     const search = {
       web_search: {
@@ -288,6 +328,7 @@ describe('runAgent', () => {
           input: { query: 'otters' },
           state: 'running',
           provider: true,
+          step: 1,
         },
         { type: 'tool-state', toolCallId: 's1', state: 'done', output: [{ url: 'https://a.example' }] },
         { type: 'source', url: 'https://a.example', title: 'A' },
@@ -326,6 +367,53 @@ describe('runAgent', () => {
         { query: 'otter hands' },
       ])
       expect(usages[0]).toMatchObject({ searches: 2 })
+    })
+
+    it('counts searches the way the provider charges them (Review 1)', async () => {
+      const model = new MockLanguageModelV4({
+        doStream: [
+          reply([
+            {
+              type: 'tool-call',
+              toolCallId: 's1',
+              toolName: 'web_search',
+              input: '{"queries":["otter facts","otter hands"]}',
+              providerExecuted: true,
+            },
+            ...say('Found.'),
+          ]),
+        ],
+      })
+      const charged = vi.fn((calls: unknown[]) => (calls[0] as { queries: string[] }).queries.length)
+      const { result, usages } = run(model, [], { providerTools: search, searchesCharged: charged })
+      await result
+      expect(charged).toHaveBeenCalledWith([{ queries: ['otter facts', 'otter hands'] }], [])
+      expect(usages[0]).toMatchObject({ searches: 2 })
+    })
+
+    it('makes an allowed tool ask again after a search: its results are outside text (Review 1)', async () => {
+      const send = defineTool({ ...addTool, name: 'send', needsApproval: true })
+      const approve = vi.fn<Approver>(async () => ({ allow: true, by: 'chat' }))
+      const model = new MockLanguageModelV4({
+        doStream: [
+          reply(
+            [
+              {
+                type: 'tool-call',
+                toolCallId: 's1',
+                toolName: 'web_search',
+                input: '{"query":"otters"}',
+                providerExecuted: true,
+              },
+              callTool('send', { a: 1, b: 1 }),
+            ],
+            'tool-calls',
+          ),
+          reply(say('Sent.')),
+        ],
+      })
+      await run(model, [send], { providerTools: search, approve }).result
+      expect(approve.mock.calls[0]![0].afterOutside).toBe(true)
     })
   })
 

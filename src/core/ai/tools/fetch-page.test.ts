@@ -8,8 +8,8 @@ const page = (text: string): FetchedLink => ({
   text,
 })
 
-const run = (tool: ReturnType<typeof fetchPage>, input: { url: string; part?: number }) =>
-  tool.execute(input, { signal: new AbortController().signal }) as Promise<string>
+const run = (tool: ReturnType<typeof fetchPage>, input: { url: string; part?: number }, signal?: AbortSignal) =>
+  tool.execute(input, { signal: signal ?? new AbortController().signal }) as Promise<string>
 
 describe('fetch_page (9.4)', () => {
   it('reads a page as its article, in parts the model asks for, fetching it once', async () => {
@@ -29,8 +29,21 @@ describe('fetch_page (9.4)', () => {
     expect(tool.needsApproval).toBe(true)
     expect(tool.readsOutside).toBe(true)
     expect(tool.scope?.({ url: 'https://www.example.com/docs' })).toBe('example.com')
-    expect(tool.scope?.({ url: 'not a link' })).toBeUndefined()
+    // Something that isn't a link has no site to allow, so it fails before asking: allowing it in
+    // the chat would otherwise allow every site (Review 1).
+    expect(() => tool.scope?.({ url: 'not a link' })).toThrow('Only full http and https')
+    expect(() => tool.scope?.({ url: 'file:///etc/passwd' })).toThrow('Only full http and https')
     expect(tool.describe?.({ url: 'https://example.com/docs/', part: 2 })).toBe('Read example.com/docs, part 2')
+  })
+
+  it('passes Stop on to the fetch (Review 1)', async () => {
+    const stop = new AbortController()
+    const fetch = vi.fn(async (_url: string, signal: AbortSignal) => {
+      expect(signal).toBe(stop.signal)
+      return page('ok')
+    })
+    await run(fetchPage({ localOnly: () => false, fetch }), { url: 'https://example.com/a' }, stop.signal)
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
   it('stops a page from ending its own tag (9.19)', async () => {
@@ -43,7 +56,7 @@ describe('fetch_page (9.4)', () => {
     const local = fetchPage({ localOnly: () => true, fetch })
     await expect(run(local, { url: 'https://example.com/' })).rejects.toThrow("can't be read")
     expect(await run(local, { url: 'http://192.168.1.4/' })).toContain('ok')
-    await expect(run(local, { url: 'file:///etc/passwd' })).rejects.toThrow('Only http and https')
+    await expect(run(local, { url: 'file:///etc/passwd' })).rejects.toThrow('Only full http and https')
     const image = fetchPage({
       localOnly: () => false,
       fetch: async () => ({ kind: 'file', name: 'a.png', mediaType: 'image/png', data: new Uint8Array() }),
