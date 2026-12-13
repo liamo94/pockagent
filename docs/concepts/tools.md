@@ -170,8 +170,26 @@ The interface, the registry, approvals (asking you in the reply, 9.1) and the lo
 tested. The first tools are the provider's own web search and `fetch_page` (9.4,
 `core/ai/tools/fetch-page.ts`), which reads a page the way attaching a link does, in parts of
 about 10,000 tokens, asks per site, and counts as outside text (9.19). In development, Mock has
-`look_up`, and searches on its side when a message starts with "search". [MCP](mcp.md) servers on
+`look_up`, and searches on its side when a message starts with "search". The Mac's own (9.10):
+`list_shortcuts` and `run_shortcut` (`core/ai/tools/shortcuts.ts`) run your Apple Shortcuts through
+macOS's `shortcuts` command, and `open_link` and `open_app` (`open-on-mac.ts`) open a link in your
+browser or an app. [MCP](mcp.md) servers on
 your Mac (9.6) add their tools beside these, each asking first. Claude Code or Codex working in a
 folder (9.12, 9.13) brings its own, which it runs and pockagent shows and asks about (see
 [harnesses](harnesses.md#letting-the-harness-work-912)). Their plain chat has none: what a model can
 do in a turn is the tool list in that request, whatever the harness says its sandbox allows.
+
+## A tool that lists, and one that acts (9.10)
+
+Your shortcuts could have gone in `run_shortcut`'s description ("one of: Morning brief,
+Translate…"). But a tool's description is part of every request, so the list would cost tokens in
+every chat, and adding a shortcut would change the request's start and miss the
+[prompt cache](prompt-caching.md). So there are two tools: `list_shortcuts`, which only reads names
+and doesn't ask, and `run_shortcut`, which takes one of those names. The model calls the first
+when it needs to, the way Claude Code lists files before reading one.
+
+What a shortcut can do is wide open (send a message, change a file, fetch a page), so each run asks,
+and "Allow in this chat" covers that one shortcut (its `scope` is the name). For the same reason,
+Settings → Tools has a switch per shortcut (`Tool.scopes`), never one for all of them. What a
+shortcut gives back counts as outside text (9.19). Opening a link asks per site, as `fetch_page`
+does: a link's address can carry the chat out (`?q=…`) even though nothing comes back to the model.

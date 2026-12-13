@@ -301,6 +301,16 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll use that tool. ',
     toolCall: { toolName: 'mcp__', input: {} },
   },
+  'open-link': {
+    about: 'opens a link in your browser with the open_link tool (which asks per site); add a link after the word',
+    text: 'I’ll open that for you. ',
+    toolCall: { toolName: 'open_link', input: { url: 'https://example.com/' } },
+  },
+  shortcuts: {
+    about: 'lists your Apple Shortcuts with list_shortcuts (which doesn’t ask)',
+    text: 'Let me see what shortcuts you have. ',
+    toolCall: { toolName: 'list_shortcuts', input: {} },
+  },
   'needs-harness': {
     about:
       'answers as a chat model asked to change files it can’t (9.17): in a chat with a folder, it ends with the marker that shows the Continue in Claude Code note',
@@ -580,10 +590,11 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   const named = message.trim().split(/\s+/)[1]
   if (scenario?.toolCall?.toolName === 'skill' && named)
     return { ...scenario, toolCall: { toolName: 'skill', input: { name: named } } }
-  // "fetch https://…" reads that link.
+  // "fetch https://…" reads that link, and "open-link https://…" opens it (9.10).
   const link = /https?:\/\/\S+/.exec(message)?.[0]
-  if (scenario?.toolCall?.toolName === 'fetch_page' && link)
-    return { ...scenario, toolCall: { toolName: 'fetch_page', input: { url: link } } }
+  const linked = scenario?.toolCall?.toolName
+  if ((linked === 'fetch_page' || linked === 'open_link') && link)
+    return { ...scenario!, toolCall: { toolName: linked, input: { url: link } } }
   return scenario ?? defaultReply(message, system)
 }
 
@@ -622,6 +633,8 @@ function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool
     return { about: '', text: `The tool said: ${said}` }
   if (result?.type === 'tool-result' && result.toolName === 'fetch_page')
     return { about: '', text: `I read it. It starts: “${said.replace(/\s+/g, ' ').slice(0, 160)}…”` }
+  if (result?.type === 'tool-result' && (result.toolName === 'open_link' || result.toolName === 'list_shortcuts'))
+    return { about: '', text: `Done: ${said.replace(/\s+/g, ' ').slice(0, 160)}` }
   return { about: '', text: `The dictionary says: ${said}` }
 }
 

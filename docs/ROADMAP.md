@@ -91,7 +91,13 @@ and recovery better than we would.
    preview of what they add (that yes covers their MCP servers), plus Claude Code's enabled plugins
    (read only); their commands join / (with `$ARGUMENTS` filled in), skills join skills and MCP
    servers join MCP; agents, hooks and language servers aren't used. Update pulls a git plugin.
-10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps.
+10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps. First part done
+    (9.10): `list_shortcuts` and `run_shortcut` (each run asks; Allow in this chat per shortcut;
+    Settings → Tools allows one shortcut everywhere), `open_link` (asks per site) and `open_app`
+    (asks per app). Calendar and Reminders next (read without asking, add with a card, through
+    EventKit in the Swift helper), once Liam can answer macOS's permission prompts: the development
+    Electron app has no usage text for them, so the helper has to ask in its own name. Concept
+    page: tools.
 11. **Run code** in a sandbox.
 12. **Claude Code with tools on.** Done (9.12): the hammer by the composer, in a chat linked to a
     folder, lets Claude Code work there with its own tools, set up as in your terminal; where its

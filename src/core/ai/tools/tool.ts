@@ -6,8 +6,8 @@ import { z } from 'zod'
  * sees each tool's name, description and input schema, and replies with "call X with this
  * input". The agent loop runs it and sends back the result. See docs/concepts/tools.md.
  *
- * pockagent's own are fetch_page (9.4) and, in development, Mock's look_up; MCP servers will add
- * theirs to the same registry. The provider's web search isn't one: the provider runs it.
+ * pockagent's own are fetch_page (9.4), the Mac's (9.10: shortcuts, opening links and apps) and, in
+ * development, Mock's look_up; MCP servers add theirs to the same registry. The provider's web search isn't one: the provider runs it.
  */
 export interface Tool<Input = unknown, Output = unknown> {
   /** What the model calls it. Short snake_case works best. */
@@ -39,6 +39,11 @@ export interface Tool<Input = unknown, Output = unknown> {
    * the call fails with that before asking.
    */
   scope?(input: Input): string
+  /**
+   * What it can be allowed for in Settings → Tools one at a time, everywhere, when its scope is a
+   * short list you have: your shortcuts (9.10). Without it, a tool is allowed everywhere whole.
+   */
+  scopes?(): Promise<string[]>
   /**
    * `signal` is Stop: a tool that waits on something should pass it on. `signIn` asks you, in the
    * reply, to sign in to a web MCP server whose sign-in ran out (9.7), and resolves once you have.

@@ -1755,6 +1755,20 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Mac tools, first part** (9.10, `core/ai/tools/shortcuts.ts`, `open-on-mac.ts`, Liam's choices,
+  all as recommended). See [tools](concepts/tools.md#a-tool-that-lists-and-one-that-acts-910).
+  - **Shortcuts:** every shortcut is offered. `list_shortcuts` reads their names and doesn't ask;
+    `run_shortcut` runs one by its exact name through `/usr/bin/shortcuts`, with text in (a file)
+    and plain text out, cut at 20,000 characters, stopped after two minutes or on Stop. Each run asks;
+    Allow in this chat covers that shortcut; Settings → Tools has a switch per shortcut
+    (`run_shortcut:<name>` in `alwaysAllowedTools`), none for all. Its output is outside text (9.19).
+  - **Opening:** `open_link` opens an http(s) link in your browser, asking per site (Allow
+    example.com in this chat), and in local-only mode only links on your network; `open_app` opens an
+    app by name (`open -a`, a name, never a path or flags), asking per app. Both tell the model only
+    that it opened.
+  - **Calendar and Reminders wait** (Liam, 2026-12-13) for a sitting where he can answer macOS's
+    permission prompts. Agreed already: reading doesn't ask, adding an event or reminder asks on the
+    card showing what it adds, nothing is changed or deleted.
 - **Review 3 of Phase 9: harnesses** (group C). See [harnesses](concepts/harnesses.md).
   - **A folder's own harness settings need your trust, as in the terminal.** A cloned repo's
     `.claude/settings.json` (hooks, permissions) or `.codex/config.toml` (MCP servers, hooks) ran
