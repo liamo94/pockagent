@@ -12,7 +12,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { chatPlace, filterChoices, filterName, inFilter, placeMatches, type ChatFilter } from '@shared/chat-filter'
-import { isBusy, STATUS_LABELS } from '@shared/chat-status'
+import { isBusy, statusLabel } from '@shared/chat-status'
 import { isListed } from '@shared/recent-chats'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -53,7 +53,7 @@ function ChatRow({
 
   return (
     <div
-      title={isBusy(status) ? STATUS_LABELS[status.type] : timeAgo(chat.lastActiveAt)}
+      title={isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
       onClick={() => void openChat(chat.id)}
       className={cn(
         'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',

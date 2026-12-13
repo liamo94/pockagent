@@ -339,7 +339,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: the model is the same either way. The harness gives it the tools to read and edit files,
   so the choice of harness, not model, decides whether it can change your code._
 - **MCP servers** (Phase 9).
-- **Approvals** (Phase 9).
+- **Approvals** (shipped, 9.1). A tool that changes something or sends data out asks in the reply:
+  Allow once, Allow in this chat, or Deny with a reason the model is told. Settings → Tools lets a
+  tool run everywhere.
+  _Idea: the model's turn ends at a tool call, so the app holds it and runs nothing until you say;
+  a no goes back as a tool result, which the model can work around._
 - **Background tasks and scheduled prompts** (Phase 9).
 - **Skills** (Phase 9).
   _Idea: a skill is a folder of instructions (and sometimes scripts) that the model only loads when

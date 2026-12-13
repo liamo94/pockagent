@@ -3,6 +3,7 @@ import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { z } from 'zod'
+import type { Approver } from '../tools/approval'
 import { defineTool, type Tool } from '../tools/tool'
 import type { ReasoningLevel, TokenUsage } from '@shared/types'
 import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
@@ -59,7 +60,7 @@ function run(model: MockLanguageModelV4, tools: Tool[], overrides: Partial<Agent
       instructions: 'Be brief.',
       messages: [{ role: 'user', content: 'What is 2 + 3?' }],
       tools,
-      approve: async () => true,
+      approve: async () => ({ allow: true }),
       signal: new AbortController().signal,
       ...overrides,
     },
@@ -158,7 +159,7 @@ describe('runAgent', () => {
       { inputTokens: 10, outputTokens: 5, contextTokens: 10 },
     ])
     expect(events).toEqual([
-      { type: 'tool-call', toolCallId: 'call-1', toolName: 'add', input: { a: 2, b: 3 }, state: 'running' },
+      { type: 'tool-call', toolCallId: 'call-1', toolName: 'add', input: { a: 2, b: 3 }, state: 'queued' },
       { type: 'tool-state', toolCallId: 'call-1', state: 'running' },
       { type: 'tool-state', toolCallId: 'call-1', state: 'done', output: { sum: 5 } },
       { type: 'text', text: 'It is 5.' },
@@ -176,24 +177,53 @@ describe('runAgent', () => {
   it('asks before running tools that need approval, and tells the model when you say no', async () => {
     const execute = vi.fn()
     const risky = defineTool({ ...addTool, needsApproval: true, execute })
-    const approve = vi.fn(async () => false)
+    const approve = vi.fn<Approver>(async (_, __, waiting) => {
+      waiting?.()
+      return { allow: false }
+    })
     const model = new MockLanguageModelV4({
       doStream: [reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'), reply(say('OK, I won’t.'))],
     })
     const { result, events } = run(model, [risky], { approve })
     await result
 
-    expect(approve).toHaveBeenCalledWith({
-      chatId: 'chat',
-      toolCallId: 'call-1',
-      toolName: 'add',
-      input: { a: 1, b: 1 },
-    })
+    expect(approve).toHaveBeenCalledWith(
+      { chatId: 'chat', toolCallId: 'call-1', toolName: 'add', input: { a: 1, b: 1 } },
+      expect.any(AbortSignal),
+      expect.any(Function),
+    )
     expect(execute).not.toHaveBeenCalled()
-    expect(events[0]).toMatchObject({ type: 'tool-call', state: 'awaiting-approval' })
-    expect(events[1]).toEqual({ type: 'tool-state', toolCallId: 'call-1', state: 'denied' })
+    // Asked for while the reply streams, then waiting for you once it's finished.
+    expect(events[0]).toMatchObject({ type: 'tool-call', state: 'queued' })
+    expect(events[1]).toEqual({ type: 'tool-state', toolCallId: 'call-1', state: 'awaiting-approval' })
+    expect(events[2]).toEqual({ type: 'tool-state', toolCallId: 'call-1', state: 'denied' })
     expect(model.doStreamCalls[1]!.prompt[3]).toMatchObject({
-      content: [{ type: 'tool-result', output: { type: 'execution-denied' } }],
+      content: [{ type: 'tool-result', output: { type: 'execution-denied', reason: 'The user said no.' } }],
+    })
+  })
+
+  it('tells the model why you said no, when you said (9.1)', async () => {
+    const risky = defineTool({ ...addTool, needsApproval: true, execute: vi.fn() })
+    const model = new MockLanguageModelV4({
+      doStream: [reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'), reply(say('I’ll do it in my head.'))],
+    })
+    const { result, events } = run(model, [risky], {
+      approve: async () => ({ allow: false, reason: 'Add them yourself.' }),
+    })
+    await result
+    expect(events.at(-2)).toEqual({
+      type: 'tool-state',
+      toolCallId: 'call-1',
+      state: 'denied',
+      reason: 'Add them yourself.',
+    })
+    expect(model.doStreamCalls[1]!.prompt[3]).toMatchObject({
+      content: [
+        {
+          type: 'tool-result',
+          output: { type: 'execution-denied', reason: 'The user said no, and why: Add them yourself.' },
+        },
+      ],
     })
   })
 

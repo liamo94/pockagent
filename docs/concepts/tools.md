@@ -53,9 +53,28 @@ define one tool whose input is the shape you want, and make the model call it.
 ## Approvals
 
 Some tools are safe to run without asking, like reading the time. Others change things or send
-your data somewhere. Coding agents ask before running commands or editing files, and so will
-pockagent. A tool with `needsApproval: true` waits for an `Approver` (`core/ai/tools/approval.ts`).
-The popup can't ask yet, so for now those tools are refused, and the model is told you said no.
+your data somewhere. Coding agents ask before running commands or editing files, and so does
+pockagent (9.1). A tool with `needsApproval: true` waits for an `Approver`; in the app that's
+`Approvals` (`core/ai/tools/approval.ts`).
+
+**The model doesn't wait; the loop does.** A tool call is the end of the model's turn: it has
+written "call `fetch` with this", and its request is over. Nothing is running on the provider's
+side while you think. The agent loop holds the call, shows a card in the reply where the call
+sits ("The model wants to use fetch", with its input), and only sends the next request once you
+answer. So asking you costs nothing but time, and a minute's wait looks the same to the model as
+a slow tool. That's also why an approval can't be skipped by the model: it isn't the model's
+step to take.
+
+**A no is a result too.** Denying doesn't end the reply. The loop sends the model a tool result
+of the kind `execution-denied` ("The user said no."), and with a reason, if you gave one ("The
+user said no, and why: use the docs site instead"). The model reads that like any other result,
+and usually tries another way or explains what it can't do. Stopping the reply is Stop.
+
+**What you allow sticks.** Allow once runs that call. Allow in this chat runs the tool without
+asking for the rest of the chat (saved with it, `chats.allowed_tools`), and Settings → Tools can
+let a tool run everywhere; nothing does by default. A tool that's allowed never shows a card.
+While a call waits, the chat's status says "Needs you", the menu bar icon shows a steady dot, and
+a notification says so if you aren't looking at the chat.
 
 ## Before tools: you run the command
 
@@ -68,5 +87,7 @@ result; with `!` you do, before the model sees anything. Both need the same care
 
 ## What exists today
 
-The interface, the registry, approvals and the loop are built and tested. No tools ship yet. Web
-search and fetching a URL come first (ROADMAP.md, Phase 9), then [MCP](mcp.md) servers.
+The interface, the registry, approvals (asking you in the reply, 9.1) and the loop are built and
+tested. No real tools ship yet: in development, Mock has one, `look_up`, which asks first, so the
+card can be tried (start a message with "tool"). Web search and fetching a URL come next
+(ROADMAP.md, Phase 9), then [MCP](mcp.md) servers.

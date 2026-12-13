@@ -14,7 +14,7 @@ import { StatusTracker } from './status-tracker'
 import type { Compactor } from './compactor'
 import type { Titler } from './titler'
 import type { ProviderRegistry } from '../ai/models/registry'
-import { refuseAll } from '../ai/tools/approval'
+import { Approvals, refuseAll, type Approver } from '../ai/tools/approval'
 import { defineTool, ToolRegistry } from '../ai/tools/tool'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
@@ -78,6 +78,9 @@ function setup(
   options: {
     visible?: boolean
     tools?: ToolRegistry
+    /** Asks you before tools that need it (9.1). */
+    approve?: Approver
+    onNeedsYou?: (chatId: string, toolName: string) => void
     price?: () => ModelPrice
     /** The provider's counts are the chat's size, and it can count exactly (returning this). */
     counts?: number
@@ -148,6 +151,8 @@ function setup(
     onUnseenReply: unseen,
     onStatusesChanged: () => {},
     tools: options.tools,
+    ...(options.approve ? { approve: options.approve } : {}),
+    ...(options.onNeedsYou ? { onNeedsYou: options.onNeedsYou } : {}),
     ...(options.readPdf ? { readPdf: options.readPdf } : {}),
     ...(options.loadPictures ? { loadPictures: options.loadPictures } : {}),
     ...(options.readDocument ? { readDocument: async (...args) => options.readDocument!(...args) } : {}),
@@ -951,6 +956,48 @@ describe('ChatService', () => {
       service.stop(chat.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect((await lastMessage(store, chat.id)).usage).toMatchObject({ outputTokens: 1 + 3, estimated: true })
+    })
+
+    it('waits for your answer, saying so in the chat’s status, and Allow in this chat stops it asking (9.1)', async () => {
+      const tools = new ToolRegistry()
+      tools.register({ ...lookup, needsApproval: true })
+      const replies = [looksItUp, streamOf(['Found it.']), looksItUp, streamOf(['Again.'])]
+      const onNeedsYou = vi.fn()
+      // The store is made by setup, which needs the approver first.
+      const made: { store?: SqliteChatStore } = {}
+      const approvals = new Approvals({
+        allowed: async (chatId, tool) => !!(await made.store!.getChat(chatId))?.allowedTools.includes(tool),
+        allowInChat: async (chatId, tool) => void (await made.store!.updateChat(chatId, { allowedTools: [tool] })),
+      })
+      const { store, service, events } = setup(
+        new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }),
+        { tools, approve: approvals.approve, onNeedsYou },
+      )
+      made.store = store
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true))
+      expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true })
+      // You weren't looking, so you're told.
+      expect(onNeedsYou).toHaveBeenCalledWith(chat.id, 'lookup')
+      const waiting = (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool')
+      expect(waiting).toMatchObject({ state: 'awaiting-approval' })
+
+      await approvals.answer('call-1', { allow: 'chat' })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(messageText(await lastMessage(store, chat.id))).toContain('Found it.')
+      expect(
+        events.some(
+          (e) =>
+            e.type === 'statuses' && e.statuses[chat.id]?.type === 'replying' && !('needsYou' in e.statuses[chat.id]!),
+        ),
+      ).toBe(true)
+      expect((await store.getChat(chat.id))!.allowedTools).toEqual(['lookup'])
+
+      // Allowed in this chat now: it runs without asking.
+      await service.send(chat.id, 'again', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(onNeedsYou).toHaveBeenCalledOnce()
     })
 
     it('keeps what its finished calls used when a later one fails', async () => {

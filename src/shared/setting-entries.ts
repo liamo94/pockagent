@@ -58,6 +58,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'jump', label: 'Personas', section: 'Personas' },
   { kind: 'jump', label: 'Projects', section: 'Projects', words: ['folders'] },
   { kind: 'jump', label: 'Saved prompts', section: 'Saved prompts' },
+  { kind: 'jump', label: 'Tools', section: 'Tools', words: ['allow', 'approval', 'always allowed'] },
   { kind: 'jump', label: 'Transcribe audio with', section: 'Audio', words: ['transcription', 'speech'] },
   { kind: 'jump', label: 'Spending limit', section: 'Usage', words: ['budget', 'cost', 'money'] },
   { kind: 'jump', label: 'Shortcuts anywhere', section: 'Shortcuts anywhere', words: ['hotkeys', 'global'] },

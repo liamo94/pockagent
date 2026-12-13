@@ -13,7 +13,7 @@ import {
 } from 'ai'
 import { sentReasoning } from '@shared/reasoning'
 import type { FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, ToolState } from '@shared/types'
-import type { Approver } from '../tools/approval'
+import { deniedText, type Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
 import { fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
@@ -36,7 +36,7 @@ export type AgentEvent =
   /** A piece of thinking. Empty when the model starts thinking, before any of it arrives. */
   | { type: 'reasoning'; text: string }
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: unknown; state: ToolState }
-  | { type: 'tool-state'; toolCallId: string; state: ToolState; output?: unknown; error?: string }
+  | { type: 'tool-state'; toolCallId: string; state: ToolState; output?: unknown; error?: string; reason?: string }
   /** A model call failed before saying anything; trying again after `delay` ms. */
   | { type: 'retrying'; attempt: number; delay: number; reason: string }
   /**
@@ -184,13 +184,13 @@ async function streamReply(
         continue
       }
       reply.calls.push({ toolCallId, toolName, input })
-      const tool = run.tools.find((t) => t.name === toolName)
       onEvent({
         type: 'tool-call',
         toolCallId,
         toolName,
         input,
-        state: tool?.needsApproval ? 'awaiting-approval' : 'running',
+        // Tools run once the reply has finished, one at a time.
+        state: 'queued',
       })
     } else if (part.type === 'tool-error') {
       onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })
@@ -225,10 +225,18 @@ async function runTool(
   const tool = run.tools.find((t) => t.name === toolName)
   if (!tool) return failed(`There is no tool called ${toolName}.`) // the SDK normally catches this first
 
-  if (tool.needsApproval && !(await run.approve({ chatId: run.chatId, toolCallId, toolName, input: call.input }))) {
-    onEvent({ type: 'tool-state', toolCallId, state: 'denied' })
-    return result({ type: 'execution-denied', reason: 'The user said no.' })
+  if (tool.needsApproval) {
+    // Waits here, mid-loop, until you answer: the card in the reply says so only if it has to ask.
+    const answer = await run.approve({ chatId: run.chatId, toolCallId, toolName, input: call.input }, run.signal, () =>
+      onEvent({ type: 'tool-state', toolCallId, state: 'awaiting-approval' }),
+    )
+    if (!answer.allow) {
+      const reason = answer.reason
+      onEvent({ type: 'tool-state', toolCallId, state: 'denied', ...(reason && { reason }) })
+      return result({ type: 'execution-denied', reason: deniedText(reason) })
+    }
   }
+  if (run.signal.aborted) return failed('Stopped before it ran.')
   onEvent({ type: 'tool-state', toolCallId, state: 'running' })
   try {
     // Already checked against the schema by the SDK.

@@ -54,6 +54,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { ToolSettings } from './ToolSettings'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
@@ -669,6 +670,8 @@ export function SettingsView() {
           </Row>
         </Section>
 
+        <ToolSettings settings={settings} update={update} />
+
         <Section title="Privacy">
           <Row
             label="Local only"
@@ -688,7 +691,10 @@ export function SettingsView() {
         </Section>
 
         <Section title="General">
-          <Row label="Notifications" hint="When a reply finishes while pockagent is hidden">
+          <Row
+            label="Notifications"
+            hint="When a reply finishes, or a tool waits for your answer, in a chat you aren't looking at"
+          >
             <Switch checked={settings.notifications} onCheckedChange={(notifications) => update({ notifications })} />
           </Row>
           <Row label="Clipboard chip" hint="What the composer offers from your clipboard when the window opens">

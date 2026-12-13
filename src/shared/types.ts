@@ -251,6 +251,8 @@ export interface Chat extends Timestamps {
    * paths, Link code and `!` commands start. Nothing about it is sent to the model.
    */
   folder: string | null
+  /** The tools that run without asking in it: those you allowed with "Allow in this chat" (9.1). */
+  allowedTools: string[]
   /**
    * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
    * leave it out.
@@ -406,8 +408,11 @@ export interface ReasoningPart {
   text: string
 }
 
-/** 'awaiting-approval' waits for you; 'denied' means you said no. */
-export type ToolState = 'awaiting-approval' | 'running' | 'done' | 'error' | 'denied'
+/**
+ * 'queued' is asked for but not started (tools run one at a time once the reply finishes);
+ * 'awaiting-approval' waits for you (9.1); 'denied' means you said no.
+ */
+export type ToolState = 'queued' | 'awaiting-approval' | 'running' | 'done' | 'error' | 'denied'
 
 /** The model asked to run a tool, and (once it has run) what came back. */
 export interface ToolPart {
@@ -418,6 +423,19 @@ export interface ToolPart {
   state: ToolState
   output?: unknown
   error?: string
+  /** Why you said no, when you said (9.1): the model is told it too. */
+  reason?: string
+}
+
+/** How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if you said. */
+export type ToolAnswer = { allow: 'once' | 'chat' } | { deny: true; reason?: string }
+
+/** A tool the model can be given, for Settings → Tools. */
+export interface ToolInfo {
+  name: string
+  description: string
+  /** Whether it asks you first. */
+  needsApproval: boolean
 }
 
 /** Tokens a reply used, added up over every step of the run. */

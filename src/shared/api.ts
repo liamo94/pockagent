@@ -22,6 +22,8 @@ import type {
   Persona,
   PersonaPatch,
   Pin,
+  ToolAnswer,
+  ToolInfo,
   PinPatch,
   Project,
   ProjectPatch,
@@ -528,6 +530,18 @@ export interface PockagentApi {
     update(id: string, patch: PinPatch): Promise<void>
     delete(id: string): Promise<void>
   }
+  /** Tools the model can use, and your answers when one asks first (9.1, core/ai/tools/). */
+  tools: {
+    /** Every tool there is, for Settings → Tools. */
+    list(): Promise<ToolInfo[]>
+    /**
+     * Answers a tool call waiting for you. Resolves to false when it isn't waiting any more (the
+     * reply was stopped, or it was answered already).
+     */
+    answer(toolCallId: string, answer: ToolAnswer): Promise<boolean>
+    /** Stops `name` running without asking in `chatId` (Settings → Tools' Remove). */
+    disallowInChat(chatId: string, name: string): Promise<void>
+  }
   /** Images in replies (shared/reply-images.ts). */
   images: {
     /**
@@ -753,6 +767,7 @@ export const API_METHODS = {
     describeAttachment: true,
     files: true,
   },
+  tools: { list: true, answer: true, disallowInChat: true },
   images: { fetch: true },
   previews: { open: true },
   privacy: {

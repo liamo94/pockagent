@@ -39,13 +39,28 @@ in a later phase turns out to be cheap, pull it forward.
 
 pockagent goes from chat to agent.
 
+The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
+review after each of the first four and one at the end:
+
+- **A. Tools foundations:** 1 (done), 2, 19, 4, 3, 5.
+- **B. Extensions:** 6, 7, 24, 8, 9.
+- **C. Harnesses that edit code:** 12, 16, 17, 13.
+- **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
+- **E. The rest:** 18, 20, 23.
+
+Decided while planning: web search (4) uses each provider's own search tool (Anthropic's, OpenAI's,
+Gemini's, OpenRouter's `:online`), so it needs no new key and local models get none; and fetching a
+page asks per site, per chat (allow once, allow this site in this chat, or deny), since a page could
+steer the model into fetching a URL that leaks the chat.
+
 Code edits go through harnesses (9.12, 9.13). Rather than give chat models edit tools of our own,
 pockagent shows what a harness changed and can undo it (9.16), and points you to a harness when a
 chat model is asked to change code (9.17). Claude Code and Codex already handle edits, approvals
 and recovery better than we would.
 
-1. **Approvals in the popup:** allow once, always for this chat, or deny. Replaces the approver that
-   refuses everything, and Settings lists what's always allowed. Concept page: tools.
+1. **Approvals in the popup.** Done (9.1): a card in the reply where the call is, with Allow once,
+   Allow in this chat and Deny with a reason the model is told; Settings → Tools lets a tool run
+   everywhere; a chat waiting for you says "Needs you".
 2. **Keep tool parts of failed replies** in the context. Lands with the first tool.
 3. **Tool log:** every tool run, its input and output, and who approved it.
 4. **Web search and fetch a URL,** the first tools. Fetch can use the reader that attaching a

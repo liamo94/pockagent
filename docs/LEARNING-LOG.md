@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: asking you is the loop's job, not the model's (9.1 Approvals)
+
+- **A tool call ends the model's turn.** The model writes "call look_up with this" and its request
+  is over; nothing runs on the provider while the card waits. So an app can hold a call for as
+  long as you take, at no cost, and the model can't tell a person thinking from a slow tool. It
+  also can't skip the question: running the tool was never its step.
+- **A no is information.** Denying sends a tool result of its own kind (`execution-denied`), with
+  your reason if you give one. Mock, told "Not now, thanks", said it didn't look it up; a real model
+  reads the reason the same way and tries another route, which stopping the reply would throw away.
+
+See [tools](concepts/tools.md#approvals).
+
 ## 2026-12-13: a long job split up is several bills (Review 4 of Phase 8)
 
 - **There's no "all or nothing" across requests.** A recording over 15 minutes goes to Google's

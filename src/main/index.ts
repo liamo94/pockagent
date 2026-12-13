@@ -9,6 +9,9 @@ import { recognizeWith } from '@core/ai/harness/helper/recognize-text'
 import { shrinkWith } from '@core/ai/harness/helper/shrink-pictures'
 import { PictureReader } from '@core/ai/context/office-pictures'
 import { ScanReader } from '@core/ai/context/scans'
+import { Approvals } from '@core/ai/tools/approval'
+import { mockTool } from '@core/ai/tools/mock-tool'
+import { ToolRegistry } from '@core/ai/tools/tool'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -43,7 +46,7 @@ import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
 import { keychain } from './database-key'
-import { notifyReply, notifySpending } from './notifications'
+import { notifyNeedsYou, notifyReply, notifySpending } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
@@ -258,11 +261,32 @@ async function start(): Promise<void> {
     },
   })
 
+  // Tools the model can use (Phase 9), and your answers when one asks first (9.1). Mock's tool is
+  // for trying them in development; only Mock's models are given it.
+  const tools = new ToolRegistry()
+  if (!app.isPackaged) tools.register(mockTool)
+  const approvals = new Approvals({
+    allowed: async (chatId, tool) =>
+      settings.settings.alwaysAllowedTools.includes(tool) ||
+      !!(await store.getChat(chatId))?.allowedTools.includes(tool),
+    allowInChat: async (chatId, tool) => {
+      const chat = await store.getChat(chatId)
+      if (chat && !chat.allowedTools.includes(tool))
+        await store.updateChat(chatId, { allowedTools: [...chat.allowedTools, tool] })
+    },
+  })
+
   const chats = new ChatService({
     store,
     providers,
     settings,
     emit,
+    tools,
+    approve: approvals.approve,
+    onNeedsYou: (chatId, tool) => {
+      if (!settings.settings.notifications) return
+      void store.getChat(chatId).then((chat) => chat && notifyNeedsYou(chat, tool, () => openChat(chat.id)))
+    },
     isWindowVisible: () => chatWindow.isVisible(),
     readDocument: (name, format, data) => documents.read(name, format, data),
     readPdf: (name, data) => scans.read(name, data),
@@ -389,6 +413,8 @@ async function start(): Promise<void> {
     helper: runHelper,
     scans,
     pictures,
+    tools,
+    approvals,
     state,
     commands,
     clipboard,

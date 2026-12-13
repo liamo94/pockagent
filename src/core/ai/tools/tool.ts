@@ -17,6 +17,8 @@ export interface Tool<Input = unknown, Output = unknown> {
   inputSchema: z.ZodType<Input>
   /** Whether to ask you first. Anything that changes something, or sends data out, should. */
   needsApproval: boolean
+  /** Only given to these providers' models (by kind): a development tool for Mock, say. */
+  onlyFor?: string[]
   execute(input: Input, context: { signal: AbortSignal }): Promise<Output>
 }
 

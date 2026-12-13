@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from 'vitest'
+import { Approvals, deniedText, type ApprovalRequest } from './approval'
+
+const request = (toolCallId = 'call-1', toolName = 'fetch'): ApprovalRequest => ({
+  chatId: 'chat',
+  toolCallId,
+  toolName,
+  input: { url: 'https://example.com' },
+})
+
+function setup(allowed: string[] = []) {
+  const inChat = new Set<string>()
+  const waiting = vi.fn()
+  const settled = vi.fn()
+  const approvals = new Approvals({
+    allowed: (chatId, tool) => allowed.includes(tool) || inChat.has(`${chatId}:${tool}`),
+    allowInChat: (chatId, tool) => void inChat.add(`${chatId}:${tool}`),
+    onWaiting: waiting,
+    onSettled: settled,
+  })
+  return { approvals, waiting, settled, inChat }
+}
+
+describe('Approvals (9.1)', () => {
+  it('runs a tool allowed everywhere without asking', async () => {
+    const { approvals, waiting } = setup(['fetch'])
+    const said = vi.fn()
+    expect(await approvals.approve(request(), new AbortController().signal, said)).toEqual({ allow: true })
+    expect(said).not.toHaveBeenCalled()
+    expect(waiting).not.toHaveBeenCalled()
+  })
+
+  it('waits for your answer, and Allow in this chat stops it asking again there', async () => {
+    const { approvals, waiting, settled } = setup()
+    const said = vi.fn()
+    const first = approvals.approve(request(), new AbortController().signal, said)
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalledOnce())
+    expect(said).toHaveBeenCalledOnce()
+    expect(approvals.waitingIn('chat')).toBe(true)
+    expect(await approvals.answer('call-1', { allow: 'chat' })).toBe(true)
+    expect(await first).toEqual({ allow: true })
+    expect(settled).toHaveBeenCalledOnce()
+    expect(approvals.waitingIn('chat')).toBe(false)
+    // The next call in the chat doesn't ask.
+    expect(await approvals.approve(request('call-2'), new AbortController().signal)).toEqual({ allow: true })
+    expect(waiting).toHaveBeenCalledOnce()
+  })
+
+  it('denies with your reason, and an answer to a call that isn’t waiting does nothing', async () => {
+    const { approvals, waiting } = setup()
+    const asked = approvals.approve(request(), new AbortController().signal)
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalled())
+    await approvals.answer('call-1', { deny: true, reason: '  Use the docs.  ' })
+    expect(await asked).toEqual({ allow: false, reason: 'Use the docs.' })
+    expect(await approvals.answer('call-1', { allow: 'once' })).toBe(false)
+  })
+
+  it('stops waiting when the reply is stopped', async () => {
+    const { approvals, waiting, settled } = setup()
+    const stop = new AbortController()
+    const asked = approvals.approve(request(), stop.signal)
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalled())
+    stop.abort()
+    expect(await asked).toEqual({ allow: false })
+    expect(settled).toHaveBeenCalledOnce()
+    expect(approvals.waitingIn('chat')).toBe(false)
+  })
+
+  it('says what the model is told', () => {
+    expect(deniedText()).toBe('The user said no.')
+    expect(deniedText(' ')).toBe('The user said no.')
+    expect(deniedText('Not that site.')).toBe('The user said no, and why: Not that site.')
+  })
+})

@@ -1604,9 +1604,34 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   before your custom instructions, because it never changes, so the prompt cache isn't broken.
   It's sent for Claude Code too, which runs with its tools off, and left out once a chat has
   tools.
-- **Replies run through our own agent loop** (`core/ai/loop/`), with no tools yet, so tools and approvals
-  can be added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
+- **Replies run through our own agent loop** (`core/ai/loop/`), so tools and approvals could be
+  added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
+- **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
+  Liam's choices, all as recommended:
+  - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,
+    Allow in this chat and Deny. Allow once has focus when it appears, unless you're typing a
+    message, so ↩ allows it and Esc says no. The reply waits there for as long as it takes; Stop
+    ends it, and a call stopped while waiting is denied.
+  - **Deny tells the model, with your reason if you give one:** "Deny with a reason…" (or ⌥-click
+    Deny) opens a field, and the model gets a tool result, `execution-denied`, saying "The user said
+    no, and why: …", so it can try another way. The reason is saved with the call and shown in it.
+    Denying doesn't end the reply.
+  - **What runs without asking:** Allow in this chat saves the tool with the chat
+    (`chats.allowed_tools`), and Settings → Tools lets a tool run in every chat
+    (`alwaysAllowedTools`); nothing does by default. Settings → Tools lists the chats with tools
+    allowed, each with Remove. A fork or a new chat starts asking again. A tool that's allowed
+    never shows a card.
+  - **When you aren't looking:** the chat's status says "Needs you" (an amber dot in the chat list,
+    "Needs you" in the menu bar's Active list), the menu bar icon shows the steady dot rather than
+    the busy blink, and a notification (with Notifications on) names the chat and the tool, not
+    its input, which can be private. Clicking it opens the chat.
+  - **A call is "Waiting to run" until its turn** (`queued`): tools run one at a time once the reply
+    finishes, so a second call doesn't show a card before the first is answered, and a tool that's
+    allowed already never shows one.
+  - **No real tool asks yet.** In development Mock has one, `look_up` (`core/ai/tools/mock-tool.ts`),
+    given only to Mock's models (`onlyFor`), so real models' requests don't change; start a message
+    with "tool".
 - **Replies are stored as parts:** text, reasoning and tool calls, in order. Each message records the one
   before it (`parentId`), which is how chats branch.
 - **Chats branch** (6.5). Editing any of your messages, not just the last, adds the edit beside it

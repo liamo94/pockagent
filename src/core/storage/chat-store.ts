@@ -101,6 +101,8 @@ export interface ChatPatch {
   usesMemory?: boolean
   /** The folder it's linked to (8.1), or null to unlink it. */
   folder?: string | null
+  /** The tools that run without asking in it (9.1). */
+  allowedTools?: string[]
 }
 
 /**
