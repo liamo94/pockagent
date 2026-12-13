@@ -413,3 +413,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.8 Skills:** yours, Claude Code's and a linked folder's; the model sees their names and
   descriptions and loads one with the `skill` tool when a task matches, and / in the composer picks
   one for a message. #211
+- **9.9 Plugins:** Claude Code's plugin format, added from a folder or git after a look at what they
+  add, and Claude Code's enabled ones; their commands join /, their skills join skills and their MCP
+  servers join MCP. #212
