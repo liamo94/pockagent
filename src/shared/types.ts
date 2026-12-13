@@ -437,7 +437,8 @@ export interface FolderServersPart {
   type: 'folder-servers'
   folder: string
   servers: string[]
-  state: 'asking' | 'allowed' | 'denied'
+  /** `stopped`: the reply stopped before you answered, so it asks again next time. */
+  state: 'asking' | 'allowed' | 'denied' | 'stopped'
 }
 
 /**
@@ -448,8 +449,8 @@ export interface SignInPart {
   type: 'sign-in'
   serverId: string
   server: string
-  /** Asking; your browser is open at the sign-in page; done; or the reply went on without it. */
-  state: 'asking' | 'signing-in' | 'signed-in' | 'skipped'
+  /** Asking; your browser is open at the sign-in page; done; the reply went on without it; or Stop. */
+  state: 'asking' | 'signing-in' | 'signed-in' | 'skipped' | 'stopped'
   /** Why the last try didn't work, while it asks again. */
   error?: string
 }

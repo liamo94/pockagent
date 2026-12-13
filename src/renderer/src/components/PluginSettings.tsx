@@ -139,7 +139,7 @@ function Preview({ plugin, onAdd, onCancel }: { plugin: PluginInfo; onAdd: () =>
         {plugin.skills.length > 0 && <li>Skills: {plugin.skills.join(', ')}</li>}
         {plugin.mcpServers.map((server) => (
           <li key={server.name}>
-            MCP server {server.name}, which runs a program on this Mac:{' '}
+            MCP server {server.name}, {server.web ? 'on the web, at' : 'which runs a program on this Mac:'}{' '}
             <span className="font-mono break-all text-muted-foreground">{server.runs}</span>
           </li>
         ))}

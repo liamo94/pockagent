@@ -72,6 +72,7 @@ filling `$ARGUMENTS`), `skills/` (as above) and `.mcp.json` (its [MCP](mcp.md) s
 language servers, which are about how Claude Code works and have nothing in pockagent to attach to.
 
 pockagent adds a plugin from a folder or a git address after showing what it brings, and reads the
-plugins you enabled in Claude Code (`core/ai/plugins/library.ts`). Nothing in a plugin is a new kind
+plugins you enabled in Claude Code (`core/ai/plugins/library.ts`). Update pulls a git plugin and
+says when one of its servers now runs something else, since your yes was to what it ran before. Nothing in a plugin is a new kind
 of thing: its commands are saved prompts, its skills load as skills do, and its tools ask before they
 run like any other.

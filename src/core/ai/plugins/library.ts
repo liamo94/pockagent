@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { serverIdOf, type McpServerConfig } from '@shared/mcp'
 import { parseCommandFile, type PluginCommand, type PluginInfo, type PluginSource } from '@shared/plugins'
-import { readOnlyServer, safeParse } from '../mcp/claude-code'
+import { readOnlyServer, safeParse, type ShownServer } from '../mcp/claude-code'
 import { checkGitUrl, runGit, type Git } from './git'
 
 /**
@@ -20,7 +20,12 @@ import { checkGitUrl, runGit, type Git } from './git'
 export interface Plugin extends PluginInfo {
   /** Its skills folder, if it has one. */
   skillsDir: string | null
-  servers: { config: McpServerConfig; secrets: { env: Record<string, string>; headers: Record<string, string> } }[]
+  servers: {
+    config: McpServerConfig
+    secrets: { env: Record<string, string>; headers: Record<string, string> }
+    /** What Settings shows: secret `${VAR}`s unfilled. */
+    shown: ShownServer
+  }[]
 }
 
 /** Where pockagent notes how a plugin it added came (its git address), inside the plugin's folder. */
@@ -115,7 +120,14 @@ export class PluginLibrary {
     const after = await git(['rev-parse', 'HEAD'], plugin.dir)
     if (before === after) return 'It’s up to date.'
     const log = await git(['log', '--oneline', `${before}..${after}`], plugin.dir).catch(() => '')
-    return log ? `Updated:\n${log}` : 'Updated.'
+    // Adding it said yes to the programs its servers ran then; one that now runs something else says so.
+    const was = new Map(plugin.mcpServers.map((s) => [s.name, s.runs]))
+    const now = this.own().find((p) => p.id === id)?.mcpServers ?? []
+    const changed = now.filter((s) => was.get(s.name) !== s.runs)
+    const servers = changed.length
+      ? `\n\nIts MCP servers changed:\n${changed.map((s) => `${s.name}: ${s.runs}`).join('\n')}\nTurn the plugin off in Settings → Plugins if you don’t want them.`
+      : ''
+    return `${log ? `Updated:\n${log}` : 'Updated.'}${servers}`
   }
 
   /** Removes one of yours; Claude Code's are removed in Claude Code. */
@@ -204,9 +216,10 @@ export class PluginLibrary {
       ...(note?.git && { git: note.git }),
       commands,
       skills,
-      mcpServers: servers.map(({ config }) => ({
+      mcpServers: servers.map(({ config, shown }) => ({
         name: config.name,
-        runs: config.type === 'http' ? (config.url ?? '') : [config.command, ...config.args].join(' '),
+        runs: config.type === 'http' ? (shown.url ?? '') : [shown.command, ...shown.args].join(' '),
+        ...(config.type === 'http' && { web: true as const }),
       })),
       unused,
       enabled: !this.deps.off(id),

@@ -1067,7 +1067,8 @@ describe('ChatService', () => {
       const tools = new ToolRegistry()
       tools.register(lookup)
       const serverTool = (server: string) => ({ ...lookup, name: `mcp__${server}__find`, server })
-      tools.addSource(() => [serverTool('notes'), serverTool('github')])
+      // Two of one name (`a.b` and `a_b` both become `a_b`) would have the provider refuse the request.
+      tools.addSource(() => [serverTool('notes'), serverTool('github'), serverTool('notes')])
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
       const prepareTools = vi.fn(async () => [{ id: 'github', name: 'GitHub', error: 'gh wasn’t found.' }])
       const { store, service, events } = setup(chatModel, { tools, prepareTools })
@@ -1112,6 +1113,13 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect((await lastMessage(store, chat.id)).parts[0]).toMatchObject({ type: 'sign-in', state: 'skipped' })
       expect(signIn).toHaveBeenCalledOnce()
+
+      // Stop isn't Skip: the card says it stopped.
+      await service.send(chat.id, 'once more', [])
+      await vi.waitFor(async () => expect(await card()).toMatchObject({ state: 'asking' }))
+      service.stop(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).parts[0]).toMatchObject({ type: 'sign-in', state: 'stopped' })
     })
 
     it('asks once about its folder’s .mcp.json servers before they start (9.24)', async () => {

@@ -24,6 +24,8 @@ follow:
   and adding or changing one starts the [cache](prompt-caching.md) over.
 - **More tools, more mistakes.** With many similar tools the model picks the wrong one more often.
   That's why agents tend to load tools only when they're needed.
+- **A name means one tool.** Providers refuse a request with two tools of one name, so when two
+  [MCP](mcp.md) tools clean up to the same name, the registry keeps the first (`ToolRegistry`).
 
 The model learned to call tools in post-training, from examples in its chat template. A call is
 the model writing text in that format, and the provider turning it back into JSON.
@@ -110,6 +112,10 @@ which text is yours. So pockagent layers defences (9.19):
   redirect from it to another site stops there: the model is told where it goes and has to fetch
   that link, which asks. Otherwise an open redirect on a site you trust (`/out?to=…`) would be a
   way out for anything in the URL.
+
+None of this covers a tool's description: it's read before any result, on every request. Ours are
+written here; an [MCP](mcp.md) server writes its own and can change them, which is why adding one
+is a decision of its own (and noticing changes, a follow-up).
 
 This is the "lethal trifecta" in practice: private data (your chat), outside text the model reads,
 and a way to send things out. Any two are fine; the approval stands between the third and the

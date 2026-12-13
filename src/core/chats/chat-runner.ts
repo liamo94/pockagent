@@ -466,9 +466,11 @@ export class ChatRunner {
 
     // A web MCP server that wants you to sign in (9.7): a card in the reply, and the chat needs you,
     // until you sign in (it carries on with the server), skip it, or stop. True once signed in.
+    // Skip holds for the rest of the reply: another of its tools doesn't ask again.
+    const skipped = new Set<string>()
     const askSignIn = (server: { id: string; name: string }): Promise<boolean> =>
       new Promise((resolve) => {
-        if (!this.deps.signIn || signal.aborted) return resolve(false)
+        if (!this.deps.signIn || signal.aborted || skipped.has(server.id)) return resolve(false)
         const index = parts.parts.length
         const show = (state: SignInPart['state'], error?: string): void =>
           void this.deps.emit({
@@ -487,7 +489,8 @@ export class ChatRunner {
         const done = (signedIn: boolean): void => {
           run.signIns.delete(server.id)
           signal.removeEventListener('abort', stopped)
-          show(signedIn ? 'signed-in' : 'skipped')
+          if (!signedIn && !signal.aborted) skipped.add(server.id)
+          show(signedIn ? 'signed-in' : signal.aborted ? 'stopped' : 'skipped')
           this.deps.statuses.set(chatId, { type: 'replying' })
           resolve(signedIn)
         }
@@ -526,7 +529,7 @@ export class ChatRunner {
         const done = (allow: boolean | null): void => {
           run.folderServers = undefined
           signal.removeEventListener('abort', stopped)
-          show(allow ? 'allowed' : 'denied')
+          show(allow === null ? 'stopped' : allow ? 'allowed' : 'denied')
           this.deps.statuses.set(chatId, { type: 'replying' })
           // Stopping doesn't answer: it asks again next time.
           void Promise.resolve(allow === null ? undefined : this.deps.answerFolderServers?.(pending.folder, allow))

@@ -495,6 +495,20 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   when the model needs them, once they add thousands of tokens.
   _Idea: tool definitions are prompt text on every request; deferring them keeps the prompt small
   and the cache steady, at the cost of one more step when a tool is needed._
+- **Notice when an MCP server's tools change** (from Review 2 of Phase 9). Keep each server's tool
+  descriptions as first seen; when they change, show what changed and leave its tools out until you
+  look.
+  _Idea: a tool's description is a prompt someone else wrote. A server can change it after you
+  trusted it ("tool poisoning", a "rug pull"), and the model reads it on every request, before any
+  result that could be marked as outside text._
+- **A plugin's update asks before new servers run** (from Review 2 of Phase 9). Show what an update
+  would change, and pull it on your yes, as adding does.
+- **Don't retry a server that just failed to start** (from Review 2 of Phase 9). Wait a while before
+  starting it again on the next send, so a broken server doesn't slow every reply.
+- **Claude Code's `${VAR}`s from your shell** (from Review 2 of Phase 9). Fill them in from your
+  login shell's environment, which an app opened from the Dock doesn't have.
+- **Forget the sign-ins of servers that went away** (from Review 2 of Phase 9), Claude Code's and
+  plugins' as yours already are.
 - **Tools described for people** (from Review 1 of Phase 9). Settings → Tools shows each tool's
   description written for the model; give it a line for people too.
 - **Keep tool parts of failed replies in the context** (shipped, 9.2, from PR #2's review). A

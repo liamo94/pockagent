@@ -69,9 +69,15 @@ MCP over stdio (9.6) and HTTP (9.7) are built, in `core/ai/mcp/`:
   200 lines, rather than add the official SDK (which brings a server's dependencies too) or the AI
   SDK's client (which hands back its own tools, where ours need approvals and outside-text marks).
   `http.ts` is the second `Transport`: Streamable HTTP, falling back to HTTP+SSE when a server
-  refuses its first POST, and asking `auth` for a token, renewed once on a 401.
+  refuses its first POST, and asking `auth` for a token, renewed once on a 401. A server's headers
+  and token are for it alone, so a redirect is followed only on its own address, and an older
+  server can't name somewhere else to POST to. An answer stream that ends before its answer fails
+  the call rather than leaving it waiting.
 - **`oauth.ts`** and **`loopback.ts`**: the sign-in above. Tokens and the registration are kept in
-  the Keychain (`mcp-secrets.json`). A 401 that doesn't ask for a bearer token is a key the server
+  the Keychain (`mcp-secrets.json`), with the server's address: a server whose address changes (one
+  of Claude Code's, say) signs in again rather than sending its old token to the new place. A
+  refresh that gets no answer (you're offline) keeps the tokens; only a refusal means signing in
+  again. A visit to the one-time address that doesn't carry this sign-in's `state` is turned away. A 401 that doesn't ask for a bearer token is a key the server
   didn't take, which signing in won't fix, so it says to check the server's headers instead.
 - **`stdio.ts`**: starts the server through your login shell (`zsh -l -c 'exec "$0" "$@"' npx …`),
   because an app opened from the Dock doesn't get your terminal's PATH, so `npx` and `uvx` wouldn't
@@ -79,7 +85,9 @@ MCP over stdio (9.6) and HTTP (9.7) are built, in `core/ai/mcp/`:
   its log, and the end of it says why it stopped.
 - **`servers.ts`**, `McpServers`: each server starts the first time it's needed (a chat that has it
   sends, or Settings lists it), keeps running, starts again after a crash (after 1, 5, then 30
-  seconds), and stops when you quit.
+  seconds), and stops when you quit. A server runs in a process group of its own, so when it
+  stops or crashes, what it started (`npx`'s child) goes too; quitting doesn't wait for one still
+  starting.
 - **`mcp-tool.ts`**: each server tool becomes one of ours, named `mcp__<server>__<tool>` as Claude
   Code names them, so the agent loop doesn't change: to the loop an MCP tool looks like any other.
   Every one asks first, because a server can do anything, and what it returns is outside text
@@ -105,7 +113,10 @@ servers the same way (`mcpServers`, each with a `command` or a `url`). pockagent
 set up for Claude Code (9.24, `claude-code.ts`), without changing them: your user ones in
 `~/.claude.json` go to every chat, and a folder's (in `~/.claude.json`, or its `.mcp.json`) to chats
 linked to that folder. A `.mcp.json` comes with a repo, so it could start anything: pockagent asks
-once per folder before using it, unless you already answered in Claude Code. `McpSetup` (`setup.ts`)
+once per folder before using it, unless you already answered in Claude Code. One name in more than
+one place is one server, as in Claude Code: the folder's own, then its `.mcp.json`'s, then the user
+one.
+A `${VAR}` that looks secret is filled in to run the server, and shown unfilled in Settings. `McpSetup` (`setup.ts`)
 decides which servers each chat gets.
 
 Claude Code itself runs inside pockagent with MCP off (`mcpServers: {}` in

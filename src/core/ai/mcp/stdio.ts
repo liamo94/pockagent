@@ -41,6 +41,15 @@ export function stdioTransport({
     // Its own process group, so stopping it stops what it started (npx and the server it runs).
     detached: true,
   })
+  /** Signals the whole process group: the server and anything it started. */
+  const kill = (sig: NodeJS.Signals): void => {
+    try {
+      process.kill(-child.pid!, sig)
+    } catch {
+      // Already gone.
+    }
+  }
+
   const messages = new Set<(message: JsonRpcMessage) => void>()
   const closes = new Set<(reason: string) => void>()
   let stderr = ''
@@ -83,6 +92,9 @@ export function stdioTransport({
   child.stdin.on('error', () => {}) // writing to a server that has gone; its exit says why
   child.on('error', (error) => end(`It couldn’t start: ${error.message}`))
   child.on('exit', (code, signal) => {
+    // What it started goes with it (npx's child, say), so a crash leaves nothing running. Now, while
+    // they're there: later the group's number could be another program's.
+    kill('SIGTERM')
     const how =
       code === 127
         ? `${command} wasn’t found on your shell’s PATH.`
@@ -91,14 +103,6 @@ export function stdioTransport({
           : `It exited with code ${code}.`
     end(`${how}${said()}`)
   })
-
-  const kill = (sig: NodeJS.Signals): void => {
-    try {
-      process.kill(-child.pid!, sig)
-    } catch {
-      // Already gone.
-    }
-  }
 
   return {
     send(message) {

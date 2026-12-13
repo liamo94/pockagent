@@ -31,6 +31,8 @@ interface Running {
   tools: Tool[]
   /** The start in progress, so a second need waits for it rather than starting another. */
   starting: Promise<void> | null
+  /** The client of the start in progress, to close if it's stopped before it's done. */
+  opening: McpClient | null
   /** Crashes in a row, each soon after it started. */
   crashes: number
   /** When it last started. */
@@ -211,19 +213,24 @@ export class McpServers {
   async stop(serverId: string): Promise<void> {
     const server = this.servers.get(serverId)
     if (!server) return
-    if (server.restartTimer) clearTimeout(server.restartTimer)
-    server.restartTimer = null
-    server.crashes = 0
-    if (server.starting) await server.starting.catch(() => {})
-    const client = server.client
-    server.client = null
-    server.tools = []
-    server.definitions = []
-    server.state = 'stopped'
-    server.error = null
-    if (client) {
-      server.stopping = true
-      await client.close()
+    server.stopping = true
+    try {
+      if (server.restartTimer) clearTimeout(server.restartTimer)
+      server.restartTimer = null
+      server.crashes = 0
+      if (server.starting) {
+        // A start still going is cut short: quitting, or a change, shouldn't wait on a slow server.
+        await server.opening?.close().catch(() => {})
+        await server.starting.catch(() => {})
+      }
+      const client = server.client
+      server.client = null
+      server.tools = []
+      server.definitions = []
+      server.state = 'stopped'
+      server.error = null
+      if (client) await client.close()
+    } finally {
       server.stopping = false
     }
     this.deps.onChange()
@@ -241,6 +248,7 @@ export class McpServers {
         definitions: [],
         tools: [],
         starting: null,
+        opening: null,
         crashes: 0,
         startedAt: 0,
         restartTimer: null,
@@ -267,16 +275,24 @@ export class McpServers {
     let client: McpClient | null = null
     try {
       const secrets = await this.deps.secrets(config.id)
+      if (server.stopping) throw new Error('It was stopped.')
       const auth = this.authOf(config)
       const transport = (this.deps.transport ?? defaultTransport)(config, secrets, auth)
       client = new McpClient(transport, { name: 'pockagent', version: this.deps.version ?? '0' })
       const opened = client
+      server.opening = opened
       opened.onClose((reason) => this.closed(server, opened, reason))
       const hello = await opened.connect()
       server.serverName = hello.serverInfo?.name ?? null
       server.client = opened
       await this.loadTools(server)
-      opened.onToolsChanged(() => void this.loadTools(server).then(() => this.deps.onChange()))
+      // Its tools changed: listed again. One that can't list them now keeps the ones it had.
+      opened.onToolsChanged(
+        () =>
+          void this.loadTools(server)
+            .then(() => this.deps.onChange())
+            .catch(() => {}),
+      )
       server.state = 'running'
       server.startedAt = Date.now()
       server.transport = (transport as Partial<HttpTransport>).kind?.() ?? (config.type === 'stdio' ? 'stdio' : null)
@@ -285,11 +301,10 @@ export class McpServers {
       server.state = signIn ? 'sign-in' : 'error'
       server.error = signIn ? null : (error as Error).message
       server.client = null
-      if (client) {
-        server.stopping = true
-        await client.close().catch(() => {})
-        server.stopping = false
-      }
+      // Its close isn't a crash: it was never running (closed() checks it's the running client).
+      if (client) await client.close().catch(() => {})
+    } finally {
+      server.opening = null
     }
     this.deps.onChange()
   }

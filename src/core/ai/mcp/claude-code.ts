@@ -32,6 +32,8 @@ export type ClaudeCodeScope = 'user' | 'local' | 'project'
 export interface ClaudeCodeServer {
   /** Its environment and headers are only names here; the values are in `secrets`. */
   config: McpServerConfig
+  /** Its command, arguments and address as Settings shows them: secret `${VAR}`s left unfilled. */
+  shown: ShownServer
   scope: ClaudeCodeScope
   /** The folder it's for (local and project scope). */
   folder?: string
@@ -68,7 +70,8 @@ export class ClaudeCodeServers {
     const out: ClaudeCodeServer[] = home.user.map((p) => this.server(p, 'user'))
     for (const [folder, parsed] of home.local) out.push(...parsed.map((p) => this.server(p, 'local', folder)))
     for (const folder of this.projects.keys()) out.push(...this.projectServers(folder))
-    return out
+    // A folder's local and .mcp.json server of one name share an ID: the local one is used.
+    return out.filter((server, i) => out.findIndex((s) => s.config.id === server.config.id) === i)
   }
 
   /** The servers for chats linked to `folder`: the user ones, and the folder's own. */
@@ -78,6 +81,11 @@ export class ClaudeCodeServers {
     if (!folder) return user
     const local = (home.local.get(folder) ?? []).map((p) => this.server(p, 'local', folder))
     return [...user, ...local, ...this.projectServers(folder)]
+  }
+
+  /** What Settings shows of a server: its secret `${VAR}`s unfilled. */
+  shown(serverId: string): ShownServer | undefined {
+    return this.servers().find((s) => s.config.id === serverId)?.shown
   }
 
   /** A server's environment values and headers, to start it with. */
@@ -142,24 +150,36 @@ export class ClaudeCodeServers {
     // Its own ID, apart from yours: `cc-github`, and for a folder's, the folder's mark too.
     const id = `cc-${serverIdOf(parsed.name, [])}${folder ? `-${createHash('sha1').update(folder).digest('hex').slice(0, 6)}` : ''}`
     // Claude Code starts a project's servers in the project.
-    const { config, secrets } = readOnlyServer(parsed, id, folder ?? null, this.deps.env ?? process.env)
+    const { config, secrets, shown } = readOnlyServer(parsed, id, folder ?? null, this.deps.env ?? process.env)
     this.secretValues.set(id, secrets)
-    return { scope, ...(folder && { folder }), config }
+    return { scope, ...(folder && { folder }), config, shown }
   }
 }
+
+/** What Settings shows of a server read from elsewhere: what it runs, or its address. */
+export type ShownServer = Pick<McpServerConfig, 'command' | 'args' | 'url'>
 
 /**
  * A server read from someone else's config (Claude Code's, a plugin's, 9.9) as pockagent runs it:
  * `${VAR}` filled in from `env`, and its secret environment values and headers kept apart, shown
- * only by name, as with servers added in pockagent.
+ * only by name, as with servers added in pockagent. `shown` is what Settings shows: a `${VAR}` in
+ * its command, arguments or address whose value looks secret (`--token ${GITHUB_TOKEN}`) stays
+ * as written there.
  */
 export function readOnlyServer(
   parsed: ParsedServer,
   id: string,
   cwd: string | null,
   env: Record<string, string | undefined>,
-): { config: McpServerConfig; secrets: { env: Record<string, string>; headers: Record<string, string> } } {
+): {
+  config: McpServerConfig
+  secrets: { env: Record<string, string>; headers: Record<string, string> }
+  shown: ShownServer
+} {
   const fill = (text: string): string => expand(text, env)
+  // A path (`${CLAUDE_PLUGIN_ROOT}`, `${HOME}`) is shown filled in, however long: it isn't a key.
+  const show = (text: string): string =>
+    expand(text, env, (name, value) => !value.startsWith('/') && isSecretEnv(name, value))
   const fillAll = (values: Record<string, string>): Record<string, string> =>
     Object.fromEntries(Object.entries(values).map(([k, v]) => [k, fill(v)]))
   const envValues = fillAll(parsed.env)
@@ -170,6 +190,7 @@ export function readOnlyServer(
     Object.entries(values).flatMap(([k, v]) => (secret(k, v) ? [k] : []))
   return {
     secrets: { env: envValues, headers: headerValues },
+    shown: { command: show(parsed.command), args: parsed.args.map(show), url: parsed.url ? show(parsed.url) : null },
     config: {
       id,
       name: parsed.name,
@@ -220,9 +241,17 @@ function readIfChanged<T>(path: string, known: Read<T> | undefined, parse: (text
   }
 }
 
-/** `${VAR}` and `${VAR:-default}` filled in from `env`, as Claude Code does in its MCP config. */
-export function expand(text: string, env: Record<string, string | undefined>): string {
-  return text.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g, (_, name: string, fallback?: string) =>
-    env[name] !== undefined && env[name] !== '' ? env[name] : (fallback ?? ''),
-  )
+/**
+ * `${VAR}` and `${VAR:-default}` filled in from `env`, as Claude Code does in its MCP config. One
+ * whose value `keep` says is secret is left as written.
+ */
+export function expand(
+  text: string,
+  env: Record<string, string | undefined>,
+  keep?: (name: string, value: string) => boolean,
+): string {
+  return text.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g, (written, name: string, fallback?: string) => {
+    const value = env[name] !== undefined && env[name] !== '' ? env[name] : (fallback ?? '')
+    return keep?.(name, value) ? written : value
+  })
 }

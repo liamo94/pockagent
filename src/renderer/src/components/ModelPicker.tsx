@@ -38,6 +38,7 @@ import { costTier, formatPrice, type CostTier } from '@shared/pricing'
 import { personaSummary } from '@shared/personas'
 import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import { providerKind } from '@shared/accounts'
+import { isLocalAddress } from '@shared/local-only'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
@@ -280,7 +281,7 @@ export function WebToggle() {
 /**
  * The MCP servers the chat uses (9.6): every server that's on, yours and Claude Code's for its folder
  * (9.24), until you turn one off here for this chat. Shown once there's a server, where the model
- * takes tools and local-only mode is off.
+ * takes tools; in local-only mode, only web servers on your network, the ones that run then.
  */
 export function McpPicker() {
   const provider = useCurrentProvider()
@@ -294,10 +295,13 @@ export function McpPicker() {
   const folder = chat ? chat.folder : draftFolder
   const servers = all
     .filter(
-      (s) => s.config.enabled && (!s.claudeCode || s.claudeCode.scope === 'user' || s.claudeCode.folder === folder),
+      (s) =>
+        s.config.enabled &&
+        (!s.claudeCode || s.claudeCode.scope === 'user' || s.claudeCode.folder === folder) &&
+        (!settings?.localOnly || (s.config.type === 'http' && !!s.config.url && isLocalAddress(s.config.url))),
     )
     .map((s) => s.config)
-  if (!settings || settings.localOnly || servers.length === 0 || provider?.clientTools === false) return null
+  if (!settings || servers.length === 0 || provider?.clientTools === false) return null
   const off = chat ? chat.mcpOff : draft
   const on = servers.filter((server) => !off.includes(server.id)).length
   return (

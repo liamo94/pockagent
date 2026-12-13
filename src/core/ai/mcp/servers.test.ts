@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import type { McpServerConfig } from '@shared/mcp'
-import { McpClient } from './client'
+import { McpClient, type Transport } from './client'
 import { MAX_RESULT_CHARS, resultText } from './mcp-tool'
 import { McpServers } from './servers'
 import { stdioTransport } from './stdio'
@@ -118,6 +118,37 @@ describe('McpServers (9.6)', () => {
     configs[0] = { ...configs[0]!, enabled: false }
     await mcp.sync()
     expect(mcp.tools()).toEqual([])
+    expect(mcp.info()[0]!.state).toBe('stopped')
+  })
+})
+
+describe('stopping MCP servers', () => {
+  /** A server that never answers, as one stuck starting does. */
+  const silent = (): Transport => {
+    const closes = new Set<(reason: string) => void>()
+    return {
+      send: () => {},
+      onMessage: () => {},
+      onClose: (listener) => void closes.add(listener),
+      close: async () => {
+        for (const listener of closes) listener('Closed.')
+      },
+    }
+  }
+
+  it('cuts a start short rather than waiting for it, so quitting doesn’t hang', async () => {
+    const mcp = new McpServers({
+      configs: () => [demo()],
+      secrets: async () => ({ env: {}, headers: {} }),
+      onChange: () => {},
+      transport: silent,
+    })
+    const starting = mcp.ensure(['demo'])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const began = Date.now()
+    await mcp.stopAll()
+    expect(Date.now() - began).toBeLessThan(1_000)
+    await starting
     expect(mcp.info()[0]!.state).toBe('stopped')
   })
 })

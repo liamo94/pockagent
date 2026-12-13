@@ -76,7 +76,10 @@ export class SkillLibrary {
     if (!target || !(target === root || target.startsWith(root + sep))) {
       throw new Error(`${skill.name} has no file ${file}.`)
     }
-    if (!(await stat(target)).isFile()) throw new Error(`${file} in ${skill.name} is a folder, not a file.`)
+    const info = await stat(target)
+    if (!info.isFile()) throw new Error(`${file} in ${skill.name} is a folder, not a file.`)
+    // Read whole only when it's near enough what's sent: a huge file is cut anyway.
+    if (info.size > MAX_SKILL_FILE_CHARS * 8) throw new Error(`${file} in ${skill.name} is too big to read here.`)
     const data = await readFile(target)
     if (data.includes(0)) throw new Error(`${file} in ${skill.name} isn’t text, so it can’t be read here.`)
     const text = data.toString('utf8')

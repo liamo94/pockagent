@@ -63,6 +63,7 @@ export function httpTransport({ url, headers, auth, fetch = globalThis.fetch }: 
   const everything = new AbortController()
   /** The older transport's address to POST to, once its stream says. */
   let endpoint: Promise<string> | null = null
+  const origin = new URL(url).origin
 
   const deliver = (message: JsonRpcMessage): void => {
     // The answer to initialize carries the version we agreed on, which later requests say.
@@ -83,20 +84,37 @@ export function httpTransport({ url, headers, auth, fetch = globalThis.fetch }: 
     to: string,
     init: { body?: string; accept: string; signal?: AbortSignal },
   ): Promise<Response> => {
-    const send = async (token: string | null): Promise<Response> =>
-      fetch(to, {
-        method,
-        headers: {
-          ...headers,
-          accept: init.accept,
-          ...(init.body !== undefined && { 'content-type': 'application/json' }),
-          ...(token && { authorization: `Bearer ${token}` }),
-          ...(sessionId && { 'mcp-session-id': sessionId }),
-          ...(protocolVersion && { 'mcp-protocol-version': protocolVersion }),
-        },
-        ...(init.body !== undefined && { body: init.body }),
-        signal: init.signal ? AbortSignal.any([init.signal, everything.signal]) : everything.signal,
-      })
+    const send = async (token: string | null): Promise<Response> => {
+      // Redirects are followed by hand, and only on the server's own address: its headers and token
+      // are for it alone, and local-only mode's check sees only the first address.
+      let at = to
+      for (let hops = 0; ; hops++) {
+        const response = await fetch(at, {
+          method,
+          headers: {
+            ...headers,
+            accept: init.accept,
+            ...(init.body !== undefined && { 'content-type': 'application/json' }),
+            ...(token && { authorization: `Bearer ${token}` }),
+            ...(sessionId && { 'mcp-session-id': sessionId }),
+            ...(protocolVersion && { 'mcp-protocol-version': protocolVersion }),
+          },
+          ...(init.body !== undefined && { body: init.body }),
+          redirect: 'manual',
+          signal: init.signal ? AbortSignal.any([init.signal, everything.signal]) : everything.signal,
+        })
+        const location = response.headers.get('location')
+        if (response.status < 300 || response.status > 399 || !location) return response
+        const next = new URL(location, at)
+        if (next.origin !== origin) {
+          throw new Error(
+            `The server sent pockagent on to ${next.host}, which it doesn’t follow: its headers are for ${new URL(url).host} only.`,
+          )
+        }
+        if (hops >= 4) throw new Error('The server kept redirecting.')
+        at = next.href
+      }
+    }
     let response = await send((await auth?.token()) ?? null)
     if (response.status !== 401) return response
     const challenge = response.headers.get('www-authenticate')
@@ -117,25 +135,30 @@ export function httpTransport({ url, headers, auth, fetch = globalThis.fetch }: 
     )
   }
 
-  /** Reads JSON messages out of a JSON body (one, or a batch) or an event stream. */
-  const readBody = async (response: Response): Promise<void> => {
+  /** Reads JSON messages out of a JSON body (one, or a batch) or an event stream, with the IDs answered. */
+  const readBody = async (response: Response): Promise<Set<unknown>> => {
+    const answered = new Set<unknown>()
     const type = response.headers.get('content-type') ?? ''
     if (type.includes('text/event-stream')) {
       for await (const event of readEvents(response.body!)) {
-        if (event.event === 'message' && event.data) deliverText(event.data)
+        if (event.event === 'message' && event.data) deliverText(event.data, answered)
       }
     } else if (type.includes('application/json')) {
-      deliverText(await response.text())
+      deliverText(await response.text(), answered)
     }
+    return answered
   }
-  const deliverText = (text: string): void => {
+  const deliverText = (text: string, answered?: Set<unknown>): void => {
     let parsed: unknown
     try {
       parsed = JSON.parse(text)
     } catch {
       return
     }
-    for (const message of Array.isArray(parsed) ? parsed : [parsed]) deliver(message as JsonRpcMessage)
+    for (const message of (Array.isArray(parsed) ? parsed : [parsed]) as JsonRpcMessage[]) {
+      if (message.id !== undefined && !message.method) answered?.add(message.id)
+      deliver(message)
+    }
   }
 
   /** The older transport: opens its event stream, and resolves to where to POST once it says. */
@@ -146,8 +169,13 @@ export function httpTransport({ url, headers, auth, fetch = globalThis.fetch }: 
           const response = await request('GET', url, { accept: 'text/event-stream' })
           if (!response.ok) throw await failure(response)
           for await (const event of readEvents(response.body!)) {
-            if (event.event === 'endpoint') resolve(new URL(event.data.trim(), url).href)
-            else if (event.event === 'message' && event.data) deliverText(event.data)
+            if (event.event === 'endpoint') {
+              // Where to POST must be the server itself, or its headers and token would go elsewhere.
+              const to = new URL(event.data.trim(), url)
+              if (to.origin !== origin)
+                throw new Error(`The server said to send messages to ${to.host}, another address.`)
+              resolve(to.href)
+            } else if (event.event === 'message' && event.data) deliverText(event.data)
           }
           end('The server closed its event stream.')
         } catch (error) {
@@ -178,7 +206,11 @@ export function httpTransport({ url, headers, auth, fetch = globalThis.fetch }: 
     if (!response.ok) throw await failure(response)
     sessionId = response.headers.get('mcp-session-id') ?? sessionId
     if (response.status === 202) return
-    await readBody(response)
+    const answered = await readBody(response)
+    // A stream that ended before its answer (the connection dropped): the request would wait forever.
+    if (message.id !== undefined && message.method && !answered.has(message.id)) {
+      throw new Error('The server stopped answering before it finished.')
+    }
   }
 
   return {
