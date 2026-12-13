@@ -32,7 +32,7 @@ import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens
 import { readDocument, type ReadDocument } from '../ai/context/office'
 import type { DocumentFormat } from '@shared/documents'
 import { describeImage } from '../ai/context/describe-image'
-import { readPdf } from '../ai/context/pdf'
+import { readPdf, type ReadPdf } from '../ai/context/pdf'
 import { Summariser, type Summary } from '../ai/context/summariser'
 import { pickDescriber } from '../ai/models/model-lists'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -69,6 +69,11 @@ interface Deps {
   approve?: Approver
   /** Reads an Office file's text: in a worker thread in the app (DocumentReader), here by default. */
   readDocument?: (name: string, format: DocumentFormat, data: Uint8Array) => Promise<ReadDocument>
+  /**
+   * Reads a PDF's text, its scanned pages' too in the app (ScanReader, 8.9), sharing the reading
+   * attaching it started. Only the typed text by default.
+   */
+  readPdf?: (name: string, data: Uint8Array) => Promise<ReadPdf>
 }
 
 interface NextRequest {
@@ -169,7 +174,7 @@ export class ChatService {
         // Described when you asked, for models that can't see (describeImage).
         if (a.kind === 'image' && a.description) return { ...a, text: a.description }
         if (a.kind === 'pdf') {
-          const { info, text } = await readPdf(a.name, a.data)
+          const { info, text } = await (this.deps.readPdf ?? readPdf)(a.name, a.data)
           return { ...a, pdf: info, text }
         }
         const format = a.kind === 'document' ? documentFormat(a.name) : null

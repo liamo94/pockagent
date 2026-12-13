@@ -2,7 +2,7 @@ import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
 import { messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
-import { pdfPageLimit } from '@shared/pdf'
+import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
 import { levelToSend } from '@shared/reasoning'
 import type {
@@ -30,6 +30,7 @@ import type { Approver } from '../ai/tools/approval'
 import type { ToolRegistry } from '../ai/tools/tool'
 import { estimateTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
+import type { ReadPdf } from '../ai/context/pdf'
 import { readAgentFiles } from '../folders/projects'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
@@ -49,6 +50,8 @@ export interface RunnerDeps {
   emit: (event: AppEvent) => void
   /** Called when a reply finishes while you weren't looking at it. */
   onUnseenReply: (chat: Chat, message: Message) => void
+  /** Reads a PDF's text with its scans (8.9), for a scan sent before pockagent read them. */
+  readPdf?: (name: string, data: Uint8Array) => Promise<ReadPdf>
 }
 
 interface Run {
@@ -513,12 +516,38 @@ export class ChatRunner {
    * and a request to keep it short for a quick answer.
    */
   private async contextFor(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext> {
-    const context = await this.contextOf(chat, await this.deps.store.listMessages(chat.id))
+    let messages = await this.deps.store.listMessages(chat.id)
+    if (await this.readOldScans(chat, messages)) messages = await this.deps.store.listMessages(chat.id)
+    const context = await this.contextOf(chat, messages)
     // The model sees its cut-off reply, then a request to go on that you never see.
     if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
     // Last, so the rest of the system prompt is the same as the chat's later requests.
     if (run.quick) context.instructions = [context.instructions, PROMPTS.quickAnswer].filter(Boolean).join('\n\n')
     return context
+  }
+
+  /**
+   * Scans sent before pockagent read them (8.9) have no text saved. The first reply that sends
+   * one as text reads it now and saves what it read with it, so it's read once. Resolves to
+   * whether there were any.
+   */
+  private async readOldScans(chat: Chat, messages: Message[]): Promise<boolean> {
+    const { readPdf, store } = this.deps
+    if (!readPdf) return false
+    const pdfs = sentPdfs(messages)
+    const asFiles = pdfsAsFiles(
+      pdfs.map((a) => a.pdf!),
+      pdfPageLimit(await this.infoOf(chat.model)),
+    )
+    const old = pdfs.filter((a, i) => !asFiles[i] && a.pdf!.scanned === undefined && a.pdf!.chars === 0)
+    for (const a of old) {
+      const stored = await store.getAttachmentData(a.id)
+      if (!stored) continue
+      // One that can't be read at all goes as before, saying it has no text.
+      const read = await readPdf(a.name, stored.data).catch(() => null)
+      if (read) await store.setPdfText(a.id, read.text, read.info)
+    }
+    return old.length > 0
   }
 
   /** Whether replies go without tools, so the system prompt starts with the no-tools note. */

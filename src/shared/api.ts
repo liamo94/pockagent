@@ -205,8 +205,18 @@ export interface PockagentApi {
     update(patch: Partial<Settings>): Promise<Settings>
   }
   attachments: {
-    /** Reads a PDF you're attaching: its pages and how much text they have. Throws for one that's locked or broken. */
+    /**
+     * Reads a PDF you're attaching: its pages and how much text they have. Throws for one that's
+     * locked or broken. A PDF with scanned pages (`scanned`) starts having them read (8.9), which
+     * readScan waits for.
+     */
     describePdf(name: string, data: Uint8Array): Promise<PdfInfo>
+    /**
+     * A PDF's scanned pages read with Vision (8.9): resolves to what's in it then, and its text,
+     * once they're read, sharing the reading describePdf started. `id` names it for the
+     * `scan-progress` event. Throws a sentence to show you when they couldn't be read.
+     */
+    readScan(name: string, data: Uint8Array, id: string): Promise<{ info: PdfInfo; text: string }>
     /** Reads a Word, Excel or PowerPoint file you're attaching: what's in it. Throws for one that's broken or locked. */
     describeDocument(name: string, data: Uint8Array): Promise<DocumentInfo>
     /**
@@ -616,6 +626,7 @@ export const API_METHODS = {
   settings: { get: true, update: true },
   attachments: {
     describePdf: true,
+    readScan: true,
     describeDocument: true,
     transcribe: true,
     stopTranscribing: true,

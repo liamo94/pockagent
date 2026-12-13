@@ -1,4 +1,5 @@
 import type { RunHelper } from '@core/ai/harness/helper/helper'
+import type { ScanReader } from '@core/ai/context/scans'
 import type { ProviderRegistry } from '@core/ai/models/registry'
 import type { RequestRecorder } from '@core/ai/recorder'
 import type { Transcriber } from '@core/ai/transcription'
@@ -24,6 +25,8 @@ export interface AppContext {
   transcriber: Transcriber
   /** Runs pockagent's Swift helper (native/helper). */
   helper: RunHelper
+  /** Reads PDFs' scanned pages with Vision, once each (core/ai/context/scans.ts, 8.9). */
+  scans: ScanReader
   settings: SettingsStore
   /** The key chats.sqlite is encrypted with (core/storage/database-key.ts), for the recovery code. */
   databaseKey: () => string

@@ -344,3 +344,6 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **Review** of group C: ⌘K opening on the row highlighted last time; ⌘K's Remember and Pin note,
   and project notes, saving secrets unmasked; your home folder becoming a project by itself;
   temporary chats in the sidebar's filter; and more. Two follow-ups. #192
+- **8.9 Scans to models that only read text:** a PDF's scanned pages are read on your Mac with
+  Vision when you attach it, and their text goes with the typed pages', marked as read from a
+  scan; old scans are read the next time they're sent as text. #193

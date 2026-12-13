@@ -975,9 +975,30 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **A sent PDF's chip says how it goes in the next request** ("20 pages · as text", "as the
     file"), and why on hover, like the composer's, since a newer PDF or another model changes it.
     One before the latest summary isn't sent, and says so.
-  - **A scan has no text.** Sent as text, the model is told
-    `[report.pdf has no text to read; it may be a scan]`, and the chip warns before you send.
-    Turning pages into images for those models is a follow-up.
+  - **A scan has no text,** so its pages are read on your Mac (8.9, below). When nothing is found,
+    the model is told `[report.pdf has no text to read; it may be a scan]`, and the chip warns
+    before you send.
+  - **Scanned pages are read on your Mac** (8.9, `core/ai/context/scans.ts`), for whenever the PDF
+    goes as text. Liam's choices, all as recommended:
+    - **Text, read by Vision,** macOS's text recognition, through the helper: PDFKit draws each
+      page and Vision reads it (`native/helper/scans.swift`). Free, private, on the device, and
+      in local-only mode too. Not pictures of the pages: a few hundred tokens a page rather than
+      1,000 or more, though charts and photos are lost. Each page read says so to the model,
+      `[Page 3, read from a scan]`, as Vision can misread. It finds the language by itself.
+    - **Every page without text of its own,** in a mixed PDF too (a signed page, an appendix):
+      under 20 letters, so a page number or stamp doesn't count. What's read replaces a page's
+      own text only when it's longer, so a short typed page keeps its text.
+    - **Read when you attach it,** in the background. The chip says "reading scan… 3 of 12",
+      then "text read from scan" once it goes as text, and What the model reads shows it. You can
+      send meanwhile: sending waits for the same reading, which runs once per PDF. Saved with the
+      message, so it's never read again.
+    - **Up to 100 scanned pages,** the providers' PDF page limit; the text names the rest as
+      unread. Vision takes a fraction of a second a page once it's loaded (its first use after a
+      restart of the Mac takes longer).
+    - **Scans sent before 8.9** have no text saved: the first reply that sends one as text reads
+      it then and saves it with the message (`readOldScans` in `core/chats/chat-runner.ts`).
+    - When Vision fails, the PDF goes as the text it has, a toast says why, and the next attempt
+      tries again. Off a Mac, scans go as before.
   - **Main reads the PDF** when you attach it, for the chip, and again when you send it, to save
     its text with the message (`attachments.extracted_text`), so a model that needs the text
     later doesn't read the PDF again. Attaching up to 20 MB; requests top out at 32 MB, and a PDF

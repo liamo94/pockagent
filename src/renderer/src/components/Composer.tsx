@@ -275,12 +275,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     })
 
   /** Opening a file in the composer, and its ⋯ menu, with the text the model will read where it's known already. */
-  const actionsOf = ({ input, key }: DraftAttachment): AttachmentActions => {
+  const actionsOf = ({ input, key, pdfText }: DraftAttachment): AttachmentActions => {
     const actions = attachmentActions(input, {
       data: input.data,
       text:
         input.audio?.transcript ??
         input.description ??
+        pdfText ??
         (input.page || input.chat ? new TextDecoder().decode(input.data) : undefined),
     })
     // A linked chat (8.4) can go as the other form, or have its summary written again.
@@ -1083,6 +1084,7 @@ function usePdfSending(attachments: DraftAttachment[]): {
 } {
   const model = useCurrentModel()
   const limit = useStore((s) => pdfPageLimit(s.models.find((m) => sameModel(m, model))))
+  const scans = useStore((s) => s.scanProgress)
   const pdfs = attachments.filter((a) => a.input.kind === 'pdf')
   const info = (a: DraftAttachment): PdfInfo => a.input.pdf ?? { pages: 1, chars: 0 }
   const going = pdfsGoing(
@@ -1094,7 +1096,14 @@ function usePdfSending(attachments: DraftAttachment[]): {
       const i = pdfs.indexOf(attachment)
       if (i === -1) return undefined
       const { asFile, why, canSwitch } = going[i]!
-      return { ...info(attachment), asFile, why, limit, onToggle: canSwitch ? onToggle : undefined }
+      return {
+        ...info(attachment),
+        asFile,
+        why,
+        limit,
+        reading: scans[attachment.key],
+        onToggle: canSwitch ? onToggle : undefined,
+      }
     },
   }
 }

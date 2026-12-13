@@ -5,14 +5,48 @@ import type { PdfInfo } from '@shared/types'
 /**
  * Reading a PDF's text, for models that can't read PDFs themselves and for a PDF you chose to send
  * as text (shared/pdf.ts). Each page's text is marked with its number, so the model can say where
- * something is. A scan has no text, only pictures of pages. See docs/concepts/context.md.
+ * something is. A scan has no text, only pictures of pages: scans.ts reads those with Vision (8.9).
+ * See docs/concepts/context.md.
  */
 
 export interface ReadPdf {
   info: PdfInfo
   /** The text, `[Page 1]` and so on before each page's; empty when there's none. */
   text: string
+  /** Each page's own text, trimmed: empty, or nearly, for a scanned page. */
+  pages: string[]
 }
+
+/**
+ * Fewer letters than this on a page, spaces aside, and it has no text of its own: a scan, with
+ * perhaps a page number or a stamp typed on it.
+ */
+const MIN_PAGE_TEXT = 20
+
+/** Whether a page's own text is too little to be its text, so it's a scan to read (8.9). */
+export const isScannedPage = (text: string): boolean => text.replace(/\s/g, '').length < MIN_PAGE_TEXT
+
+/** A page of a PDF as it's sent: its text, and whether that was read from a picture of it. */
+export interface PdfPage {
+  text: string
+  fromScan?: boolean
+}
+
+/**
+ * The text the model gets: each page's under its number, a page read from a scan saying so, as
+ * Vision can misread. `unread` scanned pages, past the most that are read, are named at the end.
+ */
+export function pdfText(pages: PdfPage[], unread: number[] = []): string {
+  const shown = pages.flatMap((page, i) =>
+    page.text ? [`[Page ${i + 1}${page.fromScan ? ', read from a scan' : ''}]\n${page.text}`] : [],
+  )
+  if (unread.length > 0) shown.push(`[${pageList(unread)} ${unread.length === 1 ? 'is a scan' : 'are scans'} not read]`)
+  return shown.join('\n\n')
+}
+
+/** "Page 7", "Pages 101–140". */
+const pageList = (pages: number[]): string =>
+  pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages[0]}–${pages.at(-1)}`
 
 /** The last few read, by their bytes: attaching a PDF reads it, and sending it reads it again. */
 const recent = new Map<string, ReadPdf>()
@@ -35,8 +69,9 @@ export async function readPdf(name: string, data: Uint8Array): Promise<ReadPdf> 
   const trimmed = pages.map((page) => page.trim())
   const chars = trimmed.reduce((total, page) => total + page.length, 0)
   const read: ReadPdf = {
-    info: { pages: pages.length, chars },
-    text: chars === 0 ? '' : trimmed.map((page, i) => `[Page ${i + 1}]\n${page}`).join('\n\n'),
+    info: { pages: pages.length, chars, scanned: trimmed.filter(isScannedPage).length },
+    text: pdfText(trimmed.map((text) => ({ text }))),
+    pages: trimmed,
   }
   recent.set(key, read)
   if (recent.size > KEEP) recent.delete(recent.keys().next().value!)

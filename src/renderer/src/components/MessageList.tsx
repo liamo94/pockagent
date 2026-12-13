@@ -78,7 +78,7 @@ import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { attachmentMenu, DescribedBadge, pdfWhyText } from './AttachmentChip'
+import { attachmentMenu, DescribedBadge, pdfWhyText, SCAN_READ } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
@@ -244,10 +244,16 @@ function describeSent(
   if (a.pdf) {
     const pages = `${a.pdf.pages} ${a.pdf.pages === 1 ? 'page' : 'pages'}`
     if (!pdf) return { icon: FileTextIcon, detail: pages, title: 'Before the summary, so it isn’t sent.' }
-    const scan = !pdf.asFile && a.pdf.chars === 0 ? ' This one has no text: it may be a scan.' : ''
+    const scan = pdf.asFile
+      ? ''
+      : a.pdf.read
+        ? ` ${SCAN_READ}`
+        : a.pdf.chars === 0
+          ? ' This one has no text: it may be a scan.'
+          : ''
     return {
       icon: FileTextIcon,
-      detail: `${pages} · ${pdf.asFile ? 'as the file' : 'as text'}`,
+      detail: `${pages} · ${pdf.asFile ? 'as the file' : a.pdf.read ? 'text read from scan' : 'as text'}`,
       title: pdfWhyText(pdf.why, pdf.limit) + scan,
     }
   }

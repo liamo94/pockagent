@@ -320,7 +320,18 @@ export interface DocumentInfo {
 /** What main read from a PDF: its pages, and how much text they have (none for a scan). */
 export interface PdfInfo {
   pages: number
+  /** Characters of text, the text read from its scanned pages included. */
   chars: number
+  /**
+   * Pages with no text of their own (8.9): scans, or pictures of text. Missing for a PDF read
+   * before 8.9, which said nothing about them.
+   */
+  scanned?: number
+  /**
+   * How many of those were read on this Mac with Vision (core/ai/context/scans.ts), up to
+   * MAX_SCAN_PAGES. Missing while they're being read.
+   */
+  read?: number
 }
 
 export interface AttachmentMeta {
@@ -806,6 +817,8 @@ export type AppEvent =
    * was given `id` for (7.22). `language` is an identifier like `fr_FR`, and null once it's done.
    */
   | { type: 'transcription-downloading'; id: string; language: string | null }
+  /** How far reading a PDF's scanned pages has got (8.9), for the one readScan was given `id` for. */
+  | { type: 'scan-progress'; id: string; read: number; total: number }
   /** The page to sign in to a new Claude Code login on (8.16b), for when the browser didn't open. */
   | { type: 'sign-in-page'; url: string }
   /** A screenshot from the "Ask about a screenshot" shortcut (⌃⌥S), to ask about in the answer view. */

@@ -13,6 +13,7 @@ import type {
   ModelRef,
   Memory,
   Persona,
+  PdfInfo,
   PersonaPatch,
   Pin,
   PinPatch,
@@ -161,6 +162,8 @@ export interface ChatStore {
   attachmentOwner(attachmentId: string): Promise<{ chatId: string; messageId: string; kind: AttachmentKind } | null>
   /** Saves text beside a sent attachment, read in its place: an image's description (6.29). */
   setAttachmentText(attachmentId: string, text: string): Promise<void>
+  /** A sent PDF's text and what's in it, read again: a scan read after it was sent (8.9). */
+  setPdfText(attachmentId: string, text: string, info: PdfInfo): Promise<void>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,

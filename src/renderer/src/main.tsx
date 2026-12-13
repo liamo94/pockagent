@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { UnlockView } from './components/UnlockView'
 import { listenForCommands } from './lib/commands'
+import { watchScans } from './lib/scans'
 import { useStore } from './lib/store'
 import './styles.css'
 
@@ -13,6 +14,7 @@ const unlocking = location.hash === '#unlock'
 // subscribe to main's events twice. Commands listen first, so none held back at launch are missed.
 if (!unlocking) {
   listenForCommands()
+  watchScans()
   void useStore.getState().init()
 }
 
