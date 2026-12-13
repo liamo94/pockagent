@@ -72,8 +72,13 @@ interface Deps {
   approve?: Approver
   /** A tool in a chat you aren't looking at started waiting for your answer (9.1). */
   onNeedsYou?: (chatId: string, toolName: string) => void
-  /** Starts the MCP servers a chat uses before its reply (9.6): those that failed, and why. */
-  prepareTools?: (chat: Chat) => Promise<{ name: string; error: string }[]>
+  /**
+   * Starts the MCP servers a chat uses before its reply (9.6): those that failed, and why, and
+   * whether signing in would fix it (9.7).
+   */
+  prepareTools?: (chat: Chat) => Promise<{ id: string; name: string; error: string; signIn?: true }[]>
+  /** Signs in to a web MCP server in your browser, then connects to it again (9.7). */
+  signIn?: (serverId: string, signal: AbortSignal) => Promise<void>
   /**
    * Reads a document's text: in the app through DocumentReader (a worker thread, or macOS for the
    * formats only it reads); here by default, Office and OpenDocument files only.
@@ -135,6 +140,11 @@ export class ChatService {
   /** Adds what you sent to the running reply, before its next step (9.5). False when none is running. */
   steer(chatId: string, text: string): boolean {
     return this.runner.steer(chatId, text)
+  }
+
+  /** Answers a running reply's sign-in card (9.7): sign in now, or go on without the server. */
+  answerSignIn(chatId: string, serverId: string, signIn: boolean): void {
+    this.runner.answerSignIn(chatId, serverId, signIn)
   }
 
   /** Answers the running reply's step-limit question (9.5). */

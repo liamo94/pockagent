@@ -32,6 +32,7 @@ import type {
   ToolOutcome,
   ToolPart,
   StepLimitPart,
+  SignInPart,
   ToolRun,
 } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
@@ -81,7 +82,9 @@ export interface RunnerDeps {
    * Starts the MCP servers `chat` uses, if they aren't running (9.6), and resolves to those that
    * couldn't start, whose tools this reply goes without.
    */
-  prepareTools?: (chat: Chat) => Promise<{ name: string; error: string }[]>
+  prepareTools?: (chat: Chat) => Promise<{ id: string; name: string; error: string; signIn?: true }[]>
+  /** Signs in to a web MCP server in your browser, then connects to it again (9.7). */
+  signIn?: (serverId: string, signal: AbortSignal) => Promise<void>
 }
 
 interface Run {
@@ -96,6 +99,8 @@ interface Run {
   steers: string[]
   /** Answers the step-limit question while it's asked (9.5). */
   keepGoing?: (yes: boolean) => void
+  /** Answers each sign-in card while it asks, by server (9.7). */
+  signIns: Map<string, (signIn: boolean) => void>
 }
 
 /** How one reply of a run goes. */
@@ -206,6 +211,11 @@ export class ChatRunner {
     if (!run || !text.trim()) return false
     run.steers.push(text.trim())
     return true
+  }
+
+  /** Answers a sign-in card (9.7): sign in to the server now and go on with it, or go on without it. */
+  answerSignIn(chatId: string, serverId: string, signIn: boolean): void {
+    this.runs.get(chatId)?.signIns.get(serverId)?.(signIn)
   }
 
   /** Answers the step-limit question (9.5): keep going for as many steps again, or stop there. */
@@ -337,7 +347,7 @@ export class ChatRunner {
    */
   private begin(chatId: string, status: ChatStatus): Run {
     if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const run: Run = { controller: new AbortController(), replies: [], steers: [] }
+    const run: Run = { controller: new AbortController(), replies: [], steers: [], signIns: new Map() }
     this.runs.set(chatId, run)
     this.deps.statuses.set(chatId, status)
     return run
@@ -371,17 +381,6 @@ export class ChatRunner {
     // The shape your latest message asks its reply to fit, if any. Continuing keeps the reply's own.
     const format = continuing ? continuing.format : (branch.findLast((m) => m.role === 'user')?.format ?? null)
     const model = chat.model
-    // Its MCP servers start the first time a chat needs them (9.6). One that can't is left out.
-    if (this.deps.providers.takesTools?.(model) !== false) {
-      for (const failed of (await this.deps.prepareTools?.(chat)) ?? []) {
-        emit({
-          type: 'toast',
-          kind: 'error',
-          message: `The MCP server “${failed.name}” couldn’t start, so this reply goes without its tools. ${failed.error}`,
-        })
-      }
-    }
-    const tools = this.toolsFor(model, chat)
     const context = await this.fitContext(chat, model, run, continuing, mayCompact)
     if (!context) {
       // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
@@ -442,6 +441,63 @@ export class ChatRunner {
     const stepsBefore = Math.max(0, ...message.parts.map((p) => (p.type === 'tool' ? (p.step ?? 1) : 0)))
     const onEvent = this.streamTo(chatId, live, stepsBefore)
 
+    // A web MCP server that wants you to sign in (9.7): a card in the reply, and the chat needs you,
+    // until you sign in (it carries on with the server), skip it, or stop. True once signed in.
+    const askSignIn = (server: { id: string; name: string }): Promise<boolean> =>
+      new Promise((resolve) => {
+        if (!this.deps.signIn || signal.aborted) return resolve(false)
+        const index = parts.parts.length
+        const show = (state: SignInPart['state'], error?: string): void =>
+          void this.deps.emit({
+            type: 'message-delta',
+            chatId,
+            messageId: live.messageId,
+            seq: ++live.seq,
+            update: (index < parts.parts.length ? parts.replace.bind(parts, index) : parts.add.bind(parts))({
+              type: 'sign-in',
+              serverId: server.id,
+              server: server.name,
+              state,
+              ...(error && { error }),
+            }),
+          })
+        const done = (signedIn: boolean): void => {
+          run.signIns.delete(server.id)
+          signal.removeEventListener('abort', stopped)
+          show(signedIn ? 'signed-in' : 'skipped')
+          this.deps.statuses.set(chatId, { type: 'replying' })
+          resolve(signedIn)
+        }
+        const stopped = (): void => done(false)
+        run.signIns.set(server.id, (signIn) => {
+          if (!signIn) return done(false)
+          show('signing-in')
+          this.deps.signIn!(server.id, signal).then(
+            () => done(true),
+            (error: Error) => (signal.aborted ? done(false) : show('asking', error.message)),
+          )
+        })
+        signal.addEventListener('abort', stopped, { once: true })
+        show('asking')
+        this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
+      })
+
+    // Its MCP servers start the first time a chat needs them (9.6). One that wants a sign-in asks
+    // here (9.7); one that can't start is left out, and a toast says why.
+    if (this.deps.providers.takesTools?.(model) !== false) {
+      for (const failed of (await this.deps.prepareTools?.(chat)) ?? []) {
+        if (failed.signIn && this.deps.signIn) await askSignIn(failed)
+        else {
+          emit({
+            type: 'toast',
+            kind: 'error',
+            message: `The MCP server “${failed.name}” couldn’t start, so this reply goes without its tools. ${failed.error}`,
+          })
+        }
+      }
+    }
+    const tools = this.toolsFor(model, chat)
+
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
     const reasoning = levelToSend(chat.reasoning, await this.infoOf(model))
@@ -500,6 +556,7 @@ export class ChatRunner {
       askToKeepGoing,
       takeSteers,
       tools,
+      askSignIn,
       ...(asking && held ? { output: asking } : {}),
     }
     let sent = shaped(context)
@@ -590,9 +647,11 @@ export class ChatRunner {
       askToKeepGoing,
       takeSteers,
       tools,
+      askSignIn,
     }: {
       model: ModelRef
       tools: Tool[]
+      askSignIn?: (server: { id: string; name: string }) => Promise<boolean>
       reasoning: ReasoningLevel
       output?: ReplyFormat
       readOutside?: boolean
@@ -623,6 +682,7 @@ export class ChatRunner {
           ...(search?.searchesCharged ? { searchesCharged: search.searchesCharged } : {}),
           ...(askToKeepGoing ? { askToKeepGoing } : {}),
           ...(takeSteers ? { takeSteers } : {}),
+          ...(askSignIn ? { signIn: askSignIn } : {}),
         },
         onEvent,
       )

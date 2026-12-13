@@ -1,7 +1,8 @@
 import { jsonSchema } from 'ai'
 import { mcpToolName } from '@shared/mcp'
 import type { Tool } from '../tools/tool'
-import type { McpCallResult, McpToolDefinition } from './client'
+import { McpError, type McpCallResult, type McpToolDefinition } from './client'
+import { NEEDS_SIGN_IN } from './http'
 
 /**
  * An MCP server's tool as one of ours (9.6). To the agent loop it's like any other: the model
@@ -27,7 +28,18 @@ export function mcpTool(
     readsOutside: true,
     server: server.id,
     describe: () => `Use ${label} from ${server.name}`,
-    execute: async (input, { signal }) => resultText(await call(definition.name, input, signal)),
+    execute: async (input, { signal, signIn }) => {
+      try {
+        return resultText(await call(definition.name, input, signal))
+      } catch (error) {
+        // A web server whose sign-in ran out (9.7): the reply asks you to sign in, then tries again.
+        if (!(error instanceof McpError && error.code === NEEDS_SIGN_IN)) throw error
+        if (!(await signIn?.({ id: server.id, name: server.name }))) {
+          throw new Error(`You aren’t signed in to ${server.name}, so it didn’t run.`, { cause: error })
+        }
+        return resultText(await call(definition.name, input, signal))
+      }
+    },
   }
 }
 

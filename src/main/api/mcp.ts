@@ -26,5 +26,7 @@ export const mcpApi = ({ mcp, mcpSecrets, settings, emit, dev }: AppContext): Ap
       await mcp.restart(serverId)
       emit({ type: 'mcp-changed' })
     },
+    signIn: (serverId) => mcp.signIn(serverId),
+    signOut: (serverId) => mcp.signOut(serverId),
   }
 }

@@ -13,7 +13,8 @@ import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
 import { mockTool } from '@core/ai/tools/mock-tool'
 import { ToolRegistry } from '@core/ai/tools/tool'
-import { secretName } from '@core/ai/mcp/config'
+import { oauthName, secretHeaderName, secretName } from '@core/ai/mcp/config'
+import { OAuth, type OAuthState } from '@core/ai/mcp/oauth'
 import { McpServers } from '@core/ai/mcp/servers'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -29,7 +30,7 @@ import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
 import { today } from '@shared/placeholders'
-import { LOCAL_ONLY } from '@shared/local-only'
+import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
@@ -270,24 +271,42 @@ async function start(): Promise<void> {
   const tools = new ToolRegistry()
   tools.register(fetchPage({ localOnly: () => settings.settings.localOnly }))
   if (!app.isPackaged) tools.register(mockTool)
-  // MCP servers you've added (9.6), started when a chat first needs them. Their tools join the
-  // registry while they run; local-only mode leaves them out, since a server can reach anywhere.
+  // MCP servers you've added: on this Mac (9.6), started when a chat first needs them, or on the web
+  // (9.7), signed in to in your browser. Their tools join the registry while they run. Local-only
+  // mode leaves out all but web servers on your own network: one on this Mac can reach anywhere.
   const mcpSecrets = new KeyVault(join(dataDir, 'mcp-secrets.json'))
+  const secretsOf = async (names: string[], key: (name: string) => string): Promise<Record<string, string>> =>
+    Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await mcpSecrets.get(key(name))) ?? ''])))
   const mcp = new McpServers({
     configs: () => settings.settings.mcpServers,
     secrets: async (serverId) => {
       const config = settings.settings.mcpServers.find((c) => c.id === serverId)
-      const values = await Promise.all(
-        (config?.secretEnv ?? []).map(
-          async (name) => [name, (await mcpSecrets.get(secretName(serverId, name))) ?? ''] as const,
-        ),
-      )
-      return Object.fromEntries(values)
+      return {
+        env: await secretsOf(config?.secretEnv ?? [], (name) => secretName(serverId, name)),
+        headers: await secretsOf(config?.secretHeaders ?? [], (name) => secretHeaderName(serverId, name)),
+      }
     },
+    auth: (config) =>
+      new OAuth({
+        serverUrl: config.url!,
+        serverName: config.name,
+        load: async () => {
+          const saved = await mcpSecrets.get(oauthName(config.id))
+          return saved ? (JSON.parse(saved) as OAuthState) : null
+        },
+        save: async (state) =>
+          state ? mcpSecrets.set(oauthName(config.id), JSON.stringify(state)) : mcpSecrets.remove(oauthName(config.id)),
+        openBrowser: (url) => void shell.openExternal(url),
+      }),
     onChange: () => emit({ type: 'mcp-changed' }),
     version: app.getVersion(),
   })
-  tools.addSource(() => (settings.settings.localOnly ? [] : mcp.tools()))
+  const reachable = (serverId: string | undefined): boolean => {
+    if (!settings.settings.localOnly) return true
+    const config = settings.settings.mcpServers.find((c) => c.id === serverId)
+    return config?.type === 'http' && !!config.url && isLocalAddress(config.url)
+  }
+  tools.addSource(() => mcp.tools().filter((tool) => reachable(tool.server)))
   const approvals = new Approvals({
     allowed: async (chatId, tool, scope) => {
       if (settings.settings.alwaysAllowedTools.includes(tool)) return 'everywhere'
@@ -309,10 +328,8 @@ async function start(): Promise<void> {
     emit,
     tools,
     approve: approvals.approve,
-    prepareTools: (chat) =>
-      settings.settings.localOnly
-        ? Promise.resolve([])
-        : mcp.ensure(mcp.enabledIds().filter((id) => !chat.mcpOff.includes(id))),
+    prepareTools: (chat) => mcp.ensure(mcp.enabledIds().filter((id) => !chat.mcpOff.includes(id) && reachable(id))),
+    signIn: (serverId, signal) => mcp.signIn(serverId, signal),
     onNeedsYou: (chatId, tool) => {
       if (!settings.settings.notifications) return
       void store.getChat(chatId).then((chat) => chat && notifyNeedsYou(chat, tool, () => openChat(chat.id)))

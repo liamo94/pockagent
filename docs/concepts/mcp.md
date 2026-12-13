@@ -37,14 +37,42 @@ sees, exactly like our own tools' definitions; `tools/call` is our `execute`. A 
 tool failed (`isError: true`), which is different from the call failing (a JSON-RPC `error`). A
 stopped call is a notification, `notifications/cancelled` with the request's `id`.
 
+## Servers on the web
+
+A server on the web takes the same messages over HTTP. The current way, **Streamable HTTP**, has one
+address: each message is a POST, and the answer to a request comes back as JSON or as a short stream
+of server-sent events (SSE) that ends with it. The first answer can carry a session ID
+(`Mcp-Session-Id`) to send with every request after. Older servers speak **HTTP+SSE**: a GET opens one
+long event stream, whose first event says where to POST, and every answer arrives on that stream.
+
+A server that wants you to sign in answers **401**. MCP's sign-in is OAuth 2.1, with three pieces of
+discovery so an app needs nothing set up in advance:
+
+1. The 401's `WWW-Authenticate` header points at the server's **protected resource metadata**
+   (RFC 9728), which names its authorization server.
+2. That server's **metadata** (RFC 8414) lists where to sign in, where to trade a code for a token,
+   and where an app can **register** itself (RFC 7591), which pockagent does on first sign-in.
+3. Sign-in is the **authorization code flow with PKCE**: the app makes a random secret, sends its
+   hash with you to the sign-in page in your browser, and the page sends the browser back to a
+   one-time address on `127.0.0.1` with a code. Only the app holding the secret can trade that code
+   for tokens, so a code someone else catches is useless. Each token names the server it's for
+   (`resource`, RFC 8707), so one server can't use it at another.
+
+The access token goes with every request (`Authorization: Bearer …`) and runs out after a while; the
+refresh token gets a new one without you. When even that's refused, you sign in again.
+
 ## In pockagent
 
-MCP over stdio is built (9.6), in `core/ai/mcp/`:
+MCP over stdio (9.6) and HTTP (9.7) are built, in `core/ai/mcp/`:
 
 - **`client.ts`**, `McpClient`: the JSON-RPC above, over a `Transport`. We wrote it ourselves, about
   200 lines, rather than add the official SDK (which brings a server's dependencies too) or the AI
   SDK's client (which hands back its own tools, where ours need approvals and outside-text marks).
-  HTTP (9.7) is a second `Transport`.
+  `http.ts` is the second `Transport`: Streamable HTTP, falling back to HTTP+SSE when a server
+  refuses its first POST, and asking `auth` for a token, renewed once on a 401.
+- **`oauth.ts`** and **`loopback.ts`**: the sign-in above. Tokens and the registration are kept in
+  the Keychain (`mcp-secrets.json`). A 401 that doesn't ask for a bearer token is a key the server
+  didn't take, which signing in won't fix, so it says to check the server's headers instead.
 - **`stdio.ts`**: starts the server through your login shell (`zsh -l -c 'exec "$0" "$@"' npx …`),
   because an app opened from the Dock doesn't get your terminal's PATH, so `npx` and `uvx` wouldn't
   be found. Lines that aren't JSON (a profile's greeting) are skipped; what it prints on stderr is
@@ -58,9 +86,13 @@ MCP over stdio is built (9.6), in `core/ai/mcp/`:
   ([9.19](tools.md#pages-and-files-are-data-not-orders)). Text goes to the model; images and audio
   are only noted for now, and a result is cut at 50,000 characters.
 
-You add servers in Settings → MCP servers (a form, or Claude Code's `mcpServers` JSON pasted in).
-Environment values that look like keys go to the Keychain, not settings.json. Every server that's
-on goes to every chat whose model takes tools; the composer's plug menu turns one off for a chat.
+You add servers in Settings → MCP servers (a form, or Claude Code's `mcpServers` JSON pasted in, with
+`"url"` and `"headers"` for one on the web). Environment values and headers that look like keys go to
+the Keychain, not settings.json. Every server that's on goes to every chat whose model takes tools;
+the composer's plug menu turns one off for a chat. A web server that wants a sign-in shows **Sign in**
+in Settings, and a chat that needs it asks in the reply: a card, "Linear needs you to sign in", whose
+Sign in opens your browser, and the reply carries on with the server once you're in (Skip goes on
+without it). The same card comes up mid-reply when a tool call finds the sign-in has run out.
 
 **Each server costs tokens on every request.** Its tools' definitions go with every call, used or
 not, the way ours do. Settings shows roughly how many for each server. A server with 30 tools can

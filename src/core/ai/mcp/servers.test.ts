@@ -17,6 +17,10 @@ const demo = (extra: Partial<McpServerConfig> = {}): McpServerConfig => ({
   secretEnv: [],
   cwd: null,
   enabled: true,
+  type: 'stdio',
+  url: null,
+  headers: {},
+  secretHeaders: [],
   ...extra,
 })
 
@@ -27,7 +31,7 @@ afterEach(async () => {
 
 function servers(configs: McpServerConfig[], secrets: Record<string, string> = {}) {
   const onChange = vi.fn()
-  const mcp = new McpServers({ configs: () => configs, secrets: async () => secrets, onChange })
+  const mcp = new McpServers({ configs: () => configs, secrets: async () => ({ env: secrets, headers: {} }), onChange })
   closers.push(() => mcp.stopAll())
   return { mcp, onChange }
 }

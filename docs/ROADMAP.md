@@ -43,7 +43,7 @@ The order agreed at the start of the phase (13 December 2026), one PR a task, in
 review after each of the first four and one at the end:
 
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
-- **B. Extensions:** 6 (done), 7, 24, 8, 9.
+- **B. Extensions:** 6 and 7 (done), 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
 - **E. The rest:** 18, 20, 23.
@@ -79,7 +79,10 @@ and recovery better than we would.
    JSON pasted in), secrets in the Keychain, started when first needed and again after a crash, on
    in every chat with a plug menu to turn one off; every tool asks first and its result is outside
    text. Concept page: MCP.
-7. **MCP over HTTP,** with OAuth sign-in.
+7. **MCP over HTTP,** with OAuth sign-in. Done (9.7): Streamable HTTP with the older HTTP+SSE as a
+   fallback, headers kept in the Keychain, OAuth (discovery, registration, PKCE, refresh) through
+   your browser and a one-time 127.0.0.1 redirect, and a sign-in card in the reply when one is
+   needed.
 8. **Skills.** The model sees each skill's name and description, and loads the rest when it needs
    it. Concept page: skills (new).
 9. **Plugins** in Claude Code's format: commands, skills and MCP servers, installed from a folder or
@@ -396,6 +399,11 @@ screen.
     prompt (as outside text) for chats that have the server.
   - **MCP servers from ⌘K** (from 9.6). "Turn GitHub off for this chat" and "MCP servers…" in ⌘K,
     as the composer's plug menu does.
+  - **Servers whose sign-in won't register apps** (from 9.7). Dynamic registration is optional for a
+    sign-in service; one without it can't be signed in to. Let the server's form take a client ID
+    (and secret) made in the service's settings, registered for `http://127.0.0.1/callback`.
+  - **A web server's own messages** (from 9.7). Open Streamable HTTP's optional GET stream after
+    connecting, so a server can say its tools changed (`tools/list_changed`) without a request.
   - **Tools by need** (from 9.6). Every server's tool definitions go with every request. Once
     servers add thousands of tokens, send a short list and let the model load a server's tools when
     it needs them, as Claude Code's tool search does.

@@ -1669,6 +1669,34 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
     otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
     input and the output. It works in the small window.
+- **MCP servers on the web, with OAuth sign-in** (9.7, `core/ai/mcp/http.ts`, `oauth.ts`, Liam's
+  choices, all as recommended). See [MCP](concepts/mcp.md#servers-on-the-web).
+  - **Added beside those on this Mac:** Settings → MCP servers → "On the web", with an address and
+    headers (`Name: value` a line), or pasted JSON with `"url"` and `"headers"`. Headers that look like
+    keys (`Authorization`, `X-API-Key`, …) go to the Keychain, as secret environment values do.
+  - **Streamable HTTP, falling back to the older HTTP+SSE** when a server refuses the first POST (400,
+    404 or 405), as the spec suggests. Settings says which ("Streamable HTTP", "older HTTP+SSE").
+    pockagent doesn't open the optional GET stream for a server's own messages, so a web server's
+    "my tools changed" is heard only when it answers something else.
+  - **OAuth only when the server asks** (a 401 asking for a bearer token). Sign-in opens your browser;
+    it comes back to a one-time `http://127.0.0.1:<port>/callback`, as native apps sign in (RFC
+    8252). pockagent finds the sign-in service from the server (protected resource metadata, then the
+    authorization server's metadata, path-aware, with the older spec's defaults as a fallback),
+    registers itself there (dynamic client registration, kept to reuse with the same port), and uses
+    PKCE (S256) and `resource`. Tokens are kept in the Keychain and renewed with the refresh token
+    without asking; Settings has Sign in and Sign out (which keeps the registration). A sign-in
+    service that doesn't let apps register can't be signed in to yet. A 401 that doesn't ask for a
+    bearer token says to check the key in the server's headers instead.
+  - **A sign-in that's needed asks in the reply:** before the first step if a server the chat uses
+    wants one, or mid-reply when a call finds the sign-in can't be renewed. A card ("Linear needs you
+    to sign in before the model can use its tools", Sign in / Skip) holds the reply, and the chat
+    shows Needs you; Sign in opens the browser ("Finish signing in to Linear in your browser…") and
+    the reply carries on with the server, retrying the call; Skip goes on without it (the call fails,
+    saying you aren't signed in); Stop ends it.
+  - **Local-only mode** keeps web servers on your own network (`isLocalAddress`) and leaves out the
+    rest, and servers on this Mac.
+  - In development, `core/ai/mcp/fixtures/demo-http-server.ts` is a web server with its own sign-in
+    service (`node … --oauth`, `--legacy`, `--key=…`).
 - **MCP servers on this Mac** (9.6, `core/ai/mcp/`, Liam's choices, all as recommended). See
   [MCP](concepts/mcp.md).
   - **Every MCP tool asks first**, on its card ("The model wants to use Create issue from GitHub"),

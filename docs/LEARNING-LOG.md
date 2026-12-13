@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: an app can sign in to a server it's never seen (9.7 MCP over HTTP)
+
+- **Discovery replaces setup.** A 401 points at the server's metadata, that points at its sign-in
+  service, and that says where an app can register itself. pockagent signs in to a server you just
+  pasted the address of, with no client ID made in advance: the server and the app meet on the spot.
+- **PKCE makes a code worth nothing to anyone else.** The app keeps a random secret and sends only
+  its hash with you to the sign-in page; trading the code back needs the secret itself. That's what
+  lets a native app sign in through your browser without a client secret of its own.
+- **A token names the server it's for** (`resource`). A server that got your token can't use it at
+  another, which matters when the model is choosing which servers to call.
+
+See [MCP](concepts/mcp.md#servers-on-the-web).
+
 ## 2026-12-13: MCP is a list of tools and a way to call them (9.6 MCP over stdio)
 
 - **The protocol is small.** For tools it's four messages: `initialize`, `notifications/initialized`,

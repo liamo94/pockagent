@@ -116,6 +116,11 @@ export interface AgentRun {
    * model asks for them like ours, but the provider runs them and streams the results back.
    */
   providerTools?: Record<string, unknown>
+  /**
+   * Asks you in the reply to sign in to a web MCP server (9.7), for a tool whose sign-in ran out:
+   * true once you have, and the tool tries again.
+   */
+  signIn?: (server: { id: string; name: string }) => Promise<boolean>
   /** A provider whose searches come back only in its metadata (Gemini): the queries each call ran. */
   searchQueries?: (metadata: unknown) => string[]
   /**
@@ -397,7 +402,7 @@ async function runTool(
   onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy })
   try {
     // Already checked against the schema by the SDK.
-    const output = await tool.execute(call.input, { signal: run.signal })
+    const output = await tool.execute(call.input, { signal: run.signal, ...(run.signIn && { signIn: run.signIn }) })
     if (tool.readsOutside) read.outside = true
     onEvent({ type: 'tool-state', toolCallId, state: 'done', output })
     return result(

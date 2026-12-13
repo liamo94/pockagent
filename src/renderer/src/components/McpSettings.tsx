@@ -81,6 +81,14 @@ const STATE: Record<McpServerInfo['state'], string> = {
   starting: 'Starting…',
   stopped: 'Starts when a chat needs it',
   error: 'Couldn’t run',
+  'sign-in': 'Needs you to sign in',
+}
+
+/** How a server was reached, for its row. */
+const TRANSPORT: Record<NonNullable<McpServerInfo['transport']>, string> = {
+  stdio: 'on this Mac',
+  'streamable-http': 'Streamable HTTP',
+  sse: 'older HTTP+SSE',
 }
 
 function ServerRow({
@@ -95,12 +103,30 @@ function ServerRow({
   setAlways: (name: string, on: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [signingIn, setSigningIn] = useState(false)
+  const [signInError, setSignInError] = useState<string | null>(null)
   const { config, state, tools } = server
+  const web = config.type === 'http'
+  const where = web ? (config.url ?? '') : [config.command, ...config.args].join(' ')
   const summary = !config.enabled
     ? 'Off'
     : state === 'running'
-      ? `Running · ${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} · about ${server.tokens.toLocaleString('en-US')} tokens a request`
+      ? [
+          `Running · ${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} · about ${server.tokens.toLocaleString('en-US')} tokens a request`,
+          web && server.transport ? TRANSPORT[server.transport] : '',
+          server.signedIn ? 'signed in' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : STATE[state]
+  const signIn = (): void => {
+    setSigningIn(true)
+    setSignInError(null)
+    api.mcp
+      .signIn(config.id)
+      .catch((e: Error) => setSignInError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')))
+      .finally(() => setSigningIn(false))
+  }
   return (
     <div data-mcp-server={config.id} className="flex flex-col gap-2 px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-3">
@@ -126,7 +152,7 @@ function ServerRow({
                 ? 'bg-muted-foreground/40'
                 : state === 'running'
                   ? 'bg-teal'
-                  : state === 'starting'
+                  : state === 'starting' || state === 'sign-in'
                     ? 'bg-amber-500'
                     : 'bg-destructive',
             )}
@@ -141,11 +167,21 @@ function ServerRow({
       </div>
       <div className="flex flex-col gap-0.5 pl-8 text-xs text-muted-foreground">
         <span>{summary}</span>
-        <span className="truncate font-mono" title={[config.command, ...config.args].join(' ')}>
-          {[config.command, ...config.args].join(' ')}
+        <span className="truncate font-mono" title={where}>
+          {where}
         </span>
       </div>
       <div className="-my-1 flex flex-wrap items-center gap-1 pl-6">
+        {web && config.enabled && !server.signedIn && (state === 'sign-in' || signingIn) && (
+          <Button size="sm" className="h-7" disabled={signingIn} onClick={signIn}>
+            {signingIn ? 'Finish in your browser…' : 'Sign in'}
+          </Button>
+        )}
+        {web && server.signedIn && (
+          <Button size="sm" variant="ghost" className="h-7" onClick={() => reportErrors(api.mcp.signOut(config.id))}>
+            Sign out
+          </Button>
+        )}
         {config.enabled && state !== 'stopped' && (
           <Button size="sm" variant="ghost" className="h-7" onClick={() => reportErrors(api.mcp.restart(config.id))}>
             Restart
@@ -156,6 +192,7 @@ function ServerRow({
         </Button>
         <ConfirmButton label="Remove" confirm="Remove it?" onConfirm={() => reportErrors(api.mcp.remove(config.id))} />
       </div>
+      {signInError && <p className="pl-8 text-xs text-destructive">{signInError}</p>}
       {config.enabled && server.error && (
         <pre className="selectable max-h-32 overflow-auto rounded-md bg-destructive/5 px-2 py-1.5 text-xs whitespace-pre-wrap text-destructive">
           {server.error}
@@ -192,36 +229,37 @@ function ServerRow({
 /** Hidden secret values, shown as this in the form; sent back as is, it keeps the saved value. */
 const KEPT = '••••••'
 
-/** A server's environment as the form's lines: `KEY=value`, with saved secrets hidden. */
-const envLines = (server?: McpServerConfig): string =>
-  server
-    ? [
-        ...Object.entries(server.env).map(([key, value]) => `${key}=${value}`),
-        ...server.secretEnv.map((key) => `${key}=${KEPT}`),
-      ].join('\n')
-    : ''
+/** Values as the form's lines, `KEY=value` or `Name: value`, with saved secrets hidden. */
+const linesOf = (plain: Record<string, string>, secret: string[], between: string): string =>
+  [
+    ...Object.entries(plain).map(([key, value]) => `${key}${between}${value}`),
+    ...secret.map((key) => `${key}${between}${KEPT}`),
+  ].join('\n')
 
-/** The form's lines back as variables: a hidden one is null, to keep what's saved. */
-function parseEnv(text: string): Record<string, string | null> {
-  const env: Record<string, string | null> = {}
+/** The form's lines back as values: a hidden one is null, to keep what's saved. */
+function parseLines(text: string, between: '=' | ':', example: string): Record<string, string | null> {
+  const values: Record<string, string | null> = {}
   for (const line of text.split('\n')) {
-    const at = line.indexOf('=')
+    const at = line.indexOf(between)
     if (!line.trim()) continue
-    if (at <= 0) throw new Error(`“${line.trim()}” needs to be NAME=value.`)
-    const value = line.slice(at + 1)
-    env[line.slice(0, at).trim()] = value === KEPT ? null : value
+    if (at <= 0) throw new Error(`“${line.trim()}” needs to be ${example}.`)
+    const value = line.slice(at + 1).trim()
+    values[line.slice(0, at).trim()] = value === KEPT ? null : value
   }
-  return env
+  return values
 }
 
 /** Adds a server, or changes one: its fields, or for a new one, JSON pasted from Claude Code. */
 function ServerForm({ server, onDone }: { server?: McpServerConfig; onDone: () => void }) {
   const [pasting, setPasting] = useState(false)
+  const [type, setType] = useState<'stdio' | 'http'>(server?.type ?? 'stdio')
   const [name, setName] = useState(server?.name ?? '')
   const [command, setCommand] = useState(server?.command ?? '')
   const [args, setArgs] = useState(server ? joinArgs(server.args) : '')
   const [cwd, setCwd] = useState(server?.cwd ?? '')
-  const [env, setEnv] = useState(envLines(server))
+  const [env, setEnv] = useState(server ? linesOf(server.env, server.secretEnv, '=') : '')
+  const [url, setUrl] = useState(server?.url ?? '')
+  const [headers, setHeaders] = useState(server ? linesOf(server.headers, server.secretHeaders, ': ') : '')
   const [json, setJson] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -238,17 +276,20 @@ function ServerForm({ server, onDone }: { server?: McpServerConfig; onDone: () =
         const input: McpServerInput = {
           ...(server && { id: server.id }),
           name,
+          type,
           command,
           args: splitArgs(args),
-          env: parseEnv(env),
+          env: type === 'stdio' ? parseLines(env, '=', 'NAME=value') : {},
           cwd: cwd.trim() || null,
+          url: url.trim() || null,
+          headers: type === 'http' ? parseLines(headers, ':', 'Name: value') : {},
           enabled: server?.enabled ?? true,
         }
         await api.mcp.save(input)
       }
       onDone()
     } catch (e) {
-      setError((e as Error).message)
+      setError((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
     } finally {
       setSaving(false)
     }
@@ -293,42 +334,84 @@ function ServerForm({ server, onDone }: { server?: McpServerConfig; onDone: () =
             className="min-h-32 font-mono text-xs"
           />
           <p className="text-xs text-muted-foreground">
-            As in Claude Code’s .mcp.json or Claude Desktop’s config. Values that look like keys or tokens are kept in
-            the Keychain.
+            As in Claude Code’s .mcp.json or Claude Desktop’s config, servers on the web (`"url"`) too. Values that look
+            like keys or tokens are kept in the Keychain.
           </p>
         </>
       ) : (
         <>
+          <div className="flex gap-3 text-xs" role="radiogroup" aria-label="Where it runs">
+            {(['stdio', 'http'] as const).map((kind) => (
+              <label key={kind} className="flex items-center gap-1.5">
+                <input type="radio" name="where" checked={type === kind} onChange={() => setType(kind)} />
+                {kind === 'stdio' ? 'On this Mac' : 'On the web'}
+              </label>
+            ))}
+          </div>
           <Field label="Name">
             <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="GitHub" />
           </Field>
-          <Field label="Command">
-            <Input
-              value={command}
-              onChange={(e) => setCommand(e.target.value)}
-              placeholder="npx, uvx, or a full path"
-              className="font-mono text-xs"
-            />
-          </Field>
-          <Field label="Arguments">
-            <Input
-              value={args}
-              onChange={(e) => setArgs(e.target.value)}
-              placeholder="-y @modelcontextprotocol/server-github"
-              className="font-mono text-xs"
-            />
-          </Field>
-          <Field label="Environment" hint="NAME=value, one a line. Keys and tokens are kept in the Keychain">
-            <Textarea
-              value={env}
-              onChange={(e) => setEnv(e.target.value)}
-              placeholder="GITHUB_TOKEN=…"
-              className="min-h-14 font-mono text-xs"
-            />
-          </Field>
-          <Field label="Folder" hint="Where it starts. Your home folder if empty">
-            <Input value={cwd} onChange={(e) => setCwd(e.target.value)} placeholder="~" className="font-mono text-xs" />
-          </Field>
+          {type === 'http' ? (
+            <>
+              <Field label="Address">
+                <Input
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://mcp.example.com/mcp"
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Field
+                label="Headers"
+                hint="Name: value, one a line, for a server that takes a key. Kept in the Keychain"
+              >
+                <Textarea
+                  value={headers}
+                  onChange={(e) => setHeaders(e.target.value)}
+                  placeholder="Authorization: Bearer …"
+                  className="min-h-14 font-mono text-xs"
+                />
+              </Field>
+              <p className="text-xs text-muted-foreground">
+                A server that wants you to sign in asks once it’s added: Sign in opens your browser.
+              </p>
+            </>
+          ) : (
+            <>
+              <Field label="Command">
+                <Input
+                  value={command}
+                  onChange={(e) => setCommand(e.target.value)}
+                  placeholder="npx, uvx, or a full path"
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Field label="Arguments">
+                <Input
+                  value={args}
+                  onChange={(e) => setArgs(e.target.value)}
+                  placeholder="-y @modelcontextprotocol/server-github"
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Field label="Environment" hint="NAME=value, one a line. Keys and tokens are kept in the Keychain">
+                <Textarea
+                  value={env}
+                  onChange={(e) => setEnv(e.target.value)}
+                  placeholder="GITHUB_TOKEN=…"
+                  className="min-h-14 font-mono text-xs"
+                />
+              </Field>
+              <Field label="Folder" hint="Where it starts. Your home folder if empty">
+                <Input
+                  value={cwd}
+                  onChange={(e) => setCwd(e.target.value)}
+                  placeholder="~"
+                  className="font-mono text-xs"
+                />
+              </Field>
+            </>
+          )}
         </>
       )}
       {error && <p className="text-xs whitespace-pre-wrap text-destructive">{error}</p>}
