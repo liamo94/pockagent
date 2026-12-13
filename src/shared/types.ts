@@ -1009,6 +1009,8 @@ export type AppEvent =
   | { type: 'mcp-changed' }
   /** A skill was added, removed, or turned on or off (9.8). */
   | { type: 'skills-changed' }
+  /** A plugin was added, updated, removed, or turned on or off (9.9). */
+  | { type: 'plugins-changed' }
   /** A video's sound has been taken out, and it's being transcribed (8.13). */
   | { type: 'soundtrack-taken'; id: string }
   /** How far reading a PDF's scanned pages has got (8.9), for the one readScan was given `id` for. */

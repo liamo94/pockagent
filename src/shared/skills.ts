@@ -6,8 +6,8 @@
  * See docs/concepts/skills.md.
  */
 
-/** Where a skill comes from: added in pockagent, Claude Code's own, or a linked folder's. */
-export type SkillSource = 'pockagent' | 'claude-code' | 'folder'
+/** Where a skill comes from: added in pockagent, Claude Code's own, a linked folder's, or a plugin's (9.9). */
+export type SkillSource = 'pockagent' | 'claude-code' | 'folder' | 'plugin'
 
 export interface SkillInfo {
   /** Fixed for its source and folder: `pockagent:review`, `claude-code:how`, `folder:<hash>:db`. */
@@ -19,13 +19,15 @@ export interface SkillInfo {
   dir: string
   /** For a folder's skill, the folder it's in (its chats get it). */
   folder?: string
+  /** For a plugin's skill, the plugin's name (9.9). */
+  plugin?: string
   /** Its other files, by path inside its folder, for the model to read. */
   files: string[]
   /** Off in Settings: neither the model nor the / menu has it. */
   enabled: boolean
   /** Only you can pick it, from the / menu (`disable-model-invocation: true`, as in Claude Code). */
   youOnly?: true
-  /** Another source's skill with the same name wins (a folder's, then yours, then Claude Code's). */
+  /** Another source's skill with the same name wins (a folder's, yours, a plugin's, then Claude Code's). */
   shadowedBy?: SkillSource
 }
 
@@ -39,6 +41,7 @@ export const SKILL_SOURCE_NAMES: Record<SkillSource, string> = {
   pockagent: 'Yours',
   'claude-code': 'Claude Code',
   folder: 'This folder',
+  plugin: 'Plugin',
 }
 
 /** A SKILL.md read: its front matter's name and description, and the instructions after. */

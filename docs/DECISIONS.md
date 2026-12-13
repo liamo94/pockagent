@@ -1669,6 +1669,26 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
     otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
     input and the output. It works in the small window.
+- **Plugins in Claude Code's format** (9.9, `core/ai/plugins/`, Liam's choices, all as recommended).
+  See [skills](concepts/skills.md#plugins).
+  - **From a folder, a git address, or Claude Code:** Settings → Plugins → From a folder… (copied into
+    pockagent's `plugins` folder) or From git… (cloned with your git, through the login shell, into a
+    waiting place, then moved in); plus the plugins installed and enabled in Claude Code
+    (`~/.claude/plugins/installed_plugins.json`, `enabledPlugins` in `~/.claude/settings.json`), read
+    and never changed. Each has an on/off switch (`plugins.off`). Marketplaces later.
+  - **What it adds is shown first:** its commands, skills, the MCP servers with what each runs, and
+    the parts pockagent doesn't use (agents, hooks, language servers, output styles); Add plugin is
+    the yes that covers all of it, its servers too. Claude Code's enabled plugins count as trusted.
+    Every tool still asks before it runs.
+  - **Its commands join /** (`commands/*.md`, a subfolder's as `sub:name`), under their own name, or
+    `plugin:name` when two plugins share one. Picking one puts `/name ` in the composer for what you
+    type after; sending fills it in (`$ARGUMENTS`, `$1`, `$2`…, as Claude Code does) and sends the
+    prompt. A command's `!` lines and `@file`s go as written (a follow-up).
+  - **Its skills join skills** (source "Plugin", after yours and before Claude Code's), and **its MCP
+    servers join MCP** (`pl-<plugin>-<server>`, `${CLAUDE_PLUGIN_ROOT}` filled in, secret values kept
+    off the UI as Claude Code's are), in every chat while it's on, each with its own switch.
+  - **Update** pulls a git plugin (`git pull --ff-only`) and says what changed, a line a commit; nothing
+    updates by itself. Only yours can be removed.
 - **Skills: listed by name, loaded when needed** (9.8, `core/ai/skills/`, Liam's choices, all as
   recommended). See [skills](concepts/skills.md).
   - **From three places:** yours (Settings → Skills → Add skill…, a folder with a SKILL.md copied into

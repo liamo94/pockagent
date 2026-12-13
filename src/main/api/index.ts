@@ -23,6 +23,7 @@ import { shellApi } from './shell'
 import { toolsApi } from './tools'
 import { mcpApi } from './mcp'
 import { skillsApi } from './skills'
+import { pluginsApi } from './plugins'
 import { usageApi } from './usage'
 import { windowApi } from './window'
 
@@ -56,4 +57,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   tools: toolsApi(ctx),
   mcp: mcpApi(ctx),
   skills: skillsApi(ctx),
+  plugins: pluginsApi(ctx),
 })

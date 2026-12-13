@@ -61,7 +61,7 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
       )}
       {editing === 'new' && <ServerForm onDone={() => setEditing(null)} />}
       {(servers ?? [])
-        .filter((server) => !server.claudeCode)
+        .filter((server) => !server.claudeCode && !server.plugin)
         .map((server) =>
           editing !== 'new' && editing?.id === server.config.id ? (
             <ServerForm key={server.config.id} server={server.config} onDone={() => setEditing(null)} />
@@ -83,6 +83,14 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
       )}
       {(servers ?? [])
         .filter((server) => server.claudeCode)
+        .map((server) => (
+          <ServerRow key={server.config.id} server={server} always={always} setAlways={setAlways} />
+        ))}
+      {(servers ?? []).some((server) => server.plugin) && (
+        <Row label="From plugins" hint="Each comes with a plugin that’s on (Settings → Plugins), read from it" />
+      )}
+      {(servers ?? [])
+        .filter((server) => server.plugin)
         .map((server) => (
           <ServerRow key={server.config.id} server={server} always={always} setAlways={setAlways} />
         ))}
@@ -199,6 +207,7 @@ function ServerRow({
             {claudeCodeFrom(from, home)}
           </span>
         )}
+        {server.plugin && <span className="truncate">Plugin · {server.plugin}</span>}
         <span className="truncate font-mono" title={where}>
           {where}
         </span>
@@ -246,15 +255,17 @@ function ServerRow({
             />
           </>
         ) : (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7"
-            title="Makes your own copy to edit here, and turns Claude Code’s off in pockagent"
-            onClick={() => reportErrors(api.mcp.copyFromClaudeCode(config.id))}
-          >
-            Copy to pockagent
-          </Button>
+          from && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7"
+              title="Makes your own copy to edit here, and turns Claude Code’s off in pockagent"
+              onClick={() => reportErrors(api.mcp.copyFromClaudeCode(config.id))}
+            >
+              Copy to pockagent
+            </Button>
+          )
         )}
       </div>
       {signInError && <p className="pl-8 text-xs text-destructive">{signInError}</p>}

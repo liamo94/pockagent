@@ -21,7 +21,8 @@ import { McpServers } from '@core/ai/mcp/servers'
 import { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
 import { McpSetup } from '@core/ai/mcp/setup'
 import { SkillLibrary } from '@core/ai/skills/library'
-import { isClaudeCodeServer } from '@shared/mcp'
+import { isClaudeCodeServer, isPluginServer } from '@shared/mcp'
+import { PluginLibrary } from '@core/ai/plugins/library'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -285,11 +286,29 @@ async function start(): Promise<void> {
     Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await mcpSecrets.get(key(name))) ?? ''])))
   // Claude Code's servers (9.24), read from ~/.claude.json and folders' .mcp.json, never written.
   const claudeCode = new ClaudeCodeServers({ home: () => homedir() })
-  const mcpSetup = new McpSetup({ settings: () => settings.settings, claudeCode })
+  // Plugins (9.9): yours in the data folder, and Claude Code's enabled ones. Their skills join skills,
+  // their MCP servers join MCP, and their commands the / menu.
+  const plugins = new PluginLibrary({
+    ownDir: join(dataDir, 'plugins'),
+    home: () => homedir(),
+    off: (id) => settings.settings.plugins.off.includes(id),
+  })
+  const mcpSetup = new McpSetup({
+    settings: () => settings.settings,
+    claudeCode,
+    pluginServers: () => plugins.enabled().flatMap((p) => p.servers.map((s) => ({ config: s.config, plugin: p.name }))),
+  })
   const mcp = new McpServers({
     configs: () => mcpSetup.configs(),
     secrets: async (serverId) => {
       if (isClaudeCodeServer(serverId)) return claudeCode.secrets(serverId)
+      if (isPluginServer(serverId)) {
+        const found = plugins
+          .enabled()
+          .flatMap((p) => p.servers)
+          .find((s) => s.config.id === serverId)
+        return found?.secrets ?? { env: {}, headers: {} }
+      }
       const config = settings.settings.mcpServers.find((c) => c.id === serverId)
       return {
         env: await secretsOf(config?.secretEnv ?? [], (name) => secretName(serverId, name)),
@@ -318,6 +337,7 @@ async function start(): Promise<void> {
     ownDir: join(dataDir, 'skills'),
     home: () => homedir(),
     enabled: (id) => !settings.settings.skills.off.includes(id),
+    pluginDirs: () => plugins.enabled().flatMap((p) => (p.skillsDir ? [{ dir: p.skillsDir, plugin: p.name }] : [])),
   })
   // A change to Claude Code's files reaches pockagent without a restart: they're checked every few
   // seconds (Claude Code replaces ~/.claude.json whole, which a file watch would lose).
@@ -507,6 +527,7 @@ async function start(): Promise<void> {
     mcpSetup,
     claudeCode,
     skills,
+    plugins,
     state,
     commands,
     clipboard,

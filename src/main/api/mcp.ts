@@ -1,5 +1,5 @@
 import type { ApiGroups } from '@shared/api'
-import { isClaudeCodeServer } from '@shared/mcp'
+import { isPluginServer, isReadOnlyServer } from '@shared/mcp'
 import { resolveSettings, type Settings } from '@shared/settings'
 import { removeServer, saveServer } from '@core/ai/mcp/config'
 import type { AppContext } from '../app-context'
@@ -35,18 +35,24 @@ export const mcpApi = ({
       if (start) await mcp.ensure(runnable())
       return mcp.info().map((info) => {
         const from = mcpSetup.claudeCodeOf(info.config.id)
-        return from ? { ...info, claudeCode: from } : info
+        const plugin = mcpSetup.pluginOf(info.config.id)
+        return { ...info, ...(from && { claudeCode: from }), ...(plugin && { plugin }) }
       })
     },
     save: async (server) => store({ mcpServers: await saveServer(settings.settings.mcpServers, server, mcpSecrets) }),
     remove: async (serverId) => {
-      if (isClaudeCodeServer(serverId))
-        throw new Error('That one is Claude Code’s: turn it off here, or remove it in Claude Code.')
+      if (isReadOnlyServer(serverId)) {
+        throw new Error(
+          isPluginServer(serverId)
+            ? 'That one comes with a plugin: turn it off here, or remove the plugin.'
+            : 'That one is Claude Code’s: turn it off here, or remove it in Claude Code.',
+        )
+      }
       await store({ mcpServers: await removeServer(settings.settings.mcpServers, serverId, mcpSecrets) })
     },
     setEnabled: async (serverId, enabled) =>
       store(
-        isClaudeCodeServer(serverId)
+        isReadOnlyServer(serverId)
           ? claudeCodeOff(serverId, !enabled)
           : { mcpServers: settings.settings.mcpServers.map((c) => (c.id === serverId ? { ...c, enabled } : c)) },
       ),

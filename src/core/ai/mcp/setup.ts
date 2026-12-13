@@ -15,13 +15,19 @@ export class McpSetup {
     private readonly deps: {
       settings: () => Pick<Settings, 'mcpServers' | 'claudeCodeMcp' | 'localOnly'>
       claudeCode: ClaudeCodeServers
+      /** The MCP servers of the plugins that are on (9.9), with each plugin's name. */
+      pluginServers?: () => { config: McpServerConfig; plugin: string }[]
     },
   ) {}
 
   /** Every server, yours and Claude Code's, with Claude Code's on or off as you set it here. */
   configs(): McpServerConfig[] {
     const { mcpServers } = this.deps.settings()
-    return [...mcpServers, ...this.deps.claudeCode.servers().map((s) => ({ ...s.config, enabled: this.uses(s) }))]
+    return [
+      ...mcpServers,
+      ...this.deps.claudeCode.servers().map((s) => ({ ...s.config, enabled: this.uses(s) })),
+      ...this.plugins().map((s) => ({ ...s.config, enabled: !this.turnedOff(s.config.id) })),
+    ]
   }
 
   /** The servers `chat` uses, by ID: on, for its folder, not turned off in it, and reachable. */
@@ -32,6 +38,10 @@ export class McpSetup {
       ...this.deps.claudeCode
         .forFolder(chat.folder)
         .filter((s) => this.uses(s))
+        .map((s) => s.config.id),
+      // A plugin's go to every chat while it's on, as its skills do.
+      ...this.plugins()
+        .filter((s) => !this.turnedOff(s.config.id))
         .map((s) => s.config.id),
     ]
     return ids.filter((id) => !chat.mcpOff.includes(id) && this.reachable(id))
@@ -59,6 +69,20 @@ export class McpSetup {
     }
   }
 
+  /** The plugin a server comes from (9.9), for Settings; undefined for any other. */
+  pluginOf(id: string): string | undefined {
+    return this.plugins().find((s) => s.config.id === id)?.plugin
+  }
+
+  private plugins(): { config: McpServerConfig; plugin: string }[] {
+    return this.deps.pluginServers?.() ?? []
+  }
+
+  /** One of the servers read from elsewhere that you turned off here. */
+  private turnedOff(id: string): boolean {
+    return this.deps.settings().claudeCodeMcp.off.includes(id)
+  }
+
   /** Whether a server may run in local-only mode: only a web server on your own network. */
   reachable(id: string): boolean {
     if (!this.deps.settings().localOnly) return true
@@ -68,7 +92,7 @@ export class McpSetup {
 
   /** Whether you use one of Claude Code's servers here: not turned off, and its folder said yes. */
   private uses(server: ClaudeCodeServer): boolean {
-    if (this.deps.settings().claudeCodeMcp.off.includes(server.config.id)) return false
+    if (this.turnedOff(server.config.id)) return false
     return server.scope !== 'project' || this.folderSaysYes(server)
   }
 

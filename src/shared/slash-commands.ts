@@ -1,5 +1,6 @@
 import { oneLine } from './format'
 import { fuzzySort } from './fuzzy'
+import type { PluginCommand, PluginInfo } from './plugins'
 import type { SkillInfo } from './skills'
 import type { SavedPrompt } from './types'
 
@@ -24,6 +25,24 @@ export type SlashItem =
   | { kind: 'prompt'; prompt: SavedPrompt; name: string; title: string }
   /** Picking one adds it to the message, so the model gets its instructions (9.8). */
   | { kind: 'skill'; skill: Pick<SkillInfo, 'id' | 'name' | 'description'>; name: string; title: string }
+  /** A plugin's command (9.9): picking it waits for what you type after it. */
+  | { kind: 'command'; command: SlashCommand; name: string; title: string }
+
+/** A plugin's command, with what you type after / for it and the plugin it's from. */
+export interface SlashCommand extends PluginCommand {
+  slash: string
+  plugin: string
+}
+
+/**
+ * The commands of the plugins that are on, each under its own name, or `plugin:name` when two
+ * plugins have one of the same name (as Claude Code tells them apart).
+ */
+export function pluginCommands(plugins: Pick<PluginInfo, 'name' | 'commands' | 'enabled'>[]): SlashCommand[] {
+  const all = plugins.filter((p) => p.enabled).flatMap((p) => p.commands.map((c) => ({ ...c, plugin: p.name })))
+  const clash = (name: string): boolean => all.filter((c) => c.name === name).length > 1
+  return all.map((c) => ({ ...c, slash: clash(c.name) ? `${c.plugin}:${c.name}` : c.name }))
+}
 
 /** What you've typed after the `/`, or null when the menu shouldn't show. */
 export function slashQuery(text: string): string | null {
@@ -36,6 +55,7 @@ export function slashItems(
   prompts: SavedPrompt[],
   query: string,
   skills: Pick<SkillInfo, 'id' | 'name' | 'description'>[] = [],
+  commands: SlashCommand[] = [],
 ): SlashItem[] {
   const items: SlashItem[] = [
     ...SLASH_BUILTINS.map((b) => ({ kind: 'builtin' as const, id: b.id, name: b.id, title: b.title })),
@@ -46,6 +66,12 @@ export function slashItems(
       title: oneLine(prompt.text) || 'No text',
     })),
     ...skills.map((skill) => ({ kind: 'skill' as const, skill, name: skill.name, title: oneLine(skill.description) })),
+    ...commands.map((command) => ({
+      kind: 'command' as const,
+      command,
+      name: command.slash,
+      title: oneLine(command.description),
+    })),
   ]
   // Typed words can run together after a slash (`/codereview`), so match the name without spaces too.
   return fuzzySort(items, query, (item) => `${item.name} ${item.name.replace(/\s+/g, '')}`)

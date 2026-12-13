@@ -63,6 +63,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'switch', key: 'webSearch', label: 'Web search', section: 'Tools', words: ['internet', 'google'] },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
   { kind: 'jump', label: 'Skills', section: 'Skills', words: ['skill', 'SKILL.md', 'instructions'] },
+  { kind: 'jump', label: 'Plugins', section: 'Plugins', words: ['plugin', 'extension', 'commands', 'install'] },
   {
     kind: 'jump',
     label: 'MCP servers',
