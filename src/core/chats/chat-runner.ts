@@ -24,6 +24,7 @@ import type {
   TokenUsage,
   ToolOutcome,
   ToolPart,
+  StepLimitPart,
   ToolRun,
 } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
@@ -79,6 +80,10 @@ interface Run {
   replies: LiveReply[]
   /** Rerun with model (6.8): this one reply is written by it. The chat keeps its own model. */
   model?: ModelRef
+  /** What you sent between steps that the model hasn't read yet (9.5). */
+  steers: string[]
+  /** Answers the step-limit question while it's asked (9.5). */
+  keepGoing?: (yes: boolean) => void
 }
 
 /** How one reply of a run goes. */
@@ -179,6 +184,23 @@ export class ChatRunner {
     this.runs.get(chatId)?.controller.abort()
   }
 
+  /**
+   * Adds what you sent while the reply is between steps (9.5): the model reads it before its next
+   * step. False when there's no reply running, so it goes as a message of its own. If the reply
+   * ends without another step, it comes back (a `steer-returned` event) to send after all.
+   */
+  steer(chatId: string, text: string): boolean {
+    const run = this.runs.get(chatId)
+    if (!run || !text.trim()) return false
+    run.steers.push(text.trim())
+    return true
+  }
+
+  /** Answers the step-limit question (9.5): keep going for as many steps again, or stop there. */
+  keepGoing(chatId: string, yes: boolean): void {
+    this.runs.get(chatId)?.keepGoing?.(yes)
+  }
+
   /** Summarises the chat's older messages now, as a run of its own so Stop works and sends wait. */
   async compact(chatId: string): Promise<void> {
     const run = this.begin(chatId, { type: 'compacting' })
@@ -232,7 +254,7 @@ export class ChatRunner {
         await this.abandon(run.replies, describeError(error))
         return null
       })
-      .then((ended) => this.finish(chatId, ended))
+      .then((ended) => this.finish(chatId, ended, run))
   }
 
   /**
@@ -303,7 +325,7 @@ export class ChatRunner {
    */
   private begin(chatId: string, status: ChatStatus): Run {
     if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const run: Run = { controller: new AbortController(), replies: [] }
+    const run: Run = { controller: new AbortController(), replies: [], steers: [] }
     this.runs.set(chatId, run)
     this.deps.statuses.set(chatId, status)
     return run
@@ -414,7 +436,45 @@ export class ChatRunner {
       (p) => p.type === 'tool' && p.state === 'done' && outside.some((t) => t.name === p.toolName),
     )
     const search = this.searchFor(chat, model)
-    const how = { model, reasoning, readOutside, search, ...(asking && held ? { output: asking } : {}) }
+    // Asked between steps once the reply reaches its step limit (9.5): a card in the reply, and the
+    // chat says it needs you, until you answer or stop it.
+    const askToKeepGoing = (steps: number): Promise<boolean> =>
+      new Promise((resolve) => {
+        const index = parts.parts.length
+        const ask = (state: StepLimitPart['state']): void =>
+          void this.deps.emit({
+            type: 'message-delta',
+            chatId,
+            messageId: live.messageId,
+            seq: ++live.seq,
+            update:
+              index < parts.parts.length
+                ? parts.replace(index, { type: 'step-limit', steps, state })
+                : parts.add({ type: 'step-limit', steps, state }),
+          })
+        const answer = (yes: boolean): void => {
+          run.keepGoing = undefined
+          signal.removeEventListener('abort', stopped)
+          ask(yes ? 'kept-going' : 'stopped')
+          this.deps.statuses.set(chatId, { type: 'replying' })
+          resolve(yes)
+        }
+        const stopped = (): void => answer(false)
+        run.keepGoing = answer
+        signal.addEventListener('abort', stopped, { once: true })
+        ask('asking')
+        this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
+      })
+    const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
+    const how = {
+      model,
+      reasoning,
+      readOutside,
+      search,
+      askToKeepGoing,
+      takeSteers,
+      ...(asking && held ? { output: asking } : {}),
+    }
     let sent = shaped(context)
     let attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
@@ -468,8 +528,18 @@ export class ChatRunner {
   }
 
   /** Ends a reply's run: sets the chat's status, tells you if you weren't looking, names a new chat. */
-  private async finish(chatId: string, ended: Ended | null): Promise<void> {
+  private async finish(chatId: string, ended: Ended | null, run?: Run): Promise<void> {
     this.runs.delete(chatId)
+    // What you sent between steps that the model never read: sent now after a finished reply, or
+    // back in the composer after a stopped or failed one, as a queued message is (9.5).
+    if (run?.steers.length) {
+      this.deps.emit({
+        type: 'steer-returned',
+        chatId,
+        text: run.steers.join('\n\n'),
+        send: ended?.status === 'complete',
+      })
+    }
     if (!ended) return this.deps.statuses.set(chatId, null)
     const { chat, message, status, question } = ended
     if (this.deps.statuses.finished(chatId, status)) {
@@ -490,12 +560,16 @@ export class ChatRunner {
       output,
       readOutside,
       search,
+      askToKeepGoing,
+      takeSteers,
     }: {
       model: ModelRef
       reasoning: ReasoningLevel
       output?: ReplyFormat
       readOutside?: boolean
       search?: ReturnType<ProviderRegistry['webSearch']>
+      askToKeepGoing?: (steps: number) => Promise<boolean>
+      takeSteers?: () => string | null
     },
     label: RequestLabel,
     context: ModelContext,
@@ -517,6 +591,8 @@ export class ChatRunner {
           // The provider's own web search (9.4), which it runs itself.
           ...(search ? { providerTools: search.tools } : {}),
           ...(search?.queries ? { searchQueries: search.queries } : {}),
+          ...(askToKeepGoing ? { askToKeepGoing } : {}),
+          ...(takeSteers ? { takeSteers } : {}),
         },
         onEvent,
       )
@@ -595,7 +671,11 @@ export class ChatRunner {
         if (event.state === 'done' || event.state === 'error')
           this.logTool(reply, this.toolPart(reply, event.toolCallId))
       } else if (event.type === 'source') send(parts.addSource(event.url, event.title))
-      else {
+      else if (event.type === 'steer') {
+        // It shows in the reply where the model read it, and the chip above the composer goes.
+        send(parts.add({ type: 'steer', text: event.text }))
+        emit({ type: 'steer-taken', chatId })
+      } else {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
         const known = reply.tools.get(toolCallId)

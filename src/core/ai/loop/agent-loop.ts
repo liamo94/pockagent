@@ -49,6 +49,8 @@ export type AgentEvent =
     }
   /** A page the provider's search drew on (9.4). */
   | { type: 'source'; url: string; title?: string }
+  /** Your message from between steps went to the model, before this step (9.5). */
+  | { type: 'steer'; text: string }
   | {
       type: 'tool-state'
       toolCallId: string
@@ -90,8 +92,18 @@ export interface AgentRun {
    * request carries the schema, and the JSON streams in as text. See docs/concepts/structured-output.md.
    */
   output?: ReplyFormat
-  /** A safety stop so a confused model can't loop forever. */
+  /** A safety stop so a confused model can't loop forever: then it asks to keep going (9.5). */
   maxSteps?: number
+  /**
+   * What you sent while the reply was between steps (9.5), taken once, or null. It goes to the
+   * model as your message before its next step, so it can change course.
+   */
+  takeSteers?: () => string | null
+  /**
+   * The reply reached `maxSteps` rounds of tools: whether to keep going for as many again (9.5).
+   * Without it, the run stops there with an error, as it always did.
+   */
+  askToKeepGoing?: (steps: number) => Promise<boolean>
   /**
    * The reply has read outside text already: a Retry that picks up after its tools (9.2), one of
    * which brought some in. Every tool that asks first asks, as later in the run (9.19).
@@ -113,16 +125,26 @@ export interface AgentResult {
   finishReason: FinishReason | null
 }
 
+/** How many rounds of tools a reply takes before asking whether to go on (9.5). */
+export const MAX_STEPS = 20
+
 export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => void): Promise<AgentResult> {
   const messages = [...run.messages]
   const tools = toSdkTools(run.tools, run.providerTools)
-  const maxSteps = run.maxSteps ?? 20
+  let maxSteps = run.maxSteps ?? MAX_STEPS
   let usage = NO_USAGE
   // Whether a tool has brought outside text into this run (9.19), after which every tool that asks
   // first asks, allowed or not: that text could have asked for the call.
   const read = { outside: !!run.readOutside }
 
   for (let step = 1; ; step++) {
+    // What you sent between steps goes in after the tools' results, before the model goes on (9.5).
+    const steer = step > 1 ? run.takeSteers?.() : null
+    if (steer) {
+      messages.push({ role: 'user', content: steer })
+      onEvent({ type: 'steer', text: steer })
+    }
+
     // 1. One model call. Its reply streams in as parts.
     const reply = await callModel(run, messages, tools, onEvent)
     if (!reply) return { usage, steps: step, finishReason: null } // stopped
@@ -140,7 +162,15 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
 
     // 2. No tool calls means the model is done.
     if (!reply.askedForTools) return { usage, steps: step, finishReason: reply.finishReason }
-    if (step >= maxSteps) throw new Error(`Stopped after ${maxSteps} rounds of tools.`)
+    if (step >= maxSteps) {
+      if (!run.askToKeepGoing) throw new Error(`Stopped after ${maxSteps} rounds of tools.`)
+      // It stops between steps and asks (9.5). No: the reply ends here with what it has, its last
+      // tool calls never run.
+      if (!(await run.askToKeepGoing(step)) || run.signal.aborted) {
+        return { usage, steps: step, finishReason: reply.finishReason }
+      }
+      maxSteps += MAX_STEPS
+    }
 
     // Run the tools and send the results back. 3. Then loop.
     const results: ToolResultPart[] = []

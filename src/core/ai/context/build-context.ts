@@ -358,6 +358,10 @@ function assistantMessages(message: Message): ModelMessage[] {
     if (part.type === 'text' && part.text.trim()) {
       if (results.length > 0) flush()
       said.push({ type: 'text', text: part.text })
+    } else if (part.type === 'steer' && message.status !== 'error') {
+      // Your message from between steps (9.5): the reply splits around it, as it did when sent.
+      flush()
+      result.push({ role: 'user', content: part.text })
     } else if (part.type === 'tool' && !part.provider) {
       // The provider's own searches (9.4) aren't sent back: it ran them, and its answer says what
       // they found. Nor are their sources.

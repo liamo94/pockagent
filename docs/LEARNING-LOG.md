@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: an agent can be redirected only between its steps (9.5 Agent progress)
+
+- **Each step is a fresh request.** The agent loop sends the whole conversation every time, so
+  anything that's a valid turn can be added between steps, including a message from you. Mock,
+  told "Use the docs instead." after its tool ran, answered that, not its plan.
+- **The model can't hear you mid-sentence.** A streaming reply is one request already on its way;
+  nothing reaches the model until it ends. That's why "steering" waits for the next step, and a
+  message that arrives after the last step has to be a new turn.
+- **A step limit is a guess at "confused".** Twenty rounds is enough for most tasks and too few
+  for some, so it's a question rather than an error.
+
+See [agent loop](concepts/agent-loop.md#changing-course-between-steps).
+
 ## 2026-12-13: some tools run at the provider (9.4 Web search and fetch)
 
 - **Server tools happen inside the request.** With a client tool the model's turn ends at the call

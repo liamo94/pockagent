@@ -1037,6 +1037,38 @@ describe('ChatService', () => {
       )
     })
 
+    it('reads what you send between steps before its next one, as your message (9.5)', async () => {
+      const second = streamOf(['Docs it is.'])
+      const replies = [looksItUp, second]
+      const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+      const tools = new ToolRegistry()
+      tools.register(lookup)
+      const { store, service, events } = setup(chatModel, { tools })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      expect(service.steer(chat.id, 'Use the docs.')).toBe(true)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(chatModel.doStreamCalls[1]!.prompt.at(-1)).toMatchObject({ role: 'user' })
+      const reply = await lastMessage(store, chat.id)
+      expect(reply.parts.map((p) => p.type)).toEqual(['text', 'tool', 'steer', 'text'])
+      expect(events).toContainEqual({ type: 'steer-taken', chatId: chat.id })
+      // Later requests send it as yours, where it came.
+      await service.send(chat.id, 'and?', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const roles = chatModel.doStreamCalls.at(-1)!.prompt.map((m) => m.role)
+      expect(roles).toEqual(['system', 'user', 'assistant', 'tool', 'user', 'assistant', 'user'])
+    })
+
+    it('hands back what you sent when the reply ends before another step (9.5)', async () => {
+      const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['Done.']) }))
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      expect(service.steer(chat.id, 'Also this.')).toBe(true)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(events).toContainEqual({ type: 'steer-returned', chatId: chat.id, text: 'Also this.', send: true })
+      expect(service.steer(chat.id, 'Nothing running.')).toBe(false)
+    })
+
     describe('a reply that fails after its tools ran (9.2)', () => {
       const dropped = () => Object.assign(new Error('terminated'), { name: 'TypeError' })
       /** A lookup tool that counts its runs, and a chat whose first reply fails once it has run. */
