@@ -27,6 +27,7 @@ import type {
   ReasoningLevel,
   ReplyFormat,
   ReplyReasoning,
+  PromptSchedule,
   ReplyShape,
   SavedPrompt,
   SavedPromptPatch,
@@ -311,6 +312,9 @@ export const MIGRATIONS = [
   // Claude Code works in the chat's folder (9.12), and the session it carries on, as JSON.
   `ALTER TABLE chats ADD COLUMN works_in_folder INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE chats ADD COLUMN harness_session TEXT;`,
+  // A saved prompt's schedule (9.15), as JSON, and when it last ran on it (or the schedule was set).
+  `ALTER TABLE prompts ADD COLUMN schedule TEXT;
+   ALTER TABLE prompts ADD COLUMN scheduled_at INTEGER;`,
   // A chat started as a background task (9.14).
   `ALTER TABLE chats ADD COLUMN task INTEGER NOT NULL DEFAULT 0;`,
 ]
@@ -628,6 +632,8 @@ interface PromptRow {
   model_id: string | null
   system_prompt: string | null
   shape: string | null
+  schedule: string | null
+  scheduled_at: number | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -650,6 +656,8 @@ const toPrompt = (row: PromptRow, attachments: AttachmentMeta[]): SavedPrompt =>
   systemPrompt: row.system_prompt,
   attachments,
   shape: row.shape ? (JSON.parse(row.shape) as ReplyShape) : null,
+  schedule: row.schedule ? (JSON.parse(row.schedule) as PromptSchedule) : null,
+  scheduledAt: row.scheduled_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -1491,9 +1499,13 @@ export class SqliteChatStore implements ChatStore {
   async updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt> {
     const current = await this.livePrompt(id)
     const model = patch.model === undefined ? current.model : patch.model
+    const schedule = patch.schedule === undefined ? current.schedule : patch.schedule
+    // A schedule set or changed counts from now, so a time already past today doesn't run at once.
+    const scheduledAt = patch.schedule === undefined ? current.scheduledAt : schedule ? this.now() : null
     this.db
       .prepare(
-        `UPDATE prompts SET name = ?, text = ?, provider_id = ?, model_id = ?, system_prompt = ?, shape = ?, updated_at = ?
+        `UPDATE prompts SET name = ?, text = ?, provider_id = ?, model_id = ?, system_prompt = ?, shape = ?,
+           schedule = ?, scheduled_at = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -1503,10 +1515,16 @@ export class SqliteChatStore implements ChatStore {
         model?.modelId ?? null,
         patch.systemPrompt === undefined ? current.systemPrompt : patch.systemPrompt,
         JSON.stringify(patch.shape === undefined ? current.shape : patch.shape),
+        schedule ? JSON.stringify(schedule) : null,
+        scheduledAt,
         this.now(),
         id,
       )
     return this.livePrompt(id)
+  }
+
+  async markScheduled(id: string, at: number): Promise<void> {
+    this.db.prepare('UPDATE prompts SET scheduled_at = ? WHERE id = ?').run(at, id)
   }
 
   async listMemories(): Promise<Memory[]> {

@@ -113,8 +113,11 @@ and recovery better than we would.
     chat that runs without opening; the menu bar shows how many are running; a card waits in its
     chat and pings you; it gets 50 steps before asking (and pings then); when it's done a
     notification (its text and first line) opens it, and the sidebar marks it. Concept page: agent loop.
-15. **Scheduled prompts:** "every weekday at 9, summarise my calendar". Results show up as unread
-    chats.
+15. **Scheduled prompts.** Done (9.15): a saved prompt's Schedule row (every day, weekdays, days
+    you tick at a time, or every few hours); each run is a background task (9.14) in a new chat
+    named after the prompt and when it was due, with its text, model, instructions, files and shape;
+    a run missed while asleep or closed runs once when pockagent is back. "Summarise my calendar"
+    waits for 9.10's Calendar tool. Concept page: agent loop.
 16. **Show what changed.** Done (9.16): Claude Code's Edit and Write rows show the lines they change;
     the reply ends with "Changed N files" (a diff each, Open in your editor) and Undo, from
     pockagent's own snapshot (a commit under `refs/pockagent/` in a git repo, copies of edited files
@@ -460,6 +463,9 @@ screen.
     `mcpServer/elicitation/request` (which its own MCP servers' approvals use) and
     `item/tool/requestUserInput` are declined (`refusal` in `codex/cli.ts`). Ask them in the reply.
     Subcommand approvals that share one `itemId` (`approvalId`) need their own rows too.
+  - **Scheduled prompts while pockagent is closed** (from 9.15). The `Scheduler` only runs while the
+    app is open; a missed run waits for it to open. A launch agent (`launchd`) could open it at the
+    time. Also show each prompt's schedule in the Saved prompts list.
   - **Memory by relevance** (from 9.21). Every fact goes with every chat that uses memory. Once it
     passes a few dozen facts, keep an embedding of each (Apple's on-device ones through the helper,
     or a provider's) and send only the closest few to each message. Ask Liam which first.

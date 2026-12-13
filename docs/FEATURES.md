@@ -363,9 +363,14 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   tool run everywhere.
   _Idea: the model's turn ends at a tool call, so the app holds it and runs nothing until you say;
   a no goes back as a tool result, which the model can work around._
-- **Background tasks and scheduled prompts** (background tasks shipped, 9.14; scheduled prompts next).
+- **Background tasks and scheduled prompts** (shipped, 9.14 and 9.15).
   "Do this and ping me when done": ⌘K's "Do in the background…" or ⌥↩ starts a new chat that runs
-  without opening, counted in the menu bar, and a notification says when it's done.
+  without opening, counted in the menu bar, and a notification says when it's done. A saved prompt
+  can run on a schedule (weekdays at 9, every 3 hours), each run a background task.
+- **Scheduled prompts while pockagent is closed** (from 9.15). Runs only happen while it's open; a
+  missed one runs when it opens. A launch agent could start it at the time instead.
+  _Idea: an agent that acts on its own needs something to wake it. In-app timers stop with the app;
+  the OS's scheduler doesn't._
 - **Skills** (shipped, 9.8). Yours, Claude Code's and a linked folder's: the model sees each one's
   name and description and loads it when a task matches; / in the composer picks one for a message.
   _Idea: a skill is a folder of instructions (and sometimes scripts) that the model only loads when

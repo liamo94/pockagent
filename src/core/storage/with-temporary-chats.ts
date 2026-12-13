@@ -116,6 +116,7 @@ export class WithTemporaryChats implements ChatStore {
   getPrompt: ChatStore['getPrompt'] = (id) => this.saved.getPrompt(id)
   createPrompt: ChatStore['createPrompt'] = (name) => this.saved.createPrompt(name)
   updatePrompt: ChatStore['updatePrompt'] = (id, patch) => this.saved.updatePrompt(id, patch)
+  markScheduled: ChatStore['markScheduled'] = (id, at) => this.saved.markScheduled(id, at)
   deletePrompt: ChatStore['deletePrompt'] = (id) => this.saved.deletePrompt(id)
   addPromptAttachment: ChatStore['addPromptAttachment'] = (id, attachment) =>
     this.saved.addPromptAttachment(id, attachment)

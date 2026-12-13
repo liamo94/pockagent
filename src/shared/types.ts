@@ -909,9 +909,21 @@ export interface SavedPrompt extends Timestamps {
   attachments: AttachmentMeta[]
   /** The shape its reply fits (structured output), or null for an ordinary reply. */
   shape: ReplyShape | null
+  /** When it runs by itself (9.15), or null for only when you run it. */
+  schedule: PromptSchedule | null
+  /** When it last ran on its schedule, or when the schedule was set: a time due after this runs. */
+  scheduledAt: number | null
 }
 
-export type SavedPromptPatch = Partial<Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt' | 'shape'>>
+/**
+ * When a saved prompt runs by itself (9.15): on some days of the week at a time (local, "09:00";
+ * days as JavaScript numbers them, Sunday 0), or every few hours from midnight.
+ */
+export type PromptSchedule = { kind: 'days'; days: number[]; time: string } | { kind: 'hours'; every: number }
+
+export type SavedPromptPatch = Partial<
+  Pick<SavedPrompt, 'name' | 'text' | 'model' | 'systemPrompt' | 'shape' | 'schedule'>
+>
 
 /**
  * A system prompt saved with the model and thinking level it suits (Settings → Personas). Picking

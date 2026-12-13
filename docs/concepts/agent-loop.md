@@ -42,6 +42,13 @@ menu bar's count of running tasks, and a notification when it's done, or when it
 tool's card, the step limit). Nothing runs that you didn't allow: a card waits in its chat until you
 answer.
 
+A **scheduled prompt** (9.15) is a saved prompt that starts a background task by itself: every day,
+on weekdays or days you pick at a time, or every few hours (`shared/schedule.ts`, `Scheduler` in
+`core/chats/scheduler.ts`). pockagent checks once a minute, when the Mac wakes and when it opens; a
+schedule that came due since it last ran runs once, however many times it was missed, in a chat
+named after the prompt and when it was due ("Morning brief · Mon 14 Dec, 09:00"). It only runs while
+pockagent is open.
+
 Stop is the run's `AbortSignal`. It ends a model call mid-stream, a wait for your answer, and a
 tool that's running, which gets the signal too (`fetch_page` passes it to its request). Once
 stopped, the loop runs none of the step's other calls: they stay calls that never ran, which later
