@@ -429,4 +429,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   (git commits under `refs/pockagent/`, or copies outside git). #215
 - **9.17 Notice when a chat needs a harness:** in a chat linked to a folder, a model that can't change
   files marks a reply that needed to, and a note offers Continue in Claude Code (working in the
-  folder, your message again) or Continue on…. #PR
+  folder, your message again) or Continue on…. #216
