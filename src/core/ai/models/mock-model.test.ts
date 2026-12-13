@@ -4,7 +4,7 @@ import { APICallError, generateText, streamText, type ModelMessage } from 'ai'
 import { PROMPTS } from '../prompts'
 import { describeError } from '../errors'
 import { transcript } from '../context/summariser'
-import { exampleOf, MockModel, mockEffort, SCENARIOS } from './mock-model'
+import { exampleOf, MockModel, mockEffort, pickScenario, SCENARIOS } from './mock-model'
 
 const model = new MockModel('mock', 0)
 
@@ -222,5 +222,18 @@ describe('MockModel', () => {
       'Mock summary of 2 messages from the user and 1 reply. It builds on an earlier summary. ' +
         'The user started with “long story” and last said “and then?”.',
     )
+  })
+
+  it('asks for its tool when offered it, says so when not, and answers from what came back (9.1)', () => {
+    const user = [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'tool please' }] }]
+    expect(pickScenario(user, ['look_up']).toolCall).toEqual({ toolName: 'look_up', input: { word: 'mangle' } })
+    expect(pickScenario(user).text).toContain('gave me none')
+    const after = (output: { type: 'text'; value: string } | { type: 'execution-denied'; reason?: string }) =>
+      pickScenario([
+        ...user,
+        { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'c', toolName: 'look_up', output }] },
+      ]).text
+    expect(after({ type: 'text', value: 'A word.' })).toBe('The dictionary says: A word.')
+    expect(after({ type: 'execution-denied', reason: 'Not now.' })).toContain('Not now.')
   })
 })

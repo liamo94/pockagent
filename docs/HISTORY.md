@@ -371,3 +371,15 @@ were to be one paid OpenAI sitting, but OpenAI's speaker model is going with no 
 - **End-of-phase review** of all of Phase 8: a ticked or `@path` file that changed before sending
   lost "Send without pictures", and one read with Pages failed to read again; the composer's count
   left out Office files' pictures; the roadmap's Phase 8 section moved here. #199
+
+## Phase 9: Tools, MCP and agents (from 13 December 2026)
+
+Planned with Liam before any code, in ROADMAP.md until the phase ends: five groups, a review after
+each of the first four and one at the end. A, the tools foundations (approvals, failed replies'
+tool parts, pages as data, web search and fetch, the tool log, agent progress); B, extensions (MCP,
+sharing Claude Code's setup, skills, plugins); C, harnesses that edit code; D, Mac tools and running
+on its own; E, the rest. Web search uses each provider's own, and fetching asks per site, per chat.
+
+- **9.1 Approvals:** a tool that asks first shows a card in the reply (Allow once, Allow in this
+  chat, Deny with a reason the model is told); Settings → Tools lets a tool run everywhere; a chat
+  waiting for you says "Needs you" in its status, the menu bar and a notification. #PR

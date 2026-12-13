@@ -7,6 +7,7 @@ import { messageText } from '@shared/message-parts'
 import { noPdfText, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import type { AttachmentMeta, ChatLink, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
+import { deniedText } from '../tools/approval'
 
 /**
  * Context: everything the model sees on a turn. Models remember nothing between calls, so every
@@ -365,7 +366,7 @@ function toolResult(part: ToolPart): ToolResultPart {
             : { type: 'json', value: (part.output ?? null) as JSONValue },
       }
     case 'denied':
-      return { ...base, output: { type: 'execution-denied', reason: 'The user said no.' } }
+      return { ...base, output: { type: 'execution-denied', reason: deniedText(part.reason) } }
     case 'error':
       return { ...base, output: { type: 'error-text', value: part.error ?? 'The tool failed.' } }
     default:

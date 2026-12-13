@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { app, Menu, nativeImage, nativeTheme, Tray, type MenuItemConstructorOptions, type NativeImage } from 'electron'
-import { isBusy, STATUS_LABELS, type ChatStatus } from '@shared/chat-status'
+import { isBusy, needsYou, statusLabel, type ChatStatus } from '@shared/chat-status'
 import { timeAgo } from '@shared/format'
 import type { CommandId } from '@shared/commands'
 import type { Chat } from '@shared/types'
@@ -39,7 +39,8 @@ const BLINK = [
 const icon = (name: string): NativeImage => nativeImage.createFromPath(resource('tray', `${name}.png`))
 
 /**
- * The menu bar icon. It shows idle, busy (animated), unread (teal dot) or error (red dot).
+ * The menu bar icon. It shows idle, busy (animated), unread or waiting for you (teal dot) or error
+ * (red dot).
  * Left click opens the chat; right click shows active and recent chats.
  */
 export class TrayIcon {
@@ -64,6 +65,13 @@ export class TrayIcon {
   private render(): void {
     const states = Object.values(this.statuses)
     const bar = nativeTheme.shouldUseDarkColors ? 'Dark' : 'Light'
+    // A tool waiting for your answer (9.1) shows the steady dot, not the busy blink: it needs you.
+    if (states.some(needsYou)) {
+      clearTimeout(this.animation)
+      this.animation = undefined
+      this.tray.setImage(icon(`unread${bar}`))
+      return
+    }
     if (states.some(isBusy)) {
       if (!this.animation) this.animate(0)
       return
@@ -92,8 +100,10 @@ export class TrayIcon {
         const status = this.statuses[chat.id]!
         items.push({
           label: chat.title,
-          sublabel: STATUS_LABELS[status.type],
-          icon: icon(isBusy(status) ? 'dotGreyTemplate' : status.type === 'unread' ? 'dotTeal' : 'dotRed'),
+          sublabel: statusLabel(status),
+          icon: icon(
+            needsYou(status) || status.type === 'unread' ? 'dotTeal' : isBusy(status) ? 'dotGreyTemplate' : 'dotRed',
+          ),
           click: () => this.actions.openChat(chat.id),
         })
       }

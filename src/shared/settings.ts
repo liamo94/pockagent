@@ -139,6 +139,11 @@ export const settingsSchema = z
     transcriber: z.enum(['mac', 'openai']).default('mac').catch('mac'),
     /** The language this Mac transcribes in, like `fr_FR`. Null for the Mac's own. */
     transcriptionLanguage: z.string().nullable().default(null).catch(null),
+    /**
+     * Tools that run without asking in every chat (9.1, Settings → Tools). None by default: each
+     * asks first, and "Allow in this chat" covers one chat.
+     */
+    alwaysAllowedTools: z.array(z.string()).default([]).catch([]),
     /** Stop before sending or saving keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
     checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */

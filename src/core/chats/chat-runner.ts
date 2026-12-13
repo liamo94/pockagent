@@ -1,3 +1,4 @@
+import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
@@ -28,7 +29,7 @@ import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
-import type { ToolRegistry } from '../ai/tools/tool'
+import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import { estimateTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
@@ -436,7 +437,7 @@ export class ChatRunner {
           chatId,
           model: await this.deps.providers.languageModel(model, label),
           ...context,
-          tools: this.deps.tools.list(),
+          tools: this.toolsFor(model),
           approve: this.deps.approve,
           signal: run.controller.signal,
           reasoning,
@@ -606,9 +607,15 @@ export class ChatRunner {
     return saved
   }
 
-  /** Whether replies go without tools, so the system prompt starts with the no-tools note. */
-  get noTools(): boolean {
-    return this.deps.tools.list().length === 0
+  /** The tools `model` is given: all of them, but a development tool only for the providers it's for. */
+  toolsFor(model: ModelRef): Tool[] {
+    const kind = providerKind(model.providerId)
+    return this.deps.tools.list().filter((tool) => !tool.onlyFor || tool.onlyFor.includes(kind))
+  }
+
+  /** Whether `model`'s replies go without tools, so the system prompt starts with the no-tools note. */
+  noTools(model: ModelRef): boolean {
+    return this.toolsFor(model).length === 0
   }
 
   /**
@@ -627,7 +634,7 @@ export class ChatRunner {
       messages,
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
-      noTools: this.noTools,
+      noTools: this.noTools(chat.model),
       pdfPages: pdfPageLimit(model),
       seesImages: seesImages(model),
       loadPictures: this.deps.loadPictures,

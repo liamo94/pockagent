@@ -1,6 +1,6 @@
 import { ArchiveIcon, FolderIcon, FolderOpenIcon, MessageSquareIcon } from 'lucide-react'
 import { chatPlace, filterChoices, filterName, inFilter, placeMatches } from '@shared/chat-filter'
-import { isBusy, STATUS_LABELS } from '@shared/chat-status'
+import { isBusy, statusLabel } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import type { SearchResult } from '@shared/types'
@@ -258,7 +258,7 @@ function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
       {chat.archived && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
       <StatusDot status={status ?? undefined} />
       <span className="text-xs text-muted-foreground">
-        {isBusy(status) ? STATUS_LABELS[status.type] : timeAgo(chat.lastActiveAt)}
+        {isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
       </span>
     </CommandItem>
   )

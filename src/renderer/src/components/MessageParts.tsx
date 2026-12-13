@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react'
-import { BrainIcon, ChevronRightIcon, LoaderCircleIcon, WrenchIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { BrainIcon, ChevronRightIcon, LoaderCircleIcon, ShieldQuestionIcon, WrenchIcon } from 'lucide-react'
 import { foldKey } from '@shared/open-folds'
-import type { MessagePart, ReasoningPart, ReplyFormat, ToolPart, ToolState } from '@shared/types'
+import type { MessagePart, ReasoningPart, ReplyFormat, ToolAnswer, ToolPart, ToolState } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { api, reportErrors } from '@/lib/api'
 import { useFold } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
@@ -54,7 +57,12 @@ export function MessageParts({
               <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
             ) : null
           case 'tool':
-            return <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
+            // A call waiting for you asks where it is, while the reply is still running (9.1).
+            return streaming && part.state === 'awaiting-approval' ? (
+              <ApprovalCard key={i} part={part} />
+            ) : (
+              <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
+            )
         }
       })}
     </div>
@@ -76,6 +84,7 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
 }
 
 const TOOL_STATE: Record<ToolState, string> = {
+  queued: 'Waiting to run',
   'awaiting-approval': 'Waiting for you',
   running: 'Running',
   done: 'Done',
@@ -102,6 +111,7 @@ function ToolCall({ fold, part }: { fold: string; part: ToolPart }) {
       </summary>
       <div className="selectable space-y-2 border-t px-3 py-2 font-mono">
         <pre className="whitespace-pre-wrap">{pretty(part.input)}</pre>
+        {part.reason && <div className="whitespace-pre-wrap text-muted-foreground">You said: {part.reason}</div>}
         {part.error && <pre className="whitespace-pre-wrap text-destructive">{part.error}</pre>}
         {part.output !== undefined && (
           <pre className="whitespace-pre-wrap text-muted-foreground">{pretty(part.output)}</pre>
@@ -109,6 +119,108 @@ function ToolCall({ fold, part }: { fold: string; part: ToolPart }) {
       </div>
     </Fold>
   )
+}
+
+/**
+ * A tool call asking before it runs (9.1): what it wants to do, and your answer. ↩ allows it once
+ * (Allow once has focus), Esc says no. Deny with a reason, or ⌥-click Deny, opens a field whose text
+ * the model is told, so it can try another way. The reply waits here until you answer or stop it.
+ */
+function ApprovalCard({ part }: { part: ToolPart }) {
+  const [asking, setAsking] = useState(false)
+  const [reason, setReason] = useState('')
+  const [sent, setSent] = useState(false)
+  // ↩ allows it, from the card, without reaching for the mouse: focused once, when it appears.
+  const allowRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (allowRef.current) focusUnlessTyping(allowRef.current)
+  }, [])
+  const answer = (choice: ToolAnswer): void => {
+    if (sent) return
+    setSent(true)
+    // Answered elsewhere or stopped meanwhile: the card goes as the call moves on, either way.
+    reportErrors(api.tools.answer(part.toolCallId, choice))
+  }
+  const deny = (): void => answer({ deny: true, ...(reason.trim() && { reason: reason.trim() }) })
+  return (
+    <div
+      role="group"
+      aria-label={`${part.toolName} is waiting for your answer`}
+      className="rounded-lg border border-amber-500/50 bg-amber-500/5 text-xs"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.preventDefault()
+        e.stopPropagation()
+        if (asking) setAsking(false)
+        else deny()
+      }}
+    >
+      <div className="flex items-center gap-1.5 px-2.5 py-1.5">
+        <ShieldQuestionIcon className="size-3.5 text-amber-600 dark:text-amber-400" />
+        <span>
+          The model wants to use <span className="font-mono">{part.toolName}</span>
+        </span>
+      </div>
+      <pre className="selectable max-h-40 overflow-auto border-t px-3 py-2 font-mono whitespace-pre-wrap">
+        {pretty(part.input)}
+      </pre>
+      {asking ? (
+        <form
+          className="flex gap-1.5 border-t px-2.5 py-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            deny()
+          }}
+        >
+          <Input
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why not? The model is told."
+            aria-label="Why you said no"
+            className="h-7 text-xs"
+          />
+          <Button type="submit" size="sm" variant="outline" className="h-7" disabled={sent}>
+            Deny
+          </Button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-1.5 border-t px-2.5 py-2">
+          <Button size="sm" className="h-7" disabled={sent} ref={allowRef} onClick={() => answer({ allow: 'once' })}>
+            Allow once
+          </Button>
+          <Button size="sm" variant="outline" className="h-7" disabled={sent} onClick={() => answer({ allow: 'chat' })}>
+            Allow in this chat
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7"
+            disabled={sent}
+            title="⌥-click to say why"
+            onClick={(e) => (e.altKey ? setAsking(true) : deny())}
+          >
+            Deny
+          </Button>
+          <button
+            type="button"
+            className="ml-auto text-muted-foreground underline-offset-2 hover:underline"
+            disabled={sent}
+            onClick={() => setAsking(true)}
+          >
+            Deny with a reason…
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Takes focus for the card, unless you're in the middle of typing a message. */
+function focusUnlessTyping(button: HTMLButtonElement): void {
+  const active = document.activeElement
+  const typing = active instanceof HTMLTextAreaElement && active.value.trim() !== ''
+  if (!typing && active !== button) button.focus({ preventScroll: true })
 }
 
 /** A `<details>` whose open state is kept in the store under `fold`. */

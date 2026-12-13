@@ -40,6 +40,8 @@ interface Scenario {
   headers?: Record<string, string>
   /** Fail only this many times, then play `text`. Counts calls to the same MockModel. */
   failures?: number
+  /** After `text`, ask for this tool (core/ai/tools/mock-tool.ts), when the request offers it. */
+  toolCall?: { toolName: string; input: Record<string, unknown> }
 }
 
 const errorBody = (type: string, message: string): string => JSON.stringify({ type: 'error', error: { type, message } })
@@ -265,6 +267,11 @@ const HUGE_REPLY = Array.from({ length: 10 }, (_, i) =>
 ).join('\n\n')
 
 export const SCENARIOS: Record<string, Scenario> = {
+  tool: {
+    about: 'asks to use a tool (Mock’s own, which asks you first), then says what came back',
+    text: 'I’ll look that up. ',
+    toolCall: { toolName: 'look_up', input: { word: 'mangle' } },
+  },
   slow: {
     about: 'streams for about 20 seconds, for spinners, “N running” and Stop',
     pace: 200,
@@ -484,8 +491,10 @@ function summaryOf(transcript: string): Scenario {
 }
 
 /** What to play for this request. Titles get a quick, fixed answer so they never fail or crawl. */
-export function pickScenario(prompt: LanguageModelV4Prompt): Scenario {
+export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []): Scenario {
   const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n')
+  const last = prompt.at(-1)
+  if (last?.role === 'tool') return afterTool(last.content)
   const message = textOf(prompt.findLast((m) => m.role === 'user'))
   if (message === PROMPTS.continue) return continuation(prompt)
   if (system.includes(PROMPTS.summary)) return summaryOf(message)
@@ -493,7 +502,22 @@ export function pickScenario(prompt: LanguageModelV4Prompt): Scenario {
     const word = firstWord(message.replace(/^User:\s*/, ''))
     return { about: '', pace: 0, text: SCENARIOS[word] ? `Mock: ${word}` : 'Mock chat' }
   }
-  return SCENARIOS[firstWord(message)] ?? defaultReply(message, system)
+  const scenario = SCENARIOS[firstWord(message)]
+  // Asking for a tool the request didn't offer would fail, so without it Mock just says so.
+  if (scenario?.toolCall && !tools.includes(scenario.toolCall.toolName))
+    return { about: '', text: 'I’d use a tool for that, but this request gave me none.' }
+  return scenario ?? defaultReply(message, system)
+}
+
+/** What Mock says once its tool has answered, or you said no to it. */
+function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool' }>['content']): Scenario {
+  const result = results.find((r) => r.type === 'tool-result')
+  const output = result?.type === 'tool-result' ? result.output : undefined
+  if (output?.type === 'execution-denied') {
+    return { about: '', text: `You said no, so I didn’t look it up. (I was told: “${output.reason ?? 'no'}”)` }
+  }
+  const said = output?.type === 'text' || output?.type === 'error-text' ? output.value : JSON.stringify(output?.value)
+  return { about: '', text: `The dictionary says: ${said}` }
 }
 
 /** About four characters a token, which is close enough for a fake. */
@@ -552,11 +576,17 @@ async function* play(
   // Node's fetch says this when the server closes the connection mid-reply.
   if (scenario.drop) throw new TypeError('terminated', { cause: new Error('other side closed') })
   yield { type: 'text-end', id: 'reply' }
+  if (scenario.toolCall) {
+    const { toolName, input } = scenario.toolCall
+    yield { type: 'tool-call', toolCallId: `mock-${Date.now()}`, toolName, input: JSON.stringify(input) }
+  }
 
   const output = tokens(sent.join('') + (scenario.reasoning ?? ''))
   const finishReason: LanguageModelV4FinishReason = scenario.cutOff
     ? { unified: 'length', raw: 'max_tokens' }
-    : { unified: 'stop', raw: 'end_turn' }
+    : scenario.toolCall
+      ? { unified: 'tool-calls', raw: 'tool_use' }
+      : { unified: 'stop', raw: 'end_turn' }
   yield { type: 'finish', usage: usageOf(inputTokens, output), finishReason }
 }
 
@@ -595,7 +625,10 @@ export class MockModel implements LanguageModelV4 {
       ? SCENARIOS['too-long']!
       : BLIND.has(this.modelId) && hasImage(options.prompt)
         ? NO_IMAGES
-        : pickScenario(options.prompt)
+        : pickScenario(
+            options.prompt,
+            (options.tools ?? []).map((t) => t.name),
+          )
     const format = options.responseFormat
     const scenario =
       format?.type === 'json' && format.schema && !picked.status && this.modelId !== 'mock-mini'

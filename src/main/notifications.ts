@@ -27,6 +27,22 @@ export function notifyReply(chat: Chat, message: Message, onClick: () => void): 
   notification.show()
 }
 
+/**
+ * A tool waiting for your answer in a chat you aren't looking at (9.1). Clicking it opens the chat,
+ * where the card is. It says what the tool is, not what it was given, which can be private.
+ */
+export function notifyNeedsYou(chat: Chat, toolName: string, onClick: () => void): void {
+  if (!Notification.isSupported()) return
+  const notification = new Notification({
+    title: chat.temporary ? 'Temporary chat' : chat.title,
+    body: `Waiting for you: may it use ${toolName}?`,
+  })
+  notification.on('click', onClick)
+  notification.on('close', () => shown.delete(notification))
+  shown.add(notification)
+  notification.show()
+}
+
 /** A spending warning (core/ai/spending-limit.ts) while the window is hidden. Clicking it opens Usage. */
 export function notifySpending(spending: Spending, onClick: () => void): void {
   if (!Notification.isSupported()) return

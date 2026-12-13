@@ -67,7 +67,10 @@ interface Deps {
   onUnseenReply: (chat: Chat, message: Message) => void
   onStatusesChanged: (statuses: Record<string, ChatStatus>) => void
   tools?: ToolRegistry
+  /** Asks you before a tool that needs it runs (Approvals, 9.1). Refuses them all without it. */
   approve?: Approver
+  /** A tool in a chat you aren't looking at started waiting for your answer (9.1). */
+  onNeedsYou?: (chatId: string, toolName: string) => void
   /**
    * Reads a document's text: in the app through DocumentReader (a worker thread, or macOS for the
    * formats only it reads); here by default, Office and OpenDocument files only.
@@ -118,12 +121,33 @@ export class ChatService {
     this.runner = new ChatRunner({
       ...deps,
       tools: this.tools,
-      approve: deps.approve ?? refuseAll,
+      approve: this.approveIn(deps.approve ?? refuseAll),
       statuses: this.statuses,
       titler: new Titler(deps),
       compactor: new Compactor({ ...deps, summariser: this.summariser }),
     })
     deps.store.onChange((chatId) => this.storeChanged(chatId))
+  }
+
+  /**
+   * The approver, saying in the chat's status while a call waits for you ("Needs you", for the
+   * chat list and the menu bar icon), and telling you when you aren't looking at the chat (9.1).
+   */
+  private approveIn(approve: Approver): Approver {
+    return async (request, signal, waiting) => {
+      const { chatId } = request
+      let asked = false
+      try {
+        return await approve(request, signal, () => {
+          asked = true
+          waiting?.()
+          this.statuses.set(chatId, { type: 'replying', needsYou: true })
+          if (!this.statuses.isSeen(chatId)) this.deps.onNeedsYou?.(chatId, request.toolName)
+        })
+      } finally {
+        if (asked && this.statuses.get(chatId)?.type === 'replying') this.statuses.set(chatId, { type: 'replying' })
+      }
+    }
   }
 
   /**
@@ -445,7 +469,7 @@ export class ChatService {
       breakdown: estimateBreakdown(next.context),
       size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
-      noTools: this.runner.noTools,
+      noTools: this.runner.noTools(next.chat.model),
       biggest: this.biggestMessages(next),
       memory: next.chat.usesMemory ? await this.memorySize() : null,
     }

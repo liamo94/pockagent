@@ -20,6 +20,7 @@ import { providersApi } from './providers'
 import { quickApi } from './quick'
 import { settingsApi } from './settings'
 import { shellApi } from './shell'
+import { toolsApi } from './tools'
 import { usageApi } from './usage'
 import { windowApi } from './window'
 
@@ -50,4 +51,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   previews: previewsApi(ctx),
   privacy: privacyApi(ctx),
   shell: shellApi(ctx),
+  tools: toolsApi(ctx),
 })

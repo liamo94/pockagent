@@ -4,8 +4,11 @@
  * status is idle with nothing new.
  */
 export type ChatStatus =
-  /** A reply is on its way. `retry` while a failed model call waits to try again. */
-  | { type: 'replying'; retry?: RetryNote }
+  /**
+   * A reply is on its way. `retry` while a failed model call waits to try again; `needsYou` while
+   * a tool waits for your answer (9.1).
+   */
+  | { type: 'replying'; retry?: RetryNote; needsYou?: true }
   /** Older messages are being summarised: before a reply, or on their own (Compact). */
   | { type: 'compacting' }
   /** A reply finished while you weren't looking. */
@@ -27,6 +30,10 @@ export const isBusy = (
 ): status is Extract<ChatStatus, { type: 'replying' | 'compacting' }> =>
   status?.type === 'replying' || status?.type === 'compacting'
 
+/** Whether a tool in the chat is waiting for your answer (9.1). */
+export const needsYou = (status: ChatStatus | null | undefined): boolean =>
+  status?.type === 'replying' && !!status.needsYou
+
 /** A few words for menus and tooltips. */
 export const STATUS_LABELS: Record<ChatStatus['type'], string> = {
   replying: 'Replying…',
@@ -34,3 +41,6 @@ export const STATUS_LABELS: Record<ChatStatus['type'], string> = {
   unread: 'New reply',
   error: 'Failed',
 }
+
+/** A status in a few words: "Needs you" while a tool waits for your answer. */
+export const statusLabel = (status: ChatStatus): string => (needsYou(status) ? 'Needs you' : STATUS_LABELS[status.type])

@@ -57,7 +57,9 @@ core/
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
                   structured.ts asks for a reply shape in words where the provider can't hold
                   the model to it, and checks the finished reply against it.
-    tools/        The Tool interface, ToolRegistry and approvals. No tools ship yet.
+    tools/        The Tool interface, ToolRegistry, and Approvals, which holds a call that asks
+                  first until you answer its card (9.1). No real tools ship yet; mock-tool.ts is
+                  Mock's, for trying them in development.
     prompts/      Every prompt we write, as .md files. selection.ts puts an action's
                   instruction and the selected text together.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
@@ -186,7 +188,8 @@ code that checks for a provider should check its kind (`providerKind`), not its 
 
 **A tool.** Write it with `defineTool` and register it in the `ToolRegistry` that main passes to
 `ChatService`. Set `needsApproval` to true for anything that changes something or sends data out.
-Until the popup can ask you, tools that need approval are refused (`tools/approval.ts`).
+It asks you in the reply first (`Approvals` in `tools/approval.ts`), unless you allowed it in the chat
+or in Settings → Tools. `onlyFor` limits a tool to some providers' models, as Mock's is.
 
 **A command.** Add it to `COMMANDS` in `shared/commands.ts`, with a `when` if it only applies
 sometimes (and a `why` if saying why it doesn't would help someone searching for it) and a

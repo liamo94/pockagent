@@ -273,6 +273,8 @@ export const MIGRATIONS = [
     deleted_at INTEGER
   );
   `,
+  // The tools you allowed for the rest of a chat (9.1), as a JSON list of their names.
+  `ALTER TABLE chats ADD COLUMN allowed_tools TEXT NOT NULL DEFAULT '[]';`,
 ]
 
 /**
@@ -377,6 +379,7 @@ interface ChatRow {
   previous_provider_id: string | null
   previous_model_id: string | null
   folder: string | null
+  allowed_tools: string
   last_active_at: number
 }
 
@@ -545,6 +548,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
       ? { providerId: row.previous_provider_id, modelId: row.previous_model_id }
       : null,
   folder: row.folder,
+  allowedTools: JSON.parse(row.allowed_tools) as string[],
 })
 
 interface PromptRow {
@@ -734,12 +738,13 @@ export class SqliteChatStore implements ChatStore {
       // Switching model remembers the one it leaves, so Previous model can switch back.
       previousModel: patch.model && !sameModel(patch.model, current.model) ? current.model : current.previousModel,
       folder: patch.folder === undefined ? current.folder : patch.folder,
+      allowedTools: patch.allowedTools ?? current.allowedTools,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
            persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, folder = ?,
-           updated_at = ?
+           allowed_tools = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -754,6 +759,7 @@ export class SqliteChatStore implements ChatStore {
         next.previousModel?.providerId ?? null,
         next.previousModel?.modelId ?? null,
         next.folder,
+        JSON.stringify(next.allowedTools),
         this.now(),
         id,
       )
