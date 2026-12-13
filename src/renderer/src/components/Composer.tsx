@@ -168,6 +168,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const bangFolder = linked ? folderName(linked) : shortPath(home, home)
   /** Sending is under way, so a second ↩ meanwhile doesn't send it twice. */
   const submitting = useRef(false)
+  // Whether the last ↩ was ⌥↩ (9.14), so the secrets bar's Mask and Send anyway start it in the
+  // background too.
+  const inBackground = useRef(false)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
   const secretsStop = useSecretsStop()
   const secretsShown = secretsStop.shownFor(sendSignature(text.trim(), pending))
@@ -384,13 +387,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     focusComposer()
   }
 
-  /** `anyway`: send any secrets as they are, rather than stopping or masking them. */
-  const submit = async (anyway = false, background = false): Promise<void> => {
+  /**
+   * `anyway`: send any secrets as they are, rather than stopping or masking them. `background`: ⌥↩
+   * or ↩; left out (the secrets bar's buttons), as the last key said.
+   */
+  const submit = async (anyway = false, background?: boolean): Promise<void> => {
     if (submitting.current) return
     submitting.current = true
+    if (background !== undefined) inBackground.current = background
     try {
       setPreview(false)
-      await sendDraft(anyway, background)
+      await sendDraft(anyway, inBackground.current)
     } finally {
       submitting.current = false
     }
@@ -506,10 +513,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // ⌥↩: a background task (9.14), in a new chat that runs without opening. The draft clears once
     // it has started, so a failure leaves it to send again.
     if (background) {
+      inBackground.current = false
       await startInBackground(
         message,
         pending.map((p) => p.input),
         chatId,
+        { checked: true, format: draft.format ?? null },
       )
       revokeUrls(pending)
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
@@ -822,7 +831,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
                 e.preventDefault()
-                void submit()
+                void submit(false, e.altKey)
               } else if (e.key === 'Escape') {
                 e.preventDefault()
                 e.stopPropagation()
@@ -915,7 +924,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             }
             if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
               e.preventDefault()
-              void submit()
+              void submit(false, false)
             }
             const step = e.key === 'ArrowUp' ? 'older' : e.key === 'ArrowDown' ? 'newer' : null
             if (step && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
@@ -974,7 +983,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               className="size-7 rounded-full"
               aria-label="Send"
               disabled={!text.trim() && pending.length === 0}
-              onClick={() => void submit()}
+              onClick={() => void submit(false, false)}
             >
               <ArrowUpIcon className="size-4" />
             </Button>

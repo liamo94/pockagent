@@ -108,12 +108,17 @@ export class QuickChats {
   /**
    * A background task (9.14): `text` in a new chat that runs without opening, with more steps
    * before it asks to go on, and pings you when it's done. `start` can carry a folder and the Web
-   * toggle, from the chat you started it in.
+   * toggle, from the chat you started it in, and `format`, the reply shape the composer had picked.
    */
-  async task(text: string, start: NewChat, files: AttachmentInput[] = []): Promise<string> {
+  async task(
+    text: string,
+    start: NewChat,
+    files: AttachmentInput[] = [],
+    format: ReplyFormat | null = null,
+  ): Promise<string> {
     if (!text.trim() && files.length === 0) throw new Error('Say what it should do.')
     const chatId = await this.create(start, { task: true })
-    await this.deps.chats.send(chatId, text.trim(), files)
+    await this.deps.chats.send(chatId, text.trim(), files, { format })
     return chatId
   }
 

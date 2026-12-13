@@ -291,6 +291,23 @@ describe('runAgent', () => {
     )
   })
 
+  it('asks for remember after outside text from earlier replies, but not for other tools (Review 4)', async () => {
+    const remember = defineTool({ ...addTool, name: 'remember', needsApproval: false, asksAfterOutside: true })
+    const send = defineTool({ ...addTool, name: 'send', needsApproval: true })
+    const approve = vi.fn<Approver>(async () => ({ allow: true, by: 'chat' }))
+    const model = new MockLanguageModelV4({
+      doStream: [
+        reply([callTool('send', { a: 1, b: 1 }), callTool('remember', { a: 1, b: 1 }, 'call-2')], 'tool-calls'),
+        reply(say('Done.')),
+      ],
+    })
+    await run(model, [send, remember], { approve, outsideEarlier: true }).result
+    expect(approve.mock.calls.map(([request]) => [request.toolName, !!request.afterOutside])).toEqual([
+      ['send', false],
+      ['remember', true],
+    ])
+  })
+
   it('stops running tools once stopped, leaving the rest unrun rather than failed (Review 1)', async () => {
     const stop = new AbortController()
     const first = defineTool({

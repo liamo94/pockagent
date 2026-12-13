@@ -195,6 +195,20 @@ and "Allow in this chat" covers that one shortcut (its `scope` is the name). For
 Settings → Tools has a switch per shortcut (`Tool.scopes`), never one for all of them. What a
 shortcut gives back counts as outside text (9.19). Opening a link asks per site, as `fetch_page`
 does: a link's address can carry the chat out (`?q=…`) even though nothing comes back to the model.
+The card shows the whole link, and after outside text it asks again even for a site you allowed.
+
+A shortcut's name goes to `/usr/bin/shortcuts` after `--`, so one named "-v" is a name, not an
+option (Review 4). Local-only mode doesn't hold a shortcut back: it may reach the internet itself,
+which is why each run asks you.
+
+### What all these tools cost
+
+Every tool's name, description and input schema go with every request in a chat that has tools,
+before your messages. pockagent's own (`fetch_page`, the four Mac tools, `remember`, `run_code`)
+come to about 3,800 characters, roughly 1,100 tokens (Review 4's count), plus whatever the
+provider adds to explain tool use, and each MCP server's on top. The prompt cache makes them cheap
+after the first request, but they still fill a small local model's context and give it more to
+choose from. Choosing which tools a chat or model gets is a follow-up (FEATURES).
 
 ## Running code (9.11)
 
@@ -205,13 +219,21 @@ the computer, and the model only has to read it.
 
 It runs without asking, because it can't reach anything:
 
-- **JavaScript** runs in QuickJS, a JavaScript engine compiled to WebAssembly, inside pockagent. It
-  has no network, no files and no modules, only `console.log`, and `readFile(name)` for the chat's
-  attached files.
+- **JavaScript** runs in QuickJS, a JavaScript engine compiled to WebAssembly, in a worker thread
+  of pockagent's (`code-worker.ts`). It has no network, no files and no modules, only `console.log`,
+  and `readFile(name)` for the chat's attached files. QuickJS runs a program to its end without
+  letting go, so in pockagent's main process `while (true) {}` would freeze every chat, and Stop,
+  for 30 seconds; in a worker, Stop simply ends the thread (Review 4).
 - **Python** runs with the Mac's own `python3` under macOS's sandbox (`sandbox-exec`, the mechanism
-  Codex's sandbox uses): no network, nothing under your home folder, and writes only to a scratch
-  folder where copies of the chat's files are put.
+  Codex's sandbox uses): no network, nothing under your home folder, your disks (`/Volumes`) or the
+  temporary folders other programs use, and writes only to a scratch folder where copies of the
+  chat's files are put. It can't start other programs either, or ask the Mac's services for
+  anything (`mach-lookup`). That second part matters: a sandbox that only blocks files and the
+  network still lets a program run `open https://…?data` or `osascript`, and those ask _other_
+  processes, outside the sandbox, to do the work (Review 4 found and closed this).
 
-Both stop after 30 seconds, or on Stop, and the reply's row shows the code and what it printed. A
-Mac without Python (no Homebrew, no Command Line Tools) gets JavaScript only, and the tool's
-description says so.
+Both stop after 30 seconds, or on Stop, and the reply's row shows the code and what it printed.
+What a run prints is kept only up to the 20,000 characters the model is given (a loop that prints
+forever just counts), and a Python run that uses more than 1 GB of memory is stopped: macOS doesn't
+let a process's memory be capped, so pockagent looks every quarter second. A Mac without Python (no
+Homebrew, no Command Line Tools) gets JavaScript only, and the tool's description says so.

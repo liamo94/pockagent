@@ -52,6 +52,16 @@ export function readWhen(text: string): When | null {
   return Number.isNaN(at.getTime()) ? null : { at, utc }
 }
 
+/**
+ * `end`, if it goes with `start`: both days or both times, and not before it. A day with a time, or
+ * an end before the start, would make a file Calendar refuses, so the event takes its usual length.
+ */
+function endAfter(start: When, end: When | null): When | null {
+  if (!end || 'day' in start !== 'day' in end) return null
+  if ('day' in start && 'day' in end) return end.day >= start.day ? end : null
+  return 'at' in start && 'at' in end && end.at.getTime() > start.at.getTime() ? end : null
+}
+
 export interface CalendarEvent {
   title: string
   start: When
@@ -71,7 +81,7 @@ export function eventFrom(data: Data): CalendarEvent {
   return {
     title: title || 'Event',
     start,
-    end: endText ? readWhen(endText) : null,
+    end: endText ? endAfter(start, readWhen(endText)) : null,
     location: pick(data, ['location', 'place', 'where', 'venue', 'address']),
     notes: pick(data, ['notes', 'note', 'description', 'details', 'agenda']),
   }

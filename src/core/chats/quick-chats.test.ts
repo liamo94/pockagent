@@ -62,7 +62,11 @@ describe('QuickChats', () => {
       folder: '/dev/notes',
       webSearch: false,
     })
-    expect(send).toHaveBeenCalledWith(chatId, 'Tidy my notes', [])
+    expect(send).toHaveBeenCalledWith(chatId, 'Tidy my notes', [], { format: null })
+    // The composer's reply shape goes with it (Review 4).
+    const format = { name: 'Event', schema: { type: 'object' }, action: { kind: 'calendar' as const } }
+    const shaped = await quick.task('Plan lunch', defaults, [], format)
+    expect(send).toHaveBeenCalledWith(shaped, 'Plan lunch', [], { format })
     expect(await store.getChat(chatId)).toMatchObject({
       model: opus,
       task: true,

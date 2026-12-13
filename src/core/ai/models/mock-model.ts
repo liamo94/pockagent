@@ -307,7 +307,8 @@ export const SCENARIOS: Record<string, Scenario> = {
     toolCall: { toolName: 'open_link', input: { url: 'https://example.com/' } },
   },
   'run-code': {
-    about: 'works out a sum with the run_code tool, in JavaScript in its sandbox; add "python" for Python (9.11)',
+    about:
+      'works out a sum with the run_code tool, in JavaScript in its sandbox; add "python" for Python (9.11), or "loop" for a run that never ends, to try Stop',
     text: 'Let me work that out. ',
     toolCall: { toolName: 'run_code', input: { language: 'javascript', code: 'console.log(6 * 7)' } },
   },
@@ -606,6 +607,12 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   // "run-code python" runs the sum in Python instead (9.11).
   if (scenario?.toolCall?.toolName === 'run_code' && /\bpython\b/i.test(message))
     return { ...scenario, toolCall: { toolName: 'run_code', input: { language: 'python', code: 'print(6 * 7)' } } }
+  // "run-code loop" never ends, so Stop has something to stop (Review 4).
+  if (scenario?.toolCall?.toolName === 'run_code' && /\bloop\b/i.test(message))
+    return {
+      ...scenario,
+      toolCall: { toolName: 'run_code', input: { language: 'javascript', code: 'while (true) {}' } },
+    }
   // "remember-tool I use pnpm" remembers "I use pnpm" (9.21).
   const fact = message.trim().split(/\s+/).slice(1).join(' ')
   if (scenario?.toolCall?.toolName === 'remember' && fact)

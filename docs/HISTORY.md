@@ -459,3 +459,8 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.11 Run code in a sandbox:** `run_code` runs JavaScript in QuickJS (WebAssembly) or Python under
   macOS's sandbox, with copies of the chat's files and no network or home folder, without asking,
   and returns what it prints. #225
+- **Review 4** of group D: Python's sandbox no longer runs other programs, asks the Mac's services
+  or reads disks and temporary folders; JavaScript runs in a worker thread; what code prints and
+  Python's memory are capped; remember asks after a chat's earlier outside text; a shortcut named
+  like an option runs; ⌥↩ keeps the reply shape and the secrets bar's choice; events with an end
+  that doesn't fit; a note on scheduled `{{clipboard}}`. #PR

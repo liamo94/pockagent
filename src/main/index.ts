@@ -14,7 +14,8 @@ import { ScanReader } from '@core/ai/context/scans'
 import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
 import { openTools } from '@core/ai/tools/open-on-mac'
-import { findPython } from '@core/ai/tools/run-code'
+import { findPython, inWorker } from '@core/ai/tools/run-code'
+import createCodeWorker from '@core/ai/tools/code-worker?nodeWorker'
 import { shortcutTools } from '@core/ai/tools/shortcuts'
 import { mockTool } from '@core/ai/tools/mock-tool'
 import { ToolRegistry } from '@core/ai/tools/tool'
@@ -397,8 +398,8 @@ async function start(): Promise<void> {
     skillsFor: (chat) => skills.usable(chat.folder),
     readSkillFile: (skill, file) => skills.readFile(skill, file),
     remembers: true,
-    // Code in a sandbox (9.11): JavaScript always, Python when the Mac has it.
-    runsCode: { python: findPython() },
+    // Code in a sandbox (9.11): JavaScript always, in a worker thread each run; Python when the Mac has it.
+    runsCode: { python: findPython(), javascript: inWorker(() => createCodeWorker({})) },
     folderServers: (chat) => mcpSetup.folderQuestion(chat),
     // Claude Code working in a folder (9.12) gets its own servers for it, as pockagent's answers
     // about the folder have them (9.24), under their own names, as in your terminal.

@@ -3,6 +3,7 @@ import { ChevronRightIcon, PaperclipIcon, PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
 import { oneLine } from '@shared/format'
+import { placeholdersIn } from '@shared/placeholders'
 import type { AttachmentInput, AttachmentMeta, ModelRef, SavedPrompt, SavedPromptPatch } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -256,7 +257,11 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
 
       <ReplyShapeEditor shape={prompt.shape} onChange={(shape) => update({ shape })} />
 
-      <ScheduleEditor schedule={prompt.schedule} onChange={(schedule) => update({ schedule })} />
+      <ScheduleEditor
+        schedule={prompt.schedule}
+        usesClipboard={placeholdersIn(prompt.text).has('clipboard')}
+        onChange={(schedule) => update({ schedule })}
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
         {prompt.attachments.map((a) => (

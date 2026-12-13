@@ -45,7 +45,8 @@ review after each of the first four and one at the end:
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
 - **B. Extensions:** 6, 7, 24 (MCP), 8 and 9, and Review 2 (done).
 - **C. Harnesses that edit code:** 12, 16, 17, 13, and Review 3 (done).
-- **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
+- **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11, and Review 4 (done, but 10's Calendar
+  and Reminders and 22's Add to Reminders, which wait for a sitting at the Mac).
 - **E. The rest:** 18, 20, 23.
 
 Decided while planning: web search (4) uses each provider's own search tool (Anthropic's, OpenAI's,
@@ -98,9 +99,9 @@ and recovery better than we would.
     EventKit in the Swift helper), once Liam can answer macOS's permission prompts: the development
     Electron app has no usage text for them, so the helper has to ask in its own name. Concept
     page: tools.
-11. **Run code** in a sandbox. Done (9.11): `run_code` takes JavaScript (QuickJS, WebAssembly, inside
-    pockagent) and Python (the Mac's `python3` under `sandbox-exec`: no network, no home folder,
-    writes only to scratch), with copies of the chat's attached files; it doesn't ask, stops after
+11. **Run code** in a sandbox. Done (9.11): `run_code` takes JavaScript (QuickJS, WebAssembly, in a
+    worker thread) and Python (the Mac's `python3` under `sandbox-exec`: no network, no home folder,
+    no other programs, writes only to scratch), with copies of the chat's attached files; it doesn't ask, stops after
     30 seconds, and returns what it prints. Concept page: tools.
 12. **Claude Code with tools on.** Done (9.12): the hammer by the composer, in a chat linked to a
     folder, lets Claude Code work there with its own tools, set up as in your terminal; where its
@@ -413,7 +414,8 @@ screen.
     the next reply can call fetch on a site you allowed in the chat without asking, with whatever
     the page planted in the URL. Decide whether a chat that has read outside text (a fetch or a
     search in an earlier reply, not your own attachments) asks again for tools allowed in the chat,
-    and how the card says so without asking every time.
+    and how the card says so without asking every time. Since Review 4 of Phase 9, `remember`
+    does (`AgentRun.outsideEarlier`); the rest is still open.
   - **Older Claude models' thinking after tools** (from Review 1 of Phase 9). With manual thinking
     (a budget: Haiku 4.5, Sonnet 4.x), Anthropic wants the last assistant turn of a request to
     start with its thinking, and pockagent doesn't send old thinking back. So Retry that picks up
@@ -478,6 +480,19 @@ screen.
   - **A new session that knows what the last run did** (from Review 3 of Phase 9). A failed run drops
     the session, and the transcript a new one starts from leaves out the harness's tool calls. Add
     the Changed list (or a line per call) to it.
+  - **Choose which tools a chat or model gets** (from Review 4 of Phase 9). Every request in a chat
+    with tools carries pockagent's seven (about 1,100 tokens, `docs/concepts/tools.md`) plus MCP
+    servers'. Let Settings → Tools turn one off, and leave the Mac tools and `run_code` out for a
+    small local model unless you turn them on for it.
+  - **Ask before quitting with background tasks running** (from Review 4 of Phase 9). Quitting stops
+    them (`chats.stopAll()` in `main/index.ts`) without a word. Say how many are running and offer
+    Quit anyway, as the menu bar already counts them.
+  - **Only the task counts as a task** (from Review 4 of Phase 9). A task's chat stays `task`, so a
+    message you send there later also runs with 50 steps and shows in the menu bar's count. Count a
+    reply as a task only when the task started it (`QuickChats.task`, a schedule).
+  - **Shortcuts in local-only mode** (from Review 4 of Phase 9). A shortcut may reach the internet,
+    and local-only mode still offers `run_shortcut` (each run asks). Decide whether it should leave
+    Shortcuts out, or say on the card that the shortcut may go online.
   - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). A tool's description
     is a prompt the server writes, sent with every request, and a server can change it after you
     added it (`tools/list_changed`, an update, a new version from `npx`). pockagent marks a tool's

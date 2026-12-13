@@ -49,18 +49,17 @@ export async function runShortcut(
   run: RunShortcuts = runShortcuts,
 ): Promise<string> {
   const names = await shortcutNames(run, signal)
-  if (!names.includes(name)) {
-    throw new Error(`There’s no shortcut called “${name}”. Its name has to match one from list_shortcuts exactly.`)
-  }
+  if (!names.includes(name)) throw new Error(`There’s no shortcut called “${name}” any more.`)
   const dir = await mkdtemp(join(tmpdir(), 'pockagent-shortcut-'))
   try {
     const out = join(dir, 'output.txt')
-    const args = ['run', name, '--output-path', out, '--output-type', 'public.plain-text']
+    const args = ['run', '--output-path', out, '--output-type', 'public.plain-text']
     if (input !== undefined) {
       await writeFile(join(dir, 'input.txt'), input)
       args.push('--input-path', join(dir, 'input.txt'))
     }
-    await run(args, signal)
+    // The name last, after `--`: one starting with "-" would otherwise be read as an option.
+    await run([...args, '--', name], signal)
     const output = await readFile(out, 'utf8').catch(() => '')
     if (!output.trim()) return `“${name}” ran, and gave nothing back.`
     return output.length > SHORTCUT_OUTPUT_CHARS
@@ -102,7 +101,12 @@ export function shortcutTools(deps: { run?: RunShortcuts } = {}): Tool[] {
     scope: ({ name }: { name: string }) => name.trim(),
     // Settings → Tools allows one shortcut everywhere, not every shortcut at once.
     scopes: () => shortcutNames(run),
-    execute: ({ name, input }: { name: string; input?: string }, { signal }) => runShortcut(name, input, signal, run),
+    execute: async ({ name, input }: { name: string; input?: string }, { signal }) => {
+      if (!(await shortcutNames(run, signal)).includes(name)) {
+        throw new Error(`There’s no shortcut called “${name}”. Its name has to match one from list_shortcuts exactly.`)
+      }
+      return runShortcut(name, input, signal, run)
+    },
   })
   return [list, runOne]
 }

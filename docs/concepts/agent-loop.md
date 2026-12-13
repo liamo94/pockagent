@@ -40,14 +40,16 @@ background…", or ⌥↩ in the composer or the quick answer view, starts a new
 opening. It needs nothing new from the loop. What's new is around it: more steps before it asks, the
 menu bar's count of running tasks, and a notification when it's done, or when it waits for you (a
 tool's card, the step limit). Nothing runs that you didn't allow: a card waits in its chat until you
-answer.
+answer. ⌥↩ in the composer takes the reply shape you picked with it, and the secrets bar's Mask and
+Send anyway keep it a background task (Review 4).
 
 A **scheduled prompt** (9.15) is a saved prompt that starts a background task by itself: every day,
 on weekdays or days you pick at a time, or every few hours (`shared/schedule.ts`, `Scheduler` in
 `core/chats/scheduler.ts`). pockagent checks once a minute, when the Mac wakes and when it opens; a
 schedule that came due since it last ran runs once, however many times it was missed, in a chat
 named after the prompt and when it was due ("Morning brief · Mon 14 Dec, 09:00"). It only runs while
-pockagent is open.
+pockagent is open. A prompt with `{{clipboard}}` takes whatever is on the clipboard when it runs
+(secrets masked, a password left out), which the Schedule row says.
 
 Stop is the run's `AbortSignal`. It ends a model call mid-stream, a wait for your answer, and a
 tool that's running, which gets the signal too (`fetch_page` passes it to its request). Once

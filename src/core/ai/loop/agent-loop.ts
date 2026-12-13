@@ -118,6 +118,12 @@ export interface AgentRun {
    */
   readOutside?: boolean
   /**
+   * The chat it carries on holds outside text from earlier replies (a page fetched, a search), which
+   * is still sent. Only tools that ask after outside text (remember, 9.21) treat that as read: what
+   * they'd do lasts beyond the chat (Review 4). Others ask again only for this reply's.
+   */
+  outsideEarlier?: boolean
+  /**
    * Tools the provider runs itself (its web search, 9.4), by the name the model calls them. The
    * model asks for them like ours, but the provider runs them and streams the results back.
    */
@@ -383,8 +389,10 @@ async function runTool(
   if (!tool) return failed(`There is no tool called ${toolName}.`) // the SDK normally catches this first
 
   let allowedBy: AllowedBy = 'no-ask'
-  // One that doesn't ask asks after outside text if it says so (remember, 9.21).
-  const asks = tool.needsApproval || (!!tool.asksAfterOutside && read.outside)
+  // One that doesn't ask asks after outside text if it says so (remember, 9.21), the chat's earlier
+  // replies' too.
+  const outside = read.outside || (!!tool.asksAfterOutside && !!run.outsideEarlier)
+  const asks = tool.needsApproval || (!!tool.asksAfterOutside && outside)
   if (asks) {
     // What allowing it in the chat covers; input with nothing to allow fails here, before asking.
     let scope: string | undefined
@@ -400,7 +408,7 @@ async function runTool(
         toolCallId,
         toolName,
         input: call.input,
-        ...(read.outside && { afterOutside: true }),
+        ...(outside && { afterOutside: true }),
         ...(scope && { scope }),
       },
       run.signal,

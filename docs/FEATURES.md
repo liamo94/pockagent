@@ -491,7 +491,7 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 
 - **Outside text from earlier replies** (from Review 1 of Phase 9). A page fetched or searched in
   one reply is still in the chat for the next, which can call a tool you allowed in the chat
-  without asking. Decide whether that should ask again.
+  without asking. Decide whether that should ask again (`remember` does, since Review 4 of Phase 9).
   _Idea: prompt injection can wait a turn. The model rereads the whole chat on every request, so
   what a page planted is still there after the reply that read it has ended._
 - **Older Claude models' thinking after tools** (from Review 1 of Phase 9). With a thinking
@@ -548,6 +548,17 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **A new session that knows what the last run did** (from Review 3 of Phase 9). After a failed
   run, the next message starts a new session from the chat, which doesn't carry the harness's tool
   calls; it can't know which files it already changed. Send it the Changed list.
+- **Choose which tools a chat or model gets** (from Review 4 of Phase 9). Turn a tool off in
+  Settings → Tools, and leave the Mac tools and running code out for small local models.
+  _Idea: every tool's definition is sent with every request, before your messages: about 1,100
+  tokens for pockagent's seven. Cached, they're cheap, but they still take a small model's context
+  and give it more to choose between._
+- **Ask before quitting with background tasks running** (from Review 4 of Phase 9). Say how many
+  are running, and quit only on your yes.
+- **Only the task counts as a task** (from Review 4 of Phase 9). A message you send later in a
+  task's chat is an ordinary reply: 20 steps, and not in the menu bar's count.
+- **Shortcuts in local-only mode** (from Review 4 of Phase 9). Leave them out, or say on the card
+  that a shortcut may go online.
 - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). Keep each server's tool
   descriptions as first seen; when they change, show what changed and leave its tools out until you
   look.
