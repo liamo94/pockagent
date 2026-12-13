@@ -8,6 +8,7 @@ import type { AppEvent, Chat, ChatStatus, ModelPrice, RecordedRequest } from '@s
 import type { Skill } from '../ai/skills/library'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { ClaudeCodeModel, type RunClaude } from '../ai/harness/claude-code/model'
+import { worksInFolder, type HarnessWork } from '../ai/harness/work'
 import { ChatRunner } from './chat-runner'
 import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
@@ -129,7 +130,10 @@ function setup(
       warnings: [],
     }),
   })
-  const languageModel = vi.fn((ref: { modelId: string }) => (ref.modelId === 'claude-haiku' ? titler : chat))
+  // A model that works in a folder (Claude Code, 9.12) gets its work, as the registry gives it.
+  const languageModel = vi.fn((ref: { modelId: string }, _label?: unknown, work?: HarnessWork) =>
+    ref.modelId === 'claude-haiku' ? titler : work && worksInFolder(chat) ? chat.withWork(work) : chat,
+  )
   const providers = {
     languageModel,
     models: () => [

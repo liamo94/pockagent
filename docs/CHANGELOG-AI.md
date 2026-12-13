@@ -17,6 +17,12 @@ message }`. With `strictMcpConfig`, only the `mcpServers` passed in run.
   the Task's ID). We pass them to the AI SDK as `tool-call` parts with `providerExecuted` and `dynamic`,
   which `streamText` accepts for a tool it wasn't given (it would refuse a non-dynamic one), and
   `tool-result` parts.
+- **Checked live on Haiku 5.5** (Liam's plan): an Edit asked on the card, `Read` and `wc -l` didn't
+  (Claude Code counts them as safe), the file changed, and the next message resumed the session
+  (same ID) and remembered the edit. The first run read about 66,000 tokens (Claude Code's own
+  prompt and tool definitions); the resumed one 22,000, mostly from its cache.
+- **A wrapped model loses `withWork`:** the registry wraps every model (usage meter, recorder,
+  middleware), so the work has to be given before that, in `languageModel(ref, label, work)`.
 - **`canUseTool` can come before the AI SDK has passed the call on**, so the card can be asked for
   before its row exists; pockagent adds the row then, and the later one only fills it in.
 - Concept page: [harnesses](concepts/harnesses.md#letting-the-harness-work-912).

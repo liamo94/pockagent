@@ -503,6 +503,8 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   approvals cross back._
 - **Talk to Claude Code while it works** (from 9.12). Send a message into its run, as its terminal
   takes one, rather than after the reply.
+- **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
+  not running.
 - **Claude Code's subagents in the reply** (from 9.12). Show a Task's own calls folded under it.
 - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). Keep each server's tool
   descriptions as first seen; when they change, show what changed and leave its tools out until you

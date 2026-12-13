@@ -48,7 +48,7 @@ import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import type { Skill } from '../ai/skills/library'
-import { worksInFolder, type HarnessWork } from '../ai/harness/work'
+import type { HarnessWork } from '../ai/harness/work'
 import {
   claudeToolScope,
   describeClaudeTool,
@@ -753,11 +753,12 @@ export class ChatRunner {
     onEvent: (event: AgentEvent) => void,
   ): Promise<Attempt> {
     try {
-      const base = await this.deps.providers.languageModel(model, label)
       const result = await runAgent(
         {
           chatId,
-          model: work && worksInFolder(base) ? base.withWork(work) : base,
+          model: await (work
+            ? this.deps.providers.languageModel(model, label, work)
+            : this.deps.providers.languageModel(model, label)),
           ...context,
           tools,
           approve: this.deps.approve,
