@@ -44,7 +44,7 @@ review after each of the first four and one at the end:
 
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
 - **B. Extensions:** 6, 7, 24 (MCP), 8 and 9, and Review 2 (done).
-- **C. Harnesses that edit code:** 12, 16, 17, 13.
+- **C. Harnesses that edit code:** 12, 16, 17, 13, and Review 3 (done).
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
 - **E. The rest:** 18, 20, 23.
 
@@ -424,18 +424,35 @@ screen.
   - **Tools by need** (from 9.6). Every server's tool definitions go with every request. Once
     servers add thousands of tokens, send a short list and let the model load a server's tools when
     it needs them, as Claude Code's tool search does.
-  - **Clear old snapshots** (from 9.16). Each Claude Code reply in a git repo keeps two commits under
-    `refs/pockagent/<message>-before|after` (`Snapshots.commit`), and outside git its copies stay in
-    the data folder's `snapshots/`. Remove a chat's when it's erased (`eraseChat`, `purgeDeleted`), and
-    those past Keep chats, so a repo doesn't grow without end.
+  - **Clear a chat's snapshots when it's erased** (from 9.16). Since Review 3 of Phase 9, snapshots
+    older than 30 days are cleared as new ones are taken (`Snapshots.clearOld`, `KEPT_DAYS`). Also
+    remove a chat's refs under `refs/pockagent/<message>-before|after` and its copies in the data
+    folder's `snapshots/` when it's erased (`eraseChat`, `purgeDeleted`).
   - **Talk to Claude Code while it works** (from 9.12). Working in a folder, Claude Code runs its loop
     in one call, so a message you send waits for the reply to end. Its SDK takes more messages while
     it runs (streaming input), as its terminal does: send them in, as 9.5 does between steps.
   - **Claude Code's calls waiting their turn** (from 9.12). Claude Code can ask for several tools in
     one message; each shows Running at once, though one may be waiting for another's card. Its SDK
     says nothing when a call starts, so show the later ones as queued until the earlier finish.
-  - **Claude Code's subagents in the reply** (from 9.12). A Task call's own tool calls aren't shown,
-    only the Task (one that asks still gets its card). Show them folded under it.
+  - **Claude Code's subagents in the reply** (from 9.12). Since Review 3 of Phase 9 a Task call's
+    own tool calls are rows of their own (`parent_tool_use_id`). Fold them under the Task.
+  - **Trust a folder from pockagent** (from Review 3 of Phase 9). Claude Code and Codex use a folder's
+    own settings (`.claude/settings.json`, `.codex/config.toml`) only when you trusted it in their
+    terminal (`core/ai/harness/trust.ts`). Ask on a card instead, naming its hooks, permissions and
+    servers, remember the answer per folder, and list it in Settings with Remove.
+  - **Keep Codex's allowed commands in its sandbox** (from Review 3 of Phase 9). Under `untrusted`, a
+    command you allow runs outside the sandbox. Decide (Liam) between a policy that keeps it in
+    (`on-request`, granular) and saying so on the card.
+  - **Codex's other questions on a card** (from Review 3 of Phase 9). `item/permissions/requestApproval`,
+    `mcpServer/elicitation/request` (which its own MCP servers' approvals use) and
+    `item/tool/requestUserInput` are declined (`refusal` in `codex/cli.ts`). Ask them in the reply.
+    Subcommand approvals that share one `itemId` (`approvalId`) need their own rows too.
+  - **Undo the rest of a later reply** (from Review 3 of Phase 9). An Undo that takes some of a later
+    reply's files marks that reply undone (`changesApi.undo`), so its other files can't be. Mark only
+    the files, and keep Undo for the rest.
+  - **A new session that knows what the last run did** (from Review 3 of Phase 9). A failed run drops
+    the session, and the transcript a new one starts from leaves out the harness's tool calls. Add
+    the Changed list (or a line per call) to it.
   - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). A tool's description
     is a prompt the server writes, sent with every request, and a server can change it after you
     added it (`tools/list_changed`, an update, a new version from `npx`). pockagent marks a tool's

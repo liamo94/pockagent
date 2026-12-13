@@ -739,6 +739,11 @@ export class ChatService {
     this.runner.stop(chatId)
   }
 
+  /** Stops every reply, for quitting. */
+  stopAll(): Promise<void> {
+    return this.runner.stopAll()
+  }
+
   isRunning(chatId: string): boolean {
     return this.runner.isRunning(chatId)
   }

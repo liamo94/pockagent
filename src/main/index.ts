@@ -603,8 +603,9 @@ async function start(): Promise<void> {
     chatWindow.prepareToQuit()
     if (released) return
     event.preventDefault()
-    // MCP servers stop with the app (9.6).
-    void Promise.all([providers.release(), mcp.stopAll()]).finally(() => {
+    // MCP servers stop with the app (9.6), and so do replies running, with Claude Code or Codex
+    // at work in a folder (9.12), so neither carries on alone.
+    void Promise.all([providers.release(), mcp.stopAll(), chats.stopAll()]).finally(() => {
       released = true
       app.quit()
     })

@@ -11,6 +11,7 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
+import { NEEDS_HARNESS_MARKER } from '@shared/needs-harness'
 import type { ModelLimits } from '@shared/types'
 import { roomToSend } from '../context/context-window'
 import { PROMPTS } from '../prompts'
@@ -300,6 +301,12 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll use that tool. ',
     toolCall: { toolName: 'mcp__', input: {} },
   },
+  'needs-harness': {
+    about:
+      'answers as a chat model asked to change files it can’t (9.17): in a chat with a folder, it ends with the marker that shows the Continue in Claude Code note',
+    pace: 60,
+    text: 'Here’s the change to make: in app.ts, return early when the list is empty.',
+  },
   'tool-twice': {
     about: 'uses its tool twice, so the second asks again though you allowed it (its answer is outside text)',
     text: 'I’ll look that up. ',
@@ -557,6 +564,9 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
     return { about: '', pace: 0, text: SCENARIOS[word] ? `Mock: ${word}` : 'Mock chat' }
   }
   const scenario = SCENARIOS[firstWord(message)]
+  // Like a real model, it marks the reply only when the system prompt asks it to (9.17).
+  if (firstWord(message) === 'needs-harness' && system.includes(PROMPTS.needsHarness))
+    return { ...scenario!, text: `${scenario!.text}\n\n${NEEDS_HARNESS_MARKER}` }
   // "mcp echo {"text":"hi"}" calls the MCP tool whose name ends in echo (9.6).
   if (firstWord(message) === 'mcp') return mcpCall(message, tools)
   // Asking for a tool the request didn't offer would fail, so without it Mock just says so.

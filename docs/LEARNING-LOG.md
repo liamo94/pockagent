@@ -8,6 +8,23 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: what a harness hands its model (Phase 9 Review 3)
+
+- **"Plain chat" is whatever tools the harness gives.** Pointing Codex at a fake server showed the
+  request its model would get: a shell, web search, subagents and every MCP server, though pockagent
+  had asked for a read-only sandbox and no approvals. Read-only stopped writes, not reading the whole
+  disk. A model's abilities in a turn are the tool list in that request, so that's what to check.
+- **A sandbox and approvals are two different fences.** Codex's sandbox keeps the commands it runs
+  by itself inside the folder; a command you approve is let out of it. "It asks first" and "it can't
+  leave the folder" are separate promises, and only one held for an allowed command.
+- **The folder is part of the prompt, and of the program.** A repo can carry instructions for the
+  agent (CLAUDE.md, AGENTS.md) and settings for the harness (hooks, MCP servers). The first only
+  steers the model; the second runs code before the model says a word. That's why both terminals ask
+  whether you trust a folder, and why an app driving a harness has to ask too.
+- **Token counts come per model call.** An agent's turn is several calls (think, run a command, read
+  its output, answer). Codex's `last` count was the final call's, half the turn's real input here; the
+  cost of agentic work is the sum, and it grows with each step, since each call rereads the context.
+
 ## 2026-12-13: the same task, another harness (9.13 Codex)
 
 - **Harnesses differ in how they act, not just in which model.** Asked to change a word in a file,

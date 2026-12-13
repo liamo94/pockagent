@@ -1,7 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { connectOver } from './app-server'
-import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
+import { refusal, threadSettings } from './cli'
+import { CodexModel, codexModelInfo, turnCount, type CodexEvent, type RunCodex } from './model'
 import { unwrapCommand } from './tools'
 
 /** A fake Codex turn: its notifications, with `denied` the calls you said no to. */
@@ -22,7 +26,10 @@ function fakeCodex(events: CodexEvent[], denied: string[] = []) {
 const usage = {
   method: 'thread/tokenUsage/updated',
   params: {
-    tokenUsage: { last: { inputTokens: 100, cachedInputTokens: 60, outputTokens: 20, reasoningOutputTokens: 5 } },
+    tokenUsage: {
+      total: { inputTokens: 100, cachedInputTokens: 60, outputTokens: 20, reasoningOutputTokens: 5 },
+      last: { inputTokens: 100, cachedInputTokens: 60, outputTokens: 20, reasoningOutputTokens: 5 },
+    },
   },
 }
 const done = { method: 'turn/completed', params: { turn: { status: 'completed', error: null } } }
@@ -152,5 +159,69 @@ describe('codex app-server’s messages (9.13)', () => {
     const waiting = codex.request('turn/start', {})
     codex.closed('Codex stopped.')
     await expect(waiting).rejects.toThrow('Codex stopped.')
+  })
+})
+
+describe('what a Codex turn used (Review 3)', () => {
+  it('counts every model call in the turn, not just the last, and not the thread’s earlier turns', () => {
+    const count = (input: number, output: number) => ({
+      inputTokens: input,
+      cachedInputTokens: 10,
+      outputTokens: output,
+      reasoningOutputTokens: 1,
+    })
+    // As seen from codex app-server: a resumed thread had used 1,000 in before this turn's calls.
+    const first = { total: count(1100, 55), last: count(100, 5) }
+    const latest = { total: count(1600, 65) }
+    expect(turnCount(first, latest)).toEqual({
+      inputTokens: 600,
+      cachedInputTokens: 10,
+      outputTokens: 15,
+      reasoningOutputTokens: 1,
+    })
+  })
+})
+
+describe('Codex’s thread settings (Review 3)', () => {
+  it('in plain chat, turns off its tools and every MCP server it has', () => {
+    const settings = threadSettings({ mcp_servers: { github: {}, demo: {} } }, 'SYS') as {
+      approvalPolicy: string
+      config: { features: Record<string, boolean>; web_search: string; mcp_servers: Record<string, unknown> }
+    }
+    expect(settings.approvalPolicy).toBe('never')
+    expect(settings.config.features).toMatchObject({ shell_tool: false, multi_agent: false, apps: false })
+    expect(settings.config.web_search).toBe('disabled')
+    expect(settings.config.mcp_servers).toEqual({ github: { enabled: false }, demo: { enabled: false } })
+  })
+
+  it('working in a folder Codex doesn’t trust, keeps it untrusted and sends its AGENTS.md itself', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'codex-trust-'))
+    try {
+      writeFileSync(join(folder, 'AGENTS.md'), 'Use tabs.')
+      const work = { folder, sessionId: null, onSession: () => {}, approve: async () => ({ allow: true as const }) }
+      const untrusted = threadSettings({ projects: {} }, 'SYS', work) as {
+        developerInstructions: string
+        config?: { projects: Record<string, { trust_level: string }> }
+      }
+      expect(untrusted.config?.projects[folder]).toEqual({ trust_level: 'untrusted' })
+      expect(untrusted.developerInstructions).toContain('SYS')
+      expect(untrusted.developerInstructions).toContain('Use tabs.')
+      // Trusted in your own Codex config (here, the folder above): as in the terminal.
+      const trusted = threadSettings({ projects: { [dirname(folder)]: { trust_level: 'trusted' } } }, 'SYS', work) as {
+        developerInstructions: string
+        config?: unknown
+      }
+      expect(trusted.config).toBeUndefined()
+      expect(trusted.developerInstructions).toBe('SYS')
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('says no to what it asks that pockagent doesn’t ask you, in each request’s own words', () => {
+    expect(refusal('item/permissions/requestApproval')).toEqual({ permissions: {}, scope: 'turn' })
+    expect(refusal('mcpServer/elicitation/request')).toEqual({ action: 'decline', content: null, _meta: null })
+    expect(refusal('item/tool/requestUserInput')).toEqual({ answers: {} })
+    expect(() => refusal('item/tool/call')).toThrow()
   })
 })

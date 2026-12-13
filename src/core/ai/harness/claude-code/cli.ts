@@ -15,6 +15,7 @@ import {
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
+import { claudeTrusts, folderInstructions } from '../trust'
 import type { HarnessWork } from '../work'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
@@ -37,7 +38,7 @@ const run = promisify(execFile)
 /**
  * Chat through Claude Code, the official CLI you've installed and signed in to. pockagent never
  * sees your Claude login: it runs `claude` and Claude Code signs in on its own, so usage counts
- * against your Claude plan. Tools are switched off, so it can only chat.
+ * against your Claude plan. Plain chat has its tools off; working in a folder (9.12) has them on.
  */
 
 /** Where the installers put `claude`. Apps opened from Finder don't get your shell's PATH. */
@@ -229,16 +230,27 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * `claude` there (your settings, the folder's CLAUDE.md, skills and permissions), its session kept
  * to carry on next time. A call its permissions would ask about asks on pockagent's card instead
  * (`canUseTool`). MCP servers are only those given, as pockagent's folder answers have them (9.24).
+ *
+ * The folder's own settings (`.claude/settings.json`: hooks that run commands, permissions that let
+ * tools run without asking) only when you trusted the folder in Claude Code, as the terminal asks
+ * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
-function workOptions(work: HarnessWork, canUseTool: CanUseTool, system: string): Partial<Options> {
+function workOptions(
+  connection: Pick<ClaudeCodeConnection, 'folder'>,
+  work: HarnessWork,
+  canUseTool: CanUseTool,
+  system: string,
+): Partial<Options> {
+  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
+  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md')].filter(Boolean).join('\n\n')
   return {
     cwd: work.folder,
     tools: { type: 'preset', preset: 'claude_code' },
     skills: 'all',
     // No limit on its turns: it carries on until the task is done, or you stop it.
     maxTurns: undefined,
-    settingSources: ['user', 'project', 'local'],
-    systemPrompt: { type: 'preset', preset: 'claude_code', ...(system && { append: system }) },
+    settingSources: trusted ? ['user', 'project', 'local'] : ['user'],
+    systemPrompt: { type: 'preset', preset: 'claude_code', ...(append && { append }) },
     mcpServers: (work.mcpServers ?? {}) as Record<string, McpServerConfig>,
     strictMcpConfig: true,
     persistSession: true,
@@ -358,7 +370,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
-        ...(work && workOptions(work, canUseTool, system)),
+        ...(work && workOptions(connection, work, canUseTool, system)),
       },
     })
     const messages = (async function* () {

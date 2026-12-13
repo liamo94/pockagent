@@ -21,6 +21,13 @@ describe('Claude Code’s tools as pockagent shows them (9.12)', () => {
     expect(claudeToolScope('Bash', { command: chained })).toBe(chained)
     expect(claudeToolScope('Bash', { command: 'git log | sh' })).toBe('git log | sh')
     expect(claudeToolScope('Bash', { command: 'echo hi > a.txt' })).toBe('echo hi > a.txt')
+    // A program that runs another, or a reader that writes, is allowed only as written too.
+    for (const command of ['env FOO=1 make', 'xargs rm', '/usr/bin/timeout 5 node a.js', 'bash -c "ls"']) {
+      expect(claudeToolScope('Bash', { command })).toBe(command)
+    }
+    expect(claudeToolScope('Bash', { command: 'cat a | sort -o ~/.zshrc' })).toBe('cat a | sort -o ~/.zshrc')
+    expect(claudeToolScope('Bash', { command: 'cat a | uniq - out.txt' })).toBe('cat a | uniq - out.txt')
+    expect(claudeToolScope('Bash', { command: 'cat a | sort -n | uniq -c' })).toBe('cat')
     expect(claudeToolScope('Edit', { file_path: 'a' })).toBeUndefined()
     expect(readsOutside('WebFetch')).toBe(true)
     expect(readsOutside('mcp__x__y')).toBe(true)

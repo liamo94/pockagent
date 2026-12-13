@@ -1,9 +1,19 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Snapshots, type Turn } from './snapshot'
+import { KEPT_DAYS, Snapshots, type Turn } from './snapshot'
 
 const made: string[] = []
 afterEach(() => {
@@ -98,5 +108,46 @@ describe('snapshots of a folder Claude Code works in (9.16)', () => {
     await snapshots.undo({ id: 'm1', snapshot, files }, [])
     expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('one\n')
     expect(existsSync(join(dir, 'new.txt'))).toBe(false)
+  })
+
+  it('puts back links as links and scripts as runnable, takes names as they are, and skips submodules', async () => {
+    const dir = repo()
+    writeFileSync(join(dir, 'run.sh'), 'echo hi\n')
+    chmodSync(join(dir, 'run.sh'), 0o755)
+    symlinkSync('a.txt', join(dir, 'link'))
+    writeFileSync(join(dir, 'café.txt'), 'é\n')
+    // A submodule: another repo, inside this one.
+    const inner = repo()
+    git(dir, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', inner, 'sub')
+    git(dir, 'add', '.')
+    git(dir, 'commit', '-qm', 'more')
+    const snapshots = new Snapshots({ dir: scratch('data') })
+    const before = await snapshots.take(dir, 'm1')
+    rmSync(join(dir, 'run.sh'))
+    rmSync(join(dir, 'link'))
+    writeFileSync(join(dir, 'link'), 'not a link\n')
+    writeFileSync(join(dir, 'café.txt'), 'e\n')
+    writeFileSync(join(dir, 'sub', 'a.txt'), 'changed in the submodule\n')
+    git(join(dir, 'sub'), 'commit', '-qam', 'inner change')
+    const { snapshot, files } = await snapshots.finish(before, 'm1')
+    expect(files.map((f) => f.path).toSorted()).toEqual(['café.txt', 'link', 'run.sh'])
+    await snapshots.undo({ id: 'm1', snapshot, files }, [])
+    expect(lstatSync(join(dir, 'link')).isSymbolicLink()).toBe(true)
+    expect(statSync(join(dir, 'run.sh')).mode & 0o111).not.toBe(0)
+    expect(readFileSync(join(dir, 'café.txt'), 'utf8')).toBe('é\n')
+  })
+
+  it('clears snapshots older than it keeps, and says so when one of those is undone', async () => {
+    const dir = repo()
+    let now = Date.now()
+    const snapshots = new Snapshots({ dir: scratch('data'), now: () => now })
+    const before = await snapshots.take(dir, 'm1')
+    writeFileSync(join(dir, 'a.txt'), 'two\n')
+    const turn = { id: 'm1', ...(await snapshots.finish(before, 'm1')) }
+    now += (KEPT_DAYS + 1) * 24 * 60 * 60 * 1000
+    await snapshots.take(dir, 'm2')
+    expect(git(dir, 'for-each-ref', '--format=%(refname)', 'refs/pockagent/').trim()).toBe('refs/pockagent/m2-before')
+    git(dir, 'gc', '-q', '--prune=now')
+    await expect(snapshots.plan(turn, [])).rejects.toThrow('cleared')
   })
 })

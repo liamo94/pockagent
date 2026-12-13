@@ -512,6 +512,11 @@ export interface HarnessSession {
   through: string
   /** The folder it ran in: sessions are kept by folder, so another folder's can't carry on. */
   folder: string
+  /**
+   * The harness and login it's in (`claude-code`, `codex`, `claude-code~2`): Codex can't carry on a
+   * Claude Code session, nor one login another's. Missing on sessions from before it was kept.
+   */
+  provider?: string
   /** Files you put back with Undo since (9.16): the next message tells it, so it reads them again. */
   undone?: string[]
   /** What the session has cost so far at API prices: Claude Code reports a running total. */

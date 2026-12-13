@@ -342,9 +342,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   editor, and Undo, from pockagent's own snapshot taken before it ran.
   _Idea: don't trust an agent to undo itself. A snapshot taken outside the agent can put things back
   however it got there, edits and commands alike._
-- **Clear old snapshots** (from 9.16). Each Claude Code reply in a git repo keeps two commits under
-  `refs/pockagent/`, and outside git its copies stay in pockagent's folder. Remove them when the
-  chat goes, and after a while (Keep chats), so a repo doesn't grow.
+- **Clear old snapshots** (from 9.16; after 30 days shipped in Review 3 of Phase 9). Snapshots older
+  than 30 days are cleared as new ones are taken. Still to do: remove a chat's when it's erased.
 - **Notice when a chat needs a harness** (shipped, 9.17). Ask a chat model to change files in the
   chat's folder and it can only describe the change; it marks such a reply, and pockagent shows a
   note with Continue in Claude Code (the chat moves there, working in the folder, and your message
@@ -516,7 +515,27 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   takes one, rather than after the reply.
 - **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
   not running.
-- **Claude Code's subagents in the reply** (from 9.12). Show a Task's own calls folded under it.
+- **Claude Code's subagents in the reply** (from 9.12; shown since Review 3 of Phase 9). A Task's own
+  calls are rows of their own; fold them under it.
+- **Trust a folder from pockagent** (from Review 3 of Phase 9). A folder's own Claude Code or Codex
+  settings are used only once you've trusted it in that harness's terminal. Ask on a card instead,
+  naming what the settings do (hooks, permissions, MCP servers), as 9.24 asks about `.mcp.json`.
+  _Idea: a repo carries instructions for the model and settings for the harness. Instructions steer;
+  settings run code (hooks, servers) before the model says a word, so they need your trust first._
+- **Keep Codex's allowed commands in its sandbox** (from Review 3 of Phase 9). With the `untrusted`
+  policy, a command you allow runs outside Codex's sandbox, as Claude Code's do. Decide whether to
+  move to a policy that keeps them in it (`on-request`, or granular), or to say so on the card.
+  _Idea: approvals and a sandbox are two fences. One decides whether a command runs, the other what
+  it can touch when it does; in Codex, your yes lowers the second._
+- **Codex's other questions on a card** (from Review 3 of Phase 9). Its requests for more permissions,
+  an MCP server's form (elicitation) and its questions for you are declined; ask them as Claude
+  Code's are, and use its own MCP servers' approvals.
+- **Undo the rest of a later reply** (from Review 3 of Phase 9). Undoing a reply also puts back a
+  later reply's changes to the same files, and that reply then shows as undone: its other files
+  can't be undone any more. Let them be.
+- **A new session that knows what the last run did** (from Review 3 of Phase 9). After a failed
+  run, the next message starts a new session from the chat, which doesn't carry the harness's tool
+  calls; it can't know which files it already changed. Send it the Changed list.
 - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). Keep each server's tool
   descriptions as first seen; when they change, show what changed and leave its tools out until you
   look.

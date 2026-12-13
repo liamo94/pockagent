@@ -35,6 +35,9 @@ core/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside programs as models. claude-code/ wraps the Claude Code CLI;
+                  codex/ talks to `codex app-server` (9.13). work.ts is a harness working in a
+                  chat's folder with its own tools (9.12); snapshot.ts its before and after
+                  snapshots, for Undo (9.16); trust.ts whether the harness trusts the folder.
                   helper/ runs pockagent's Swift helper (Apple Intelligence, transcription,
                   recognize-text.ts, which reads scanned PDF pages with Vision, and
                   shrink-pictures.ts, which shrinks Office files' pictures to send).

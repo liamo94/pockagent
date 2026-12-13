@@ -1,5 +1,17 @@
 import { execFile } from 'node:child_process'
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  readlink,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { FileChange, TurnSnapshot, UndoPlan } from '@shared/types'
@@ -15,8 +27,19 @@ import type { FileChange, TurnSnapshot, UndoPlan } from '@shared/types'
  *
  * After the turn, a second snapshot says what changed. Undo puts each file back as it was before
  * the turn, unless it changed again since in a way no later turn explains: then it's yours, and
- * left alone. See docs/concepts/harnesses.md.
+ * left alone. Snapshots are kept for `KEPT_DAYS`, then cleared, and a reply that old can't be
+ * undone. See docs/concepts/harnesses.md.
  */
+
+/** How long snapshots are kept: older ones are cleared as new ones are taken. */
+export const KEPT_DAYS = 30
+const KEPT_MS = KEPT_DAYS * 24 * 60 * 60 * 1000
+
+/** A file as a snapshot had it, or as it is: its bytes, and whether it's a link or runs. */
+interface Entry {
+  data: Buffer
+  kind: 'file' | 'executable' | 'link'
+}
 
 /** Runs git in `cwd`; resolves to its output. Injected in tests. */
 type RunGit = (args: string[], cwd: string, env?: Record<string, string>) => Promise<Buffer>
@@ -57,6 +80,7 @@ export class Snapshots {
       /** Where the copies outside git go: pockagent's own folder. */
       dir: string
       git?: RunGit
+      now?: () => number
     },
   ) {}
 
@@ -70,8 +94,29 @@ export class Snapshots {
       (out) => out.trim(),
       () => null,
     )
+    await this.clearOld(root).catch(() => {})
     if (root) return { kind: 'git', root, before: await this.commit(root, `${id}-before`) }
     return { kind: 'copies', root: folder, dir: join(this.deps.dir, id) }
+  }
+
+  /** Clears snapshots older than `KEPT_DAYS`: the repo's refs, and pockagent's copies outside git. */
+  private async clearOld(root: string | null): Promise<void> {
+    const before = (this.deps.now ?? Date.now)() - KEPT_MS
+    if (root) {
+      const refs = await this.git(
+        ['for-each-ref', '--format=%(refname) %(committerdate:unix)', 'refs/pockagent/'],
+        root,
+      )
+      for (const line of refs.split('\n').filter(Boolean)) {
+        const [ref, when] = line.split(' ')
+        if (Number(when) * 1000 < before) await this.git(['update-ref', '-d', ref!], root)
+      }
+    }
+    const turns = await readdir(this.deps.dir).catch(() => [])
+    for (const id of turns) {
+      const at = join(this.deps.dir, id)
+      if ((await stat(at)).mtimeMs < before) await rm(at, { recursive: true, force: true })
+    }
   }
 
   /** Outside git: keeps a copy of `path` before Claude Code first edits it this turn. */
@@ -143,13 +188,16 @@ export class Snapshots {
    * changed since by you, and stays.
    */
   async plan(turn: Turn, later: Turn[]): Promise<UndoPlan> {
+    if (!(await this.kept(turn.snapshot))) {
+      throw new Error(`This reply’s snapshot was cleared (they’re kept for ${KEPT_DAYS} days), so it can’t be undone.`)
+    }
     const restore: string[] = []
     const yours: string[] = []
     const laterHit = new Map<string, string[]>()
     for (const { path } of turn.files) {
       const last = later.findLast((t) => t.files.some((f) => f.path === path)) ?? turn
-      const expected = await this.contentAt(last.snapshot, 'after', path)
-      const now = await readFile(join(turn.snapshot.root, path)).catch(() => null)
+      const expected = await this.entryAt(last.snapshot, 'after', path)
+      const now = await current(join(turn.snapshot.root, path))
       if (!same(now, expected)) {
         yours.push(path)
         continue
@@ -166,26 +214,57 @@ export class Snapshots {
   async undo(turn: Turn, later: Turn[]): Promise<UndoPlan> {
     const plan = await this.plan(turn, later)
     for (const path of plan.restore) {
-      const before = await this.contentAt(turn.snapshot, 'before', path)
+      const before = await this.entryAt(turn.snapshot, 'before', path)
       const at = join(turn.snapshot.root, path)
-      if (before === null) await rm(at, { force: true })
+      const now = await current(at)
+      // A link is put back as a link; a file written in place keeps its permissions.
+      if (!before || now?.kind === 'link' || before.kind === 'link') await rm(at, { force: true })
+      if (!before) continue
+      await mkdir(dirname(at), { recursive: true })
+      if (before.kind === 'link') await symlink(before.data.toString(), at)
       else {
-        await mkdir(dirname(at), { recursive: true })
-        await writeFile(at, before)
+        await writeFile(at, before.data)
+        if (before.kind === 'executable') await chmod(at, 0o755)
       }
     }
     return plan
   }
 
-  /** A file as a snapshot had it, or null when it wasn't there. */
-  private async contentAt(snapshot: TurnSnapshot, when: 'before' | 'after', path: string): Promise<Buffer | null> {
+  /** Whether a snapshot is still there: not cleared for its age. */
+  private async kept(snapshot: TurnSnapshot): Promise<boolean> {
+    if (snapshot.kind === 'copies')
+      return stat(snapshot.dir).then(
+        () => true,
+        () => false,
+      )
+    return this.git(['cat-file', '-e', `${snapshot.before}^{commit}`], snapshot.root).then(
+      () => true,
+      () => false,
+    )
+  }
+
+  /**
+   * A file as a snapshot had it, or null when it wasn't there. From git, as checking it out would
+   * write it: through the repo's filters, so its line endings (`.gitattributes`) and Git LFS files
+   * come back as they were on disk, not as git stores them.
+   */
+  private async entryAt(snapshot: TurnSnapshot, when: 'before' | 'after', path: string): Promise<Entry | null> {
     if (snapshot.kind === 'git') {
       const commit = when === 'before' ? snapshot.before : snapshot.after
       if (!commit) return null
-      return (this.deps.git ?? runGit)(['show', `${commit}:${path}`], snapshot.root).catch(() => null)
+      const run = this.deps.git ?? runGit
+      const listed = await run(['ls-tree', '-z', commit, '--', path], snapshot.root).catch(() => null)
+      const mode = listed?.toString().split(' ')[0]
+      if (!mode || mode === '160000') return null
+      if (mode === '120000') {
+        const data = await run(['cat-file', 'blob', `${commit}:${path}`], snapshot.root).catch(() => null)
+        return data && { data, kind: 'link' }
+      }
+      const data = await run(['cat-file', '--filters', `${commit}:${path}`], snapshot.root).catch(() => null)
+      return data && { data, kind: mode === '100755' ? 'executable' : 'file' }
     }
     if (when === 'before' && !(await this.manifest(snapshot))[path]) return null
-    return readFile(join(snapshot.dir, when, path)).catch(() => null)
+    return current(join(snapshot.dir, when, path))
   }
 
   /**
@@ -208,26 +287,30 @@ export class Snapshots {
     }
   }
 
+  /**
+   * The files that differ between two snapshot commits. NUL-separated, so a name git would quote
+   * (`café.txt`) comes as it is. A submodule is left out: it's another repo, which the snapshot
+   * holds only as a commit ID, so neither its changes nor Undo can reach inside it.
+   */
   private async gitChanges(root: string, before: string, after: string): Promise<FileChange[]> {
-    const status = await this.git(['diff', '--name-status', '--no-renames', before, after], root)
-    const numbers = await this.git(['diff', '--numstat', '--no-renames', before, after], root)
+    const raw = (await this.git(['diff', '--raw', '-z', '--no-renames', before, after], root)).split('\0')
+    const numbers = (await this.git(['diff', '--numstat', '-z', '--no-renames', before, after], root)).split('\0')
     const counts = new Map(
-      numbers
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => {
-          const [added, removed, path] = line.split('\t')
-          return [path!, { added: Number(added) || 0, removed: Number(removed) || 0 }] as const
-        }),
+      numbers.filter(Boolean).map((line) => {
+        const [added, removed, path] = line.split('\t')
+        return [path!, { added: Number(added) || 0, removed: Number(removed) || 0 }] as const
+      }),
     )
-    return status
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => {
-        const [code, path] = line.split('\t') as [string, string]
-        const kind = code.startsWith('A') ? 'added' : code.startsWith('D') ? 'deleted' : 'modified'
-        return { path, status: kind, ...(counts.get(path) ?? { added: 0, removed: 0 }) }
-      })
+    const files: FileChange[] = []
+    // Each change is its line (":100644 100644 <from> <to> M") and then its path.
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const [from, to, , , code] = raw[i]!.slice(1).split(' ')
+      const path = raw[i + 1]!
+      if (from === '160000' || to === '160000') continue
+      const status = code?.startsWith('A') ? 'added' : code?.startsWith('D') ? 'deleted' : 'modified'
+      files.push({ path, status, ...(counts.get(path) ?? { added: 0, removed: 0 }) })
+    }
+    return files
   }
 
   /** Lines added and removed between two files (either may be missing). */
@@ -261,4 +344,15 @@ export class Snapshots {
   }
 }
 
-const same = (a: Buffer | null, b: Buffer | null): boolean => (a === null || b === null ? a === b : a.equals(b))
+/** A file as it is on disk, a link as where it points; null when it isn't there (or is a folder). */
+async function current(path: string): Promise<Entry | null> {
+  const info = await lstat(path).catch(() => null)
+  if (!info) return null
+  if (info.isSymbolicLink()) return { data: Buffer.from(await readlink(path)), kind: 'link' }
+  if (!info.isFile()) return null
+  return { data: await readFile(path), kind: info.mode & 0o111 ? 'executable' : 'file' }
+}
+
+/** Whether two are the same file: the same bytes, both links or both files. */
+const same = (a: Entry | null, b: Entry | null): boolean =>
+  a === null || b === null ? a === b : (a.kind === 'link') === (b.kind === 'link') && a.data.equals(b.data)

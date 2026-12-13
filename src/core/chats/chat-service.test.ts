@@ -191,7 +191,7 @@ function setup(
     ...(options.skillsFor ? { skillsFor: options.skillsFor, readSkillFile: async () => 'A file.' } : {}),
     ...(options.snapshots ? { snapshots: options.snapshots } : {}),
   })
-  return { store, service, events, unseen, titler, languageModel }
+  return { store, service, events, unseen, titler, languageModel, settings }
 }
 
 /** The newest reply, once one exists (before that, your own message is the last one). */
@@ -1237,6 +1237,7 @@ describe('ChatService', () => {
         id: 'session-1',
         through: reply.id,
         folder: '/dev/app',
+        provider: 'claude-code',
         spent: 0,
       })
 
@@ -1245,6 +1246,65 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(runs[1]!.work!.sessionId).toBe('session-1')
       expect(runs[1]!.content).toEqual([{ type: 'text', text: 'Thanks' }])
+
+      // On another harness or login, the session isn't its to carry on: it starts one (Review 3).
+      await store.updateChat(chat.id, { model: { providerId: 'claude-code~2', modelId: 'sonnet' } })
+      await service.send(chat.id, 'Once more', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(runs[2]!.work!.sessionId).toBeNull()
+    })
+
+    it('keeps its session when you stop a reply, to carry on next time (Review 3)', async () => {
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        if (input.work) runs.push(input)
+        const waits = runs.length === 2
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+            if (waits) {
+              // Working away until you stop it.
+              await new Promise((_, fail) =>
+                input.abortSignal!.addEventListener('abort', () =>
+                  fail(Object.assign(new Error('Aborted'), { name: 'AbortError' })),
+                ),
+              )
+            }
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 1, output_tokens: 1 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true },
+      )
+      await service.send(chat.id, 'Start', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      await service.send(chat.id, 'Go on', [])
+      await vi.waitFor(() => expect(runs).toHaveLength(2))
+      service.stop(chat.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const stopped = await lastMessage(store, chat.id)
+      expect(stopped.status).toBe('stopped')
+      expect((await store.getChat(chat.id))!.harnessSession).toMatchObject({ id: 'session-1', through: stopped.id })
+      await service.send(chat.id, 'Finish it', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(runs[2]!.work!.sessionId).toBe('session-1')
     })
 
     it('shows what Claude Code changed in the folder, and tells it about an Undo with the next message (9.16)', async () => {
@@ -1323,6 +1383,20 @@ describe('ChatService', () => {
       const plain = await store.createChat(model)
       await service.send(plain.id, 'Hi', [])
       await vi.waitFor(() => expect(service.isRunning(plain.id)).toBe(false))
+      expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
+    })
+
+    it('never shows half a marker, and doesn’t ask for it in local-only mode (Review 3)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Change line 3.\n\n', '[[needs-har']) })
+      const { store, service, settings } = setup(chatModel)
+      const chat = await store.createChat(model, { folder: '/dev/app' })
+      await service.send(chat.id, 'Fix it', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Change line 3.' }])
+      // Local-only: neither harness can run, so nothing is offered.
+      settings.update({ localOnly: true })
+      await service.send(chat.id, 'And again', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
     })
 
@@ -1603,6 +1677,15 @@ describe('ChatService', () => {
       const [mine, reply] = await store.listMessages(chat.id)
       expect(mine!.format).toEqual(format)
       expect(reply!.format).toEqual({ ...format, fits: true })
+    })
+
+    it('checks a reply against its shape without a needs-harness marker (Review 3)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['{"title": "Lunch"}', '\n\n[[needs-harness]]']) })
+      const { store, service } = setup(chatModel, { asks: true })
+      const chat = await store.createChat(model, { folder: '/dev/app' })
+      await service.send(chat.id, 'Lunch with Sam tomorrow', [], { format })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).format).toEqual({ ...format, fits: true })
     })
 
     it('asks in words where the provider can’t hold it, and says when the reply doesn’t fit', async () => {
