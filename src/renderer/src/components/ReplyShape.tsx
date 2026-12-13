@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PlusIcon, XIcon } from 'lucide-react'
 import { FIELD_TYPES, fieldsSchema, readSchema } from '@shared/structured'
-import type { ReplyShape, ShapeField } from '@shared/types'
+import type { ReplyShape, ShapeAction, ShapeField } from '@shared/types'
+import { api, reportErrors } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -29,11 +30,25 @@ export function ReplyShapeEditor({
   const [schemaText, setSchemaText] = useState(() => schemaTextOf(shape))
   const [error, setError] = useState<string | null>(null)
   const own = shape?.schema ?? null
+  // What its card does (9.22) stays through every change to the fields or schema.
+  const withAction = (next: ReplyShape): ReplyShape => (shape?.action ? { ...next, action: shape.action } : next)
+  const [shortcuts, setShortcuts] = useState<string[]>([])
+  useEffect(() => {
+    let current = true
+    reportErrors(
+      api.tools
+        .list()
+        .then((tools) => current && setShortcuts(tools.find((t) => t.name === 'run_shortcut')?.scopes ?? [])),
+    )
+    return () => {
+      current = false
+    }
+  }, [])
 
   const saveFields = (next: ShapeField[]): void => {
     setFields(next)
     setSchemaText(JSON.stringify(fieldsSchema(next), null, 2))
-    onChange({ fields: next, schema: null })
+    onChange(withAction({ fields: next, schema: null }))
   }
   const change = (i: number, patch: Partial<ShapeField>): ShapeField[] =>
     fields.map((f, at) => (at === i ? { ...f, ...patch } : f))
@@ -55,7 +70,7 @@ export function ReplyShapeEditor({
             const start = fields.length ? fields : [{ ...NEW_FIELD }]
             setFields(start)
             setSchemaText(JSON.stringify(fieldsSchema(start), null, 2))
-            onChange({ fields: start, schema: null })
+            onChange(withAction({ fields: start, schema: null }))
           }}
         />
       </div>
@@ -114,6 +129,16 @@ export function ReplyShapeEditor({
         </div>
       )}
       {shape && (
+        <ActionPicker
+          action={shape.action ?? null}
+          shortcuts={shortcuts}
+          onChange={(action) => {
+            const rest: ReplyShape = { fields: shape.fields, schema: shape.schema }
+            onChange(action ? { ...rest, action } : rest)
+          }}
+        />
+      )}
+      {shape && (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
             <button
@@ -148,7 +173,7 @@ export function ReplyShapeEditor({
                   const read = readSchema(schemaText)
                   if ('error' in read) return setError(read.error)
                   setError(null)
-                  onChange({ fields, schema: read.schema })
+                  onChange(withAction({ fields, schema: read.schema }))
                 }}
                 className="min-h-32 font-mono text-xs"
               />
@@ -168,3 +193,55 @@ export function ReplyShapeEditor({
 
 const schemaTextOf = (shape: ReplyShape | null): string =>
   JSON.stringify(shape?.schema ?? fieldsSchema(shape?.fields ?? []), null, 2)
+
+/** Which field names each action reads (reply-actions.ts), for the hint under the picker. */
+const ACTION_FIELDS: Record<ShapeAction['kind'], string> = {
+  calendar: 'It reads fields named title, start (YYYY-MM-DD or YYYY-MM-DDTHH:MM), end, location and notes.',
+  contacts: 'It reads fields named name, phone, email, company, jobTitle, address, birthday and notes.',
+  shortcut: 'The shortcut gets the reply’s JSON as its input.',
+}
+
+/**
+ * What the card does with the reply (9.22): nothing, add it to Calendar or Contacts, or hand it to a
+ * shortcut. You press the card's button; the model can't.
+ */
+function ActionPicker({
+  action,
+  shortcuts,
+  onChange,
+}: {
+  action: ShapeAction | null
+  shortcuts: string[]
+  onChange: (action: ShapeAction | null) => void
+}) {
+  const value = action ? (action.kind === 'shortcut' ? `shortcut:${action.shortcut}` : action.kind) : ''
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-4">
+        <div>Card button</div>
+        <select
+          aria-label="Card button"
+          className={SELECT}
+          value={value}
+          onChange={(e) => {
+            const picked = e.target.value
+            if (!picked) return onChange(null)
+            if (picked.startsWith('shortcut:')) return onChange({ kind: 'shortcut', shortcut: picked.slice(9) })
+            onChange({ kind: picked as 'calendar' | 'contacts' })
+          }}
+        >
+          <option value="">None</option>
+          <option value="calendar">Add to Calendar</option>
+          <option value="contacts">Add to Contacts</option>
+          {/* One you saved that's gone from Shortcuts still shows, so it isn't lost silently. */}
+          {[...new Set([...shortcuts, ...(action?.kind === 'shortcut' ? [action.shortcut] : [])])].map((name) => (
+            <option key={name} value={`shortcut:${name}`}>
+              Run “{name}”
+            </option>
+          ))}
+        </select>
+      </div>
+      {action && <p className="text-xs text-muted-foreground">{ACTION_FIELDS[action.kind]}</p>}
+    </div>
+  )
+}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  actionLabel,
+  BUILT_IN_SHAPES,
   cardText,
   fieldLabel,
   fieldsSchema,
@@ -10,6 +12,7 @@ import {
   replyFormat,
   sameShape,
   savedShapes,
+  shapeChoices,
   shapeFieldNames,
   strictSchema,
   structuredCopies,
@@ -185,5 +188,19 @@ describe('structuredCopies', () => {
     expect(structuredCopies(reply(false))).toBeNull()
     expect(structuredCopies(reply())).toBeNull()
     expect(structuredCopies({ parts: [], format: null })).toBeNull()
+  })
+})
+
+describe('shapes that act (9.22)', () => {
+  it('carries a shape’s action to the message, and offers the built-in ones after yours', () => {
+    const shape = { fields: [{ name: 'title', type: 'text' as const, description: '' }], schema: null }
+    const format = replyFormat({ name: 'Log', shape: { ...shape, action: { kind: 'shortcut', shortcut: 'Log it' } } })
+    expect(format?.action).toEqual({ kind: 'shortcut', shortcut: 'Log it' })
+    expect(replyFormat({ name: 'Plain', shape })).not.toHaveProperty('action')
+    const choices = shapeChoices([{ name: 'Log', shape }])
+    expect(choices.map((c) => c.name)).toEqual(['Log', 'Event', 'Contact'])
+    // Strict modes take them as they are.
+    for (const built of BUILT_IN_SHAPES) expect(strictSchema(built.schema)).toBe(true)
+    expect(BUILT_IN_SHAPES.map((s) => actionLabel(s.action!))).toEqual(['Add to Calendar', 'Add to Contacts'])
   })
 })

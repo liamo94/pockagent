@@ -136,9 +136,12 @@ and recovery better than we would.
     `remember` tool it can call when you say something worth keeping, shown as a chip you can undo,
     and send memory by relevance once it's past a few dozen facts: embeddings of each fact, and
     only the closest few with each request. Concept page: memory.
-22. **Act on a structured reply.** A reply shape (6.11) makes a reply data. Let a shape name an
-    action for its card: an Event adds to Calendar, a contact to Contacts, a list to Reminders,
-    through the same approvals as tools. Concept page: structured output.
+22. **Act on a structured reply.** Done (9.22), but Reminders: a shape names what its card's
+    button does: Add to Calendar (an `.ics` in Calendar's own Add dialog), Add to Contacts (a `.vcf`
+    in Contacts' import dialog) or Run a shortcut with the reply's JSON; built-in Event and Contact
+    shapes come with theirs, your own shapes pick one in the editor (fields matched by name). Only
+    you press it. Add to Reminders comes with 9.10's Calendar and Reminders, since Reminders has no
+    file to open and needs macOS's permission. Concept page: structured output.
 23. **What Apple's framework added in macOS 27** (was 7.21). The Foundation Models framework
     there takes images in a transcript (attachments), has a model that reasons, calls tools, and
     reaches Private Cloud Compute, Apple's bigger model on its servers

@@ -1,4 +1,4 @@
-import type { JsonSchema, ReplyFormat, ReplyShape, ShapeField } from './types'
+import type { JsonSchema, ReplyFormat, ReplyShape, ShapeAction, ShapeField } from './types'
 
 /**
  * Structured output: a reply that fits a shape you give, as JSON, rather than prose. A saved
@@ -73,7 +73,63 @@ export function shapeSchema(shape: ReplyShape | null): JsonSchema | null {
 /** What a saved prompt asks of the reply to the message it fills in, named after the prompt. */
 export function replyFormat(prompt: { name: string; shape: ReplyShape | null }): ReplyFormat | null {
   const schema = shapeSchema(prompt.shape)
-  return schema ? { name: prompt.name, schema } : null
+  const action = prompt.shape?.action
+  return schema ? { name: prompt.name, schema, ...(action && { action }) } : null
+}
+
+/** A text field for the shapes below: required, as strict modes want, with what goes in it. */
+const text = (description: string): JsonSchema => ({ type: 'string', description })
+const texts = (description: string): JsonSchema => ({ type: 'array', items: { type: 'string' }, description })
+const strict = (properties: Record<string, JsonSchema>): JsonSchema => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+})
+
+/**
+ * Shapes that come with pockagent, each with what its card does (9.22): an Event goes to Calendar,
+ * a Contact to Contacts. They're in the shape menu beside your saved prompts' shapes.
+ */
+export const BUILT_IN_SHAPES: ReplyFormat[] = [
+  {
+    name: 'Event',
+    schema: strict({
+      title: text('What it is.'),
+      start: text('When it starts, as YYYY-MM-DDTHH:MM in local time, or YYYY-MM-DD for an all-day event.'),
+      end: text('When it ends, written the same way. Empty when it isn’t said.'),
+      location: text('Where it is. Empty when it isn’t said.'),
+      notes: text('Anything else worth keeping with it. Empty if nothing.'),
+    }),
+    action: { kind: 'calendar' },
+  },
+  {
+    name: 'Contact',
+    schema: strict({
+      name: text('Their full name.'),
+      phone: texts('Their phone numbers.'),
+      email: texts('Their email addresses.'),
+      company: text('Where they work. Empty when it isn’t said.'),
+      jobTitle: text('Their job. Empty when it isn’t said.'),
+      address: text('Their postal address on one line. Empty when it isn’t said.'),
+      birthday: text('As YYYY-MM-DD. Empty when it isn’t said.'),
+      notes: text('Anything else worth keeping. Empty if nothing.'),
+    }),
+    action: { kind: 'contacts' },
+  },
+]
+
+/** Every shape a message can ask for: your saved prompts' (6.34), then the built-in ones (9.22). */
+export const shapeChoices = (prompts: { name: string; shape: ReplyShape | null }[]): ReplyFormat[] => [
+  ...savedShapes(prompts),
+  ...BUILT_IN_SHAPES,
+]
+
+/** An action's button: "Add to Calendar", "Run “Log it”". */
+export function actionLabel(action: ShapeAction): string {
+  if (action.kind === 'calendar') return 'Add to Calendar'
+  if (action.kind === 'contacts') return 'Add to Contacts'
+  return `Run “${action.shortcut}”`
 }
 
 /**

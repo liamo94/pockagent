@@ -1755,6 +1755,23 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Act on a structured reply** (9.22, `core/ai/reply-actions.ts`, `shared/structured.ts`, Liam's
+  choices, all as recommended). See [structured output](concepts/structured-output.md#acting-on-it-922).
+  - **What a card can do:** Add to Calendar, Add to Contacts, or Run "a shortcut" with the reply's
+    JSON as its input (`ShapeAction` on the shape, carried on the message's `format`). Add to
+    Reminders waits for 9.10's Calendar and Reminders sitting: Reminders opens no file, so it needs
+    EventKit and macOS's permission.
+  - **Through each app's own import:** an `.ics` opened in Calendar (`open -a Calendar`), a `.vcf` in
+    Contacts, each showing its own Add dialog. No permission to your calendar or contacts, nothing
+    added unseen. The files go in the temporary folder's `pockagent-actions` and are cleared after a
+    day. A local time goes floating (your Mac's time zone); a date alone is all day; no end is an
+    hour (or the day).
+  - **Which shapes:** built-in Event and Contact shapes come with their action, in the shape menu
+    after your saved prompts' (`BUILT_IN_SHAPES`, `shapeChoices`); a shape of your own picks one in
+    the editor ("Card button"), its fields found by name (title, start, end, location, notes; name,
+    phone, email, company, jobTitle, address, birthday, notes).
+  - **Only you:** the button shows once the reply is whole and fits, and pressing it is the yes; the
+    model can't start one. A toast says what happened, or why not ("Calendar can't read …").
 - **Mac tools, first part** (9.10, `core/ai/tools/shortcuts.ts`, `open-on-mac.ts`, Liam's choices,
   all as recommended). See [tools](concepts/tools.md#a-tool-that-lists-and-one-that-acts-910).
   - **Shortcuts:** every shortcut is offered. `list_shortcuts` reads their names and doesn't ask;

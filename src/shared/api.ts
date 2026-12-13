@@ -167,6 +167,12 @@ export interface PockagentApi {
     answerFolderServers(chatId: string, allow: boolean): Promise<void>
     /** Answers the running reply's step-limit question: keep going, or stop there (9.5). */
     keepGoing(chatId: string, yes: boolean): Promise<void>
+    /**
+     * Does a structured reply's action (9.22): opens its event in Calendar or its contact in
+     * Contacts, each app's own Add dialog, or runs its shortcut with the reply's JSON. Resolves to
+     * what to tell you.
+     */
+    act(chatId: string, messageId: string): Promise<string>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
     edit(chatId: string, messageId: string, text: string): Promise<void>
     /** Shows the version of a message before (-1) or after (1) it, with its branch. */
@@ -746,6 +752,7 @@ export const API_METHODS = {
     regenerate: true,
     steer: true,
     keepGoing: true,
+    act: true,
     answerSignIn: true,
     answerFolderServers: true,
     edit: true,

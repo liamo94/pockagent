@@ -464,7 +464,9 @@ export class ChatRunner {
         model,
         status: 'streaming',
         ...(parentId !== undefined ? { parentId } : {}),
-        ...(format ? { format: { name: format.name, schema: format.schema } } : {}),
+        ...(format
+          ? { format: { name: format.name, schema: format.schema, ...(format.action && { action: format.action }) } }
+          : {}),
       })
       emit({ type: 'message-added', message })
     }

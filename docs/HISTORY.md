@@ -444,3 +444,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.10 Mac tools, first part:** your Apple Shortcuts as tools (listing doesn't ask; each run asks,
   allowed per shortcut), and opening a link (asks per site) or an app (asks per app). Calendar and
   Reminders follow. #220
+- **9.22 Act on a structured reply:** a shape's card can add its reply to Calendar or Contacts
+  (through each app's own Add dialog) or run a shortcut with it; built-in Event and Contact shapes
+  come with theirs. Add to Reminders follows with 9.10's Reminders. #221
