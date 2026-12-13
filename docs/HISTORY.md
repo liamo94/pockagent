@@ -385,4 +385,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   waiting for you says "Needs you" in its status, the menu bar and a notification. #200
 - **9.2 Failed replies' tools:** later requests send a failed reply's finished tool calls and
   results, and Retry goes on from them so nothing runs twice; Retry from the start runs them
-  again. #PR
+  again. #201
