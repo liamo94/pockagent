@@ -28,6 +28,7 @@ import type {
 import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '../ai/context/build-context'
 import { toSdkTools } from '../ai/loop/agent-loop'
 import type { Skill } from '../ai/skills/library'
+import type { Snapshots } from '../ai/harness/snapshot'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -84,6 +85,8 @@ interface Deps {
   mcpFor?: (chat: Chat) => string[]
   /** The chat's folder's `.mcp.json` servers that wait for your yes (9.24), or null. */
   folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
+  /** Snapshots of the folder Claude Code works in, for Undo (9.16). */
+  snapshots?: Snapshots
   /** The MCP servers Claude Code gets when it works in a chat's folder (9.12), in its config format. */
   harnessMcp?: (chat: Chat) => Promise<Record<string, unknown>> | Record<string, unknown>
   /** Keeps your answer about a folder's `.mcp.json` servers. */

@@ -78,7 +78,24 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
 - **What it keeps, it keeps.** Its tool calls stay in the reply for you, but aren't sent to another
   model later: no other model has its tools, and Claude Code has them in its session.
 
-What it changed and Undo come with 9.16.
+## What it changed, and Undo (9.16)
+
+A harness that edits your files can also break them, and an agent's own "undo" is only as good as
+its memory of what it did. So pockagent takes its own snapshot of the folder before each reply
+(`core/ai/harness/snapshot.ts`), and another after:
+
+- **In a git repo**, each is a commit of the whole working tree under `refs/pockagent/`, made with a
+  copy of the index (`GIT_INDEX_FILE`), so your working tree, index and branches don't move, and
+  unchanged files aren't read again. Changes made by its commands count as well as its edits.
+- **Outside git**, a copy of each file just before Claude Code's edit tools touch it, through a
+  `PreToolUse` hook the SDK calls. What a command changes isn't seen, and the reply says so.
+
+The reply ends with "Changed 3 files": a diff each, from the two snapshots, and Open in your editor.
+Each Edit or Write row shows the lines it takes out and puts in as it runs. **Undo** puts the files
+back as they were before that reply. If a later reply changed one of them too, its change goes as
+well, and it asks first; a file you changed yourself since is left alone, and named. Claude Code's
+session still thinks its edits are there, so the next message starts with a note saying what was
+undone, and it reads them again.
 
 ## A helper for Apple's model
 

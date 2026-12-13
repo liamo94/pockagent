@@ -421,7 +421,15 @@ export interface AttachmentMeta {
  * See docs/concepts/messages-and-parts.md.
  */
 export type MessagePart =
-  TextPart | ReasoningPart | ToolPart | SourcePart | SteerPart | StepLimitPart | SignInPart | FolderServersPart
+  | TextPart
+  | ReasoningPart
+  | ToolPart
+  | SourcePart
+  | SteerPart
+  | StepLimitPart
+  | SignInPart
+  | FolderServersPart
+  | ChangesPart
 
 /**
  * A message you sent while the reply was between tool steps (9.5): the model read it before its
@@ -495,6 +503,47 @@ export interface HarnessSession {
   through: string
   /** The folder it ran in: sessions are kept by folder, so another folder's can't carry on. */
   folder: string
+  /** Files you put back with Undo since (9.16): the next message tells it, so it reads them again. */
+  undone?: string[]
+}
+
+/**
+ * Where a turn's snapshot is (9.16): in a git repo, commits under `refs/pockagent/` (before, and
+ * after once the turn ends); outside git, copies in pockagent's own folder of the files its edit
+ * tools touched.
+ */
+export type TurnSnapshot =
+  { kind: 'git'; root: string; before: string; after?: string } | { kind: 'copies'; root: string; dir: string }
+
+/**
+ * What Undo would do with a reply's changes (9.16): files it puts back, files you changed since
+ * (left alone), and later replies whose changes to those files go too, by message ID.
+ */
+export interface UndoPlan {
+  restore: string[]
+  yours: string[]
+  later: { id: string; files: string[] }[]
+}
+
+/** One file a turn changed (9.16), by path inside the repo or folder. */
+export interface FileChange {
+  path: string
+  status: 'added' | 'modified' | 'deleted'
+  added: number
+  removed: number
+}
+
+/**
+ * What Claude Code changed in the folder in this reply (9.16), with the snapshot to undo it from.
+ * Outside git, only its edit tools' changes are known (`partial`).
+ */
+export interface ChangesPart {
+  type: 'changes'
+  snapshot: TurnSnapshot
+  files: FileChange[]
+  partial?: true
+  /** Undone: the files put back, and those left alone because you'd changed them since. */
+  undone?: { files: string[]; kept: string[] }
 }
 
 /** The model asked to run a tool, and (once it has run) what came back. */

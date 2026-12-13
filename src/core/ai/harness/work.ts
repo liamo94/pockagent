@@ -21,6 +21,13 @@ export interface HarnessWork {
   approve(call: HarnessCall, signal: AbortSignal): Promise<{ allow: true } | { allow: false; reason?: string }>
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
+  /**
+   * Just before its edit tools change a file (9.16): outside git, pockagent keeps a copy first, so
+   * Undo doesn't rely on the harness.
+   */
+  beforeEdit?(path: string): Promise<void>
+  /** Said before your message, carrying on its session: that you undid some of its changes (9.16). */
+  note?: string
 }
 
 /** One of the harness's tool calls, as it asks to run it. */

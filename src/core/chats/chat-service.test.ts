@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
@@ -9,6 +12,7 @@ import type { Skill } from '../ai/skills/library'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { ClaudeCodeModel, type RunClaude } from '../ai/harness/claude-code/model'
 import { worksInFolder, type HarnessWork } from '../ai/harness/work'
+import { Snapshots } from '../ai/harness/snapshot'
 import { ChatRunner } from './chat-runner'
 import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
@@ -117,6 +121,8 @@ function setup(
     answerFolderServers?: (folder: string, allow: boolean) => void
     /** The chat's skills (9.8). */
     skillsFor?: (chat: Chat) => Skill[]
+    /** Snapshots of the folder Claude Code works in (9.16). */
+    snapshots?: Snapshots
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -183,6 +189,7 @@ function setup(
     ...(options.folderServers ? { folderServers: options.folderServers } : {}),
     ...(options.answerFolderServers ? { answerFolderServers: options.answerFolderServers } : {}),
     ...(options.skillsFor ? { skillsFor: options.skillsFor, readSkillFile: async () => 'A file.' } : {}),
+    ...(options.snapshots ? { snapshots: options.snapshots } : {}),
   })
   return { store, service, events, unseen, titler, languageModel }
 }
@@ -1236,6 +1243,67 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(runs[1]!.work!.sessionId).toBe('session-1')
       expect(runs[1]!.content).toEqual([{ type: 'text', text: 'Thanks' }])
+    })
+
+    it('shows what Claude Code changed in the folder, and tells it about an Undo with the next message (9.16)', async () => {
+      const folder = mkdtempSync(join(tmpdir(), 'changes-'))
+      writeFileSync(join(folder, 'a.txt'), 'old\n')
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        if (input.work) runs.push(input)
+        const first = !!input.work && runs.length === 1
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+            // It edits a.txt, as its Edit tool would, with pockagent's copy taken first.
+            if (first) {
+              await input.work!.beforeEdit?.(join(folder, 'a.txt'))
+              writeFileSync(join(folder, 'a.txt'), 'new\n')
+            }
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 1, output_tokens: 1 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const snapshots = new Snapshots({ dir: mkdtempSync(join(tmpdir(), 'snapshots-')) })
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        snapshots,
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder, worksInFolder: true },
+      )
+      await service.send(chat.id, 'Update a.txt', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const reply = await lastMessage(store, chat.id)
+      const changes = reply.parts.find((p) => p.type === 'changes')
+      expect(changes).toMatchObject({
+        files: [{ path: 'a.txt', status: 'modified', added: 1, removed: 1 }],
+        partial: true,
+        snapshot: { kind: 'copies' },
+      })
+      // You undo it (the API does this); the next message tells Claude Code first.
+      const saved = (await store.getChat(chat.id))!.harnessSession!
+      await store.updateChat(chat.id, { harnessSession: { ...saved, undone: ['a.txt'] } })
+      await service.send(chat.id, 'Go on', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((runs[1]!.content[0] as { text: string }).text).toContain('the user undid your changes to a.txt')
+      // Told once: the session it carries on from now has nothing undone.
+      expect((await store.getChat(chat.id))!.harnessSession!.undone).toBeUndefined()
+      rmSync(folder, { recursive: true, force: true })
     })
 
     it('lists skills, loads one when the model asks, and sends one you picked with your message (9.8)', async () => {

@@ -424,3 +424,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.12 Claude Code with tools on:** in a chat linked to a folder, Claude Code works there with its
   own tools, set up as in your terminal, asking on pockagent's card before what its permissions would
   ask about, and carrying on its session from message to message. #214
+- **9.16 Show what changed:** Claude Code's edits show as the lines they change, its reply ends with
+  the files it changed (a diff each, Open in your editor) and Undo, from pockagent's own snapshots
+  (git commits under `refs/pockagent/`, or copies outside git). #PR

@@ -34,6 +34,7 @@ import type {
   StepLimitPart,
   SignInPart,
   FolderServersPart,
+  TurnSnapshot,
   ToolRun,
 } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
@@ -49,6 +50,7 @@ import { refuseAll, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import type { Skill } from '../ai/skills/library'
 import type { HarnessWork } from '../ai/harness/work'
+import type { Snapshots } from '../ai/harness/snapshot'
 import {
   claudeToolScope,
   describeClaudeTool,
@@ -112,6 +114,8 @@ export interface RunnerDeps {
    * format: Claude Code's servers for that folder, as your answers have them (9.24).
    */
   harnessMcp?: (chat: Chat) => Promise<Record<string, unknown>> | Record<string, unknown>
+  /** Snapshots of the folder Claude Code works in, before and after each reply, for Undo (9.16). */
+  snapshots?: Snapshots
 }
 
 interface Run {
@@ -631,7 +635,9 @@ export class ChatRunner {
         this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
       })
     const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
-    const work = working ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming)) : null
+    const { work, snapshot } = working
+      ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming))
+      : { work: null, snapshot: null }
     const how = {
       ...(work && { work }),
       model,
@@ -661,6 +667,9 @@ export class ChatRunner {
         attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
       }
     }
+
+    // What Claude Code changed in the folder (9.16), finished or not: a row at the end, with Undo.
+    if (snapshot) await this.addChanges(chatId, live, snapshot)
 
     if (continuing && !attempt.ok && !signal.aborted) {
       // Its usual sentence says to retry, but here Continue is what tries again.
@@ -804,8 +813,12 @@ export class ChatRunner {
     live: LiveReply,
     onEvent: (event: AgentEvent) => void,
     fresh: boolean,
-  ): Promise<HarnessWork> {
+  ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
     const folder = chat.folder!
+    // Its own snapshot of the folder, so Undo doesn't rely on Claude Code (9.16). Without one (git
+    // failing, say) it still works, without Undo.
+    const snapshots = this.deps.snapshots
+    const snapshot = snapshots ? await snapshots.take(folder, live.messageId).catch(() => null) : null
     const at = parentId ? branch.findIndex((m) => m.id === parentId) : branch.length - 1
     const before = branch.slice(0, Math.max(0, at)).findLast((m) => m.role === 'assistant')
     const saved = chat.harnessSession
@@ -814,9 +827,15 @@ export class ChatRunner {
       live.parts.parts.some(
         (p) => p.type === 'tool' && p.harness && p.state === 'done' && harnessReadsOutside(p.toolName),
       )
-    return {
+    const undone = carriesOn ? (saved.undone ?? []) : []
+    const work: HarnessWork = {
       folder,
       sessionId: carriesOn ? saved.id : null,
+      ...(undone.length && {
+        note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
+      }),
+      ...(snapshot?.kind === 'copies' &&
+        snapshots && { beforeEdit: (path: string) => snapshots.beforeEdit(snapshot, path) }),
       onSession: (id) =>
         void this.deps.store
           .updateChat(chat.id, { harnessSession: { id, through: live.messageId, folder } })
@@ -858,6 +877,25 @@ export class ChatRunner {
         return { allow: true }
       },
     }
+    return { work, snapshot }
+  }
+
+  /** Adds what Claude Code changed in this reply, from its snapshots, as a row at the end (9.16). */
+  private async addChanges(chatId: string, live: LiveReply, before: TurnSnapshot): Promise<void> {
+    const done = await this.deps.snapshots?.finish(before, live.messageId).catch(() => null)
+    if (!done || done.files.length === 0) return
+    void this.deps.emit({
+      type: 'message-delta',
+      chatId,
+      messageId: live.messageId,
+      seq: ++live.seq,
+      update: live.parts.add({
+        type: 'changes',
+        snapshot: done.snapshot,
+        files: done.files,
+        ...(done.snapshot.kind === 'copies' && { partial: true as const }),
+      }),
+    })
   }
 
   /**

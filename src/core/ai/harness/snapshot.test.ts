@@ -1,0 +1,102 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Snapshots, type Turn } from './snapshot'
+
+const made: string[] = []
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+const scratch = (name: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), `snap-${name}-`))
+  made.push(dir)
+  return dir
+}
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd }).toString()
+
+/** A repo with one committed file, a.txt. */
+function repo(): string {
+  const dir = scratch('repo')
+  git(dir, 'init', '-q')
+  writeFileSync(join(dir, 'a.txt'), 'one\n')
+  writeFileSync(join(dir, '.gitignore'), 'ignored/\n')
+  git(dir, 'add', '.')
+  git(dir, 'commit', '-qm', 'start')
+  return dir
+}
+
+describe('snapshots of a folder Claude Code works in (9.16)', () => {
+  it('in a git repo, sees every change, leaves your index alone, and undoes the turn', async () => {
+    const dir = repo()
+    const snapshots = new Snapshots({ dir: scratch('data') })
+    writeFileSync(join(dir, 'a.txt'), 'yours\n') // a change of yours before the turn, not staged
+    const before = await snapshots.take(dir, 'm1')
+    expect(before.kind).toBe('git')
+    writeFileSync(join(dir, 'a.txt'), 'two\n')
+    writeFileSync(join(dir, 'b.txt'), 'new\n') // as a command would, not through an edit tool
+    const { snapshot, files } = await snapshots.finish(before, 'm1')
+    expect(files).toEqual([
+      { path: 'a.txt', status: 'modified', added: 1, removed: 1 },
+      { path: 'b.txt', status: 'added', added: 1, removed: 0 },
+    ])
+    expect(await snapshots.diff(snapshot, 'a.txt')).toContain('-yours\n+two')
+    // Your index and branch are as they were: a.txt modified, b.txt untracked, nothing staged.
+    expect(git(dir, 'status', '--porcelain')).toBe(' M a.txt\n?? b.txt\n')
+    expect(git(dir, 'log', '--oneline').trim().split('\n')).toHaveLength(1)
+    const turn: Turn = { id: 'm1', snapshot, files }
+    expect(await snapshots.undo(turn, [])).toEqual({ restore: ['a.txt', 'b.txt'], yours: [], later: [] })
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('yours\n')
+    expect(existsSync(join(dir, 'b.txt'))).toBe(false)
+  })
+
+  it('undoes later turns’ changes to the same files too, and leaves alone a file you changed since', async () => {
+    const dir = repo()
+    const snapshots = new Snapshots({ dir: scratch('data') })
+    const turnOf = async (id: string, change: () => void): Promise<Turn> => {
+      const before = await snapshots.take(dir, id)
+      change()
+      return { id, ...(await snapshots.finish(before, id)) }
+    }
+    const first = await turnOf('m1', () => {
+      writeFileSync(join(dir, 'a.txt'), 'two\n')
+      writeFileSync(join(dir, 'c.txt'), 'c\n')
+    })
+    const second = await turnOf('m2', () => writeFileSync(join(dir, 'a.txt'), 'three\n'))
+    writeFileSync(join(dir, 'c.txt'), 'mine\n') // you, after the turns
+    expect(await snapshots.plan(first, [second])).toEqual({
+      restore: ['a.txt'],
+      yours: ['c.txt'],
+      later: [{ id: 'm2', files: ['a.txt'] }],
+    })
+    await snapshots.undo(first, [second])
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('one\n')
+    expect(readFileSync(join(dir, 'c.txt'), 'utf8')).toBe('mine\n')
+  })
+
+  it('outside git, copies each file before its edit tools touch it', async () => {
+    const dir = scratch('plain')
+    writeFileSync(join(dir, 'a.txt'), 'one\n')
+    const snapshots = new Snapshots({ dir: scratch('data') })
+    const before = await snapshots.take(dir, 'm1')
+    expect(before.kind).toBe('copies')
+    await snapshots.beforeEdit(before, join(dir, 'a.txt'))
+    writeFileSync(join(dir, 'a.txt'), 'two\n')
+    await snapshots.beforeEdit(before, join(dir, 'new.txt'))
+    writeFileSync(join(dir, 'new.txt'), 'n\n')
+    // A second edit of the same file keeps the first copy.
+    await snapshots.beforeEdit(before, join(dir, 'a.txt'))
+    writeFileSync(join(dir, 'a.txt'), 'three\n')
+    const { snapshot, files } = await snapshots.finish(before, 'm1')
+    expect(files).toEqual([
+      { path: 'a.txt', status: 'modified', added: 1, removed: 1 },
+      { path: 'new.txt', status: 'added', added: 1, removed: 0 },
+    ])
+    expect(await snapshots.diff(snapshot, 'a.txt')).toContain('-one\n+three')
+    await snapshots.undo({ id: 'm1', snapshot, files }, [])
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('one\n')
+    expect(existsSync(join(dir, 'new.txt'))).toBe(false)
+  })
+})

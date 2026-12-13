@@ -102,10 +102,11 @@ and recovery better than we would.
     notifications we have.
 15. **Scheduled prompts:** "every weekday at 9, summarise my calendar". Results show up as unread
     chats.
-16. **Show what changed.** When a harness edits files: the files each turn changed, a diff for each
-    edit as it runs, a button to open a file in your editor, and Undo for a turn's changes. Take a
-    snapshot before each run (a git stash, or a copy for a folder outside git) rather than trusting
-    the harness to reverse its own edits. Needs 9.12. Concept page: harnesses.
+16. **Show what changed.** Done (9.16): Claude Code's Edit and Write rows show the lines they change;
+    the reply ends with "Changed N files" (a diff each, Open in your editor) and Undo, from
+    pockagent's own snapshot (a commit under `refs/pockagent/` in a git repo, copies of edited files
+    outside git). Undo takes later replies' changes to those files too (asking first), leaves files
+    you changed since, and the next message tells Claude Code. Concept page: harnesses.
 17. **Notice when a chat needs a harness.** A chat model asked to change files can only describe
     the change. When the chat has a folder and the model says it can't act (`no-tools.md` tells it
     to give steps instead), or replies with whole files or diffs for files in that folder, show a
@@ -420,6 +421,10 @@ screen.
   - **Tools by need** (from 9.6). Every server's tool definitions go with every request. Once
     servers add thousands of tokens, send a short list and let the model load a server's tools when
     it needs them, as Claude Code's tool search does.
+  - **Clear old snapshots** (from 9.16). Each Claude Code reply in a git repo keeps two commits under
+    `refs/pockagent/<message>-before|after` (`Snapshots.commit`), and outside git its copies stay in
+    the data folder's `snapshots/`. Remove a chat's when it's erased (`eraseChat`, `purgeDeleted`), and
+    those past Keep chats, so a repo doesn't grow without end.
   - **Talk to Claude Code while it works** (from 9.12). Working in a folder, Claude Code runs its loop
     in one call, so a message you send waits for the reply to end. Its SDK takes more messages while
     it runs (streaming input), as its terminal does: send them in, as 9.5 does between steps.

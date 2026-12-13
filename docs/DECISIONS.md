@@ -1692,7 +1692,23 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Claude Code's `/resume`, as the terminal's do.
   - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
     src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
-    it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16.
+    it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16, below.
+- **What Claude Code changed, and Undo** (9.16, `core/ai/harness/snapshot.ts`, `main/api/changes.ts`,
+  Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#what-it-changed-and-undo-916).
+  - **Both views:** each Edit, MultiEdit or Write row opens to the lines it takes out and puts in, from
+    what it asked; the reply ends with "Changed 3 files" (a `changes` part), which opens to a diff
+    per file, from the snapshots, with Open (your editor from Settings).
+  - **pockagent's own snapshot, not the harness's undo:** in a git repo, a commit of the working tree
+    before and after the reply under `refs/pockagent/<message>-before|after`, made with a copy of the
+    index so nothing of yours moves (changes from commands count); outside git, a copy of each file
+    before its edit tools touch it (a `PreToolUse` hook), in the data folder's `snapshots/`, and the
+    row says commands' changes aren't seen. No snapshot (git failing): it works without Undo.
+  - **Undo** puts the reply's files back as they were before it. A file a later reply changed again
+    goes back too, with that reply's change, after asking ("Replies after this one changed a.ts
+    too…"); a file that isn't as the last reply left it was changed by you, and stays, named. The
+    rows say what was undone.
+  - **Claude Code hears of it:** the next message carrying on its session starts with a note naming
+    the files put back, so it reads them again (`harnessSession.undone`, cleared once said).
 - **Plugins in Claude Code's format** (9.9, `core/ai/plugins/`, Liam's choices, all as recommended).
   See [skills](concepts/skills.md#plugins).
   - **From a folder, a git address, or Claude Code:** Settings → Plugins → From a folder… (copied into
