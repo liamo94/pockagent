@@ -18,6 +18,9 @@ and where to read more. Leave it out when a task only taught us about our own co
   thousands of tokens in that request, which is why a provider caps searches per call.
 - **Not every model can mix them.** Gemini before 3 takes either its own search or the app's
   tools in a request, not both: a limit of how its API was built, not of the model's skill.
+- **Providers cite differently.** Asked the same question, Claude's search cited 10 pages from 10
+  sites; OpenAI's cited 17, most of them nodejs.org with tracking parameters. What counts as a
+  source is the provider's choice, so the app groups them by site.
 
 See [tools](concepts/tools.md#server-tools-and-client-tools).
 

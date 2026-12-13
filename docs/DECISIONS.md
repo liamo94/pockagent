@@ -1636,7 +1636,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     search off for this chat". A new chat's toggle goes with it when it's created.
   - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
     results' titles; the pages the provider drew on are listed at the end of the reply as
-    "Sources:" with each site's name, opening the page. Citations the provider marks become those
+    "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first
+    page, its pages on hover, and past six sites "+4 more" (a real OpenAI search cited 17 pages,
+    most of them one site's). Citations the provider marks become those
     sources. The searches and sources aren't sent back in later requests: the provider ran them,
     and the reply says what they found.
   - **Each search's fee counts:** about a cent (Anthropic and OpenAI $0.01, Gemini 3 $0.014 and older
@@ -1663,6 +1665,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     them, as the usage log's guess already did.
   - Mock searches on its side when a message starts with "search", and calls `fetch_page` for
     "fetch https://…". Mock API's searches are priced, to see the fee.
+  - **Checked live, paid, with Liam's own keys** (a read-only copy of `keys.json` in a scratch
+    folder, about $0.04): Claude Haiku 5.5 searched once (10 sources, $0.0118 with the $0.01 fee)
+    and fetched example.com after Allow once; GPT-5.4 mini searched once (17 sources, $0.017) and
+    fetched. Gemini wasn't: its key's account was out of credit (Gemini 3.8 Flash) and refused
+    Gemini 2.5 Flash, so Gemini's search and its older models' limit are untried.
 - **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
   Liam's choices, all as recommended:
   - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,

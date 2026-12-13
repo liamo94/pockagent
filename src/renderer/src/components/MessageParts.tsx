@@ -83,27 +83,42 @@ export function MessageParts({
   )
 }
 
+/** How many sites the Sources row shows before "+3 more". */
+const SITES_SHOWN = 6
+
 /**
- * The pages a provider's web search drew on (9.4), at the end of the reply: each site's name,
- * opening the page. The provider marks which ones the answer used.
+ * The pages a provider's web search drew on (9.4), at the end of the reply, by site: each site's
+ * name once, opening its first page, with its pages on hover. OpenAI can cite a dozen pages of one
+ * site, so a site is one chip, and past six sites the rest wait behind "+3 more".
  */
 function Sources({ parts }: { parts: MessagePart[] }) {
-  const sources = parts.filter((p): p is SourcePart => p.type === 'source')
-  if (sources.length === 0) return null
+  const [all, setAll] = useState(false)
+  const bySite = new Map<string, SourcePart[]>()
+  for (const p of parts)
+    if (p.type === 'source') bySite.set(siteName(p.url), [...(bySite.get(siteName(p.url)) ?? []), p])
+  if (bySite.size === 0) return null
+  const sites = [...bySite.entries()]
+  const shown = all ? sites : sites.slice(0, SITES_SHOWN)
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       <span>Sources:</span>
-      {sources.map((source) => (
+      {shown.map(([site, pages]) => (
         <button
-          key={source.url}
+          key={site}
           type="button"
-          title={source.title ? `${source.title}\n${source.url}` : source.url}
-          onClick={() => reportErrors(api.window.openLink(source.url))}
+          title={pages.map((page) => page.title ?? page.url).join('\n')}
+          onClick={() => reportErrors(api.window.openLink(pages[0]!.url))}
           className="rounded-md border bg-card/50 px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
         >
-          {siteName(source.url)}
+          {site}
+          {pages.length > 1 && <span className="text-muted-foreground/70"> · {pages.length}</span>}
         </button>
       ))}
+      {sites.length > shown.length && (
+        <button type="button" className="hover:text-foreground hover:underline" onClick={() => setAll(true)}>
+          +{sites.length - shown.length} more
+        </button>
+      )}
     </div>
   )
 }
