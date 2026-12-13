@@ -7,6 +7,7 @@ import { messageText } from '@shared/message-parts'
 import { parseReply } from '@shared/structured'
 import { isSelectionMessage } from '@core/ai/prompts/selection'
 import { actOn } from '@core/ai/reply-actions'
+import { addReminderFrom } from '@core/ai/tools/mac-calendar'
 import { runShortcut } from '@core/ai/tools/shortcuts'
 import type { AppContext } from '../app-context'
 import { checkAttachments } from '../attachments'
@@ -14,7 +15,7 @@ import { checkAttachments } from '../attachments'
 /** How far back ↑ in the composer goes. */
 const HISTORY_SIZE = 100
 
-export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages'] => ({
+export const messagesApi = ({ chats, store, eventKit }: AppContext): ApiGroups['messages'] => ({
   list: (chatId) => chats.listMessages(chatId),
   // Messages written by acting on selected text are long and made for you, so they're left out.
   history: async () =>
@@ -39,7 +40,13 @@ export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages']
       dir: join(tmpdir(), 'pockagent-actions'),
       open: async (file, app) => void (await promisify(execFile)('/usr/bin/open', ['-a', app, file])),
       runShortcut: (name, input) => runShortcut(name, input, new AbortController().signal),
+      // Reminders opens no file, so it's added through EventKit (9.10), at once, with Undo.
+      ...(eventKit && { addReminder: (fields) => addReminderFrom(eventKit, fields) }),
     })
+  },
+  undoReminder: async (reminderId) => {
+    if (!eventKit) throw new Error('Reminders can only be used on a Mac.')
+    await eventKit.removeReminder(reminderId)
   },
   answerSignIn: async (chatId, serverId, signIn) => chats.answerSignIn(chatId, serverId, signIn),
   answerFolderServers: async (chatId, allow) => chats.answerFolderServers(chatId, allow),

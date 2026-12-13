@@ -76,12 +76,34 @@ describe('acting on a structured reply (9.22)', () => {
       },
     }
     const event = { title: 'Lunch', start: '2026-12-14T13:00', end: '', location: '', notes: '' }
-    expect(await actOn(BUILT_IN_SHAPES[0]!.action!, event, deps)).toMatch(/Calendar has “Lunch” open to add/)
+    expect((await actOn(BUILT_IN_SHAPES[0]!.action!, event, deps)).said).toMatch(/Calendar has “Lunch” open to add/)
     expect(opened[0]![1]).toBe('Calendar')
     expect(readFileSync(opened[0]![0], 'utf8')).toContain('BEGIN:VEVENT')
-    expect(await actOn({ kind: 'contacts' }, { name: 'Sam Lee' }, deps)).toMatch(/Contacts has Sam Lee/)
+    expect((await actOn({ kind: 'contacts' }, { name: 'Sam Lee' }, deps)).said).toMatch(/Contacts has Sam Lee/)
     expect(opened[1]).toEqual([expect.stringMatching(/\.vcf$/), 'Contacts'])
-    expect(await actOn({ kind: 'shortcut', shortcut: 'Log it' }, event, deps)).toBe('“Log it” ran. Logged.')
+    expect(await actOn({ kind: 'shortcut', shortcut: 'Log it' }, event, deps)).toEqual({
+      said: '“Log it” ran. Logged.',
+    })
     expect(JSON.parse(ran[0]![1])).toEqual(event)
+  })
+
+  it('adds a reminder at once, by its field names, with its ID for Undo (9.10)', async () => {
+    const added: unknown[] = []
+    const deps = {
+      dir: tmpdir(),
+      open: async () => {},
+      runShortcut: async () => '',
+      addReminder: async (fields: { title: string; due: string; notes: string; list: string }) => {
+        added.push(fields)
+        return { id: 'r1', list: fields.list || 'Reminders', due: 'Mon 14 Dec 2026, 09:00' }
+      },
+    }
+    const reply = { Task: 'Call Sam', Deadline: '2026-12-14T09:00', notes: '', list: 'Work' }
+    expect(await actOn({ kind: 'reminders' }, reply, deps)).toEqual({
+      said: 'Added “Call Sam” to Work, due Mon 14 Dec 2026, 09:00.',
+      reminderId: 'r1',
+    })
+    expect(added).toEqual([{ title: 'Call Sam', due: '2026-12-14T09:00', notes: '', list: 'Work' }])
+    await expect(actOn({ kind: 'reminders' }, { due: '2026-12-14' }, deps)).rejects.toThrow(/no title/)
   })
 })

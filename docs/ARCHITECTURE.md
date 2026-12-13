@@ -15,8 +15,9 @@ src/
   renderer/  The React UI.
 native/
   helper/    pockagent's Swift helper, for the macOS frameworks JavaScript can't reach (Apple
-             Intelligence, transcription, reading scanned pages, shrinking pictures). scripts/build-helper.mjs builds it into out/helper;
-             core runs it.
+             Intelligence, transcription, reading scanned pages, shrinking pictures, your calendar
+             and reminders). scripts/build-helper.mjs builds it into out/helper, with its
+             Info.plist inside; core runs it.
 ```
 
 ESLint enforces three rules (see `eslint.config.js`):
@@ -39,8 +40,9 @@ core/
                   chat's folder with its own tools (9.12); snapshot.ts its before and after
                   snapshots, for Undo (9.16); trust.ts whether the harness trusts the folder.
                   helper/ runs pockagent's Swift helper (Apple Intelligence, transcription,
-                  recognize-text.ts, which reads scanned PDF pages with Vision, and
-                  shrink-pictures.ts, which shrinks Office files' pictures to send).
+                  recognize-text.ts, which reads scanned PDF pages with Vision,
+                  shrink-pictures.ts, which shrinks Office files' pictures to send, and
+                  event-kit.ts, your calendar and reminders, 9.10).
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;

@@ -89,7 +89,8 @@ const strict = (properties: Record<string, JsonSchema>): JsonSchema => ({
 
 /**
  * Shapes that come with pockagent, each with what its card does (9.22): an Event goes to Calendar,
- * a Contact to Contacts. They're in the shape menu beside your saved prompts' shapes.
+ * a Contact to Contacts, a Reminder to Reminders. They're in the shape menu beside your saved
+ * prompts' shapes.
  */
 export const BUILT_IN_SHAPES: ReplyFormat[] = [
   {
@@ -117,6 +118,15 @@ export const BUILT_IN_SHAPES: ReplyFormat[] = [
     }),
     action: { kind: 'contacts' },
   },
+  {
+    name: 'Reminder',
+    schema: strict({
+      title: text('What to be reminded of.'),
+      due: text('When it’s due, as YYYY-MM-DDTHH:MM in local time, or YYYY-MM-DD for a day. Empty if not said.'),
+      notes: text('Anything else worth keeping with it. Empty if nothing.'),
+    }),
+    action: { kind: 'reminders' },
+  },
 ]
 
 /** Every shape a message can ask for: your saved prompts' (6.34), then the built-in ones (9.22). */
@@ -129,6 +139,7 @@ export const shapeChoices = (prompts: { name: string; shape: ReplyShape | null }
 export function actionLabel(action: ShapeAction): string {
   if (action.kind === 'calendar') return 'Add to Calendar'
   if (action.kind === 'contacts') return 'Add to Contacts'
+  if (action.kind === 'reminders') return 'Add to Reminders'
   return `Run “${action.shortcut}”`
 }
 

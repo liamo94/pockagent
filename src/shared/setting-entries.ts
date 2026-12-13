@@ -62,6 +62,9 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'jump', label: 'Tools', section: 'Tools', words: ['allow', 'approval', 'always allowed'] },
   { kind: 'switch', key: 'webSearch', label: 'Web search', section: 'Tools', words: ['internet', 'google'] },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
+  // Opens their rows rather than flipping: turning one on asks macOS (9.10).
+  { kind: 'jump', label: 'Calendar', section: 'Tools', words: ['events', 'eventkit'] },
+  { kind: 'jump', label: 'Reminders', section: 'Tools', words: ['todo', 'tasks', 'eventkit'] },
   { kind: 'jump', label: 'Skills', section: 'Skills', words: ['skill', 'SKILL.md', 'instructions'] },
   { kind: 'jump', label: 'Plugins', section: 'Plugins', words: ['plugin', 'extension', 'commands', 'install'] },
   {

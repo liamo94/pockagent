@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import type { Settings } from '@shared/settings'
-import type { ToolInfo } from '@shared/types'
+import type { EventKitKind, MacAccess, ToolInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
@@ -36,6 +37,8 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
       >
         <Switch checked={settings.webSearch} onCheckedChange={(webSearch) => update({ webSearch })} />
       </Row>
+      <MacSwitch kind="events" on={settings.macCalendar} update={update} />
+      <MacSwitch kind="reminders" on={settings.macReminders} update={update} />
       {tools && asking.length === 0 && (
         <Row
           label="No tools ask first yet"
@@ -86,5 +89,56 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
         )),
       )}
     </Section>
+  )
+}
+
+const MAC = {
+  events: {
+    label: 'Calendar',
+    privacy: 'Calendars',
+    hint: 'Models read your calendar without asking, and add events after asking. Turning it on asks macOS',
+  },
+  reminders: {
+    label: 'Reminders',
+    privacy: 'Reminders',
+    hint: 'Models read your reminders without asking, and add reminders after asking. Turning it on asks macOS',
+  },
+} as const
+
+/**
+ * Calendar or Reminders (9.10): off until you turn it on, which is when macOS asks (in the helper's
+ * name, "pockagent"). Only then do models get its tools. Turning it off leaves macOS's answer as it is.
+ */
+function MacSwitch({
+  kind,
+  on,
+  update,
+}: {
+  kind: EventKitKind
+  on: boolean
+  update: (patch: Partial<Settings>) => void
+}) {
+  const [access, setAccess] = useState<MacAccess | null>(null)
+  const [asking, setAsking] = useState(false)
+  useEffect(() => reportErrors(api.tools.macAccess().then((all) => setAccess(all[kind]))), [kind])
+  const { label, privacy, hint } = MAC[kind]
+  const blocked = `macOS doesn’t allow it: System Settings → Privacy & Security → ${privacy}`
+  const setOn = (next: boolean): void => {
+    if (!next) return update(kind === 'events' ? { macCalendar: false } : { macReminders: false })
+    setAsking(true)
+    reportErrors(
+      api.tools
+        .allowMac(kind)
+        .then((now) => {
+          setAccess(now)
+          if (now !== 'allowed') toast.error(`${label} stays off. ${blocked}, then turn it on here.`)
+        })
+        .finally(() => setAsking(false)),
+    )
+  }
+  return (
+    <Row label={label} hint={on && access && access !== 'allowed' ? blocked : hint}>
+      <Switch aria-label={label} checked={on} disabled={asking || access === null} onCheckedChange={setOn} />
+    </Row>
   )
 }

@@ -45,8 +45,7 @@ review after each of the first four and one at the end:
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
 - **B. Extensions:** 6, 7, 24 (MCP), 8 and 9, and Review 2 (done).
 - **C. Harnesses that edit code:** 12, 16, 17, 13, and Review 3 (done).
-- **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11, and Review 4 (done, but 10's Calendar
-  and Reminders and 22's Add to Reminders, which wait for a sitting at the Mac).
+- **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11, and Review 4 (done).
 - **E. The rest:** 18, 20, 23.
 
 Decided while planning: web search (4) uses each provider's own search tool (Anthropic's, OpenAI's,
@@ -95,9 +94,10 @@ and recovery better than we would.
 10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps. First part done
     (9.10): `list_shortcuts` and `run_shortcut` (each run asks; Allow in this chat per shortcut;
     Settings → Tools allows one shortcut everywhere), `open_link` (asks per site) and `open_app`
-    (asks per app). Calendar and Reminders next (read without asking, add with a card, through
-    EventKit in the Swift helper), once Liam can answer macOS's permission prompts: the development
-    Electron app has no usage text for them, so the helper has to ask in its own name. Concept
+    (asks per app). Calendar and Reminders done too: `calendar_events` and `list_reminders` read
+    without asking, `add_calendar_event` and `add_reminder` ask on the card, through EventKit in the
+    Swift helper, which asks macOS in its own name; each is offered once turned on in Settings →
+    Tools (when macOS asks). Concept
     page: tools.
 11. **Run code** in a sandbox. Done (9.11): `run_code` takes JavaScript (QuickJS, WebAssembly, in a
     worker thread) and Python (the Mac's `python3` under `sandbox-exec`: no network, no home folder,
@@ -147,12 +147,12 @@ and recovery better than we would.
     (memory goes into every chat). Not in temporary chats or ones that leave memory out. Memory by
     relevance (embeddings, the closest few facts with each request) is its own task, for when
     memory passes a few dozen facts. Concept page: memory.
-22. **Act on a structured reply.** Done (9.22), but Reminders: a shape names what its card's
+22. **Act on a structured reply.** Done (9.22): a shape names what its card's
     button does: Add to Calendar (an `.ics` in Calendar's own Add dialog), Add to Contacts (a `.vcf`
     in Contacts' import dialog) or Run a shortcut with the reply's JSON; built-in Event and Contact
     shapes come with theirs, your own shapes pick one in the editor (fields matched by name). Only
-    you press it. Add to Reminders comes with 9.10's Calendar and Reminders, since Reminders has no
-    file to open and needs macOS's permission. Concept page: structured output.
+    you press it. Add to Reminders (built-in Reminder shape) adds at once through 9.10's EventKit,
+    with Undo. Concept page: structured output.
 23. **What Apple's framework added in macOS 27** (was 7.21). The Foundation Models framework
     there takes images in a transcript (attachments), has a model that reasons, calls tools, and
     reaches Private Cloud Compute, Apple's bigger model on its servers
@@ -490,6 +490,10 @@ screen.
   - **Only the task counts as a task** (from Review 4 of Phase 9). A task's chat stays `task`, so a
     message you send there later also runs with 50 steps and shows in the menu bar's count. Count a
     reply as a task only when the task started it (`QuickChats.task`, a schedule).
+  - **Undo what the model added to Calendar or Reminders** (from 9.10). `add_calendar_event` and
+    `add_reminder` ask first, but once added there's no way back from pockagent, while a card's Add to
+    Reminders has Undo. Show "Added: …" with Undo (and Open in Calendar) on the call's row, as
+    `remember`'s chip does, removing only what pockagent added.
   - **Shortcuts in local-only mode** (from Review 4 of Phase 9). A shortcut may reach the internet,
     and local-only mode still offers `run_shortcut` (each run asks). Decide whether it should leave
     Shortcuts out, or say on the card that the shortcut may go online.

@@ -464,3 +464,7 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   Python's memory are capped; remember asks after a chat's earlier outside text; a shortcut named
   like an option runs; ⌥↩ keeps the reply shape and the secrets bar's choice; events with an end
   that doesn’t fit; a note on scheduled `{{clipboard}}`. #226
+- **9.10 Calendar and Reminders, and 9.22's Add to Reminders:** switches in Settings → Tools (the
+  only time macOS asks, in the helper's own name); `calendar_events` and `list_reminders` read
+  without asking, `add_calendar_event` and `add_reminder` ask on the card; a Reminder card adds at
+  once with Undo. #227

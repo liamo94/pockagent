@@ -1,7 +1,17 @@
 import type { ApiGroups } from '@shared/api'
+import { resolveSettings } from '@shared/settings'
 import type { AppContext } from '../app-context'
 
-export const toolsApi = ({ tools, approvals, store }: AppContext): ApiGroups['tools'] => ({
+export const toolsApi = ({
+  tools,
+  approvals,
+  store,
+  eventKit,
+  settings,
+  applySettings,
+  emit,
+  dev,
+}: AppContext): ApiGroups['tools'] => ({
   list: async () =>
     Promise.all(
       tools.list().map(async ({ name, description, needsApproval, server, scopes }) => ({
@@ -20,4 +30,17 @@ export const toolsApi = ({ tools, approvals, store }: AppContext): ApiGroups['to
     await store.updateChat(chatId, { allowedTools: chat.allowedTools.filter((tool) => tool !== name) })
   },
   log: (filter) => store.listToolRuns(filter),
+  macAccess: async () =>
+    eventKit ? eventKit.status() : { events: 'restricted' as const, reminders: 'restricted' as const },
+  // Turning Calendar or Reminders on in Settings → Tools (9.10): the one place macOS's prompt shows.
+  allowMac: async (kind) => {
+    if (!eventKit) return 'restricted'
+    const access = await eventKit.access(kind)
+    if (access === 'allowed') {
+      const next = settings.update(kind === 'events' ? { macCalendar: true } : { macReminders: true })
+      applySettings(next)
+      emit({ type: 'settings-changed', settings: resolveSettings(next, dev) })
+    }
+    return access
+  },
 })
