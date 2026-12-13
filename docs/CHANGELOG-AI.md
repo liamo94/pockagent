@@ -18,6 +18,11 @@ we did about it, and where. When a concept page goes out of date, fix it and log
   `item/started`, not on the request.
 - **Usage:** `thread/tokenUsage/updated` gives the turn's (`last`) and thread's (`total`) tokens,
   input including what was cached; no cost, as the plan pays.
+- **Checked live on GPT-6-Luna** (Liam's ChatGPT Plus): plain chat answered; working in a scratch git
+  repo, it made the edit with a shell command (`python3 -c …` then `wc -l`), not `apply_patch`, which
+  asked on the card; the snapshot caught the change ("Changed 1 file"), Undo put it back, and the next
+  message resumed the thread (same ID) and knew from the note. Each command arrives wrapped as
+  `/bin/zsh -lc "…"`; pockagent shows and allows the command inside.
 - Concept page: [harnesses](concepts/harnesses.md#codex-913).
 
 ## 2026-12-13: hooks for snapshots (9.16)

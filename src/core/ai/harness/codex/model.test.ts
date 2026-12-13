@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { connectOver } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
+import { unwrapCommand } from './tools'
 
 /** A fake Codex turn: its notifications, with `denied` the calls you said no to. */
 function fakeCodex(events: CodexEvent[], denied: string[] = []) {
@@ -114,6 +115,16 @@ describe('Codex as a model (9.13)', () => {
       billing: 'plan',
       capabilities: { reasoning: true, reasoningLevels: ['low', 'high'] },
     })
+  })
+})
+
+describe('Codex’s commands (9.13)', () => {
+  it('takes them out of its shell wrapper, so they read, and are allowed, as what runs', () => {
+    // As seen live: each command comes as `/bin/zsh -lc "…"`.
+    expect(unwrapCommand(`/bin/zsh -lc "python3 -c 'p=1' && wc -l a.txt"`)).toBe("python3 -c 'p=1' && wc -l a.txt")
+    expect(unwrapCommand('/bin/zsh -lc "echo \\"hi\\""')).toBe('echo "hi"')
+    expect(unwrapCommand("bash -lc 'git status'")).toBe('git status')
+    expect(unwrapCommand('pnpm test')).toBe('pnpm test')
   })
 })
 

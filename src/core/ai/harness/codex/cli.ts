@@ -8,7 +8,7 @@ import type { ModelInfo } from '@shared/types'
 import { claudeToolScope } from '../claude-code/tools'
 import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
-import { codexItemCall } from './tools'
+import { codexItemCall, unwrapCommand } from './tools'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -164,7 +164,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         const p = params as { itemId: string; command?: string | null }
         if (!work) return { decision: 'decline' }
         if (method === 'item/commandExecution/requestApproval') {
-          const command = p.command ?? ''
+          const command = unwrapCommand(p.command ?? '')
           const scope = claudeToolScope('Bash', { command })
           const { summary } = codexItemCall({ type: 'commandExecution', command }, work.folder)!
           const answer = await work.approve(

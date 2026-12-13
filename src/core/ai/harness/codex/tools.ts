@@ -21,6 +21,16 @@ interface Change {
   diff?: string
 }
 
+/**
+ * The command inside Codex's shell wrapper: it runs each as `/bin/zsh -lc "…"`, which says nothing
+ * about what runs, and would make every command look like a call to zsh.
+ */
+export function unwrapCommand(command: string): string {
+  const wrapped = /^(?:\/bin\/|\/usr\/bin\/)?(?:ba|z)?sh\s+-l?c\s+(["'])([\s\S]*)\1$/.exec(command.trim())
+  if (!wrapped) return command
+  return wrapped[1] === '"' ? wrapped[2]!.replace(/\\(["\\$`])/g, '$1') : wrapped[2]!
+}
+
 const shortPaths = (changes: Change[], folder: string): string =>
   changes.map((c) => describeClaudeTool('Read', { file_path: c.path }, folder).replace(/^Read /, '')).join(', ')
 
@@ -30,7 +40,7 @@ export function codexItemCall(item: { type: string; [field: string]: unknown }, 
   const failed = status === 'failed' || status === 'declined'
   switch (item.type) {
     case 'commandExecution': {
-      const command = String(item.command ?? '')
+      const command = unwrapCommand(String(item.command ?? ''))
       const output = item.aggregatedOutput as string | null | undefined
       return {
         toolName: 'shell',
