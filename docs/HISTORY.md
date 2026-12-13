@@ -353,3 +353,5 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **8.11 More document formats:** `.doc` and RTF through macOS's `textutil`, OpenDocument read in
   full, and old Excel, PowerPoint and iWork files as Spotlight's text, with "Read with Pages"
   (Numbers, Keynote) exporting a copy that reads in full. #195
+- **8.13 Video files:** a `.mp4`, `.mov` or `.m4v` video's soundtrack is taken out on your Mac
+  from its path and transcribed like audio; the soundtrack is kept, not the video. #196
