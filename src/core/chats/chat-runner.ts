@@ -236,6 +236,17 @@ export class ChatRunner {
   }
 
   /**
+   * Stops every reply, for quitting: a harness at work stops its program (Claude Code, Codex's
+   * app-server) rather than leaving it running on its own. Resolves once they've saved, or after
+   * `wait` ms.
+   */
+  async stopAll(wait = 3000): Promise<void> {
+    for (const run of this.runs.values()) run.controller.abort()
+    const until = Date.now() + wait
+    while (this.runs.size > 0 && Date.now() < until) await new Promise((done) => setTimeout(done, 50))
+  }
+
+  /**
    * Adds what you sent while the reply is between steps (9.5): the model reads it before its next
    * step. False when there's no reply running, so it goes as a message of its own. If the reply
    * ends without another step, it comes back (a `steer-returned` event) to send after all.
@@ -690,14 +701,15 @@ export class ChatRunner {
     const added = ending.usage !== (continuing ?? resuming)?.usage
     const usage = ending.usage && added ? withPrice(ending.usage, await this.priceOf(model)) : ending.usage
     const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: live.sent }
-    // A finished structured reply is checked against its shape; one that stopped or failed isn't.
-    const shape =
-      format && ending.status === 'complete' ? { format: checked(format, messageText({ parts: parts.parts })) } : {}
     // The model said this needed files changed, which it can't do here (9.17): its marker becomes a note.
     const marked = takeMarker(parts.parts)
     const kept = marked.found
       ? [...marked.parts.filter((p) => p.type !== 'needs-harness'), { type: 'needs-harness' as const }]
-      : parts.parts
+      : marked.parts
+    // A finished structured reply is checked against its shape, without the marker; one that
+    // stopped or failed isn't.
+    const shape =
+      format && ending.status === 'complete' ? { format: checked(format, messageText({ parts: kept })) } : {}
     message = await store.updateMessage(message.id, {
       parts: partsToSave(kept),
       ...ending,
@@ -794,8 +806,10 @@ export class ChatRunner {
       return { ok: true, usage: result.usage, finishReason: result.finishReason }
     } catch (error) {
       // A session it couldn't carry on (gone, or broken by this run) isn't tried again: the next
-      // send starts a new one from the chat.
-      if (work?.sessionId) await this.deps.store.updateChat(chatId, { harnessSession: null }).catch(() => {})
+      // send starts a new one from the chat. One you stopped is fine, and carries on.
+      if (work?.sessionId && !run.controller.signal.aborted) {
+        await this.deps.store.updateChat(chatId, { harnessSession: null }).catch(() => {})
+      }
       return { ok: false, ...classifyError(error) }
     }
   }
@@ -828,12 +842,16 @@ export class ChatRunner {
     const at = parentId ? branch.findIndex((m) => m.id === parentId) : branch.length - 1
     const before = branch.slice(0, Math.max(0, at)).findLast((m) => m.role === 'assistant')
     const saved = chat.harnessSession
-    const carriesOn = !fresh && !!saved && saved.folder === folder && saved.through === before?.id
+    const provider = chat.model.providerId
+    const carriesOn =
+      !fresh && !!saved && saved.folder === folder && saved.provider === provider && saved.through === before?.id
     const readOutside = (): boolean =>
       live.parts.parts.some(
         (p) => p.type === 'tool' && p.harness && p.state === 'done' && harnessReadsOutside(p.toolName),
       )
-    const undone = carriesOn ? (saved.undone ?? []) : []
+    // Starting a new session from the chat, it reads its own replies saying it made those changes:
+    // the note goes then too.
+    const undone = saved?.folder === folder ? (saved.undone ?? []) : []
     const work: HarnessWork = {
       folder,
       sessionId: carriesOn ? saved.id : null,
@@ -850,6 +868,7 @@ export class ChatRunner {
               id,
               through: live.messageId,
               folder,
+              provider,
               ...(carriesOn && saved.spent && { spent: saved.spent }),
             },
           })
@@ -1210,7 +1229,8 @@ export class ChatRunner {
       // Listed only where the model can load them: it takes tools.
       skills: providers.takesTools?.(chat.model) === false ? '' : skillsText(this.modelSkills(chat)),
       // A folder its model can't change: it marks replies that needed to, for Claude Code (9.17).
-      needsHarness: !!chat.folder && !this.worksIn(chat, chat.model),
+      // Not in local-only mode, where neither harness may run.
+      needsHarness: !!chat.folder && !this.worksIn(chat, chat.model) && !settings.settings.localOnly,
       pinned: await store.listPins(chat.id),
       project: project && {
         name: project.name,

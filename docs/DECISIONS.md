@@ -1678,7 +1678,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Claude Code; where its rules would ask (an edit, a write, a command, a page, an MCP tool), the SDK's
     `canUseTool` puts the 9.1 card in the reply: Allow once, Allow in this chat (a command by its
     program, `Bash:git`, so allowing `git status` doesn't allow `rm`; one that chains others, with
-    `;`, `&&`, `$(…)`, a redirect or a pipe into anything but a reader like `tail`, only as written,
+    `;`, `&&`, `$(…)`, a redirect or a pipe into anything but a reader like `tail`, or that runs one
+    through a program like `env`, `xargs`, `timeout` or `bash -c`, only as written,
     "Allow this command in this chat"), Deny with a reason, which
     Claude Code's model is told. After a page, a search or an MCP result it asks again (9.19). Rules
     you made in Claude Code that allow a call still allow it here.
@@ -1686,11 +1687,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     (`settingSources: user, project, local`), Claude Code's own system prompt with the chat's after
     it. The project's agent files aren't added by pockagent then (Claude Code reads them). Its MCP
     servers are Claude Code's for that folder as pockagent's answers have them (9.24), passed in
-    with `strictMcpConfig`; the folder's `.mcp.json` card asks first.
+    with `strictMcpConfig`; the folder's `.mcp.json` card asks first. The folder's own settings only
+    once you've trusted it in Claude Code's terminal (Review 3, below); until then `user` only, with
+    its CLAUDE.md sent by pockagent.
   - **Its session carries on:** each chat keeps Claude Code's session and the reply it got to
     (`chats.harness_session`); a message after that reply resumes it and sends only what you typed.
     An edit, a Retry, a reply from another model in between, or another folder starts a new one from
-    the chat as a transcript. A run that fails while resuming drops the session. Sessions show in
+    the chat as a transcript. A run that fails while resuming drops the session; one you stop keeps
+    it. It's kept with the harness and login it's in (`provider`), so another doesn't try it
+    (Review 3). Sessions show in
     Claude Code's `/resume`, as the terminal's do. Its would-have-cost note is the run's own share:
     Claude Code reports a resumed session's running total, so the total so far is kept (`spent`)
     and taken off.
@@ -1707,15 +1712,17 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Through `codex app-server`**, one per reply, as its VS Code extension does: threads, turns,
     streamed items, and approval requests answered on pockagent's card.
   - **Plain chat by default:** an empty folder, a read-only sandbox, never asks, your prompt as its
-    base instructions, the chat as a transcript, nothing kept (`ephemeral`).
+    base instructions, the chat as a transcript, nothing kept (`ephemeral`), and none of Codex's
+    tools or MCP servers (Review 3, below).
   - **The hammer works for it too:** the folder, a `workspace-write` sandbox (no network, nothing
-    outside the folder) and the `untrusted` policy, so edits and commands it doesn't know to be
-    safe ask, with Allow in this chat by program as for Claude Code (a chained command only as
-    written). Your prompt goes after Codex's own (`developerInstructions`). Its thread carries on
+    outside the folder, for commands that don't ask) and the `untrusted` policy, so edits and
+    commands it doesn't know to be safe ask, with Allow in this chat by program as for Claude Code
+    (a chained command only as written). A command you allow runs outside the sandbox (Review 3). Your prompt goes after Codex's own (`developerInstructions`). Its thread carries on
     from message to message (`thread/resume`). 9.16's snapshots, diffs and Undo, and 9.17's note,
     which offers whichever harness you used last, cover it.
-  - **Not yet:** a reason you give for Deny isn't passed on (Codex's answer is just `decline`), and
-    its other requests (more permissions, a question for you) are declined.
+  - **Deny's reason** follows the `decline` as a message slipped into the turn (`turn/steer`, Review
+    3). Its other requests (more permissions, a question for you, an MCP server's form) are declined,
+    each in its own request's terms.
 - **Noticing a chat needs a harness** (9.17, `prompts/needs-harness.md`, `shared/needs-harness.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#noticing-a-chat-needs-one-917).
   - **The model's own marker:** in a chat linked to a folder whose model can't change files (any but
@@ -1727,7 +1734,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Claude Code one you used last in any chat, else Sonnet; the note names it. Continue on… (8.8)
     sits beside it. The buttons show on the latest reply only.
   - **Without Claude Code,** the note offers Connect Claude Code… (Settings → Providers). A chat
-    without a folder isn't asked: there's nowhere to work.
+    without a folder isn't asked: there's nowhere to work, nor one in local-only mode (Review 3).
 - **What Claude Code changed, and Undo** (9.16, `core/ai/harness/snapshot.ts`, `main/api/changes.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#what-it-changed-and-undo-916).
   - **Both views:** each Edit, MultiEdit or Write row opens to the lines it takes out and puts in, from
@@ -1743,7 +1750,36 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     too…"); a file that isn't as the last reply left it was changed by you, and stays, named. The
     rows say what was undone.
   - **Claude Code hears of it:** the next message carrying on its session starts with a note naming
-    the files put back, so it reads them again (`harnessSession.undone`, cleared once said).
+    the files put back, so it reads them again (`harnessSession.undone`, cleared once said). A new
+    session started from the chat gets it in its system prompt (Review 3).
+  - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
+    are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
+    snapshot.
+- **Review 3 of Phase 9: harnesses** (group C). See [harnesses](concepts/harnesses.md).
+  - **A folder's own harness settings need your trust, as in the terminal.** A cloned repo's
+    `.claude/settings.json` (hooks, permissions) or `.codex/config.toml` (MCP servers, hooks) ran
+    with no card once the hammer was on: Claude Code's SDK never asks the terminal's trust question,
+    and Codex marks a folder trusted when a thread starts there. Now each uses a folder's settings only
+    if you trusted it in that harness (Claude Code's `hasTrustDialogAccepted`, Codex's
+    `trust_level`, for the folder or one above). Otherwise Claude Code runs with your user settings
+    only (`settingSources: ['user']`) and Codex with the folder set `untrusted` for the thread
+    (nothing written to your config), and pockagent sends the folder's CLAUDE.md or AGENTS.md itself. A card to trust a folder
+    from pockagent is a follow-up.
+  - **Codex's plain chat has no tools:** it had a shell that reads any file, web search, subagents
+    and your Codex MCP servers, all running without asking or showing. They're turned off per thread
+    (`config`: `features.*`, `web_search`, each MCP server's `enabled`, `skills.include_instructions`).
+  - **Codex's allowed commands run outside its sandbox** (its `untrusted` policy treats your yes as
+    leave to); the docs say so, and the card shows Codex's reason when it gives one (`why`). Keeping
+    them sandboxed would need another policy: a follow-up for Liam to decide.
+  - **Codex's usage** is the turn's (what `total` grew by), not its last model call's.
+  - **Claude Code's subagent calls show** as rows of their own, and ask the same way (one you allowed
+    used to stay "Interrupted": its row came from the card, and its result was never read).
+  - **9.17's marker:** a structured reply is checked without it, and a reply cut partway into it
+    loses that part.
+  - **Quitting stops running replies** (`ChatService.stopAll`, before-quit), so Claude Code and
+    Codex stop with the app, and the reply is saved as stopped.
+  - **Snapshots:** NUL-separated git output (names like `café.txt`), submodules left out, links and
+    runnable files put back as they were, files read through the repo's filters, kept 30 days.
 - **Plugins in Claude Code's format** (9.9, `core/ai/plugins/`, Liam's choices, all as recommended).
   See [skills](concepts/skills.md#plugins).
   - **From a folder, a git address, or Claude Code:** Settings → Plugins → From a folder… (copied into

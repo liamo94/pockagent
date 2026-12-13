@@ -12,17 +12,27 @@ export const NEEDS_HARNESS_MARKER = '[[needs-harness]]'
 /** The providers that can work in a chat's folder with their own tools: Claude Code (9.12), Codex (9.13). */
 export const HARNESSES: string[] = ['claude-code', 'codex']
 
-/** Text without the marker, for showing while it streams. */
-export const withoutMarker = (text: string): string =>
-  text.includes(NEEDS_HARNESS_MARKER) ? text.replaceAll(NEEDS_HARNESS_MARKER, '').trimEnd() : text
+/**
+ * Text without the marker. A reply that ends partway into it (still streaming, or stopped there)
+ * loses that part too, from `[[n` on, so `[[needs-har` never shows.
+ */
+export function withoutMarker(text: string): string {
+  const whole = text.includes(NEEDS_HARNESS_MARKER) ? text.replaceAll(NEEDS_HARNESS_MARKER, '').trimEnd() : text
+  for (let length = NEEDS_HARNESS_MARKER.length - 1; length >= 3; length--) {
+    if (whole.endsWith(NEEDS_HARNESS_MARKER.slice(0, length))) return whole.slice(0, -length).trimEnd()
+  }
+  return whole
+}
 
 /** A reply's parts without the marker, and whether it was there. */
 export function takeMarker(parts: MessagePart[]): { parts: MessagePart[]; found: boolean } {
   let found = false
   const taken = parts.map((part) => {
-    if (part.type !== 'text' || !part.text.includes(NEEDS_HARNESS_MARKER)) return part
-    found = true
-    return { ...part, text: withoutMarker(part.text) }
+    if (part.type !== 'text') return part
+    const text = withoutMarker(part.text)
+    if (text === part.text) return part
+    found ||= part.text.includes(NEEDS_HARNESS_MARKER)
+    return { ...part, text }
   })
   return { parts: taken, found }
 }

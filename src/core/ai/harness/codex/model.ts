@@ -76,13 +76,30 @@ function toCodex(content: ClaudeContent): CodexInput[] {
   })
 }
 
-/** Codex's count of one turn: input includes what was read from the cache, output its reasoning. */
-function usageOf(last?: {
+/** Codex's count of tokens: input includes what was read from the cache, output its reasoning. */
+interface Count {
   inputTokens: number
   cachedInputTokens: number
   outputTokens: number
   reasoningOutputTokens: number
-}): LanguageModelV4Usage {
+}
+
+/**
+ * What a turn used. Codex says after each model call what that call used (`last`) and what the
+ * thread has used so far (`total`); a turn that ran commands makes several calls, so it's what the
+ * total grew by since the turn began: the latest total, less the first count's total before its call.
+ */
+export function turnCount(first: { total: Count; last: Count }, latest: { total: Count }): Count {
+  const before = (key: keyof Count): number => first.total[key] - first.last[key]
+  return {
+    inputTokens: latest.total.inputTokens - before('inputTokens'),
+    cachedInputTokens: latest.total.cachedInputTokens - before('cachedInputTokens'),
+    outputTokens: latest.total.outputTokens - before('outputTokens'),
+    reasoningOutputTokens: latest.total.reasoningOutputTokens - before('reasoningOutputTokens'),
+  }
+}
+
+function usageOf(last?: Count): LanguageModelV4Usage {
   if (!last)
     return {
       inputTokens: { total: undefined, noCache: undefined, cacheRead: undefined, cacheWrite: undefined },
@@ -122,13 +139,14 @@ export async function* codexStreamParts(
   const open = new Map<string, 'text' | 'reasoning'>()
   const streamed = new Set<string>()
   const called = new Set<string>()
-  let usage: Parameters<typeof usageOf>[0]
+  let first: { total: Count; last: Count } | undefined
+  let usage: Count | undefined
   for await (const { method, params } of events) {
     const p = params as {
       itemId?: string
       delta?: string
       item?: Item
-      tokenUsage?: { last: Parameters<typeof usageOf>[0] }
+      tokenUsage?: { total: Count; last: Count }
       turn?: { status: string; error?: { message: string } | null }
       error?: { message?: string }
       message?: string
@@ -184,7 +202,8 @@ export async function* codexStreamParts(
         }
       }
     } else if (method === 'thread/tokenUsage/updated' && p.tokenUsage) {
-      usage = p.tokenUsage.last
+      first ??= p.tokenUsage
+      usage = turnCount(first, p.tokenUsage)
     } else if (method === 'error' && !p.willRetry) {
       throw new Error(p.error?.message ?? p.message ?? 'Codex couldn’t answer.')
     } else if (method === 'turn/completed' && p.turn) {

@@ -6,7 +6,7 @@ import { api, reportErrors } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /**
- * What Claude Code changed in the folder in a reply (9.16): "Changed 3 files", opening to each
+ * What Claude Code or Codex changed in the folder in a reply (9.16): "Changed 3 files", opening to each
  * file's diff (from pockagent's own snapshots) with Open in your editor, and Undo, which puts them
  * back as they were before the reply.
  */
@@ -102,7 +102,7 @@ export function ChangesRow({
         <div className="divide-y border-t">
           {part.partial && (
             <p className="px-2.5 py-1.5 text-muted-foreground">
-              Outside git, pockagent sees only what Claude Code’s edit tools changed, not what its commands did.
+              Outside git, pockagent sees only what its edits changed, not what its commands did.
             </p>
           )}
           {part.files.map((file) => (

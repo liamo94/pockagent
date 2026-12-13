@@ -436,3 +436,8 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.13 Codex:** your ChatGPT plan through Codex, as Claude Code is your Claude plan: plain chat,
   and working in a chat's folder through `codex app-server`, with approvals on pockagent's card,
   its thread carried on, and diffs and Undo. #218
+- **Review 3** of group C: a folder's own Claude Code or Codex settings (hooks, MCP servers) only once
+  you've trusted it in that harness, Codex's plain chat without tools, its allowed commands outside
+  its sandbox said, Deny reasons and whole-turn usage for Codex, sessions per harness and kept on
+  Stop, subagent calls shown, quitting stops replies, snapshots with links, modes, odd names and
+  submodules, cleared after 30 days, and 9.17's marker in structured and cut-off replies. #219

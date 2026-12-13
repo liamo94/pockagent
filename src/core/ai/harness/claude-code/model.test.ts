@@ -3,7 +3,7 @@ import { generateText, streamText } from 'ai'
 import type { EffortLevel, ModelInfo as CliModel, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { sentReasoning } from '@shared/reasoning'
 import { classifyError } from '../../errors'
-import { ClaudeCodeModel, effortFor, thinkingOf, toClaudeInput, type RunClaude } from './model'
+import { ClaudeCodeModel, effortFor, thinkingOf, toClaudeInput, toWorkInput, type RunClaude } from './model'
 
 const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 0 }
 
@@ -390,6 +390,66 @@ describe('Claude Code working in a folder (9.12)', () => {
     // Plain chat never gets the work.
     await streamText({ model, messages: prompt }).text
     expect(calls[2]!.work).toBeUndefined()
+  })
+
+  it('tells a new session what you undid too, above the chat it reads (Review 3)', () => {
+    const prompt = [
+      { role: 'system' as const, content: 'SYS' },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'First' }] },
+      { role: 'assistant' as const, content: [{ type: 'text' as const, text: 'Edited a.ts.' }] },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'Second' }] },
+    ]
+    const fresh = toWorkInput(prompt, false, '(You were undone.)')
+    expect(fresh.system).toMatch(/^SYS\n\n[\s\S]*\(You were undone\.\)$/)
+    expect((fresh.content[0] as { text: string }).text).toContain('<user>\nFirst')
+    const carried = toWorkInput(prompt, true, '(You were undone.)')
+    expect(carried.content).toEqual([{ type: 'text', text: '(You were undone.)\nSecond' }])
+  })
+
+  it('shows a subagent’s calls too, so one it asked about ends with its result (Review 3)', async () => {
+    const run: RunClaude = () => ({
+      messages: (async function* () {
+        yield {
+          type: 'assistant',
+          parent_tool_use_id: null,
+          message: { content: [{ type: 'tool_use', id: 'task', name: 'Task', input: { description: 'Look around' } }] },
+        } as unknown as SDKMessage
+        // The subagent's own text isn't the reply's; its calls are shown.
+        yield {
+          type: 'assistant',
+          parent_tool_use_id: 'task',
+          message: {
+            content: [
+              { type: 'text', text: 'Subagent thinking aloud.' },
+              { type: 'tool_use', id: 'sub1', name: 'Bash', input: { command: 'ls' } },
+            ],
+          },
+        } as unknown as SDKMessage
+        yield {
+          type: 'user',
+          parent_tool_use_id: 'task',
+          message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'sub1', content: 'a.ts' }] },
+        } as unknown as SDKMessage
+        yield {
+          type: 'user',
+          parent_tool_use_id: null,
+          message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'task', content: 'Found a.ts.' }] },
+        } as unknown as SDKMessage
+        yield* reply(['Done.']).slice(1)
+      })(),
+      effort: Promise.resolve(undefined),
+      denied: new Set(),
+    })
+    const model = new ClaudeCodeModel('sonnet', run).withWork(work(async () => ({ allow: true })).work)
+    const result = streamText({ model, prompt: 'Look' })
+    const parts = []
+    for await (const part of result.fullStream) parts.push(part)
+    expect(parts.filter((p) => p.type === 'tool-call').map((p) => (p as { toolCallId: string }).toolCallId)).toEqual([
+      'task',
+      'sub1',
+    ])
+    expect(parts.find((p) => p.type === 'tool-result' && p.toolCallId === 'sub1')).toMatchObject({ output: 'a.ts' })
+    expect(await result.text).toBe('Done.')
   })
 })
 

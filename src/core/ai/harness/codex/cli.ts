@@ -9,6 +9,8 @@ import { claudeToolScope } from '../claude-code/tools'
 import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
+import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
+import type { HarnessWork } from '../work'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -116,6 +118,7 @@ function queue(): { push(event: CodexEvent): void; finish(error?: Error): void; 
       wake?.()
     },
     finish(error) {
+      if (done) return
       done = true
       failure = error
       wake?.()
@@ -136,10 +139,95 @@ function queue(): { push(event: CodexEvent): void; finish(error?: Error): void; 
   }
 }
 
+/**
+ * What plain chat turns off of Codex's own (Review 3): its commands (which read any file on the
+ * Mac, even in its read-only sandbox), pictures, subagents, goals, apps, plugins, web search and
+ * skills. With no approvals in plain chat, any of them would run without asking, and none shows.
+ */
+const PLAIN_CHAT = {
+  features: {
+    shell_tool: false,
+    view_image: false,
+    multi_agent: false,
+    goals: false,
+    image_generation: false,
+    apps: false,
+    plugins: false,
+  },
+  web_search: 'disabled',
+  skills: { include_instructions: false },
+}
+
+/** Codex's settings as `config/read` says them: the few pockagent looks at. */
+interface CodexConfig {
+  projects?: Record<string, { trust_level?: string }>
+  mcp_servers?: Record<string, unknown>
+}
+
+/**
+ * The thread's settings. Plain chat: an empty folder, a read-only sandbox, no approvals, and none of
+ * Codex's tools or MCP servers. Working: the folder, its sandbox (`workspace-write`) and approvals
+ * (`untrusted`); a folder you haven't trusted in Codex is started as untrusted, so its own
+ * `.codex/config.toml` (MCP servers and hooks that run commands) is left out, Codex doesn't mark
+ * it trusted in your config, and its AGENTS.md comes from pockagent instead.
+ */
+export function threadSettings(
+  config: CodexConfig | null,
+  system: string,
+  work?: HarnessWork,
+): Record<string, unknown> {
+  if (!work) {
+    const servers = Object.keys(config?.mcp_servers ?? {}).map((name) => [name, { enabled: false }])
+    return {
+      cwd: workDir(),
+      approvalPolicy: 'never',
+      sandbox: 'read-only',
+      baseInstructions: system,
+      ephemeral: true,
+      config: { ...PLAIN_CHAT, ...(servers.length && { mcp_servers: Object.fromEntries(servers) }) },
+    }
+  }
+  const trusted = codexTrusts(config?.projects, work.folder)
+  const root = repoRootOf(work.folder)
+  const untrusted = [...new Set([work.folder, root ?? work.folder])].map((dir) => [dir, { trust_level: 'untrusted' }])
+  const instructions = [system, trusted ? '' : folderInstructions(work.folder, 'AGENTS.md')].filter(Boolean)
+  return {
+    cwd: work.folder,
+    approvalPolicy: 'untrusted',
+    sandbox: 'workspace-write',
+    ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
+    ...(!trusted && { config: { projects: Object.fromEntries(untrusted) } }),
+  }
+}
+
+/**
+ * Codex asking something pockagent doesn't ask you (yet): each request's own way of saying no, so
+ * Codex carries on without it. One it doesn't know gets an error.
+ */
+export function refusal(method: string): unknown {
+  switch (method) {
+    case 'item/commandExecution/requestApproval':
+    case 'item/fileChange/requestApproval':
+      return { decision: 'decline' }
+    case 'item/permissions/requestApproval':
+      return { permissions: {}, scope: 'turn' }
+    case 'mcpServer/elicitation/request':
+      return { action: 'decline', content: null, _meta: null }
+    case 'item/tool/requestUserInput':
+      return { answers: {} }
+    case 'applyPatchApproval':
+    case 'execCommandApproval':
+      return { decision: { denied: { rejection: 'The user can’t be asked this here.' } } }
+    default:
+      throw new Error(`pockagent can’t answer ${method}.`)
+  }
+}
+
 export function codexModel(connection: CodexSetup, modelId: string): LanguageModelV4 {
   const runCodex: RunCodex = ({ system, content, effort, abortSignal, work }) => {
     const out = queue()
     const denied = new Set<string>()
+    const signal = abortSignal ?? new AbortController().signal
     void (async () => {
       const codex = await openCodex(connection.path, codexEnv(connection.path), work?.folder ?? workDir())
       let turn: { threadId: string; turnId: string } | null = null
@@ -147,7 +235,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         if (turn) void codex.request('turn/interrupt', turn).catch(() => {})
         setTimeout(() => codex.close(), 1000).unref()
       }
-      abortSignal?.addEventListener('abort', stop, { once: true })
+      signal.addEventListener('abort', stop, { once: true })
       codex.onClose((reason) => out.finish(new Error(reason)))
       // What it's about to edit, by item, for the card and the copy outside git (9.16).
       const items = new Map<string, { type: string; [field: string]: unknown }>()
@@ -160,63 +248,89 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           codex.close()
         }
       })
+      // A no goes back as `decline`, which tells the model only that you refused. Why you did
+      // follows as a message slipped into the turn (`turn/steer`), which it reads before going on.
+      const refused = (p: { itemId: string; threadId: string; turnId: string }, what: string, reason?: string) => {
+        denied.add(p.itemId)
+        if (!reason) return { decision: 'decline' }
+        setTimeout(() => {
+          const said = `(The user said no to: ${what}. Why: ${reason})`
+          void codex
+            .request('turn/steer', {
+              threadId: p.threadId,
+              expectedTurnId: p.turnId,
+              input: [{ type: 'text', text: said, text_elements: [] }],
+            })
+            .catch(() => {})
+        })
+        return { decision: 'decline' }
+      }
       codex.onRequest(async (method, params) => {
-        const p = params as { itemId: string; command?: string | null }
-        if (!work) return { decision: 'decline' }
-        if (method === 'item/commandExecution/requestApproval') {
+        const p = params as {
+          itemId: string
+          threadId: string
+          turnId: string
+          command?: string | null
+          reason?: string | null
+        }
+        if (work && method === 'item/commandExecution/requestApproval') {
           const command = unwrapCommand(p.command ?? '')
           const scope = claudeToolScope('Bash', { command })
           const { summary } = codexItemCall({ type: 'commandExecution', command }, work.folder)!
+          // Why it asks, when it says: it wants the network, or to run outside its sandbox.
+          const input = { command, ...(p.reason && { why: p.reason }) }
           const answer = await work.approve(
-            { toolCallId: p.itemId, toolName: 'shell', input: { command }, summary, ...(scope && { scope }) },
-            abortSignal ?? new AbortController().signal,
+            { toolCallId: p.itemId, toolName: 'shell', input, summary, ...(scope && { scope }) },
+            signal,
           )
-          if (!answer.allow) denied.add(p.itemId)
-          return { decision: answer.allow ? 'accept' : 'decline' }
+          return answer.allow ? { decision: 'accept' } : refused(p, summary, answer.reason)
         }
-        if (method === 'item/fileChange/requestApproval') {
+        if (work && method === 'item/fileChange/requestApproval') {
           const item = items.get(p.itemId) ?? { type: 'fileChange', changes: [] }
           const call = codexItemCall(item, work.folder)!
+          const input = { ...call.input, ...(p.reason && { why: p.reason }) }
           const answer = await work.approve(
-            { toolCallId: p.itemId, toolName: 'apply_patch', input: call.input, summary: call.summary },
-            abortSignal ?? new AbortController().signal,
+            { toolCallId: p.itemId, toolName: 'apply_patch', input, summary: call.summary },
+            signal,
           )
-          if (!answer.allow) {
-            denied.add(p.itemId)
-            return { decision: 'decline' }
-          }
+          if (!answer.allow) return refused(p, call.summary, answer.reason)
           // Outside git, a copy of each file first (9.16).
           for (const change of (item.changes as { path: string }[] | undefined) ?? []) {
             await work.beforeEdit?.(change.path).catch(() => {})
           }
           return { decision: 'accept' }
         }
-        // It asking you something else (more permissions, a question): not here yet.
-        return { decision: 'decline' }
+        return refusal(method)
       })
-      const settings = work
-        ? {
-            cwd: work.folder,
-            approvalPolicy: 'untrusted',
-            sandbox: 'workspace-write',
-            ...(system && { developerInstructions: system }),
-          }
-        : { cwd: workDir(), approvalPolicy: 'never', sandbox: 'read-only', baseInstructions: system, ephemeral: true }
-      const started = work?.sessionId
-        ? await codex.request<{ thread: { id: string } }>('thread/resume', {
-            threadId: work.sessionId,
-            model: modelId,
-            ...settings,
-          })
-        : await codex.request<{ thread: { id: string } }>('thread/start', { model: modelId, ...settings })
-      work?.onSession(started.thread.id)
-      const begun = await codex.request<{ turn: { id: string } }>('turn/start', {
-        threadId: started.thread.id,
-        input: content,
-        ...(effort && { effort }),
-      })
-      turn = { threadId: started.thread.id, turnId: begun.turn.id }
-      if (abortSignal?.aborted) stop()
+      try {
+        if (signal.aborted) throw new Error('Stopped.')
+        const config = await codex
+          .request<{ config: CodexConfig }>('config/read', { cwd: work?.folder ?? workDir() })
+          .then(
+            (read) => read.config,
+            () => null,
+          )
+        const settings = threadSettings(config, system, work)
+        const started = work?.sessionId
+          ? await codex.request<{ thread: { id: string } }>('thread/resume', {
+              threadId: work.sessionId,
+              model: modelId,
+              ...settings,
+            })
+          : await codex.request<{ thread: { id: string } }>('thread/start', { model: modelId, ...settings })
+        work?.onSession(started.thread.id)
+        const begun = await codex.request<{ turn: { id: string } }>('turn/start', {
+          threadId: started.thread.id,
+          input: content,
+          ...(effort && { effort }),
+        })
+        turn = { threadId: started.thread.id, turnId: begun.turn.id }
+        if (signal.aborted) stop()
+      } catch (error) {
+        // It didn't get as far as a turn (a thread it couldn't resume, say): nothing more comes.
+        codex.close()
+        throw error
+      }
     })().catch((error: Error) => out.finish(error))
     return { events: out.events, denied }
   }

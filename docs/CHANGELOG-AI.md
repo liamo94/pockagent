@@ -4,6 +4,49 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-13: what the harnesses do on their own (Phase 9 Review 3)
+
+Checked without Liam's plans: Codex against a fake Responses server (a scratch `CODEX_HOME` whose
+`model_provider` points at `127.0.0.1`, so every request it would send to OpenAI lands in a file),
+and Claude Code started with a scratch `CLAUDE_CONFIG_DIR`, sending nothing.
+
+- **The Agent SDK never asks the terminal's trust question.** With `settingSources` including
+  `project`, a folder's `.claude/settings.json` applies at once: a planted `SessionStart` hook ran
+  before any message (and `permissions.allow` would skip `canUseTool`). The SDK's docs say `project`
+  is also what loads CLAUDE.md. pockagent now uses `['user']` unless `~/.claude.json` says you
+  trusted the folder (or one above), and sends CLAUDE.md itself.
+- **Codex trusts a folder for you.** `thread/start` with `sandbox: 'workspace-write'` writes
+  `[projects."<repo>"] trust_level = "trusted"` to `config.toml`, and a trusted folder's
+  `.codex/config.toml` loads: a planted MCP server started. Setting the folder's `trust_level` to
+  `untrusted` in the thread's `config` (under `projects`) stops both, and also stops Codex reading
+  AGENTS.md.
+- **A read-only sandbox isn't "no tools".** Plain chat's request carried `exec_command`,
+  `write_stdin`, MCP resource tools, `view_image`, subagents (`multi_agent_v1`), `goals` and
+  `web_search`, plus every MCP server in `config.toml`. Thread `config` turns them off:
+  `features.{shell_tool, view_image, multi_agent, goals, image_generation, apps, plugins} = false`,
+  `web_search = 'disabled'`, `mcp_servers.<name>.enabled = false` (names from `config/read`),
+  `skills.include_instructions = false`. Left: `message_user`.
+- **`untrusted` runs an allowed command outside the sandbox.** With approvals, an accepted
+  `touch ../x` wrote outside the folder (with `/tmp` excluded from the sandbox); with `never`, the
+  sandbox stopped it. The model can also ask for that itself (`sandbox_permissions:
+'require_escalated'` with a `justification`, which arrives as the request's `reason`).
+- **`turn/steer`** (`threadId`, `expectedTurnId`, `input`) adds a user message to the running turn,
+  right after the declined call's output: how a Deny reason now reaches Codex.
+- **`last` is one model call.** Over a turn with two commands, `last` ended at the final call's
+  300 input tokens while `total` grew by 600; a reply now counts what `total` grew by.
+- **Other server requests** have their own answer shapes (`item/permissions/requestApproval` →
+  `{ permissions, scope }`, `mcpServer/elicitation/request` → `{ action, content, _meta }`,
+  `item/tool/requestUserInput` → `{ answers }`); 9.13 answered them all `{ decision: 'decline' }`.
+- **`codex app-server` exits when its stdin closes**, so a quit doesn't leave one behind; pockagent
+  now also stops running replies on quit.
+- **Checked live afterwards** (Liam OK'd; Haiku 5.5 on his Claude plan, GPT-6-Luna on ChatGPT Plus,
+  scratch repos with planted settings): Claude Code's planted hook didn't run, the folder's
+  `allow: Bash` didn't skip the card for `touch b.txt`, and it followed the CLAUDE.md pockagent sent;
+  Codex's plain chat said it had no way to run commands; working, Codex's planted MCP server didn't
+  start, `~/.codex/config.toml` was unchanged, it followed AGENTS.md, and after Deny with "Call it
+  notes.txt instead" it made notes.txt. Changed and Undo worked for both.
+- Concept page: [harnesses](concepts/harnesses.md#codex-913).
+
 ## 2026-12-13: Codex through its app-server (9.13)
 
 - **`codex app-server`** (codex-cli 0.177.4, Homebrew cask) speaks JSON a line over stdio, with no
@@ -16,8 +59,9 @@ we did about it, and where. When a concept page goes out of date, fix it and log
   server requests (`item/commandExecution/requestApproval`, `item/fileChange/requestApproval`)
   answered `accept`, `acceptForSession`, `decline` or `cancel`; a file change's diff is on its
   `item/started`, not on the request.
-- **Usage:** `thread/tokenUsage/updated` gives the turn's (`last`) and thread's (`total`) tokens,
-  input including what was cached; no cost, as the plan pays.
+- **Usage:** `thread/tokenUsage/updated` gives the last model call's (`last`) and the thread's
+  (`total`) tokens, input including what was cached; no cost, as the plan pays. (9.13 read `last` as
+  the turn's; Review 3 fixed it.)
 - **Checked live on GPT-6-Luna** (Liam's ChatGPT Plus): plain chat answered; working in a scratch git
   repo, it made the edit with a shell command (`python3 -c …` then `wc -l`), not `apply_patch`, which
   asked on the card; the snapshot caught the change ("Changed 1 file"), Undo put it back, and the next

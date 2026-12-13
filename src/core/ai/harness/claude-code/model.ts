@@ -115,7 +115,7 @@ export function toClaudeInput(prompt: LanguageModelV4Prompt): { system: string; 
 /**
  * What Claude Code is sent when it works in a folder (9.12). Carrying on its session, it already
  * has the chat, so only your new message goes. Starting one, a chat with turns before goes as the
- * transcript above, and a first message as itself.
+ * transcript above, and a first message as itself. `note` says what you undid since (9.16).
  */
 export function toWorkInput(
   prompt: LanguageModelV4Prompt,
@@ -128,7 +128,9 @@ export function toWorkInput(
   if ((resuming || turns.length === 1) && last?.role === 'user') {
     return { system, content: joinText([...(note ? [text(note)] : []), ...toBlocks(last.content)]) }
   }
-  return toClaudeInput(prompt)
+  // A new session reads the chat, with its replies saying what it changed: the note goes above it.
+  const transcript = toClaudeInput(prompt)
+  return note ? { ...transcript, system: `${transcript.system}\n\n${note}` } : transcript
 }
 
 const text = (value: string): Block => ({ type: 'text', text: value })
@@ -283,11 +285,14 @@ export async function* toStreamParts(
         yield { type: open.get(id) === 'text' ? 'text-end' : 'reasoning-end', id }
         open.delete(id)
       }
-    } else if (message.type === 'assistant' && message.parent_tool_use_id === null) {
-      if (message.error) {
+    } else if (message.type === 'assistant') {
+      // A subagent's (Task) messages say which call they're for: their text is the subagent's own,
+      // but their tool calls run in the folder too, so they're shown, and asked about, as its are.
+      const main = message.parent_tool_use_id === null
+      if (main && message.error) {
         code = message.error
         problem = PROBLEMS[message.error] ?? (textOf(message) || undefined)
-      } else fullText += textOf(message)
+      } else if (main) fullText += textOf(message)
       // Its tool calls, once each is whole: Claude Code asks permission (canUseTool) after this.
       for (const block of work ? message.message.content : []) {
         if (block.type !== 'tool_use') continue
@@ -303,7 +308,7 @@ export async function* toStreamParts(
           providerMetadata: { [HARNESS_METADATA]: { summary: describeClaudeTool(block.name, input, work!.folder) } },
         }
       }
-    } else if (message.type === 'user' && message.parent_tool_use_id === null && work) {
+    } else if (message.type === 'user' && work) {
       // What its tools returned. One you said no to keeps its no, rather than showing as failed.
       const content = message.message.content
       for (const block of Array.isArray(content) ? content : []) {

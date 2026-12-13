@@ -65,16 +65,31 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   as in the terminal: reading inside the folder doesn't ask; an edit, a command, a page does. Where
   it would ask, it calls the SDK's `canUseTool`, and pockagent answers with the same card its own
   tools get (9.1): Allow once, Allow in this chat (for a command, by its program: `git`, not every
-  command) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
+  command; one that chains others, or runs one through `env`, `xargs`, `timeout` or a shell, only as
+  written) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
   it asks again, as for outside text (9.19).
 - **Set up like your terminal:** your Claude Code settings, the folder's `CLAUDE.md`, skills and
   permissions (`settingSources`), Claude Code's own system prompt with pockagent's added after it.
   MCP servers are only the ones pockagent's folder answers allow (9.24), passed in.
+- **Only a folder you trust brings its own settings.** A folder's `.claude/settings.json` can hold
+  hooks, commands Claude Code runs as it starts or around each tool, and permissions that let tools
+  run without asking. A cloned repo could carry ones that do anything. The terminal asks "Do you
+  trust the files in this folder?" before reading them, but the SDK doesn't ask: tried in Review 3, a
+  planted `SessionStart` hook ran as soon as Claude Code started, before any message. So pockagent
+  goes by the terminal's answer (`hasTrustDialogAccepted` in `~/.claude.json`, for the folder or one
+  above it). A folder you haven't trusted there gets your own settings only, and pockagent sends its
+  `CLAUDE.md` itself (`core/ai/harness/trust.ts`). Run `claude` in a folder once and say yes to use
+  its settings here.
+- **Its subagents show too.** A call to its Task tool hands work to a subagent, whose messages say
+  which call they belong to (`parent_tool_use_id`). Their text is the subagent's own, but their tool
+  calls run in your folder like any other, so each is a row and asks the same way.
 - **A session instead of a transcript.** Plain chat sends the whole chat every run. Working, Claude
   Code keeps a session (it's in its `/resume` list), and the next message carries it on, sending
   only what you typed: Claude Code still has every file it read and every command's output. An edit
   or a Retry before its last reply starts a new session from the chat, since the old one has a
-  history the chat no longer does.
+  history the chat no longer does. A reply you stop keeps its session; one that fails while carrying
+  on drops it. The session belongs to one harness and login: on Codex, or Claude Code's other login,
+  the chat starts a new one.
 - **What it keeps, it keeps.** Its tool calls stay in the reply for you, but aren't sent to another
   model later: no other model has its tools, and Claude Code has them in its session.
 
@@ -86,7 +101,10 @@ its memory of what it did. So pockagent takes its own snapshot of the folder bef
 
 - **In a git repo**, each is a commit of the whole working tree under `refs/pockagent/`, made with a
   copy of the index (`GIT_INDEX_FILE`), so your working tree, index and branches don't move, and
-  unchanged files aren't read again. Changes made by its commands count as well as its edits.
+  unchanged files aren't read again. Changes made by its commands count as well as its edits. Files
+  your `.gitignore` leaves out aren't in it, nor what happens inside a submodule (another repo, which
+  the snapshot holds only as a commit ID). Undo writes files back the way checking them out would,
+  through the repo's filters (line endings, Git LFS), and puts links back as links.
 - **Outside git**, a copy of each file just before Claude Code's edit tools touch it, through a
   `PreToolUse` hook the SDK calls. What a command changes isn't seen, and the reply says so.
 
@@ -95,7 +113,12 @@ Each Edit or Write row shows the lines it takes out and puts in as it runs. **Un
 back as they were before that reply. If a later reply changed one of them too, its change goes as
 well, and it asks first; a file you changed yourself since is left alone, and named. Claude Code's
 session still thinks its edits are there, so the next message starts with a note saying what was
-undone, and it reads them again.
+undone, and it reads them again; a new session gets the same note.
+
+Snapshots are kept for 30 days, then cleared as new ones are taken (`KEPT_DAYS`): a repo's refs
+under `refs/pockagent/`, and pockagent's copies. A reply older than that can't be undone, and says so.
+A snapshot can't tell who changed a file during the reply: something else editing the repo at the
+same time (you, or another chat working there) shows as the harness's change, and Undo takes it too.
 
 ## Noticing a chat needs one (9.17)
 
@@ -106,6 +129,10 @@ a chat linked to a folder whose model can't change files, the system prompt has 
 the reply: this model can't change the files, with **Continue in Claude Code**, which moves the chat
 to the Claude Code model you used last (or Sonnet), turns on working in the folder, and sends your
 message again, or Continue on… for another app. Without Claude Code, it offers to connect it.
+
+The line isn't added in local-only mode, where neither harness may run. A reply that stops partway
+into the marker loses that part too, so `[[needs-har` never shows, and a structured reply is checked
+against its shape without it.
 
 The signal is the model's own. Guessing from your words ("fix", "change") or from code in the reply
 would fire on explanations and miss "here are the steps" answers; the model knows whether it
@@ -157,10 +184,32 @@ pockagent starts one per reply and:
   `turn/completed` the end, with `thread/tokenUsage/updated` for what it used;
 - answers its own requests: `item/commandExecution/requestApproval` and
   `item/fileChange/requestApproval` become pockagent's approval card, and the answer goes back as
-  `accept` or `decline`.
+  `accept` or `decline`. A decline tells the model only that you refused, so a reason you give
+  follows as a message slipped into the running turn (`turn/steer`), which it reads before its next
+  step. Its other requests (more permissions, a question for you, an MCP server's form) get each
+  one's own way of saying no.
 
-Working, Codex's **sandbox** (`workspace-write`) keeps commands inside the folder with no network,
-and its **approval policy** (`untrusted`) asks before edits and any command it doesn't know to be
-safe. Plain chat runs in an empty folder with a read-only sandbox and never asks. Codex counts
-tokens but says nothing about cost (your plan pays). It has no hook before an edit, so outside git
-pockagent keeps its copy when you allow the edit on the card.
+Working, Codex's **approval policy** (`untrusted`) asks before edits and any command it doesn't know
+to be safe, and its **sandbox** (`workspace-write`) keeps the commands that don't ask inside the
+folder, with no network. A command you allow on the card runs **outside** the sandbox, as Claude
+Code's commands do: tried in Review 3 with a fake model, an allowed `touch ../x` wrote next to the
+folder, where the same command without asking was stopped. When Codex says why it asks (it wants the
+network, or to run outside the sandbox on purpose), the card shows it as `why`.
+
+Codex reads a folder's own `.codex/config.toml` (MCP servers, hooks) once the folder is trusted, and
+starting a thread there with a writable sandbox marks it trusted in your `~/.codex/config.toml`. Tried
+in Review 3: a planted MCP server in a scratch repo's `.codex/config.toml` started on the first message,
+no card. So, as for Claude Code, a folder you haven't trusted in Codex starts as untrusted
+(`config: { projects: { <folder>: { trust_level: "untrusted" } } }`): its config is left out, nothing is
+written to yours, and pockagent sends its `AGENTS.md`, which Codex skips in an untrusted folder.
+
+**Plain chat** runs in an empty folder, with a read-only sandbox, and never asks. That only stops
+writing: Codex still gives its model a shell that reads any file on the Mac, web search, subagents,
+pictures, and your Codex MCP servers, all running without asking and none shown. So plain chat turns
+each off (`features.shell_tool`, `web_search`, each MCP server's `enabled`, and the rest) and its
+model gets no tools, as Claude Code's plain chat has none.
+
+Codex counts tokens but says nothing about cost (your plan pays). After each model call it says
+what that call used (`last`) and what the thread has used (`total`); a turn that runs commands makes
+several calls, so a reply's count is what the total grew by. It has no hook before an edit, so
+outside git pockagent keeps its copy when you allow the edit on the card.
