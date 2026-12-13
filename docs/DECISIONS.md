@@ -1630,8 +1630,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
     model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
     have none, and local-only mode turns it off.
-  - **On by default, the model decides** when a question needs it. The composer's Web toggle (beside
-    Thinking, only where the provider has search) turns it off or on for a chat (`chats.web_search`,
+  - **On by default, the model decides** when a question needs it. The composer's Web toggle (a
+    globe beside Thinking, struck through when off, only where the provider has search; an icon so
+    the provider's and model's names keep their room) turns it off or on for a chat (`chats.web_search`,
     null for the default), and Settings → Tools → Web search sets the default; ⌘K has "Turn web
     search off for this chat". A new chat's toggle goes with it when it's created.
   - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
@@ -1673,7 +1674,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     has no web search**; it needs billing on the key's project. That refusal used to read "out of
     credit", wrong for a free key with no credit to add: it now says the free tier lacks web search
     and to turn Web off for the chat (or set up billing). Gemini 2.5 is "no longer available to new
-    users", so the before-3 limit only touches older keys.
+    users", so the before-3 limit only touches older keys. With funds on the key: Gemini 3.8 Flash
+    searched once ($0.0153 with its $0.014 fee) and, with search on, still fetched example.com after
+    Allow once, so Gemini 3 takes its search and our tools together. Its search comes back as a
+    tool call named `server:GOOGLE_SEARCH_WEB` with its `queries`, and its sources as Google redirect
+    links whose titles are the sites, so the row lists the queries and Sources names the title's site.
 - **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
   Liam's choices, all as recommended:
   - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,

@@ -255,18 +255,21 @@ export function WebToggle() {
     <button
       type="button"
       aria-pressed={on}
+      aria-label="Web search"
       title={
         on
           ? `${provider.name}'s own web search is on: the model searches when it needs to, at a small fee a search. Click to turn it off for this chat.`
           : 'Web search is off for this chat. Click to let the model search.'
       }
       onClick={() => void setWebSearch(!on)}
+      // An icon, so the model's and provider's names keep their room in a narrow window.
       className={cn(
-        'flex items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap hover:bg-muted hover:text-foreground',
-        on ? 'text-foreground' : 'text-muted-foreground/60 line-through',
+        'relative flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+        on ? 'text-foreground' : 'text-muted-foreground/60',
       )}
     >
-      <GlobeIcon className="size-3 shrink-0" /> Web
+      <GlobeIcon className="size-3.5" />
+      {!on && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
     </button>
   )
 }

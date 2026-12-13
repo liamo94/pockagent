@@ -95,7 +95,7 @@ function Sources({ parts }: { parts: MessagePart[] }) {
   const [all, setAll] = useState(false)
   const bySite = new Map<string, SourcePart[]>()
   for (const p of parts)
-    if (p.type === 'source') bySite.set(siteName(p.url), [...(bySite.get(siteName(p.url)) ?? []), p])
+    if (p.type === 'source') bySite.set(siteOfSource(p), [...(bySite.get(siteOfSource(p)) ?? []), p])
   if (bySite.size === 0) return null
   const sites = [...bySite.entries()]
   const shown = all ? sites : sites.slice(0, SITES_SHOWN)
@@ -123,6 +123,13 @@ function Sources({ parts }: { parts: MessagePart[] }) {
   )
 }
 
+/**
+ * A source's site. Gemini links every source through a Google redirect
+ * (`vertexaisearch.cloud.google.com/grounding-api-redirect/…`) and puts the real site in its title.
+ */
+const siteOfSource = (source: SourcePart): string =>
+  source.title && /grounding-api-redirect/.test(source.url) ? source.title : siteName(source.url)
+
 const siteName = (url: string): string => {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -136,7 +143,9 @@ const siteName = (url: string): string => {
  * when you open it. Nothing to approve: it's the provider's own tool.
  */
 function SearchRow({ fold, part }: { fold: string; part: ToolPart }) {
-  const query = (part.input as { query?: unknown } | null)?.query
+  // Anthropic's and OpenAI's carry a query; Gemini's its queries.
+  const input = part.input as { query?: unknown; queries?: unknown } | null
+  const query = Array.isArray(input?.queries) ? input.queries.join(' · ') : input?.query
   const results = Array.isArray(part.output)
     ? (part.output as { url?: unknown; title?: unknown }[]).filter((r) => typeof r?.url === 'string')
     : []

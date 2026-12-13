@@ -22,6 +22,10 @@ we did about it, and where. When a concept page goes out of date, fix it and log
   search off and is refused with search on ("You exceeded your current quota", `RESOURCE_EXHAUSTED`,
   no free-tier detail). And **Gemini 2.5 is "no longer available to new users"**: Google points
   them to `gemini-3.5-flash-lite`.
+- **Gemini 3's search arrives as a server tool call** (`server:GOOGLE_SEARCH_WEB`, args
+  `{ queries }`) beside our function tools, and its sources link through
+  `vertexaisearch.cloud.google.com/grounding-api-redirect/…`, with the site in the title. Checked
+  live on Gemini 3.8 Flash.
 - Concept page: [tools](concepts/tools.md#server-tools-and-client-tools).
 
 ## 2026-12-13: speaker labels move from OpenAI to Google (8.14)
