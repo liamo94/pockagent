@@ -161,6 +161,8 @@ interface ProviderBase {
   connected: boolean
   /** It has a web search of its own, which its models can use (9.4): the composer's Web toggle shows. */
   webSearch?: boolean
+  /** False when its models take none of pockagent's tools (Claude Code, Apple Intelligence), MCP's included. */
+  clientTools?: false
   /** One line for Settings, e.g. "Key ending 4f2a" or "Signed in · Pro plan". */
   status: string | null
   models: ModelInfo[]
@@ -262,6 +264,8 @@ export interface Chat extends Timestamps {
    * default in Settings (on). The Web toggle in the composer sets it.
    */
   webSearch: boolean | null
+  /** The MCP servers it doesn't use, by ID (9.6): every server that's on goes to every chat but these. */
+  mcpOff: string[]
   /**
    * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
    * leave it out.
@@ -518,6 +522,8 @@ export interface ToolInfo {
   description: string
   /** Whether it asks you first. */
   needsApproval: boolean
+  /** The MCP server it comes from, by ID (9.6). */
+  server?: string
 }
 
 /** Tokens a reply used, added up over every step of the run. */
@@ -906,6 +912,8 @@ export interface NewChat {
   folder?: string | null
   /** Whether it searches the web (9.4), set with the Web toggle before its first message; null for the default. */
   webSearch?: boolean | null
+  /** The MCP servers it doesn't use (9.6), set before its first message. */
+  mcpOff?: string[]
 }
 
 /** Events the main process pushes to the UI. */
@@ -966,6 +974,8 @@ export type AppEvent =
   | { type: 'steer-returned'; chatId: string; text: string; send: boolean }
   /** A tool run went into the tool log (9.3), so the log view, if open, lists it. */
   | { type: 'tool-runs-changed'; chatId: string }
+  /** An MCP server started, stopped or changed its tools, or Settings' list of them changed (9.6). */
+  | { type: 'mcp-changed' }
   /** A video's sound has been taken out, and it's being transcribed (8.13). */
   | { type: 'soundtrack-taken'; id: string }
   /** How far reading a PDF's scanned pages has got (8.9), for the one readScan was given `id` for. */

@@ -401,3 +401,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   and its redirects carrying an allowed site on to another; the provider's search not counting as
   outside text; Stop failing a step's other calls and waiting out a fetch; Gemini's search fees;
   steps with no text between them counted as one; and more. Three follow-ups. #206
+- **9.6 MCP over stdio:** MCP servers on your Mac, added in Settings (or from Claude Code's JSON),
+  started when a chat first needs them and again after a crash, on in every chat with a plug menu
+  to turn one off; every tool asks first. #207

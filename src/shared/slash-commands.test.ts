@@ -27,11 +27,12 @@ describe('slashItems', () => {
       'shape',
       'new',
       'system',
+      'mcp',
       'clear',
       'Code review',
       'Explain',
     ])
-    expect(slashItems(prompts, '')[5]!.title).toBe('Review this code.')
+    expect(slashItems(prompts, '')[6]!.title).toBe('Review this code.')
   })
 
   it('matches prompts by name, with or without the spaces', () => {

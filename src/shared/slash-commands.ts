@@ -7,13 +7,14 @@ import type { SavedPrompt } from './types'
  * your message is a `/` and one word, so a path or a URL later in a message never opens it.
  */
 
-export type SlashBuiltinId = 'model' | 'shape' | 'new' | 'system' | 'clear'
+export type SlashBuiltinId = 'model' | 'shape' | 'new' | 'system' | 'mcp' | 'clear'
 
 export const SLASH_BUILTINS: { id: SlashBuiltinId; title: string }[] = [
   { id: 'model', title: 'Choose model…' },
   { id: 'shape', title: 'Reply shape…' },
   { id: 'new', title: 'New chat' },
   { id: 'system', title: 'System prompt…' },
+  { id: 'mcp', title: 'MCP servers…' },
   { id: 'clear', title: 'Clear the composer' },
 ]
 

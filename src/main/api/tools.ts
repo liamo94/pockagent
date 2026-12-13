@@ -2,7 +2,13 @@ import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 
 export const toolsApi = ({ tools, approvals, store }: AppContext): ApiGroups['tools'] => ({
-  list: async () => tools.list().map(({ name, description, needsApproval }) => ({ name, description, needsApproval })),
+  list: async () =>
+    tools.list().map(({ name, description, needsApproval, server }) => ({
+      name,
+      description,
+      needsApproval,
+      ...(server && { server }),
+    })),
   answer: (chatId, toolCallId, answer) => approvals.answer(chatId, toolCallId, answer),
   disallowInChat: async (chatId, name) => {
     const chat = await store.getChat(chatId)

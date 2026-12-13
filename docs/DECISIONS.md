@@ -1669,6 +1669,37 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
     otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
     input and the output. It works in the small window.
+- **MCP servers on this Mac** (9.6, `core/ai/mcp/`, Liam's choices, all as recommended). See
+  [MCP](concepts/mcp.md).
+  - **Every MCP tool asks first**, on its card ("The model wants to use Create issue from GitHub"),
+    with Allow in this chat per tool and Settings → MCP servers to allow one everywhere. What it
+    returns is outside text (9.19), so tools asked for after it ask again in that reply.
+  - **Added in Settings → MCP servers:** a form (name, command, arguments, environment, folder), or
+    Claude Code's `mcpServers` JSON pasted in (as in `.mcp.json` or Claude Desktop's config). An
+    environment value that looks like a key or token (by its name, `GITHUB_TOKEN`, or its value,
+    `sk-…`) goes to the Keychain (`mcp-secrets.json`) and settings.json keeps only its name; editing
+    shows it as `••••••`, kept unless you change it. Servers on the web wait for 9.7, and reading
+    Claude Code's own config for 9.24.
+  - **On in every chat, off per chat:** each server that's on goes to every chat whose model takes
+    tools (not Claude Code or Apple Intelligence), and the composer's plug menu turns one off for
+    that chat (`chats.mcp_off`). Settings shows how many tokens each server's tool definitions add
+    to every request. Local-only mode leaves MCP tools out, since a server can reach the internet.
+  - **Started when first needed:** when a chat that has it sends, when one of its tools is called,
+    or when Settings shows it (opening Settings, or saving a server). It keeps running, starts again
+    after a crash (after 1, 5 and 30 seconds, then when next needed), and stops when you quit. One
+    that can't start is left out of that reply, with a toast saying why; Settings shows its state
+    and the end of its log.
+  - **Started through your login shell**, so `npx`, `uvx` and the rest are on its PATH as in your
+    terminal, in your home folder unless you give one.
+  - **Our own client,** about 200 lines of JSON-RPC (`McpClient`), rather than the official SDK
+    (whose package brings a server's dependencies: express, hono) or the AI SDK's (which returns
+    its own tools, where ours carry approvals and outside-text marks). Tools only: resources,
+    prompts and sampling aren't supported yet. Tool names are `mcp__<server>__<tool>`, as Claude
+    Code's, cut to 64 characters with a short hash when longer.
+  - **Results:** text goes to the model; an image or audio is noted, not passed on yet; a result
+    marked `isError` shows as failed and the model is told why; past 50,000 characters it's cut.
+  - In development, Mock calls an MCP tool for "mcp echo {"text":"hi"}", and
+    `core/ai/mcp/fixtures/demo-server.mjs` is a small server to add (`node` and its path).
 - **The first tools: the provider's web search and our own fetch** (9.4, Liam's choices, all as
   recommended). See [tools](concepts/tools.md#server-tools-and-client-tools).
   - **Search is the provider's own,** a server tool it runs inside the request (`webSearch` on the
@@ -1897,7 +1928,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a
   message never opens it (`shared/slash-commands.ts`).
   - Built-ins: `/model` opens ⌘K's models, `/new` starts a new chat, `/system` opens the System
-    prompt dialog, `/clear` empties the composer, attachments too.
+    prompt dialog, `/mcp` opens Settings at MCP servers (9.6, as Claude Code's `/mcp` lists them),
+    `/clear` empties the composer, attachments too.
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and

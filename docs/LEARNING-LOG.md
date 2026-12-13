@@ -8,6 +8,21 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: MCP is a list of tools and a way to call them (9.6 MCP over stdio)
+
+- **The protocol is small.** For tools it's four messages: `initialize`, `notifications/initialized`,
+  `tools/list` and `tools/call`, as JSON-RPC lines on the server's stdin and stdout. The model never
+  talks to the server: it sees the tools' names and schemas like any other, and the app relays the
+  call.
+- **The model can't tell an MCP tool from a built-in one.** The definitions go into the prompt the
+  same way, so a server's description is a prompt someone else wrote, and its result is outside
+  text: both can steer the model.
+- **Every server costs tokens on every request.** The demo's six small tools are about 190 tokens;
+  real servers with dozens of tools run to thousands, sent whether used or not, and adding one
+  starts the prompt cache over. That's why agents are moving to loading tools only when needed.
+
+See [MCP](concepts/mcp.md).
+
 ## 2026-12-13: what an agent reads can wait, and "a search" isn't one unit (Phase 9 Review 1)
 
 - **Search results are outside text too.** A server tool's results go straight into the model's

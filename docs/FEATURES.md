@@ -340,7 +340,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   describe the change. Say so, and offer to continue in Claude Code or another app.
   _Idea: the model is the same either way. The harness gives it the tools to read and edit files,
   so the choice of harness, not model, decides whether it can change your code._
-- **MCP servers** (Phase 9).
+- **MCP servers** (shipped on this Mac, 9.6; servers on the web next, 9.7). Add a server in
+  Settings → MCP servers, or paste Claude Code's JSON; its tools go to every chat (the composer's plug
+  menu turns one off for a chat) and each asks before it runs.
+  _Idea: MCP is JSON-RPC over stdin and stdout. The app lists a server's tools and puts them beside
+  its own; to the agent loop they're the same, and the server does the work._
 - **Approvals** (shipped, 9.1). A tool that changes something or sends data out asks in the reply:
   Allow once, Allow in this chat, or Deny with a reason the model is told. Settings → Tools lets a
   tool run everywhere.
@@ -466,6 +470,13 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   tools doesn't send. Check it, and drop thinking for that request if it's refused.
   _Idea: thinking is part of the turn it belongs to. Mid-turn (during tool use) the provider needs
   the model's own thinking back to carry on; once the turn is over, it can go._
+- **Pictures from MCP tools, a server's instructions, and MCP in ⌘K** (from 9.6). Images a tool
+  returns go to models that see; a server's own advice on its tools may go in the system prompt;
+  ⌘K turns servers off for a chat.
+- **Tools by need** (from 9.6). Send a short list of servers and load a server's tool definitions
+  when the model needs them, once they add thousands of tokens.
+  _Idea: tool definitions are prompt text on every request; deferring them keeps the prompt small
+  and the cache steady, at the cost of one more step when a tool is needed._
 - **Tools described for people** (from Review 1 of Phase 9). Settings → Tools shows each tool's
   description written for the model; give it a line for people too.
 - **Keep tool parts of failed replies in the context** (shipped, 9.2, from PR #2's review). A

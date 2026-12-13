@@ -21,6 +21,7 @@ import { quickApi } from './quick'
 import { settingsApi } from './settings'
 import { shellApi } from './shell'
 import { toolsApi } from './tools'
+import { mcpApi } from './mcp'
 import { usageApi } from './usage'
 import { windowApi } from './window'
 
@@ -52,4 +53,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   privacy: privacyApi(ctx),
   shell: shellApi(ctx),
   tools: toolsApi(ctx),
+  mcp: mcpApi(ctx),
 })
