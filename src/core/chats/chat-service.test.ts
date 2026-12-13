@@ -1000,6 +1000,59 @@ describe('ChatService', () => {
       expect(onNeedsYou).toHaveBeenCalledOnce()
     })
 
+    describe('a reply that fails after its tools ran (9.2)', () => {
+      const dropped = () => Object.assign(new Error('terminated'), { name: 'TypeError' })
+      /** A lookup tool that counts its runs, and a chat whose first reply fails once it has run. */
+      const failsAfterTool = async (...after: ReturnType<typeof streamOf>[]) => {
+        const runs = vi.fn(async () => ({ found: true }))
+        const tools = new ToolRegistry()
+        tools.register({ ...lookup, execute: runs })
+        const replies = [looksItUp, streamOf(['Half'], { error: dropped() }), ...after]
+        const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+        const made = setup(chatModel, { tools })
+        const chat = await made.store.createChat(model)
+        await made.service.send(chat.id, 'hi', [])
+        await vi.waitFor(() => expect(made.service.isRunning(chat.id)).toBe(false))
+        return { ...made, chat, runs, lastPrompt: () => chatModel.doStreamCalls.at(-1)!.prompt }
+      }
+
+      it('sends its finished tools in later requests, but not its half-written text', async () => {
+        const { store, service, chat, lastPrompt } = await failsAfterTool(streamOf(['Next.']))
+        expect((await lastMessage(store, chat.id)).status).toBe('error')
+        await service.send(chat.id, 'and now?', [])
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+        const prompt = lastPrompt()
+        expect(prompt.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'user'])
+        expect(prompt[2]!.content).toEqual([expect.objectContaining({ type: 'tool-call', toolName: 'lookup' })])
+        expect(JSON.stringify(prompt)).not.toContain('Half')
+      })
+
+      it('Retry goes on from them, without running them again, and adds up what both used', async () => {
+        const { store, service, chat, runs, lastPrompt } = await failsAfterTool(streamOf(['Found it.']))
+        const failed = await lastMessage(store, chat.id)
+        await service.regenerate(chat.id, failed.id)
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+        expect(runs).toHaveBeenCalledOnce()
+        const reply = await lastMessage(store, chat.id)
+        // The same reply, its text dropped, the tool kept, then the new text.
+        expect(reply.id).toBe(failed.id)
+        expect(reply.status).toBe('complete')
+        expect(reply.parts.map((p) => p.type)).toEqual(['tool', 'text'])
+        expect(messageText(reply)).toBe('Found it.')
+        expect(reply.usage!.outputTokens).toBe(failed.usage!.outputTokens + 1)
+        // The model was sent the tool's call and result, and went on from there.
+        expect(lastPrompt().at(-1)!.role).toBe('tool')
+      })
+
+      it('Retry from the start runs them again', async () => {
+        const { store, service, chat, runs } = await failsAfterTool(looksItUp, streamOf(['Done.']))
+        await service.regenerate(chat.id, (await lastMessage(store, chat.id)).id, undefined, true)
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+        expect(runs).toHaveBeenCalledTimes(2)
+        expect(messageText(await lastMessage(store, chat.id))).toBe('Let me look.\n\nDone.')
+      })
+    })
+
     it('keeps what its finished calls used when a later one fails', async () => {
       const dropped = Object.assign(new Error('terminated'), { name: 'TypeError' })
       const { store, service } = withTools(streamOf(['Twelve chars'], { error: dropped }))

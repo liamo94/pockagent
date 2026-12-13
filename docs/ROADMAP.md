@@ -42,7 +42,7 @@ pockagent goes from chat to agent.
 The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
 review after each of the first four and one at the end:
 
-- **A. Tools foundations:** 1 (done), 2, 19, 4, 3, 5.
+- **A. Tools foundations:** 1 and 2 (done), 19, 4, 3, 5.
 - **B. Extensions:** 6, 7, 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
@@ -61,7 +61,9 @@ and recovery better than we would.
 1. **Approvals in the popup.** Done (9.1): a card in the reply where the call is, with Allow once,
    Allow in this chat and Deny with a reason the model is told; Settings → Tools lets a tool run
    everywhere; a chat waiting for you says "Needs you".
-2. **Keep tool parts of failed replies** in the context. Lands with the first tool.
+2. **Keep tool parts of failed replies.** Done (9.2): later requests send a failed reply's finished
+   tool calls and results, and Retry goes on from them, so nothing runs twice; Retry from the start
+   runs them again.
 3. **Tool log:** every tool run, its input and output, and who approved it.
 4. **Web search and fetch a URL,** the first tools. Fetch can use the reader that attaching a
    link uses (`core/ai/context/web-page.ts`). Pass the chat's tools to `countTokens` too

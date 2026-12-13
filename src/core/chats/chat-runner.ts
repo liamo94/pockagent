@@ -2,7 +2,7 @@ import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
-import { messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
+import { finishedTools, messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
@@ -76,6 +76,11 @@ interface Run {
 interface ReplyOptions {
   /** A reply that was cut off, to add to. */
   continuing?: Message
+  /**
+   * A failed reply whose tools ran (9.2): it keeps the finished ones and goes on from them, so
+   * nothing runs twice. Its text and any call that hadn't finished are dropped.
+   */
+  resuming?: Message
   /** Written by this model rather than the chat's (or the run's rerun model). */
   model?: ModelRef
   /** The message it answers, when that isn't simply the end of the chat (side by side). */
@@ -194,15 +199,18 @@ export class ChatRunner {
     chatId: string,
     {
       continuing,
+      resuming,
       quick,
       model,
       alongside,
-    }: { continuing?: Message; quick?: boolean; model?: ModelRef; alongside?: ModelRef } = {},
+    }: { continuing?: Message; resuming?: Message; quick?: boolean; model?: ModelRef; alongside?: ModelRef } = {},
   ): void {
     const run = this.begin(chatId, { type: 'replying' })
     run.quick = quick
     run.model = model
-    const replying = alongside ? this.sideBySide(chatId, run, alongside) : this.reply(chatId, run, { continuing })
+    const replying = alongside
+      ? this.sideBySide(chatId, run, alongside)
+      : this.reply(chatId, run, { continuing, ...(resuming && { resuming, mayCompact: false }) })
     void replying
       .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
@@ -294,6 +302,18 @@ export class ChatRunner {
     const { signal } = run.controller
     const saved = await store.getChat(chatId)
     if (!saved) return null
+    // Retry on a failed reply whose tools ran: it's in the chat again with only those, so the model
+    // is sent them and goes on, and the new text is added to it.
+    const resuming =
+      options.resuming &&
+      (await store.updateMessage(options.resuming.id, {
+        parts: finishedTools(options.resuming.parts),
+        status: 'streaming',
+        error: null,
+        errorAction: null,
+        finishReason: null,
+      }))
+    if (resuming) emit({ type: 'message-updated', message: resuming })
     // A rerun on another model is that model's reply, sized and sent for it. The model that wrote a
     // cut-off reply finishes it, so its images and PDFs go the way that model takes them.
     const writer = continuing ? continuing.model : (options.model ?? run.model)
@@ -307,7 +327,9 @@ export class ChatRunner {
     if (!context) {
       // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
       // anywhere else is, so Regenerate is there. A cut-off reply being continued stays as it was.
-      if (!continuing) {
+      if (resuming) {
+        emit({ type: 'message-updated', message: await store.updateMessage(resuming.id, { status: 'stopped' }) })
+      } else if (!continuing) {
         const stopped = await store.addMessage({
           chatId,
           role: 'assistant',
@@ -322,7 +344,8 @@ export class ChatRunner {
     }
 
     let message: Message
-    if (continuing) {
+    if (resuming) message = resuming
+    else if (continuing) {
       message = await store.updateMessage(continuing.id, { status: 'streaming', finishReason: null })
       emit({ type: 'message-updated', message })
     } else {
@@ -389,9 +412,9 @@ export class ChatRunner {
     const { finished, written } = live
     const partial = written ? estimateUsage(estimateTokens(sent), written) : null
     const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
-    const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing)
+    const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing, resuming?.usage)
     // A Continue that added nothing keeps the price the reply was written at.
-    const added = ending.usage !== continuing?.usage
+    const added = ending.usage !== (continuing ?? resuming)?.usage
     const usage = ending.usage && added ? withPrice(ending.usage, (await this.infoOf(model))?.price) : ending.usage
     const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: live.sent }
     // A finished structured reply is checked against its shape; one that stopped or failed isn't.
@@ -463,20 +486,22 @@ export class ChatRunner {
     model: ModelRef,
     brokeOff: TokenUsage | null,
     continuing?: Message,
+    /** What a failed reply picked up after (9.2) had used already: its calls were paid for too. */
+    resumed?: TokenUsage | null,
   ): Ending {
     const none = { error: null, errorAction: null }
+    const before = continuing ? continuing.usage : resumed
+    const plus = (usage: TokenUsage | null): TokenUsage | null =>
+      before && usage ? continued(before, usage) : (before ?? usage)
     if (continuing && (stopped || !attempt.ok)) {
-      const before = continuing.usage
-      const usage = before && brokeOff ? continued(before, brokeOff) : (before ?? brokeOff)
-      return { status: 'complete', finishReason: 'length', ...none, usage }
+      return { status: 'complete', finishReason: 'length', ...none, usage: plus(brokeOff) }
     }
-    if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: brokeOff }
+    if (stopped) return { status: 'stopped', finishReason: null, ...none, usage: plus(brokeOff) }
     if (!attempt.ok) {
       const action = errorAction(attempt.kind, this.deps.providers.billingUrl(model.providerId), model.providerId)
-      return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: brokeOff }
+      return { status: 'error', finishReason: null, error: attempt.message, errorAction: action, usage: plus(brokeOff) }
     }
-    const usage = continuing?.usage ? continued(continuing.usage, attempt.usage) : attempt.usage
-    return { status: 'complete', finishReason: attempt.finishReason, ...none, usage }
+    return { status: 'complete', finishReason: attempt.finishReason, ...none, usage: plus(attempt.usage) }
   }
 
   /** Turns the agent loop's events into part updates for the UI, and waits to retry into the chat's status. */

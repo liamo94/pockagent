@@ -38,6 +38,13 @@ the model writing text in that format, and the provider turning it back into JSO
 The SDK checks the input against the schema. If it doesn't fit, the SDK sends the model the
 validation error itself, and the model usually corrects itself on the next step.
 
+**A call and its result travel as a pair,** in every request from then on: providers refuse a
+tool call with no result after it. So when a reply fails after a tool ran (the next model call
+lost its connection, say), pockagent still sends that call and its result in later requests
+(9.2): the tool did happen, and a model that didn't know might do it again. The reply's own
+half-written text stays out. Retry goes on from the finished calls instead of asking from the
+start, so a fetch or a sent message doesn't happen twice.
+
 A reply can ask for **several tools at once**, say three searches. Each gets its own ID, and all
 the results go back together before the next call. `runAgent` runs them one after another, so an
 approval can't be asked twice at once; running them side by side would be faster.

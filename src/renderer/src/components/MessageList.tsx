@@ -42,7 +42,7 @@ import { foldKey } from '@shared/open-folds'
 import { documentLine } from '@shared/documents'
 import { seesImages } from '@shared/capabilities'
 import { messageActions } from '@shared/message-actions'
-import { messageText } from '@shared/message-parts'
+import { finishedTools, messageText } from '@shared/message-parts'
 import { pageSummary } from '@shared/pages'
 import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
@@ -583,12 +583,15 @@ function BranchSwitcher({ message }: { message: Message }) {
 }
 
 /**
- * Writes a reply again beside it (a failed one is replaced), with `model` for Rerun with model,
- * then hands the keyboard back.
+ * Writes a reply again beside it (a failed one is replaced, or goes on from its finished tools:
+ * 9.2), with `model` for Rerun with model, then hands the keyboard back. `fromStart` runs a failed
+ * reply's tools again.
  */
-const regenerate = (message: Message, model?: ModelRef): void =>
+const regenerate = (message: Message, model?: ModelRef, fromStart = false): void =>
   reportErrors(
-    api.messages.regenerate(message.chatId, message.id, model).then(() => useStore.getState().focusComposer()),
+    api.messages
+      .regenerate(message.chatId, message.id, model, fromStart)
+      .then(() => useStore.getState().focusComposer()),
   )
 
 /** Regenerate's ▾: write the reply again with another model, as another version. The chat keeps its own. */
@@ -778,6 +781,8 @@ function AssistantMessage({
   const providers = useStore((s) => s.providers)
   const accounts = useStore((s) => s.settings?.accounts)
   const text = messageText(message)
+  // A failed reply's tools that finished, which Retry goes on from (9.2).
+  const ranTools = message.status === 'error' ? finishedTools(message.parts).length : 0
   const copies = structuredCopies(message)
   const recording = useRecording()
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
@@ -818,10 +823,31 @@ function AssistantMessage({
               {ACTION_LABELS[action.type]}
             </Button>
           )}
-          {canRerun && (
+          {canRerun && ranTools === 0 && (
             <Button size="xs" variant="outline" onClick={() => regenerate(message)}>
               Retry
             </Button>
+          )}
+          {/* Its tools ran (9.2): Retry goes on from them, so a fetch or an action doesn't happen twice. */}
+          {canRerun && ranTools > 0 && (
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <Button
+                size="xs"
+                variant="outline"
+                title={`Goes on from its ${ranTools === 1 ? 'tool, which doesn’t' : `${ranTools} tools, which don’t`} run again. ⌥-click to start over`}
+                onClick={(e) => regenerate(message, undefined, e.altKey)}
+              >
+                Retry
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                title="Asks again from your message, so its tools run again"
+                onClick={() => regenerate(message, undefined, true)}
+              >
+                Retry from the start
+              </Button>
+            </div>
           )}
         </div>
       )}

@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: what a tool did stays done (9.2 Failed replies' tools)
+
+- **The conversation is the model's only memory of acting.** A reply that failed after a tool ran
+  used to drop out of the chat entirely, so the next request said nothing about the fetch or the
+  action. The model would do it again, because as far as its input showed, it never had.
+- **Calls and results are a pair.** Providers refuse a request with a tool call and no result after
+  it, so keeping a call means keeping its result, and an unfinished one needs a stand-in
+  ("Interrupted before it finished") or has to go.
+- **Picking up beats starting over.** Retry sends the finished calls and lets the model go on from
+  them; Mock's `tool-drop` showed the tool running once, not twice.
+
+See [tools](concepts/tools.md#how-a-tool-call-travels).
+
 ## 2026-12-13: asking you is the loop's job, not the model's (9.1 Approvals)
 
 - **A tool call ends the model's turn.** The model writes "call look_up with this" and its request

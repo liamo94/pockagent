@@ -1649,6 +1649,18 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     one, or ⌘R for the last. The new reply goes beside it as another version, so the old one and
     anything after it stay a ‹ › away. Retry on a failed reply replaces it instead: an error has
     nothing to go back to. Removing a message deletes only what's below it; other branches stay.
+  - **A failed reply's tools count** (9.2, Liam's choices, all as recommended). Its tool calls that
+    finished (ran, failed or were refused) happened, so later requests send them with their
+    results; its half-written text isn't sent, as before. A call cut off while running or waiting
+    is sent as "Interrupted before it finished".
+    - **Retry goes on from them:** the failed reply comes back with only its finished calls, the
+      model is sent those and carries on, and its new text is added to the same reply, so nothing
+      runs twice (a fetch, a message sent). A call that hadn't finished is dropped, and the model
+      can ask for it again, asking you again if it needs approval. Its usage adds what the failed
+      run used, which was paid for too. Retry's hover says so.
+    - **Retry from the start** (beside it, or ⌥-click Retry) throws the reply away and asks again,
+      running its tools again. A failed reply that ran no tools has Retry alone, as before.
+    - Mock's `tool-drop` loses the connection after its tool, to try it.
   - **Delete this version** (6.28) removes the version on screen and everything below it on its
     branch, and shows the version before it (the next, for the first). It's a trash button after
     ‹ › (on hover or focus), an item in the message's ⋯ menu, and ⌘K "Delete this version (2 of

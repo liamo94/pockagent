@@ -272,6 +272,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll look that up. ',
     toolCall: { toolName: 'look_up', input: { word: 'mangle' } },
   },
+  'tool-drop': {
+    about: 'uses its tool, then loses the connection, so Retry can pick up after the tool',
+    text: 'I’ll look that up. ',
+    toolCall: { toolName: 'look_up', input: { word: 'mangle' } },
+  },
   slow: {
     about: 'streams for about 20 seconds, for spinners, “N running” and Stop',
     pace: 200,
@@ -493,9 +498,15 @@ function summaryOf(transcript: string): Scenario {
 /** What to play for this request. Titles get a quick, fixed answer so they never fail or crawl. */
 export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []): Scenario {
   const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n')
-  const last = prompt.at(-1)
-  if (last?.role === 'tool') return afterTool(last.content)
   const message = textOf(prompt.findLast((m) => m.role === 'user'))
+  const last = prompt.at(-1)
+  if (last?.role === 'tool') {
+    const after = afterTool(last.content)
+    // The reply's own words come back with its tool call the first time; a Retry that picks up
+    // after the tool (9.2) sends the call alone, and gets through.
+    const said = prompt.at(-2)?.role === 'assistant' && JSON.stringify(prompt.at(-2)).includes('"type":"text"')
+    return firstWord(message) === 'tool-drop' && said ? { ...after, drop: true } : after
+  }
   if (message === PROMPTS.continue) return continuation(prompt)
   if (system.includes(PROMPTS.summary)) return summaryOf(message)
   if (system.includes(PROMPTS.title)) {
