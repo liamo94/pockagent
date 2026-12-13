@@ -334,8 +334,14 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: with a fetch tool the model decides mid-reply to read a page; the app fetches it and hands
   the text back as a tool result, and the model carries on. Attaching a page (shipped) sends the
   same text, but you choose it up front, with any model and no extra round._
-- **Show what changed** (Phase 9). When a harness edits files: which files each turn changed, a
-  diff for each edit, and Undo for a turn, from a snapshot taken before it ran.
+- **Show what changed** (shipped, 9.16). When Claude Code edits files: each edit's row shows the
+  lines it changes, and the reply ends with "Changed 3 files", a diff for each with Open in your
+  editor, and Undo, from pockagent's own snapshot taken before it ran.
+  _Idea: don't trust an agent to undo itself. A snapshot taken outside the agent can put things back
+  however it got there, edits and commands alike._
+- **Clear old snapshots** (from 9.16). Each Claude Code reply in a git repo keeps two commits under
+  `refs/pockagent/`, and outside git its copies stay in pockagent's folder. Remove them when the
+  chat goes, and after a while (Keep chats), so a repo doesn't grow.
 - **Notice when a chat needs a harness** (Phase 9). Ask a chat model to change code and it can only
   describe the change. Say so, and offer to continue in Claude Code or another app.
   _Idea: the model is the same either way. The harness gives it the tools to read and edit files,

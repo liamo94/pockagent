@@ -8,6 +8,16 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: an agent's memory isn't the folder (9.16 Show what changed)
+
+- **Undo has to happen outside the model.** Claude Code knows what it meant to change, from its own
+  context; a snapshot knows what did change, commands included. Only the second can put the folder
+  back reliably.
+- **The model has to be told the world moved.** After an Undo, Claude Code's session still holds the
+  edited files in its context, and it would carry on as if they were there. A model has no view of
+  the folder except what's in its context, so a change made behind its back has to arrive as text:
+  a note at the start of the next message.
+
 ## 2026-12-13: an agent inside an agent (9.12 Claude Code with tools on)
 
 - **The harness is what changes, not the model.** The same Claude model that only describes a fix

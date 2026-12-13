@@ -44,6 +44,7 @@ import type {
   Settings,
   TranscriptionLanguages,
   UsageEntry,
+  UndoPlan,
 } from './types'
 import type { FileStamp, FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
@@ -586,6 +587,17 @@ export interface PockagentApi {
     remove(pluginId: string): Promise<void>
     setEnabled(pluginId: string, enabled: boolean): Promise<void>
   }
+  /** What Claude Code changed in a reply, and Undo (9.16, core/ai/harness/snapshot.ts). */
+  changes: {
+    /** One file's changes in the reply, as a unified diff. */
+    diff(chatId: string, messageId: string, path: string): Promise<string>
+    /** What Undo would do: files it puts back, files you changed since (left alone), later replies undone too. */
+    plan(chatId: string, messageId: string): Promise<UndoPlan>
+    /** Puts the reply's files back as they were before it, as the plan says. */
+    undo(chatId: string, messageId: string): Promise<UndoPlan>
+    /** Opens one of the reply's files in your editor. Resolves to an error message or null. */
+    open(chatId: string, messageId: string, path: string): Promise<string | null>
+  }
   /** Skills (9.8, core/ai/skills/): yours, Claude Code's and a linked folder's. */
   skills: {
     /** Every skill for chats linked to `folder` (or none), on or off. */
@@ -848,6 +860,7 @@ export const API_METHODS = {
     files: true,
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true },
+  changes: { diff: true, plan: true, undo: true, open: true },
   skills: { list: true, add: true, remove: true, setEnabled: true, attachment: true },
   plugins: { list: true, preview: true, add: true, cancel: true, update: true, remove: true, setEnabled: true },
   mcp: {

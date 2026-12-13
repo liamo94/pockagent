@@ -245,6 +245,24 @@ function workOptions(work: HarnessWork, canUseTool: CanUseTool, system: string):
     ...(work.sessionId && { resume: work.sessionId }),
     permissionMode: 'default',
     canUseTool,
+    // Before its edit tools write a file, pockagent keeps a copy, outside git (9.16).
+    ...(work.beforeEdit && {
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: 'Edit|MultiEdit|Write|NotebookEdit',
+            hooks: [
+              async (input) => {
+                const tool = (input as { tool_input?: { file_path?: string; notebook_path?: string } }).tool_input
+                const path = tool?.file_path ?? tool?.notebook_path
+                if (path) await work.beforeEdit!(path).catch(() => {})
+                return {}
+              },
+            ],
+          },
+        ],
+      },
+    }),
   }
 }
 

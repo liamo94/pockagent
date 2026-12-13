@@ -120,12 +120,14 @@ export function toClaudeInput(prompt: LanguageModelV4Prompt): { system: string; 
 export function toWorkInput(
   prompt: LanguageModelV4Prompt,
   resuming: boolean,
+  note?: string,
 ): { system: string; content: ClaudeContent } {
   const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n\n')
   const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
   const last = turns.at(-1)
-  if ((resuming || turns.length === 1) && last?.role === 'user')
-    return { system, content: joinText(toBlocks(last.content)) }
+  if ((resuming || turns.length === 1) && last?.role === 'user') {
+    return { system, content: joinText([...(note ? [text(note)] : []), ...toBlocks(last.content)]) }
+  }
   return toClaudeInput(prompt)
 }
 
@@ -382,7 +384,9 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder {
   /** Runs Claude Code once. `wantsThinking` asks for a summary of its thinking, unless it's off. */
   private async run(options: LanguageModelV4CallOptions, wantsThinking: boolean) {
     const work = this.work
-    const { system, content } = work ? toWorkInput(options.prompt, !!work.sessionId) : toClaudeInput(options.prompt)
+    const { system, content } = work
+      ? toWorkInput(options.prompt, !!work.sessionId, work.note)
+      : toClaudeInput(options.prompt)
     const asked = effortFor(options.reasoning)
     const thinkingOff = options.reasoning === 'none'
     const showThinking = wantsThinking && !thinkingOff

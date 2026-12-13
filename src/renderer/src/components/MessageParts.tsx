@@ -28,6 +28,7 @@ import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 import { StructuredReply } from './StructuredReply'
+import { ChangesRow, Diff, editDiff } from './Changes'
 
 /**
  * A reply's parts in order: thinking, text, tool calls. See shared/message-parts.ts. Which thoughts
@@ -104,6 +105,8 @@ export function MessageParts({
             return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
           case 'folder-servers':
             return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
+          case 'changes':
+            return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
         }
       })}
       {streaming && tools.length > 0 && <StepLine parts={parts} />}
@@ -481,7 +484,14 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
         </span>
       </summary>
       <div className="selectable space-y-2 border-t px-3 py-2 font-mono">
-        <pre className="whitespace-pre-wrap">{pretty(part.input)}</pre>
+        {/* Claude Code's edits show as the lines they change (9.16). */}
+        {part.harness && editDiff(part) !== null ? (
+          <div className="-mx-3">
+            <Diff text={editDiff(part)!} />
+          </div>
+        ) : (
+          <pre className="whitespace-pre-wrap">{pretty(part.input)}</pre>
+        )}
         {part.reason && <div className="whitespace-pre-wrap text-muted-foreground">You said: {part.reason}</div>}
         {part.error && <pre className="whitespace-pre-wrap text-destructive">{part.error}</pre>}
         {part.output !== undefined && (

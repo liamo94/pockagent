@@ -23,6 +23,7 @@ import { McpSetup } from '@core/ai/mcp/setup'
 import { SkillLibrary } from '@core/ai/skills/library'
 import { isClaudeCodeServer, isPluginServer } from '@shared/mcp'
 import { PluginLibrary } from '@core/ai/plugins/library'
+import { Snapshots } from '@core/ai/harness/snapshot'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -352,6 +353,8 @@ async function start(): Promise<void> {
     }
   }
   watchClaudeCode()
+  // Claude Code's changes in a folder, and Undo (9.16): git snapshots in the repo, copies outside git here.
+  const snapshots = new Snapshots({ dir: join(dataDir, 'snapshots') })
   const approvals = new Approvals({
     allowed: async (chatId, tool, scope) => {
       if (settings.settings.alwaysAllowedTools.includes(tool)) return 'everywhere'
@@ -384,6 +387,7 @@ async function start(): Promise<void> {
     folderServers: (chat) => mcpSetup.folderQuestion(chat),
     // Claude Code working in a folder (9.12) gets its own servers for it, as pockagent's answers
     // about the folder have them (9.24), under their own names, as in your terminal.
+    snapshots,
     harnessMcp: (chat) =>
       Object.fromEntries(
         mcpSetup
@@ -562,6 +566,7 @@ async function start(): Promise<void> {
     claudeCode,
     skills,
     plugins,
+    snapshots,
     state,
     commands,
     clipboard,
