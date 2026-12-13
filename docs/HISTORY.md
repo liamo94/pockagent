@@ -370,4 +370,4 @@ were to be one paid OpenAI sitting, but OpenAI's speaker model is going with no 
   read being read again on every send; and more. Two follow-ups. #198
 - **End-of-phase review** of all of Phase 8: a ticked or `@path` file that changed before sending
   lost "Send without pictures", and one read with Pages failed to read again; the composer's count
-  left out Office files' pictures; the roadmap's Phase 8 section moved here. #PR
+  left out Office files' pictures; the roadmap's Phase 8 section moved here. #199
