@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { DocumentReader, type DocumentWorker } from './document-reader'
-import { readDocument } from './office'
+import { makePptx } from '../../testing/make-office'
+import { doJob, DocumentReader, type DocumentWorker } from './document-reader'
 
 /** A worker that reads files in this thread, a turn later, and can be made to crash. */
 function fakeWorker() {
   const listeners: Record<string, ((value?: unknown) => void)[]> = { message: [], error: [], exit: [] }
   let posted = 0
   const worker: DocumentWorker & { crash(): void; posted(): number } = {
-    postMessage: ({ id, name, format, data }) => {
+    postMessage: (job) => {
       posted++
       setImmediate(() => {
+        const { id } = job
         try {
-          listeners.message!.forEach((l) => l({ id, result: readDocument(name, format, data) }))
+          listeners.message!.forEach((l) => l({ id, result: doJob(job) }))
         } catch (error) {
           listeners.message!.forEach((l) => l({ id, error: (error as Error).message }))
         }
@@ -59,5 +60,13 @@ describe('DocumentReader', () => {
     await expect(reading).rejects.toThrow('stopped unexpectedly')
     await reader.read('b.docx', 'word', new Uint8Array([2])).catch(() => {})
     expect(workers).toHaveLength(2)
+  })
+
+  it('takes pictures out of a file in the worker', async () => {
+    const pptx = makePptx([{ text: ['Hi'] }], { 'ppt/media/image1.png': new Uint8Array([1, 2]) })
+    const reader = new DocumentReader(fakeWorker)
+    expect(await reader.pictures(pptx, ['ppt/media/image1.png', 'ppt/media/gone.png'])).toEqual({
+      'ppt/media/image1.png': new Uint8Array([1, 2]),
+    })
   })
 })

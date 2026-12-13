@@ -1,18 +1,8 @@
 import { audioType } from '@shared/audio'
 import { DOCUMENT_FORMATS, documentFormat, exportTip } from '@shared/documents'
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE } from '@shared/images'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
-
-/** Image types both Anthropic and OpenAI accept. */
-export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
-
-/**
- * Images are sent at most this big on their longest side. Anthropic shrinks anything larger to
- * about this size before the model sees it, so extra pixels only cost upload time and tokens.
- */
-const MAX_IMAGE_EDGE = 1568
-/** Anthropic refuses images over 5 MB; this leaves room. */
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 /**
  * Scales an image down to what models actually use, keeping its format (so screenshots stay PNG

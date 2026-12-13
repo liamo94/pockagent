@@ -100,6 +100,20 @@ export const sendPdfAsText = (pdf: Pick<AttachmentMeta, 'id' | 'name'>, asText: 
     }),
   )
 
+/**
+ * Sends a Word or PowerPoint file already in the chat with or without its pictures from now on
+ * (8.10), with Undo in the toast to switch it back.
+ */
+export const sendPictures = (file: Pick<AttachmentMeta, 'id' | 'name'>, send: boolean): void =>
+  reportErrors(
+    api.attachments.sendPictures(file.id, send).then(() =>
+      toast(`${file.name} goes ${send ? 'with' : 'without'} its pictures from now on.`, {
+        description: 'The next reply writes the chat to the cache again.',
+        action: { label: 'Undo', onClick: () => reportErrors(api.attachments.sendPictures(file.id, !send)) },
+      }),
+    ),
+  )
+
 /** Has an image already in the chat described for models that can't see (6.29), and says so. */
 export const describeSentImage = (image: Pick<AttachmentMeta, 'id' | 'name'>): void => {
   const describing = toast.loading(`Describing ${image.name}…`)

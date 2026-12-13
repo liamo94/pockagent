@@ -1009,8 +1009,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   (`core/ai/context/office.ts`). No model reads them directly. Each is a zip of XML files, read
   with `fflate` and `saxes`, the way T3 Code does it.
   - **Word** (`.docx`) becomes Markdown-ish text: headings as `#`, list items as `-`, tables as
-    Markdown tables. A text box's text goes after the paragraph it's anchored in. Pictures,
-    headers, footers and footnotes are left out.
+    Markdown tables. A text box's text goes after the paragraph it's anchored in. Headers,
+    footers and footnotes are left out; pictures and charts go as below (8.10).
   - **Fallbacks are skipped.** Newer content (a text box, an equation) is saved twice, once in
     `mc:Fallback` for older apps, so reading both said it twice.
   - **Excel** (`.xlsx`) becomes CSV, a sheet at a time under `## Sheet: name`: the fewest tokens,
@@ -1019,15 +1019,53 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     (`[h]:mm`) stays a number of days.
   - **PowerPoint** (`.pptx`) becomes each slide's text under `## Slide 1` and so on, then its
     speaker notes.
+  - **Word's and PowerPoint's pictures and charts** (8.10). Liam's choices, all as recommended:
+    - **Charts go as their numbers, to every model** (`core/ai/context/office-charts.ts`). A chart
+      is saved as XML with its values in it, not as a picture, so it goes as a line naming it
+      (title or alt text, and its kind) and a Markdown table, a row per category and a column per
+      series: `[Chart, slide 2: Revenue by quarter, a column chart]`. Percentages show as
+      percentages; past 100 rows the rest is left out and the table says so. A newer kind
+      (waterfall, treemap) is still named, saying its numbers couldn't be read. Excel stays as it
+      was: its charts only redraw cells the CSV sends.
+    - **Pictures go to models that see, where they sat** (`office-pictures.ts`). The file's text
+      is cut where each one was, after the paragraph it's in (after the table, in a table) or
+      among a slide's shapes, and a line names it, then the picture follows:
+      `[Picture 2, slide 3: Q3 revenue]` with its alt text when it has some (not a bare file
+      name, which older PowerPoint wrote there). A slide's background, pictures under 64 pixels
+      each way (bullets, icons) and repeats (the same file or bytes, like a logo on every slide)
+      are left out, and so is a picture missing from the file.
+    - **Caps:** shrunk to 1,568 pixels on the longest side, as attached images are; up to 20
+      pictures a file and 50 from files a request, newest files first. One left out keeps its line,
+      saying why.
+    - **A model that can't see gets the line only:** `[Picture 2, slide 3: Q3 revenue (a picture
+this model can't see)]`. Free, and the charts still go as numbers. Not Vision's text of each
+      picture, as 8.9 does for scans.
+    - **The chip says so:** "PowerPoint · 12 slides · 8 pictures", "· 8 pictures, not seen" when
+      the model can't see, "· without pictures" when you turned them off, and how they go on
+      hover (charts too). What the model reads shows each picture where it sits in the text.
+    - **"Send without pictures"** in a Word or PowerPoint chip's ⋯ menu in the composer, and "Send
+      without pictures from now on" (or with) on a sent one, with a toast and Undo, like a PDF's
+      Send as text. Saved with the message (`attachments.document.noPictures`). The file is still
+      named where each picture was, "(not sent)".
+    - **Files sent before 8.10** are read again from the file kept with the message the first
+      time a reply sends them (`readOldDocuments` in `core/chats/chat-runner.ts`), so they get
+      their pictures and charts; that reply writes the chat to the cache again from there.
+    - **How they're got:** not saved separately. The first reply that sends them takes them out of
+      the file in the worker, and the helper's `shrink` (`native/helper/pictures.swift`, ImageIO)
+      makes big ones small enough and turns TIFF and BMP into PNG or JPEG; PNG, JPEG, GIF and WebP
+      already small enough go as they are. `PictureReader` keeps them by attachment, so every
+      later reply sends the same bytes and the prompt cache still matches. EMF, WMF and SVG can't
+      go: no model takes them and macOS can't draw them, so their line says so. Off a Mac, only
+      pictures already small enough go.
   - **The original is kept,** with its text (`attachments.document`, `extracted_text`), so
     Open an attachment (4.15) can open the real file. The chip says what's in it: "Word · 1,200
     words", "Excel · 3 sheets", "PowerPoint · 12 slides".
   - **Limits:** 20 MB to attach, 64 MB of XML unpacked, and a million characters of text, about
     250K tokens; past that the text says the rest is left out. The 64 MB counts the bytes that
     actually come out, unpacked a slice at a time, not the sizes the zip claims: a zip bomb can
-    claim to be small and unpack to gigabytes. Pictures aren't unpacked, so they don't count. A
-    file past it is refused as too big to read. A file with a password isn't a zip, so it's
-    refused with a toast saying to remove the password.
+    claim to be small and unpack to gigabytes. Pictures count apart, up to 64 MB of their own
+    (8.10). A file past it is refused as too big to read. A file with a password isn't a zip, so
+    it's refused with a toast saying to remove the password.
   - **Read in a worker thread** (`DocumentReader`, `office-worker.ts`), so main never waits: a
     100,000-row spreadsheet (4 MB) takes about 0.7 s to read, and in main that held up streamed
     replies and every other request meanwhile; now main stalls 3 ms at most. The last 8 files read

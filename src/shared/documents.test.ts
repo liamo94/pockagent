@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { documentFormat, documentSummary, exportTip } from './documents'
+import type { AttachmentMeta, DocumentPicture } from './types'
+import {
+  documentFormat,
+  documentLine,
+  documentRuns,
+  documentSummary,
+  exportTip,
+  pictureMarker,
+  picturePlan,
+  PICTURES_A_FILE,
+  PICTURES_A_REQUEST,
+} from './documents'
 
 describe('documents', () => {
   it('knows Office files by their extension', () => {
@@ -32,5 +43,83 @@ describe('documents', () => {
     expect(documentSummary({ format: 'word', words: 1200, parts: 0 })).toBe('1,200 words')
     expect(documentSummary({ format: 'excel', words: 0, parts: 1 })).toBe('1 sheet')
     expect(documentSummary({ format: 'powerpoint', words: 0, parts: 12 })).toBe('12 slides')
+  })
+})
+
+describe('pictures in Office files (8.10)', () => {
+  const pictures = (n: number, extra: Partial<DocumentPicture> = {}): DocumentPicture[] =>
+    Array.from({ length: n }, (_, i) => ({ at: 0, path: `ppt/media/image${i}.png`, ...extra }))
+  const file = (id: string, n: number, more: Partial<NonNullable<AttachmentMeta['document']>> = {}) => ({
+    id,
+    kind: 'document' as const,
+    name: `${id}.pptx`,
+    mediaType: '',
+    size: 1,
+    document: { format: 'powerpoint' as const, chars: 1, words: 1, parts: 1, pictures: pictures(n), ...more },
+  })
+  const user = (...attachments: ReturnType<typeof file>[]) => ({ role: 'user' as const, attachments })
+
+  it('sends up to 20 of a file’s pictures and 50 a request, newest files first', () => {
+    const plan = picturePlan([user(file('old', 20)), user(file('mid', 20)), user(file('new', 25))], true)
+    const count = (id: string, going: string) => plan.get(id)!.filter((g) => g === going).length
+    expect(count('new', 'sent')).toBe(PICTURES_A_FILE)
+    expect(count('new', 'file-cap')).toBe(5)
+    expect(count('mid', 'sent')).toBe(20)
+    expect(count('old', 'sent')).toBe(PICTURES_A_REQUEST - 40)
+    expect(count('old', 'request-cap')).toBe(10)
+  })
+
+  it('says why a picture doesn’t go', () => {
+    const emf = {
+      ...file('emf', 0),
+      document: { ...file('emf', 0).document, pictures: pictures(1, { unreadable: 'EMF' }) },
+    }
+    expect(picturePlan([user(file('a', 1), emf)], false)).toEqual(
+      new Map([
+        ['a', ['unseen']],
+        ['emf', ['unreadable']],
+      ]),
+    )
+    expect(picturePlan([user(file('a', 1, { noPictures: true }))], true).get('a')).toEqual(['off'])
+    // Before the latest summary, nothing is sent.
+    expect(picturePlan([user(file('a', 1)), { role: 'summary', attachments: [] }], true).size).toBe(0)
+  })
+
+  it('names a picture by where it sat and why it isn’t there', () => {
+    const p = { at: 0, path: 'x.png', slide: 3, alt: 'Q3 revenue' }
+    expect(pictureMarker(p, 1, 'sent')).toBe('[Picture 2, slide 3: Q3 revenue]')
+    expect(pictureMarker({ at: 0, path: 'x.png' }, 0, 'unseen')).toBe("[Picture 1 (a picture this model can't see)]")
+    expect(pictureMarker({ at: 0, path: 'x.emf', unreadable: 'EMF' }, 0, 'unreadable')).toBe(
+      "[Picture 1 (a picture in EMF, a format that can't be sent)]",
+    )
+  })
+
+  it('cuts the text where shown pictures sat, and runs on past the rest', () => {
+    const text = 'One\n\nTwo'
+    const list = [
+      { at: 3, path: 'a.png' },
+      { at: 8, path: 'b.png' },
+    ]
+    const marker = (i: number) => `[${i}]`
+    expect(documentRuns(text, list, marker, () => true)).toEqual([
+      { text: 'One\n\n[0]' },
+      { picture: 0 },
+      { text: 'Two\n\n[1]' },
+      { picture: 1 },
+    ])
+    expect(documentRuns(text, list, marker, (i) => i === 1)).toEqual([
+      { text: 'One\n\n[0]\n\nTwo\n\n[1]' },
+      { picture: 1 },
+    ])
+    expect(documentRuns(text, list, marker, () => false)).toEqual([{ text: 'One\n\n[0]\n\nTwo\n\n[1]' }])
+  })
+
+  it('says on the chip how the pictures go', () => {
+    const info = { format: 'powerpoint' as const, words: 9, parts: 12, pictures: pictures(8), charts: 2 }
+    expect(documentSummary(info)).toBe('12 slides · 8 pictures')
+    expect(documentLine(info, { sees: true }).title).toContain('Its 2 charts go as tables')
+    expect(documentLine(info, { sees: false }).text).toBe('12 slides · 8 pictures, not seen')
+    expect(documentLine(info, { off: true, sees: true }).text).toBe('12 slides · without pictures')
+    expect(documentLine({ ...info, pictures: [] }, { sees: true }).text).toBe('12 slides')
   })
 })

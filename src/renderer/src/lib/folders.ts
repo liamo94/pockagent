@@ -1,10 +1,11 @@
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
 import type { FileStamp, FolderListing } from '@shared/folders'
+import { IMAGE_TYPES } from '@shared/images'
 import { fitRange, numberedLines, rangeText, type LineRange } from '@shared/linked-lines'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
-import { fileToAttachment, IMAGE_TYPES } from './attachments'
+import { fileToAttachment } from './attachments'
 import { addToDraft, draftAttachment, revokeUrls, useStore, type Draft, type DraftAttachment } from './store'
 
 /**

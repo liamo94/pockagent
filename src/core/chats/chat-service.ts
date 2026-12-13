@@ -25,7 +25,7 @@ import type {
   ReplyFormat,
   RequestLabel,
 } from '@shared/types'
-import { buildContext, pinnedText, type BuiltContext } from '../ai/context/build-context'
+import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '../ai/context/build-context'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -74,6 +74,8 @@ interface Deps {
    * attaching it started. Only the typed text by default.
    */
   readPdf?: (name: string, data: Uint8Array) => Promise<ReadPdf>
+  /** Word's and PowerPoint's pictures, ready to send to a model that sees (PictureReader, 8.10). */
+  loadPictures?: LoadPictures
 }
 
 interface NextRequest {
@@ -329,6 +331,17 @@ export class ChatService {
   async sendPdfAsText(attachmentId: string, asText: boolean): Promise<void> {
     const changed = await this.deps.store.setPdfAsText(attachmentId, asText)
     if (!changed) throw new Error('That PDF is no longer in the chat.')
+    this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
+  }
+
+  /**
+   * Sends a Word or PowerPoint file already in a chat with or without its pictures from now on
+   * (8.10). Like switching a PDF to text, the request changes from that message on, so the next
+   * reply misses the prompt cache there.
+   */
+  async sendPictures(attachmentId: string, send: boolean): Promise<void> {
+    const changed = await this.deps.store.setDocumentPictures(attachmentId, send)
+    if (!changed) throw new Error('That file is no longer in the chat.')
     this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
   }
 

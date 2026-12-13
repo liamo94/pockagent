@@ -17,7 +17,7 @@ import { linkedLines, rangeLabel } from '@shared/linked-lines'
 import { commandOf } from '@shared/shell-commands'
 import { pageSummary } from '@shared/pages'
 import type { PdfWhy } from '@shared/pdf'
-import { DOCUMENT_FORMATS, documentSummary } from '@shared/documents'
+import { DOCUMENT_FORMATS, documentLine } from '@shared/documents'
 import type { AudioInfo, ChatLink, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -98,6 +98,7 @@ export function AttachmentChip({
   imageUrl,
   pdf,
   document,
+  seesImages = true,
   audio,
   page,
   chat,
@@ -119,7 +120,10 @@ export function AttachmentChip({
   /** An image described for models that can't see (6.29): they read that in its place. */
   described?: boolean
   pdf?: PdfSending
-  document?: DocumentInfo
+  /** An Office file's format and what's in it, and whether you turned its pictures off (8.10). */
+  document?: DocumentInfo & { noPictures?: boolean | undefined }
+  /** Whether the model sees images, for what an Office file's chip says of its pictures. */
+  seesImages?: boolean
   /** Audio's length and words. */
   audio?: AudioInfo
   /** A page's site and words. */
@@ -192,14 +196,7 @@ export function AttachmentChip({
             )}
             {lines && <div className="truncate text-muted-foreground">{rangeLabel(lines.range)}</div>}
             {pdf && <PdfLine pdf={pdf} />}
-            {document && (
-              <div
-                className="truncate text-muted-foreground"
-                title="Sent as its text: pictures and formatting are left out."
-              >
-                {DOCUMENT_FORMATS[document.format].name} · {documentSummary(document)}
-              </div>
-            )}
+            {document && <DocumentLine document={document} seesImages={seesImages} />}
             {audio && <div className="truncate text-muted-foreground">{audioSummary(audio)}</div>}
             {page &&
               (page.thin ? (
@@ -380,6 +377,22 @@ function PdfLine({ pdf }: { pdf: PdfSending }) {
     <div className="truncate text-muted-foreground" title={why}>
       {pages} · {pdf.asFile ? 'PDF' : 'text'}
       {pdf.onToggle && <Toggle onClick={pdf.onToggle}>{pdf.asFile ? 'Send as text' : 'Send as PDF'}</Toggle>}
+    </div>
+  )
+}
+
+/** "PowerPoint · 12 slides · 8 pictures", and how its pictures go on hover (8.10). */
+function DocumentLine({
+  document,
+  seesImages,
+}: {
+  document: DocumentInfo & { noPictures?: boolean | undefined }
+  seesImages: boolean
+}) {
+  const line = documentLine(document, { off: document.noPictures, sees: seesImages })
+  return (
+    <div className="truncate text-muted-foreground" title={line.title}>
+      {DOCUMENT_FORMATS[document.format].name} · {line.text}
     </div>
   )
 }

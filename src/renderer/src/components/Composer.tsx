@@ -284,6 +284,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         pdfText ??
         (input.page || input.chat ? new TextDecoder().decode(input.data) : undefined),
     })
+    // A Word or PowerPoint file's pictures can stay behind (8.10).
+    if (input.document?.pictures?.length) {
+      actions.menu.push({
+        label: input.noPictures ? 'Send with pictures' : 'Send without pictures',
+        run: () =>
+          updateDraft(chatId, (draft) => ({
+            ...draft,
+            attachments: draft.attachments.map((p) =>
+              p.key === key ? { ...p, input: { ...p.input, noPictures: !p.input.noPictures } } : p,
+            ),
+          })),
+      })
+    }
     // A linked chat (8.4) can go as the other form, or have its summary written again.
     if (input.chat) {
       const relink = (form: ChatLink['form']): void => reportErrors(relinkChat(chatId, key, form))
@@ -668,7 +681,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   name={p.input.name}
                   imageUrl={p.url}
                   pdf={pdfs.sending(p, () => toggleText(p.key))}
-                  document={p.input.document}
+                  document={p.input.document && { ...p.input.document, noPictures: p.input.noPictures }}
+                  seesImages={seesImages(modelInfo)}
                   audio={p.input.audio}
                   page={p.input.page}
                   chat={p.input.chat}

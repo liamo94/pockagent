@@ -241,6 +241,13 @@ export interface PockagentApi {
     /** Sends a PDF already in a chat as its text from now on (true), or as the file again (false). */
     sendPdfAsText(attachmentId: string, asText: boolean): Promise<void>
     /**
+     * A Word or PowerPoint file's pictures at `paths` (its DocumentInfo's), as they'd go to a model
+     * (8.10), for What the model reads. Each null when it couldn't be read.
+     */
+    pictures(file: AttachmentFile, paths: string[]): Promise<({ mediaType: string; data: Uint8Array } | null)[]>
+    /** Sends a Word or PowerPoint file already in a chat with its pictures from now on (true), or without (8.10). */
+    sendPictures(attachmentId: string, send: boolean): Promise<void>
+    /**
      * Has a model that can see describe an image in the composer, for models that can't, its cost
      * under `chatId` ('' for a new chat). Resolves to the description. Throws a sentence to show you.
      */
@@ -633,6 +640,8 @@ export const API_METHODS = {
     transcriptionLanguages: true,
     text: true,
     sendPdfAsText: true,
+    pictures: true,
+    sendPictures: true,
     describeImage: true,
     describeSentImage: true,
     fetchLink: true,

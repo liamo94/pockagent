@@ -8,6 +8,26 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: where a picture sits in the request matters (8.10 Office pictures)
+
+- **A request is a sequence, and images can sit anywhere in it.** The model reads text and images
+  in the order they come, so a slide's picture placed right after the slide's title is read as
+  part of that slide. Put at the end of the file, the model would have to guess which slide it
+  belonged to. A line before it (`[Picture 2, slide 3: …]`) gives it a name the model can use in
+  its answer.
+- **A chart is data before it's a picture.** Office saves the numbers inside the chart, so
+  sending them as a table costs a few dozen tokens and reaches models that can't see. A picture of
+  the same chart costs about 1,600 tokens, and the model would have to read the numbers off the
+  bars, which is where vision models make mistakes.
+- **Images cost by their size in pixels.** Anthropic charges about width × height / 750 tokens and
+  shrinks anything bigger than about 1,568 pixels on a side first, so a 6,000-pixel photo costs
+  the same as a 1,568-pixel one, and sending the big one only wastes upload time.
+- **The prompt cache needs the same bytes.** Each reply sends the whole chat again, and the cache
+  only matches a request that's identical from the start. A picture shrunk again with slightly
+  different bytes would break the match from that message on, so the shrunk pictures are kept.
+
+See [context](concepts/context.md#office-files).
+
 ## 2026-12-12: reading a picture of text is its own model (8.9 Scans)
 
 - **A scan is pixels, so getting text out of it takes a model that reads letters.** macOS's text

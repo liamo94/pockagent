@@ -15,7 +15,7 @@ src/
   renderer/  The React UI.
 native/
   helper/    pockagent's Swift helper, for the macOS frameworks JavaScript can't reach (Apple
-             Intelligence, transcription, reading scanned pages). scripts/build-helper.mjs builds it into out/helper;
+             Intelligence, transcription, reading scanned pages, shrinking pictures). scripts/build-helper.mjs builds it into out/helper;
              core runs it.
 ```
 
@@ -35,8 +35,9 @@ core/
     models/       Providers and models. definition.ts is the shape every provider has;
                   providers/ has one file each; registry.ts connects them to your keys.
     harness/      Running outside programs as models. claude-code/ wraps the Claude Code CLI;
-                  helper/ runs pockagent's Swift helper (Apple Intelligence, transcription, and
-                  recognize-text.ts, which reads scanned PDF pages with Vision).
+                  helper/ runs pockagent's Swift helper (Apple Intelligence, transcription,
+                  recognize-text.ts, which reads scanned PDF pages with Vision, and
+                  shrink-pictures.ts, which shrinks Office files' pictures to send).
     context/      buildContext: saved messages in, what the model sees out. estimateTokens
                   says roughly how many tokens that is, and chatSize starts it from the
                   provider's count of the last reply. Summariser sums up a run of messages;
@@ -44,7 +45,10 @@ core/
                   for models that can't read PDFs (shared/pdf.ts decides which), and scans.ts reads its
                   scanned pages with Vision, once a PDF (8.9). office.ts,
                   run in a worker thread by document-reader.ts,
-                  turns Word, Excel and PowerPoint files into text. folder.ts lists a folder
+                  turns Word, Excel and PowerPoint files into text, over the zip and XML
+                  helpers in office-files.ts; office-charts.ts turns their charts into tables,
+                  and office-pictures.ts notes where their pictures sat and, with PictureReader,
+                  gets them ready to send (8.10). folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
                   link and keeps its article as Markdown. describe-image.ts has a model that
                   sees write down an image, for models that can't.

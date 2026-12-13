@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app, shell } from 'electron'
@@ -20,6 +21,7 @@ export const attachmentsApi = ({
   transcriber,
   helper,
   scans,
+  pictures,
   settings,
   store,
   chats,
@@ -91,6 +93,13 @@ export const attachmentsApi = ({
       return found.text ?? (found.mediaType.startsWith('text/') ? new TextDecoder().decode(found.data) : null)
     },
     sendPdfAsText: (id, asText) => chats.sendPdfAsText(id, asText),
+    pictures: async (file, paths) => {
+      const { data } = await bytesOf(file)
+      // One in the composer is kept by its bytes, as it has no ID yet.
+      const id = 'id' in file ? file.id : `draft:${createHash('sha1').update(data).digest('hex')}`
+      return pictures.read(id, data, paths)
+    },
+    sendPictures: (id, send) => chats.sendPictures(id, send),
     describeImage: (mediaType, data, chatId) => chats.describeImage(chatId, { mediaType, data }),
     describeSentImage: (id) => chats.describeSentImage(id),
     open: async (file, how) => {
