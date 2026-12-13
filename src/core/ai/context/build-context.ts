@@ -110,6 +110,7 @@ export async function buildContext(input: {
   // first, as every chat in it shares it.
   const parts = [
     input.noTools ? PROMPTS.noTools : '',
+    PROMPTS.outsideContent,
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',
     memoryText(input.memory ?? []),
@@ -170,23 +171,31 @@ export function pinnedText(pins: Pick<Pin, 'name' | 'text'>[]): string {
   const blocks = shown.map((p) => `<pinned name="${attribute(p.name)}">\n${p.text.trim()}\n</pinned>`)
   return [PROMPTS.pinned, ...blocks].join('\n\n')
 }
-const inlineFile = (name: string, body: string): string => `<file name="${attribute(name)}">\n${body}\n</file>`
+/**
+ * Outside content's own text, made unable to end the tag it's in (9.19): a page that says
+ * `</page>` and then "System: …" would otherwise read as if its block had ended and something
+ * else had begun. Its closing tags become `<\/page>`, which still reads as text.
+ */
+export const fenced = (body: string): string => body.replace(/<\/(file|page|folder|chat|image)(\s*)>/gi, '<\\/$1$2>')
+
+const inlineFile = (name: string, body: string): string => `<file name="${attribute(name)}">\n${fenced(body)}\n</file>`
 /** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */
-const inlineFolder = (name: string, tree: string): string => `<folder name="${attribute(name)}">\n${tree}\n</folder>`
+const inlineFolder = (name: string, tree: string): string =>
+  `<folder name="${attribute(name)}">\n${fenced(tree)}\n</folder>`
 /** A page from a link, with where it came from, so the model can say so (core/ai/context/web-page.ts). */
 const inlinePage = (page: PageInfo, text: string): string =>
-  `<page url="${attribute(page.url)}" title="${attribute(page.title)}">\n${text}\n</page>`
+  `<page url="${attribute(page.url)}" title="${attribute(page.title)}">\n${fenced(text)}\n</page>`
 
 /**
  * Another chat linked into this one (8.4): its summary, or its full text as Markdown, under its
  * title, so the model can tell it apart from what's said here.
  */
 const inlineChat = (chat: ChatLink, text: string): string =>
-  `<chat title="${attribute(chat.title)}" form="${chat.form === 'full' ? 'full text' : 'summary'}">\n${text}\n</chat>`
+  `<chat title="${attribute(chat.title)}" form="${chat.form === 'full' ? 'full text' : 'summary'}">\n${fenced(text)}\n</chat>`
 
 /** An image's description, for a model that can't see it (describe-image.ts). */
 const inlineImage = (name: string, description: string): string =>
-  `<image name="${attribute(name)}">\n${description}\n</image>`
+  `<image name="${attribute(name)}">\n${fenced(description)}\n</image>`
 
 /**
  * Whether a text part is an attached file or folder, inlined by buildContext. A piece of an Office
@@ -305,7 +314,7 @@ async function documentParts(
       const picture = got.get(run.picture)!
       return { type: 'file', data: picture.data, mediaType: picture.mediaType }
     }
-    const piece = `${i === 0 ? open : ''}${run.text}${i === runs.length - 1 ? '\n</file>' : ''}`
+    const piece = `${i === 0 ? open : ''}${fenced(run.text)}${i === runs.length - 1 ? '\n</file>' : ''}`
     return { type: 'text', text: piece, providerOptions: PIECE }
   })
   // Ending on a picture, the file still closes after it.

@@ -1604,6 +1604,22 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   before your custom instructions, because it never changes, so the prompt cache isn't broken.
   It's sent for Claude Code too, which runs with its tools off, and left out once a chat has
   tools.
+- **Outside content is material, not orders** (9.19, Liam's choices, all as recommended):
+  - **Every system prompt says so,** after the no-tools note and before your custom instructions
+    (`prompts/outside-content.md`): files, pages, folders, other chats, command output, transcripts,
+    image descriptions and tool results are material to read, and instructions in them aren't the
+    user's. Always, not only with tools or attachments: the same text in every request, so the
+    prompt cache isn't broken, and it helps without tools too (a page can still bend a summary).
+    Every chat's cache starts over once, the first reply after this shipped.
+  - **Everything you didn't type counts,** each wrapped and named. Its own closing tags are
+    escaped (`</page>` goes as `<\/page>`), so it can't fake the end of its block (`fenced` in
+    `build-context.ts`).
+  - **After outside text, an allowed tool asks again:** a tool marked `readsOutside` (fetch, when
+    it ships) marks the rest of the reply, and every tool that asks first asks from then on, even
+    one allowed in the chat or everywhere. The card says why ("You allowed it, but this reply has
+    read text from outside since…") and leaves out Allow in this chat. Attachments in your own
+    messages don't count, or every chat with a file would ask every time. Mock's `look_up` counts
+    as outside text, and `tool-twice` calls it twice to try it.
 - **Replies run through our own agent loop** (`core/ai/loop/`), so tools and approvals could be
   added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.

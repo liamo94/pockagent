@@ -36,7 +36,16 @@ export type AgentEvent =
   /** A piece of thinking. Empty when the model starts thinking, before any of it arrives. */
   | { type: 'reasoning'; text: string }
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: unknown; state: ToolState }
-  | { type: 'tool-state'; toolCallId: string; state: ToolState; output?: unknown; error?: string; reason?: string }
+  | {
+      type: 'tool-state'
+      toolCallId: string
+      state: ToolState
+      output?: unknown
+      error?: string
+      reason?: string
+      /** It asks though you'd allowed it: the reply has read outside text since (9.19). */
+      askedAgain?: true
+    }
   /** A model call failed before saying anything; trying again after `delay` ms. */
   | { type: 'retrying'; attempt: number; delay: number; reason: string }
   /**
@@ -66,6 +75,11 @@ export interface AgentRun {
   output?: ReplyFormat
   /** A safety stop so a confused model can't loop forever. */
   maxSteps?: number
+  /**
+   * The reply has read outside text already: a Retry that picks up after its tools (9.2), one of
+   * which brought some in. Every tool that asks first asks, as later in the run (9.19).
+   */
+  readOutside?: boolean
 }
 
 export interface AgentResult {
@@ -80,6 +94,9 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
   const tools = toSdkTools(run.tools)
   const maxSteps = run.maxSteps ?? 20
   let usage = NO_USAGE
+  // Whether a tool has brought outside text into this run (9.19), after which every tool that asks
+  // first asks, allowed or not: that text could have asked for the call.
+  const read = { outside: !!run.readOutside }
 
   for (let step = 1; ; step++) {
     // 1. One model call. Its reply streams in as parts.
@@ -101,7 +118,7 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
 
     // Run the tools and send the results back. 3. Then loop.
     const results: ToolResultPart[] = []
-    for (const call of reply.calls) results.push(await runTool(run, call, onEvent))
+    for (const call of reply.calls) results.push(await runTool(run, call, onEvent, read))
     if (results.length > 0) messages.push({ role: 'tool', content: results })
   }
 }
@@ -209,6 +226,7 @@ async function runTool(
   run: AgentRun,
   call: { toolCallId: string; toolName: string; input: unknown },
   onEvent: (event: AgentEvent) => void,
+  read: { outside: boolean },
 ): Promise<ToolResultPart> {
   const { toolCallId, toolName } = call
   const result = (output: ToolResultPart['output']): ToolResultPart => ({
@@ -227,8 +245,11 @@ async function runTool(
 
   if (tool.needsApproval) {
     // Waits here, mid-loop, until you answer: the card in the reply says so only if it has to ask.
-    const answer = await run.approve({ chatId: run.chatId, toolCallId, toolName, input: call.input }, run.signal, () =>
-      onEvent({ type: 'tool-state', toolCallId, state: 'awaiting-approval' }),
+    const answer = await run.approve(
+      { chatId: run.chatId, toolCallId, toolName, input: call.input, ...(read.outside && { afterOutside: true }) },
+      run.signal,
+      (again) =>
+        onEvent({ type: 'tool-state', toolCallId, state: 'awaiting-approval', ...(again && { askedAgain: true }) }),
     )
     if (!answer.allow) {
       const reason = answer.reason
@@ -241,6 +262,7 @@ async function runTool(
   try {
     // Already checked against the schema by the SDK.
     const output = await tool.execute(call.input, { signal: run.signal })
+    if (tool.readsOutside) read.outside = true
     onEvent({ type: 'tool-state', toolCallId, state: 'done', output })
     return result(
       typeof output === 'string' ? { type: 'text', value: output } : { type: 'json', value: output as JSONValue },

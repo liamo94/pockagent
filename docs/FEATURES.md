@@ -382,8 +382,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   key afterwards and writes held back while it runs.
 - **Lock with Touch ID** (Later, optional). Ask before showing chat history. Locking the Mac
   covers most of it, and a prompt would slow the hotkey loop, so it waits for a real need.
-- **Pages and files as data, not instructions** (Phase 9). A page can carry instructions meant for
-  the model. Before tools can act, tell the model what it reads in an attachment isn't an order.
+- **Pages and files as data, not instructions** (shipped, 9.19). Every system prompt says that
+  files, pages and tool results are material, not orders; their text can't fake the end of its own
+  tag; and once a reply has read outside text, even a tool you allowed asks again.
   _Idea: prompt injection: a model can't tell your instructions from text that only looks like
   them, so anything it reads (a page, a file, a tool's result) can try to steer it. The defence is
   layers: say what's data, and ask before any tool acts._

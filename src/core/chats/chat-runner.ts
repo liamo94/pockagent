@@ -381,7 +381,12 @@ export class ChatRunner {
       this.deps.providers.holdsToSchema(model.providerId) &&
       (await this.infoOf(model))?.capabilities?.structuredOutput !== false
     const shaped = (base: ModelContext): ModelContext => (asking && !held ? askForFormat(base, asking) : base)
-    const how = { model, reasoning, ...(asking && held ? { output: asking } : {}) }
+    // A Retry that picks up after a tool that brought outside text in (9.2) has read it already (9.19).
+    const outside = this.toolsFor(model).filter((t) => t.readsOutside)
+    const readOutside = !!resuming?.parts.some(
+      (p) => p.type === 'tool' && p.state === 'done' && outside.some((t) => t.name === p.toolName),
+    )
+    const how = { model, reasoning, readOutside, ...(asking && held ? { output: asking } : {}) }
     let sent = shaped(context)
     let attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
@@ -448,7 +453,12 @@ export class ChatRunner {
   /** One go at the agent loop. Never throws: a failure comes back as its kind and sentence. */
   private async attempt(
     chatId: string,
-    { model, reasoning, output }: { model: ModelRef; reasoning: ReasoningLevel; output?: ReplyFormat },
+    {
+      model,
+      reasoning,
+      output,
+      readOutside,
+    }: { model: ModelRef; reasoning: ReasoningLevel; output?: ReplyFormat; readOutside?: boolean },
     label: RequestLabel,
     context: ModelContext,
     run: Run,
@@ -465,6 +475,7 @@ export class ChatRunner {
           signal: run.controller.signal,
           reasoning,
           ...(output ? { output } : {}),
+          ...(readOutside ? { readOutside } : {}),
         },
         onEvent,
       )

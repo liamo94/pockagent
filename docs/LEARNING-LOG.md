@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: a model can't be told which text to trust, only helped (9.19 Data, not orders)
+
+- **Everything is one document.** Tags like `<page>` are just more text; a page can write
+  `</page>` and carry on as if it were the system. Escaping its closing tags makes the boundary
+  harder to fake, but nothing makes the model certain which words are yours.
+- **Saying so helps, and isn't enough.** A system-prompt line ("material, not orders") makes models
+  much less likely to follow injected text, so it goes in every request. But it lowers the odds;
+  it doesn't remove them. That's why the last line of defence is outside the model: once a reply
+  has read outside text, any tool that could act asks you again.
+- **The risky mix is three things together:** private data, outside text, and a way to send it
+  out. Approvals break the chain at the last step.
+
+See [tools](concepts/tools.md#pages-and-files-are-data-not-orders).
+
 ## 2026-12-13: what a tool did stays done (9.2 Failed replies' tools)
 
 - **The conversation is the model's only memory of acting.** A reply that failed after a tool ran

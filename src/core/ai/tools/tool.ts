@@ -19,6 +19,11 @@ export interface Tool<Input = unknown, Output = unknown> {
   needsApproval: boolean
   /** Only given to these providers' models (by kind): a development tool for Mock, say. */
   onlyFor?: string[]
+  /**
+   * Its result is text from outside (a web page, a file), which may carry instructions (9.19).
+   * Once one has run in a reply, a tool that asks first asks again, even if you'd allowed it.
+   */
+  readsOutside?: boolean
   execute(input: Input, context: { signal: AbortSignal }): Promise<Output>
 }
 
