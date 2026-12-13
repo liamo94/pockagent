@@ -453,3 +453,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.14 Background tasks:** ⌘K's "Do in the background…" or ⌥↩ starts a new chat that runs without
   opening, counted in the menu bar; it gets 50 steps before asking, cards wait and ping you, and a
   notification says when it's done. #223
+- **9.15 Scheduled prompts:** a saved prompt can run by itself (days at a time, or every few hours),
+  each run a background task in a new chat named after it and when it was due; a missed run runs
+  once when pockagent is back. #224

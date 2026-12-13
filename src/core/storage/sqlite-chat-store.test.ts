@@ -657,6 +657,22 @@ describe('SqliteChatStore', () => {
     expect(back).toMatchObject({ model: null, systemPrompt: null, text: 'Review this code.' })
   })
 
+  it('keeps a prompt’s schedule, counting from when it was set, and when it last ran (9.15)', async () => {
+    let now = 1_000
+    const timed = new SqliteChatStore(':memory:', () => now)
+    const brief = await timed.createPrompt('Brief')
+    expect(brief).toMatchObject({ schedule: null, scheduledAt: null })
+    const schedule = { kind: 'days' as const, days: [1, 2, 3, 4, 5], time: '09:00' }
+    now = 2_000
+    expect(await timed.updatePrompt(brief.id, { schedule })).toMatchObject({ schedule, scheduledAt: 2_000 })
+    // Another change leaves the schedule's time alone.
+    now = 3_000
+    expect(await timed.updatePrompt(brief.id, { text: 'Hi' })).toMatchObject({ schedule, scheduledAt: 2_000 })
+    await timed.markScheduled(brief.id, 4_000)
+    expect((await timed.getPrompt(brief.id))?.scheduledAt).toBe(4_000)
+    expect(await timed.updatePrompt(brief.id, { schedule: null })).toMatchObject({ schedule: null, scheduledAt: null })
+  })
+
   it('keeps a saved prompt’s attachments, served like a message’s, and purges deleted ones later', async () => {
     const count = (table: string): number =>
       (rawDb(store).prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n

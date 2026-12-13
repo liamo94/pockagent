@@ -212,6 +212,8 @@ export interface ChatStore {
   /** One saved prompt, or null if it's gone. */
   getPrompt(id: string): Promise<SavedPrompt | null>
   createPrompt(name: string): Promise<SavedPrompt>
+  /** Notes that a scheduled prompt ran (9.15): its next run is a time due after `at`. */
+  markScheduled(id: string, at: number): Promise<void>
   updatePrompt(id: string, patch: SavedPromptPatch): Promise<SavedPrompt>
   deletePrompt(id: string): Promise<void>
 

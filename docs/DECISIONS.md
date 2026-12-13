@@ -1755,6 +1755,20 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Scheduled prompts** (9.15, `shared/schedule.ts`, `core/chats/scheduler.ts`, `QuickChats.scheduled`,
+  Liam's choices, all as recommended). See [agent loop](concepts/agent-loop.md).
+  - **On a saved prompt:** Settings → Saved prompts → Schedule: Off, Every day, Weekdays, On days… (tick
+    them) at a time, or every 1, 2, 3, 4, 6, 8 or 12 hours from midnight (`prompts.schedule`). The
+    Mac's own time. Setting or changing it counts from then (`prompts.scheduled_at`), so a time
+    already past today waits for its next day.
+  - **Each run** is a background task (9.14) in a new chat, with the prompt's text (`{{date}}` and
+    `{{clipboard}}` filled in), model (the default if it's gone), instructions, files and reply shape,
+    titled "Morning brief · Mon 14 Dec, 09:00" (kept, not renamed by a model). Cards wait and ping
+    you, as for any task.
+  - **Missed runs:** checked each minute, when the Mac wakes and when pockagent opens; one that came
+    due since it last ran runs once, however many it missed, and its title says when it was due. It's
+    marked as run before it starts, so a failing one waits for its next time (a toast says why).
+  - Only while pockagent is open (a follow-up could use a launch agent).
 - **Background tasks** (9.14, `QuickChats.task`, `chats.task`, Liam's choices, all as recommended).
   See [agent loop](concepts/agent-loop.md).
   - **Started from anywhere:** ⌘K → "Do in the background…" (or typing "in the background …"), ⌥↩

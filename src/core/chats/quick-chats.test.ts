@@ -74,6 +74,23 @@ describe('QuickChats', () => {
     await expect(quick.task('  ', defaults)).rejects.toThrow(/what it should do/)
   })
 
+  it('runs a scheduled prompt as a background task named after it and when it was due (9.15)', async () => {
+    const { store, send, quick } = setup()
+    const prompt = await store.createPrompt('Morning brief')
+    await store.updatePrompt(prompt.id, { text: 'What’s on {{date}}?', model: opus, systemPrompt: 'Be brief.' })
+    const due = new Date(2026, 11, 14, 9, 0)
+    const chatId = await quick.scheduled((await store.getPrompt(prompt.id))!, due)
+    expect(send).toHaveBeenCalledWith(chatId, 'What’s on Monday, 7 December 2026?', [], { format: null })
+    // Its model isn't offered now (only Sonnet is), so the run takes the default rather than failing.
+    expect(await store.getChat(chatId)).toMatchObject({
+      model: sonnet,
+      systemPrompt: 'Be brief.',
+      task: true,
+      title: 'Morning brief · Mon 14 Dec, 09:00',
+      titleSource: 'user',
+    })
+  })
+
   it('starts a new chat on the default model when you haven’t picked one', async () => {
     const { store, quick } = setup()
     const chatId = await quick.ask('Hi', defaults)

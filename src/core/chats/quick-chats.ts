@@ -1,9 +1,10 @@
 import { sameModel } from '@shared/model-ref'
-import { placeholdersIn } from '@shared/placeholders'
+import { fillPlaceholders, placeholdersIn } from '@shared/placeholders'
+import { dueText } from '@shared/schedule'
 import { describeSecrets, findSecrets, maskSecrets, Masks } from '@shared/secrets'
 import type { SelectionChoice } from '@shared/selection-actions'
 import { replyFormat } from '@shared/structured'
-import type { AppEvent, AttachmentInput, NewChat, ReplyFormat } from '@shared/types'
+import type { AppEvent, AttachmentInput, NewChat, ReplyFormat, SavedPrompt } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SettingsStore } from '../settings/settings-store'
@@ -113,6 +114,23 @@ export class QuickChats {
     if (!text.trim() && files.length === 0) throw new Error('Say what it should do.')
     const chatId = await this.create(start, { task: true })
     await this.deps.chats.send(chatId, text.trim(), files)
+    return chatId
+  }
+
+  /**
+   * A saved prompt's scheduled run (9.15), due at `due`: a background task (9.14) in a new chat,
+   * with the prompt's text (placeholders filled in), model, instructions, files and reply shape,
+   * named after the prompt and when it was due, so a late one says so. Resolves to the chat.
+   */
+  async scheduled(prompt: SavedPrompt, due: Date): Promise<string> {
+    let model = prompt.model
+    if (model && !(await this.deps.providers.models()).some((m) => sameModel(m, model))) model = null
+    const chatId = await this.create({ model, systemPrompt: prompt.systemPrompt }, { task: true })
+    await this.deps.store.updateChat(chatId, { title: `${prompt.name} · ${dueText(due)}`, titleSource: 'user' })
+    const files = await promptFiles(this.deps.store, prompt, this.deps.readDocument)
+    const clipboard = await this.placeholderClipboard(prompt.text)
+    const message = fillPlaceholders(prompt.text, { clipboard, date: this.deps.date(), selection: '' }).text.trim()
+    await this.deps.chats.send(chatId, message || prompt.name, files, { format: replyFormat(prompt) })
     return chatId
   }
 

@@ -1,7 +1,7 @@
 import { unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, dialog, nativeTheme, shell } from 'electron'
+import { app, dialog, nativeTheme, powerMonitor, shell } from 'electron'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
 import { chooseTranscription, Transcriber } from '@core/ai/transcription'
@@ -31,6 +31,7 @@ import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/provid
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
 import { QuickChats } from '@core/chats/quick-chats'
+import { Scheduler } from '@core/chats/scheduler'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
@@ -516,19 +517,35 @@ async function start(): Promise<void> {
     }
   }
 
+  const quick = new QuickChats({
+    store,
+    chats,
+    providers,
+    settings,
+    emit,
+    clipboardText: () => clipboard.text(),
+    date: () => today(new Date(), app.getLocale()),
+    readDocument: (name, format, data) => documents.read(name, format, data),
+  })
+  // Saved prompts on a schedule (9.15): checked each minute, on waking and now, each due one run once.
+  const scheduler = new Scheduler({
+    store,
+    run: (prompt, due) => quick.scheduled(prompt, due),
+    onError: (prompt, error) =>
+      emit({
+        type: 'toast',
+        kind: 'error',
+        message: `“${prompt.name}” couldn’t run on its schedule. ${error.message}`,
+      }),
+  })
+  const scheduleTimer = setInterval(() => void scheduler.check(), 60_000)
+  powerMonitor.on('resume', () => void scheduler.check())
+  setTimeout(() => void scheduler.check(), 5_000)
+
   const ctx: AppContext = {
     store,
     chats,
-    quick: new QuickChats({
-      store,
-      chats,
-      providers,
-      settings,
-      emit,
-      clipboardText: () => clipboard.text(),
-      date: () => today(new Date(), app.getLocale()),
-      readDocument: (name, format, data) => documents.read(name, format, data),
-    }),
+    quick,
     providers,
     transcriber: new Transcriber({
       model: (name, watch, chatId) =>
@@ -630,6 +647,7 @@ async function start(): Promise<void> {
   app.on('will-quit', () => {
     for (const file of watchedMcpFiles) unwatchFile(file)
     clearInterval(purgeTimer)
+    clearInterval(scheduleTimer)
     store.close()
     clearCopies()
     clearAudioFiles()

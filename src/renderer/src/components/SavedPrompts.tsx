@@ -25,6 +25,7 @@ import { useStore } from '@/lib/store'
 import { AttachmentChip } from './AttachmentChip'
 import { ModelRow } from './ModelPicker'
 import { ReplyShapeEditor } from './ReplyShape'
+import { ScheduleEditor } from './ScheduleEditor'
 import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
@@ -254,6 +255,8 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
       </div>
 
       <ReplyShapeEditor shape={prompt.shape} onChange={(shape) => update({ shape })} />
+
+      <ScheduleEditor schedule={prompt.schedule} onChange={(schedule) => update({ schedule })} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         {prompt.attachments.map((a) => (
