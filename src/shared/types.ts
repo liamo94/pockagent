@@ -408,7 +408,7 @@ export interface AttachmentMeta {
  * a tool call, more text. User messages are a single text part (attachments sit alongside).
  * See docs/concepts/messages-and-parts.md.
  */
-export type MessagePart = TextPart | ReasoningPart | ToolPart | SourcePart | SteerPart | StepLimitPart
+export type MessagePart = TextPart | ReasoningPart | ToolPart | SourcePart | SteerPart | StepLimitPart | SignInPart
 
 /**
  * A message you sent while the reply was between tool steps (9.5): the model read it before its
@@ -424,6 +424,20 @@ export interface StepLimitPart {
   type: 'step-limit'
   steps: number
   state: 'asking' | 'kept-going' | 'stopped'
+}
+
+/**
+ * An MCP server on the web needs you to sign in (9.7): before the reply's first step, or when its
+ * sign-in ran out mid-reply. The reply waits on it; then what happened.
+ */
+export interface SignInPart {
+  type: 'sign-in'
+  serverId: string
+  server: string
+  /** Asking; your browser is open at the sign-in page; done; or the reply went on without it. */
+  state: 'asking' | 'signing-in' | 'signed-in' | 'skipped'
+  /** Why the last try didn't work, while it asks again. */
+  error?: string
 }
 
 /** A page the provider's web search drew on (9.4), listed at the end of the reply. */

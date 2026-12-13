@@ -20,6 +20,7 @@ export const messagesApi = ({ chats, store }: AppContext): ApiGroups['messages']
   regenerate: (chatId, messageId, model, fromStart) => chats.regenerate(chatId, messageId, model, !!fromStart),
   steer: async (chatId, text) => chats.steer(chatId, text),
   keepGoing: async (chatId, yes) => chats.keepGoing(chatId, yes),
+  answerSignIn: async (chatId, serverId, signIn) => chats.answerSignIn(chatId, serverId, signIn),
   edit: (chatId, messageId, text) => chats.edit(chatId, messageId, text),
   switchBranch: (chatId, messageId, step) => chats.switchBranch(chatId, messageId, step),
   deleteVersion: (chatId, messageId) => chats.deleteVersion(chatId, messageId),

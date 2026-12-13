@@ -1,9 +1,10 @@
 import { z } from 'zod'
 
 /**
- * MCP servers (9.6): programs on your Mac that offer tools over the Model Context Protocol. You
- * add them in Settings → Tools; pockagent starts each one when a chat first needs it and talks to
- * it over its stdin and stdout (core/ai/mcp/). See docs/concepts/mcp.md.
+ * MCP servers: programs that offer tools over the Model Context Protocol, on your Mac (9.6), where
+ * pockagent starts each one and talks to it over its stdin and stdout, or on the web (9.7), where it
+ * talks to it over HTTP, signing in with OAuth if it asks. You add them in Settings → MCP servers
+ * (core/ai/mcp/). See docs/concepts/mcp.md.
  */
 
 /** A server as Settings keeps it. Environment values that look secret are in the Keychain instead. */
@@ -11,8 +12,10 @@ export const mcpServerSchema = z.object({
   /** Short and fixed, from its first name: its tools are called `mcp__<id>__<tool>`. */
   id: z.string(),
   name: z.string(),
-  /** The program, found on your login shell's PATH (`npx`, `uvx`, a full path). */
-  command: z.string(),
+  /** On this Mac (`stdio`), or on the web (`http`, 9.7). */
+  type: z.enum(['stdio', 'http']).default('stdio'),
+  /** The program, found on your login shell's PATH (`npx`, `uvx`, a full path). Empty for a web server. */
+  command: z.string().default(''),
   args: z.array(z.string()).default([]),
   /** Environment variables it starts with, apart from the secret ones. */
   env: z.record(z.string(), z.string()).default({}),
@@ -20,14 +23,23 @@ export const mcpServerSchema = z.object({
   secretEnv: z.array(z.string()).default([]),
   /** The folder it starts in; your home folder when null. */
   cwd: z.string().nullable().default(null),
+  /** A web server's address (9.7). */
+  url: z.string().nullable().default(null),
+  /** Headers sent to a web server with every request, apart from the secret ones. */
+  headers: z.record(z.string(), z.string()).default({}),
+  /** The names of its headers whose values are in the Keychain (`Authorization`, `X-API-Key`). */
+  secretHeaders: z.array(z.string()).default([]),
   /** Off: it doesn't start, and no chat gets its tools. */
   enabled: z.boolean().default(true),
 })
 
 export type McpServerConfig = z.infer<typeof mcpServerSchema>
 
-/** What a server is doing. */
-export type McpServerState = 'stopped' | 'starting' | 'running' | 'error'
+/** What a server is doing. `sign-in`: a web server wants you to sign in before it answers (9.7). */
+export type McpServerState = 'stopped' | 'starting' | 'running' | 'error' | 'sign-in'
+
+/** How pockagent talks to it: stdin and stdout, the current HTTP transport, or the older one. */
+export type McpTransportKind = 'stdio' | 'streamable-http' | 'sse'
 
 /** A server as Settings shows it: what it's set to, how it's doing, and the tools it offers. */
 export interface McpServerInfo {
@@ -40,6 +52,10 @@ export interface McpServerInfo {
   tools: { name: string; title: string; description: string }[]
   /** About how many tokens its tools' definitions add to every request that has them. */
   tokens: number
+  /** How it was reached, once it has been. */
+  transport: McpTransportKind | null
+  /** Whether you're signed in to it with OAuth (9.7). */
+  signedIn: boolean
 }
 
 /** A server you're adding or changing: its settings, and its secret values to keep in the Keychain. */
@@ -47,11 +63,15 @@ export interface McpServerInput {
   /** The server being changed; missing for a new one. */
   id?: string
   name: string
+  type: 'stdio' | 'http'
   command: string
   args: string[]
   /** Every variable, secret or not. A secret one already saved can be sent as null to keep it. */
   env: Record<string, string | null>
   cwd: string | null
+  url: string | null
+  /** Every header, secret or not; a saved secret one can be sent as null to keep it. */
+  headers: Record<string, string | null>
   enabled: boolean
 }
 
@@ -94,20 +114,30 @@ export function isSecretEnv(name: string, value: string): boolean {
   return /^(sk-|ghp_|gho_|github_pat_|xox[abp]-|AKIA|AIza)/.test(value) || /^[A-Za-z0-9_\-+/=]{32,}$/.test(value)
 }
 
+/**
+ * Whether a header is a secret, to keep in the Keychain: `Authorization`, an API key, a token, a
+ * cookie.
+ */
+export const isSecretHeader = (name: string, value: string): boolean =>
+  /AUTHORIZATION|KEY|TOKEN|SECRET|COOKIE|PASSWORD/i.test(name) || isSecretEnv(name, value)
+
 /** One server read from JSON you paste, before it has an ID. */
 export interface ParsedServer {
   name: string
+  type: 'stdio' | 'http'
   command: string
   args: string[]
   env: Record<string, string>
   cwd: string | null
+  url: string | null
+  headers: Record<string, string>
 }
 
 /**
  * Servers from JSON in Claude Code's shape (`.mcp.json`, `~/.claude.json`, Claude Desktop's config):
  * `{ "mcpServers": { "github": { "command": "npx", "args": […], "env": {…} } } }`, or just the inner
- * object. Throws a sentence to show you when it can't read it, including for an HTTP server, which
- * comes later (9.7).
+ * object; a web server has a `"url"` (and maybe `"headers"`) instead. Throws a sentence to show you
+ * when it can't read it.
  */
 export function parseServersJson(text: string): ParsedServer[] {
   let parsed: unknown
@@ -118,25 +148,44 @@ export function parseServersJson(text: string): ParsedServer[] {
   }
   const record = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === 'object' && !Array.isArray(value)
+  const strings = (value: unknown): Record<string, string> =>
+    record(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, String(v)])) : {}
   if (!record(parsed)) throw new Error('Paste an object: { "mcpServers": { "name": { "command": … } } }.')
   const servers = record(parsed.mcpServers) ? parsed.mcpServers : parsed
-  // A single server pasted on its own: { "command": "npx", … }.
+  // A single server pasted on its own: { "command": "npx", … } or { "url": "https://…" }.
   const entries: [string, unknown][] =
-    typeof servers.command === 'string' ? [['server', servers]] : Object.entries(servers)
+    typeof servers.command === 'string' || typeof servers.url === 'string'
+      ? [['server', servers]]
+      : Object.entries(servers)
   if (entries.length === 0) throw new Error('There are no servers in it.')
   return entries.map(([name, value]) => {
-    if (!record(value)) throw new Error(`“${name}” isn’t a server: it needs a "command".`)
-    if (typeof value.url === 'string' || value.type === 'http' || value.type === 'sse') {
-      throw new Error(
-        `“${name}” is a server on the web. pockagent runs servers on this Mac for now; web ones come next.`,
-      )
+    if (!record(value)) throw new Error(`“${name}” isn’t a server: it needs a "command" or a "url".`)
+    if (typeof value.url === 'string') {
+      if (!/^https?:\/\//i.test(value.url)) throw new Error(`“${name}” has a "url" that isn’t a web address.`)
+      return {
+        name,
+        type: 'http' as const,
+        command: '',
+        args: [],
+        env: {},
+        cwd: null,
+        url: value.url.trim(),
+        headers: strings(value.headers),
+      }
     }
     if (typeof value.command !== 'string' || !value.command.trim()) {
-      throw new Error(`“${name}” has no "command" to run.`)
+      throw new Error(`“${name}” has no "command" to run or "url" to reach.`)
     }
-    const args = Array.isArray(value.args) ? value.args.map(String) : []
-    const env = record(value.env) ? Object.fromEntries(Object.entries(value.env).map(([k, v]) => [k, String(v)])) : {}
-    return { name, command: value.command.trim(), args, env, cwd: typeof value.cwd === 'string' ? value.cwd : null }
+    return {
+      name,
+      type: 'stdio' as const,
+      command: value.command.trim(),
+      args: Array.isArray(value.args) ? value.args.map(String) : [],
+      env: strings(value.env),
+      cwd: typeof value.cwd === 'string' ? value.cwd : null,
+      url: null,
+      headers: {},
+    }
   })
 }
 

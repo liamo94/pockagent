@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BrainIcon, ChevronRightIcon, GlobeIcon, LoaderCircleIcon, ShieldQuestionIcon, WrenchIcon } from 'lucide-react'
+import {
+  BrainIcon,
+  ChevronRightIcon,
+  GlobeIcon,
+  KeyRoundIcon,
+  LoaderCircleIcon,
+  ShieldQuestionIcon,
+  WrenchIcon,
+} from 'lucide-react'
 import { foldKey } from '@shared/open-folds'
 import type {
   MessagePart,
   ReasoningPart,
   ReplyFormat,
+  SignInPart,
   SourcePart,
   StepLimitPart,
   ToolAnswer,
@@ -90,6 +99,8 @@ export function MessageParts({
             return <SteerNote key={i} text={part.text} />
           case 'step-limit':
             return <StepLimit key={i} part={part} live={streaming} />
+          case 'sign-in':
+            return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
         }
       })}
       {streaming && tools.length > 0 && <StepLine parts={parts} />}
@@ -217,8 +228,10 @@ function StepLine({ parts }: { parts: MessagePart[] }) {
   const tools = parts.filter((p): p is ToolPart => p.type === 'tool')
   const busy = tools.findLast((p) => p.state === 'running' || p.state === 'awaiting-approval' || p.state === 'queued')
   const lastPart = parts.findLast((p) => p.type !== 'source')
+  // A sign-in card waiting (9.7) holds the reply as an approval does.
+  const signingIn = parts.some((p) => p.type === 'sign-in' && (p.state === 'asking' || p.state === 'signing-in'))
   const doing = busy
-    ? busy.state === 'awaiting-approval'
+    ? busy.state === 'awaiting-approval' || signingIn
       ? 'waiting for you'
       : busy.provider
         ? 'searching'
@@ -279,6 +292,51 @@ function SteerNote({ text }: { text: string }) {
         <div className="text-[11px] text-muted-foreground">You, between steps</div>
         <div className="selectable whitespace-pre-wrap">{text}</div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * A web MCP server wants you to sign in (9.7), before the reply's first step or when its sign-in ran
+ * out: Sign in opens your browser, and the reply carries on once you're in; Skip goes on without it.
+ * Once answered, a quiet line.
+ */
+function SignInCard({ chatId, part, live }: { chatId: string; part: SignInPart; live: boolean }) {
+  const answer = (signIn: boolean): void => reportErrors(api.messages.answerSignIn(chatId, part.serverId, signIn))
+  if (!live || part.state === 'signed-in' || part.state === 'skipped') {
+    return (
+      <div className="text-xs text-muted-foreground">
+        {part.state === 'signed-in' ? `Signed in to ${part.server}.` : `Went on without ${part.server}: not signed in.`}
+      </div>
+    )
+  }
+  return (
+    <div
+      role="group"
+      aria-label={`${part.server} needs you to sign in`}
+      className="flex flex-col gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/5 px-2.5 py-2 text-xs"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <KeyRoundIcon className="size-3.5 text-amber-600 dark:text-amber-400" />
+        <span className="flex-1">
+          {part.state === 'signing-in'
+            ? `Finish signing in to ${part.server} in your browser…`
+            : `${part.server} needs you to sign in before the model can use its tools.`}
+        </span>
+        {part.state === 'signing-in' ? (
+          <LoaderCircleIcon className="size-3.5 animate-spin text-muted-foreground" />
+        ) : (
+          <>
+            <Button size="sm" className="h-7" onClick={() => answer(true)}>
+              Sign in
+            </Button>
+            <Button size="sm" variant="outline" className="h-7" onClick={() => answer(false)}>
+              Skip
+            </Button>
+          </>
+        )}
+      </div>
+      {part.error && <div className="text-destructive">{part.error}</div>}
     </div>
   )
 }

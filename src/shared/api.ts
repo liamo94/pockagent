@@ -149,6 +149,11 @@ export interface PockagentApi {
      * Resolves to false when no reply is running, so it goes as a message instead.
      */
     steer(chatId: string, text: string): Promise<boolean>
+    /**
+     * Answers a running reply's sign-in card (9.7): sign in to the server in your browser, then go
+     * on with it, or go on without it.
+     */
+    answerSignIn(chatId: string, serverId: string, signIn: boolean): Promise<void>
     /** Answers the running reply's step-limit question: keep going, or stop there (9.5). */
     keepGoing(chatId: string, yes: boolean): Promise<void>
     /** Edits one of your messages and asks again, as a new branch beside it (ChatService.edit). */
@@ -568,6 +573,9 @@ export interface PockagentApi {
     setEnabled(serverId: string, enabled: boolean): Promise<void>
     /** Stops a server and starts it again. */
     restart(serverId: string): Promise<void>
+    /** Signs in to a web server in your browser (9.7), and connects. Rejects with why it didn't work. */
+    signIn(serverId: string): Promise<void>
+    signOut(serverId: string): Promise<void>
   }
   /** Images in replies (shared/reply-images.ts). */
   images: {
@@ -681,6 +689,7 @@ export const API_METHODS = {
     regenerate: true,
     steer: true,
     keepGoing: true,
+    answerSignIn: true,
     edit: true,
     keep: true,
     switchBranch: true,
@@ -799,7 +808,7 @@ export const API_METHODS = {
     files: true,
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true },
-  mcp: { list: true, save: true, remove: true, setEnabled: true, restart: true },
+  mcp: { list: true, save: true, remove: true, setEnabled: true, restart: true, signIn: true, signOut: true },
   images: { fetch: true },
   previews: { open: true },
   privacy: {

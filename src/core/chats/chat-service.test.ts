@@ -105,7 +105,9 @@ function setup(
     loadPictures?: LoadPictures
     readDocument?: typeof readDocument
     /** Starts a chat's MCP servers (9.6). */
-    prepareTools?: (chat: Chat) => Promise<{ name: string; error: string }[]>
+    prepareTools?: (chat: Chat) => Promise<{ id: string; name: string; error: string; signIn?: true }[]>
+    /** Signs in to a web MCP server (9.7). */
+    signIn?: (serverId: string, signal: AbortSignal) => Promise<void>
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -165,6 +167,7 @@ function setup(
     ...(options.loadPictures ? { loadPictures: options.loadPictures } : {}),
     ...(options.readDocument ? { readDocument: async (...args) => options.readDocument!(...args) } : {}),
     ...(options.prepareTools ? { prepareTools: options.prepareTools } : {}),
+    ...(options.signIn ? { signIn: options.signIn } : {}),
   })
   return { store, service, events, unseen, titler, languageModel }
 }
@@ -1057,7 +1060,7 @@ describe('ChatService', () => {
       const serverTool = (server: string) => ({ ...lookup, name: `mcp__${server}__find`, server })
       tools.addSource(() => [serverTool('notes'), serverTool('github')])
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
-      const prepareTools = vi.fn(async () => [{ name: 'GitHub', error: 'gh wasn’t found.' }])
+      const prepareTools = vi.fn(async () => [{ id: 'github', name: 'GitHub', error: 'gh wasn’t found.' }])
       const { store, service, events } = setup(chatModel, { tools, prepareTools })
       const chat = await store.createChat(model, { mcpOff: ['github'] })
       await service.send(chat.id, 'hi', [])
@@ -1068,6 +1071,38 @@ describe('ChatService', () => {
       expect(events).toContainEqual(
         expect.objectContaining({ type: 'toast', message: expect.stringContaining('“GitHub” couldn’t start') }),
       )
+    })
+
+    it('asks in the reply to sign in to a web server, then carries on with it (9.7)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+      let signedIn = false
+      const prepareTools = vi.fn(async () =>
+        signedIn ? [] : [{ id: 'linear', name: 'Linear', error: 'It needs you to sign in.', signIn: true as const }],
+      )
+      const signIn = vi.fn(async () => void (signedIn = true))
+      const { store, service } = setup(chatModel, { prepareTools, signIn })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      const card = async () => (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'sign-in')
+      await vi.waitFor(async () => expect(await card()).toMatchObject({ state: 'asking', server: 'Linear' }))
+      expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true })
+      service.answerSignIn(chat.id, 'linear', true)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(signIn).toHaveBeenCalledWith('linear', expect.any(AbortSignal))
+      const reply = await lastMessage(store, chat.id)
+      expect(reply.parts.map((p) => (p.type === 'sign-in' ? `sign-in:${p.state}` : p.type))).toEqual([
+        'sign-in:signed-in',
+        'text',
+      ])
+
+      // Skip goes on without it.
+      signedIn = false
+      await service.send(chat.id, 'again', [])
+      await vi.waitFor(async () => expect(await card()).toMatchObject({ state: 'asking' }))
+      service.answerSignIn(chat.id, 'linear', false)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).parts[0]).toMatchObject({ type: 'sign-in', state: 'skipped' })
+      expect(signIn).toHaveBeenCalledOnce()
     })
 
     it('logs a call stopped while it waited as stopped, not refused (9.3)', async () => {

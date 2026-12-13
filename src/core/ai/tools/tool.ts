@@ -38,8 +38,17 @@ export interface Tool<Input = unknown, Output = unknown> {
    * the call fails with that before asking.
    */
   scope?(input: Input): string
-  /** `signal` is Stop: a tool that waits on something should pass it on. */
-  execute(input: Input, context: { signal: AbortSignal }): Promise<Output>
+  /**
+   * `signal` is Stop: a tool that waits on something should pass it on. `signIn` asks you, in the
+   * reply, to sign in to a web MCP server whose sign-in ran out (9.7), and resolves once you have.
+   */
+  execute(input: Input, context: ToolContext): Promise<Output>
+}
+
+/** What a tool's run gets besides its input. */
+export interface ToolContext {
+  signal: AbortSignal
+  signIn?: (server: { id: string; name: string }) => Promise<boolean>
 }
 
 /** Keeps the input type when defining a tool, then stores it as a plain Tool. */

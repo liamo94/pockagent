@@ -1,15 +1,19 @@
-import type { McpServerConfig, McpServerInfo, McpServerState } from '@shared/mcp'
+import type { McpServerConfig, McpServerInfo, McpServerState, McpTransportKind } from '@shared/mcp'
 import { estimateToolTokens } from '../context/estimate-tokens'
 import type { Tool } from '../tools/tool'
-import { McpClient, type McpToolDefinition, type Transport } from './client'
+import { McpClient, McpError, type McpToolDefinition, type Transport } from './client'
+import { httpTransport, NEEDS_SIGN_IN, type HttpAuth, type HttpTransport } from './http'
 import { mcpTool } from './mcp-tool'
+import type { OAuth } from './oauth'
 import { stdioTransport } from './stdio'
 
 /**
- * The MCP servers you've added (9.6), each started when it's first needed: a chat that has it
- * sends, a tool of its own is called, or Settings lists its tools. It keeps running after, and
- * stops when you quit. One that crashes is started again, a few times, waiting longer each time.
- * Their tools go to the ToolRegistry while they run. See docs/concepts/mcp.md.
+ * The MCP servers you've added, on this Mac (9.6) or on the web (9.7), each started (or, on the
+ * web, connected to) when it's first needed: a chat that has it sends, a tool of its own is
+ * called, or Settings lists its tools. It keeps running after, and stops when you quit. One that
+ * crashes is started again, a few times, waiting longer each time. One on the web that wants a
+ * sign-in waits for it (`sign-in`). Their tools go to the ToolRegistry while they run.
+ * See docs/concepts/mcp.md.
  */
 
 /** Waits before starting a crashed server again; past the last, it waits for you (or a need). */
@@ -34,22 +38,42 @@ interface Running {
   restartTimer: ReturnType<typeof setTimeout> | null
   /** It's being stopped on purpose, so its exit isn't a crash. */
   stopping: boolean
+  /** How it's reached, once it has been. */
+  transport: McpTransportKind | null
+}
+
+/** A server's secret values, from the Keychain: its environment variables, or its headers. */
+export interface ServerSecrets {
+  env: Record<string, string>
+  headers: Record<string, string>
 }
 
 export interface McpServersDeps {
   /** The servers as Settings has them now. */
   configs: () => McpServerConfig[]
-  /** A server's secret environment variables, from the Keychain. */
-  secrets: (serverId: string) => Promise<Record<string, string>>
+  /** A server's secret environment variables or headers, from the Keychain. */
+  secrets: (serverId: string) => Promise<ServerSecrets>
   /** Something about a server changed (its state, its tools), for Settings and the chat's tools. */
   onChange: () => void
-  /** Starts the server; stdio in the app, a fake in tests. */
-  transport?: (config: McpServerConfig, env: Record<string, string>) => Transport
+  /** A web server's sign-in, made once per server and address (oauth.ts). */
+  auth?: (config: McpServerConfig) => OAuth
+  /** Reaches the server; stdio or HTTP in the app, a fake in tests. */
+  transport?: (config: McpServerConfig, secrets: ServerSecrets, auth?: HttpAuth) => Transport
   version?: string
+}
+
+/** A server that couldn't start, and whether signing in would fix it. */
+export interface McpFailure {
+  id: string
+  name: string
+  error: string
+  signIn?: true
 }
 
 export class McpServers {
   private servers = new Map<string, Running>()
+  /** Each web server's sign-in, by server, with the address it's for. */
+  private auths = new Map<string, { url: string; auth: OAuth }>()
 
   constructor(private readonly deps: McpServersDeps) {}
 
@@ -62,15 +86,39 @@ export class McpServers {
    * Starts these servers, if they're on and not running, and resolves once each has started or
    * failed, with the ones that failed and why.
    */
-  async ensure(ids: string[]): Promise<{ id: string; name: string; error: string }[]> {
+  async ensure(ids: string[]): Promise<McpFailure[]> {
     const configs = this.deps.configs().filter((c) => c.enabled && ids.includes(c.id))
     await Promise.all(configs.map((config) => this.start(config)))
-    return configs.flatMap((config) => {
+    return configs.flatMap((config): McpFailure[] => {
       const server = this.servers.get(config.id)
+      if (server?.state === 'sign-in') {
+        return [{ id: config.id, name: config.name, error: 'It needs you to sign in.', signIn: true }]
+      }
       return server?.state === 'error'
         ? [{ id: config.id, name: config.name, error: server.error ?? 'It failed.' }]
         : []
     })
+  }
+
+  /**
+   * Signs in to a web server in your browser (9.7), then connects to it again. Rejects with why it
+   * didn't work; `signal` gives up waiting.
+   */
+  async signIn(serverId: string, signal?: AbortSignal): Promise<void> {
+    const config = this.deps.configs().find((c) => c.id === serverId)
+    const auth = config && this.authOf(config)
+    if (!config || !auth) throw new Error('That server doesn’t sign in.')
+    await auth.signIn(signal)
+    await this.restart(serverId)
+    const server = this.servers.get(serverId)
+    if (server?.state !== 'running') throw new Error(server?.error ?? 'It still couldn’t connect.')
+  }
+
+  async signOut(serverId: string): Promise<void> {
+    const config = this.deps.configs().find((c) => c.id === serverId)
+    const auth = config && this.authOf(config)
+    await auth?.signOut()
+    await this.stop(serverId)
   }
 
   /** The servers that are on and that a chat would use (all of them but those it turned off). */
@@ -97,6 +145,8 @@ export class McpServers {
           description: d.description ?? '',
         })),
         tokens: estimateToolTokens(tools),
+        transport: server?.transport ?? null,
+        signedIn: config.type === 'http' && !!this.auths.get(config.id)?.auth.signedIn(),
       }
     })
   }
@@ -107,8 +157,19 @@ export class McpServers {
     if (!config?.enabled) throw new Error('That MCP server is off or was removed.')
     await this.start(config)
     const server = this.servers.get(serverId)
+    if (server?.state === 'sign-in') throw new McpError('It needs you to sign in.', NEEDS_SIGN_IN)
     if (!server?.client || server.state !== 'running') throw new Error(server?.error ?? 'The MCP server isn’t running.')
-    return server.client.callTool(tool, args, signal)
+    try {
+      return await server.client.callTool(tool, args, signal)
+    } catch (error) {
+      // The sign-in ran out and couldn't be renewed: the server waits for you to sign in again.
+      if (error instanceof McpError && error.code === NEEDS_SIGN_IN) {
+        server.state = 'sign-in'
+        server.tools = []
+        this.deps.onChange()
+      }
+      throw error
+    }
   }
 
   /** Stops a server and starts it again, forgetting its crashes. */
@@ -136,6 +197,10 @@ export class McpServers {
         }
       }),
     )
+    // A sign-in is for one address: a removed or moved server's goes.
+    for (const [id, { url }] of this.auths) {
+      if (configs.find((c) => c.id === id)?.url !== url) this.auths.delete(id)
+    }
     this.deps.onChange()
   }
 
@@ -180,6 +245,7 @@ export class McpServers {
         startedAt: 0,
         restartTimer: null,
         stopping: false,
+        transport: null,
       }
       this.servers.set(config.id, server)
     }
@@ -200,8 +266,9 @@ export class McpServers {
     this.deps.onChange()
     let client: McpClient | null = null
     try {
-      const env = { ...config.env, ...(await this.deps.secrets(config.id)) }
-      const transport = (this.deps.transport ?? defaultTransport)(config, env)
+      const secrets = await this.deps.secrets(config.id)
+      const auth = this.authOf(config)
+      const transport = (this.deps.transport ?? defaultTransport)(config, secrets, auth)
       client = new McpClient(transport, { name: 'pockagent', version: this.deps.version ?? '0' })
       const opened = client
       opened.onClose((reason) => this.closed(server, opened, reason))
@@ -212,9 +279,11 @@ export class McpServers {
       opened.onToolsChanged(() => void this.loadTools(server).then(() => this.deps.onChange()))
       server.state = 'running'
       server.startedAt = Date.now()
+      server.transport = (transport as Partial<HttpTransport>).kind?.() ?? (config.type === 'stdio' ? 'stdio' : null)
     } catch (error) {
-      server.state = 'error'
-      server.error = (error as Error).message
+      const signIn = error instanceof McpError && error.code === NEEDS_SIGN_IN
+      server.state = signIn ? 'sign-in' : 'error'
+      server.error = signIn ? null : (error as Error).message
       server.client = null
       if (client) {
         server.stopping = true
@@ -254,7 +323,24 @@ export class McpServers {
     }
     this.deps.onChange()
   }
+
+  /** A web server's sign-in, made once per server and address. Null for a server on this Mac. */
+  private authOf(config: McpServerConfig): OAuth | undefined {
+    if (config.type !== 'http' || !config.url || !this.deps.auth) return undefined
+    const known = this.auths.get(config.id)
+    if (known?.url === config.url) return known.auth
+    const auth = this.deps.auth(config)
+    this.auths.set(config.id, { url: config.url, auth })
+    return auth
+  }
 }
 
-const defaultTransport = (config: McpServerConfig, env: Record<string, string>): Transport =>
-  stdioTransport({ command: config.command, args: config.args, env, cwd: config.cwd })
+const defaultTransport = (config: McpServerConfig, secrets: ServerSecrets, auth?: HttpAuth): Transport =>
+  config.type === 'http'
+    ? httpTransport({ url: config.url!, headers: { ...config.headers, ...secrets.headers }, ...(auth && { auth }) })
+    : stdioTransport({
+        command: config.command,
+        args: config.args,
+        env: { ...config.env, ...secrets.env },
+        cwd: config.cwd,
+      })

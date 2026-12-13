@@ -19,6 +19,9 @@ const input = {
   env: { GITHUB_TOKEN: 'ghp_secret', LOG_LEVEL: 'debug' } as Record<string, string | null>,
   cwd: '',
   enabled: true,
+  type: 'stdio' as const,
+  url: null,
+  headers: {},
 }
 
 describe('saving MCP servers (9.6)', () => {
@@ -34,6 +37,10 @@ describe('saving MCP servers (9.6)', () => {
       secretEnv: ['GITHUB_TOKEN'],
       cwd: null,
       enabled: true,
+      type: 'stdio',
+      url: null,
+      headers: {},
+      secretHeaders: [],
     })
     expect(kept.get('github:GITHUB_TOKEN')).toBe('ghp_secret')
   })
@@ -51,6 +58,29 @@ describe('saving MCP servers (9.6)', () => {
     expect([...kept.keys()]).toEqual(['github:GITHUB_TOKEN'])
     expect(await removeServer(changed, 'github', secrets)).toEqual([])
     expect(kept.size).toBe(0)
+  })
+
+  it('keeps a web server’s secret headers in the Keychain, and its sign-in until it moves (9.7)', async () => {
+    const { kept, secrets } = vault()
+    const web = {
+      ...input,
+      name: 'Linear',
+      type: 'http' as const,
+      command: '',
+      url: 'https://mcp.linear.app/mcp',
+      env: {},
+      headers: { Authorization: 'Bearer abc', 'X-Team': 'eng' },
+    }
+    const [server] = await saveServer([], web, secrets)
+    expect(server).toMatchObject({ id: 'linear', url: 'https://mcp.linear.app/mcp', headers: { 'X-Team': 'eng' } })
+    expect(server!.secretHeaders).toEqual(['Authorization'])
+    expect(kept.get('linear:header:Authorization')).toBe('Bearer abc')
+    kept.set('linear:oauth', '{}')
+    await saveServer([server!], { ...web, id: 'linear', headers: { Authorization: null } }, secrets)
+    expect(kept.has('linear:oauth')).toBe(true)
+    await saveServer([server!], { ...web, id: 'linear', url: 'https://other.example/mcp' }, secrets)
+    expect(kept.has('linear:oauth')).toBe(false)
+    await expect(saveServer([], { ...web, url: 'mcp.linear.app' }, secrets)).rejects.toThrow('https://')
   })
 
   it('needs a name and a command', async () => {

@@ -340,9 +340,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   describe the change. Say so, and offer to continue in Claude Code or another app.
   _Idea: the model is the same either way. The harness gives it the tools to read and edit files,
   so the choice of harness, not model, decides whether it can change your code._
-- **MCP servers** (shipped on this Mac, 9.6; servers on the web next, 9.7). Add a server in
+- **MCP servers** (shipped: on this Mac, 9.6; on the web with OAuth sign-in, 9.7). Add a server in
   Settings → MCP servers, or paste Claude Code's JSON; its tools go to every chat (the composer's plug
-  menu turns one off for a chat) and each asks before it runs.
+  menu turns one off for a chat) and each asks before it runs. A server on the web that wants a
+  sign-in opens your browser, from Settings or a card in the reply.
   _Idea: MCP is JSON-RPC over stdin and stdout. The app lists a server's tools and puts them beside
   its own; to the agent loop they're the same, and the server does the work._
 - **Approvals** (shipped, 9.1). A tool that changes something or sends data out asks in the reply:
@@ -473,6 +474,10 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **Pictures from MCP tools, a server's instructions, and MCP in ⌘K** (from 9.6). Images a tool
   returns go to models that see; a server's own advice on its tools may go in the system prompt;
   ⌘K turns servers off for a chat.
+- **Servers whose sign-in won't register apps** (from 9.7). Some sign-in services don't allow
+  dynamic registration; let you paste a client ID (and secret) made in the service's own settings.
+- **A web server's own messages** (from 9.7). Open Streamable HTTP's optional GET stream, so a web
+  server can say its tools changed (or ask something) without being asked first.
 - **Tools by need** (from 9.6). Send a short list of servers and load a server's tool definitions
   when the model needs them, once they add thousands of tokens.
   _Idea: tool definitions are prompt text on every request; deferring them keeps the prompt small
