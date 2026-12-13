@@ -641,6 +641,8 @@ export interface ToolInfo {
   needsApproval: boolean
   /** The MCP server it comes from, by ID (9.6). */
   server?: string
+  /** What Settings → Tools allows it for one at a time, rather than whole: your shortcuts (9.10). */
+  scopes?: string[]
 }
 
 /** Tokens a reply used, added up over every step of the run. */

@@ -13,6 +13,8 @@ import { PictureReader } from '@core/ai/context/office-pictures'
 import { ScanReader } from '@core/ai/context/scans'
 import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
+import { openTools } from '@core/ai/tools/open-on-mac'
+import { shortcutTools } from '@core/ai/tools/shortcuts'
 import { mockTool } from '@core/ai/tools/mock-tool'
 import { ToolRegistry } from '@core/ai/tools/tool'
 import { oauthName, secretHeaderName, secretName } from '@core/ai/mcp/config'
@@ -278,6 +280,13 @@ async function start(): Promise<void> {
   // models are given it. The provider's own web search isn't one of these: it runs on its side.
   const tools = new ToolRegistry()
   tools.register(fetchPage({ localOnly: () => settings.settings.localOnly }))
+  // The Mac's own (9.10): your shortcuts, and opening a link or an app. Each asks first.
+  for (const tool of shortcutTools()) tools.register(tool)
+  for (const tool of openTools({
+    openLink: (url) => shell.openExternal(url),
+    localOnly: () => settings.settings.localOnly,
+  }))
+    tools.register(tool)
   if (!app.isPackaged) tools.register(mockTool)
   // MCP servers you've added: on this Mac (9.6), started when a chat first needs them, or on the web
   // (9.7), signed in to in your browser. Their tools join the registry while they run. Local-only
@@ -357,7 +366,8 @@ async function start(): Promise<void> {
   const snapshots = new Snapshots({ dir: join(dataDir, 'snapshots') })
   const approvals = new Approvals({
     allowed: async (chatId, tool, scope) => {
-      if (settings.settings.alwaysAllowedTools.includes(tool)) return 'everywhere'
+      const always = settings.settings.alwaysAllowedTools
+      if (always.includes(tool) || (!!scope && always.includes(allowanceOf(tool, scope)))) return 'everywhere'
       const allowed = (await store.getChat(chatId))?.allowedTools ?? []
       return allowed.includes(tool) || (!!scope && allowed.includes(allowanceOf(tool, scope))) ? 'chat' : false
     },

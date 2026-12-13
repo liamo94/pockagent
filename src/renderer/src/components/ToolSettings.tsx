@@ -42,15 +42,40 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           hint="A tool that sends something out or changes something asks before it runs"
         />
       )}
-      {asking.map((tool) => (
-        <Row key={tool.name} label={tool.name} hint={`${tool.description} On: runs in every chat without asking`}>
-          <Switch
-            aria-label={`Always allow ${tool.name}`}
-            checked={always.includes(tool.name)}
-            onCheckedChange={(on) => setAlways(tool.name, on)}
-          />
-        </Row>
-      ))}
+      {asking.map((tool) =>
+        // One allowed a piece at a time (a shortcut, 9.10) has a switch for each, never one for all.
+        tool.scopes ? (
+          tool.scopes.length === 0 ? (
+            <Row key={tool.name} label={tool.name} hint={`${tool.description} Nothing to allow yet`} />
+          ) : (
+            tool.scopes.map((scope) => {
+              // As the chat's allowances are kept: "run_shortcut:Morning".
+              const allowance = `${tool.name}:${scope}`
+              return (
+                <Row
+                  key={allowance}
+                  label={`${tool.name} · ${scope}`}
+                  hint={`On: “${scope}” runs in every chat without asking`}
+                >
+                  <Switch
+                    aria-label={`Always allow ${tool.name} ${scope}`}
+                    checked={always.includes(allowance)}
+                    onCheckedChange={(on) => setAlways(allowance, on)}
+                  />
+                </Row>
+              )
+            })
+          )
+        ) : (
+          <Row key={tool.name} label={tool.name} hint={`${tool.description} On: runs in every chat without asking`}>
+            <Switch
+              aria-label={`Always allow ${tool.name}`}
+              checked={always.includes(tool.name)}
+              onCheckedChange={(on) => setAlways(tool.name, on)}
+            />
+          </Row>
+        ),
+      )}
       {chats.flatMap((chat) =>
         chat.allowedTools.map((tool) => (
           <Row key={`${chat.id}:${tool}`} label={chat.title} hint={`Allowed in this chat: ${tool.replace(':', ' · ')}`}>

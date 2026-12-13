@@ -371,8 +371,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   join skills and their MCP servers join MCP. Update pulls a git plugin's changes.
   _Idea: a plugin is packaging, not a new kind of thing: prompts (commands), instructions loaded when
   needed (skills) and tools from other programs (MCP), installed and shared together._
-- **Mac tools** (Phase 9). Run Apple Shortcuts as tools, read your calendar and reminders, open URLs
-  and apps. A menu bar app is close to the rest of the Mac, and these are cheap to build.
+- **Mac tools** (Shortcuts and opening links and apps shipped, 9.10; calendar and reminders next).
+  Run Apple Shortcuts as tools, read your calendar and reminders, open URLs and apps. A menu bar app is close to the rest of the Mac, and these are cheap to build.
 - **Run code** (Phase 9). A sandboxed Python or JavaScript tool for sums, data and quick scripts.
   _Idea: models are unreliable at arithmetic but good at writing code; running the code gives an
   exact answer._
