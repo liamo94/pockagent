@@ -435,4 +435,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   written; a resumed session's cost note is the run's own. #217
 - **9.13 Codex:** your ChatGPT plan through Codex, as Claude Code is your Claude plan: plain chat,
   and working in a chat's folder through `codex app-server`, with approvals on pockagent's card,
-  its thread carried on, and diffs and Undo. #PR
+  its thread carried on, and diffs and Undo. #218
