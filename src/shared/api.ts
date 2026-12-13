@@ -1,6 +1,7 @@
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
+import type { McpServerInfo, McpServerInput } from './mcp'
 import type { CommandRun } from './shell-commands'
 import type {
   AppEvent,
@@ -91,6 +92,8 @@ export interface PockagentApi {
     setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
     /** Whether the chat's model may search the web with its provider's own search (9.4). */
     setWebSearch(chatId: string, webSearch: boolean): Promise<void>
+    /** Turns an MCP server off or on for one chat (9.6). */
+    setMcpOff(chatId: string, serverId: string, off: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
     configure(chatId: string, settings: ChatSettings): Promise<void>
     /** How hard the chat's model thinks first (shared/reasoning.ts). */
@@ -555,6 +558,17 @@ export interface PockagentApi {
     /** The tool log (9.3), newest first: one chat's or all, one tool's or all. */
     log(filter?: { chatId?: string; toolName?: string }): Promise<ToolRun[]>
   }
+  /** MCP servers on this Mac (9.6, core/ai/mcp/), for Settings → Tools. */
+  mcp: {
+    /** Every server, how it's doing and its tools. With `start`, servers that are on start first, to list them. */
+    list(start?: boolean): Promise<McpServerInfo[]>
+    /** Adds a server, or changes one, keeping its secret values in the Keychain. */
+    save(server: McpServerInput): Promise<void>
+    remove(serverId: string): Promise<void>
+    setEnabled(serverId: string, enabled: boolean): Promise<void>
+    /** Stops a server and starts it again. */
+    restart(serverId: string): Promise<void>
+  }
   /** Images in replies (shared/reply-images.ts). */
   images: {
     /**
@@ -643,6 +657,7 @@ export const API_METHODS = {
     configure: true,
     setUsesMemory: true,
     setWebSearch: true,
+    setMcpOff: true,
     fork: true,
     moveToNewChat: true,
     delete: true,
@@ -784,6 +799,7 @@ export const API_METHODS = {
     files: true,
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true },
+  mcp: { list: true, save: true, remove: true, setEnabled: true, restart: true },
   images: { fetch: true },
   previews: { open: true },
   privacy: {

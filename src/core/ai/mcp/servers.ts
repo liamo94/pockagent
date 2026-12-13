@@ -1,0 +1,260 @@
+import type { McpServerConfig, McpServerInfo, McpServerState } from '@shared/mcp'
+import { estimateToolTokens } from '../context/estimate-tokens'
+import type { Tool } from '../tools/tool'
+import { McpClient, type McpToolDefinition, type Transport } from './client'
+import { mcpTool } from './mcp-tool'
+import { stdioTransport } from './stdio'
+
+/**
+ * The MCP servers you've added (9.6), each started when it's first needed: a chat that has it
+ * sends, a tool of its own is called, or Settings lists its tools. It keeps running after, and
+ * stops when you quit. One that crashes is started again, a few times, waiting longer each time.
+ * Their tools go to the ToolRegistry while they run. See docs/concepts/mcp.md.
+ */
+
+/** Waits before starting a crashed server again; past the last, it waits for you (or a need). */
+const RESTART_DELAYS_MS = [1_000, 5_000, 30_000]
+/** A server that ran this long before it crashed starts its count of crashes again. */
+const STEADY_MS = 60_000
+
+interface Running {
+  config: McpServerConfig
+  state: McpServerState
+  error: string | null
+  serverName: string | null
+  client: McpClient | null
+  definitions: McpToolDefinition[]
+  tools: Tool[]
+  /** The start in progress, so a second need waits for it rather than starting another. */
+  starting: Promise<void> | null
+  /** Crashes in a row, each soon after it started. */
+  crashes: number
+  /** When it last started. */
+  startedAt: number
+  restartTimer: ReturnType<typeof setTimeout> | null
+  /** It's being stopped on purpose, so its exit isn't a crash. */
+  stopping: boolean
+}
+
+export interface McpServersDeps {
+  /** The servers as Settings has them now. */
+  configs: () => McpServerConfig[]
+  /** A server's secret environment variables, from the Keychain. */
+  secrets: (serverId: string) => Promise<Record<string, string>>
+  /** Something about a server changed (its state, its tools), for Settings and the chat's tools. */
+  onChange: () => void
+  /** Starts the server; stdio in the app, a fake in tests. */
+  transport?: (config: McpServerConfig, env: Record<string, string>) => Transport
+  version?: string
+}
+
+export class McpServers {
+  private servers = new Map<string, Running>()
+
+  constructor(private readonly deps: McpServersDeps) {}
+
+  /** The tools of every server that's running and on. */
+  tools(): Tool[] {
+    return [...this.servers.values()].flatMap((s) => (s.state === 'running' && s.config.enabled ? s.tools : []))
+  }
+
+  /**
+   * Starts these servers, if they're on and not running, and resolves once each has started or
+   * failed, with the ones that failed and why.
+   */
+  async ensure(ids: string[]): Promise<{ id: string; name: string; error: string }[]> {
+    const configs = this.deps.configs().filter((c) => c.enabled && ids.includes(c.id))
+    await Promise.all(configs.map((config) => this.start(config)))
+    return configs.flatMap((config) => {
+      const server = this.servers.get(config.id)
+      return server?.state === 'error'
+        ? [{ id: config.id, name: config.name, error: server.error ?? 'It failed.' }]
+        : []
+    })
+  }
+
+  /** The servers that are on and that a chat would use (all of them but those it turned off). */
+  enabledIds(): string[] {
+    return this.deps
+      .configs()
+      .filter((c) => c.enabled)
+      .map((c) => c.id)
+  }
+
+  /** Every server in Settings, with how it's doing and its tools. */
+  info(): McpServerInfo[] {
+    return this.deps.configs().map((config) => {
+      const server = this.servers.get(config.id)
+      const tools = server?.tools ?? []
+      return {
+        config,
+        state: config.enabled ? (server?.state ?? 'stopped') : 'stopped',
+        error: server?.error ?? null,
+        serverName: server?.serverName ?? null,
+        tools: (server?.definitions ?? []).map((d, i) => ({
+          name: tools[i]?.name ?? d.name,
+          title: d.title || d.name,
+          description: d.description ?? '',
+        })),
+        tokens: estimateToolTokens(tools),
+      }
+    })
+  }
+
+  /** Runs one of a server's tools, starting the server first if it isn't running. */
+  async call(serverId: string, tool: string, args: unknown, signal: AbortSignal) {
+    const config = this.deps.configs().find((c) => c.id === serverId)
+    if (!config?.enabled) throw new Error('That MCP server is off or was removed.')
+    await this.start(config)
+    const server = this.servers.get(serverId)
+    if (!server?.client || server.state !== 'running') throw new Error(server?.error ?? 'The MCP server isn’t running.')
+    return server.client.callTool(tool, args, signal)
+  }
+
+  /** Stops a server and starts it again, forgetting its crashes. */
+  async restart(serverId: string): Promise<void> {
+    await this.stop(serverId)
+    const config = this.deps.configs().find((c) => c.id === serverId)
+    if (config?.enabled) await this.start(config)
+  }
+
+  /**
+   * Settings changed: stops servers that were removed, turned off or changed (a changed one starts
+   * again with its new settings when it's next needed).
+   */
+  async sync(): Promise<void> {
+    const configs = this.deps.configs()
+    await Promise.all(
+      [...this.servers.values()].map(async (server) => {
+        const now = configs.find((c) => c.id === server.config.id)
+        if (!now) {
+          await this.stop(server.config.id)
+          this.servers.delete(server.config.id)
+        } else if (!now.enabled || JSON.stringify(now) !== JSON.stringify(server.config)) {
+          await this.stop(server.config.id)
+          server.config = now
+        }
+      }),
+    )
+    this.deps.onChange()
+  }
+
+  async stopAll(): Promise<void> {
+    await Promise.all([...this.servers.keys()].map((id) => this.stop(id)))
+  }
+
+  async stop(serverId: string): Promise<void> {
+    const server = this.servers.get(serverId)
+    if (!server) return
+    if (server.restartTimer) clearTimeout(server.restartTimer)
+    server.restartTimer = null
+    server.crashes = 0
+    if (server.starting) await server.starting.catch(() => {})
+    const client = server.client
+    server.client = null
+    server.tools = []
+    server.definitions = []
+    server.state = 'stopped'
+    server.error = null
+    if (client) {
+      server.stopping = true
+      await client.close()
+      server.stopping = false
+    }
+    this.deps.onChange()
+  }
+
+  private start(config: McpServerConfig): Promise<void> {
+    let server = this.servers.get(config.id)
+    if (!server) {
+      server = {
+        config,
+        state: 'stopped',
+        error: null,
+        serverName: null,
+        client: null,
+        definitions: [],
+        tools: [],
+        starting: null,
+        crashes: 0,
+        startedAt: 0,
+        restartTimer: null,
+        stopping: false,
+      }
+      this.servers.set(config.id, server)
+    }
+    if (server.state === 'running') return Promise.resolve()
+    if (server.starting) return server.starting
+    const running = server
+    running.config = config
+    running.starting = this.connect(running).finally(() => (running.starting = null))
+    return running.starting
+  }
+
+  private async connect(server: Running): Promise<void> {
+    const { config } = server
+    if (server.restartTimer) clearTimeout(server.restartTimer)
+    server.restartTimer = null
+    server.state = 'starting'
+    server.error = null
+    this.deps.onChange()
+    let client: McpClient | null = null
+    try {
+      const env = { ...config.env, ...(await this.deps.secrets(config.id)) }
+      const transport = (this.deps.transport ?? defaultTransport)(config, env)
+      client = new McpClient(transport, { name: 'pockagent', version: this.deps.version ?? '0' })
+      const opened = client
+      opened.onClose((reason) => this.closed(server, opened, reason))
+      const hello = await opened.connect()
+      server.serverName = hello.serverInfo?.name ?? null
+      server.client = opened
+      await this.loadTools(server)
+      opened.onToolsChanged(() => void this.loadTools(server).then(() => this.deps.onChange()))
+      server.state = 'running'
+      server.startedAt = Date.now()
+    } catch (error) {
+      server.state = 'error'
+      server.error = (error as Error).message
+      server.client = null
+      if (client) {
+        server.stopping = true
+        await client.close().catch(() => {})
+        server.stopping = false
+      }
+    }
+    this.deps.onChange()
+  }
+
+  private async loadTools(server: Running): Promise<void> {
+    const client = server.client
+    if (!client) return
+    server.definitions = await client.listTools()
+    server.tools = server.definitions.map((d) =>
+      mcpTool(server.config, d, (name, args, signal) => this.call(server.config.id, name, args, signal)),
+    )
+  }
+
+  /** The server went away: on purpose, or a crash, which starts it again after a while. */
+  private closed(server: Running, client: McpClient, reason: string): void {
+    if (server.stopping || server.client !== client) return
+    server.client = null
+    server.tools = []
+    server.state = 'error'
+    server.error = `It stopped. ${reason}`
+    if (Date.now() - server.startedAt > STEADY_MS) server.crashes = 0
+    const delay = RESTART_DELAYS_MS[server.crashes]
+    server.crashes++
+    if (delay !== undefined) {
+      server.restartTimer = setTimeout(() => {
+        server.restartTimer = null
+        const config = this.deps.configs().find((c) => c.id === server.config.id)
+        if (config?.enabled) void this.start(config)
+      }, delay)
+      server.restartTimer.unref?.()
+    }
+    this.deps.onChange()
+  }
+}
+
+const defaultTransport = (config: McpServerConfig, env: Record<string, string>): Transport =>
+  stdioTransport({ command: config.command, args: config.args, env, cwd: config.cwd })

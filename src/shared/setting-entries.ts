@@ -62,6 +62,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'jump', label: 'Tools', section: 'Tools', words: ['allow', 'approval', 'always allowed'] },
   { kind: 'switch', key: 'webSearch', label: 'Web search', section: 'Tools', words: ['internet', 'google'] },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
+  {
+    kind: 'jump',
+    label: 'MCP servers',
+    section: 'MCP servers',
+    words: ['mcp', 'model context protocol', 'server', 'tools'],
+  },
   { kind: 'jump', label: 'Transcribe audio with', section: 'Audio', words: ['transcription', 'speech'] },
   { kind: 'jump', label: 'Spending limit', section: 'Usage', words: ['budget', 'cost', 'money'] },
   { kind: 'jump', label: 'Shortcuts anywhere', section: 'Shortcuts anywhere', words: ['hotkeys', 'global'] },

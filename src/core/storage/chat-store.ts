@@ -84,6 +84,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   folder?: string | null
   /** Whether it searches the web (9.4), or null for the default. */
   webSearch?: boolean | null
+  /** The MCP servers it doesn't use (9.6). */
+  mcpOff?: string[]
 }
 
 /** Every row of one chat, as SQLite has them, to move it between stores. */
@@ -108,6 +110,8 @@ export interface ChatPatch {
   allowedTools?: string[]
   /** Whether it searches the web (9.4), or null for the default in Settings. */
   webSearch?: boolean | null
+  /** The MCP servers it doesn't use (9.6). */
+  mcpOff?: string[]
 }
 
 /**

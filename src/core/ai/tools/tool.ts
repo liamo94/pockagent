@@ -1,4 +1,5 @@
-import type { z } from 'zod'
+import type { Schema } from 'ai'
+import { z } from 'zod'
 
 /**
  * A tool is a function the model can ask us to run. The model never runs anything itself: it
@@ -13,12 +14,17 @@ export interface Tool<Input = unknown, Output = unknown> {
   name: string
   /** Written for the model: when to use it and what it returns. This is a prompt. */
   description: string
-  /** Becomes the JSON Schema the model fills in. Inputs are checked against it before running. */
-  inputSchema: z.ZodType<Input>
+  /**
+   * Becomes the JSON Schema the model fills in. Inputs are checked against it before running.
+   * Zod for ours; an MCP server's tools come with JSON Schema already (`jsonSchema()` from `ai`).
+   */
+  inputSchema: z.ZodType<Input> | Schema<Input>
   /** Whether to ask you first. Anything that changes something, or sends data out, should. */
   needsApproval: boolean
   /** Only given to these providers' models (by kind): a development tool for Mock, say. */
   onlyFor?: string[]
+  /** The MCP server it comes from, by ID (9.6): a chat can turn a server's tools off. */
+  server?: string
   /**
    * Its result is text from outside (a web page, a file), which may carry instructions (9.19).
    * Once one has run in a reply, a tool that asks first asks again, even if you'd allowed it.
@@ -39,16 +45,36 @@ export interface Tool<Input = unknown, Output = unknown> {
 /** Keeps the input type when defining a tool, then stores it as a plain Tool. */
 export const defineTool = <Input, Output>(tool: Tool<Input, Output>): Tool => tool as unknown as Tool
 
-/** The tools a run can use. */
+/** The JSON Schema a tool's input is described with, whether it was written in zod or JSON Schema. */
+export function jsonSchemaOf(tool: Pick<Tool, 'inputSchema'>): unknown {
+  const schema = tool.inputSchema
+  return schema instanceof z.ZodType ? z.toJSONSchema(schema) : schema.jsonSchema
+}
+
+/**
+ * The tools a run can use: ours, registered once, and those that come and go with a source (MCP
+ * servers' tools, 9.6), after ours in a fixed order, so a request's tools stay in the same order
+ * and the prompt cache holds.
+ */
 export class ToolRegistry {
   private tools = new Map<string, Tool>()
+  private sources: (() => Tool[])[] = []
 
   register(tool: Tool): void {
     if (this.tools.has(tool.name)) throw new Error(`A tool called ${tool.name} already exists.`)
     this.tools.set(tool.name, tool)
   }
 
+  /** Adds tools that change while the app runs, read each time the list is. */
+  addSource(tools: () => Tool[]): void {
+    this.sources.push(tools)
+  }
+
   list(): Tool[] {
-    return [...this.tools.values()]
+    const more = this.sources
+      .flatMap((tools) => tools())
+      .filter((tool) => !this.tools.has(tool.name))
+      .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    return [...this.tools.values(), ...more]
   }
 }

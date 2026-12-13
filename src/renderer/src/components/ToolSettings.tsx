@@ -17,7 +17,8 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
   const [tools, setTools] = useState<ToolInfo[] | null>(null)
   useEffect(() => reportErrors(api.tools.list().then(setTools)), [])
   const chats = useStore((s) => s.chats).filter((chat) => chat.allowedTools.length > 0 && !chat.deletedAt)
-  const asking = (tools ?? []).filter((tool) => tool.needsApproval)
+  // An MCP server's tools are listed with their server (McpSettings).
+  const asking = (tools ?? []).filter((tool) => tool.needsApproval && !tool.server)
   const always = settings.alwaysAllowedTools
   const setAlways = (name: string, on: boolean): void =>
     update({ alwaysAllowedTools: on ? [...always, name] : always.filter((tool) => tool !== name) })

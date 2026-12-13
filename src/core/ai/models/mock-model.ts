@@ -290,6 +290,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll read that page. ',
     toolCall: { toolName: 'fetch_page', input: { url: 'https://example.com/' } },
   },
+  mcp: {
+    about: 'uses an MCP server’s tool: add its name and JSON input, like “mcp echo {"text":"hi"}”',
+    text: 'I’ll use that tool. ',
+    toolCall: { toolName: 'mcp__', input: {} },
+  },
   'tool-twice': {
     about: 'uses its tool twice, so the second asks again though you allowed it (its answer is outside text)',
     text: 'I’ll look that up. ',
@@ -547,6 +552,8 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
     return { about: '', pace: 0, text: SCENARIOS[word] ? `Mock: ${word}` : 'Mock chat' }
   }
   const scenario = SCENARIOS[firstWord(message)]
+  // "mcp echo {"text":"hi"}" calls the MCP tool whose name ends in echo (9.6).
+  if (firstWord(message) === 'mcp') return mcpCall(message, tools)
   // Asking for a tool the request didn't offer would fail, so without it Mock just says so.
   if (scenario?.toolCall && !tools.includes(scenario.toolCall.toolName))
     return { about: '', text: 'I’d use a tool for that, but this request gave me none.' }
@@ -561,6 +568,27 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   return scenario ?? defaultReply(message, system)
 }
 
+/** An MCP tool call from "mcp <tool> <json>", or why it can't. */
+function mcpCall(message: string, tools: string[]): Scenario {
+  const [, short = '', ...rest] = message.trim().split(/\s+/)
+  const name = tools.find((t) => t.startsWith('mcp__') && (t === short || t.endsWith(`__${short}`)))
+  if (!name) {
+    const offered = tools.filter((t) => t.startsWith('mcp__'))
+    return {
+      about: '',
+      text: offered.length
+        ? `No MCP tool called ${short || '…'}. I have: ${offered.join(', ')}.`
+        : 'This request gave me no MCP tools.',
+    }
+  }
+  try {
+    const input = rest.length ? (JSON.parse(rest.join(' ')) as Record<string, unknown>) : {}
+    return { about: '', text: 'I’ll use that tool. ', toolCall: { toolName: name, input } }
+  } catch {
+    return { about: '', text: 'That input isn’t JSON.' }
+  }
+}
+
 /** What Mock says once its tool has answered, or you said no to it. */
 function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool' }>['content']): Scenario {
   const result = results.find((r) => r.type === 'tool-result')
@@ -569,6 +597,8 @@ function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool
     return { about: '', text: `You said no, so I didn’t look it up. (I was told: “${output.reason ?? 'no'}”)` }
   }
   const said = output?.type === 'text' || output?.type === 'error-text' ? output.value : JSON.stringify(output?.value)
+  if (result?.type === 'tool-result' && result.toolName.startsWith('mcp__'))
+    return { about: '', text: `The tool said: ${said}` }
   if (result?.type === 'tool-result' && result.toolName === 'fetch_page')
     return { about: '', text: `I read it. It starts: “${said.replace(/\s+/g, ' ').slice(0, 160)}…”` }
   return { about: '', text: `The dictionary says: ${said}` }

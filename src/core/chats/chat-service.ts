@@ -72,6 +72,8 @@ interface Deps {
   approve?: Approver
   /** A tool in a chat you aren't looking at started waiting for your answer (9.1). */
   onNeedsYou?: (chatId: string, toolName: string) => void
+  /** Starts the MCP servers a chat uses before its reply (9.6): those that failed, and why. */
+  prepareTools?: (chat: Chat) => Promise<{ name: string; error: string }[]>
   /**
    * Reads a document's text: in the app through DocumentReader (a worker thread, or macOS for the
    * formats only it reads); here by default, Office and OpenDocument files only.
@@ -576,7 +578,7 @@ export class ChatService {
     if (!next) throw new Error('That chat no longer exists.')
     // The tools' definitions are sent too, so they're counted (9.4).
     const { chat } = next
-    const tools = toSdkTools(this.runner.toolsFor(chat.model), this.runner.searchFor(chat, chat.model)?.tools)
+    const tools = toSdkTools(this.runner.toolsFor(chat.model, chat), this.runner.searchFor(chat, chat.model)?.tools)
     return this.deps.providers.countTokens(chat.model, { ...next.context, tools })
   }
 

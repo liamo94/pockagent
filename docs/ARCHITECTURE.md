@@ -62,6 +62,11 @@ core/
                   site (9.4); mock-tool.ts is Mock's, for trying tools in development. A
                   provider's own web search isn't here: it's `webSearch` on its definition, and
                   the provider runs it.
+    mcp/          MCP servers on this Mac (9.6). client.ts is McpClient, the protocol's JSON-RPC
+                  over a Transport; stdio.ts starts a server through your login shell; servers.ts
+                  is McpServers, which starts each when first needed and again after a crash;
+                  mcp-tool.ts makes a server's tool one of ours; config.ts saves a server, its
+                  secrets to the Keychain. fixtures/demo-server.mjs is a server for tests.
     prompts/      Every prompt we write, as .md files. selection.ts puts an action's
                   instruction and the selected text together.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
@@ -159,14 +164,15 @@ core/
 
 All in `~/Library/Application Support/pockagent/`:
 
-| File            | What                                                                                                                              |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `chats.sqlite`  | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory |
-| `settings.json` | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                   |
-| `state.json`    | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K. Safe to delete                              |
-| `keys.json`     | API keys, encrypted with the macOS Keychain                                                                                       |
-| `database.key`  | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code      |
-| `models.json`   | Prices, capabilities and limits from models.dev, refreshed daily                                                                  |
+| File               | What                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `chats.sqlite`     | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory  |
+| `settings.json`    | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                    |
+| `state.json`       | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K. Safe to delete                               |
+| `keys.json`        | API keys, encrypted with the macOS Keychain                                                                                        |
+| `mcp-secrets.json` | MCP servers' secret environment values (tokens, keys), encrypted with the macOS Keychain; the rest of a server is in settings.json |
+| `database.key`     | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code       |
+| `models.json`      | Prices, capabilities and limits from models.dev, refreshed daily                                                                   |
 
 Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data. A copy
 of `chats.sqlite` needs `database.key` beside it: the database is encrypted (7.4). On another Mac
@@ -193,7 +199,8 @@ code that checks for a provider should check its kind (`providerKind`), not its 
 **A tool.** Write it with `defineTool` and register it in the `ToolRegistry` that main passes to
 `ChatService`. Set `needsApproval` to true for anything that changes something or sends data out.
 It asks you in the reply first (`Approvals` in `tools/approval.ts`), unless you allowed it in the chat
-or in Settings → Tools. `onlyFor` limits a tool to some providers' models, as Mock's is.
+or in Settings → Tools. `onlyFor` limits a tool to some providers' models, as Mock's is. Tools that
+come and go while the app runs (an MCP server's, 9.6) are a source: `ToolRegistry.addSource`.
 
 **A command.** Add it to `COMMANDS` in `shared/commands.ts`, with a `when` if it only applies
 sometimes (and a `why` if saying why it doesn't would help someone searching for it) and a

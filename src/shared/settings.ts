@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defaultShortcuts, findCommand } from './commands'
 import { CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { EDITOR_IDS } from './editors'
+import { mcpServerSchema } from './mcp'
 import { REASONING_LEVELS } from './reasoning'
 import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
@@ -149,6 +150,11 @@ export const settingsSchema = z
      * chat's Web toggle can turn it off or on for that chat.
      */
     webSearch: z.boolean().default(true).catch(true),
+    /**
+     * MCP servers you've added (9.6, Settings → Tools), run on this Mac. Their secret environment
+     * values are in the Keychain (mcp-secrets.json), not here.
+     */
+    mcpServers: z.array(mcpServerSchema).default([]).catch([]),
     /** Stop before sending or saving keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
     checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */

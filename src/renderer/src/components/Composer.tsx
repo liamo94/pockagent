@@ -86,7 +86,15 @@ import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
 import { SecretsBar } from './SecretsBar'
 import { Markdown } from './Markdown'
-import { AlongsidePicker, ModelPicker, PersonaPicker, ProviderPicker, ThinkingPicker, WebToggle } from './ModelPicker'
+import {
+  AlongsidePicker,
+  McpPicker,
+  ModelPicker,
+  PersonaPicker,
+  ProviderPicker,
+  ThinkingPicker,
+  WebToggle,
+} from './ModelPicker'
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
   const { text, attachments: pending, format } = useDraft(chatId)
@@ -864,6 +872,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <AlongsidePicker />
             <ThinkingPicker />
             <WebToggle />
+            <McpPicker />
           </div>
           <TokenCounter chatId={chatId} />
           {(markdown || previewing) && (

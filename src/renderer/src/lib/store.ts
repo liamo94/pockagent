@@ -194,6 +194,8 @@ interface State {
   draftFolder: string | null
   /** The new chat's Web toggle (9.4), until it's created: null for the default in Settings. */
   draftWebSearch: boolean | null
+  /** The MCP servers the new chat won't use (9.6), until it's created. */
+  draftMcpOff: string[]
   /** Where the tool log opens (9.3): a chat's runs, and a call to show, until it's shown. */
   toolLogFocus: { chatId: string; toolCallId?: string } | null
   /** Your home folder, which paths show as `~`. */
@@ -405,6 +407,8 @@ interface Actions {
   setUsesMemory(usesMemory: boolean): Promise<void>
   /** Turns the chat's web search on or off (9.4), or the new chat's before it's created. */
   setWebSearch(webSearch: boolean): Promise<void>
+  /** Turns an MCP server off or on for the chat on screen (9.6), or the new chat before it's created. */
+  setMcpOff(serverId: string, off: boolean): Promise<void>
   /** A new chat with the messages up to and including `message`, opened. */
   forkFrom(message: Message): Promise<void>
   /** A new chat from a summary of the chat on screen, which is archived; opened. */
@@ -992,6 +996,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftPreviousModel: null,
     draftFolder: null,
     draftWebSearch: null,
+    draftMcpOff: [],
     toolLogFocus: null,
     home: '',
     draftSystemPrompt: null,
@@ -1259,6 +1264,14 @@ export const useStore = create<StoreState>()((set, get) => {
       if (chatId) await api.chats.setWebSearch(chatId, webSearch)
       else set({ draftWebSearch: webSearch })
     },
+    async setMcpOff(serverId, off) {
+      const chatId = get().currentChatId
+      if (chatId) await api.chats.setMcpOff(chatId, serverId, off)
+      else {
+        const rest = get().draftMcpOff.filter((id) => id !== serverId)
+        set({ draftMcpOff: off ? [...rest, serverId] : rest })
+      }
+    },
     async setReasoning(reasoning) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setReasoning(chatId, reasoning)
@@ -1415,6 +1428,7 @@ export const useStore = create<StoreState>()((set, get) => {
           previousModel: get().draftPreviousModel,
           folder: get().draftFolder,
           webSearch: get().draftWebSearch,
+          mcpOff: get().draftMcpOff,
         })
         chatId = chat.id
         moveMasks(null, chat.id)
@@ -1426,6 +1440,7 @@ export const useStore = create<StoreState>()((set, get) => {
           draftPreviousModel: null,
           draftFolder: null,
           draftWebSearch: null,
+          draftMcpOff: [],
           draftSystemPrompt: null,
           draftReasoning: null,
           draftPersonaId: undefined,

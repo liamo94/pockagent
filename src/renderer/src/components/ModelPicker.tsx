@@ -5,13 +5,16 @@ import {
   ColumnsIcon,
   GlobeIcon,
   KeyRoundIcon,
+  PlugIcon,
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -271,6 +274,53 @@ export function WebToggle() {
       <GlobeIcon className="size-3.5" />
       {!on && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
     </button>
+  )
+}
+
+/**
+ * The MCP servers the chat uses (9.6): every server that's on, until you turn one off here for this
+ * chat. Shown once you've added a server, where the model takes tools and local-only mode is off.
+ */
+export function McpPicker() {
+  const provider = useCurrentProvider()
+  const chat = useCurrentChat()
+  const draft = useStore((s) => s.draftMcpOff)
+  const settings = useStore((s) => s.settings)
+  const setMcpOff = useStore((s) => s.setMcpOff)
+  const showSetting = useStore((s) => s.showSetting)
+  const servers = settings?.mcpServers.filter((server) => server.enabled) ?? []
+  if (!settings || settings.localOnly || servers.length === 0 || provider?.clientTools === false) return null
+  const off = chat ? chat.mcpOff : draft
+  const on = servers.filter((server) => !off.includes(server.id)).length
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="MCP servers"
+        title={`MCP servers: ${on} of ${servers.length} on in this chat. Their tools ask before they run.`}
+        className={cn(
+          'relative flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+          on > 0 ? 'text-foreground' : 'text-muted-foreground/60',
+        )}
+      >
+        <PlugIcon className="size-3.5" />
+        {on === 0 && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-64">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">MCP servers in this chat</DropdownMenuLabel>
+        {servers.map((server) => (
+          <DropdownMenuCheckboxItem
+            key={server.id}
+            checked={!off.includes(server.id)}
+            onSelect={(e) => e.preventDefault()}
+            onCheckedChange={(checked) => void setMcpOff(server.id, !checked)}
+          >
+            {server.name}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => showSetting('MCP servers')}>Manage servers…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

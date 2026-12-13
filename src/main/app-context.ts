@@ -1,6 +1,7 @@
 import type { RunHelper } from '@core/ai/harness/helper/helper'
 import type { ScanReader } from '@core/ai/context/scans'
 import type { Approvals } from '@core/ai/tools/approval'
+import type { McpServers } from '@core/ai/mcp/servers'
 import type { ToolRegistry } from '@core/ai/tools/tool'
 import type { PictureReader } from '@core/ai/context/office-pictures'
 import type { ProviderRegistry } from '@core/ai/models/registry'
@@ -15,6 +16,7 @@ import type { ChatStore } from '@core/storage/chat-store'
 import type { AppEvent, Settings } from '@shared/types'
 import type { DocumentReader } from '@core/ai/context/document-reader'
 import type { ClipboardOffers } from './clipboard'
+import type { KeyVault } from './keys'
 import type { PreviewPages } from './previews'
 import type { ChatWindow } from './window'
 
@@ -34,6 +36,10 @@ export interface AppContext {
   tools: ToolRegistry
   /** Tool calls waiting for your answer, and the answers (core/ai/tools/approval.ts, 9.1). */
   approvals: Approvals
+  /** MCP servers on this Mac and their tools (core/ai/mcp/servers.ts, 9.6). */
+  mcp: McpServers
+  /** MCP servers' secret environment values, in the Keychain (mcp-secrets.json). */
+  mcpSecrets: KeyVault
   /** Word's and PowerPoint's pictures, ready to send (8.10), for What the model reads too. */
   pictures: PictureReader
   settings: SettingsStore

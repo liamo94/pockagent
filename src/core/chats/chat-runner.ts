@@ -77,6 +77,11 @@ export interface RunnerDeps {
   readDocument?: (name: string, format: DocumentFormat, data: Uint8Array) => Promise<ReadDocument>
   /** Word's and PowerPoint's pictures, ready to send to a model that sees (PictureReader, 8.10). */
   loadPictures?: LoadPictures
+  /**
+   * Starts the MCP servers `chat` uses, if they aren't running (9.6), and resolves to those that
+   * couldn't start, whose tools this reply goes without.
+   */
+  prepareTools?: (chat: Chat) => Promise<{ name: string; error: string }[]>
 }
 
 interface Run {
@@ -366,6 +371,17 @@ export class ChatRunner {
     // The shape your latest message asks its reply to fit, if any. Continuing keeps the reply's own.
     const format = continuing ? continuing.format : (branch.findLast((m) => m.role === 'user')?.format ?? null)
     const model = chat.model
+    // Its MCP servers start the first time a chat needs them (9.6). One that can't is left out.
+    if (this.deps.providers.takesTools?.(model) !== false) {
+      for (const failed of (await this.deps.prepareTools?.(chat)) ?? []) {
+        emit({
+          type: 'toast',
+          kind: 'error',
+          message: `The MCP server “${failed.name}” couldn’t start, so this reply goes without its tools. ${failed.error}`,
+        })
+      }
+    }
+    const tools = this.toolsFor(model, chat)
     const context = await this.fitContext(chat, model, run, continuing, mayCompact)
     if (!context) {
       // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
@@ -441,7 +457,7 @@ export class ChatRunner {
     const shaped = (base: ModelContext): ModelContext => (asking && !held ? askForFormat(base, asking) : base)
     // A Retry that picks up after a tool that brought outside text in (9.2) has read it already (9.19).
     // The provider's searches count: their results are outside text too.
-    const outside = this.toolsFor(model).filter((t) => t.readsOutside)
+    const outside = tools.filter((t) => t.readsOutside)
     const readOutside = !!resuming?.parts.some(
       (p) => p.type === 'tool' && p.state === 'done' && (p.provider || outside.some((t) => t.name === p.toolName)),
     )
@@ -483,6 +499,7 @@ export class ChatRunner {
       search,
       askToKeepGoing,
       takeSteers,
+      tools,
       ...(asking && held ? { output: asking } : {}),
     }
     let sent = shaped(context)
@@ -513,7 +530,7 @@ export class ChatRunner {
     // that broke off after words arrived: the provider charged for it but never counted it. Tool
     // definitions aren't in `sent`, so they're added (9.4), as the usage log's guess does.
     const { finished, written } = live
-    const definitions = estimateToolTokens(this.toolsFor(model))
+    const definitions = estimateToolTokens(tools)
     const partial = written ? estimateUsage(estimateTokens(sent) + definitions, written) : null
     const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
     const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing, resuming?.usage)
@@ -572,8 +589,10 @@ export class ChatRunner {
       search,
       askToKeepGoing,
       takeSteers,
+      tools,
     }: {
       model: ModelRef
+      tools: Tool[]
       reasoning: ReasoningLevel
       output?: ReplyFormat
       readOutside?: boolean
@@ -592,7 +611,7 @@ export class ChatRunner {
           chatId,
           model: await this.deps.providers.languageModel(model, label),
           ...context,
-          tools: this.toolsFor(model),
+          tools,
           approve: this.deps.approve,
           signal: run.controller.signal,
           reasoning,
@@ -839,13 +858,17 @@ export class ChatRunner {
   }
 
   /**
-   * The tools `model` is given: all of them, but a development tool only for the providers it's for,
-   * and none for a model that can't take ours (Claude Code, Apple Intelligence).
+   * The tools `model` is given in `chat`: all of them, but a development tool only for the providers
+   * it's for, no MCP server's the chat turned off (9.6), and none for a model that can't take ours
+   * (Claude Code, Apple Intelligence).
    */
-  toolsFor(model: ModelRef): Tool[] {
+  toolsFor(model: ModelRef, chat?: Pick<Chat, 'mcpOff'>): Tool[] {
     if (this.deps.providers.takesTools?.(model) === false) return []
     const kind = providerKind(model.providerId)
-    return this.deps.tools.list().filter((tool) => !tool.onlyFor || tool.onlyFor.includes(kind))
+    const off = chat?.mcpOff ?? []
+    return this.deps.tools
+      .list()
+      .filter((tool) => (!tool.onlyFor || tool.onlyFor.includes(kind)) && !(tool.server && off.includes(tool.server)))
   }
 
   /** The provider's own web search, when the chat has it on and `model`'s provider has one (9.4). */
@@ -855,8 +878,8 @@ export class ChatRunner {
   }
 
   /** Whether `model`'s replies in `chat` go without tools, so the system prompt starts with the no-tools note. */
-  noTools(chat: Pick<Chat, 'webSearch'>, model: ModelRef): boolean {
-    return this.toolsFor(model).length === 0 && !this.searchFor(chat, model)
+  noTools(chat: Pick<Chat, 'webSearch' | 'mcpOff'>, model: ModelRef): boolean {
+    return this.toolsFor(model, chat).length === 0 && !this.searchFor(chat, model)
   }
 
   /**
@@ -865,7 +888,7 @@ export class ChatRunner {
    * images as a line naming them if the model can't see.
    */
   async contextOf(
-    chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory' | 'folder' | 'webSearch'>,
+    chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory' | 'folder' | 'webSearch' | 'mcpOff'>,
     messages: Message[],
   ): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps

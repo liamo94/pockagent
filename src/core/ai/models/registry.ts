@@ -104,7 +104,13 @@ export class ProviderRegistry {
   list(): Promise<ProviderInfo[]> {
     return Promise.all(
       this.all.map(async (d): Promise<ProviderInfo> => {
-        const base = { id: d.id, name: d.name, billing: d.billing, ...(d.webSearch ? { webSearch: true } : {}) }
+        const base = {
+          id: d.id,
+          name: d.name,
+          billing: d.billing,
+          ...(d.webSearch ? { webSearch: true } : {}),
+          ...(d.clientTools === false ? { clientTools: false as const } : {}),
+        }
         if (d.auth === 'api-key') {
           const hint = await this.secrets.hint(d.id)
           const keyName = this.settings.settings.accounts[d.id]?.name

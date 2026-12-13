@@ -4,7 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { pinsLevel } from '@shared/capabilities'
 import { messageText, textParts } from '@shared/message-parts'
-import type { AppEvent, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
+import type { AppEvent, Chat, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
 import { ChatRunner } from './chat-runner'
 import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
@@ -104,6 +104,8 @@ function setup(
     /** Takes Office files' pictures out to send, as the app's PictureReader does (8.10). */
     loadPictures?: LoadPictures
     readDocument?: typeof readDocument
+    /** Starts a chat's MCP servers (9.6). */
+    prepareTools?: (chat: Chat) => Promise<{ name: string; error: string }[]>
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -162,6 +164,7 @@ function setup(
     ...(options.readPdf ? { readPdf: options.readPdf } : {}),
     ...(options.loadPictures ? { loadPictures: options.loadPictures } : {}),
     ...(options.readDocument ? { readDocument: async (...args) => options.readDocument!(...args) } : {}),
+    ...(options.prepareTools ? { prepareTools: options.prepareTools } : {}),
   })
   return { store, service, events, unseen, titler, languageModel }
 }
@@ -1046,6 +1049,25 @@ describe('ChatService', () => {
       expect(approvals.waitingIn(chat.id)).toBe(true)
       await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-2', { allow: 'once' })).toBe(true))
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    })
+
+    it('starts the chat’s MCP servers first, and leaves out those it turned off (9.6)', async () => {
+      const tools = new ToolRegistry()
+      tools.register(lookup)
+      const serverTool = (server: string) => ({ ...lookup, name: `mcp__${server}__find`, server })
+      tools.addSource(() => [serverTool('notes'), serverTool('github')])
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+      const prepareTools = vi.fn(async () => [{ name: 'GitHub', error: 'gh wasn’t found.' }])
+      const { store, service, events } = setup(chatModel, { tools, prepareTools })
+      const chat = await store.createChat(model, { mcpOff: ['github'] })
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(prepareTools).toHaveBeenCalledWith(expect.objectContaining({ id: chat.id, mcpOff: ['github'] }))
+      // Ours first, then the servers' in order of name; the one this chat turned off isn't sent.
+      expect(chatModel.doStreamCalls[0]!.tools?.map((t) => t.name)).toEqual(['lookup', 'mcp__notes__find'])
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: 'toast', message: expect.stringContaining('“GitHub” couldn’t start') }),
+      )
     })
 
     it('logs a call stopped while it waited as stopped, not refused (9.3)', async () => {

@@ -13,6 +13,8 @@ import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
 import { mockTool } from '@core/ai/tools/mock-tool'
 import { ToolRegistry } from '@core/ai/tools/tool'
+import { secretName } from '@core/ai/mcp/config'
+import { McpServers } from '@core/ai/mcp/servers'
 import { SpendingWatcher } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -268,6 +270,24 @@ async function start(): Promise<void> {
   const tools = new ToolRegistry()
   tools.register(fetchPage({ localOnly: () => settings.settings.localOnly }))
   if (!app.isPackaged) tools.register(mockTool)
+  // MCP servers you've added (9.6), started when a chat first needs them. Their tools join the
+  // registry while they run; local-only mode leaves them out, since a server can reach anywhere.
+  const mcpSecrets = new KeyVault(join(dataDir, 'mcp-secrets.json'))
+  const mcp = new McpServers({
+    configs: () => settings.settings.mcpServers,
+    secrets: async (serverId) => {
+      const config = settings.settings.mcpServers.find((c) => c.id === serverId)
+      const values = await Promise.all(
+        (config?.secretEnv ?? []).map(
+          async (name) => [name, (await mcpSecrets.get(secretName(serverId, name))) ?? ''] as const,
+        ),
+      )
+      return Object.fromEntries(values)
+    },
+    onChange: () => emit({ type: 'mcp-changed' }),
+    version: app.getVersion(),
+  })
+  tools.addSource(() => (settings.settings.localOnly ? [] : mcp.tools()))
   const approvals = new Approvals({
     allowed: async (chatId, tool, scope) => {
       if (settings.settings.alwaysAllowedTools.includes(tool)) return 'everywhere'
@@ -289,6 +309,10 @@ async function start(): Promise<void> {
     emit,
     tools,
     approve: approvals.approve,
+    prepareTools: (chat) =>
+      settings.settings.localOnly
+        ? Promise.resolve([])
+        : mcp.ensure(mcp.enabledIds().filter((id) => !chat.mcpOff.includes(id))),
     onNeedsYou: (chatId, tool) => {
       if (!settings.settings.notifications) return
       void store.getChat(chatId).then((chat) => chat && notifyNeedsYou(chat, tool, () => openChat(chat.id)))
@@ -421,6 +445,8 @@ async function start(): Promise<void> {
     pictures,
     tools,
     approvals,
+    mcp,
+    mcpSecrets,
     state,
     commands,
     clipboard,
@@ -457,7 +483,8 @@ async function start(): Promise<void> {
     chatWindow.prepareToQuit()
     if (released) return
     event.preventDefault()
-    void providers.release().finally(() => {
+    // MCP servers stop with the app (9.6).
+    void Promise.all([providers.release(), mcp.stopAll()]).finally(() => {
       released = true
       app.quit()
     })

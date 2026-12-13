@@ -303,6 +303,8 @@ export const MIGRATIONS = [
   CREATE INDEX tool_runs_by_time ON tool_runs(started_at);
   CREATE INDEX tool_runs_by_chat ON tool_runs(chat_id);
   `,
+  // The MCP servers a chat doesn't use (9.6), as a JSON list of their IDs.
+  `ALTER TABLE chats ADD COLUMN mcp_off TEXT NOT NULL DEFAULT '[]';`,
 ]
 
 /**
@@ -408,6 +410,7 @@ interface ChatRow {
   previous_model_id: string | null
   folder: string | null
   allowed_tools: string
+  mcp_off: string
   web_search: number | null
   last_active_at: number
 }
@@ -599,6 +602,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   folder: row.folder,
   allowedTools: JSON.parse(row.allowed_tools) as string[],
   webSearch: row.web_search === null ? null : row.web_search === 1,
+  mcpOff: JSON.parse(row.mcp_off) as string[],
 })
 
 interface PromptRow {
@@ -754,8 +758,8 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
-            previous_provider_id, previous_model_id, folder, web_search, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            previous_provider_id, previous_model_id, folder, web_search, mcp_off, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -768,6 +772,7 @@ export class SqliteChatStore implements ChatStore {
         settings.previousModel?.modelId ?? null,
         settings.folder ?? null,
         settings.webSearch === undefined || settings.webSearch === null ? null : settings.webSearch ? 1 : 0,
+        JSON.stringify(settings.mcpOff ?? []),
         now,
         now,
       )
@@ -791,12 +796,13 @@ export class SqliteChatStore implements ChatStore {
       folder: patch.folder === undefined ? current.folder : patch.folder,
       allowedTools: patch.allowedTools ?? current.allowedTools,
       webSearch: patch.webSearch === undefined ? current.webSearch : patch.webSearch,
+      mcpOff: patch.mcpOff ?? current.mcpOff,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
            persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, folder = ?,
-           allowed_tools = ?, web_search = ?, updated_at = ?
+           allowed_tools = ?, web_search = ?, mcp_off = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -813,6 +819,7 @@ export class SqliteChatStore implements ChatStore {
         next.folder,
         JSON.stringify(next.allowedTools),
         next.webSearch === null ? null : next.webSearch ? 1 : 0,
+        JSON.stringify(next.mcpOff),
         this.now(),
         id,
       )

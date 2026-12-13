@@ -43,7 +43,7 @@ The order agreed at the start of the phase (13 December 2026), one PR a task, in
 review after each of the first four and one at the end:
 
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
-- **B. Extensions:** 6, 7, 24, 8, 9.
+- **B. Extensions:** 6 (done), 7, 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
 - **E. The rest:** 18, 20, 23.
@@ -75,7 +75,10 @@ and recovery better than we would.
 5. **Agent progress.** Done (9.5): a step line while it runs, tool calls folded into "Used 4 tools
    in 3 steps" once it's done, a message sent while tools run read before the next step, and a
    question at the step limit.
-6. **MCP over stdio.** Servers in Settings, on or off per chat. Concept page: MCP.
+6. **MCP over stdio.** Done (9.6): servers in Settings → MCP servers (a form, or Claude Code's
+   JSON pasted in), secrets in the Keychain, started when first needed and again after a crash, on
+   in every chat with a plug menu to turn one off; every tool asks first and its result is outside
+   text. Concept page: MCP.
 7. **MCP over HTTP,** with OAuth sign-in.
 8. **Skills.** The model sees each skill's name and description, and loads the rest when it needs
    it. Concept page: skills (new).
@@ -385,6 +388,17 @@ screen.
     after tools (9.2), a send after a failed reply that ran tools, or after Stop here (9.5) may be
     refused on those models with Thinking on. Adaptive thinking (Claude 5) doesn't ask for it.
     Check with a paid call; if it's refused, send that request without thinking.
+  - **Pictures from MCP tools** (from 9.6). A tool result that's an image (a screenshot, a chart) is
+    only noted to the model. Send it as a picture to models that see (the AI SDK takes tool results
+    with media), and its description to those that don't.
+  - **A server's own instructions** (from 9.6). `initialize` can return `instructions`, the
+    server's advice on using its tools. They aren't sent; decide whether they go in the system
+    prompt (as outside text) for chats that have the server.
+  - **MCP servers from ⌘K** (from 9.6). "Turn GitHub off for this chat" and "MCP servers…" in ⌘K,
+    as the composer's plug menu does.
+  - **Tools by need** (from 9.6). Every server's tool definitions go with every request. Once
+    servers add thousands of tokens, send a short list and let the model load a server's tools when
+    it needs them, as Claude Code's tool search does.
   - **Tools described for people in Settings → Tools** (from Review 1 of Phase 9). Each tool's row
     shows its description, which is written for the model ("Use it to read a link the user
     gives…"). Give tools a short line for people too.
