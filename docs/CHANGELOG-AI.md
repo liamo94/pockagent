@@ -10,6 +10,11 @@ we did about it, and where. When a concept page goes out of date, fix it and log
   run in pockagent's process before Claude Code runs a tool. pockagent uses one on `Edit|MultiEdit|
 Write|NotebookEdit` to copy a file before it changes, outside git. It runs before the permission
   check, so a call you then deny leaves a copy identical to the file, which shows no change.
+- **Checked live on Haiku 5.5** (Liam's plan), in a git repo and a plain folder: the Edit and the
+  command (or Write) asked on cards; the Changed row listed both files, the git one including the
+  file a command made; your `git status` and branches didn't move (two refs under
+  `refs/pockagent/`); Undo put both back; and asked, without tools, whether anything happened to its
+  changes, Claude Code said they'd been undone, from the note.
 - Concept page: [harnesses](concepts/harnesses.md#what-it-changed-and-undo-916).
 
 ## 2026-12-13: Claude Code with its tools on (9.12)

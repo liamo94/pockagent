@@ -106,7 +106,14 @@ export function ChangesRow({
             </p>
           )}
           {part.files.map((file) => (
-            <FileRow key={file.path} chatId={chatId} messageId={messageId} file={file} />
+            <FileRow
+              key={file.path}
+              chatId={chatId}
+              messageId={messageId}
+              file={file}
+              // A file the reply made, undone, isn't there to open.
+              gone={file.status === 'deleted' || (file.status === 'added' && !!part.undone?.files.includes(file.path))}
+            />
           ))}
         </div>
       )}
@@ -116,7 +123,17 @@ export function ChangesRow({
 
 const STATUS: Record<FileChange['status'], string> = { added: 'new', modified: '', deleted: 'deleted' }
 
-function FileRow({ chatId, messageId, file }: { chatId: string; messageId: string; file: FileChange }) {
+function FileRow({
+  chatId,
+  messageId,
+  file,
+  gone,
+}: {
+  chatId: string
+  messageId: string
+  file: FileChange
+  gone: boolean
+}) {
   const [diff, setDiff] = useState<string | null>(null)
   const show = (): void => {
     if (diff !== null) return setDiff(null)
@@ -142,7 +159,7 @@ function FileRow({ chatId, messageId, file }: { chatId: string; messageId: strin
           <span className="text-teal-text">+{file.added}</span>{' '}
           <span className="text-destructive">−{file.removed}</span>
         </span>
-        {file.status !== 'deleted' && (
+        {!gone && (
           <Button size="sm" variant="ghost" className="h-6" onClick={openFile}>
             Open
           </Button>
