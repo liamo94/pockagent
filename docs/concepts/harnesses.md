@@ -97,6 +97,20 @@ well, and it asks first; a file you changed yourself since is left alone, and na
 session still thinks its edits are there, so the next message starts with a note saying what was
 undone, and it reads them again.
 
+## Noticing a chat needs one (9.17)
+
+The same model that edits files through Claude Code can only describe the edit in plain chat. In
+a chat linked to a folder whose model can't change files, the system prompt has one more line
+(`prompts/needs-harness.md`): when you ask for changes there, help as well as it can, then end with
+`[[needs-harness]]`. pockagent takes the marker out (`shared/needs-harness.ts`) and puts a note under
+the reply: this model can't change the files, with **Continue in Claude Code**, which moves the chat
+to the Claude Code model you used last (or Sonnet), turns on working in the folder, and sends your
+message again, or Continue on… for another app. Without Claude Code, it offers to connect it.
+
+The signal is the model's own. Guessing from your words ("fix", "change") or from code in the reply
+would fire on explanations and miss "here are the steps" answers; the model knows whether it
+answered your question or could only describe what you asked for.
+
 ## A helper for Apple's model
 
 Apple Intelligence's on-device model has no HTTP API: apps reach it through Swift, with Apple's

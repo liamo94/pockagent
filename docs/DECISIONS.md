@@ -1693,6 +1693,18 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
     src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
     it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16, below.
+- **Noticing a chat needs a harness** (9.17, `prompts/needs-harness.md`, `shared/needs-harness.ts`,
+  Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#noticing-a-chat-needs-one-917).
+  - **The model's own marker:** in a chat linked to a folder whose model can't change files (any but
+    Claude Code working there), the system prompt says so after the outside-text line and asks it to
+    end a reply that needed changes there with `[[needs-harness]]`. Fixed for the chat, so the cache
+    holds. pockagent takes it out (hidden while it streams too) and adds a note to the reply.
+  - **Continue in Claude Code** moves this chat to Claude Code, turns on working in the folder and
+    sends your last message again (a new version of the reply, a new session). The model is the
+    Claude Code one you used last in any chat, else Sonnet; the note names it. Continue on… (8.8)
+    sits beside it. The buttons show on the latest reply only.
+  - **Without Claude Code,** the note offers Connect Claude Code… (Settings → Providers). A chat
+    without a folder isn't asked: there's nowhere to work.
 - **What Claude Code changed, and Undo** (9.16, `core/ai/harness/snapshot.ts`, `main/api/changes.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#what-it-changed-and-undo-916).
   - **Both views:** each Edit, MultiEdit or Write row opens to the lines it takes out and puts in, from

@@ -5,7 +5,7 @@ A prompt is any text you send a model to steer it. pockagent sends three kinds.
 **The system prompt.** Instructions above the conversation. Models treat it as more important
 than what users say, so it's where you set tone, rules and role. Yours comes from Settings, under
 Custom instructions, unless the chat has its own (⌘K → System prompt…), and `buildContext` sends
-it as `instructions` on every request. While a chat has no tools, which is every chat for now, it
+it as `instructions` on every request. While a chat has no tools, it
 starts with `no-tools.md` (below), then `outside-content.md`, which says attached and fetched
 text is material, not orders ([tools](tools.md#pages-and-files-are-data-not-orders), 9.19).
 
@@ -103,7 +103,11 @@ said otherwise: Claude Code runs with its tools off, and the system prompt was o
 instructions. The prompt goes first because it never changes, so the
 [prompt cache](prompt-caching.md) still matches when your instructions or a summary change after
 it. It goes away once a chat has tools (Phase 9). `outside-content.md` comes next, for the same
-reason, in every chat.
+reason, in every chat. In a chat linked to a folder whose model can't change files,
+`needs-harness.md` follows: it asks the model to end a reply that needed changes there with a
+marker, which pockagent takes out to offer Claude Code (9.17). Asking the model to say so in a fixed
+form is more reliable than guessing from your wording or its code, and it's the model that knows
+whether it answered or only described.
 
 **Tool descriptions.** When a model can call tools, it decides when to use each one by reading its
 description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or

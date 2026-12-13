@@ -38,6 +38,7 @@ import type {
   ToolRun,
 } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
+import { takeMarker } from '@shared/needs-harness'
 import { buildContext, type BuiltContext, type LoadPictures, type ModelContext } from '../ai/context/build-context'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
@@ -692,8 +693,13 @@ export class ChatRunner {
     // A finished structured reply is checked against its shape; one that stopped or failed isn't.
     const shape =
       format && ending.status === 'complete' ? { format: checked(format, messageText({ parts: parts.parts })) } : {}
+    // The model said this needed files changed, which it can't do here (9.17): its marker becomes a note.
+    const marked = takeMarker(parts.parts)
+    const kept = marked.found
+      ? [...marked.parts.filter((p) => p.type !== 'needs-harness'), { type: 'needs-harness' as const }]
+      : parts.parts
     message = await store.updateMessage(message.id, {
-      parts: partsToSave(parts.parts),
+      parts: partsToSave(kept),
       ...ending,
       usage,
       reasoning: thinking,
@@ -1184,6 +1190,8 @@ export class ChatRunner {
       memory: chat.usesMemory ? await store.listMemories() : [],
       // Listed only where the model can load them: it takes tools.
       skills: providers.takesTools?.(chat.model) === false ? '' : skillsText(this.modelSkills(chat)),
+      // A folder its model can't change: it marks replies that needed to, for Claude Code (9.17).
+      needsHarness: !!chat.folder && !this.worksIn(chat, chat.model),
       pinned: await store.listPins(chat.id),
       project: project && {
         name: project.name,

@@ -29,6 +29,8 @@ import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 import { StructuredReply } from './StructuredReply'
 import { ChangesRow, Diff, editDiff } from './Changes'
+import { NeedsHarnessNote } from './NeedsHarness'
+import { withoutMarker } from '@shared/needs-harness'
 
 /**
  * A reply's parts in order: thinking, text, tool calls. See shared/message-parts.ts. Which thoughts
@@ -77,8 +79,9 @@ export function MessageParts({
         }
         switch (part.type) {
           case 'text':
+            // The marker for 9.17's note is the model's, not yours to read: hidden as it streams.
             return part.text ? (
-              <Markdown key={i} text={part.text} streaming={streaming && last} messageId={messageId} />
+              <Markdown key={i} text={withoutMarker(part.text)} streaming={streaming && last} messageId={messageId} />
             ) : null
           case 'reasoning':
             // A thought with nothing in it only shows while it's the latest thing: "Thinking…".
@@ -105,6 +108,8 @@ export function MessageParts({
             return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
           case 'folder-servers':
             return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
+          case 'needs-harness':
+            return streaming ? null : <NeedsHarnessNote key={i} chatId={chatId} messageId={messageId} />
           case 'changes':
             return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
         }

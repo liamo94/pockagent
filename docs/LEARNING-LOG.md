@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: a model can flag its own limits (9.17 Notice when a chat needs a harness)
+
+- **Asked for a fixed signal, a small model gives it reliably.** With one system-prompt line, Haiku
+  5.5 (Claude Code as plain chat, in a chat linked to a folder) ended its reply with the marker for
+  all three requests that needed files changed (fix a typo, add a README, rename a file) and none of
+  three that didn't (explain `git stash`, explain a race condition, write a haiku). It still helped
+  each time, with the commands to run.
+- **The model is the better judge of its own answer.** Whether a reply needed the files changed is
+  easy for the model that wrote it and hard to guess from outside: "rename a.txt" has no code to
+  spot, and an explanation full of code needs no harness.
+
 ## 2026-12-13: an agent's memory isn't the folder (9.16 Show what changed)
 
 - **Undo has to happen outside the model.** Claude Code knows what it meant to change, from its own

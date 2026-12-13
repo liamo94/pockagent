@@ -1306,6 +1306,24 @@ describe('ChatService', () => {
       rmSync(folder, { recursive: true, force: true })
     })
 
+    it('in a chat with a folder, asks the model to mark a reply that needed files changed, and notes it (9.17)', async () => {
+      const chatModel = new MockLanguageModelV4({
+        doStream: streamOf(['Change line 3 to return early.\n\n', '[[needs-harness]]']),
+      })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model, { folder: '/dev/app' })
+      await service.send(chat.id, 'Fix the bug in app.ts', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])).toContain('[[needs-harness]]')
+      const reply = await lastMessage(store, chat.id)
+      expect(reply.parts).toEqual([{ type: 'text', text: 'Change line 3 to return early.' }, { type: 'needs-harness' }])
+      // Without a folder there's nothing to hand over, so it isn't asked.
+      const plain = await store.createChat(model)
+      await service.send(plain.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(plain.id)).toBe(false))
+      expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
+    })
+
     it('lists skills, loads one when the model asks, and sends one you picked with your message (9.8)', async () => {
       const skill = (name: string, extra: Partial<Skill> = {}): Skill => ({
         id: `claude-code:${name}`,

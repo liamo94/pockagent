@@ -107,12 +107,11 @@ and recovery better than we would.
     pockagent's own snapshot (a commit under `refs/pockagent/` in a git repo, copies of edited files
     outside git). Undo takes later replies' changes to those files too (asking first), leaves files
     you changed since, and the next message tells Claude Code. Concept page: harnesses.
-17. **Notice when a chat needs a harness.** A chat model asked to change files can only describe
-    the change. When the chat has a folder and the model says it can't act (`no-tools.md` tells it
-    to give steps instead), or replies with whole files or diffs for files in that folder, show a
-    note: this model can't change files, with Continue in Claude Code (tools on) or Continue on…
-    (8.8). Start from the model's own signal rather than guessing from your wording. If that's too
-    unreliable, have `no-tools.md` ask for a marker we can spot. Concept page: harnesses.
+17. **Notice when a chat needs a harness.** Done (9.17): in a chat linked to a folder whose model
+    can't edit files, the system prompt asks it to end a reply that needed changes there with a
+    marker (`prompts/needs-harness.md`); pockagent takes it out and shows a note with Continue in
+    Claude Code (the chat moves to Claude Code working in the folder, your message again) or
+    Continue on… (8.8), or Connect Claude Code. Concept page: harnesses.
 18. **Search long documents.** A PDF past the model's page limit goes as its whole text, which can fill the
     context. Like ChatGPT past about 110K tokens: index a big document and send only the passages
     that match each question (retrieval), or give the model a tool to read pages, as Claude Code

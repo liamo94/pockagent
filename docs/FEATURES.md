@@ -342,8 +342,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Clear old snapshots** (from 9.16). Each Claude Code reply in a git repo keeps two commits under
   `refs/pockagent/`, and outside git its copies stay in pockagent's folder. Remove them when the
   chat goes, and after a while (Keep chats), so a repo doesn't grow.
-- **Notice when a chat needs a harness** (Phase 9). Ask a chat model to change code and it can only
-  describe the change. Say so, and offer to continue in Claude Code or another app.
+- **Notice when a chat needs a harness** (shipped, 9.17). Ask a chat model to change files in the
+  chat's folder and it can only describe the change; it marks such a reply, and pockagent shows a
+  note with Continue in Claude Code (the chat moves there, working in the folder, and your message
+  goes again) or Continue on….
   _Idea: the model is the same either way. The harness gives it the tools to read and edit files,
   so the choice of harness, not model, decides whether it can change your code._
 - **MCP servers** (shipped: on this Mac, 9.6; on the web with OAuth sign-in, 9.7). Add a server in
