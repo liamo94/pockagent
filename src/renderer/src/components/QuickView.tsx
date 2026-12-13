@@ -220,8 +220,9 @@ function QuickAsk({ shot }: { shot?: string }) {
                 }
                 if (e.key !== 'Enter' || e.shiftKey || !question.trim()) return
                 e.preventDefault()
-                // ⌥↩: a background task (9.14) instead of a quick answer; the view closes.
-                if (e.altKey) {
+                // ⌥↩: a background task (9.14) instead of a quick answer; the view closes. Not with
+                // ⌃⌥S's screenshot, which only a quick answer takes: ⌥↩ asks as ↩ does.
+                if (e.altKey && !shot) {
                   reportErrors(startInBackground(question).then(() => runCommand('hide-window')))
                   return
                 }

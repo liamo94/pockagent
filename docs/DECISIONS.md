@@ -1755,14 +1755,44 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Review 4 of Phase 9: Mac and background** (group D). See [tools](concepts/tools.md#running-code-911).
+  - **Python's sandbox keeps it from other programs and the Mac's services.** The 9.11 profile
+    allowed everything but the network, writing and reading /Users, so a program could run `open` or
+    `osascript` (other processes, outside the sandbox, do the work: a link opened with the chat in
+    it, keystrokes), ask the Mac's services directly through `ctypes`, and read your disks under
+    `/Volumes` and other programs' temporary files (other chats' code runs, shortcut output). Now it
+    can't start programs (only Python's own framework, which re-runs itself), look up services
+    (`mach-lookup`), send Apple Events, or read `/Volumes`, `/private/tmp` or `/private/var/folders`.
+    Checked with Homebrew's Python 3.14 and the Command Line Tools' 3.9: the standard library,
+    time zones, threads and `sqlite3` still work; `subprocess` and `getpass.getuser()` don't.
+  - **JavaScript runs in a worker thread**, one per run (`code-worker.ts`, `inWorker`): QuickJS ran
+    in main, so a loop froze every chat, and Stop, for 30 seconds.
+  - **Limits on what a run makes:** what it prints is kept up to what the model is given and only
+    counted past it (a printing loop had filled main's memory), and a Python run over 1 GB of memory
+    is stopped (macOS won't cap it, so it's looked at every 250 ms).
+  - **remember asks after the chat's earlier outside text too:** a page fetched in an earlier reply
+    is still sent, and so is a page you attached (`AgentRun.outsideEarlier`). Other tools keep
+    9.19's rule, asking again only for the reply's own.
+  - **Shortcuts:** the name goes after `--`, so a shortcut named "-v" isn't read as an option; a
+    card's shortcut that's gone says so without the model's wording.
+  - **⌥↩** carries the composer's reply shape (`quick.task`'s `format`), and the secrets bar's Mask
+    and Send anyway keep it a background task, sending secrets as you chose rather than masking them
+    again. In the quick answer view with ⌃⌥S's screenshot it asks as ↩ does.
+  - **An event's end that doesn't go with its start** (a date for a timed event, or before it) is
+    left out, so Calendar doesn't refuse the file.
+  - **A scheduled prompt with `{{clipboard}}`** says under Schedule that it takes whatever is on the
+    clipboard when it runs.
+  - **Follow-ups** (FEATURES, ROADMAP): choosing which tools a chat or model gets, asking before
+    quitting with tasks running, only the task counting as a task, Shortcuts in local-only mode.
 - **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
   See [tools](concepts/tools.md#running-code-911).
   - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in
-    pockagent's process, 128 MB memory limit), and Python with Homebrew's or the Command Line Tools'
+    a worker thread of pockagent's (Review 4), 128 MB memory limit), and Python with Homebrew's or the Command Line Tools'
     `python3` (never `/usr/bin`'s stub, which offers to install them) under `sandbox-exec`, run
     isolated (`-I`) with a bare environment. No Python: JavaScript only.
-  - **Reaches nothing:** no network; Python can't read under /Users (but its scratch folder, and its
-    own folder if it lives there) or write anywhere else; JavaScript has no files or modules at all.
+  - **Reaches nothing:** no network; Python can't read under /Users, /Volumes or the temporary
+    folders (but its scratch folder), write anywhere else, start other programs or ask the Mac's
+    services for anything (Review 4); JavaScript has no files or modules at all.
     Copies of the chat's attached files (up to 20 MB) go in the scratch folder, `readFile(name)` in
     JavaScript.
   - **Doesn't ask:** it can't touch anything. 30 seconds, or Stop. It returns what it printed (and
@@ -1801,7 +1831,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     with Undo (a chip, kept out of the folded tool row), and Settings → Memory updates.
   - **Except after outside text:** memory goes into every chat, so once the reply has read outside
     text (9.19), a save asks on the card, which says why and has no Allow in this chat
-    (`Tool.asksAfterOutside`: doesn't ask, unless after outside text).
+    (`Tool.asksAfterOutside`: doesn't ask, unless after outside text). Earlier replies' outside text,
+    and an attached page, count too (Review 4).
   - **Which chats:** those that use memory, except temporary ones (they keep nothing); only where
     the model takes tools.
   - **Relevance later:** sending only the closest facts (embeddings) is its own task, with its own

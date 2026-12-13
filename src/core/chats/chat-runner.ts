@@ -22,6 +22,7 @@ import type {
   ErrorAction,
   FinishReason,
   Message,
+  MessagePart,
   ModelInfo,
   ModelPrice,
   ModelRef,
@@ -60,7 +61,7 @@ import {
 } from '../ai/harness/claude-code/tools'
 import { skillsText, skillTool } from '../ai/skills/skill-tool'
 import { rememberTool } from '../ai/tools/remember'
-import { runCodeTool } from '../ai/tools/run-code'
+import { runCodeTool, type RunJavaScript } from '../ai/tools/run-code'
 import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
@@ -116,7 +117,7 @@ export interface RunnerDeps {
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
-  runsCode?: { python: string | null }
+  runsCode?: { python: string | null; javascript?: RunJavaScript }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
   onStepLimit?: (chatId: string, steps: number) => void
   /** A background task started or ended (9.14), for the menu bar's count. */
@@ -637,8 +638,13 @@ export class ChatRunner {
       const tool = tools.find((t) => t.name === name)
       return typeof tool?.readsOutside === 'function' ? tool.readsOutside(input) : !!tool?.readsOutside
     }
-    const readOutside = !!resuming?.parts.some(
-      (p) => p.type === 'tool' && p.state === 'done' && (p.provider || readsOutside(p.toolName, p.input)),
+    const broughtOutside = (p: MessagePart): boolean =>
+      p.type === 'tool' && p.state === 'done' && (!!p.provider || readsOutside(p.toolName, p.input))
+    const readOutside = !!resuming?.parts.some(broughtOutside)
+    // Earlier replies' outside text is sent again, and a page you attached is outside text too: the
+    // remember tool asks after either, since memory goes into every chat (Review 4).
+    const outsideEarlier = branch.some(
+      (m) => m.id !== resuming?.id && (m.parts.some(broughtOutside) || !!m.attachments?.some((a) => a.kind === 'page')),
     )
     const search = this.searchFor(chat, model)
     // Asked between steps once the reply reaches its step limit (9.5): a card in the reply, and the
@@ -683,6 +689,7 @@ export class ChatRunner {
       model,
       reasoning,
       readOutside,
+      outsideEarlier,
       search,
       askToKeepGoing,
       takeSteers,
@@ -784,6 +791,7 @@ export class ChatRunner {
       reasoning,
       output,
       readOutside,
+      outsideEarlier,
       search,
       askToKeepGoing,
       takeSteers,
@@ -802,6 +810,7 @@ export class ChatRunner {
       reasoning: ReasoningLevel
       output?: ReplyFormat
       readOutside?: boolean
+      outsideEarlier?: boolean
       search?: ReturnType<ProviderRegistry['webSearch']>
       askToKeepGoing?: (steps: number) => Promise<boolean>
       takeSteers?: () => string | null
@@ -825,6 +834,7 @@ export class ChatRunner {
           reasoning,
           ...(output ? { output } : {}),
           ...(readOutside ? { readOutside } : {}),
+          ...(outsideEarlier ? { outsideEarlier } : {}),
           // The provider's own web search (9.4), which it runs itself.
           ...(search ? { providerTools: search.tools } : {}),
           ...(search?.searchQueries ? { searchQueries: search.searchQueries } : {}),
@@ -1233,6 +1243,7 @@ export class ChatRunner {
   private runCode(chatId: string): Tool {
     return runCodeTool({
       python: this.deps.runsCode!.python,
+      ...(this.deps.runsCode!.javascript && { javascript: this.deps.runsCode!.javascript }),
       files: async () => {
         const messages = await this.deps.store.listMessages(chatId)
         const files: { name: string; data: Uint8Array }[] = []

@@ -15,8 +15,8 @@ export const quickApi = ({ quick }: AppContext): ApiGroups['quick'] => ({
     }
     return quick.act(text, choice, start)
   },
-  task: (text, start, files = []) => {
+  task: (text, start, files = [], format = null) => {
     checkAttachments(files)
-    return quick.task(text, start, files)
+    return quick.task(text, start, files, format)
   },
 })

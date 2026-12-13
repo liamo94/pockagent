@@ -41,6 +41,7 @@ import { Summariser, type Summary } from '../ai/context/summariser'
 import { pickDescriber } from '../ai/models/model-lists'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
+import type { RunJavaScript } from '../ai/tools/run-code'
 import { ToolRegistry } from '../ai/tools/tool'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
@@ -98,7 +99,7 @@ interface Deps {
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
-  runsCode?: { python: string | null }
+  runsCode?: { python: string | null; javascript?: RunJavaScript }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
   onStepLimit?: (chatId: string, steps: number) => void
   /** A background task started or ended (9.14), for the menu bar's count. */

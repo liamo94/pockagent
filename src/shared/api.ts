@@ -455,9 +455,9 @@ export interface PockagentApi {
     act(text: string, choice: SelectionChoice, start: NewChat): Promise<string>
     /**
      * A background task (9.14): `text` in a new chat that runs without opening and pings you when
-     * it's done. Resolves to the chat.
+     * it's done, its reply held to `format` (a reply shape) if given. Resolves to the chat.
      */
-    task(text: string, start: NewChat, files?: AttachmentInput[]): Promise<string>
+    task(text: string, start: NewChat, files?: AttachmentInput[], format?: ReplyFormat | null): Promise<string>
   }
   /** `!` commands in the composer (8.5, core/shell/shell-command.ts). */
   shell: {

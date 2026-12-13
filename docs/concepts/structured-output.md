@@ -83,7 +83,9 @@ iCalendar (`.ics`) file opened in Calendar, the contact as a vCard (`.vcf`) open
 app shows its own Add dialog, so nothing is added without you seeing it, and pockagent needs no
 permission to your calendar or contacts. The fields are found by name, so a shape of your own works
 too: an event needs a start (`start`, `date` or `when`), a contact a name (`name`, or `firstName`
-and `lastName`).
+and `lastName`). An end that doesn't go with the start (a date for a timed event, or one before the
+start) is left out, and the event takes its usual length, since Calendar refuses such a file (Review
+4).
 
 That's also why the Event shape's descriptions are so exact: "as YYYY-MM-DDTHH:MM in local time, or
 YYYY-MM-DD for an all-day event". A field's description is a prompt, and it's the only place the

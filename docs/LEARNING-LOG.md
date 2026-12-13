@@ -8,6 +8,25 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: what a sandbox for model-written code has to stop (Phase 9 Review 4)
+
+- **A model's code runs with whatever the sandbox forgets.** 9.11's Python sandbox blocked the
+  network, writing and the home folder, and a probe still listed `/Volumes`, read another program's
+  temporary file and ran `osascript`. On macOS a program barely needs the network or your files to
+  reach out: it can ask another process to do it (`open` a link with the data in it, an Apple
+  Event, the clipboard service), and that process isn't sandboxed. Blocking other programs and
+  service lookups (`mach-lookup`) closed it, and the standard library didn't notice. Codex's
+  sandbox starts from "deny everything" for this reason.
+- **The run is in the same process as the chat unless you move it.** QuickJS is WebAssembly, but
+  it still runs on the thread that called it: a `while (true) {}` the model wrote would have frozen
+  every chat for 30 seconds. Code the model writes needs the same care as code a stranger sends.
+- **Tool definitions are a standing cost.** pockagent's seven tools add about 1,100 tokens to every
+  request in a chat with tools, before the conversation. The model reads them all each time to
+  decide whether to call one; that's the price of letting it choose.
+- **Outside text outlives the reply that read it.** A page fetched three messages ago is still in
+  every request after it, so for a tool whose effect outlives the chat (remember), "has this reply
+  read outside text?" is the wrong question: the model sees the whole context, not just this turn.
+
 ## 2026-12-13: a model deciding what to keep (9.21 A remember tool)
 
 - **The tool's description is the policy.** On Haiku 5.5, "I'm vegetarian, by the way" was saved

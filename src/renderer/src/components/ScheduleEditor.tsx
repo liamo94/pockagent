@@ -25,9 +25,12 @@ const choiceOf = (schedule: PromptSchedule | null): Choice => {
  */
 export function ScheduleEditor({
   schedule,
+  usesClipboard,
   onChange,
 }: {
   schedule: PromptSchedule | null
+  /** The prompt has {{clipboard}}, which a run fills with whatever's on it then. */
+  usesClipboard?: boolean
   onChange: (schedule: PromptSchedule | null) => void
 }) {
   const choice = choiceOf(schedule)
@@ -50,6 +53,7 @@ export function ScheduleEditor({
             {schedule
               ? `${scheduleText(schedule)}. Each run is a new chat that pings you when it’s done${next ? `; next ${dueText(next)}` : ''}.`
               : 'Off: it runs when you run it'}
+            {schedule && usesClipboard && ' {{clipboard}} takes whatever’s on your clipboard when it runs.'}
           </div>
         </div>
         <select

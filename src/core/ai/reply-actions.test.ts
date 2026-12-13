@@ -29,6 +29,11 @@ describe('acting on a structured reply (9.22)', () => {
     const own = icsOf(eventFrom({ What: 'Holiday', When: '2026-12-24', Until: '2026-12-26' }))
     expect(own).toContain('DTSTART;VALUE=DATE:20261224')
     expect(own).toContain('DTEND;VALUE=DATE:20261227') // the day after its last
+    // An end that doesn't go with the start (a day for a time, or before it) leaves the usual length (Review 4).
+    const mixed = icsOf(eventFrom({ title: 'Call', start: '2026-12-14T15:00', end: '2026-12-14' }))
+    expect(mixed).toContain('DTEND:20261214T160000\r\n')
+    const backwards = icsOf(eventFrom({ title: 'Trip', start: '2026-12-24', end: '2026-12-20' }))
+    expect(backwards).toContain('DTEND;VALUE=DATE:20261225')
     expect(() => eventFrom({ title: 'No time' })).toThrow(/no start/)
     expect(() => eventFrom({ title: 'x', start: 'sometime soon' })).toThrow(/can’t read/)
   })

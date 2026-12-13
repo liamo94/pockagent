@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import { findSecrets, Masks, maskSecrets } from '@shared/secrets'
 import { newChatStart } from '@shared/command-context'
-import type { AttachmentInput, ModelRef, NewChat } from '@shared/types'
+import type { AttachmentInput, ModelRef, NewChat, ReplyFormat } from '@shared/types'
 import { api, reportErrors } from './api'
 import { masksFor } from './secrets'
 import { useStore } from './store'
@@ -75,12 +75,14 @@ export async function linkTypedFolder(typed: string): Promise<void> {
 /**
  * `text` as a background task (9.14): a new chat that runs without opening, and pings you when it's
  * done. Started from a chat, it takes that chat's model, instructions, folder and Web toggle; from
- * anywhere else, a new chat's. Secrets in it are masked, as sending would ask.
+ * anywhere else, a new chat's. Secrets in it are masked, as sending would ask, unless the composer
+ * has already asked (`checked`), where you may have said to send them. `format`: the composer's reply shape.
  */
 export async function startInBackground(
   typed: string,
   files: AttachmentInput[] = [],
   fromChatId: string | null = null,
+  { checked = false, format = null }: { checked?: boolean; format?: ReplyFormat | null } = {},
 ): Promise<void> {
   const state = useStore.getState()
   const chat = fromChatId ? state.chats.find((c) => c.id === fromChatId) : undefined
@@ -94,8 +96,8 @@ export async function startInBackground(
         webSearch: chat.webSearch,
       }
     : { ...newChatStart(state), folder: state.draftFolder, webSearch: state.draftWebSearch }
-  const text = masked(typed, null)
-  const chatId = await api.quick.task(text, start, files)
+  const text = checked ? typed : masked(typed, null)
+  const chatId = await api.quick.task(text, start, files, format)
   const first = text.trim().split('\n')[0]!
   toast('Started in the background. You’ll be told when it’s done.', {
     description: first.length > 80 ? `${first.slice(0, 80)}…` : first,
