@@ -13,7 +13,7 @@ import type {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, reportErrors } from '@/lib/api'
-import { useFold } from '@/lib/store'
+import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 import { StructuredReply } from './StructuredReply'
@@ -172,6 +172,7 @@ function SearchRow({ fold, part }: { fold: string; part: ToolPart }) {
               </div>
             ))
           : 'The provider ran this search on its side.'}
+        <InToolLog toolCallId={part.toolCallId} />
       </div>
     </Fold>
   )
@@ -224,8 +225,24 @@ function ToolCall({ fold, part }: { fold: string; part: ToolPart }) {
         {part.output !== undefined && (
           <pre className="whitespace-pre-wrap text-muted-foreground">{pretty(part.output)}</pre>
         )}
+        <InToolLog toolCallId={part.toolCallId} />
       </div>
     </Fold>
+  )
+}
+
+/** Opens the tool log at this call (9.3): who let it run, when, and how long it took. */
+function InToolLog({ toolCallId }: { toolCallId: string }) {
+  const chatId = useStore((s) => s.currentChatId)
+  if (!chatId) return null
+  return (
+    <button
+      type="button"
+      className="font-sans text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+      onClick={() => useStore.getState().openToolLog({ chatId, toolCallId })}
+    >
+      In the tool log
+    </button>
   )
 }
 

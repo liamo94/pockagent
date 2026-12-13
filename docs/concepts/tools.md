@@ -109,6 +109,14 @@ This is the "lethal trifecta" in practice: private data (your chat), outside tex
 and a way to send things out. Any two are fine; the approval stands between the third and the
 other two.
 
+## Keeping a record
+
+Once a model can act, you need to be able to check what it did. The tool log (9.3) keeps every
+call, ours and the provider's searches, with what it was given, what came back, how it ended and
+who let it run, so "the model fetched that page" can always be traced to a yes on a card or an
+allowance you set. Coding agents keep the same kind of record (Claude Code's transcript); it's the
+other half of approvals.
+
 ## Before tools: you run the command
 
 A tool result is only text that says what happened. pockagent's `!` commands (8.5) show it from

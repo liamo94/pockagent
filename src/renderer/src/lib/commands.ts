@@ -193,6 +193,11 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     if (!useStore.getState().expanded) runCommand('toggle-expanded')
     useStore.getState().openUsage()
   },
+  // This chat's runs when one is open; × on its filter shows every chat's.
+  'open-tool-log': (ctx) => {
+    if (ctx.chat) useStore.getState().openToolLog({ chatId: ctx.chat.id })
+    else useStore.setState({ view: 'tool-log', palette: null })
+  },
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
   'chat-info': () => useStore.getState().openPalette('info'),
   'edit-system-prompt': () => useStore.getState().setSystemPromptOpen(true),

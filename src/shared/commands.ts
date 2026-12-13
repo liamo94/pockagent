@@ -12,7 +12,7 @@ import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo } from
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
   /** What fills the window: the chat, or a view over it. */
-  view: 'chat' | 'settings' | 'inspector' | 'usage'
+  view: 'chat' | 'settings' | 'inspector' | 'usage' | 'tool-log'
   /** The chat on screen, or null for a new one or while Settings covers it. */
   chat: Chat | null
   /** The chat on screen's messages, or none. */
@@ -435,6 +435,12 @@ export const COMMANDS = [
     title: 'Usage',
     runsIn: 'window',
     aliases: ['cost', 'spend', 'billing', 'tokens used', 'dashboard'],
+  },
+  {
+    id: 'open-tool-log',
+    title: 'Tool log',
+    runsIn: 'window',
+    aliases: ['tool runs', 'what ran', 'tool history', 'approvals log'],
   },
   { id: 'copy-last-request', title: 'Copy last request', runsIn: 'main' },
   {

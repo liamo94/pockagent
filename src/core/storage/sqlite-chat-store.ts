@@ -31,6 +31,7 @@ import type {
   SavedPromptPatch,
   SearchResult,
   TokenUsage,
+  ToolRun,
   UsageEntry,
 } from '@shared/types'
 import {
@@ -277,6 +278,31 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN allowed_tools TEXT NOT NULL DEFAULT '[]';`,
   // Whether the chat searches the web (9.4): 1 or 0, or NULL for the default in Settings.
   `ALTER TABLE chats ADD COLUMN web_search INTEGER;`,
+  // The tool log (9.3): each tool call, kept with its chat and erased with it. The output is its
+  // first part only; the whole is in the reply.
+  `
+  CREATE TABLE tool_runs (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    tool_call_id TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    input TEXT NOT NULL,
+    output TEXT,
+    output_length INTEGER NOT NULL,
+    outcome TEXT NOT NULL,
+    allowed_by TEXT,
+    reason TEXT,
+    error TEXT,
+    summary TEXT,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL
+  );
+  CREATE INDEX tool_runs_by_time ON tool_runs(started_at);
+  CREATE INDEX tool_runs_by_chat ON tool_runs(chat_id);
+  `,
 ]
 
 /**
@@ -384,6 +410,26 @@ interface ChatRow {
   allowed_tools: string
   web_search: number | null
   last_active_at: number
+}
+
+interface ToolRunRow {
+  id: string
+  chat_id: string
+  message_id: string
+  tool_call_id: string
+  tool_name: string
+  provider_id: string
+  model_id: string
+  input: string
+  output: string | null
+  output_length: number
+  outcome: ToolRun['outcome']
+  allowed_by: ToolRun['allowedBy']
+  reason: string | null
+  error: string | null
+  summary: string | null
+  started_at: number
+  finished_at: number
 }
 
 interface MemoryRow {
@@ -839,6 +885,7 @@ export class SqliteChatStore implements ChatStore {
     this.db.transaction(() => {
       this.db.prepare(`DELETE FROM attachments WHERE message_id IN (${messages})`).run({ id })
       this.db.prepare('DELETE FROM pins WHERE chat_id = @id').run({ id })
+      this.db.prepare('DELETE FROM tool_runs WHERE chat_id = @id').run({ id })
       this.db.prepare('DELETE FROM messages WHERE chat_id = @id').run({ id })
       this.db.prepare('DELETE FROM chats WHERE id = @id').run({ id })
     })()
@@ -1683,6 +1730,8 @@ export class SqliteChatStore implements ChatStore {
       }
       run(`DELETE FROM attachments WHERE deleted_at < @before OR message_id IN (${gone})`, { before })
       messages = run(`DELETE FROM messages WHERE id IN (${gone})`, { before })
+      // A chat's tool log goes with it (9.3).
+      run('DELETE FROM tool_runs WHERE chat_id IN (SELECT id FROM chats WHERE deleted_at < @before)', { before })
       run('DELETE FROM chats WHERE deleted_at < @before', { before })
       const gonePrompts = 'SELECT id FROM prompts WHERE deleted_at < @prompts'
       run(`DELETE FROM prompt_attachments WHERE deleted_at < @prompts OR prompt_id IN (${gonePrompts})`, { prompts })
@@ -1713,6 +1762,53 @@ export class SqliteChatStore implements ChatStore {
       )
       .all(before) as { id: string }[]
     return rows.map((r) => r.id)
+  }
+
+  async addToolRun(run: ToolRun): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO tool_runs (id, chat_id, message_id, tool_call_id, tool_name, provider_id, model_id, input, output,
+           output_length, outcome, allowed_by, reason, error, summary, started_at, finished_at)
+         VALUES (@id, @chatId, @messageId, @toolCallId, @toolName, @providerId, @modelId, @input, @output,
+           @outputLength, @outcome, @allowedBy, @reason, @error, @summary, @startedAt, @finishedAt)`,
+      )
+      .run({
+        ...run,
+        providerId: run.model.providerId,
+        modelId: run.model.modelId,
+        input: JSON.stringify(run.input ?? null),
+        allowedBy: run.allowedBy,
+        reason: run.reason ?? null,
+        error: run.error ?? null,
+        summary: run.summary ?? null,
+      })
+  }
+
+  async listToolRuns(filter: { chatId?: string; toolName?: string; limit?: number } = {}): Promise<ToolRun[]> {
+    const where = [filter.chatId ? 'chat_id = @chatId' : '', filter.toolName ? 'tool_name = @toolName' : '']
+      .filter(Boolean)
+      .join(' AND ')
+    const rows = this.db
+      .prepare(`SELECT * FROM tool_runs ${where ? `WHERE ${where}` : ''} ORDER BY started_at DESC LIMIT @limit`)
+      .all({ chatId: filter.chatId, toolName: filter.toolName, limit: filter.limit ?? 500 }) as ToolRunRow[]
+    return rows.map((row) => ({
+      id: row.id,
+      chatId: row.chat_id,
+      messageId: row.message_id,
+      toolCallId: row.tool_call_id,
+      toolName: row.tool_name,
+      model: { providerId: row.provider_id, modelId: row.model_id },
+      input: JSON.parse(row.input) as unknown,
+      output: row.output,
+      outputLength: row.output_length,
+      outcome: row.outcome,
+      allowedBy: row.allowed_by,
+      ...(row.reason !== null && { reason: row.reason }),
+      ...(row.error !== null && { error: row.error }),
+      ...(row.summary !== null && { summary: row.summary }),
+      startedAt: row.started_at,
+      finishedAt: row.finished_at,
+    }))
   }
 
   async logUsage(entry: UsageEntry): Promise<void> {

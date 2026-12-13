@@ -449,6 +449,43 @@ export interface ToolPart {
   summary?: string
   /** What allowing it covers, when it isn't the whole tool: fetch's site (9.4). */
   scope?: string
+  /** Who let it run (9.3). */
+  allowedBy?: AllowedBy
+}
+
+/**
+ * Who let a tool run (9.3): you, on its card; it was allowed in the chat or everywhere already;
+ * it's one that doesn't ask; or it ran at the provider (its web search).
+ */
+export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider'
+
+/** How a tool run ended (9.3): it ran, failed, you said no, or the reply stopped before it finished. */
+export type ToolOutcome = 'done' | 'error' | 'denied' | 'stopped'
+
+/** One tool call in the tool log (9.3), kept with its chat. */
+export interface ToolRun {
+  id: string
+  chatId: string
+  messageId: string
+  toolCallId: string
+  toolName: string
+  /** The model that asked for it. */
+  model: ModelRef
+  input: unknown
+  /** What it returned, its first 4,000 characters (TOOL_OUTPUT_KEPT); null when it returned nothing. */
+  output: string | null
+  /** How long the whole output was, in characters. */
+  outputLength: number
+  outcome: ToolOutcome
+  /** Null when it never got as far as being allowed or refused (stopped while queued). */
+  allowedBy: AllowedBy | null
+  /** Why you said no, when you said. */
+  reason?: string
+  error?: string
+  /** What it did in a few words, as its card said: "Read example.com/docs". */
+  summary?: string
+  startedAt: number
+  finishedAt: number
 }
 
 /** How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if you said. */
@@ -899,6 +936,8 @@ export type AppEvent =
    * was given `id` for (7.22). `language` is an identifier like `fr_FR`, and null once it's done.
    */
   | { type: 'transcription-downloading'; id: string; language: string | null }
+  /** A tool run went into the tool log (9.3), so the log view, if open, lists it. */
+  | { type: 'tool-runs-changed'; chatId: string }
   /** A video's sound has been taken out, and it's being transcribed (8.13). */
   | { type: 'soundtrack-taken'; id: string }
   /** How far reading a PDF's scanned pages has got (8.9), for the one readScan was given `id` for. */

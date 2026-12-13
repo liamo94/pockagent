@@ -99,7 +99,8 @@ core/
                   the Keychain passed in, says why when it can't unlock the chats, and swaps in
                   a new one when you make a new recovery code;
                   recovery-code.ts writes the key out as the code you keep, and reads it back.
-                  prompt-files.ts reads a saved prompt's files to attach.
+                  prompt-files.ts reads a saved prompt's files to attach. The tool log (9.3)
+                  is `tool_runs`, kept with each chat.
   folders/        working-folder.ts: a chat's linked folder (8.1). Resolves a path typed the way
                   `cd` takes one, and lists recent folders from your chats and from Claude Code's
                   and Codex's session files. mention-search.ts is the composer's `@` menu (8.2):

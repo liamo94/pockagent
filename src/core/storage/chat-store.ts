@@ -28,6 +28,7 @@ import type {
   SearchResult,
   TitleSource,
   TokenUsage,
+  ToolRun,
   UsageEntry,
 } from '@shared/types'
 
@@ -246,6 +247,10 @@ export interface ChatStore {
   countUnusedChats(ms: number, spare?: string[]): Promise<number>
   /** Keeps one model call's usage for good (core/ai/usage-meter.ts). */
   logUsage(entry: UsageEntry): Promise<void>
+  /** Adds a tool run to the tool log (9.3). A temporary chat's aren't kept. */
+  addToolRun(run: ToolRun): Promise<void>
+  /** The tool log, newest first: `chatId`'s or every chat's, of `toolName` or every tool. */
+  listToolRuns(filter?: { chatId?: string; toolName?: string; limit?: number }): Promise<ToolRun[]>
   /** Logged usage from `since` on, oldest first. */
   listUsage(since: number): Promise<UsageEntry[]>
   close(): void

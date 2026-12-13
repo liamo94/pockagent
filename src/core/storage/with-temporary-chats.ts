@@ -149,6 +149,11 @@ export class WithTemporaryChats implements ChatStore {
   purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor, spare) => this.saved.purgeDeleted(keepChatsFor, spare)
   countUnusedChats: ChatStore['countUnusedChats'] = (ms, spare) => this.saved.countUnusedChats(ms, spare)
   logUsage: ChatStore['logUsage'] = (entry) => this.saved.logUsage(entry)
+  /** A temporary chat's tool runs aren't kept (9.3), as nothing of it is. */
+  addToolRun: ChatStore['addToolRun'] = async (run) => {
+    if (!this.temporary.holds('chat', run.chatId)) await this.saved.addToolRun(run)
+  }
+  listToolRuns: ChatStore['listToolRuns'] = (filter) => this.saved.listToolRuns(filter)
   listUsage: ChatStore['listUsage'] = (since) => this.saved.listUsage(since)
 
   close(): void {

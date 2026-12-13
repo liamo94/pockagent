@@ -15,6 +15,7 @@ import { LinkCodeDialog } from './components/LinkCodeDialog'
 import { Header } from './components/Header'
 import { InspectorView } from './components/InspectorView'
 import { UsageView } from './components/UsageView'
+import { ToolLogView } from './components/ToolLogView'
 import { Mascot } from './components/Mascot'
 import { MessageList } from './components/MessageList'
 import { QuickView } from './components/QuickView'
@@ -123,6 +124,8 @@ export function App() {
             <InspectorView />
           ) : view === 'usage' ? (
             <UsageView />
+          ) : view === 'tool-log' ? (
+            <ToolLogView />
           ) : hasKey ? (
             <ChatView />
           ) : (

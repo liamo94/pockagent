@@ -13,7 +13,7 @@ import {
   type ToolSet,
 } from 'ai'
 import { sentReasoning } from '@shared/reasoning'
-import type { FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, ToolState } from '@shared/types'
+import type { AllowedBy, FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, ToolState } from '@shared/types'
 import { deniedText, type Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
@@ -60,6 +60,8 @@ export type AgentEvent =
       askedAgain?: true
       /** What allowing it in the chat covers: fetch's site (9.4). */
       scope?: string
+      /** Who let it run, once it does (9.3). */
+      allowedBy?: AllowedBy
     }
   /** A model call failed before saying anything; trying again after `delay` ms. */
   | { type: 'retrying'; attempt: number; delay: number; reason: string }
@@ -302,6 +304,7 @@ async function runTool(
   const tool = run.tools.find((t) => t.name === toolName)
   if (!tool) return failed(`There is no tool called ${toolName}.`) // the SDK normally catches this first
 
+  let allowedBy: AllowedBy = 'no-ask'
   if (tool.needsApproval) {
     // Waits here, mid-loop, until you answer: the card in the reply says so only if it has to ask.
     const scope = tool.scope?.(call.input)
@@ -324,14 +327,17 @@ async function runTool(
           ...(scope && { scope }),
         }),
     )
+    // Stopped while it waited: you didn't say no, so it stays a call that never ran.
+    if (!answer.allow && run.signal.aborted) return result({ type: 'error-text', value: 'Stopped before it ran.' })
     if (!answer.allow) {
       const reason = answer.reason
       onEvent({ type: 'tool-state', toolCallId, state: 'denied', ...(reason && { reason }) })
       return result({ type: 'execution-denied', reason: deniedText(reason) })
     }
+    allowedBy = answer.by
   }
   if (run.signal.aborted) return failed('Stopped before it ran.')
-  onEvent({ type: 'tool-state', toolCallId, state: 'running' })
+  onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy })
   try {
     // Already checked against the schema by the SDK.
     const output = await tool.execute(call.input, { signal: run.signal })

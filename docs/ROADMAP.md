@@ -42,7 +42,7 @@ pockagent goes from chat to agent.
 The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
 review after each of the first four and one at the end:
 
-- **A. Tools foundations:** 1, 2, 19 and 4 (done), 3, 5.
+- **A. Tools foundations:** 1, 2, 19, 4 and 3 (done), 5.
 - **B. Extensions:** 6, 7, 24, 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
@@ -64,7 +64,9 @@ and recovery better than we would.
 2. **Keep tool parts of failed replies.** Done (9.2): later requests send a failed reply's finished
    tool calls and results, and Retry goes on from them, so nothing runs twice; Retry from the start
    runs them again.
-3. **Tool log:** every tool run, its input and output, and who approved it.
+3. **Tool log.** Done (9.3): every tool call, the provider's searches too, with its input, the
+   first 4,000 characters of its output, how it ended and who let it run, kept with its chat; a view
+   like Usage, filtered by chat and tool.
 4. **Web search and fetch a URL.** Done (9.4): the provider's own search (Anthropic, OpenAI,
    Gemini, OpenRouter), on by default with a Web toggle per chat, its searches shown as rows and
    its sources at the end, each search's fee in the cost; and pockagent's own `fetch_page`, in parts

@@ -537,6 +537,42 @@ describe('SqliteChatStore', () => {
     expect((await store.listMessages(kept.id)).map((m) => messageText(m))).toEqual(['keep'])
   })
 
+  it('keeps the tool log by chat, newest first, and erases it with its chat (9.3)', async () => {
+    const a = await store.createChat(model)
+    const b = await store.createChat(model)
+    const run = (chatId: string, toolName: string, startedAt: number) => ({
+      id: `${chatId}-${startedAt}`,
+      chatId,
+      messageId: 'm',
+      toolCallId: `c${startedAt}`,
+      toolName,
+      model,
+      input: { url: 'https://example.com' },
+      output: 'Page',
+      outputLength: 4,
+      outcome: 'done' as const,
+      allowedBy: 'asked' as const,
+      summary: 'Read example.com',
+      startedAt,
+      finishedAt: startedAt + 1,
+    })
+    await store.addToolRun(run(a.id, 'fetch_page', 1))
+    await store.addToolRun({ ...run(a.id, 'look_up', 2), outcome: 'denied', allowedBy: null, reason: 'No.' })
+    await store.addToolRun(run(b.id, 'fetch_page', 3))
+    expect((await store.listToolRuns()).map((r) => r.startedAt)).toEqual([3, 2, 1])
+    expect((await store.listToolRuns({ chatId: a.id })).map((r) => r.toolName)).toEqual(['look_up', 'fetch_page'])
+    expect(await store.listToolRuns({ toolName: 'look_up' })).toEqual([
+      expect.objectContaining({
+        outcome: 'denied',
+        allowedBy: null,
+        reason: 'No.',
+        input: { url: 'https://example.com' },
+      }),
+    ])
+    store.eraseChat(a.id)
+    expect((await store.listToolRuns()).map((r) => r.chatId)).toEqual([b.id])
+  })
+
   it('erases chats unused for longer than Keep chats, and what you delete within the hour', async () => {
     const day = 24 * 60 * 60 * 1000
     const count = (table: string): number =>

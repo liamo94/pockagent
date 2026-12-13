@@ -13,7 +13,8 @@ function setup(allowed: string[] = []) {
   const waiting = vi.fn()
   const settled = vi.fn()
   const approvals = new Approvals({
-    allowed: (chatId, tool) => allowed.includes(tool) || inChat.has(`${chatId}:${tool}`),
+    allowed: (chatId, tool) =>
+      allowed.includes(tool) ? 'everywhere' : inChat.has(`${chatId}:${tool}`) ? 'chat' : false,
     allowInChat: (chatId, tool) => void inChat.add(`${chatId}:${tool}`),
     onWaiting: waiting,
     onSettled: settled,
@@ -25,7 +26,10 @@ describe('Approvals (9.1)', () => {
   it('runs a tool allowed everywhere without asking', async () => {
     const { approvals, waiting } = setup(['fetch'])
     const said = vi.fn()
-    expect(await approvals.approve(request(), new AbortController().signal, said)).toEqual({ allow: true })
+    expect(await approvals.approve(request(), new AbortController().signal, said)).toEqual({
+      allow: true,
+      by: 'everywhere',
+    })
     expect(said).not.toHaveBeenCalled()
     expect(waiting).not.toHaveBeenCalled()
   })
@@ -38,11 +42,14 @@ describe('Approvals (9.1)', () => {
     expect(said).toHaveBeenCalledOnce()
     expect(approvals.waitingIn('chat')).toBe(true)
     expect(await approvals.answer('call-1', { allow: 'chat' })).toBe(true)
-    expect(await first).toEqual({ allow: true })
+    expect(await first).toEqual({ allow: true, by: 'asked' })
     expect(settled).toHaveBeenCalledOnce()
     expect(approvals.waitingIn('chat')).toBe(false)
     // The next call in the chat doesn't ask.
-    expect(await approvals.approve(request('call-2'), new AbortController().signal)).toEqual({ allow: true })
+    expect(await approvals.approve(request('call-2'), new AbortController().signal)).toEqual({
+      allow: true,
+      by: 'chat',
+    })
     expect(waiting).toHaveBeenCalledOnce()
   })
 
@@ -74,7 +81,7 @@ describe('Approvals (9.1)', () => {
     // Told it was allowed, so the card can say why it asks anyway.
     expect(said).toHaveBeenCalledWith(true)
     await approvals.answer('call-1', { allow: 'once' })
-    expect(await asked).toEqual({ allow: true })
+    expect(await asked).toEqual({ allow: true, by: 'asked' })
   })
 
   it('says what the model is told', () => {
