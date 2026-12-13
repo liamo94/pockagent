@@ -4,7 +4,7 @@ import TurndownService from 'turndown'
 import { countWords } from '@shared/audio'
 import { runs } from '../../lib/file-name'
 import { MAX_PAGE_CHARS, siteOf, THIN_PAGE_WORDS } from '@shared/pages'
-import { mediaTypeOf, readBody, webGet } from '../../lib/web-fetch'
+import { mediaTypeOf, readBody, webGet, type WebGetOptions } from '../../lib/web-fetch'
 import type { PageInfo } from '@shared/types'
 
 /**
@@ -27,9 +27,16 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024
 
 const FILE_TYPES = /^(application\/pdf|image\/(png|jpeg|gif|webp)|text\/(plain|markdown|csv)|application\/json)$/
 
-/** Fetches a link you're attaching: a page as its text, or a file as itself. Throws a sentence to show you. */
-export async function fetchLink(url: string, fetch: typeof globalThis.fetch = globalThis.fetch): Promise<FetchedLink> {
-  const response = await webGet(url, 'text/html,application/xhtml+xml,*/*;q=0.8', fetch)
+/**
+ * Fetches a link you're attaching, or one fetch_page reads (9.4, within its site): a page as its
+ * text, or a file as itself. Throws a sentence to show you.
+ */
+export async function fetchLink(
+  url: string,
+  fetch: typeof globalThis.fetch = globalThis.fetch,
+  options: WebGetOptions = {},
+): Promise<FetchedLink> {
+  const response = await webGet(url, 'text/html,application/xhtml+xml,*/*;q=0.8', fetch, options)
   const site = siteOf(url)
   const contentType = response.headers.get('content-type') ?? ''
   const mediaType = mediaTypeOf(response, 'text/html')

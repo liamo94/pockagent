@@ -2,7 +2,14 @@ import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
-import { finishedTools, messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
+import {
+  finishedTools,
+  keptOfFailed,
+  messageText,
+  PartsBuilder,
+  partsToSave,
+  type PartUpdate,
+} from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
@@ -343,7 +350,7 @@ export class ChatRunner {
     const resuming =
       options.resuming &&
       (await store.updateMessage(options.resuming.id, {
-        parts: finishedTools(options.resuming.parts),
+        parts: keptOfFailed(options.resuming.parts),
         status: 'streaming',
         error: null,
         errorAction: null,
@@ -415,7 +422,9 @@ export class ChatRunner {
     }
     run.replies.push(live)
     await options.onStarted?.(message.id)
-    const onEvent = this.streamTo(chatId, live)
+    // A Retry's steps go on from the ones it picked up after, so its tools' steps don't repeat them.
+    const stepsBefore = Math.max(0, ...message.parts.map((p) => (p.type === 'tool' ? (p.step ?? 1) : 0)))
+    const onEvent = this.streamTo(chatId, live, stepsBefore)
 
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
@@ -431,9 +440,10 @@ export class ChatRunner {
       (await this.infoOf(model))?.capabilities?.structuredOutput !== false
     const shaped = (base: ModelContext): ModelContext => (asking && !held ? askForFormat(base, asking) : base)
     // A Retry that picks up after a tool that brought outside text in (9.2) has read it already (9.19).
+    // The provider's searches count: their results are outside text too.
     const outside = this.toolsFor(model).filter((t) => t.readsOutside)
     const readOutside = !!resuming?.parts.some(
-      (p) => p.type === 'tool' && p.state === 'done' && outside.some((t) => t.name === p.toolName),
+      (p) => p.type === 'tool' && p.state === 'done' && (p.provider || outside.some((t) => t.name === p.toolName)),
     )
     const search = this.searchFor(chat, model)
     // Asked between steps once the reply reaches its step limit (9.5): a card in the reply, and the
@@ -590,7 +600,8 @@ export class ChatRunner {
           ...(readOutside ? { readOutside } : {}),
           // The provider's own web search (9.4), which it runs itself.
           ...(search ? { providerTools: search.tools } : {}),
-          ...(search?.queries ? { searchQueries: search.queries } : {}),
+          ...(search?.searchQueries ? { searchQueries: search.searchQueries } : {}),
+          ...(search?.searchesCharged ? { searchesCharged: search.searchesCharged } : {}),
           ...(askToKeepGoing ? { askToKeepGoing } : {}),
           ...(takeSteers ? { takeSteers } : {}),
         },
@@ -633,7 +644,7 @@ export class ChatRunner {
   }
 
   /** Turns the agent loop's events into part updates for the UI, and waits to retry into the chat's status. */
-  private streamTo(chatId: string, reply: LiveReply): (event: AgentEvent) => void {
+  private streamTo(chatId: string, reply: LiveReply, stepsBefore = 0): (event: AgentEvent) => void {
     const { emit, statuses } = this.deps
     const { messageId, parts } = reply
     const send = (update: PartUpdate | null): void => {
@@ -665,7 +676,7 @@ export class ChatRunner {
         reply.written += event.text
         send(parts.append(event.type, event.text))
       } else if (event.type === 'tool-call') {
-        send(parts.add({ ...event, type: 'tool' }))
+        send(parts.add({ ...event, type: 'tool', step: event.step + stepsBefore }))
         reply.tools.set(event.toolCallId, { startedAt: Date.now(), allowedBy: event.provider ? 'provider' : null })
         // One that's over already: a search the provider ran, or input that didn't fit the schema.
         if (event.state === 'done' || event.state === 'error')

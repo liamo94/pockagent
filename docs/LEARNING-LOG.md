@@ -8,6 +8,28 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: what an agent reads can wait, and "a search" isn't one unit (Phase 9 Review 1)
+
+- **Search results are outside text too.** A server tool's results go straight into the model's
+  context inside the request, so a page in them can carry instructions as well as a page a tool
+  fetched. The review found the provider's search didn't make an allowed tool ask again; now it
+  does.
+- **Prompt injection can wait a turn.** The model rereads the whole chat on every request, so a
+  page read in one reply is still there for the next one. Asking again only within the reply that
+  read it leaves that gap, which is now a decision for the roadmap.
+- **An allowance is only as narrow as what it lets through.** Allowing one site for fetch also
+  allowed wherever that site redirects, and a site with an open redirect (`/out?to=…`) would pass
+  the chat on in the URL. The fetch now stops at another site's door and makes the model ask.
+- **"Per search" means different things.** Gemini 3 bills each query, and one search call can run
+  several; older Gemini bills each request that searched, however many queries. Counting tool
+  calls got both wrong.
+- **A step isn't always visible.** Models often call a tool, read the result and call another
+  without writing anything, so counting steps from the text between tool calls undercounted them.
+  The loop knows; the reply now saves it.
+
+See [tools](concepts/tools.md#pages-and-files-are-data-not-orders) and
+[tokens and cost](concepts/tokens-and-cost.md#web-searches).
+
 ## 2026-12-13: an agent can be redirected only between its steps (9.5 Agent progress)
 
 - **Each step is a fresh request.** The agent loop sends the whole conversation every time, so

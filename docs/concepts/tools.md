@@ -100,10 +100,16 @@ which text is yours. So pockagent layers defences (9.19):
   look as if its block had ended. Its closing tags go as `<\/page>`, which still reads as text
   (`fenced` in `build-context.ts`).
 - **Once a reply has read outside text, tools ask again.** A tool whose result comes from outside
-  (`readsOutside`: fetching a page) marks the rest of that reply. After it, every tool that asks
-  first asks, even one you allowed in the chat or everywhere, and the card says why. Text that
-  talked the model into a call still needs your yes. A Retry that picks up after such a tool (9.2)
-  counts as the same reply.
+  (`readsOutside`: fetching a page) marks the rest of that reply, and so does the provider's web
+  search, whose results the model read inside the request. After it, every tool that asks first
+  asks, even one you allowed in the chat or everywhere, and the card says why. Text that talked
+  the model into a call still needs your yes. A Retry that picks up after such a tool (9.2)
+  counts as the same reply. It's only that reply: a page read in one reply is still in the chat
+  for the next, which can call an allowed tool without asking (a follow-up in the roadmap).
+- **An allowance means what it says.** Allowing example.com for fetch allows only that site, and a
+  redirect from it to another site stops there: the model is told where it goes and has to fetch
+  that link, which asks. Otherwise an open redirect on a site you trust (`/out?to=…`) would be a
+  way out for anything in the URL.
 
 This is the "lethal trifecta" in practice: private data (your chat), outside text the model reads,
 and a way to send things out. Any two are fine; the approval stands between the third and the

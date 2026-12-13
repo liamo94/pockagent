@@ -54,6 +54,7 @@ export const deniedText = (reason?: string): string =>
  * stopped.
  */
 export class Approvals {
+  /** By chat and call: a local model's server can number its calls the same in every chat ("call_0"). */
   private waiting = new Map<string, { request: ApprovalRequest; settle: (answer: ApprovalAnswer) => void }>()
 
   constructor(
@@ -83,21 +84,21 @@ export class Approvals {
     return new Promise((resolve) => {
       const settle = (answer: ApprovalAnswer): void => {
         signal.removeEventListener('abort', stop)
-        this.waiting.delete(request.toolCallId)
+        this.waiting.delete(keyOf(request.chatId, request.toolCallId))
         this.deps.onSettled?.(request)
         resolve(answer)
       }
       const stop = (): void => settle({ allow: false })
       signal.addEventListener('abort', stop, { once: true })
-      this.waiting.set(request.toolCallId, { request, settle })
+      this.waiting.set(keyOf(request.chatId, request.toolCallId), { request, settle })
       waiting?.(!!allowed)
       this.deps.onWaiting?.(request)
     })
   }
 
   /** Answers a waiting call. Resolves to false when it isn't waiting any more (answered, or stopped). */
-  async answer(toolCallId: string, answer: ToolAnswer): Promise<boolean> {
-    const found = this.waiting.get(toolCallId)
+  async answer(chatId: string, toolCallId: string, answer: ToolAnswer): Promise<boolean> {
+    const found = this.waiting.get(keyOf(chatId, toolCallId))
     if (!found) return false
     if ('deny' in answer) {
       found.settle({ allow: false, ...(answer.reason?.trim() && { reason: answer.reason.trim() }) })
@@ -116,3 +117,5 @@ export class Approvals {
     return [...this.waiting.values()].some((w) => w.request.chatId === chatId)
   }
 }
+
+const keyOf = (chatId: string, toolCallId: string): string => `${chatId}\n${toolCallId}`

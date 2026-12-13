@@ -809,7 +809,13 @@ function AssistantMessage({
   return (
     <div className="group relative">
       {message.parts.length > 0 ? (
-        <MessageParts messageId={message.id} parts={message.parts} streaming={streaming} format={message.format} />
+        <MessageParts
+          chatId={message.chatId}
+          messageId={message.id}
+          parts={message.parts}
+          streaming={streaming}
+          format={message.format}
+        />
       ) : (
         streaming && <TypingDots />
       )}

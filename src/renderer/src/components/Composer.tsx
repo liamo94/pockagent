@@ -1024,7 +1024,6 @@ function ReplaceBar() {
   )
 }
 
-/** A message you sent while the reply streams, waiting for it to finish. Click to edit it instead. */
 /**
  * Whether the chat's reply is between tool steps (9.5): a tool is waiting, running or about to, so
  * the model makes another call after, which a message from you can join.
@@ -1049,7 +1048,7 @@ function SteerChip({ chatId }: { chatId: string }) {
   return (
     <div className="mx-auto mb-2 flex max-w-3xl">
       <div
-        title="The model reads it before its next step. If the reply ends first, it's sent as a message."
+        title="The model reads it before its next step. If the reply finishes first, it's sent as a message; if it stops or fails, it comes back to the composer."
         className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs"
       >
         <ClockIcon className="size-3.5 shrink-0 text-teal" />
@@ -1060,6 +1059,7 @@ function SteerChip({ chatId }: { chatId: string }) {
   )
 }
 
+/** A message you sent while the reply streams, waiting for it to finish. Click to edit it instead. */
 function QueuedChip({ chatId }: { chatId: string }) {
   const queued = useQueued(chatId)
   const unqueueMessage = useStore((s) => s.unqueueMessage)

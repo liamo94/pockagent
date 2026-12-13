@@ -25,11 +25,14 @@ import { StructuredReply } from './StructuredReply'
  * message and draw it again.
  */
 export function MessageParts({
+  chatId,
   messageId,
   parts,
   streaming,
   format,
 }: {
+  /** The message's chat, which a tool's card answers in. */
+  chatId: string
   messageId: string
   parts: MessagePart[]
   streaming: boolean
@@ -74,11 +77,11 @@ export function MessageParts({
           case 'tool':
             // A call waiting for you asks where it is, while the reply is still running (9.1).
             return streaming && part.state === 'awaiting-approval' ? (
-              <ApprovalCard key={i} part={part} />
+              <ApprovalCard key={i} chatId={chatId} part={part} />
             ) : part.provider ? (
-              <SearchRow key={i} fold={foldKey(messageId, i)} part={part} />
+              <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
             ) : (
-              <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
+              <ToolCall key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
             )
           case 'source':
             // Listed together at the end (Sources).
@@ -154,7 +157,9 @@ const siteName = (url: string): string => {
  * A search the provider ran on its side (9.4): "Searched: rust async traits", and what it found
  * when you open it. Nothing to approve: it's the provider's own tool.
  */
-function SearchRow({ fold, part }: { fold: string; part: ToolPart }) {
+function SearchRow({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
+  // One whose results never came before the reply ended still ran at the provider.
+  const searching = live && part.state === 'running'
   // Anthropic's and OpenAI's carry a query; Gemini's its queries.
   const input = part.input as { query?: unknown; queries?: unknown } | null
   const query = Array.isArray(input?.queries) ? input.queries.join(' · ') : input?.query
@@ -165,13 +170,9 @@ function SearchRow({ fold, part }: { fold: string; part: ToolPart }) {
     <Fold fold={fold}>
       <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
         <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
-        {part.state === 'running' ? (
-          <LoaderCircleIcon className="size-3.5 animate-spin" />
-        ) : (
-          <GlobeIcon className="size-3.5" />
-        )}
+        {searching ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : <GlobeIcon className="size-3.5" />}
         <span className="truncate">
-          {part.state === 'running' ? 'Searching' : 'Searched'}
+          {searching ? 'Searching' : 'Searched'}
           {typeof query === 'string' && query ? `: ${query}` : ' the web'}
         </span>
       </summary>
@@ -190,8 +191,13 @@ function SearchRow({ fold, part }: { fold: string; part: ToolPart }) {
   )
 }
 
-/** How many steps a reply's tools took: runs of tool calls with the model's words or thinking between. */
+/**
+ * How many steps a reply's tools took: the model calls that asked for them, as each call saved. A
+ * reply saved before that counts runs of tool calls with the model's words or thinking between.
+ */
 function stepsOf(parts: MessagePart[]): number {
+  const tools = parts.filter((p): p is ToolPart => p.type === 'tool')
+  if (tools.length > 0 && tools.every((p) => p.step !== undefined)) return new Set(tools.map((p) => p.step)).size
   let steps = 0
   let inTools = false
   for (const p of parts) {
@@ -255,9 +261,9 @@ function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: M
           const part = parts[i]
           if (part?.type !== 'tool') return null
           return part.provider ? (
-            <SearchRow key={i} fold={foldKey(messageId, i)} part={part} />
+            <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={false} />
           ) : (
-            <ToolCall key={i} fold={foldKey(messageId, i)} part={part} />
+            <ToolCall key={i} fold={foldKey(messageId, i)} part={part} live={false} />
           )
         })}
       </div>
@@ -332,19 +338,30 @@ const TOOL_STATE: Record<ToolState, string> = {
 
 const pretty = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value, null, 2))
 
-function ToolCall({ fold, part }: { fold: string; part: ToolPart }) {
+/**
+ * What a call's state says once its reply has ended: one that was waiting never ran, and one that
+ * was running was cut off. The state itself stays, so later requests say it was interrupted.
+ */
+const ENDED_STATE: Partial<Record<ToolState, string>> = {
+  queued: 'Didn’t run',
+  'awaiting-approval': 'Didn’t run',
+  running: 'Interrupted',
+}
+
+function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
+  const label = (!live && ENDED_STATE[part.state]) || TOOL_STATE[part.state]
   return (
     <Fold fold={fold}>
       <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 select-none">
         <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-open/fold:rotate-90" />
-        {part.state === 'running' ? (
+        {part.state === 'running' && live ? (
           <LoaderCircleIcon className="size-3.5 animate-spin text-muted-foreground" />
         ) : (
           <WrenchIcon className="size-3.5 text-muted-foreground" />
         )}
         <span className="font-mono">{part.toolName}</span>
         <span className={cn('ml-auto text-muted-foreground', part.state === 'error' && 'text-destructive')}>
-          {TOOL_STATE[part.state]}
+          {label}
         </span>
       </summary>
       <div className="selectable space-y-2 border-t px-3 py-2 font-mono">
@@ -380,7 +397,7 @@ function InToolLog({ toolCallId }: { toolCallId: string }) {
  * (Allow once has focus), Esc says no. Deny with a reason, or ⌥-click Deny, opens a field whose text
  * the model is told, so it can try another way. The reply waits here until you answer or stop it.
  */
-function ApprovalCard({ part }: { part: ToolPart }) {
+function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
   const [sent, setSent] = useState(false)
@@ -393,7 +410,7 @@ function ApprovalCard({ part }: { part: ToolPart }) {
     if (sent) return
     setSent(true)
     // Answered elsewhere or stopped meanwhile: the card goes as the call moves on, either way.
-    reportErrors(api.tools.answer(part.toolCallId, choice))
+    reportErrors(api.tools.answer(chatId, part.toolCallId, choice))
   }
   const deny = (): void => answer({ deny: true, ...(reason.trim() && { reason: reason.trim() }) })
   return (

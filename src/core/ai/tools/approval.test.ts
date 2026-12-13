@@ -41,7 +41,7 @@ describe('Approvals (9.1)', () => {
     await vi.waitFor(() => expect(waiting).toHaveBeenCalledOnce())
     expect(said).toHaveBeenCalledOnce()
     expect(approvals.waitingIn('chat')).toBe(true)
-    expect(await approvals.answer('call-1', { allow: 'chat' })).toBe(true)
+    expect(await approvals.answer('chat', 'call-1', { allow: 'chat' })).toBe(true)
     expect(await first).toEqual({ allow: true, by: 'asked' })
     expect(settled).toHaveBeenCalledOnce()
     expect(approvals.waitingIn('chat')).toBe(false)
@@ -57,9 +57,9 @@ describe('Approvals (9.1)', () => {
     const { approvals, waiting } = setup()
     const asked = approvals.approve(request(), new AbortController().signal)
     await vi.waitFor(() => expect(waiting).toHaveBeenCalled())
-    await approvals.answer('call-1', { deny: true, reason: '  Use the docs.  ' })
+    await approvals.answer('chat', 'call-1', { deny: true, reason: '  Use the docs.  ' })
     expect(await asked).toEqual({ allow: false, reason: 'Use the docs.' })
-    expect(await approvals.answer('call-1', { allow: 'once' })).toBe(false)
+    expect(await approvals.answer('chat', 'call-1', { allow: 'once' })).toBe(false)
   })
 
   it('stops waiting when the reply is stopped', async () => {
@@ -80,8 +80,21 @@ describe('Approvals (9.1)', () => {
     await vi.waitFor(() => expect(waiting).toHaveBeenCalled())
     // Told it was allowed, so the card can say why it asks anyway.
     expect(said).toHaveBeenCalledWith(true)
-    await approvals.answer('call-1', { allow: 'once' })
+    await approvals.answer('chat', 'call-1', { allow: 'once' })
     expect(await asked).toEqual({ allow: true, by: 'asked' })
+  })
+
+  it('keeps two chats’ calls apart, even with the same ID, as a local model’s can be (Review 1)', async () => {
+    const { approvals } = setup()
+    const signal = new AbortController().signal
+    const first = approvals.approve(request('call_0'), signal)
+    const second = approvals.approve({ ...request('call_0'), chatId: 'other' }, signal)
+    await vi.waitFor(() => expect(approvals.waitingIn('other') && approvals.waitingIn('chat')).toBe(true))
+    expect(await approvals.answer('other', 'call_0', { deny: true })).toBe(true)
+    expect(await second).toEqual({ allow: false })
+    expect(approvals.waitingIn('chat')).toBe(true)
+    expect(await approvals.answer('chat', 'call_0', { allow: 'once' })).toBe(true)
+    expect(await first).toEqual({ allow: true, by: 'asked' })
   })
 
   it('says what the model is told', () => {

@@ -992,7 +992,7 @@ describe('ChatService', () => {
       const waiting = (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool')
       expect(waiting).toMatchObject({ state: 'awaiting-approval' })
 
-      await approvals.answer('call-1', { allow: 'chat' })
+      await approvals.answer(chat.id, 'call-1', { allow: 'chat' })
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(messageText(await lastMessage(store, chat.id))).toContain('Found it.')
       expect(
@@ -1013,6 +1013,39 @@ describe('ChatService', () => {
         expect.objectContaining({ toolName: 'lookup', outcome: 'done', allowedBy: 'chat', output: '{"found":true}' }),
         expect.objectContaining({ toolName: 'lookup', outcome: 'done', allowedBy: 'asked', outputLength: 14 }),
       ])
+    })
+
+    it('still needs you while side by side’s other card waits (Review 1)', async () => {
+      const tools = new ToolRegistry()
+      tools.register({ ...lookup, needsApproval: true })
+      // Each reply's call has its own ID, as a provider's would.
+      let calls = 0
+      const asks = async () => {
+        const id = `call-${++calls}`
+        return {
+          stream: new ReadableStream<LanguageModelV4StreamPart>({
+            start(controller) {
+              controller.enqueue({ type: 'tool-call', toolCallId: id, toolName: 'lookup', input: '{}' })
+              controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+              controller.close()
+            },
+          }),
+        }
+      }
+      const replies = [asks, asks, streamOf(['A']), streamOf(['B'])]
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }), {
+        tools,
+        approve: approvals.approve,
+      })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [], { alongside: { providerId: 'anthropic', modelId: 'claude-other' } })
+      await vi.waitFor(() => expect(calls).toBe(2))
+      await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-1', { allow: 'once' })).toBe(true))
+      await vi.waitFor(() => expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true }))
+      expect(approvals.waitingIn(chat.id)).toBe(true)
+      await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-2', { allow: 'once' })).toBe(true))
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     })
 
     it('logs a call stopped while it waited as stopped, not refused (9.3)', async () => {
@@ -1107,10 +1140,34 @@ describe('ChatService', () => {
         expect(reply.id).toBe(failed.id)
         expect(reply.status).toBe('complete')
         expect(reply.parts.map((p) => p.type)).toEqual(['tool', 'text'])
+        expect(reply.parts[0]).toMatchObject({ step: 1 })
         expect(messageText(reply)).toBe('Found it.')
         expect(reply.usage!.outputTokens).toBe(failed.usage!.outputTokens + 1)
         // The model was sent the tool's call and result, and went on from there.
         expect(lastPrompt().at(-1)!.role).toBe('tool')
+      })
+
+      it('keeps what you sent between its steps, in later requests and on Retry (Review 1)', async () => {
+        const runs = vi.fn(async () => ({ found: true }))
+        const tools = new ToolRegistry()
+        tools.register({ ...lookup, execute: runs })
+        const replies = [looksItUp, streamOf(['Half'], { error: dropped() }), streamOf(['Docs it is.'])]
+        const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+        const { store, service } = setup(chatModel, { tools })
+        const chat = await store.createChat(model)
+        await service.send(chat.id, 'hi', [])
+        service.steer(chat.id, 'Use the docs.')
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+        const failed = await lastMessage(store, chat.id)
+        expect(failed.status).toBe('error')
+        await service.regenerate(chat.id, failed.id)
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+        const reply = await lastMessage(store, chat.id)
+        expect(reply.parts.map((p) => p.type)).toEqual(['tool', 'steer', 'text'])
+        // The model was sent your message again, after the tool's result, as yours.
+        const prompt = chatModel.doStreamCalls.at(-1)!.prompt
+        expect(prompt.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'user'])
+        expect(JSON.stringify(prompt.at(-1))).toContain('Use the docs.')
       })
 
       it('Retry from the start runs them again', async () => {

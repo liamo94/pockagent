@@ -97,6 +97,15 @@ export const gemini: ApiKeyProvider = {
         ?.groundingMetadata?.webSearchQueries
       return Array.isArray(queries) ? queries.filter((q): q is string => typeof q === 'string') : []
     },
+    charged: (modelId, calls, queries) => {
+      if (!/^gemini-[3-9]/.test(modelId)) return calls.length > 0 || queries.length > 0 ? 1 : 0
+      // Gemini 3's search call carries its queries ({ queries: […] }).
+      const asked = calls.reduce<number>((n, input) => {
+        const listed = (input as { queries?: unknown } | null)?.queries
+        return n + (Array.isArray(listed) && listed.length > 0 ? listed.length : 1)
+      }, 0)
+      return asked || queries.length
+    },
   },
   async listModels(key) {
     const listed: GeminiModel[] = []

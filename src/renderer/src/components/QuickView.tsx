@@ -511,7 +511,13 @@ function QuickAnswer() {
             <span className="selectable">{reply.error}</span>
           </div>
         ) : reply && hasText ? (
-          <MessageParts messageId={reply.id} parts={reply.parts} streaming={streaming} format={reply.format} />
+          <MessageParts
+            chatId={reply.chatId}
+            messageId={reply.id}
+            parts={reply.parts}
+            streaming={streaming}
+            format={reply.format}
+          />
         ) : (
           <TypingDots />
         )

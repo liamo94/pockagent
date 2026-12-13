@@ -510,10 +510,10 @@ export class ProviderRegistry {
       this.recorder.on && provider.cacheDiagnostics && repeats(label)
         ? new CacheDiagnoser(this.recorder.lastMessageId(label.chatId, ref))
         : undefined
-    const queries = provider.webSearch?.queries
+    const search = this.searchCounting(provider, ref)
     const metered = meterUsage(
       await this.signedIn(provider, ref, diagnoser?.fetch),
-      { ref, label, price, ...(queries ? { searchQueries: queries } : {}) },
+      { ref, label, price, ...search },
       this.logUsage,
     )
     const recorded = this.recorder.wrap(metered, { ref, label, price, ...(diagnoser ? { diagnoser } : {}) })
@@ -719,11 +719,30 @@ export class ProviderRegistry {
    * The provider's own web search for `ref` (9.4): its tool, and for Gemini how to read the
    * queries from a call's metadata. Null where it has none, or in local-only mode.
    */
-  webSearch(ref: ModelRef): { tools: Record<string, unknown>; queries?: (metadata: unknown) => string[] } | null {
+  webSearch(ref: ModelRef): {
+    tools: Record<string, unknown>
+    searchQueries?: (metadata: unknown) => string[]
+    searchesCharged?: (calls: unknown[], queries: string[]) => number
+  } | null {
     const provider = this.lookup(ref.providerId)
     if (!provider?.webSearch || this.settings.settings.localOnly || !this.allowed(provider)) return null
     const tools = provider.webSearch.tools(ref.modelId)
-    return tools ? { tools, ...(provider.webSearch.queries ? { queries: provider.webSearch.queries } : {}) } : null
+    return tools ? { tools, ...this.searchCounting(provider, ref) } : null
+  }
+
+  /** How `ref`'s searches are read from its metadata and counted as charged, where its provider says. */
+  private searchCounting(
+    provider: ProviderDefinition,
+    ref: ModelRef,
+  ): {
+    searchQueries?: (metadata: unknown) => string[]
+    searchesCharged?: (calls: unknown[], queries: string[]) => number
+  } {
+    const { queries, charged } = provider.webSearch ?? {}
+    return {
+      ...(queries && { searchQueries: queries }),
+      ...(charged && { searchesCharged: (calls, found) => charged(ref.modelId, calls, found) }),
+    }
   }
 
   /** What one of `ref`'s web searches costs, in USD, when the provider says and doesn't report it itself. */

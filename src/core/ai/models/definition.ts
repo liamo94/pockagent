@@ -87,6 +87,12 @@ export interface WebSearch {
    * come back as tool calls (Gemini's grounding), with the queries for the reply's search rows.
    */
   queries?(metadata: unknown): string[]
+  /**
+   * How many searches one model call is charged for, from the inputs of the searches it ran as
+   * calls and the queries its metadata lists. Missing: one a call. Gemini 3 charges each query, and
+   * one call can run several; older Gemini charges each request that searched, however many.
+   */
+  charged?(modelId: string, calls: unknown[], queries: string[]): number
 }
 
 /** You paste an API key. The key is stored in the Keychain and passed in on each call. */

@@ -2,7 +2,7 @@ import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provide
 import { wrapLanguageModel } from 'ai'
 import type { ModelPrice, ModelRef, RequestLabel, UsageEntry } from '@shared/types'
 import { estimateRequest } from './context/estimate-tokens'
-import { estimateUsage, fromProviderUsage, withPrice } from './usage'
+import { chargedPerCall, estimateUsage, fromProviderUsage, withPrice } from './usage'
 
 /**
  * The usage meter: every model call's tokens and cost, logged for good, so spending can be added
@@ -16,11 +16,18 @@ export type LogUsage = (entry: UsageEntry) => void
 
 /**
  * The model, logging each call's usage under `label`, with the web searches its provider ran
- * (9.4): calls it ran itself, or for Gemini the queries in its metadata (`searchQueries`).
+ * (9.4): calls it ran itself, or for Gemini the queries in its metadata (`searchQueries`), counted
+ * the way the provider charges them (`searchesCharged`).
  */
 export function meterUsage(
   model: LanguageModelV4,
-  info: { ref: ModelRef; label: RequestLabel; price?: ModelPrice; searchQueries?: (metadata: unknown) => string[] },
+  info: {
+    ref: ModelRef
+    label: RequestLabel
+    price?: ModelPrice
+    searchQueries?: (metadata: unknown) => string[]
+    searchesCharged?: (calls: unknown[], queries: string[]) => number
+  },
   log: LogUsage,
   now: () => number = Date.now,
 ): LanguageModelV4 {
@@ -39,7 +46,8 @@ export function meterUsage(
         const result = await doStream()
         let written = ''
         let logged = false
-        let searches = 0
+        // The inputs of the searches the provider ran itself.
+        const searchCalls: unknown[] = []
         // Stopped or broken off before the provider counted it, but after words arrived, so it was
         // charged: log a guess, as the reply's own usage does.
         const guess = (): void => {
@@ -48,10 +56,11 @@ export function meterUsage(
         const meter = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
           transform: (part, controller) => {
             if (part.type === 'text-delta' || part.type === 'reasoning-delta') written += part.delta
-            else if (part.type === 'tool-call' && part.providerExecuted) searches++
+            else if (part.type === 'tool-call' && part.providerExecuted) searchCalls.push(parsed(part.input))
             else if (part.type === 'finish') {
               logged = true
-              searches ||= info.searchQueries?.(part.providerMetadata).length ?? 0
+              const queries = info.searchQueries?.(part.providerMetadata) ?? []
+              const searches = (info.searchesCharged ?? chargedPerCall)(searchCalls, queries)
               const usage = fromProviderUsage(part.usage, part.providerMetadata)
               log(entry(searches ? { ...usage, searches } : usage))
             }
@@ -69,4 +78,13 @@ export function meterUsage(
       },
     },
   })
+}
+
+/** A call's input as the provider sent it, JSON text, read back; as it is when it isn't JSON. */
+const parsed = (input: string): unknown => {
+  try {
+    return JSON.parse(input)
+  } catch {
+    return input
+  }
 }

@@ -129,3 +129,9 @@ export function estimateUsage(sent: number, written: string): TokenUsage {
 /** The usage with the model's price saved on it, so its cost doesn't change when the price does. */
 export const withPrice = (usage: TokenUsage, price: ModelPrice | undefined): TokenUsage =>
   price ? { ...usage, price } : usage
+
+/**
+ * Web searches a model call is charged for (9.4), where its provider doesn't say otherwise
+ * (WebSearch.charged): one a search call, or one a query when it listed them only in its metadata.
+ */
+export const chargedPerCall = (calls: unknown[], queries: string[]): number => calls.length || queries.length

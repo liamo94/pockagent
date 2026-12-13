@@ -77,6 +77,28 @@ describe('meterUsage', () => {
     expect(costOf(logged[0]!.usage)).toBeCloseTo((12 * 3 + 4 * 15) / 1_000_000 + 0.01)
   })
 
+  it('counts searches the way the provider charges them, from the calls’ input (Review 1)', async () => {
+    const logged: UsageEntry[] = []
+    const label = { kind: 'reply', chatId: 'chat', messageId: 'm' } as const
+    const model = meterUsage(
+      streaming([
+        {
+          type: 'tool-call',
+          toolCallId: 's',
+          toolName: 'server:GOOGLE_SEARCH_WEB',
+          input: '{"queries":["a","b"]}',
+          providerExecuted: true,
+        },
+        ...words,
+        { type: 'finish', usage, finishReason: { unified: 'stop', raw: 'stop' } },
+      ]),
+      { ref, label, price, searchesCharged: (calls) => (calls[0] as { queries: string[] }).queries.length },
+      (e) => logged.push(e),
+    )
+    await streamText({ model, prompt: 'hi' }).text
+    expect(logged[0]!.usage).toMatchObject({ searches: 2 })
+  })
+
   it('logs titles too, which nothing else keeps, and a plan’s API-price cost', async () => {
     const logged: UsageEntry[] = []
     const title = new MockLanguageModelV4({
