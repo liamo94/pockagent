@@ -1669,6 +1669,29 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
     otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
     input and the output. It works in the small window.
+- **Claude Code's MCP servers are read, never written** (9.24, `core/ai/mcp/claude-code.ts` and
+  `setup.ts`, Liam's choices, all as recommended). See [MCP](concepts/mcp.md#claude-codes-servers).
+  - **MCP now; skills and plugins with 9.8 and 9.9**, read from Claude Code's folders the same way.
+  - **Read only:** pockagent never writes `~/.claude.json` or a `.mcp.json`. Claude Code's servers
+    show in Settings → MCP servers under "From Claude Code", with an on/off switch kept in pockagent
+    (`claudeCodeMcp.off`) and Copy to pockagent, which makes your own editable copy (its secrets to
+    the Keychain) and turns Claude Code's off here. They can't be edited or removed in pockagent.
+    Their IDs start `cc-` (tools `mcp__cc-github__…`), so they never meet yours.
+  - **Where they go:** user ones (`mcpServers` in `~/.claude.json`) to every chat; a folder's own
+    (`projects[folder].mcpServers`, what `claude mcp add` keeps for a folder, and the folder's
+    `.mcp.json`) only to chats linked to that folder (8.1), started in that folder.
+  - **A folder's `.mcp.json` asks once**, as Claude Code does, since a cloned repo could add a server
+    that runs anything: a card in the reply before any of its servers start ("app/.mcp.json adds MCP
+    servers: db. They run programs on this Mac. Use them in chats linked to this folder?", Use them
+    / Not in this folder), kept per folder (`claudeCodeMcp.folders`), also answerable in Settings.
+    Your yes or no in Claude Code counts (`enabledMcpjsonServers`, `disabledMcpjsonServers`,
+    `enableAllProjectMcpServers`): it doesn't ask again. Stop doesn't answer, so it asks next time.
+  - **On by default:** you set them up already, and every tool still asks before it runs.
+  - **Kept in step:** `${VAR}` and `${VAR:-default}` are filled in from the environment as Claude
+    Code does; the files are re-read when they change (checked every 3 seconds: Claude Code replaces
+    `~/.claude.json` whole, which a file watch would lose), and a changed server restarts when next
+    needed. Their environment values and headers never reach the UI, only their names.
+  - Claude Code's own sign-ins to web servers aren't shared: pockagent signs in for itself (9.7).
 - **MCP servers on the web, with OAuth sign-in** (9.7, `core/ai/mcp/http.ts`, `oauth.ts`, Liam's
   choices, all as recommended). See [MCP](concepts/mcp.md#servers-on-the-web).
   - **Added beside those on this Mac:** Settings → MCP servers → "On the web", with an address and

@@ -155,6 +155,17 @@ export const settingsSchema = z
      * values are in the Keychain (mcp-secrets.json), not here.
      */
     mcpServers: z.array(mcpServerSchema).default([]).catch([]),
+    /**
+     * What you said about Claude Code's MCP servers (9.24), which pockagent reads but never changes:
+     * the ones you turned off here, and for each folder whose .mcp.json adds servers, whether to use them.
+     */
+    claudeCodeMcp: z
+      .object({
+        off: z.array(z.string()).default([]),
+        folders: z.record(z.string(), z.enum(['allowed', 'denied'])).default({}),
+      })
+      .default({ off: [], folders: {} })
+      .catch({ off: [], folders: {} }),
     /** Stop before sending or saving keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
     checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */

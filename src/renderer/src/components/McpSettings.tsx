@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
+import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
@@ -59,21 +60,42 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
         <Row label="Local only is on" hint="MCP servers' tools are left out: a server can reach the internet itself" />
       )}
       {editing === 'new' && <ServerForm onDone={() => setEditing(null)} />}
-      {(servers ?? []).map((server) =>
-        editing !== 'new' && editing?.id === server.config.id ? (
-          <ServerForm key={server.config.id} server={server.config} onDone={() => setEditing(null)} />
-        ) : (
-          <ServerRow
-            key={server.config.id}
-            server={server}
-            onEdit={() => setEditing(server.config)}
-            always={always}
-            setAlways={setAlways}
-          />
-        ),
+      {(servers ?? [])
+        .filter((server) => !server.claudeCode)
+        .map((server) =>
+          editing !== 'new' && editing?.id === server.config.id ? (
+            <ServerForm key={server.config.id} server={server.config} onDone={() => setEditing(null)} />
+          ) : (
+            <ServerRow
+              key={server.config.id}
+              server={server}
+              onEdit={() => setEditing(server.config)}
+              always={always}
+              setAlways={setAlways}
+            />
+          ),
+        )}
+      {(servers ?? []).some((server) => server.claudeCode) && (
+        <Row
+          label="From Claude Code"
+          hint="Read from ~/.claude.json and folders’ .mcp.json, never changed. A folder’s go to chats linked to it. Copy one to edit it here"
+        />
       )}
+      {(servers ?? [])
+        .filter((server) => server.claudeCode)
+        .map((server) => (
+          <ServerRow key={server.config.id} server={server} always={always} setAlways={setAlways} />
+        ))}
     </Section>
   )
+}
+
+/** Where one of Claude Code's servers comes from, in a few words, with your home folder as `~`. */
+const claudeCodeFrom = (from: NonNullable<McpServerInfo['claudeCode']>, home: string): string => {
+  if (from.scope === 'user') return 'Claude Code · every chat'
+  const folder =
+    from.folder && home && from.folder.startsWith(home) ? `~${from.folder.slice(home.length)}` : from.folder
+  return `Claude Code · ${from.scope === 'project' ? '.mcp.json in ' : ''}${folder ?? ''}`
 }
 
 const STATE: Record<McpServerInfo['state'], string> = {
@@ -98,7 +120,8 @@ function ServerRow({
   setAlways,
 }: {
   server: McpServerInfo
-  onEdit: () => void
+  /** Yours only: Claude Code's can't be edited here. */
+  onEdit?: () => void
   always: string[]
   setAlways: (name: string, on: boolean) => void
 }) {
@@ -108,17 +131,21 @@ function ServerRow({
   const { config, state, tools } = server
   const web = config.type === 'http'
   const where = web ? (config.url ?? '') : [config.command, ...config.args].join(' ')
-  const summary = !config.enabled
-    ? 'Off'
-    : state === 'running'
-      ? [
-          `Running · ${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} · about ${server.tokens.toLocaleString('en-US')} tokens a request`,
-          web && server.transport ? TRANSPORT[server.transport] : '',
-          server.signedIn ? 'signed in' : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : STATE[state]
+  const from = server.claudeCode
+  const home = useStore((s) => s.home)
+  const summary = from?.waiting
+    ? 'Waiting for your yes for this folder'
+    : !config.enabled
+      ? 'Off'
+      : state === 'running'
+        ? [
+            `Running · ${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} · about ${server.tokens.toLocaleString('en-US')} tokens a request`,
+            web && server.transport ? TRANSPORT[server.transport] : '',
+            server.signedIn ? 'signed in' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : STATE[state]
   const signIn = (): void => {
     setSigningIn(true)
     setSignInError(null)
@@ -167,6 +194,11 @@ function ServerRow({
       </div>
       <div className="flex flex-col gap-0.5 pl-8 text-xs text-muted-foreground">
         <span>{summary}</span>
+        {from && (
+          <span className="truncate" title={from.folder}>
+            {claudeCodeFrom(from, home)}
+          </span>
+        )}
         <span className="truncate font-mono" title={where}>
           {where}
         </span>
@@ -187,10 +219,43 @@ function ServerRow({
             Restart
           </Button>
         )}
-        <Button size="sm" variant="ghost" className="h-7" onClick={onEdit}>
-          Edit
-        </Button>
-        <ConfirmButton label="Remove" confirm="Remove it?" onConfirm={() => reportErrors(api.mcp.remove(config.id))} />
+        {from?.waiting && from.folder && (
+          <>
+            <Button size="sm" className="h-7" onClick={() => reportErrors(api.mcp.answerFolder(from.folder!, true))}>
+              Use this folder’s servers
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7"
+              onClick={() => reportErrors(api.mcp.answerFolder(from.folder!, false))}
+            >
+              Not in this folder
+            </Button>
+          </>
+        )}
+        {onEdit ? (
+          <>
+            <Button size="sm" variant="ghost" className="h-7" onClick={onEdit}>
+              Edit
+            </Button>
+            <ConfirmButton
+              label="Remove"
+              confirm="Remove it?"
+              onConfirm={() => reportErrors(api.mcp.remove(config.id))}
+            />
+          </>
+        ) : (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7"
+            title="Makes your own copy to edit here, and turns Claude Code’s off in pockagent"
+            onClick={() => reportErrors(api.mcp.copyFromClaudeCode(config.id))}
+          >
+            Copy to pockagent
+          </Button>
+        )}
       </div>
       {signInError && <p className="pl-8 text-xs text-destructive">{signInError}</p>}
       {config.enabled && server.error && (

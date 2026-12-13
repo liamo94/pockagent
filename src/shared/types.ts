@@ -408,7 +408,8 @@ export interface AttachmentMeta {
  * a tool call, more text. User messages are a single text part (attachments sit alongside).
  * See docs/concepts/messages-and-parts.md.
  */
-export type MessagePart = TextPart | ReasoningPart | ToolPart | SourcePart | SteerPart | StepLimitPart | SignInPart
+export type MessagePart =
+  TextPart | ReasoningPart | ToolPart | SourcePart | SteerPart | StepLimitPart | SignInPart | FolderServersPart
 
 /**
  * A message you sent while the reply was between tool steps (9.5): the model read it before its
@@ -424,6 +425,17 @@ export interface StepLimitPart {
   type: 'step-limit'
   steps: number
   state: 'asking' | 'kept-going' | 'stopped'
+}
+
+/**
+ * The chat's folder has a `.mcp.json` adding MCP servers (9.24), which run programs on this Mac:
+ * asked once per folder, before the reply's first step, unless Claude Code was told already.
+ */
+export interface FolderServersPart {
+  type: 'folder-servers'
+  folder: string
+  servers: string[]
+  state: 'asking' | 'allowed' | 'denied'
 }
 
 /**

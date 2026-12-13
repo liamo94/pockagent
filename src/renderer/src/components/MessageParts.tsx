@@ -11,6 +11,7 @@ import {
 import { foldKey } from '@shared/open-folds'
 import type {
   MessagePart,
+  FolderServersPart,
   ReasoningPart,
   ReplyFormat,
   SignInPart,
@@ -101,6 +102,8 @@ export function MessageParts({
             return <StepLimit key={i} part={part} live={streaming} />
           case 'sign-in':
             return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
+          case 'folder-servers':
+            return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
         }
       })}
       {streaming && tools.length > 0 && <StepLine parts={parts} />}
@@ -291,6 +294,48 @@ function SteerNote({ text }: { text: string }) {
       <div className="max-w-[85%] rounded-2xl bg-teal/10 px-3 py-1.5 text-sm">
         <div className="text-[11px] text-muted-foreground">You, between steps</div>
         <div className="selectable whitespace-pre-wrap">{text}</div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The chat's folder has a `.mcp.json` adding MCP servers (9.24), which run programs on this Mac:
+ * asked once per folder. Once answered, a quiet line.
+ */
+function FolderServersCard({ chatId, part, live }: { chatId: string; part: FolderServersPart; live: boolean }) {
+  const names = part.servers.join(', ')
+  const folder = part.folder.split('/').filter(Boolean).at(-1) ?? part.folder
+  if (!live || part.state !== 'asking') {
+    return (
+      <div className="text-xs text-muted-foreground">
+        {part.state === 'allowed'
+          ? `Using ${folder}’s MCP servers: ${names}.`
+          : `Not using ${folder}’s MCP servers (${names}). Settings → MCP servers can change that.`}
+      </div>
+    )
+  }
+  const answer = (allow: boolean): void => reportErrors(api.messages.answerFolderServers(chatId, allow))
+  return (
+    <div
+      role="group"
+      aria-label={`Use ${folder}’s MCP servers?`}
+      className="flex flex-col gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/5 px-2.5 py-2 text-xs"
+    >
+      <div className="flex items-start gap-1.5">
+        <ShieldQuestionIcon className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>
+          <span className="font-mono">{folder}/.mcp.json</span> adds MCP servers: {names}. They run programs on this
+          Mac. Use them in chats linked to this folder? Their tools still ask before they run.
+        </span>
+      </div>
+      <div className="flex gap-1.5 pl-5">
+        <Button size="sm" className="h-7" onClick={() => answer(true)}>
+          Use them
+        </Button>
+        <Button size="sm" variant="outline" className="h-7" onClick={() => answer(false)}>
+          Not in this folder
+        </Button>
       </div>
     </div>
   )

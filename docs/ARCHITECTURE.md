@@ -68,7 +68,9 @@ core/
                   mcp-tool.ts makes a server's tool one of ours; config.ts saves a server, its
                   secrets to the Keychain. http.ts reaches a server on the web (9.7), Streamable
                   HTTP or the older HTTP+SSE; oauth.ts signs in to it in your browser, coming back
-                  to loopback.ts on 127.0.0.1. fixtures/ has a server of each kind for tests.
+                  to loopback.ts on 127.0.0.1. claude-code.ts reads Claude Code's servers (9.24),
+                  never writing them; setup.ts (McpSetup) says which servers each chat uses.
+                  fixtures/ has a server of each kind for tests.
     prompts/      Every prompt we write, as .md files. selection.ts puts an action's
                   instruction and the selected text together.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.

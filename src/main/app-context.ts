@@ -2,6 +2,8 @@ import type { RunHelper } from '@core/ai/harness/helper/helper'
 import type { ScanReader } from '@core/ai/context/scans'
 import type { Approvals } from '@core/ai/tools/approval'
 import type { McpServers } from '@core/ai/mcp/servers'
+import type { McpSetup } from '@core/ai/mcp/setup'
+import type { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
 import type { ToolRegistry } from '@core/ai/tools/tool'
 import type { PictureReader } from '@core/ai/context/office-pictures'
 import type { ProviderRegistry } from '@core/ai/models/registry'
@@ -40,6 +42,10 @@ export interface AppContext {
   mcp: McpServers
   /** MCP servers' secret environment values, in the Keychain (mcp-secrets.json). */
   mcpSecrets: KeyVault
+  /** Which MCP servers there are, yours and Claude Code's, and which a chat uses (9.24). */
+  mcpSetup: McpSetup
+  /** Claude Code's MCP servers, read from its files (9.24). */
+  claudeCode: ClaudeCodeServers
   /** Word's and PowerPoint's pictures, ready to send (8.10), for What the model reads too. */
   pictures: PictureReader
   settings: SettingsStore

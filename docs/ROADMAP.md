@@ -43,7 +43,7 @@ The order agreed at the start of the phase (13 December 2026), one PR a task, in
 review after each of the first four and one at the end:
 
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
-- **B. Extensions:** 6 and 7 (done), 24, 8, 9.
+- **B. Extensions:** 6, 7 and 24 (done, MCP), 8, 9.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
 - **E. The rest:** 18, 20, 23.
@@ -84,9 +84,10 @@ and recovery better than we would.
    your browser and a one-time 127.0.0.1 redirect, and a sign-in card in the reply when one is
    needed.
 8. **Skills.** The model sees each skill's name and description, and loads the rest when it needs
-   it. Concept page: skills (new).
+   it. Also reads Claude Code's skills (`~/.claude/skills`, a folder's `.claude/skills`), read only,
+   as 9.24 does for MCP. Concept page: skills (new).
 9. **Plugins** in Claude Code's format: commands, skills and MCP servers, installed from a folder or
-   a git URL.
+   a git URL. Also reads the plugins installed in Claude Code (`~/.claude/plugins`), as 9.24 does.
 10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps.
 11. **Run code** in a sandbox.
 12. **Claude Code with tools on,** in the chat's folder, with approvals from 9.1. Concept page:
@@ -130,11 +131,11 @@ and recovery better than we would.
     text only. Try each, and offer what works, keeping the on-device model where macOS 26 is all
     there is. Private Cloud Compute leaves the Mac, so decide how it sits with local-only mode
     (7.6). Found by 7.13; moved here at Phase 7's end review, with the other tools work.
-24. **Share setup with Claude Code** (Liam: keeping in step with your agents). Read the MCP
-    servers, skills and plugins you've set up for Claude Code (`~/.claude.json`, `~/.claude/skills`,
-    and a folder's `.mcp.json` and `.claude/skills`) rather than adding them again in Settings, and
-    watch those files so a change shows up without a restart. Decide whether pockagent only reads
-    them or can change them too. Concept pages: MCP, skills.
+24. **Share setup with Claude Code** (Liam: keeping in step with your agents). Done for MCP (9.24):
+    Claude Code's servers (`~/.claude.json`, a folder's `.mcp.json`) are read, never written, user
+    ones in every chat and a folder's in chats linked to it (a `.mcp.json` asks once), on by default,
+    with Copy to pockagent; changes show up without a restart. Skills and plugins come with 8 and 9.
+    Concept pages: MCP, skills.
 
 ## Phase 10: Context from your Mac
 

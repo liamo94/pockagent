@@ -33,6 +33,7 @@ import type {
   ToolPart,
   StepLimitPart,
   SignInPart,
+  FolderServersPart,
   ToolRun,
 } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
@@ -85,6 +86,15 @@ export interface RunnerDeps {
   prepareTools?: (chat: Chat) => Promise<{ id: string; name: string; error: string; signIn?: true }[]>
   /** Signs in to a web MCP server in your browser, then connects to it again (9.7). */
   signIn?: (serverId: string, signal: AbortSignal) => Promise<void>
+  /**
+   * The MCP servers `chat` uses, by ID (9.24): its own that are on, and Claude Code's for it, less
+   * those it turned off. Missing (in tests): every server but those it turned off.
+   */
+  mcpFor?: (chat: Chat) => string[]
+  /** The chat's folder's `.mcp.json` servers that wait for your yes (9.24), or null. */
+  folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
+  /** Keeps your answer about a folder's `.mcp.json` servers. */
+  answerFolderServers?: (folder: string, allow: boolean) => Promise<void> | void
 }
 
 interface Run {
@@ -101,6 +111,8 @@ interface Run {
   keepGoing?: (yes: boolean) => void
   /** Answers each sign-in card while it asks, by server (9.7). */
   signIns: Map<string, (signIn: boolean) => void>
+  /** Answers the folder's `.mcp.json` question while it's asked (9.24). */
+  folderServers?: (allow: boolean) => void
 }
 
 /** How one reply of a run goes. */
@@ -216,6 +228,11 @@ export class ChatRunner {
   /** Answers a sign-in card (9.7): sign in to the server now and go on with it, or go on without it. */
   answerSignIn(chatId: string, serverId: string, signIn: boolean): void {
     this.runs.get(chatId)?.signIns.get(serverId)?.(signIn)
+  }
+
+  /** Answers the folder's `.mcp.json` question (9.24): use its servers, or not in this folder. */
+  answerFolderServers(chatId: string, allow: boolean): void {
+    this.runs.get(chatId)?.folderServers?.(allow)
   }
 
   /** Answers the step-limit question (9.5): keep going for as many steps again, or stop there. */
@@ -482,9 +499,46 @@ export class ChatRunner {
         this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
       })
 
+    // A folder's .mcp.json adds servers that run programs on this Mac (9.24): asked once per folder,
+    // in the reply, before any of them starts. No (or Stop) leaves them out.
+    const askFolderServers = (pending: { folder: string; servers: string[] }): Promise<void> =>
+      new Promise((resolve) => {
+        if (signal.aborted) return resolve()
+        const index = parts.parts.length
+        const show = (state: FolderServersPart['state']): void =>
+          void this.deps.emit({
+            type: 'message-delta',
+            chatId,
+            messageId: live.messageId,
+            seq: ++live.seq,
+            update: (index < parts.parts.length ? parts.replace.bind(parts, index) : parts.add.bind(parts))({
+              type: 'folder-servers',
+              ...pending,
+              state,
+            }),
+          })
+        const done = (allow: boolean | null): void => {
+          run.folderServers = undefined
+          signal.removeEventListener('abort', stopped)
+          show(allow ? 'allowed' : 'denied')
+          this.deps.statuses.set(chatId, { type: 'replying' })
+          // Stopping doesn't answer: it asks again next time.
+          void Promise.resolve(allow === null ? undefined : this.deps.answerFolderServers?.(pending.folder, allow))
+            .catch(() => {})
+            .then(() => resolve())
+        }
+        const stopped = (): void => done(null)
+        run.folderServers = (allow) => done(allow)
+        signal.addEventListener('abort', stopped, { once: true })
+        show('asking')
+        this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
+      })
+
     // Its MCP servers start the first time a chat needs them (9.6). One that wants a sign-in asks
     // here (9.7); one that can't start is left out, and a toast says why.
     if (this.deps.providers.takesTools?.(model) !== false) {
+      const pending = this.deps.folderServers?.(chat)
+      if (pending) await askFolderServers(pending)
       for (const failed of (await this.deps.prepareTools?.(chat)) ?? []) {
         if (failed.signIn && this.deps.signIn) await askSignIn(failed)
         else {
@@ -922,13 +976,14 @@ export class ChatRunner {
    * it's for, no MCP server's the chat turned off (9.6), and none for a model that can't take ours
    * (Claude Code, Apple Intelligence).
    */
-  toolsFor(model: ModelRef, chat?: Pick<Chat, 'mcpOff'>): Tool[] {
+  toolsFor(model: ModelRef, chat?: Chat): Tool[] {
     if (this.deps.providers.takesTools?.(model) === false) return []
     const kind = providerKind(model.providerId)
-    const off = chat?.mcpOff ?? []
+    const used = chat && this.deps.mcpFor?.(chat)
+    const uses = (server: string): boolean => (used ? used.includes(server) : !chat?.mcpOff.includes(server))
     return this.deps.tools
       .list()
-      .filter((tool) => (!tool.onlyFor || tool.onlyFor.includes(kind)) && !(tool.server && off.includes(tool.server)))
+      .filter((tool) => (!tool.onlyFor || tool.onlyFor.includes(kind)) && (!tool.server || uses(tool.server)))
   }
 
   /** The provider's own web search, when the chat has it on and `model`'s provider has one (9.4). */
@@ -938,7 +993,7 @@ export class ChatRunner {
   }
 
   /** Whether `model`'s replies in `chat` go without tools, so the system prompt starts with the no-tools note. */
-  noTools(chat: Pick<Chat, 'webSearch' | 'mcpOff'>, model: ModelRef): boolean {
+  noTools(chat: Chat, model: ModelRef): boolean {
     return this.toolsFor(model, chat).length === 0 && !this.searchFor(chat, model)
   }
 
@@ -947,10 +1002,7 @@ export class ChatRunner {
    * or your custom instructions), its PDFs as files if its model reads them and they fit, and its
    * images as a line naming them if the model can't see.
    */
-  async contextOf(
-    chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory' | 'folder' | 'webSearch' | 'mcpOff'>,
-    messages: Message[],
-  ): Promise<BuiltContext> {
+  async contextOf(chat: Chat, messages: Message[]): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps
     const model = (await providers.models()).find((m) => sameModel(m, chat.model))
     const project = projectOf(chat.folder, await store.listProjects())
