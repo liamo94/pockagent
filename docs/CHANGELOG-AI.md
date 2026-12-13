@@ -39,6 +39,12 @@ and Claude Code started with a scratch `CLAUDE_CONFIG_DIR`, sending nothing.
   `item/tool/requestUserInput` → `{ answers }`); 9.13 answered them all `{ decision: 'decline' }`.
 - **`codex app-server` exits when its stdin closes**, so a quit doesn't leave one behind; pockagent
   now also stops running replies on quit.
+- **Checked live afterwards** (Liam OK'd; Haiku 5.5 on his Claude plan, GPT-6-Luna on ChatGPT Plus,
+  scratch repos with planted settings): Claude Code's planted hook didn't run, the folder's
+  `allow: Bash` didn't skip the card for `touch b.txt`, and it followed the CLAUDE.md pockagent sent;
+  Codex's plain chat said it had no way to run commands; working, Codex's planted MCP server didn't
+  start, `~/.codex/config.toml` was unchanged, it followed AGENTS.md, and after Deny with "Call it
+  notes.txt instead" it made notes.txt. Changed and Undo worked for both.
 - Concept page: [harnesses](concepts/harnesses.md#codex-913).
 
 ## 2026-12-13: Codex through its app-server (9.13)
