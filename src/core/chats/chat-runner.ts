@@ -37,6 +37,7 @@ import type {
   TurnSnapshot,
   ToolRun,
 } from '@shared/types'
+import { TASK_STEPS } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
 import { HARNESSES, takeMarker } from '@shared/needs-harness'
 import { buildContext, type BuiltContext, type LoadPictures, type ModelContext } from '../ai/context/build-context'
@@ -113,6 +114,10 @@ export interface RunnerDeps {
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
+  /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
+  onStepLimit?: (chatId: string, steps: number) => void
+  /** A background task started or ended (9.14), for the menu bar's count. */
+  onTasksChanged?: () => void
   /**
    * The MCP servers Claude Code gets when it works in `chat`'s folder (9.12), in its own config
    * format: Claude Code's servers for that folder, as your answers have them (9.24).
@@ -138,6 +143,8 @@ interface Run {
   signIns: Map<string, (signIn: boolean) => void>
   /** Answers the folder's `.mcp.json` question while it's asked (9.24). */
   folderServers?: (allow: boolean) => void
+  /** A background task's (9.14): counted in the menu bar while it runs. */
+  task?: boolean
 }
 
 /** How one reply of a run goes. */
@@ -232,6 +239,11 @@ export class ChatRunner {
   /** The chats with a run going. */
   running(): string[] {
     return [...this.runs.keys()]
+  }
+
+  /** How many background tasks (9.14) are running, for the menu bar. */
+  runningTasks(): number {
+    return [...this.runs.values()].filter((run) => run.task).length
   }
 
   stop(chatId: string): void {
@@ -413,6 +425,10 @@ export class ChatRunner {
     const { signal } = run.controller
     const saved = await store.getChat(chatId)
     if (!saved) return null
+    if (saved.task && !run.task) {
+      run.task = true
+      this.deps.onTasksChanged?.()
+    }
     // Retry on a failed reply whose tools ran: it's in the chat again with only those, so the model
     // is sent them and goes on, and the new text is added to it.
     const resuming =
@@ -650,6 +666,8 @@ export class ChatRunner {
         signal.addEventListener('abort', stopped, { once: true })
         ask('asking')
         this.deps.statuses.set(chatId, { type: 'replying', needsYou: true })
+        // Away from it (a background task, say), you're told it's waiting (9.14).
+        if (!this.deps.statuses.isSeen(chatId)) this.deps.onStepLimit?.(chatId, steps)
       })
     const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
     const { work, snapshot } = working
@@ -657,6 +675,8 @@ export class ChatRunner {
       : { work: null, snapshot: null }
     const how = {
       ...(work && { work }),
+      // A background task gets more steps before it asks (9.14).
+      ...(saved.task && { maxSteps: TASK_STEPS }),
       model,
       reasoning,
       readOutside,
@@ -731,6 +751,7 @@ export class ChatRunner {
   /** Ends a reply's run: sets the chat's status, tells you if you weren't looking, names a new chat. */
   private async finish(chatId: string, ended: Ended | null, run?: Run): Promise<void> {
     this.runs.delete(chatId)
+    if (run?.task) this.deps.onTasksChanged?.()
     // What you sent between steps that the model never read: sent now after a finished reply, or
     // back in the composer after a stopped or failed one, as a queued message is (9.5).
     if (run?.steers.length) {
@@ -766,9 +787,12 @@ export class ChatRunner {
       tools,
       askSignIn,
       work,
+      maxSteps,
     }: {
       model: ModelRef
       tools: Tool[]
+      /** Steps before it asks whether to go on: a background task's 50 (9.14). */
+      maxSteps?: number
       /** Claude Code working in the chat's folder (9.12). */
       work?: HarnessWork
       askSignIn?: (server: { id: string; name: string }) => Promise<boolean>
@@ -803,6 +827,7 @@ export class ChatRunner {
           ...(search?.searchQueries ? { searchQueries: search.searchQueries } : {}),
           ...(search?.searchesCharged ? { searchesCharged: search.searchesCharged } : {}),
           ...(askToKeepGoing ? { askToKeepGoing } : {}),
+          ...(maxSteps ? { maxSteps } : {}),
           ...(takeSteers ? { takeSteers } : {}),
           ...(askSignIn ? { signIn: askSignIn } : {}),
         },

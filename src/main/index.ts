@@ -60,7 +60,7 @@ import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
 import { keychain } from './database-key'
-import { notifyNeedsYou, notifyReply, notifySpending } from './notifications'
+import { notifyNeedsYou, notifyReply, notifySpending, notifyStepLimit } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
@@ -440,6 +440,12 @@ async function start(): Promise<void> {
     readPdf: (name, data) => scans.read(name, data),
     loadPictures: (id, data, paths) => pictures.read(id, data, paths),
     onStatusesChanged: (statuses) => tray.setStatuses(statuses),
+    // How many background tasks are running, beside the menu bar icon (9.14).
+    onTasksChanged: () => tray.setRunningTasks(chats.runningTasks()),
+    onStepLimit: (chatId, steps) => {
+      if (!settings.settings.notifications) return
+      void store.getChat(chatId).then((chat) => chat && notifyStepLimit(chat, steps, () => openChat(chat.id)))
+    },
     onUnseenReply: (chat, message) => {
       if (settings.settings.notifications) notifyReply(chat, message, () => openChat(chat.id))
     },

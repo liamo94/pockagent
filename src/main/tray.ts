@@ -62,6 +62,14 @@ export class TrayIcon {
     this.render()
   }
 
+  /** How many background tasks are running (9.14): shown beside the icon, and none says nothing. */
+  setRunningTasks(count: number): void {
+    this.tray.setTitle(count > 0 ? String(count) : '')
+    this.tray.setToolTip(
+      count > 0 ? `pockagent: ${count} background ${count === 1 ? 'task' : 'tasks'} running` : 'pockagent',
+    )
+  }
+
   private render(): void {
     const states = Object.values(this.statuses)
     const bar = nativeTheme.shouldUseDarkColors ? 'Dark' : 'Light'

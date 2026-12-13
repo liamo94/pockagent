@@ -89,6 +89,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   mcpOff?: string[]
   /** Claude Code works in its folder (9.12). */
   worksInFolder?: boolean
+  /** Started as a background task (9.14). */
+  task?: boolean
 }
 
 /** Every row of one chat, as SQLite has them, to move it between stores. */

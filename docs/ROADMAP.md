@@ -108,8 +108,11 @@ and recovery better than we would.
     `codex app-server`: its commands and edits show and ask on pockagent's card (`untrusted`
     policy, `workspace-write` sandbox), its thread carries on, and 9.16's diffs and Undo and 9.17's
     Continue in… cover it. Concept page: harnesses.
-14. **Background tasks:** "do this and ping me when done", using the menu bar states and
-    notifications we have.
+14. **Background tasks.** Done (9.14): ⌘K's "Do in the background…", ⌥↩ in the composer (with
+    that chat's model, instructions, folder and Web toggle) or in the quick answer view starts a new
+    chat that runs without opening; the menu bar shows how many are running; a card waits in its
+    chat and pings you; it gets 50 steps before asking (and pings then); when it's done a
+    notification (its text and first line) opens it, and the sidebar marks it. Concept page: agent loop.
 15. **Scheduled prompts:** "every weekday at 9, summarise my calendar". Results show up as unread
     chats.
 16. **Show what changed.** Done (9.16): Claude Code's Edit and Write rows show the lines they change;

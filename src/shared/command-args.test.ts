@@ -5,6 +5,7 @@ import type { ModelInfo } from './types'
 describe('typed arguments in ⌘K', () => {
   it('takes what follows a command’s name and a space, the longest name first', () => {
     expect(typedArgument('rename Tax notes')).toEqual({ id: 'rename-chat', text: 'Tax notes' })
+    expect(typedArgument('in the background tidy my notes')).toEqual({ id: 'background-task', text: 'tidy my notes' })
     expect(typedArgument('Rename chat to Tax notes')).toEqual({ id: 'rename-chat', text: 'Tax notes' })
     expect(typedArgument('remember that I use pnpm')).toEqual({ id: 'remember', text: 'I use pnpm' })
     expect(typedArgument('pin Postgres 16')).toEqual({ id: 'pin-note', text: 'Postgres 16' })

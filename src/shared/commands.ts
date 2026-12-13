@@ -608,6 +608,12 @@ export const COMMANDS = [
   },
   { id: 'remember', title: 'Remember…', runsIn: 'window', aliases: ['memorise', 'memorize', 'fact'] },
   {
+    id: 'background-task',
+    title: 'Do in the background…',
+    runsIn: 'window',
+    aliases: ['task', 'ping me when done', 'run in background'],
+  },
+  {
     id: 'toggle-web-search',
     title: 'Turn web search off for this chat',
     label: (ctx) => (ctx.webSearch ? 'Turn web search off for this chat' : 'Turn web search on for this chat'),

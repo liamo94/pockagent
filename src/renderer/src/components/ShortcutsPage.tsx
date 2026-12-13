@@ -11,6 +11,7 @@ import { useStore } from '@/lib/store'
 const TYPING_KEYS: ShortcutRow[] = [
   { id: 'send', title: 'Send message, or queue it while a reply streams', keys: 'Enter' },
   { id: 'new-line', title: 'New line', keys: 'Shift+Enter' },
+  { id: 'background', title: 'Do it in the background, in a new chat that pings you when done', keys: 'Alt+Enter' },
   { id: 'history-back', title: 'Earlier message you sent, from an empty composer', keys: 'Up' },
   { id: 'history-forward', title: 'Later message you sent', keys: 'Down' },
   { id: 'slash', title: 'Commands and saved prompts, at the start of a message', keys: '/' },

@@ -453,6 +453,11 @@ export interface PockagentApi {
     ask(question: string, start: NewChat, files?: AttachmentInput[]): Promise<string>
     /** Acting on selected text (⌃⌥A): main writes the message from what you picked. */
     act(text: string, choice: SelectionChoice, start: NewChat): Promise<string>
+    /**
+     * A background task (9.14): `text` in a new chat that runs without opening and pings you when
+     * it's done. Resolves to the chat.
+     */
+    task(text: string, start: NewChat, files?: AttachmentInput[]): Promise<string>
   }
   /** `!` commands in the composer (8.5, core/shell/shell-command.ts). */
   shell: {
@@ -830,7 +835,7 @@ export const API_METHODS = {
     openLink: true,
     linkApp: true,
   },
-  quick: { ask: true, act: true },
+  quick: { ask: true, act: true, task: true },
   commands: { run: true, picks: true, picked: true },
   shell: { shell: true, allowed: true, allow: true, run: true, stop: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },

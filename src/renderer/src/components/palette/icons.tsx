@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   ArchiveIcon,
+  TimerIcon,
   ArchiveRestoreIcon,
   ArrowDownToLineIcon,
   ArrowLeftIcon,
@@ -98,6 +99,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-thinking': <LightbulbIcon />,
   'choose-persona': <DramaIcon />,
   remember: <BrainIcon />,
+  'background-task': <TimerIcon />,
   'toggle-chat-memory': <BrainIcon />,
   'toggle-web-search': <GlobeIcon />,
   'rerun-with-model': <RotateCcwIcon />,

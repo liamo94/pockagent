@@ -7,6 +7,7 @@ import {
   PencilIcon,
   PinIcon,
   SparklesIcon,
+  TimerIcon,
 } from 'lucide-react'
 import { typedArgument, typedAsk, type ArgumentCommand } from '@shared/command-args'
 import { pickKey } from '@shared/frecency'
@@ -15,7 +16,7 @@ import { siteOf, typedUrl } from '@shared/pages'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
-import { askInNewChat, linkTypedFolder, pinText, rememberText } from '@/lib/ask'
+import { askInNewChat, linkTypedFolder, pinText, rememberText, startInBackground } from '@/lib/ask'
 import { useCurrentChat, useStore } from '@/lib/store'
 import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
@@ -63,6 +64,19 @@ export function PinNotePage({ query, close }: PageProps) {
     <CommandGroup heading="Pin note">
       <Run value="pin-note" icon={<PinIcon />} run={() => close(() => reportErrors(pinText(text)))}>
         Pin “{text}” to this chat
+      </Run>
+    </CommandGroup>
+  )
+}
+
+/** In the background ›: what you type, as a background task (9.14) in a new chat. */
+export function TaskPage({ query, close }: PageProps) {
+  const text = query.trim()
+  if (!text) return null
+  return (
+    <CommandGroup heading="In the background">
+      <Run value="background-task" icon={<TimerIcon />} run={() => close(() => reportErrors(startInBackground(text)))}>
+        Do “{text}” in the background
       </Run>
     </CommandGroup>
   )
@@ -127,6 +141,12 @@ function argumentRow(id: ArgumentCommand, text: string, chatOpen: boolean, close
       return (
         <Run value={value} icon={<BrainIcon />} run={() => close(() => reportErrors(rememberText(text)))}>
           Remember “{text}”
+        </Run>
+      )
+    case 'background-task':
+      return (
+        <Run value={value} icon={<TimerIcon />} run={() => close(() => reportErrors(startInBackground(text)))}>
+          Do “{text}” in the background
         </Run>
       )
     case 'pin-note':
