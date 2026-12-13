@@ -58,8 +58,10 @@ core/
                   structured.ts asks for a reply shape in words where the provider can't hold
                   the model to it, and checks the finished reply against it.
     tools/        The Tool interface, ToolRegistry, and Approvals, which holds a call that asks
-                  first until you answer its card (9.1). No real tools ship yet; mock-tool.ts is
-                  Mock's, for trying them in development.
+                  first until you answer its card (9.1). fetch-page.ts reads a link, asking per
+                  site (9.4); mock-tool.ts is Mock's, for trying tools in development. A
+                  provider's own web search isn't here: it's `webSearch` on its definition, and
+                  the provider runs it.
     prompts/      Every prompt we write, as .md files. selection.ts puts an action's
                   instruction and the selected text together.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.

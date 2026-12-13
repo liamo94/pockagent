@@ -4,6 +4,22 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-13: providers' web search tools (9.4)
+
+- **Each provider's search is an AI SDK provider tool,** passed in `tools` beside ours and run by
+  the provider (`providerExecuted` tool calls and results in the stream, plus `source` parts):
+  `anthropic.tools.webSearch_20250305` (`@ai-sdk/anthropic` 4.0.95; newer versions add dynamic
+  filtering on newer models), `openai.tools.webSearch` (Responses API, `@ai-sdk/openai` 4.0.107),
+  `google.tools.googleSearch` (`@ai-sdk/google` 4.0.110), and `openrouter.tools.webSearch`
+  (`@openrouter/ai-sdk-provider` 3.1.0). Prices: Anthropic and OpenAI $10 per 1,000 searches,
+  Gemini 3 $14 per 1,000 after 5,000 free a month (older Gemini $35 per 1,000 prompts that
+  searched), OpenRouter's in its reported cost.
+- **Gemini before 3 can't take a provider tool and function tools together:** the Google provider
+  warns and sends only the provider tool. Gemini 3 takes both
+  (`includeServerSideToolInvocations`), and then reports searches as tool calls; before 3 they're
+  only in `groundingMetadata.webSearchQueries`.
+- Concept page: [tools](concepts/tools.md#server-tools-and-client-tools).
+
 ## 2026-12-13: speaker labels move from OpenAI to Google (8.14)
 
 - **OpenAI's `gpt-4o-transcribe-diarize` shuts down on 26 February 2027** with `whisper-1` and

@@ -84,6 +84,8 @@ export interface CommandContext {
   providers: ProviderInfo[]
   /** Local-only mode is on (7.6). */
   localOnly: boolean
+  /** Whether the chat may search the web (9.4), or null where its provider has no search or Local only is on. */
+  webSearch: boolean | null
   appearance: Appearance
   editor: EditorId
 }
@@ -599,6 +601,18 @@ export const COMMANDS = [
     aliases: ['instructions', 'custom instructions'],
   },
   { id: 'remember', title: 'Remember…', runsIn: 'window', aliases: ['memorise', 'memorize', 'fact'] },
+  {
+    id: 'toggle-web-search',
+    title: 'Turn web search off for this chat',
+    label: (ctx) => (ctx.webSearch ? 'Turn web search off for this chat' : 'Turn web search on for this chat'),
+    runsIn: 'window',
+    aliases: ['internet', 'browse', 'google'],
+    when: (ctx) => ctx.webSearch !== null,
+    why: (ctx) =>
+      ctx.localOnly
+        ? 'Local only is on, so nothing searches the web.'
+        : 'The chat’s provider has no web search of its own.',
+  },
   {
     id: 'toggle-chat-memory',
     title: 'Leave memory out of this chat',

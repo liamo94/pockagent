@@ -93,5 +93,10 @@ export function costOf(usage: TokenUsage): number | null {
     (written - writtenForAnHour) * (price.cacheWrite ?? price.input) +
     writtenForAnHour * (price.cacheWriteHour ?? price.input * 2) +
     usage.outputTokens * price.output
-  return total / 1_000_000 + ((usage.audioSeconds ?? 0) / 60) * (price.audioMinute ?? 0)
+  return (
+    total / 1_000_000 +
+    ((usage.audioSeconds ?? 0) / 60) * (price.audioMinute ?? 0) +
+    // Web searches are charged by the search, on top of the tokens their results add (9.4).
+    (usage.searches ?? 0) * (price.search ?? 0)
+  )
 }

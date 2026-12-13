@@ -1623,6 +1623,46 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
 - **Replies run through our own agent loop** (`core/ai/loop/`), so tools and approvals could be
   added without changing how chat works. We write the loop ourselves, not with the AI SDK's `stopWhen`,
   because it's the part worth understanding and approvals need to pause it.
+- **The first tools: the provider's web search and our own fetch** (9.4, Liam's choices, all as
+  recommended). See [tools](concepts/tools.md#server-tools-and-client-tools).
+  - **Search is the provider's own,** a server tool it runs inside the request (`webSearch` on the
+    provider): Anthropic's `web_search` (version 20250305, five searches a call at most), OpenAI's
+    Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
+    model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
+    have none, and local-only mode turns it off.
+  - **On by default, the model decides** when a question needs it. The composer's Web toggle (beside
+    Thinking, only where the provider has search) turns it off or on for a chat (`chats.web_search`,
+    null for the default), and Settings → Tools → Web search sets the default; ⌘K has "Turn web
+    search off for this chat". A new chat's toggle goes with it when it's created.
+  - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
+    results' titles; the pages the provider drew on are listed at the end of the reply as
+    "Sources:" with each site's name, opening the page. Citations the provider marks become those
+    sources. The searches and sources aren't sent back in later requests: the provider ran them,
+    and the reply says what they found.
+  - **Each search's fee counts:** about a cent (Anthropic and OpenAI $0.01, Gemini 3 $0.014 and older
+    Gemini $0.035; OpenRouter's is in its own reported cost), on the model's price as `search` and
+    counted per call as `searches`, by the usage meter and the reply, so the reply's cost, Usage and
+    the spending limit include it. Gemini before 3 says what it searched only in its metadata
+    (`groundingMetadata.webSearchQueries`), which is read for the rows and the count.
+  - **Gemini before 3 can't mix:** its search and our tools can't go in one request, and the AI SDK
+    then sends only the search, so those models can't fetch while search is on.
+  - **Fetch is ours,** `fetch_page` (`core/ai/tools/fetch-page.ts`), since a fetch goes wherever the
+    model points it: Anthropic's and Gemini's fetch tools run at the provider, where nothing could
+    ask you. It reads a link as attaching one does (`web-page.ts`): a page's article as Markdown, a
+    PDF's text, or a text file; an image is refused. About 40,000 characters (10,000 tokens) a
+    part, saying how many are left, and the model asks for the next part; a page read in the last
+    ten minutes isn't fetched again for its next part. Fenced (9.19) and marked as outside text.
+  - **Fetch asks per site:** the card says "The model wants to read example.com/docs" and offers
+    "Allow example.com in this chat" (saved as `fetch_page:example.com`); another site asks again.
+    Settings → Tools can allow it everywhere, all sites. Local-only mode only reads pages on your
+    own network.
+  - **Tools go only where they can:** a provider marked `clientTools: false` (Claude Code, Apple
+    Intelligence) or a model models.dev says calls no tools gets none of ours, and keeps the
+    no-tools note; a model with search or fetch doesn't get it. Count exactly (Chat info) now sends
+    the chat's tools, so their definitions count, and the estimate of a reply that broke off adds
+    them, as the usage log's guess already did.
+  - Mock searches on its side when a message starts with "search", and calls `fetch_page` for
+    "fetch https://…". Mock API's searches are priced, to see the fee.
 - **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
   Liam's choices, all as recommended:
   - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,

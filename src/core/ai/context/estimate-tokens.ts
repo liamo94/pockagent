@@ -1,5 +1,6 @@
 import type { LanguageModelV4Prompt } from '@ai-sdk/provider'
 import type { ModelMessage } from 'ai'
+import { z } from 'zod'
 import {
   CHARS_PER_TOKEN,
   estimateTextTokens,
@@ -9,6 +10,19 @@ import {
 } from '@shared/token-estimate'
 import type { TokenBreakdown } from '@shared/types'
 import { isAttachmentPiece, isInlinedFile, PDF_PAGES_OPTION, type ModelContext } from './build-context'
+
+/**
+ * Roughly what tools' definitions add to a request: each one's name, description and input schema
+ * go with every call (9.4). A provider's own tools (its search) add a little of its own, left out.
+ */
+export const estimateToolTokens = (tools: { name: string; description: string; inputSchema: z.ZodType }[]): number =>
+  tools.length === 0
+    ? 0
+    : estimateTextTokens(
+        JSON.stringify(
+          tools.map((t) => ({ name: t.name, description: t.description, schema: z.toJSONSchema(t.inputSchema) })),
+        ),
+      )
 
 /**
  * A rough count of the tokens in a context, without asking the provider: about four characters a

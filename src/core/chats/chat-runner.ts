@@ -14,6 +14,7 @@ import type {
   FinishReason,
   Message,
   ModelInfo,
+  ModelPrice,
   ModelRef,
   ReasoningLevel,
   ReplyFormat,
@@ -30,7 +31,7 @@ import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import type { Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
-import { estimateTokens } from '../ai/context/estimate-tokens'
+import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
 import type { ReadDocument } from '../ai/context/office'
@@ -44,7 +45,9 @@ import type { Titler } from './titler'
 
 export interface RunnerDeps {
   store: ChatStore
-  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'holdsToSchema'>
+  providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'holdsToSchema'> &
+    // Missing (in tests) means every model takes tools, and none searches.
+    Partial<Pick<ProviderRegistry, 'webSearch' | 'takesTools' | 'searchPrice'>>
   settings: SettingsStore
   tools: ToolRegistry
   approve: Approver
@@ -386,7 +389,8 @@ export class ChatRunner {
     const readOutside = !!resuming?.parts.some(
       (p) => p.type === 'tool' && p.state === 'done' && outside.some((t) => t.name === p.toolName),
     )
-    const how = { model, reasoning, readOutside, ...(asking && held ? { output: asking } : {}) }
+    const search = this.searchFor(chat, model)
+    const how = { model, reasoning, readOutside, search, ...(asking && held ? { output: asking } : {}) }
     let sent = shaped(context)
     let attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
     // The estimate ran low and the provider refused the chat as too long. Summarise and try once
@@ -413,14 +417,15 @@ export class ChatRunner {
     }
     // A run that stopped or failed keeps what its finished calls used, plus an estimate of the one
     // that broke off after words arrived: the provider charged for it but never counted it. Tool
-    // definitions aren't in `sent` (Phase 9 adds them), so with tools this runs below the log's.
+    // definitions aren't in `sent`, so they're added (9.4), as the usage log's guess does.
     const { finished, written } = live
-    const partial = written ? estimateUsage(estimateTokens(sent), written) : null
+    const definitions = estimateToolTokens(this.toolsFor(model))
+    const partial = written ? estimateUsage(estimateTokens(sent) + definitions, written) : null
     const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
     const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing, resuming?.usage)
     // A Continue that added nothing keeps the price the reply was written at.
     const added = ending.usage !== (continuing ?? resuming)?.usage
-    const usage = ending.usage && added ? withPrice(ending.usage, (await this.infoOf(model))?.price) : ending.usage
+    const usage = ending.usage && added ? withPrice(ending.usage, await this.priceOf(model)) : ending.usage
     const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: live.sent }
     // A finished structured reply is checked against its shape; one that stopped or failed isn't.
     const shape =
@@ -458,7 +463,14 @@ export class ChatRunner {
       reasoning,
       output,
       readOutside,
-    }: { model: ModelRef; reasoning: ReasoningLevel; output?: ReplyFormat; readOutside?: boolean },
+      search,
+    }: {
+      model: ModelRef
+      reasoning: ReasoningLevel
+      output?: ReplyFormat
+      readOutside?: boolean
+      search?: ReturnType<ProviderRegistry['webSearch']>
+    },
     label: RequestLabel,
     context: ModelContext,
     run: Run,
@@ -476,6 +488,9 @@ export class ChatRunner {
           reasoning,
           ...(output ? { output } : {}),
           ...(readOutside ? { readOutside } : {}),
+          // The provider's own web search (9.4), which it runs itself.
+          ...(search ? { providerTools: search.tools } : {}),
+          ...(search?.queries ? { searchQueries: search.queries } : {}),
         },
         onEvent,
       )
@@ -548,11 +563,19 @@ export class ChatRunner {
         reply.written += event.text
         send(parts.append(event.type, event.text))
       } else if (event.type === 'tool-call') send(parts.add({ ...event, type: 'tool' }))
+      else if (event.type === 'source') send(parts.addSource(event.url, event.title))
       else {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
       }
     }
+  }
+
+  /** The model's price, with what a web search costs on top (9.4), saved with a reply's usage. */
+  private async priceOf(model: ModelRef): Promise<ModelPrice | undefined> {
+    const price = (await this.infoOf(model))?.price
+    const search = this.deps.providers.searchPrice?.(model)
+    return price && search ? { ...price, search } : price
   }
 
   /** What's known about the model now: its price, saved with the reply's usage, and whether it thinks. */
@@ -643,15 +666,25 @@ export class ChatRunner {
     return saved
   }
 
-  /** The tools `model` is given: all of them, but a development tool only for the providers it's for. */
+  /**
+   * The tools `model` is given: all of them, but a development tool only for the providers it's for,
+   * and none for a model that can't take ours (Claude Code, Apple Intelligence).
+   */
   toolsFor(model: ModelRef): Tool[] {
+    if (this.deps.providers.takesTools?.(model) === false) return []
     const kind = providerKind(model.providerId)
     return this.deps.tools.list().filter((tool) => !tool.onlyFor || tool.onlyFor.includes(kind))
   }
 
-  /** Whether `model`'s replies go without tools, so the system prompt starts with the no-tools note. */
-  noTools(model: ModelRef): boolean {
-    return this.toolsFor(model).length === 0
+  /** The provider's own web search, when the chat has it on and `model`'s provider has one (9.4). */
+  searchFor(chat: Pick<Chat, 'webSearch'>, model: ModelRef): ReturnType<ProviderRegistry['webSearch']> {
+    const on = chat.webSearch ?? this.deps.settings.settings.webSearch
+    return on ? (this.deps.providers.webSearch?.(model) ?? null) : null
+  }
+
+  /** Whether `model`'s replies in `chat` go without tools, so the system prompt starts with the no-tools note. */
+  noTools(chat: Pick<Chat, 'webSearch'>, model: ModelRef): boolean {
+    return this.toolsFor(model).length === 0 && !this.searchFor(chat, model)
   }
 
   /**
@@ -660,7 +693,7 @@ export class ChatRunner {
    * images as a line naming them if the model can't see.
    */
   async contextOf(
-    chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory' | 'folder'>,
+    chat: Pick<Chat, 'id' | 'systemPrompt' | 'model' | 'usesMemory' | 'folder' | 'webSearch'>,
     messages: Message[],
   ): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps
@@ -670,7 +703,7 @@ export class ChatRunner {
       messages,
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
-      noTools: this.noTools(chat.model),
+      noTools: this.noTools(chat, chat.model),
       pdfPages: pdfPageLimit(model),
       seesImages: seesImages(model),
       loadPictures: this.deps.loadPictures,

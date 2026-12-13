@@ -61,6 +61,32 @@ interface Base {
    * models.dev doesn't list PDF input; the rest get a PDF's text (shared/pdf.ts).
    */
   readsPdf?: boolean
+  /**
+   * The provider's own web search (9.4): a tool it runs itself, on its side, when the model asks.
+   * A server tool, unlike ours, which pockagent runs (core/ai/tools/). See docs/concepts/tools.md.
+   */
+  webSearch?: WebSearch
+  /**
+   * False when the provider can't take tools pockagent runs: a harness with its own (Claude Code)
+   * or a model that calls none (Apple Intelligence). Its chats get no tools, and the no-tools note.
+   */
+  clientTools?: false
+}
+
+/** A provider's own web search (9.4). */
+export interface WebSearch {
+  /** The AI SDK's tool for it, by the name the model calls it, or null where this model can't search. */
+  tools(modelId: string): Record<string, unknown> | null
+  /**
+   * What one search costs, in USD, on top of the tokens its results add. Missing where the
+   * provider's own usage report already includes it (OpenRouter's `cost`).
+   */
+  price?(modelId: string): number | undefined
+  /**
+   * How many searches a call ran, from its finish metadata, for a provider whose searches don't
+   * come back as tool calls (Gemini's grounding), with the queries for the reply's search rows.
+   */
+  queries?(metadata: unknown): string[]
 }
 
 /** You paste an API key. The key is stored in the Keychain and passed in on each call. */

@@ -16,7 +16,12 @@ export interface ApprovalRequest {
    * the model to call this. It asks even if you allowed the tool.
    */
   afterOutside?: boolean
+  /** What allowing it in the chat covers, when not the whole tool: fetch's site (Tool.scope, 9.4). */
+  scope?: string
 }
+
+/** What a chat keeps for an allowed tool: its name, or its name and scope ("fetch_page:example.com"). */
+export const allowanceOf = (toolName: string, scope?: string): string => (scope ? `${toolName}:${scope}` : toolName)
 
 /** Your answer: run it, or don't, with why when you said. */
 export type ApprovalAnswer = { allow: true } | { allow: false; reason?: string }
@@ -50,10 +55,13 @@ export class Approvals {
 
   constructor(
     private readonly deps: {
-      /** Whether `toolName` runs without asking in `chatId`: allowed everywhere, or in that chat. */
-      allowed: (chatId: string, toolName: string) => Promise<boolean> | boolean
-      /** Allows `toolName` for the rest of `chatId` (Allow in this chat). */
-      allowInChat: (chatId: string, toolName: string) => Promise<void> | void
+      /**
+       * Whether `toolName` runs without asking in `chatId`: allowed everywhere, or in that chat, all
+       * of it or for `scope` (fetch's site).
+       */
+      allowed: (chatId: string, toolName: string, scope?: string) => Promise<boolean> | boolean
+      /** Allows `toolName` (for `scope`, when it has one) for the rest of `chatId` (Allow in this chat). */
+      allowInChat: (chatId: string, toolName: string, scope?: string) => Promise<void> | void
       /** A call started waiting for you: tell you, if you aren't looking. */
       onWaiting?: (request: ApprovalRequest) => void
       /** It stopped waiting: answered, or the reply stopped. */
@@ -62,7 +70,7 @@ export class Approvals {
   ) {}
 
   approve: Approver = async (request, signal, waiting) => {
-    const allowed = await this.deps.allowed(request.chatId, request.toolName)
+    const allowed = await this.deps.allowed(request.chatId, request.toolName, request.scope)
     if (allowed && !request.afterOutside) return { allow: true }
     if (signal.aborted) return { allow: false }
     return new Promise((resolve) => {
@@ -88,7 +96,10 @@ export class Approvals {
       found.settle({ allow: false, ...(answer.reason?.trim() && { reason: answer.reason.trim() }) })
       return true
     }
-    if (answer.allow === 'chat') await this.deps.allowInChat(found.request.chatId, found.request.toolName)
+    if (answer.allow === 'chat') {
+      const { chatId, toolName, scope } = found.request
+      await this.deps.allowInChat(chatId, toolName, scope)
+    }
     found.settle({ allow: true })
     return true
   }

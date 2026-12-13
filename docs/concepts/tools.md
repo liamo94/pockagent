@@ -118,9 +118,37 @@ is who picks the command. With tools the model asks for one, and the loop runs i
 result; with `!` you do, before the model sees anything. Both need the same care, which is why
 `!` asks the first time in each folder, the way tools will ask for approval.
 
+## Server tools and client tools
+
+Most tools are **client tools**: the model asks, the app runs the tool on its side, and sends the
+result back in the next request. That's the loop above, and every tool pockagent writes works that
+way, so it can ask you first. Some providers also have **server tools**: tools they run themselves,
+inside the same request. Web search is the common one (9.4). The model asks for a search, the
+provider runs it, puts the results in front of the model, and the model carries on writing, all
+before the reply comes back. pockagent sees the search go by in the stream (`providerExecuted`),
+shows it as a row ("Searched: otter facts") and the pages it drew on as sources, but has nothing to
+run and nothing to approve: by the time it sees the search, it has happened.
+
+That's why pockagent's web search is the provider's (Anthropic's, OpenAI's, Gemini's grounding with
+Google Search, OpenRouter's) and its fetch is its own. A search query only goes to the provider,
+which already has the chat. A fetch goes to whatever site the model picks, so it has to be ours, to
+ask you per site first (Anthropic and Gemini also run fetch on their side, which couldn't ask).
+
+Two things follow from server tools living at the provider:
+
+- **They cost per use.** A search is about a cent on top of the tokens its results add (Anthropic
+  and OpenAI charge $10 per 1,000; Gemini 3, $14 after a free allowance). See
+  [tokens and cost](tokens-and-cost.md#web-searches).
+- **They're the provider's, so they come and go with it.** A local model has none. Older Gemini
+  models can't use a server tool and a client tool in the same request, so with search on they
+  can't fetch. And they aren't sent back later: the reply's text is what the model said about the
+  results.
+
 ## What exists today
 
 The interface, the registry, approvals (asking you in the reply, 9.1) and the loop are built and
-tested. No real tools ship yet: in development, Mock has one, `look_up`, which asks first, so the
-card can be tried (start a message with "tool"). Web search and fetching a URL come next
-(ROADMAP.md, Phase 9), then [MCP](mcp.md) servers.
+tested. The first tools are the provider's own web search and `fetch_page` (9.4,
+`core/ai/tools/fetch-page.ts`), which reads a page the way attaching a link does, in parts of
+about 10,000 tokens, asks per site, and counts as outside text (9.19). In development, Mock has
+`look_up`, and searches on its side when a message starts with "search". [MCP](mcp.md) servers
+come next.

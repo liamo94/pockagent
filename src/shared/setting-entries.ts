@@ -9,7 +9,8 @@ import { CACHE_TTL_NAMES, CACHE_TTLS, KEEP_CHATS, KEEP_CHATS_NAMES, type Setting
  * Settings at their row. Anything that deletes or can't be undone only opens its row.
  */
 
-type SwitchKey = 'wrapCode' | 'localOnly' | 'checkSecrets' | 'notifications' | 'launchAtLogin' | 'recordRequests'
+type SwitchKey =
+  'wrapCode' | 'localOnly' | 'checkSecrets' | 'notifications' | 'launchAtLogin' | 'recordRequests' | 'webSearch'
 type ChoiceKey = 'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'editor' | 'keepChats'
 
 interface Base {
@@ -59,6 +60,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'jump', label: 'Projects', section: 'Projects', words: ['folders'] },
   { kind: 'jump', label: 'Saved prompts', section: 'Saved prompts' },
   { kind: 'jump', label: 'Tools', section: 'Tools', words: ['allow', 'approval', 'always allowed'] },
+  { kind: 'switch', key: 'webSearch', label: 'Web search', section: 'Tools', words: ['internet', 'google'] },
   { kind: 'jump', label: 'Transcribe audio with', section: 'Audio', words: ['transcription', 'speech'] },
   { kind: 'jump', label: 'Spending limit', section: 'Usage', words: ['budget', 'cost', 'money'] },
   { kind: 'jump', label: 'Shortcuts anywhere', section: 'Shortcuts anywhere', words: ['hotkeys', 'global'] },

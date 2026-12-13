@@ -44,9 +44,13 @@ export class PartsBuilder {
     this.parts = [...parts]
   }
 
-  /** Text and thinking stream in pieces: a piece joins the last part if it's the same kind. */
+  /**
+   * Text and thinking stream in pieces: a piece joins the last part if it's the same kind. Sources
+   * that arrived meanwhile don't count: they show at the end (9.4), so text around them stays one.
+   */
   append(type: 'text' | 'reasoning', text: string): PartUpdate {
-    const index = this.parts.length - 1
+    let index = this.parts.length - 1
+    while (this.parts[index]?.type === 'source') index--
     const last = this.parts[index]
     if (last?.type === type) {
       this.parts[index] = { ...last, text: last.text + text }
@@ -59,6 +63,12 @@ export class PartsBuilder {
     this.parts.push(part)
     // A copy, so later changes here can't leak into an update that's already been sent.
     return { index: this.parts.length - 1, part: { ...part } }
+  }
+
+  /** A page the provider's search drew on (9.4), once each. Null when it's there already. */
+  addSource(url: string, title?: string): PartUpdate | null {
+    if (this.parts.some((p) => p.type === 'source' && p.url === url)) return null
+    return this.add({ type: 'source', url, ...(title && { title }) })
   }
 
   /** Replaces the tool part with this call ID, e.g. when it finishes running. */

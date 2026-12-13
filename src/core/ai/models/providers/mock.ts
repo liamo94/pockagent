@@ -1,11 +1,29 @@
+import { jsonSchema } from 'ai'
 import { KnownError } from '../../errors'
-import type { ApiKeyProvider, CliProvider } from '../definition'
+import type { ApiKeyProvider, CliProvider, WebSearch } from '../definition'
 import { MOCK_LIMITS, MockModel, MockTranscriptionModel } from '../mock-model'
 
 /**
  * Scripted replies and errors on demand, for trying the app for free. Main only lists it in dev
  * builds. It borrows the CLI sign-in shape because that's a Connect button with nothing to paste.
  */
+/**
+ * Mock's own web search (9.4): a server tool, like Anthropic's, that Mock "runs" on its side when a
+ * message starts with "search", returning made-up results. Priced like Anthropic's, $0.01 a search.
+ */
+const mockSearch: WebSearch = {
+  tools: () => ({
+    web_search: {
+      type: 'provider',
+      id: 'mock.web_search',
+      args: {},
+      inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+      isProviderExecuted: true,
+    },
+  }),
+  price: () => 0.01,
+}
+
 export const mock: CliProvider<{ connectedAt: number }> = {
   id: 'mock',
   name: 'Mock',
@@ -15,6 +33,7 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   billingUrl: 'https://console.anthropic.com/settings/billing',
   // So Mock, which reads images, gets PDFs as files, and Mock Mini gets their text.
   readsPdf: true,
+  webSearch: mockSearch,
   about: 'Scripted replies and errors on demand, for trying the app without a key. Dev builds only.',
   connect: async () => ({ connectedAt: Date.now() }),
   check: async (connection) => connection,
@@ -59,6 +78,7 @@ export const mockApi: ApiKeyProvider = {
   keyPlaceholder: 'Any key, or “bad” to see one rejected',
   keyNote: 'Dev builds only: scripted replies, priced like Sonnet so spending counts. Costs nothing.',
   readsPdf: true,
+  webSearch: mockSearch,
   listModels: async (key) => {
     if (key === 'bad') throw new KnownError('bad-key', 'The provider rejected this API key. Check it in Settings.')
     return [

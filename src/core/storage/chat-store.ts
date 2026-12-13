@@ -81,6 +81,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   temporary?: boolean
   previousModel?: ModelRef | null
   folder?: string | null
+  /** Whether it searches the web (9.4), or null for the default. */
+  webSearch?: boolean | null
 }
 
 /** Every row of one chat, as SQLite has them, to move it between stores. */
@@ -103,6 +105,8 @@ export interface ChatPatch {
   folder?: string | null
   /** The tools that run without asking in it (9.1). */
   allowedTools?: string[]
+  /** Whether it searches the web (9.4), or null for the default in Settings. */
+  webSearch?: boolean | null
 }
 
 /**

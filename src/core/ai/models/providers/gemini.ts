@@ -1,4 +1,4 @@
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createGoogleGenerativeAI, google } from '@ai-sdk/google'
 import { SPEAKERS_MODEL, SPEAKERS_PRICE } from '@shared/audio'
 import type { ModelInfo } from '@shared/types'
 import { withProviderOptions } from '../../show-thinking'
@@ -86,6 +86,18 @@ export const gemini: ApiKeyProvider = {
     'On the free tier, Google may use your prompts and replies to improve its products. A key on a billed project isn’t used that way.',
   catalogueId: 'google',
   readsPdf: true,
+  // Grounding with Google Search: Gemini 3 charges $14 per 1,000 searches after 5,000 free a month,
+  // older models $35 per 1,000 prompts that searched: https://ai.google.dev/gemini-api/docs/pricing.
+  // Before Gemini 3 it can't go with tools of ours, and the AI SDK sends only the search then.
+  webSearch: {
+    tools: () => ({ google_search: google.tools.googleSearch({}) }),
+    price: (modelId) => (/^gemini-[3-9]/.test(modelId) ? 0.014 : 0.035),
+    queries: (metadata) => {
+      const queries = (metadata as { google?: { groundingMetadata?: { webSearchQueries?: unknown } } })?.google
+        ?.groundingMetadata?.webSearchQueries
+      return Array.isArray(queries) ? queries.filter((q): q is string => typeof q === 'string') : []
+    },
+  },
   async listModels(key) {
     const listed: GeminiModel[] = []
     let page = ''

@@ -144,6 +144,11 @@ export const settingsSchema = z
      * asks first, and "Allow in this chat" covers one chat.
      */
     alwaysAllowedTools: z.array(z.string()).default([]).catch([]),
+    /**
+     * Whether new chats' models may search the web with their provider's own search (9.4). Each
+     * chat's Web toggle can turn it off or on for that chat.
+     */
+    webSearch: z.boolean().default(true).catch(true),
     /** Stop before sending or saving keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
     checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */

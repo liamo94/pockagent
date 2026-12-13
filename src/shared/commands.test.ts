@@ -50,6 +50,7 @@ const base: CommandContext = {
   savedPrompts: 0,
   providers: [],
   localOnly: false,
+  webSearch: null,
   appearance: 'system',
   editor: 'default',
   hasDraft: false,

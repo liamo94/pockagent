@@ -56,4 +56,19 @@ describe('applyDelta', () => {
   it('notices when updates went missing', () => {
     expect(applyDelta(reply('Hel', 1), 3, { index: 0, append: '!' })).toBeNull()
   })
+
+  it('keeps text whole around a source, which shows at the end, once each (9.4)', () => {
+    const parts = new PartsBuilder()
+    parts.append('text', 'Otters ')
+    expect(parts.addSource('https://a.example', 'A')).toEqual({
+      index: 1,
+      part: { type: 'source', url: 'https://a.example', title: 'A' },
+    })
+    expect(parts.addSource('https://a.example')).toBeNull()
+    expect(parts.append('text', 'hold hands.')).toEqual({ index: 0, append: 'hold hands.' })
+    expect(parts.parts).toEqual([
+      { type: 'text', text: 'Otters hold hands.' },
+      { type: 'source', url: 'https://a.example', title: 'A' },
+    ])
+  })
 })

@@ -275,6 +275,8 @@ export const MIGRATIONS = [
   `,
   // The tools you allowed for the rest of a chat (9.1), as a JSON list of their names.
   `ALTER TABLE chats ADD COLUMN allowed_tools TEXT NOT NULL DEFAULT '[]';`,
+  // Whether the chat searches the web (9.4): 1 or 0, or NULL for the default in Settings.
+  `ALTER TABLE chats ADD COLUMN web_search INTEGER;`,
 ]
 
 /**
@@ -380,6 +382,7 @@ interface ChatRow {
   previous_model_id: string | null
   folder: string | null
   allowed_tools: string
+  web_search: number | null
   last_active_at: number
 }
 
@@ -549,6 +552,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
       : null,
   folder: row.folder,
   allowedTools: JSON.parse(row.allowed_tools) as string[],
+  webSearch: row.web_search === null ? null : row.web_search === 1,
 })
 
 interface PromptRow {
@@ -704,8 +708,8 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
-            previous_provider_id, previous_model_id, folder, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            previous_provider_id, previous_model_id, folder, web_search, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -717,6 +721,7 @@ export class SqliteChatStore implements ChatStore {
         settings.previousModel?.providerId ?? null,
         settings.previousModel?.modelId ?? null,
         settings.folder ?? null,
+        settings.webSearch === undefined || settings.webSearch === null ? null : settings.webSearch ? 1 : 0,
         now,
         now,
       )
@@ -739,12 +744,13 @@ export class SqliteChatStore implements ChatStore {
       previousModel: patch.model && !sameModel(patch.model, current.model) ? current.model : current.previousModel,
       folder: patch.folder === undefined ? current.folder : patch.folder,
       allowedTools: patch.allowedTools ?? current.allowedTools,
+      webSearch: patch.webSearch === undefined ? current.webSearch : patch.webSearch,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
            persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, folder = ?,
-           allowed_tools = ?, updated_at = ?
+           allowed_tools = ?, web_search = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -760,6 +766,7 @@ export class SqliteChatStore implements ChatStore {
         next.previousModel?.modelId ?? null,
         next.folder,
         JSON.stringify(next.allowedTools),
+        next.webSearch === null ? null : next.webSearch ? 1 : 0,
         this.now(),
         id,
       )

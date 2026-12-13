@@ -88,6 +88,8 @@ export interface PockagentApi {
     moveToNewChat(chatId: string): Promise<Chat>
     /** Whether the chat is sent your memory (shared/memory.ts). */
     setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
+    /** Whether the chat's model may search the web with its provider's own search (9.4). */
+    setWebSearch(chatId: string, webSearch: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
     configure(chatId: string, settings: ChatSettings): Promise<void>
     /** How hard the chat's model thinks first (shared/reasoning.ts). */
@@ -630,6 +632,7 @@ export const API_METHODS = {
     setReasoning: true,
     configure: true,
     setUsesMemory: true,
+    setWebSearch: true,
     fork: true,
     moveToNewChat: true,
     delete: true,

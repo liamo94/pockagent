@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react'
-import { CheckIcon, ChevronDownIcon, ColumnsIcon, KeyRoundIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ColumnsIcon,
+  GlobeIcon,
+  KeyRoundIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +18,7 @@ import {
 import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import {
+  useCurrentChat,
   useCurrentMessages,
   useCurrentModel,
   useCurrentModelInfo,
@@ -227,6 +236,38 @@ export function ThinkingPicker() {
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * Whether the chat's model may search the web with its provider's own search (9.4), shown where
+ * the provider has one and the Mac isn't in local-only mode. On by default (Settings → Tools).
+ */
+export function WebToggle() {
+  const provider = useCurrentProvider()
+  const chat = useCurrentChat()
+  const draft = useStore((s) => s.draftWebSearch)
+  const settings = useStore((s) => s.settings)
+  const setWebSearch = useStore((s) => s.setWebSearch)
+  if (!provider?.webSearch || !settings || settings.localOnly) return null
+  const on = (chat ? chat.webSearch : draft) ?? settings.webSearch
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={
+        on
+          ? `${provider.name}'s own web search is on: the model searches when it needs to, at a small fee a search. Click to turn it off for this chat.`
+          : 'Web search is off for this chat. Click to let the model search.'
+      }
+      onClick={() => void setWebSearch(!on)}
+      className={cn(
+        'flex items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap hover:bg-muted hover:text-foreground',
+        on ? 'text-foreground' : 'text-muted-foreground/60 line-through',
+      )}
+    >
+      <GlobeIcon className="size-3 shrink-0" /> Web
+    </button>
   )
 }
 

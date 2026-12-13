@@ -26,6 +26,7 @@ import type {
   RequestLabel,
 } from '@shared/types'
 import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '../ai/context/build-context'
+import { toSdkTools } from '../ai/loop/agent-loop'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -474,7 +475,7 @@ export class ChatService {
       breakdown: estimateBreakdown(next.context),
       size: { tokens, counted, limit: next.limits ? roomToSend(next.limits) : null },
       canCount: this.deps.providers.counting(next.chat.model.providerId).exact,
-      noTools: this.runner.noTools(next.chat.model),
+      noTools: this.runner.noTools(next.chat, next.chat.model),
       biggest: this.biggestMessages(next),
       memory: next.chat.usesMemory ? await this.memorySize() : null,
     }
@@ -552,7 +553,10 @@ export class ChatService {
   async countTokens(chatId: string): Promise<number | null> {
     const next = await this.nextRequest(chatId)
     if (!next) throw new Error('That chat no longer exists.')
-    return this.deps.providers.countTokens(next.chat.model, next.context)
+    // The tools' definitions are sent too, so they're counted (9.4).
+    const { chat } = next
+    const tools = toSdkTools(this.runner.toolsFor(chat.model), this.runner.searchFor(chat, chat.model)?.tools)
+    return this.deps.providers.countTokens(chat.model, { ...next.context, tools })
   }
 
   /** What the chat's next request would send, and its model's limits when they're known. */

@@ -2,6 +2,7 @@ import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { generateText, streamText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { describe, expect, it } from 'vitest'
+import { costOf } from '@shared/pricing'
 import type { UsageEntry } from '@shared/types'
 import { meterUsage } from './usage-meter'
 
@@ -55,6 +56,25 @@ describe('meterUsage', () => {
         usage: { inputTokens: 12, outputTokens: 4, cachedInputTokens: 10, contextTokens: 12, price },
       },
     ])
+  })
+
+  it('logs the provider’s web searches with a call, each charged on top of its tokens (9.4)', async () => {
+    const logged: UsageEntry[] = []
+    const label = { kind: 'reply', chatId: 'chat', messageId: 'm' } as const
+    const searched = { ...price, search: 0.01 }
+    const model = meterUsage(
+      streaming([
+        { type: 'tool-call', toolCallId: 's', toolName: 'web_search', input: '{}', providerExecuted: true },
+        ...words,
+        { type: 'finish', usage, finishReason: { unified: 'stop', raw: 'end_turn' } },
+      ]),
+      { ref, label, price: searched },
+      (e) => logged.push(e),
+    )
+    await streamText({ model, prompt: 'hi' }).text
+    expect(logged[0]!.usage).toMatchObject({ searches: 1, price: searched })
+    // 2 uncached + 10 cached at $3 (no cache price), 4 out at $15, and the search's cent.
+    expect(costOf(logged[0]!.usage)).toBeCloseTo((12 * 3 + 4 * 15) / 1_000_000 + 0.01)
   })
 
   it('logs titles too, which nothing else keeps, and a plan’s API-price cost', async () => {

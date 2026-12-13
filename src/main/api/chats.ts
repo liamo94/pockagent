@@ -33,8 +33,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
     const chosen = start?.model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const reasoning = start?.reasoning ?? settings.settings.newChatThinking
-    const { systemPrompt, personaId, temporary, previousModel, folder } = start ?? {}
-    return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary, previousModel, folder })
+    const { systemPrompt, personaId, temporary, previousModel, folder, webSearch } = start ?? {}
+    return store.createChat(chosen, { systemPrompt, reasoning, personaId, temporary, previousModel, folder, webSearch })
   },
   keep: (chatId) => store.keepChat(chatId),
   countUnused: async (keep) => {
@@ -71,6 +71,9 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   moveToNewChat: (chatId) => chats.moveToNewChat(chatId),
   setUsesMemory: async (chatId, usesMemory) => {
     await store.updateChat(chatId, { usesMemory })
+  },
+  setWebSearch: async (chatId, webSearch) => {
+    await store.updateChat(chatId, { webSearch })
   },
   configure: async (chatId, settings) => {
     await store.updateChat(chatId, settings)

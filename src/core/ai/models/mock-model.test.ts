@@ -236,4 +236,15 @@ describe('MockModel', () => {
     expect(after({ type: 'text', value: 'A word.' })).toBe('The dictionary says: A word.')
     expect(after({ type: 'execution-denied', reason: 'Not now.' })).toContain('Not now.')
   })
+
+  it('searches on its side when its search is offered, and says so when it isn’t (9.4)', () => {
+    const user = [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'search otter facts' }] }]
+    expect(pickScenario(user, ['web_search']).search).toBe('otter facts')
+    expect(pickScenario(user).text).toContain('web search is off')
+    const fetch = [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'fetch https://example.org/a' }] }]
+    expect(pickScenario(fetch, ['fetch_page']).toolCall).toEqual({
+      toolName: 'fetch_page',
+      input: { url: 'https://example.org/a' },
+    })
+  })
 })

@@ -24,6 +24,13 @@ export interface Tool<Input = unknown, Output = unknown> {
    * Once one has run in a reply, a tool that asks first asks again, even if you'd allowed it.
    */
   readsOutside?: boolean
+  /** Its call in a few words, for the approval card: "Read example.com/docs". */
+  describe?(input: Input): string
+  /**
+   * What "Allow in this chat" covers when it isn't the whole tool: fetch's site, so allowing one
+   * site doesn't allow them all (9.4).
+   */
+  scope?(input: Input): string | undefined
   execute(input: Input, context: { signal: AbortSignal }): Promise<Output>
 }
 

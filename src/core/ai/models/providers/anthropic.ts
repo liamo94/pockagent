@@ -1,4 +1,4 @@
-import { createAnthropic } from '@ai-sdk/anthropic'
+import { anthropic as anthropicSdk, createAnthropic } from '@ai-sdk/anthropic'
 import { SHOW_THINKING } from '../../harness/claude-code/model'
 import { atDefault, withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
@@ -29,6 +29,12 @@ export const anthropic: ApiKeyProvider = {
   cacheBreakpoints: true,
   cacheDiagnostics: true,
   readsPdf: true,
+  // Anthropic searches on its side and charges $10 per 1,000 searches, plus the results' tokens:
+  // https://docs.anthropic.com/en/docs/about-claude/pricing. Five searches a call at most.
+  webSearch: {
+    tools: () => ({ web_search: anthropicSdk.tools.webSearch_20250305({ maxUses: 5 }) }),
+    price: () => 0.01,
+  },
   async listModels(key) {
     const body = (await getJson('https://api.anthropic.com/v1/models?limit=100', {
       'x-api-key': key,
