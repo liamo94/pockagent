@@ -29,7 +29,8 @@ import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
-import { readDocument, type ReadDocument } from '../ai/context/office'
+import type { ReadDocument } from '../ai/context/office'
+import { readZipped } from '../ai/context/document-reader'
 import type { DocumentFormat } from '@shared/documents'
 import { describeImage } from '../ai/context/describe-image'
 import { readPdf, type ReadPdf } from '../ai/context/pdf'
@@ -67,7 +68,10 @@ interface Deps {
   onStatusesChanged: (statuses: Record<string, ChatStatus>) => void
   tools?: ToolRegistry
   approve?: Approver
-  /** Reads an Office file's text: in a worker thread in the app (DocumentReader), here by default. */
+  /**
+   * Reads a document's text: in the app through DocumentReader (a worker thread, or macOS for the
+   * formats only it reads); here by default, Office and OpenDocument files only.
+   */
   readDocument?: (name: string, format: DocumentFormat, data: Uint8Array) => Promise<ReadDocument>
   /**
    * Reads a PDF's text, its scanned pages' too in the app (ScanReader, 8.9), sharing the reading
@@ -181,10 +185,10 @@ export class ChatService {
         }
         const format = a.kind === 'document' ? documentFormat(a.name) : null
         if (!format) return a
-        const read =
-          this.deps.readDocument ?? (async (...args: Parameters<typeof readDocument>) => readDocument(...args))
+        const read = this.deps.readDocument ?? (async (...args: Parameters<typeof readZipped>) => readZipped(...args))
         const { info, text } = await read(a.name, format, a.data)
-        return { ...a, document: info, text }
+        // What it was exported from (Read with Pages, 8.11) isn't in the file itself.
+        return { ...a, document: { ...info, ...(a.document?.from && { from: a.document.from }) }, text }
       }),
     )
     const last = (await store.listMessages(chatId)).at(-1)

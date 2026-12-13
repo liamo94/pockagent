@@ -8,7 +8,7 @@ import { fetchLink } from '@core/ai/context/web-page'
 import { attachmentFileName } from '@core/lib/file-name'
 import type { ApiGroups } from '@shared/api'
 import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
-import { DOCUMENT_FORMATS, documentFormat } from '@shared/documents'
+import { documentType } from '@shared/documents'
 import type { AttachmentFile, AttachmentInput } from '@shared/types'
 import type { AppContext } from '../app-context'
 import { writeCopy } from '../attachment-copies'
@@ -56,10 +56,17 @@ export const attachmentsApi = ({
       return { info: read.info, text: read.text }
     },
     describeDocument: async (name, data) => {
-      const format = documentFormat(name)
-      if (!format) throw new Error(`${name} isn’t a Word, Excel or PowerPoint file.`)
-      checkAttachments([{ kind: 'document', name, mediaType: DOCUMENT_FORMATS[format].mediaType, data }])
-      return (await documents.read(name, format, data)).info
+      const type = documentType(name)
+      if (!type) throw new Error(`${name} isn’t a document pockagent reads.`)
+      checkAttachments([{ kind: 'document', name, mediaType: type.mediaType, data }])
+      return (await documents.read(name, type.format, data)).info
+    },
+    readWithApp: async (name, data) => {
+      const type = documentType(name)
+      if (!type) throw new Error(`${name} isn’t a document pockagent reads.`)
+      checkAttachments([{ kind: 'document', name, mediaType: type.mediaType, data }])
+      const done = await documents.readWithApp(name, data)
+      return { kind: 'document', name: done.name, mediaType: done.mediaType, data: done.data, document: done.read.info }
     },
     transcribe: async (name, data, seconds, chatId, id) => {
       const stop = new AbortController()

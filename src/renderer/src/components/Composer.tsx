@@ -28,6 +28,7 @@ import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistorySt
 import { findMentions, folderName, mayHoldSecrets, mentionBefore, renameMentions, shortPath } from '@shared/folders'
 import { linkedLines, pathAndLines, pastedLines, rangeLabel } from '@shared/linked-lines'
 import { commandLine } from '@shared/shell-commands'
+import { documentType } from '@shared/documents'
 import { currentFolder } from '@shared/command-context'
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
@@ -46,7 +47,15 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions, type AttachmentActions } from '@/lib/attachment-actions'
-import { addAudio, addFiles, addLink, attachClipboard, describeDraftImage, stopWaiting } from '@/lib/attach'
+import {
+  addAudio,
+  addFiles,
+  addLink,
+  attachClipboard,
+  describeDraftImage,
+  readDraftWithApp,
+  stopWaiting,
+} from '@/lib/attach'
 import { attachLines, attachPath, dropAttachments, freshenDraft } from '@/lib/folders'
 import { linkChat, relinkChat } from '@/lib/link-chat'
 import { runInShell } from '@/lib/shell'
@@ -284,6 +293,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         pdfText ??
         (input.page || input.chat ? new TextDecoder().decode(input.data) : undefined),
     })
+    // A document an app reads better (8.11): Pages, Numbers or Keynote exports it as Office's own.
+    const app = input.kind === 'document' ? documentType(input.name)?.app : undefined
+    if (app) actions.menu.push({ label: `Read with ${app}`, run: () => void readDraftWithApp(chatId, key) })
     // A Word or PowerPoint file's pictures can stay behind (8.10).
     if (input.document?.pictures?.length) {
       actions.menu.push({

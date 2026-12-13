@@ -943,7 +943,7 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 
 ## Chatting
 
-- **Plain chat only for now.** Attachments are images, PDFs, Office files, audio, text files, folders and pages from links. More capabilities come later.
+- **Plain chat only for now.** Attachments are images, PDFs, documents (Office, OpenDocument, RTF, iWork), audio, text files, folders and pages from links. More capabilities come later.
 - **PDFs go as the file to models that read them, and as their text to the rest,** the way
   Claude.ai does it (`shared/pdf.ts`, `core/ai/context/pdf.ts`). See
   [concepts/context.md](concepts/context.md#pdfs).
@@ -1071,10 +1071,37 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     replies and every other request meanwhile; now main stalls 3 ms at most. The last 8 files read
     are kept by their bytes, so sending one doesn't read it again. PDFs stay in main: PDF.js works
     in steps, so 200 to 500 pages (0.4 to 0.6 s) never held main more than 14 ms (timed in 5.11).
-  - **Pages, Numbers and Keynote** files are refused with a tip: export as Word, Excel,
-    PowerPoint or PDF. Their format has no reliable open reader. Older Office files (`.doc`,
-    `.xls`, `.ppt`) get one too: save as `.docx`, `.xlsx` or `.pptx` (`exportTip` in
-    `shared/documents.ts`).
+  - **More formats** (8.11, `DOCUMENT_TYPES` in `shared/documents.ts`). Liam's choices, the best
+    tool for each:
+    - **`.doc` and RTF through `textutil`,** macOS's converter, on stdin (never written to disk),
+      as HTML, which Turndown makes Markdown (`toMarkdown` in `web-page.ts`): its tables come
+      through, but not headings or list bullets, which it only sees as paragraph styles.
+    - **OpenDocument (`.odt`, `.ods`, `.odp`) read like Office's** (`core/ai/context/odf.ts`):
+      it's zipped XML too, all in `content.xml`. Text keeps its headings, lists and tables (better
+      than `textutil`, which also reads `.odt`), sheets go as CSV with their values, slides as
+      their text and notes. A sheet's filler (blank rows and columns repeated to its end) is left
+      out. One with a password says so.
+    - **Old Excel and PowerPoint (`.xls`, `.ppt`) and Pages, Numbers and Keynote go as the text
+      Spotlight finds** (`mdimport -t -d3` and its `kMDItemTextContent`, `mac-documents.ts`), with
+      macOS's own Office and iWork importers: no app opened, no permission. It's text only: no
+      tables or slides, and for an `.xls`, only its words, none of its numbers (Spotlight indexes
+      words for finding files). The file is written to a private temporary folder for a moment,
+      as Spotlight reads only files.
+    - **"Read with Pages" (or Numbers, Keynote)** in the composer chip's ⋯ menu, for those and
+      `.doc`: the file opens in its app in the background (as Finder opens it, `open -g -a`, which
+      gives the sandboxed app access; AppleScript's own `open` didn't) and AppleScript exports
+      it as `.docx`, `.xlsx` or `.pptx`, which takes the chip's place ("Report.docx", "Exported
+      from Report.pages" on hover) and is read like any Office file, pictures and charts included.
+      The app quits afterwards only if it wasn't open. macOS asks once whether pockagent may
+      control the app. A missing app, a refused permission, and an app waiting on a welcome
+      screen (2 minutes) each get a sentence. Numbers' "Export Summary" sheet is left out.
+    - **The chip names the file's own kind:** "Word 97 · 1,200 words", "OpenDocument · 3 sheets",
+      "Pages · 1,200 words · text only", "Excel 97 · 40 words · no numbers" (in amber), and why on
+      hover, naming the app that reads all of it.
+    - **When nothing can be read** (locked, broken, or Spotlight finds nothing), attaching fails
+      with a toast and the tip to save it as Office's own format; before 8.11 these formats always
+      got the tip. Macro-enabled Office files (`.docm`, `.xlsm`, `.pptm`) read as the plain ones;
+      their macros aren't run or read.
   - CSV and TSV already went as text files.
 - **A page from a link goes as its article, in Markdown,** read on your Mac when you attach it
   (`core/ai/context/web-page.ts`, `shared/pages.ts`). Attaching it yourself works with any model

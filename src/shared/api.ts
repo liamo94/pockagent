@@ -245,6 +245,12 @@ export interface PockagentApi {
      * (8.10), for What the model reads. Each null when it couldn't be read.
      */
     pictures(file: AttachmentFile, paths: string[]): Promise<({ mediaType: string; data: Uint8Array } | null)[]>
+    /**
+     * A document in the composer opened in its app (Pages, Numbers or Keynote) and exported as
+     * Office's own format, for all of it rather than Spotlight's text (8.11). Resolves to the exported
+     * file, to take its place. Throws a sentence to show you: no app, or not allowed to control it.
+     */
+    readWithApp(name: string, data: Uint8Array): Promise<AttachmentInput>
     /** Sends a Word or PowerPoint file already in a chat with its pictures from now on (true), or without (8.10). */
     sendPictures(attachmentId: string, send: boolean): Promise<void>
     /**
@@ -641,6 +647,7 @@ export const API_METHODS = {
     text: true,
     sendPdfAsText: true,
     pictures: true,
+    readWithApp: true,
     sendPictures: true,
     describeImage: true,
     describeSentImage: true,

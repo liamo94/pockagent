@@ -163,3 +163,11 @@ export function makePptx(
   })
   return zip(parts)
 }
+
+/** An OpenDocument file (8.11): `body` is what goes inside `office:body`, and `manifest` its manifest. */
+export const makeOdf = (body: string, manifest = '<manifest:manifest/>'): Uint8Array =>
+  zip({
+    mimetype: 'application/vnd.oasis.opendocument.text',
+    'content.xml': `<?xml version="1.0"?><office:document-content><office:body>${body}</office:body></office:document-content>`,
+    'META-INF/manifest.xml': manifest,
+  })

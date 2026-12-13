@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { makePptx } from '../../testing/make-office'
+import { describe, expect, it, vi } from 'vitest'
+import { makeOdf, makePptx, wordParagraph, makeDocx } from '../../testing/make-office'
+import type { MacDocuments } from './mac-documents'
 import { doJob, DocumentReader, type DocumentWorker } from './document-reader'
 
 /** A worker that reads files in this thread, a turn later, and can be made to crash. */
@@ -67,6 +68,61 @@ describe('DocumentReader', () => {
     const reader = new DocumentReader(fakeWorker)
     expect(await reader.pictures(pptx, ['ppt/media/image1.png', 'ppt/media/gone.png'])).toEqual({
       'ppt/media/image1.png': new Uint8Array([1, 2]),
+    })
+  })
+
+  describe('documents only macOS reads (8.11)', () => {
+    const mac = (over: Partial<MacDocuments> = {}): MacDocuments => ({
+      textutil: vi.fn(
+        async () => '<p>Hello</p><table><tr><td>A</td><td>B</td></tr><tr><td>1</td><td>2</td></tr></table>',
+      ),
+      spotlight: vi.fn(async () => 'Budget\nItem\nCost'),
+      exportWith: vi.fn(async (_, __, name: string) => ({
+        name: name.replace(/\.\w+$/, '.docx'),
+        data: makeDocx(wordParagraph('Exported')),
+      })),
+      ...over,
+    })
+
+    it('reads .doc and RTF through textutil as Markdown, tables kept', async () => {
+      const reader = new DocumentReader(fakeWorker, mac())
+      const read = await reader.read('letter.doc', 'word', new Uint8Array([1]))
+      expect(read.text).toBe('Hello\n\n| A | B |\n| --- | --- |\n| 1 | 2 |')
+      expect(read.info.textOnly).toBeUndefined()
+    })
+
+    it('reads old Excel and iWork files through Spotlight as text only, once each', async () => {
+      const macs = mac()
+      const reader = new DocumentReader(fakeWorker, macs)
+      const read = await reader.read('budget.xls', 'excel', new Uint8Array([1]))
+      expect(read).toMatchObject({ text: 'Budget\nItem\nCost', info: { format: 'excel', words: 3, textOnly: true } })
+      await reader.read('budget.xls', 'excel', new Uint8Array([1]))
+      expect(macs.spotlight).toHaveBeenCalledOnce()
+    })
+
+    it('says what to do when nothing could be read, or off a Mac', async () => {
+      const empty = new DocumentReader(fakeWorker, mac({ spotlight: async () => '' }))
+      await expect(empty.read('Plan.pages', 'word', new Uint8Array([1]))).rejects.toThrow(
+        'Nothing could be read in Plan.pages. In Pages, choose File › Export To › Word, then attach that.',
+      )
+      await expect(new DocumentReader(fakeWorker).read('a.rtf', 'word', new Uint8Array([1]))).rejects.toThrow(
+        'a.rtf can only be read on a Mac.',
+      )
+    })
+
+    it('reads OpenDocument in the worker', async () => {
+      const odt = makeOdf('<office:text><text:p>Hi</text:p></office:text>')
+      expect((await new DocumentReader(fakeWorker).read('a.odt', 'word', odt)).text).toBe('Hi')
+    })
+
+    it('has the app export a file, then reads the export, saying where it came from', async () => {
+      const macs = mac()
+      const done = await new DocumentReader(fakeWorker, macs).readWithApp('Plan.pages', new Uint8Array([1]))
+      expect(macs.exportWith).toHaveBeenCalledWith('Pages', expect.any(Uint8Array), 'Plan.pages')
+      expect(done).toMatchObject({ name: 'Plan.docx', read: { text: 'Exported', info: { from: 'Plan.pages' } } })
+      await expect(new DocumentReader(fakeWorker, macs).readWithApp('a.rtf', new Uint8Array())).rejects.toThrow(
+        'No app on this Mac reads a.rtf better.',
+      )
     })
   })
 })

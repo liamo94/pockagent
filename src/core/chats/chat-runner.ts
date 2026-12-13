@@ -1,6 +1,6 @@
 import { seesImages } from '@shared/capabilities'
 import type { ChatStatus } from '@shared/chat-status'
-import { documentFormat, type DocumentFormat } from '@shared/documents'
+import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { messageText, PartsBuilder, partsToSave, type PartUpdate } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
@@ -32,7 +32,8 @@ import type { ToolRegistry } from '../ai/tools/tool'
 import { estimateTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
-import { readDocument as readHere, type ReadDocument } from '../ai/context/office'
+import type { ReadDocument } from '../ai/context/office'
+import { readZipped } from '../ai/context/document-reader'
 import { readAgentFiles } from '../folders/projects'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
@@ -565,12 +566,19 @@ export class ChatRunner {
    */
   private async readOldDocuments(messages: Message[]): Promise<boolean> {
     const { store } = this.deps
-    const read = this.deps.readDocument ?? (async (...args: Parameters<typeof readHere>) => readHere(...args))
+    const read = this.deps.readDocument ?? (async (...args: Parameters<typeof readZipped>) => readZipped(...args))
     const from = messages.findLastIndex((m) => m.role === 'summary')
     const old = messages
       .slice(from + 1)
       .flatMap((m) => m.attachments)
-      .filter((a) => a.document && a.document.format !== 'excel' && !a.document.pictures)
+      // Only Office's own Word and PowerPoint files have pictures read (8.11's formats don't yet).
+      .filter(
+        (a) =>
+          a.document &&
+          a.document.format !== 'excel' &&
+          !a.document.pictures &&
+          documentType(a.name)?.reading === 'office',
+      )
     for (const a of old) {
       const format = documentFormat(a.name)
       const stored = format && (await store.getAttachmentData(a.id))

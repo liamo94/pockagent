@@ -194,7 +194,8 @@ function within(node: DomNode, tag: string): DomNode[] {
   return found
 }
 
-const toMarkdown = (html: string): string => turndown.turndown(html).replace(/\n{3,}/g, '\n\n')
+/** HTML as Markdown, tables included: a page's article, or a `.doc` or RTF file as textutil sees it (8.11). */
+export const toMarkdown = (html: string): string => turndown.turndown(html).replace(/\n{3,}/g, '\n\n')
 
 /**
  * The page's character set, if TextDecoder knows it: from its Content-Type, or else from a byte

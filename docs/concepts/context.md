@@ -231,6 +231,16 @@ Reading a big spreadsheet takes most of a second of solid work, so it happens in
 (`core/ai/context/document-reader.ts`): in main, where the app's own work happens, it would hold up
 everything else meanwhile, a reply streaming in included.
 
+**Other documents** (8.11). OpenDocument files, from LibreOffice or a Google Docs download, are
+zipped XML too, and `odf.ts` reads them the same way. For the rest, pockagent borrows macOS's own
+readers: `textutil` turns `.doc` and RTF into HTML, kept as Markdown; and Spotlight's importers,
+the plug-ins that let you search inside files, give the text of old Excel and PowerPoint files and
+Pages, Numbers and Keynote, which have no open format. Spotlight keeps what's worth searching for,
+so its text has no tables or slide breaks, and an old Excel file's has its words but none of its
+numbers. A model given that budget can't know the numbers were ever there: it would describe it
+confidently from the column names. So the chip says "no numbers" or "text only", and "Read with
+Numbers" has the app itself export a copy as `.xlsx`, which reads in full.
+
 ## Folders
 
 A whole folder is usually far too big to send, and most of it doesn't matter to the question. So

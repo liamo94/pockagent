@@ -17,7 +17,7 @@ import { linkedLines, rangeLabel } from '@shared/linked-lines'
 import { commandOf } from '@shared/shell-commands'
 import { pageSummary } from '@shared/pages'
 import type { PdfWhy } from '@shared/pdf'
-import { DOCUMENT_FORMATS, documentLine } from '@shared/documents'
+import { DOCUMENT_FORMATS, documentLine, documentType } from '@shared/documents'
 import type { AudioInfo, ChatLink, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -196,7 +196,7 @@ export function AttachmentChip({
             )}
             {lines && <div className="truncate text-muted-foreground">{rangeLabel(lines.range)}</div>}
             {pdf && <PdfLine pdf={pdf} />}
-            {document && <DocumentLine document={document} seesImages={seesImages} />}
+            {document && <DocumentLine name={name} document={document} seesImages={seesImages} />}
             {audio && <div className="truncate text-muted-foreground">{audioSummary(audio)}</div>}
             {page &&
               (page.thin ? (
@@ -381,18 +381,27 @@ function PdfLine({ pdf }: { pdf: PdfSending }) {
   )
 }
 
-/** "PowerPoint · 12 slides · 8 pictures", and how its pictures go on hover (8.10). */
+/**
+ * "PowerPoint · 12 slides · 8 pictures", and how its pictures go on hover (8.10); "Pages · 1,200
+ * words · text only" for one read without its structure (8.11), in its own kind's name.
+ */
 function DocumentLine({
+  name,
   document,
   seesImages,
 }: {
+  name: string
   document: DocumentInfo & { noPictures?: boolean | undefined }
   seesImages: boolean
 }) {
-  const line = documentLine(document, { off: document.noPictures, sees: seesImages })
+  const type = documentType(name)
+  const line = documentLine(document, { off: document.noPictures, sees: seesImages, app: type?.app })
   return (
-    <div className="truncate text-muted-foreground" title={line.title}>
-      {DOCUMENT_FORMATS[document.format].name} · {line.text}
+    <div
+      className={cn('truncate text-muted-foreground', document.textOnly && 'text-amber-700 dark:text-amber-400')}
+      title={line.title}
+    >
+      {type?.name ?? DOCUMENT_FORMATS[document.format].name} · {line.text}
     </div>
   )
 }
