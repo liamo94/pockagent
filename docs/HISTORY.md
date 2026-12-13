@@ -427,3 +427,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.16 Show what changed:** Claude Code's edits show as the lines they change, its reply ends with
   the files it changed (a diff each, Open in your editor) and Undo, from pockagent's own snapshots
   (git commits under `refs/pockagent/`, or copies outside git). #215
+- **9.17 Notice when a chat needs a harness:** in a chat linked to a folder, a model that can't change
+  files marks a reply that needed to, and a note offers Continue in Claude Code (working in the
+  folder, your message again) or Continue on…. #PR

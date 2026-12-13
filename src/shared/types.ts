@@ -430,6 +430,7 @@ export type MessagePart =
   | SignInPart
   | FolderServersPart
   | ChangesPart
+  | NeedsHarnessPart
 
 /**
  * A message you sent while the reply was between tool steps (9.5): the model read it before its
@@ -496,6 +497,14 @@ export interface ReasoningPart {
  * 'awaiting-approval' waits for you (9.1); 'denied' means you said no.
  */
 export type ToolState = 'queued' | 'awaiting-approval' | 'running' | 'done' | 'error' | 'denied'
+
+/**
+ * The model said this reply needed files changed in the chat's folder, which it can't do (9.17):
+ * a note offering Claude Code, which can.
+ */
+export interface NeedsHarnessPart {
+  type: 'needs-harness'
+}
 
 /** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */
 export interface HarnessSession {

@@ -78,6 +78,8 @@ export async function buildContext(input: {
   project?: ProjectContext | null
   /** The skills the model can load, as the system prompt lists them (skillsText, 9.8). */
   skills?: string
+  /** The chat has a folder its model can't change: it marks replies that needed to (9.17). */
+  needsHarness?: boolean
 }): Promise<BuiltContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -113,6 +115,8 @@ export async function buildContext(input: {
   const parts = [
     input.noTools ? PROMPTS.noTools : '',
     PROMPTS.outsideContent,
+    // Fixed for the chat while it keeps its folder and model, so the prompt cache holds.
+    input.needsHarness ? PROMPTS.needsHarness : '',
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',
     input.skills ?? '',

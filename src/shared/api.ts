@@ -97,6 +97,10 @@ export interface PockagentApi {
     setWebSearch(chatId: string, webSearch: boolean): Promise<void>
     /** Claude Code works in the chat's folder with its tools on, or doesn't (9.12). */
     setWorksInFolder(chatId: string, worksInFolder: boolean): Promise<void>
+    /** The Claude Code model a chat would continue in (9.17), or null when it isn't connected. */
+    harnessModel(): Promise<Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null>
+    /** Moves the chat to Claude Code working in its folder and sends your last message again (9.17). */
+    continueInClaudeCode(chatId: string): Promise<void>
     /** Turns an MCP server off or on for one chat (9.6). */
     setMcpOff(chatId: string, serverId: string, off: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
@@ -716,6 +720,8 @@ export const API_METHODS = {
     setUsesMemory: true,
     setWebSearch: true,
     setWorksInFolder: true,
+    harnessModel: true,
+    continueInClaudeCode: true,
     setMcpOff: true,
     fork: true,
     moveToNewChat: true,

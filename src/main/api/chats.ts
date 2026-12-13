@@ -6,6 +6,7 @@ import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
 import { readFilter } from '@shared/chat-filter'
 import { keepChatsFor } from '@shared/settings'
+import { harnessModel } from '@shared/needs-harness'
 import type { AppContext } from '../app-context'
 import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
@@ -84,6 +85,19 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   },
   setWebSearch: async (chatId, webSearch) => {
     await store.updateChat(chatId, { webSearch })
+  },
+  harnessModel: async () => harnessModel(await store.listChats(), await providers.models()),
+  // The chat moves to Claude Code working in its folder, and your last message goes again there (9.17).
+  continueInClaudeCode: async (chatId) => {
+    const model = harnessModel(await store.listChats(), await providers.models())
+    if (!model) throw new Error('Connect Claude Code first, in Settings → Providers.')
+    const chat = await store.getChat(chatId)
+    if (!chat?.folder) throw new Error('Link the chat to a folder first, for Claude Code to work in.')
+    await store.updateChat(chatId, {
+      model: { providerId: model.providerId, modelId: model.modelId },
+      worksInFolder: true,
+    })
+    await chats.regenerate(chatId)
   },
   setWorksInFolder: async (chatId, worksInFolder) => {
     await store.updateChat(chatId, { worksInFolder })

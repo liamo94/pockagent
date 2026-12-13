@@ -8,6 +8,7 @@ import describeImage from './describe-image.md?raw'
 import explain from './explain.md?raw'
 import fixGrammar from './fix-grammar.md?raw'
 import memory from './memory.md?raw'
+import needsHarness from './needs-harness.md?raw'
 import noTools from './no-tools.md?raw'
 import outsideContent from './outside-content.md?raw'
 import pinned from './pinned.md?raw'
@@ -22,6 +23,11 @@ import title from './title.md?raw'
 import translate from './translate.md?raw'
 
 export const PROMPTS = {
+  /**
+   * In a chat linked to a folder whose model can't edit files (9.17): end a reply that needed
+   * changes there with a marker, so pockagent can offer Claude Code. The same in each request.
+   */
+  needsHarness: needsHarness.trim(),
   /** Above the list of skills in the system prompt (9.8): how to load and follow one. */
   skills: skills.trim(),
   /** Sent to a small, cheap model after the first reply, to name the chat. */
