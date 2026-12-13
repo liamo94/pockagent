@@ -327,9 +327,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Agents, tools and extensions
 
-- **A remember tool, and memory by relevance** (Phase 9). The model saves a fact to memory itself
-  when you say something worth keeping, with a chip to undo it, and once memory grows, only the
-  facts close to your message are sent.
+- **A remember tool, and memory by relevance** (the tool shipped, 9.21; relevance later). The model
+  saves a fact to memory itself when you say something worth keeping, with a chip to undo it, asking
+  first only after it has read outside text; once memory grows, only the facts close to your
+  message are sent.
   _Idea: retrieval. Embeddings turn each fact into numbers for what it means, so the app can send
   the few that match the message instead of every fact every time._
 - **First tools: web search and fetch** (shipped, 9.4). The provider's own search when a question

@@ -21,6 +21,11 @@ export interface Tool<Input = unknown, Output = unknown> {
   inputSchema: z.ZodType<Input> | Schema<Input>
   /** Whether to ask you first. Anything that changes something, or sends data out, should. */
   needsApproval: boolean
+  /**
+   * Runs without asking, unless the reply has read outside text (9.19), which could have asked for
+   * it: then it asks, on the card. The remember tool (9.21), since memory goes into every chat.
+   */
+  asksAfterOutside?: boolean
   /** Only given to these providers' models (by kind): a development tool for Mock, say. */
   onlyFor?: string[]
   /** The MCP server it comes from, by ID (9.6): a chat can turn a server's tools off. */

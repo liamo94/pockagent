@@ -22,3 +22,14 @@ export function rememberedFact(message: string): string | null {
 /** Roughly what your memory adds to every request that sends it. */
 export const memoryTokens = (facts: { text: string }[]): number =>
   facts.length === 0 ? 0 : estimateTextTokens(facts.map((f) => `- ${f.text}`).join('\n')) + 20
+
+/** The model's remember tool (9.21), by name: the reply shows its call as a chip with Undo. */
+export const REMEMBER_TOOL = 'remember'
+
+/** What the remember tool tells the model it saved. */
+export const savedText = (fact: string): string => `Saved to the user’s memory: “${fact}”.`
+
+/** The fact a remember call saved, from what it said, for the chip; null when it saved nothing new. */
+export function rememberedOf(output: unknown): string | null {
+  return typeof output === 'string' ? (/^Saved to the user’s memory: “([\s\S]*)”\.$/.exec(output)?.[1] ?? null) : null
+}
