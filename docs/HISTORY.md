@@ -347,3 +347,6 @@ projects and handing off, with the rest of 8.15; D, documents and audio.
 - **8.9 Scans to models that only read text:** a PDF's scanned pages are read on your Mac with
   Vision when you attach it, and their text goes with the typed pages', marked as read from a
   scan; old scans are read the next time they're sent as text. #193
+- **8.10 Pictures in Office files:** Word's and PowerPoint's pictures go to models that see, each
+  after the text where it sat, and their charts go to every model as tables of their numbers;
+  files sent before are read again on their next send. #194
