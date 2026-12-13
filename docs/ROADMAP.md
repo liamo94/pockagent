@@ -43,7 +43,7 @@ The order agreed at the start of the phase (13 December 2026), one PR a task, in
 review after each of the first four and one at the end:
 
 - **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
-- **B. Extensions:** 6, 7, 24 (MCP) and 8 (done), 9.
+- **B. Extensions:** 6, 7, 24 (MCP), 8 and 9 (done). Review 2 next.
 - **C. Harnesses that edit code:** 12, 16, 17, 13.
 - **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11.
 - **E. The rest:** 18, 20, 23.
@@ -87,8 +87,10 @@ and recovery better than we would.
    (`.claude/skills`); the system prompt lists their names and descriptions, the model loads one
    with the `skill` tool (and its other files), and / in the composer picks one for a message.
    Scripts wait for 11 or 12. Concept page: skills.
-9. **Plugins** in Claude Code's format: commands, skills and MCP servers, installed from a folder or
-   a git URL. Also reads the plugins installed in Claude Code (`~/.claude/plugins`), as 9.24 does.
+9. **Plugins** in Claude Code's format. Done (9.9): added from a folder or a git address after a
+   preview of what they add (that yes covers their MCP servers), plus Claude Code's enabled plugins
+   (read only); their commands join / (with `$ARGUMENTS` filled in), skills join skills and MCP
+   servers join MCP; agents, hooks and language servers aren't used. Update pulls a git plugin.
 10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps.
 11. **Run code** in a sandbox.
 12. **Claude Code with tools on,** in the chat's folder, with approvals from 9.1. Concept page:
@@ -401,6 +403,11 @@ screen.
     prompt (as outside text) for chats that have the server.
   - **MCP servers from ⌘K** (from 9.6). "Turn GitHub off for this chat" and "MCP servers…" in ⌘K,
     as the composer's plug menu does.
+  - **Plugin marketplaces** (from 9.9). Read a marketplace's list (`.claude-plugin/marketplace.json`)
+    and add a plugin from it, as Claude Code's `/plugin` does, rather than by git address.
+  - **More of a plugin command** (from 9.9). A Claude Code command can run `!` lines and pull in
+    `@file`s; pockagent sends them as written. Run them as `!` commands (8.5) and attach the files,
+    asking as `!` does.
   - **A saved prompt with a skill** (from 9.8). A prompt can't keep a skill picked from / yet, as it
     can't keep a page or a linked chat. Let it, by the skill's name, loaded when the prompt runs.
   - **Servers whose sign-in won't register apps** (from 9.7). Dynamic registration is optional for a

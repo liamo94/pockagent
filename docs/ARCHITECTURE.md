@@ -62,6 +62,9 @@ core/
                   site (9.4); mock-tool.ts is Mock's, for trying tools in development. A
                   provider's own web search isn't here: it's `webSearch` on its definition, and
                   the provider runs it.
+    plugins/      Plugins in Claude Code's format (9.9): library.ts reads yours and Claude Code's,
+                  adds one from a folder or git (git.ts) after showing what it adds, and hands its
+                  skills to skills/ and its MCP servers to mcp/; its commands go to the / menu.
     skills/       Skills (9.8): library.ts finds yours, Claude Code's and a linked folder's, each a
                   folder with a SKILL.md (front matter read by shared/skills.ts); skill-tool.ts is
                   the tool the model loads one with, and the system prompt's list of them.

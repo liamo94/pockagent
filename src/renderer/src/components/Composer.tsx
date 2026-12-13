@@ -32,11 +32,12 @@ import { namedTranscript } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { currentFolder } from '@shared/command-context'
 import type { SkillInfo } from '@shared/skills'
+import { fillCommand, typedCommand } from '@shared/plugins'
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
-import { slashItems, slashQuery, type SlashItem } from '@shared/slash-commands'
+import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { ChatLink, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -171,20 +172,24 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
-  // Skills for the / menu (9.8): yours, Claude Code's and the linked folder's, those that are on.
+  // Skills for the / menu (9.8): yours, Claude Code's, plugins' and the linked folder's, those that are on.
   const folder = linked
   const [slashSkills, setSlashSkills] = useState<SkillInfo[]>([])
+  // Plugins' commands (9.9), by what you type after / (the plugin's name first when two clash).
+  const [commands, setCommands] = useState<SlashCommand[]>([])
   useEffect(() => {
     let current = true
-    const load = (): void =>
+    const load = (): void => {
       reportErrors(
         api.skills
           .list(folder)
           .then((list) => current && setSlashSkills(list.filter((s) => s.enabled && !s.shadowedBy))),
       )
+      reportErrors(api.plugins.list().then((list) => current && setCommands(pluginCommands(list))))
+    }
     load()
     const stop = api.onEvent((event) => {
-      if (event.type === 'skills-changed') load()
+      if (event.type === 'skills-changed' || event.type === 'plugins-changed') load()
     })
     return () => {
       current = false
@@ -192,7 +197,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }, [folder])
   const query = slashQuery(text)
-  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query, slashSkills) : []
+  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query, slashSkills, commands) : []
   const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
   // Where the caret is, for the `@` menu (MentionMenu.tsx).
   const [caret, setCaret] = useState<number | null>(null)
@@ -457,6 +462,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
     const draft = useStore.getState().drafts[chatId ?? ''] ?? { text: '', attachments: [] }
     let message = draft.text.trim()
+    // A plugin's command (9.9): `/review src/app.ts` goes as its prompt, with what you typed filled in.
+    const typed = typedCommand(message)
+    const command = typed && commands.find((c) => c.slash === typed.name)
+    if (command) message = fillCommand(command, typed.rest)
     let pending = draft.attachments
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
     if (!message && pending.length === 0 && replacing) return replaceSelection()
@@ -551,6 +560,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const pickSlash = (item: SlashItem): void => {
     setText('')
     if (item.kind === 'prompt') return reportErrors(runPrompt(item.prompt))
+    // A plugin's command (9.9): it waits for what you type after it, then goes as its prompt.
+    if (item.kind === 'command') {
+      setText(`/${item.command.slash} `)
+      return
+    }
     // A skill joins the message as a chip, so the model gets its instructions with it (9.8).
     if (item.kind === 'skill') {
       void addWhile(
@@ -955,7 +969,9 @@ const slashOptionId = (item: SlashItem): string =>
     ? `slash-prompt-${item.prompt.id}`
     : item.kind === 'skill'
       ? `slash-skill-${item.skill.id.replace(/[^\w-]/g, '-')}`
-      : `slash-${item.id}`
+      : item.kind === 'command'
+        ? `slash-command-${item.command.slash.replace(/[^\w-]/g, '-')}`
+        : `slash-${item.id}`
 
 /** The `/` menu above the composer. The text box keeps the keyboard; a click picks without taking it. */
 function SlashMenu({
@@ -997,8 +1013,14 @@ function SlashMenu({
             item === picked && 'bg-accent',
           )}
         >
-          <span className="shrink-0 font-medium">/{item.kind === 'builtin' ? item.id : item.name}</span>
+          <span className="shrink-0 font-medium">
+            /{item.kind === 'builtin' ? item.id : item.kind === 'command' ? item.command.slash : item.name}
+            {item.kind === 'command' && item.command.argumentHint && (
+              <span className="font-normal text-muted-foreground"> {item.command.argumentHint}</span>
+            )}
+          </span>
           {item.kind === 'skill' && <span className="shrink-0 text-[11px] text-teal">Skill</span>}
+          {item.kind === 'command' && <span className="shrink-0 text-[11px] text-teal">{item.command.plugin}</span>}
           <span className="truncate text-xs text-muted-foreground">{item.title}</span>
         </div>
       ))}

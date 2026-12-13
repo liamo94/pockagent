@@ -156,9 +156,15 @@ export const settingsSchema = z
      */
     mcpServers: z.array(mcpServerSchema).default([]).catch([]),
     /**
-     * What you said about Claude Code's MCP servers (9.24), which pockagent reads but never changes:
-     * the ones you turned off here, and for each folder whose .mcp.json adds servers, whether to use them.
+     * What you said about Claude Code's MCP servers (9.24) and plugins' (9.9), which pockagent reads
+     * but never changes: the ones you turned off here, and for each folder whose .mcp.json adds
+     * servers, whether to use them.
      */
+    /** Plugins you turned off (9.9), by ID; yours are on, and Claude Code's where it has them on. */
+    plugins: z
+      .object({ off: z.array(z.string()).default([]) })
+      .default({ off: [] })
+      .catch({ off: [] }),
     /** Skills you turned off (9.8), by ID; every other skill is on. */
     skills: z
       .object({ off: z.array(z.string()).default([]) })

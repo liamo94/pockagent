@@ -19,7 +19,7 @@ const MAX_FILES = 60
 export const MAX_SKILL_FILE_CHARS = 100_000
 
 /** Which source wins a name, first first. */
-const PRIORITY: SkillSource[] = ['folder', 'pockagent', 'claude-code']
+const PRIORITY: SkillSource[] = ['folder', 'pockagent', 'plugin', 'claude-code']
 
 export interface Skill extends SkillInfo {
   parsed: ParsedSkill
@@ -37,6 +37,8 @@ export class SkillLibrary {
       home: () => string
       /** Whether a skill is on (Settings). */
       enabled: (id: string) => boolean
+      /** The skills folders of the plugins that are on (9.9), with each plugin's name. */
+      pluginDirs?: () => { dir: string; plugin: string }[]
     },
   ) {}
 
@@ -45,6 +47,7 @@ export class SkillLibrary {
     const found = [
       ...(folder ? this.readDir(join(folder, '.claude', 'skills'), 'folder', folder) : []),
       ...this.readDir(this.deps.ownDir, 'pockagent'),
+      ...(this.deps.pluginDirs?.() ?? []).flatMap(({ dir, plugin }) => this.readDir(dir, 'plugin', undefined, plugin)),
       ...this.readDir(join(this.deps.home(), '.claude', 'skills'), 'claude-code'),
     ]
     const winner = new Map<string, Skill>()
@@ -104,7 +107,7 @@ export class SkillLibrary {
   }
 
   /** The skills in `dir`, each a folder with a SKILL.md. */
-  private readDir(dir: string, source: SkillSource, folder?: string): Skill[] {
+  private readDir(dir: string, source: SkillSource, folder?: string, plugin?: string): Skill[] {
     let names: string[]
     try {
       names = readdirSync(dir, { withFileTypes: true })
@@ -113,7 +116,7 @@ export class SkillLibrary {
     } catch {
       return []
     }
-    const tag = folder ? `${createHash('sha1').update(folder).digest('hex').slice(0, 6)}:` : ''
+    const tag = folder ? `${createHash('sha1').update(folder).digest('hex').slice(0, 6)}:` : plugin ? `${plugin}:` : ''
     return names.flatMap((name): Skill[] => {
       const skillDir = join(dir, name)
       const read = this.read(skillDir)
@@ -127,6 +130,7 @@ export class SkillLibrary {
           source,
           dir: skillDir,
           ...(folder && { folder }),
+          ...(plugin && { plugin }),
           files: read.files,
           enabled: this.deps.enabled(id),
           ...(read.parsed.youOnly && { youOnly: true as const }),

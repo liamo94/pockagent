@@ -61,3 +61,17 @@ Two with the same name: the folder's wins, then yours, then Claude Code's. Each 
 
 A model that takes no tools (Claude Code as pockagent runs it, Apple Intelligence) gets no list, as
 it couldn't load one; skills you pick still go with your message.
+
+## Plugins
+
+A **plugin** (9.9) is packaging: one folder, in Claude Code's format, that bundles commands, skills
+and MCP servers so they can be shared and installed together. Its `.claude-plugin/plugin.json` names
+it, and beside that are `commands/` (prompts with a name, run as `/name` with what you type after
+filling `$ARGUMENTS`), `skills/` (as above) and `.mcp.json` (its [MCP](mcp.md) servers, with
+`${CLAUDE_PLUGIN_ROOT}` for its own folder). Claude Code's plugins can also add agents, hooks and
+language servers, which are about how Claude Code works and have nothing in pockagent to attach to.
+
+pockagent adds a plugin from a folder or a git address after showing what it brings, and reads the
+plugins you enabled in Claude Code (`core/ai/plugins/library.ts`). Nothing in a plugin is a new kind
+of thing: its commands are saved prompts, its skills load as skills do, and its tools ask before they
+run like any other.

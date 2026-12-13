@@ -61,10 +61,18 @@ export interface McpServerInfo {
    * (`local`, or its `.mcp.json`: `project`) to chats linked to that folder.
    */
   claudeCode?: { scope: 'user' | 'local' | 'project'; folder?: string; waiting?: true }
+  /** A plugin's (9.9), by the plugin's name: read from it, on in every chat while the plugin is. */
+  plugin?: string
 }
 
 /** Whether a server ID is one of Claude Code's, read rather than added here (9.24). */
 export const isClaudeCodeServer = (id: string): boolean => id.startsWith('cc-')
+
+/** Whether a server ID is a plugin's (9.9), read from the plugin. */
+export const isPluginServer = (id: string): boolean => id.startsWith('pl-')
+
+/** Whether a server is read from someone else's config (Claude Code's, a plugin's), not editable here. */
+export const isReadOnlyServer = (id: string): boolean => isClaudeCodeServer(id) || isPluginServer(id)
 
 /** A server you're adding or changing: its settings, and its secret values to keep in the Keychain. */
 export interface McpServerInput {
@@ -94,8 +102,8 @@ export function serverIdOf(name: string, taken: string[]): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 24) || 'server'
-  // `cc-` is how Claude Code's servers are told apart (9.24).
-  let id = base.startsWith('cc-') ? `my-${base}` : base
+  // `cc-` and `pl-` are how Claude Code's and plugins' servers are told apart (9.24, 9.9).
+  let id = /^(cc|pl)-/.test(base) ? `my-${base}` : base
   const start = id
   for (let n = 2; taken.includes(id); n++) id = `${start}-${n}`
   return id

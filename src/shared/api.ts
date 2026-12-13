@@ -3,6 +3,7 @@ import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
+import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
 import type {
   AppEvent,
@@ -566,6 +567,23 @@ export interface PockagentApi {
     /** The tool log (9.3), newest first: one chat's or all, one tool's or all. */
     log(filter?: { chatId?: string; toolName?: string }): Promise<ToolRun[]>
   }
+  /** Plugins (9.9, core/ai/plugins/): yours, added from a folder or git, and Claude Code's. */
+  plugins: {
+    list(): Promise<PluginInfo[]>
+    /**
+     * Asks for a plugin's folder, or clones `gitUrl`, and says what it would add, to show before you
+     * add it. Null if you cancelled the folder dialog.
+     */
+    preview(gitUrl?: string): Promise<{ token: string; plugin: PluginInfo } | null>
+    /** Adds the plugin you looked at. Resolves to its name. */
+    add(token: string): Promise<string>
+    /** Lets go of a plugin you decided not to add. */
+    cancel(token: string): Promise<void>
+    /** Pulls a git plugin's updates: what changed. */
+    update(pluginId: string): Promise<string>
+    remove(pluginId: string): Promise<void>
+    setEnabled(pluginId: string, enabled: boolean): Promise<void>
+  }
   /** Skills (9.8, core/ai/skills/): yours, Claude Code's and a linked folder's. */
   skills: {
     /** Every skill for chats linked to `folder` (or none), on or off. */
@@ -828,6 +846,7 @@ export const API_METHODS = {
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true },
   skills: { list: true, add: true, remove: true, setEnabled: true, attachment: true },
+  plugins: { list: true, preview: true, add: true, cancel: true, update: true, remove: true, setEnabled: true },
   mcp: {
     list: true,
     save: true,

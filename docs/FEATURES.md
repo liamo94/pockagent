@@ -356,8 +356,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   name and description and loads it when a task matches; / in the composer picks one for a message.
   _Idea: a skill is a folder of instructions (and sometimes scripts) that the model only loads when
   a task needs it, so the context stays small until then._
-- **Plugins** (Phase 9). A folder with a manifest that can add slash commands, skills, MCP servers
-  and tools, in Claude Code's plugin format so existing plugins work.
+- **Plugins** (shipped, 9.9). Claude Code's plugin format: added from a folder or a git address
+  (after a look at what they add), or Claude Code's enabled ones; their commands join /, their skills
+  join skills and their MCP servers join MCP. Update pulls a git plugin's changes.
+  _Idea: a plugin is packaging, not a new kind of thing: prompts (commands), instructions loaded when
+  needed (skills) and tools from other programs (MCP), installed and shared together._
 - **Mac tools** (Phase 9). Run Apple Shortcuts as tools, read your calendar and reminders, open URLs
   and apps. A menu bar app is close to the rest of the Mac, and these are cheap to build.
 - **Run code** (Phase 9). A sandboxed Python or JavaScript tool for sums, data and quick scripts.
@@ -477,6 +480,11 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **Pictures from MCP tools, a server's instructions, and MCP in ⌘K** (from 9.6). Images a tool
   returns go to models that see; a server's own advice on its tools may go in the system prompt;
   ⌘K turns servers off for a chat.
+- **Plugin marketplaces** (from 9.9). Browse a marketplace's plugins (`.claude-plugin/marketplace.json`,
+  as Claude Code's `/plugin` does) and add one from the list, rather than by its git address.
+- **More of a plugin command** (from 9.9). Claude Code's commands can run `!` shell lines and pull in
+  `@file`s before they're sent; pockagent sends those lines as they're written. Run them through `!`
+  commands (8.5) and attach the files.
 - **A saved prompt with a skill** (from 9.8). Keep a skill picked from / with a saved prompt, loaded
   when it runs.
 - **Servers whose sign-in won't register apps** (from 9.7). Some sign-in services don't allow

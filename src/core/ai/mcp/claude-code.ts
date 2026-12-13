@@ -139,39 +139,51 @@ export class ClaudeCodeServers {
 
   /** The server as pockagent runs it: an ID of its own, `${VAR}` filled in, values kept here. */
   private server(parsed: Parsed, scope: ClaudeCodeScope, folder?: string): ClaudeCodeServer {
-    const env = this.deps.env ?? process.env
-    const fill = (text: string): string => expand(text, env)
-    const fillAll = (values: Record<string, string>): Record<string, string> =>
-      Object.fromEntries(Object.entries(values).map(([k, v]) => [k, fill(v)]))
     // Its own ID, apart from yours: `cc-github`, and for a folder's, the folder's mark too.
     const id = `cc-${serverIdOf(parsed.name, [])}${folder ? `-${createHash('sha1').update(folder).digest('hex').slice(0, 6)}` : ''}`
-    const envValues = fillAll(parsed.env)
-    const headerValues = fillAll(parsed.headers)
-    this.secretValues.set(id, { env: envValues, headers: headerValues })
-    // Plain values can show; secret ones only by name, as with servers added in pockagent.
-    const plain = (values: Record<string, string>, secret: (k: string, v: string) => boolean) =>
-      Object.fromEntries(Object.entries(values).filter(([k, v]) => !secret(k, v)))
-    const secretNames = (values: Record<string, string>, secret: (k: string, v: string) => boolean) =>
-      Object.entries(values).flatMap(([k, v]) => (secret(k, v) ? [k] : []))
-    return {
-      scope,
-      ...(folder && { folder }),
-      config: {
-        id,
-        name: parsed.name,
-        type: parsed.type,
-        command: fill(parsed.command),
-        args: parsed.args.map(fill),
-        env: plain(envValues, isSecretEnv),
-        secretEnv: secretNames(envValues, isSecretEnv),
-        // Claude Code starts a project's servers in the project.
-        cwd: parsed.cwd ? fill(parsed.cwd) : (folder ?? null),
-        url: parsed.url ? fill(parsed.url) : null,
-        headers: plain(headerValues, isSecretHeader),
-        secretHeaders: secretNames(headerValues, isSecretHeader),
-        enabled: true,
-      },
-    }
+    // Claude Code starts a project's servers in the project.
+    const { config, secrets } = readOnlyServer(parsed, id, folder ?? null, this.deps.env ?? process.env)
+    this.secretValues.set(id, secrets)
+    return { scope, ...(folder && { folder }), config }
+  }
+}
+
+/**
+ * A server read from someone else's config (Claude Code's, a plugin's, 9.9) as pockagent runs it:
+ * `${VAR}` filled in from `env`, and its secret environment values and headers kept apart, shown
+ * only by name, as with servers added in pockagent.
+ */
+export function readOnlyServer(
+  parsed: ParsedServer,
+  id: string,
+  cwd: string | null,
+  env: Record<string, string | undefined>,
+): { config: McpServerConfig; secrets: { env: Record<string, string>; headers: Record<string, string> } } {
+  const fill = (text: string): string => expand(text, env)
+  const fillAll = (values: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(Object.entries(values).map(([k, v]) => [k, fill(v)]))
+  const envValues = fillAll(parsed.env)
+  const headerValues = fillAll(parsed.headers)
+  const plain = (values: Record<string, string>, secret: (k: string, v: string) => boolean) =>
+    Object.fromEntries(Object.entries(values).filter(([k, v]) => !secret(k, v)))
+  const secretNames = (values: Record<string, string>, secret: (k: string, v: string) => boolean) =>
+    Object.entries(values).flatMap(([k, v]) => (secret(k, v) ? [k] : []))
+  return {
+    secrets: { env: envValues, headers: headerValues },
+    config: {
+      id,
+      name: parsed.name,
+      type: parsed.type,
+      command: fill(parsed.command),
+      args: parsed.args.map(fill),
+      env: plain(envValues, isSecretEnv),
+      secretEnv: secretNames(envValues, isSecretEnv),
+      cwd: parsed.cwd ? fill(parsed.cwd) : cwd,
+      url: parsed.url ? fill(parsed.url) : null,
+      headers: plain(headerValues, isSecretHeader),
+      secretHeaders: secretNames(headerValues, isSecretHeader),
+      enabled: true,
+    },
   }
 }
 
@@ -179,7 +191,7 @@ type Parsed = ParsedServer
 type Approval = { all: boolean; allowed: string[]; denied: string[] }
 
 /** The servers in an `mcpServers` block, leaving out any it can't read rather than all of them. */
-function safeParse(block: Record<string, unknown>): Parsed[] {
+export function safeParse(block: Record<string, unknown>): Parsed[] {
   return Object.entries(block).flatMap(([name, value]) => {
     try {
       return parseServersJson(JSON.stringify({ mcpServers: { [name]: value } }))
