@@ -5,6 +5,7 @@ import {
   GlobeIcon,
   KeyRoundIcon,
   LoaderCircleIcon,
+  NotebookPenIcon,
   ShieldQuestionIcon,
   WrenchIcon,
 } from 'lucide-react'
@@ -31,6 +32,7 @@ import { StructuredReply } from './StructuredReply'
 import { ChangesRow, Diff, editDiff } from './Changes'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
+import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
 
 /**
  * A reply's parts in order: thinking, text, tool calls. See shared/message-parts.ts. Which thoughts
@@ -68,7 +70,8 @@ export function MessageParts({
     )
   }
   // A finished reply that used several tools shows them as one row, so its answer isn't buried (9.5).
-  const tools = parts.flatMap((p, i) => (p.type === 'tool' ? [i] : []))
+  // What the model remembered (9.21) stays a chip of its own, with Undo, rather than in the fold.
+  const tools = parts.flatMap((p, i) => (p.type === 'tool' && !isRemembered(p) ? [i] : []))
   const folded = !streaming && tools.length >= 2
   return (
     <div className="flex flex-col gap-2">
@@ -92,6 +95,8 @@ export function MessageParts({
             // A call waiting for you asks where it is, while the reply is still running (9.1).
             return streaming && part.state === 'awaiting-approval' ? (
               <ApprovalCard key={i} chatId={chatId} part={part} />
+            ) : isRemembered(part) ? (
+              <RememberedChip key={i} fact={rememberedOf(part.output)!} />
             ) : part.provider ? (
               <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
             ) : (
@@ -572,7 +577,9 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
       {part.askedAgain && (
         // 9.19: what a tool brought back could have asked for this call, so allowed isn't enough.
         <div className="border-t px-2.5 py-1.5 text-muted-foreground">
-          You allowed it, but this reply has read text from outside since, which could have asked for this.
+          {part.toolName === REMEMBER_TOOL
+            ? 'It saves to your memory without asking, but this reply has read text from outside since, which could have asked for this. What you keep goes into every chat.'
+            : 'You allowed it, but this reply has read text from outside since, which could have asked for this.'}
         </div>
       )}
       {/* An edit Claude Code asks about shows as the lines it changes, what you're saying yes to. */}
@@ -668,5 +675,43 @@ function Fold({ fold, children }: { fold: string; children: ReactNode }) {
     >
       {children}
     </details>
+  )
+}
+
+/** A remember call that saved a fact (9.21): shown as a chip, not a tool row. */
+const isRemembered = (part: MessagePart): boolean =>
+  part.type === 'tool' && part.toolName === REMEMBER_TOOL && part.state === 'done' && !!rememberedOf(part.output)
+
+/**
+ * What the model saved to your memory (9.21): "Remembered: …", with Undo, which takes it out of
+ * memory again. Settings → Memory has it too.
+ */
+function RememberedChip({ fact }: { fact: string }) {
+  const [gone, setGone] = useState(false)
+  const undo = (): void =>
+    reportErrors(
+      (async () => {
+        const memory = (await api.memory.list()).find((m) => m.text === fact)
+        if (memory) await api.memory.delete(memory.id)
+        setGone(true)
+      })(),
+    )
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <NotebookPenIcon className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate" title={fact}>
+        {gone ? 'Not remembered: ' : 'Remembered: '}
+        <span className={cn('text-foreground', gone && 'line-through')}>{fact}</span>
+      </span>
+      {!gone && (
+        <button
+          type="button"
+          className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"
+          onClick={undo}
+        >
+          Undo
+        </button>
+      )}
+    </div>
   )
 }

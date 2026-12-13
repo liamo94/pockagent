@@ -171,6 +171,7 @@ tested. The first tools are the provider's own web search and `fetch_page` (9.4,
 `core/ai/tools/fetch-page.ts`), which reads a page the way attaching a link does, in parts of
 about 10,000 tokens, asks per site, and counts as outside text (9.19). In development, Mock has
 `look_up`, and searches on its side when a message starts with "search". The Mac's own (9.10):
+`remember` (9.21) saves a fact to your [memory](memory.md), asking only after outside text.
 `list_shortcuts` and `run_shortcut` (`core/ai/tools/shortcuts.ts`) run your Apple Shortcuts through
 macOS's `shortcuts` command, and `open_link` and `open_app` (`open-on-mac.ts`) open a link in your
 browser or an app. [MCP](mcp.md) servers on

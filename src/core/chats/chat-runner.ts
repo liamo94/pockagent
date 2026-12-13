@@ -58,6 +58,7 @@ import {
   readsOutside as harnessReadsOutside,
 } from '../ai/harness/claude-code/tools'
 import { skillsText, skillTool } from '../ai/skills/skill-tool'
+import { rememberTool } from '../ai/tools/remember'
 import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
 import type { ReadPdf } from '../ai/context/pdf'
@@ -110,6 +111,8 @@ export interface RunnerDeps {
   skillsFor?: (chat: Chat) => Skill[]
   /** Reads one of a skill's other files, inside its folder. */
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
+  /** Gives chats that use memory the remember tool (9.21). */
+  remembers?: boolean
   /**
    * The MCP servers Claude Code gets when it works in `chat`'s folder (9.12), in its own config
    * format: Claude Code's servers for that folder, as your answers have them (9.24).
@@ -1189,8 +1192,21 @@ export class ChatRunner {
       .filter((tool) => (!tool.onlyFor || tool.onlyFor.includes(kind)) && (!tool.server || uses(tool.server)))
     // Skills the model may load (9.8), with the tool that loads them.
     const skills = this.modelSkills(chat)
-    return skills.length > 0 && this.deps.readSkillFile ? [...tools, skillTool(skills, this.deps.readSkillFile)] : tools
+    const withSkills =
+      skills.length > 0 && this.deps.readSkillFile ? [...tools, skillTool(skills, this.deps.readSkillFile)] : tools
+    // A chat that uses memory can add to it (9.21); a temporary one keeps nothing, so it can't.
+    return this.deps.remembers && chat?.usesMemory && !chat.temporary ? [...withSkills, this.remember] : withSkills
   }
+
+  /** The remember tool (9.21): saves to your memory, and tells the UI, which reloads it. */
+  private readonly remember = rememberTool({
+    listMemories: () => this.deps.store.listMemories(),
+    addMemory: async (text) => {
+      const memory = await this.deps.store.addMemory(text)
+      this.deps.emit({ type: 'memory-changed' })
+      return memory
+    },
+  })
 
   /** The skills the model may load in `chat`: not those only you can pick. */
   private modelSkills(chat?: Chat): Skill[] {

@@ -123,6 +123,8 @@ function setup(
     skillsFor?: (chat: Chat) => Skill[]
     /** Snapshots of the folder Claude Code works in (9.16). */
     snapshots?: Snapshots
+    /** Chats that use memory get the remember tool (9.21). */
+    remembers?: boolean
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -190,6 +192,7 @@ function setup(
     ...(options.answerFolderServers ? { answerFolderServers: options.answerFolderServers } : {}),
     ...(options.skillsFor ? { skillsFor: options.skillsFor, readSkillFile: async () => 'A file.' } : {}),
     ...(options.snapshots ? { snapshots: options.snapshots } : {}),
+    ...(options.remembers ? { remembers: true } : {}),
   })
   return { store, service, events, unseen, titler, languageModel, settings }
 }
@@ -1398,6 +1401,31 @@ describe('ChatService', () => {
       await service.send(chat.id, 'And again', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
+    })
+
+    it('gives a chat that uses memory the remember tool, but not a temporary one or one without memory (9.21)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Hi.']) })
+      const { store, service } = setup(chatModel, { tools: new ToolRegistry(), remembers: true })
+      const names = () => (chatModel.doStreamCalls.at(-1)!.tools ?? []).map((t) => t.name)
+      const kept = await store.createChat(model)
+      await service.send(kept.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(kept.id)).toBe(false))
+      expect(names()).toContain('remember')
+      const without = await store.createChat(model)
+      await store.updateChat(without.id, { usesMemory: false })
+      await service.send(without.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(without.id)).toBe(false))
+      expect(names()).not.toContain('remember')
+      // As the app's store (with-temporary-chats.ts) has a temporary chat; this test's keeps none.
+      const temporary = await store.createChat(model)
+      const getChat = store.getChat.bind(store)
+      vi.spyOn(store, 'getChat').mockImplementation(async (id) => {
+        const chat = await getChat(id)
+        return chat && id === temporary.id ? { ...chat, temporary: true } : chat
+      })
+      await service.send(temporary.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(temporary.id)).toBe(false))
+      expect(names()).not.toContain('remember')
     })
 
     it('lists skills, loads one when the model asks, and sends one you picked with your message (9.8)', async () => {

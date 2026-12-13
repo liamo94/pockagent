@@ -394,6 +394,7 @@ async function start(): Promise<void> {
     mcpFor: (chat) => mcpSetup.usedBy(chat),
     skillsFor: (chat) => skills.usable(chat.folder),
     readSkillFile: (skill, file) => skills.readFile(skill, file),
+    remembers: true,
     folderServers: (chat) => mcpSetup.folderQuestion(chat),
     // Claude Code working in a folder (9.12) gets its own servers for it, as pockagent's answers
     // about the folder have them (9.24), under their own names, as in your terminal.

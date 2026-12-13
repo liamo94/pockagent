@@ -447,3 +447,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.22 Act on a structured reply:** a shape's card can add its reply to Calendar or Contacts
   (through each app's own Add dialog) or run a shortcut with it; built-in Event and Contact shapes
   come with theirs. Add to Reminders follows with 9.10's Reminders. #221
+- **9.21 A remember tool:** the model saves a lasting fact to your memory, shown as "Remembered: …"
+  with Undo, asking first only after the reply has read outside text. Memory by relevance follows.
+  #222

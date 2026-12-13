@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-13: a model deciding what to keep (9.21 A remember tool)
+
+- **The tool's description is the policy.** On Haiku 5.5, "I'm vegetarian, by the way" was saved
+  ("The user is vegetarian.") before the model answered, and its thinking said why: a lasting fact
+  worth saving. "What's 17 times 3?" saved nothing. Nothing in the code says what's worth keeping;
+  the sentence describing the tool ("a preference, how they work, a fact about them… not one-off
+  details") is what the model weighed.
+- **A model will save from a message that also asks it to read a page.** Asked to read example.com
+  and told "I always want metric units", it fetched the page, then saved the preference. Because
+  the page came first, the save asked on the card. Here the fact was the user's own, but the model
+  can't be trusted to tell where a "fact" came from once outside text is in the context, which is
+  why the app asks rather than the model deciding.
+
 ## 2026-12-13: what a harness hands its model (Phase 9 Review 3)
 
 - **"Plain chat" is whatever tools the harness gives.** Pointing Codex at a fake server showed the

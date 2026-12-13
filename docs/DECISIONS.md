@@ -1755,6 +1755,20 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **The remember tool** (9.21, `core/ai/tools/remember.ts`, Liam's choices, all as recommended).
+  See [memory](concepts/memory.md).
+  - **It saves on its own, with Undo:** a short fact (under 300 characters, first letter capital,
+    not one memory has already) when you say something lasting; the reply shows "Remembered: …"
+    with Undo (a chip, kept out of the folded tool row), and Settings → Memory updates.
+  - **Except after outside text:** memory goes into every chat, so once the reply has read outside
+    text (9.19), a save asks on the card, which says why and has no Allow in this chat
+    (`Tool.asksAfterOutside`: doesn't ask, unless after outside text).
+  - **Which chats:** those that use memory, except temporary ones (they keep nothing); only where
+    the model takes tools.
+  - **Relevance later:** sending only the closest facts (embeddings) is its own task, with its own
+    questions, once memory passes a few dozen facts.
+  - **Checked on Haiku 5.5** (Liam's key, read-only copy): "I'm vegetarian" saved without a card,
+    small talk saved nothing, and after reading a page, "I always want metric units" asked first.
 - **Act on a structured reply** (9.22, `core/ai/reply-actions.ts`, `shared/structured.ts`, Liam's
   choices, all as recommended). See [structured output](concepts/structured-output.md#acting-on-it-922).
   - **What a card can do:** Add to Calendar, Add to Contacts, or Run "a shortcut" with the reply's
@@ -1771,7 +1785,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     the editor ("Card button"), its fields found by name (title, start, end, location, notes; name,
     phone, email, company, jobTitle, address, birthday, notes).
   - **Only you:** the button shows once the reply is whole and fits, and pressing it is the yes; the
-    model can't start one. A toast says what happened, or why not ("Calendar can't read …").
+    model can't start one. Checked for real (Liam, 2026-12-13): Calendar and Contacts each showed their
+    Add dialog ("Are you sure you want to add 1 card?"). A toast says what happened, or why not ("Calendar can't read …").
 - **Mac tools, first part** (9.10, `core/ai/tools/shortcuts.ts`, `open-on-mac.ts`, Liam's choices,
   all as recommended). See [tools](concepts/tools.md#a-tool-that-lists-and-one-that-acts-910).
   - **Shortcuts:** every shortcut is offered. `list_shortcuts` reads their names and doesn't ask;

@@ -132,10 +132,11 @@ and recovery better than we would.
 20. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
     scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
     a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
-21. **A remember tool.** Memory (6.4) only grows when you add to it. With tools, give the model a
-    `remember` tool it can call when you say something worth keeping, shown as a chip you can undo,
-    and send memory by relevance once it's past a few dozen facts: embeddings of each fact, and
-    only the closest few with each request. Concept page: memory.
+21. **A remember tool.** Done (9.21): the model saves a lasting fact with `remember`, shown as
+    "Remembered: …" with Undo, without asking, except after outside text, when it asks on a card
+    (memory goes into every chat). Not in temporary chats or ones that leave memory out. Memory by
+    relevance (embeddings, the closest few facts with each request) is its own task, for when
+    memory passes a few dozen facts. Concept page: memory.
 22. **Act on a structured reply.** Done (9.22), but Reminders: a shape names what its card's
     button does: Add to Calendar (an `.ics` in Calendar's own Add dialog), Add to Contacts (a `.vcf`
     in Contacts' import dialog) or Run a shortcut with the reply's JSON; built-in Event and Contact
@@ -456,6 +457,9 @@ screen.
     `mcpServer/elicitation/request` (which its own MCP servers' approvals use) and
     `item/tool/requestUserInput` are declined (`refusal` in `codex/cli.ts`). Ask them in the reply.
     Subcommand approvals that share one `itemId` (`approvalId`) need their own rows too.
+  - **Memory by relevance** (from 9.21). Every fact goes with every chat that uses memory. Once it
+    passes a few dozen facts, keep an embedding of each (Apple's on-device ones through the helper,
+    or a provider's) and send only the closest few to each message. Ask Liam which first.
   - **Undo the rest of a later reply** (from Review 3 of Phase 9). An Undo that takes some of a later
     reply's files marks that reply undone (`changesApi.undo`), so its other files can't be. Mark only
     the files, and keep Undo for the rest.

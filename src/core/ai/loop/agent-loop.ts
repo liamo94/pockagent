@@ -383,7 +383,9 @@ async function runTool(
   if (!tool) return failed(`There is no tool called ${toolName}.`) // the SDK normally catches this first
 
   let allowedBy: AllowedBy = 'no-ask'
-  if (tool.needsApproval) {
+  // One that doesn't ask asks after outside text if it says so (remember, 9.21).
+  const asks = tool.needsApproval || (!!tool.asksAfterOutside && read.outside)
+  if (asks) {
     // What allowing it in the chat covers; input with nothing to allow fails here, before asking.
     let scope: string | undefined
     try {
@@ -407,7 +409,8 @@ async function runTool(
           type: 'tool-state',
           toolCallId,
           state: 'awaiting-approval',
-          ...(again && { askedAgain: true }),
+          // It asks because of the outside text, whether you'd allowed it or it never asks.
+          ...((again || !tool.needsApproval) && { askedAgain: true }),
           ...(scope && { scope }),
         }),
     )

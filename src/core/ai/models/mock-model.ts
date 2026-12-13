@@ -306,6 +306,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll open that for you. ',
     toolCall: { toolName: 'open_link', input: { url: 'https://example.com/' } },
   },
+  'remember-tool': {
+    about: 'saves the rest of your message to memory with the remember tool, which shows as a chip with Undo (9.21)',
+    text: 'I’ll keep that in mind. ',
+    toolCall: { toolName: 'remember', input: { fact: 'Likes examples' } },
+  },
   shortcuts: {
     about: 'lists your Apple Shortcuts with list_shortcuts (which doesn’t ask)',
     text: 'Let me see what shortcuts you have. ',
@@ -593,6 +598,10 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   const named = message.trim().split(/\s+/)[1]
   if (scenario?.toolCall?.toolName === 'skill' && named)
     return { ...scenario, toolCall: { toolName: 'skill', input: { name: named } } }
+  // "remember-tool I use pnpm" remembers "I use pnpm" (9.21).
+  const fact = message.trim().split(/\s+/).slice(1).join(' ')
+  if (scenario?.toolCall?.toolName === 'remember' && fact)
+    return { ...scenario, toolCall: { toolName: 'remember', input: { fact } } }
   // "fetch https://…" reads that link, and "open-link https://…" opens it (9.10).
   const link = /https?:\/\/\S+/.exec(message)?.[0]
   const linked = scenario?.toolCall?.toolName
@@ -636,7 +645,7 @@ function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool
     return { about: '', text: `The tool said: ${said}` }
   if (result?.type === 'tool-result' && result.toolName === 'fetch_page')
     return { about: '', text: `I read it. It starts: “${said.replace(/\s+/g, ' ').slice(0, 160)}…”` }
-  if (result?.type === 'tool-result' && (result.toolName === 'open_link' || result.toolName === 'list_shortcuts'))
+  if (result?.type === 'tool-result' && ['open_link', 'list_shortcuts', 'remember'].includes(result.toolName))
     return { about: '', text: `Done: ${said.replace(/\s+/g, ' ').slice(0, 160)}` }
   return { about: '', text: `The dictionary says: ${said}` }
 }
