@@ -106,7 +106,10 @@ code (closing fences, ↩ and Tab inside a code block).
 
 ## Attachments
 
-- **Video files** (Phase 8). Transcribe a video's soundtrack.
+- **Video files** (shipped, 8.13). A video's soundtrack is taken out on your Mac and transcribed
+  like audio; the soundtrack is kept, not the video.
+- **Video frames as pictures** (Ongoing). A few still frames of a video, for models that see, so
+  a screen recording or a slide talk keeps what was shown, not just what was said.
 - **Who said what** (Phase 8). Speaker labels in a transcript, for meetings and interviews.
   _Idea: diarization: a separate step that tells voices apart and labels each stretch "Speaker 1",
   "Speaker 2". A plain transcript is just the words, so the chat model can't tell who said them._

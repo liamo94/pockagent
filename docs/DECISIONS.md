@@ -1182,7 +1182,22 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     event. × stops waiting for it, though macOS may finish the download anyway, which the next
     one needs.
   - **Formats:** MP3, M4A (Voice Memos), WAV, AAC, FLAC, Ogg (including WhatsApp's `.opus`) and
-    WebM. Video waits (8.13).
+    WebM, and videos' soundtracks (below).
+  - **A video goes as its soundtrack's transcript** (8.13, Liam's choices, all as recommended):
+    `.mp4`, `.mov` and `.m4v`. Main takes the sound out on the Mac with `avconvert` (AVFoundation's
+    `PresetAppleM4A`), then `afconvert` makes it speech quality, as a big audio file is shrunk
+    (`soundtrack` in `main/platform/mac.ts`): an hour of a video's sound is about 11 MB. It's
+    transcribed like any audio, by the Mac or OpenAI as Settings says.
+    - **Read from its path,** where it has one (a drop, Attach file…, `@path`: `api.pathForFile`,
+      and `folders.open` finds a video rather than reading it), so a video of any size never
+      loads in the window. A paste with no path sends its bytes, up to 500 MB.
+    - **The soundtrack is what's kept, not the video,** which can be gigabytes: `Call.mov` becomes
+      `Call.m4a`, and the chip says "12:00 · 1,500 words · from video" (`audio.video` names the
+      video). The chip says "Taking the sound out…", then "Transcribing…" (a `soundtrack-taken`
+      event), and × stops either step.
+    - **A video without sound** says so in a toast. Other video formats (`.mkv`, `.avi`…) get a tip
+      to save as `.mp4` or `.mov`; WebM already went as audio. Not in saved prompts yet, as audio
+      is transcribed there through a separate path.
   - **Size:** the Mac takes anything you can attach. OpenAI takes 25 MB: a bigger file is shrunk first with macOS's `afconvert` to mono
     AAC at 16 kHz and 24 kbps, about two hours in 25 MB, and that smaller copy is what's kept
     (`talk.wav` becomes `talk.m4a`). Ogg and WebM can't be shrunk, so over 25 MB they're refused

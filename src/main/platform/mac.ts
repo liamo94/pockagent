@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process'
-import { readFile, rm } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { app, clipboard, ClipboardItem, desktopCapturer, systemPreferences } from 'electron'
-import { withAudioFile } from '@core/lib/audio-files'
+import { withAudioFile, withAudioFolder } from '@core/lib/audio-files'
 import { copySelection, type Copied, type SelectionClipboard } from '@core/selection/copy-selection'
 import { afinfoSeconds } from '@shared/audio'
 import { isPrivateClipboard } from '../clipboard'
@@ -160,6 +160,27 @@ export const mac: Platform = {
       })
     } catch (error) {
       throw new Error(`${name} couldn’t be made small enough to transcribe.`, { cause: error })
+    }
+  },
+  soundtrack: async (video, name, signal) => {
+    try {
+      return await withAudioFolder(async (folder) => {
+        const source = 'path' in video ? video.path : join(folder, `video${/\.[^.]+$/.exec(name)?.[0] ?? ''}`)
+        if ('data' in video) await writeFile(source, video.data, { mode: 0o600 })
+        // AVFoundation takes the sound out as it is, then afconvert makes it speech quality, as
+        // shrinkAudio does: an hour of a video's sound is a couple of hundred MB, and 11 MB after.
+        const sound = join(folder, 'sound.m4a')
+        await run('avconvert', ['--source', source, '--preset', 'PresetAppleM4A', '--output', sound, '--replace'], {
+          timeout: 30 * 60_000,
+          ...(signal ? { signal } : {}),
+        })
+        const small = join(folder, 'small.m4a')
+        await run('afconvert', ['-f', 'm4af', '-d', 'aac@16000', '-c', '1', '-b', '24000', sound, small])
+        return new Uint8Array(await readFile(small))
+      })
+    } catch (error) {
+      if (signal?.aborted) throw new Error(`Stopped transcribing ${name}.`, { cause: error })
+      throw new Error(`The sound couldn’t be taken out of ${name}. It may have none.`, { cause: error })
     }
   },
   audioSeconds: (data, name) =>

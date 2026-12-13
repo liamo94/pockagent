@@ -1,4 +1,4 @@
-import { audioType } from '@shared/audio'
+import { audioType, videoTip, videoType } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE } from '@shared/images'
 import type { AttachmentInput } from '@shared/types'
@@ -53,6 +53,9 @@ const isPdf = (data: Uint8Array): boolean => new TextDecoder().decode(data.subar
 export async function fileToAttachment(file: File, name = file.name): Promise<AttachmentInput> {
   // Transcribing costs money, so audio only goes through audioToAttachment, for a message.
   if (audioType(name)) throw new Error(`${name}: audio can only be attached to a message.`)
+  if (videoType(name)) throw new Error(`${name}: videos can only be attached to a message.`)
+  const tip = videoTip(name)
+  if (tip) throw new Error(tip)
   const data = new Uint8Array(await file.arrayBuffer())
   const type = documentType(name)
   if (type) {
@@ -124,6 +127,35 @@ export async function audioToAttachment(
   })
   try {
     return await api.attachments.transcribe(file.name, data, seconds, chatId ?? '', id)
+  } finally {
+    off()
+    signal?.removeEventListener('abort', stop)
+  }
+}
+
+/**
+ * A video's soundtrack, transcribed (8.13): main takes the sound out on the Mac, from the video's
+ * path when it has one (a drop, Attach file…, `@path`), so a big video never loads in the window,
+ * else from its bytes. `waiting` hears when it moves on to transcribing. Throws a message to show you.
+ */
+export async function videoToAttachment(
+  video: File | { name: string; path: string },
+  chatId: string | null,
+  { signal, waiting }: ChipWork = {},
+): Promise<AttachmentInput> {
+  const path = video instanceof File ? api.pathForFile(video) : video.path
+  const source = path ? { path } : { data: new Uint8Array(await (video as File).arrayBuffer()) }
+  signal?.throwIfAborted()
+  const id = crypto.randomUUID()
+  const stop = (): void => void api.attachments.stopTranscribing(id)
+  signal?.addEventListener('abort', stop)
+  const off = api.onEvent((event) => {
+    if (event.type === 'soundtrack-taken' && event.id === id) waiting?.('Transcribing…')
+    else if (event.type === 'transcription-downloading' && event.id === id)
+      waiting?.(event.language ? `Downloading ${languageName(event.language)}…` : 'Transcribing…')
+  })
+  try {
+    return await api.attachments.transcribeVideo(source, video.name, chatId ?? '', id)
   } finally {
     off()
     signal?.removeEventListener('abort', stop)

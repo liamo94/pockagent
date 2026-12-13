@@ -7,7 +7,7 @@ import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
 import { findFolder, folderPath, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
-import { audioType, MAX_AUDIO_BYTES } from '@shared/audio'
+import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import type { AppContext } from '../app-context'
 import { MAX_PDF_BYTES } from '../attachments'
@@ -45,6 +45,7 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
       const info = await stat(full).catch(() => null)
       if (info?.isDirectory()) return { folder: await list(full) }
       if (!info?.isFile()) return null
+      if (videoType(full)) return { video: { name: basename(full), path: full } }
       // The UI checks it as it would any file you attach; this only stops a huge one being read.
       if (info.size > (audioType(full) ? MAX_AUDIO_BYTES : MAX_PDF_BYTES))
         throw new Error(`${basename(full)} is too large to attach.`)

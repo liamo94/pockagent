@@ -232,6 +232,18 @@ export interface PockagentApi {
       chatId: string,
       id: string,
     ): Promise<AttachmentInput>
+    /**
+     * Transcribes a video's soundtrack (8.13): main takes the sound out on the Mac, from the video's
+     * path (or its bytes when it has none, as a paste), says so with the `soundtrack-taken` event,
+     * then transcribes it like `transcribe`. Resolves to the soundtrack as audio, named after the
+     * video ("Call.m4a"), saying which video it's from. Throws a sentence to show you.
+     */
+    transcribeVideo(
+      video: { path: string } | { data: Uint8Array },
+      name: string,
+      chatId: string,
+      id: string,
+    ): Promise<AttachmentInput>
     /** Stops transcribing the audio `transcribe` was given `id` for (7.22): its chip was removed. */
     stopTranscribing(id: string): Promise<void>
     /** What this Mac can transcribe, for Settings → Audio (7.7). Empty off a Mac. */
@@ -298,13 +310,17 @@ export interface PockagentApi {
     /**
      * Lists the folder at a path you dropped or typed after `@`, or reads the file there. A path
      * that doesn't start at `/` or `~` starts at the chat's folder `from`, or your home folder.
-     * Null when there's nothing there.
+     * A video isn't read, just found, as its sound is taken out from its path (8.13). Null when
+     * there's nothing there.
      */
     open(
       path: string,
       from?: string | null,
     ): Promise<
-      { folder: FolderListing } | { file: { name: string; data: Uint8Array; path: string } & FileStamp } | null
+      | { folder: FolderListing }
+      | { file: { name: string; data: Uint8Array; path: string } & FileStamp }
+      | { video: { name: string; path: string } }
+      | null
     >
     /** Reads files you ticked, by their paths in a folder `choose` or `open` listed. */
     read(
@@ -642,6 +658,7 @@ export const API_METHODS = {
     readScan: true,
     describeDocument: true,
     transcribe: true,
+    transcribeVideo: true,
     stopTranscribing: true,
     transcriptionLanguages: true,
     text: true,

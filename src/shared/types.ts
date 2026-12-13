@@ -297,6 +297,8 @@ export interface PageInfo {
 export interface AudioInfo {
   seconds: number | null
   words: number
+  /** The video it's the soundtrack of (8.13): "Call.mov". */
+  video?: string
 }
 
 /** The languages this Mac can transcribe (7.7), and which is its own. */
@@ -847,6 +849,8 @@ export type AppEvent =
    * was given `id` for (7.22). `language` is an identifier like `fr_FR`, and null once it's done.
    */
   | { type: 'transcription-downloading'; id: string; language: string | null }
+  /** A video's sound has been taken out, and it's being transcribed (8.13). */
+  | { type: 'soundtrack-taken'; id: string }
   /** How far reading a PDF's scanned pages has got (8.9), for the one readScan was given `id` for. */
   | { type: 'scan-progress'; id: string; read: number; total: number }
   /** The page to sign in to a new Claude Code login on (8.16b), for when the browser didn't open. */

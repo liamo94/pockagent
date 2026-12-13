@@ -37,6 +37,33 @@ export function afinfoSeconds(output: string): number | null {
   return seconds > 0 ? seconds : null
 }
 
+/**
+ * Videos whose soundtrack macOS takes out (`avconvert`), to transcribe like audio (8.13). A WebM
+ * video is audio as far as transcription goes, so it's in AUDIO_TYPES.
+ */
+export const VIDEO_TYPES: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v' }
+
+/** A video's media type from its name, or null when it isn't one whose sound pockagent takes out. */
+export const videoType = (name: string): string | null => VIDEO_TYPES[extensionOf(name)] ?? null
+
+/** Other video formats, which get a tip rather than an error about text files. */
+const OTHER_VIDEO = new Set(['mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', '3gp', 'ts', 'mts', 'm2ts', 'ogv'])
+
+/** What to say about a video in a format macOS can't take the sound out of, or null. */
+export const videoTip = (name: string): string | null =>
+  OTHER_VIDEO.has(extensionOf(name))
+    ? `pockagent transcribes the sound of .mp4, .mov and .m4v videos. Save ${name} as one of those, then attach that.`
+    : null
+
+/** What a video's soundtrack is kept as: "Call.mov" is "Call.m4a". */
+export const soundtrackName = (name: string): string => `${name.replace(/\.[^.]+$/, '') || 'Video'}.m4a`
+
+/**
+ * The most of a video sent from the window as bytes, when it has no path on disk (a paste). One
+ * with a path is read by main from there, whatever its size.
+ */
+export const MAX_VIDEO_BYTES = 500 * 1024 * 1024
+
 /** The most OpenAI takes in one request. Bigger files are shrunk to speech quality first. */
 export const MAX_TRANSCRIBE_BYTES = 25 * 1024 * 1024
 /** The most you can attach. Shrunk, that's still a couple of hours of speech. */
@@ -57,10 +84,14 @@ export function formatDuration(seconds: number): string {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
 }
 
-/** A short description for a chip: "3:12 · 450 words", or just the words when the length isn't known. */
+/**
+ * A short description for a chip: "3:12 · 450 words", or just the words when the length isn't
+ * known, and "· from video" for a video's soundtrack (8.13).
+ */
 export function audioSummary(info: AudioInfo): string {
   const words = `${info.words.toLocaleString('en-US')} ${info.words === 1 ? 'word' : 'words'}`
-  return info.seconds ? `${formatDuration(info.seconds)} · ${words}` : words
+  const summary = info.seconds ? `${formatDuration(info.seconds)} · ${words}` : words
+  return info.video ? `${summary} · from video` : summary
 }
 
 export const countWords = (text: string): number => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0

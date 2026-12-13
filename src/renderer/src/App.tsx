@@ -51,7 +51,7 @@ function EmptyChat() {
         </p>
       )}
       <p className="text-xs">
-        Paste or drop images, PDFs, Office files, audio and text files, a folder or a link.
+        Paste or drop images, PDFs, documents, audio, video and text files, a folder or a link.
         {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
       </p>
     </div>
