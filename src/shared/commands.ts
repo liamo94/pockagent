@@ -476,6 +476,12 @@ export const COMMANDS = [
     aliases: ['cost', 'spend', 'billing', 'tokens used', 'dashboard'],
   },
   {
+    id: 'saved-notes',
+    title: 'Saved…',
+    runsIn: 'window',
+    aliases: ['vault', 'saved notes', 'obsidian', 'notes'],
+  },
+  {
     id: 'costly-chats',
     title: 'Costliest chats…',
     runsIn: 'window',

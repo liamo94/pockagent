@@ -1095,6 +1095,18 @@ import type { SkillLink } from './skills'
 export type { ChatStatus, RetryNote } from './chat-status'
 
 /** Something you copied, kept in clipboard history (10.3): what ⌘K lists, without the image itself. */
+/** A note pockagent saved in the vault (11.11), as ⌘K's Saved… page lists it. */
+export interface VaultNote {
+  fileName: string
+  title: string
+  /** When it was saved, as written (local time, `2026-12-14T15:30`). */
+  saved: string
+  /** The chat it came from, if it was a saved chat. */
+  chatId: string | null
+  /** The first line of what was saved that matches the search, or its first line. */
+  snippet: string
+}
+
 export interface ClipboardEntry {
   id: string
   kind: 'text' | 'image'

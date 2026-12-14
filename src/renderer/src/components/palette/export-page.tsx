@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ClipboardCopyIcon, DownloadIcon, FileTextIcon, MessageSquareIcon, MessagesSquareIcon } from 'lucide-react'
+import {
+  ClipboardCopyIcon,
+  DownloadIcon,
+  FileTextIcon,
+  MessageSquareIcon,
+  MessagesSquareIcon,
+  NotebookTextIcon,
+} from 'lucide-react'
 import { EDITORS } from '@shared/editors'
 import { fuzzySort } from '@shared/fuzzy'
 import type { ChatPart } from '@shared/markdown'
@@ -54,7 +61,8 @@ function partChoices(messages: Message[], selectedId: string | null): Choice[] {
 /**
  * Export… (11.10): what to export, then where. First the message selected with ⌥↑ (alone, with
  * its question if it's a reply, or everything from it on), the last reply and the whole chat; then
- * copy it as Markdown, save it as a file, or open it in the app Settings picks for Markdown.
+ * copy it as Markdown, save it as a file, open it in the app Settings picks for Markdown, or save
+ * it to the vault (11.11).
  */
 export function ExportPage({ query, close, setQuery }: PageProps) {
   const chat = useCurrentChat()
@@ -65,6 +73,7 @@ export function ExportPage({ query, close, setQuery }: PageProps) {
     return s.palette?.messageId ?? s.selectedMessageId
   })
   const editor = useStore((s) => s.settings?.editor ?? 'default')
+  const vault = useStore((s) => !!s.settings?.vaultFolder)
   const [picked, setPicked] = useState<Choice | null>(null)
   if (!chat) return null
 
@@ -108,6 +117,24 @@ export function ExportPage({ query, close, setQuery }: PageProps) {
       name: editor === 'default' ? 'Open in your Markdown app' : `Open in ${EDITORS[editor].name}`,
       icon: <FileTextIcon />,
       run: () => void api.chats.openInEditor(chat.id, part).then((error) => error && toast.error(error), failed),
+    },
+    {
+      id: 'vault',
+      // The first save asks where the vault is (11.11).
+      name: vault ? 'Save to your vault' : 'Save to a vault…',
+      icon: <NotebookTextIcon />,
+      run: () =>
+        void api.vault.save(chat.id, part).then(
+          (name) =>
+            name &&
+            toast(`Saved ${name} to your vault.`, {
+              action: {
+                label: 'Open',
+                onClick: () => void api.vault.open(name).then((error) => error && toast.error(error)),
+              },
+            }),
+          failed,
+        ),
     },
   ]
   return (

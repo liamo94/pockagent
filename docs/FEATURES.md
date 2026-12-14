@@ -226,14 +226,16 @@ code (closing fences, ↩ and Tab inside a code block).
   "Bookmarks…" page in ⌘K. A pointer into the chat, where the vault keeps a copy.
 - **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
   for backups, and import ChatGPT and Claude exports so your history can live in one place.
-- **Export part of a chat** (shipped, 11.10; the vault with 11.11). ⌘K → Export…, or a message's
+- **Export part of a chat** (shipped, 11.10; the vault, 11.11). ⌘K → Export…, or a message's
   ⋯ → Export…, asks what: the selected message or the last reply (alone, or with its question),
   everything from a message on, or the whole chat. Then where: copy it as Markdown, save it as a
-  `.md` file, or open it in your editor or whatever opens Markdown, like Obsidian or Typora.
-- **A vault for what's worth keeping** (Phase 11). A folder you pick, of plain Markdown files, one
-  for each reply or part of a chat you save, with its chat, model and date at the top and a way
-  back to the chat. Search it from ⌘K. Since it's only files, an Obsidian vault or a folder in
-  iCloud Drive works as one, and what you saved outlives the app.
+  `.md` file, open it in your editor or whatever opens Markdown, like Obsidian or Typora, or save
+  it to your vault.
+- **A vault for what's worth keeping** (shipped, 11.11). A folder you pick in Settings → Vault, of
+  plain Markdown files, one for each reply or part of a chat you save, with its chat, models,
+  date, tags and a link back to the chat at the top. ⌘K → Saved… searches it. Since it's only
+  files, an Obsidian vault or a folder in iCloud Drive works as one, and what you saved outlives
+  the app.
 - **Backups and restore** (Phase 11). Copies of your chats, prompts and settings, made on their own
   to a folder you pick (iCloud Drive, say), and a Restore in Settings. After deleting the app, or
   on a new Mac, you get everything back. Deleting the app alone already leaves its data in

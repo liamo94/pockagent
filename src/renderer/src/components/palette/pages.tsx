@@ -13,6 +13,7 @@ import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
 import { TagsPage } from './tags-page'
 import { ExportPage } from './export-page'
+import { SavedPage } from './saved-page'
 import { CostsPage } from './costs-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
@@ -52,6 +53,11 @@ export const PAGES: Record<PalettePage, Page> = {
   rename: { placeholder: 'New name…', Body: RenamePage, chip: 'Rename chat' },
   tags: { placeholder: 'Search tags, or type a new one…', Body: TagsPage, empty: 'Type a name for a new tag.' },
   export: { placeholder: 'Export what?', Body: ExportPage },
+  saved: {
+    placeholder: 'Search your vault…',
+    Body: SavedPage,
+    empty: 'Nothing saved yet, or nothing matches. Export… → Save to vault saves a note.',
+  },
   costs: {
     placeholder: 'Search this month’s chats by cost…',
     Body: CostsPage,

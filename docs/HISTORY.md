@@ -580,3 +580,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   selected message or the last reply, alone or with its question, everything from a message on,
   or the whole chat; then copy it as Markdown, save it as a file or open it in your Markdown app.
   #252
+- **11.11 The vault:** Settings → Vault (or the first save) picks a folder; Export… → Save to your
+  vault writes a Markdown file per save with front matter Obsidian reads (title, models, date, a
+  link back to the chat, tags); ⌘K's Saved… searches what pockagent saved there. #PR

@@ -227,6 +227,11 @@ export const settingsSchema = z
     /** Whether an empty chat suggests things to ask about what's on offer (10.6). */
     suggestions: z.boolean().default(true).catch(true),
     launchAtLogin: z.boolean().default(false).catch(false),
+    /**
+     * The vault (11.11): the folder Export… saves notes to, one file each. Null until you pick
+     * one, which the first save asks for.
+     */
+    vaultFolder: z.string().nullable().default(null).catch(null),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
     editor: z.enum(EDITOR_IDS).default('default').catch('default'),
     /**
