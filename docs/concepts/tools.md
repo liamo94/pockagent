@@ -169,7 +169,9 @@ Two things follow from server tools living at the provider:
 The interface, the registry, approvals (asking you in the reply, 9.1) and the loop are built and
 tested. The first tools are the provider's own web search and `fetch_page` (9.4,
 `core/ai/tools/fetch-page.ts`), which reads a page the way attaching a link does, in parts of
-about 10,000 tokens, asks per site, and counts as outside text (9.19). In development, Mock has
+about 10,000 tokens, asks per site, and counts as outside text (9.19); a page that comes back
+nearly empty is loaded again with its JavaScript run, without leaving the site (9.20, see
+[context](context.md#pages-from-links)). In development, Mock has
 `look_up`, and searches on its side when a message starts with "search". The Mac's own (9.10):
 `remember` (9.21) saves a fact to your [memory](memory.md), asking only after outside text, and
 `run_code` (9.11) runs a short program in a sandbox (below).

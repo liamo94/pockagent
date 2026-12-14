@@ -11,8 +11,9 @@ import type { PageInfo } from '@shared/types'
  * Pages from links: fetch a web page and keep what a reader would read. A page's HTML is mostly
  * menus, scripts, ads and footers, which cost tokens and tell the model nothing, so Readability
  * (Firefox's reader view) finds the article, and Turndown writes it as Markdown, which models read
- * well and which keeps headings, lists, links, tables and code. The fetch tool (Phase 9) will use
- * the same reader. See docs/concepts/context.md.
+ * well and which keeps headings, lists, links, tables and code. The fetch tool (9.4) uses the same
+ * reader. A page that comes back nearly empty is loaded again with its JavaScript run (9.20). See
+ * docs/concepts/context.md.
  */
 
 export type FetchedLink =
@@ -28,13 +29,28 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024
 const FILE_TYPES = /^(application\/pdf|image\/(png|jpeg|gif|webp)|text\/(plain|markdown|csv)|application\/json)$/
 
 /**
+ * Loads a page with its JavaScript run, in a hidden window of its own (9.20, main/rendered-page.ts),
+ * and resolves to its HTML once it settles and where it ended up, or null when it couldn't load or
+ * running scripts is off. With `sameSite`, the window stays on the link's site.
+ */
+export type RenderPage = (
+  url: string,
+  options: { signal?: AbortSignal; sameSite: boolean },
+) => Promise<{ html: string; url: string } | null>
+
+export interface FetchLinkOptions extends WebGetOptions {
+  /** Loads a thin page again with its JavaScript run, and keeps whichever has more text (9.20). */
+  render?: RenderPage
+}
+
+/**
  * Fetches a link you're attaching, or one fetch_page reads (9.4, within its site): a page as its
  * text, or a file as itself. Throws a sentence to show you.
  */
 export async function fetchLink(
   url: string,
   fetch: typeof globalThis.fetch = globalThis.fetch,
-  options: WebGetOptions = {},
+  options: FetchLinkOptions = {},
 ): Promise<FetchedLink> {
   const response = await webGet(url, 'text/html,application/xhtml+xml,*/*;q=0.8', fetch, options)
   const site = siteOf(url)
@@ -46,7 +62,9 @@ export async function fetchLink(
   if (mediaType === 'text/html' || mediaType === 'application/xhtml+xml') {
     const bytes = await readBody(response, MAX_HTML_BYTES)
     const html = new TextDecoder(charsetOf(contentType, bytes)).decode(bytes)
-    return { kind: 'page', ...readPage(html, finalUrl) }
+    const page = readPage(html, finalUrl)
+    if (!page.info.thin || !options.render) return { kind: 'page', ...page }
+    return { kind: 'page', ...(await withScripts(page, finalUrl, options.render, options)) }
   }
   if (FILE_TYPES.test(mediaType)) {
     const data = await readBody(
@@ -57,6 +75,30 @@ export async function fetchLink(
     return { kind: 'file', name: fileName(finalUrl, mediaType), mediaType, data }
   }
   throw new Error(`${site} sent a ${mediaType} file, which pockagent can’t attach.`)
+}
+
+/**
+ * A thin page loaded again with its JavaScript run (9.20): plenty of pages send an empty shell and
+ * build themselves in the browser, so a plain fetch gets hardly any text. Keeps whichever reading
+ * has more words, marked as having run its scripts; the plain one if the window couldn't load it.
+ */
+async function withScripts(
+  page: { info: PageInfo; text: string },
+  url: string,
+  render: RenderPage,
+  options: WebGetOptions,
+): Promise<{ info: PageInfo; text: string }> {
+  let rendered: Awaited<ReturnType<RenderPage>>
+  try {
+    rendered = await render(url, { signal: options.signal, sameSite: !!options.sameSite })
+  } catch (error) {
+    if (options.signal?.aborted) throw error
+    return page
+  }
+  if (!rendered) return page
+  const again = readPage(rendered.html, rendered.url)
+  const kept = again.info.words > page.info.words ? again : page
+  return { info: { ...kept.info, ranScripts: true }, text: kept.text }
 }
 
 /** A page's article as Markdown, with its title and how many words it has. */

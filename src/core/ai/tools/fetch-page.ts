@@ -3,7 +3,7 @@ import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { isWebUrl, siteOf } from '@shared/pages'
 import { fenced } from '../context/build-context'
 import { readPdf } from '../context/pdf'
-import { fetchLink, type FetchedLink } from '../context/web-page'
+import { fetchLink, type FetchedLink, type RenderPage } from '../context/web-page'
 import { defineTool } from './tool'
 
 /**
@@ -30,12 +30,15 @@ export function fetchPage(deps: {
    * `signal` is Stop.
    */
   fetch?: (url: string, signal: AbortSignal) => Promise<FetchedLink>
+  /** Loads a thin page again with its JavaScript run, staying on its site (9.20). */
+  render?: RenderPage
   now?: () => number
 }) {
-  const recent = new Map<string, { at: number; title: string; text: string }>()
+  const recent = new Map<string, { at: number } & Read>()
   const now = deps.now ?? Date.now
-  const fetch = deps.fetch ?? ((url, signal) => fetchLink(url, globalThis.fetch, { signal, sameSite: true }))
-  const read = async (url: string, signal: AbortSignal): Promise<{ title: string; text: string }> => {
+  const fetch =
+    deps.fetch ?? ((url, signal) => fetchLink(url, globalThis.fetch, { signal, sameSite: true, render: deps.render }))
+  const read = async (url: string, signal: AbortSignal): Promise<Read> => {
     const known = recent.get(url)
     if (known && now() - known.at < MINUTES * 60_000) return known
     const fetched = await fetch(url, signal)
@@ -70,7 +73,7 @@ export function fetchPage(deps: {
       if (deps.localOnly() && !isLocalAddress(url)) {
         throw new Error(`${LOCAL_ONLY}, so pages on the internet can't be read.`)
       }
-      const { title, text } = await read(url, signal)
+      const { title, text, note } = await read(url, signal)
       const parts = Math.max(1, Math.ceil(text.length / PART_CHARS))
       if (part > parts) throw new Error(`It has ${parts} ${parts === 1 ? 'part' : 'parts'}; there's no part ${part}.`)
       const body = text.slice((part - 1) * PART_CHARS, part * PART_CHARS)
@@ -81,14 +84,30 @@ export function fetchPage(deps: {
             ? `\n[Part ${part} of ${parts}, the last.]`
             : ''
       const attr = (value: string): string => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-      return `<page url="${attr(url)}" title="${attr(title)}">\n${fenced(body)}\n</page>${more}`
+      return `<page url="${attr(url)}" title="${attr(title)}">\n${fenced(body)}\n</page>${more}${note ? `\n[${note}]` : ''}`
     },
   })
 }
 
 /** A fetched link as text: a page's article, a PDF's text, or a text file. Throws for anything else. */
-async function asText(fetched: FetchedLink, url: string): Promise<{ title: string; text: string }> {
-  if (fetched.kind === 'page') return { title: fetched.info.title, text: fetched.text }
+/** A link as text, with pockagent's own note on it, said outside the page's tag. */
+interface Read {
+  title: string
+  text: string
+  note?: string
+}
+
+async function asText(fetched: FetchedLink, url: string): Promise<Read> {
+  if (fetched.kind === 'page') {
+    const { title, thin, ranScripts } = fetched.info
+    // So a nearly empty page isn't taken for what the page says (9.20).
+    const note = !thin
+      ? undefined
+      : ranScripts
+        ? 'Hardly any text came back, even with the page’s JavaScript run: it may need signing in.'
+        : 'Hardly any text came back: the page probably builds itself with JavaScript, which wasn’t run.'
+    return { title, text: fetched.text, ...(note ? { note } : {}) }
+  }
   if (fetched.mediaType === 'application/pdf') {
     const pdf = await readPdf(fetched.name, fetched.data)
     if (!pdf.text) throw new Error(`${fetched.name} has no text to read: it may be a scan.`)

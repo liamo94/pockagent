@@ -16,6 +16,7 @@ import { writeCopy } from '../attachment-copies'
 import { checkAttachments } from '../attachments'
 import { exclusive } from '../exclusive'
 import { platform } from '../platform'
+import { pageRenderer } from '../rendered-page'
 import { pickScreenshot } from '../screenshot'
 
 export const attachmentsApi = ({
@@ -187,7 +188,7 @@ export const attachmentsApi = ({
       if (settings.settings.localOnly && !isLocalAddress(url)) {
         throw new Error(`${LOCAL_ONLY}, so pockagent won’t fetch pages from the internet.`)
       }
-      const fetched = await fetchLink(url)
+      const fetched = await fetchLink(url, globalThis.fetch, { render: pageRenderer(settings) })
       if (fetched.kind === 'file') return { file: fetched }
       const { info, text } = fetched
       return {

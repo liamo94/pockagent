@@ -319,8 +319,13 @@ export interface PageInfo {
   url: string
   title: string
   words: number
-  /** Hardly any text: the page probably fills itself in with JavaScript, which isn't run. */
+  /**
+   * Hardly any text: the page probably fills itself in with JavaScript, or, when `ranScripts`,
+   * needs signing in or isn't an article.
+   */
   thin?: true
+  /** Loaded again in a hidden window with its JavaScript run, since a plain fetch was thin (9.20). */
+  ranScripts?: true
 }
 
 /** An audio file's length, when it could be read, and its transcript's words (shared/audio.ts). */

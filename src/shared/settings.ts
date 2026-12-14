@@ -151,6 +151,11 @@ export const settingsSchema = z
      */
     webSearch: z.boolean().default(true).catch(true),
     /**
+     * Whether a page that comes back nearly empty is loaded again in a hidden window that runs its
+     * JavaScript (9.20), for links you attach and pages fetch_page reads.
+     */
+    pageScripts: z.boolean().default(true).catch(true),
+    /**
      * Whether models get your calendar's and reminders' tools (9.10, Settings → Tools). Off until
      * you turn one on, which is when macOS asks.
      */

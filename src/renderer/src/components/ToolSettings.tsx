@@ -37,6 +37,12 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
       >
         <Switch checked={settings.webSearch} onCheckedChange={(webSearch) => update({ webSearch })} />
       </Row>
+      <Row
+        label="Run pages’ JavaScript"
+        hint="A page that comes back nearly empty, from a link you attach or one a model reads, is loaded again in a hidden window that runs its scripts. Signed out, and nothing it stores is kept"
+      >
+        <Switch checked={settings.pageScripts} onCheckedChange={(pageScripts) => update({ pageScripts })} />
+      </Row>
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
       <MacSwitch kind="reminders" on={settings.macReminders} update={update} />
       {tools && asking.length === 0 && (

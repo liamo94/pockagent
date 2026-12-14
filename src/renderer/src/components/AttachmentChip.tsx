@@ -211,12 +211,19 @@ export function AttachmentChip({
               (page.thin ? (
                 <div
                   className="truncate text-amber-700 dark:text-amber-400"
-                  title="Pages that fill themselves in with JavaScript come back nearly empty: it isn’t run."
+                  title={
+                    page.ranScripts
+                      ? 'Hardly any text, even with its JavaScript run: it may need signing in, which pockagent doesn’t do.'
+                      : 'Pages that fill themselves in with JavaScript come back nearly empty. Running it is off in Settings → Tools, or the page wouldn’t load.'
+                  }
                 >
-                  {pageSummary(page)} · may need JavaScript
+                  {pageSummary(page)} · {page.ranScripts ? 'hardly any text' : 'may need JavaScript'}
                 </div>
               ) : (
-                <div className="truncate text-muted-foreground" title={page.url}>
+                <div
+                  className="truncate text-muted-foreground"
+                  title={page.ranScripts ? `${page.url}\nRead with its JavaScript run` : page.url}
+                >
                   {pageSummary(page)}
                 </div>
               ))}

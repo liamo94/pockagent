@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-14: what a model reads depends on what the app runs (9.20 Pages that need JavaScript)
+
+- **"The model can't read that page" is usually the app.** Many sites send an empty shell and build
+  the page with JavaScript in the browser. A plain fetch gets the shell: Mastodon's profile page
+  has 0 words, Bluesky's hardly more. Run in a hidden browser window, the same pages have 114 and
+  1,179. The model is the same either way; what reaches its context is what the harness could
+  fetch and run. That's why one chat app "reads" a link and another says it can't.
+- **An empty result needs saying.** Handed an empty page, a model may answer as if the page says
+  nothing, or make up what it probably said. So `fetch_page` adds a line after the page saying
+  hardly any text came back and why, in pockagent's own words outside the page's tag, where page
+  text can't pretend to be it (9.19).
+
+See [context](concepts/context.md#pages-from-links).
+
 ## 2026-12-13: a model doesn't know what day it is (9.10 Calendar and Reminders)
 
 - **"Tomorrow" needs a date the model hasn't got.** A model knows roughly when its training data

@@ -166,9 +166,15 @@ code (closing fences, ↩ and Tab inside a code block).
   see, where they sat, as Word's and PowerPoint's do.
 - **iWork files saved as packages** (Ongoing). Pages, Numbers and Keynote can save a file as a
   folder (a package) rather than one file; dropping one attaches it as a folder.
-- **Pages that need JavaScript** (Phase 9). A page from a link is fetched without running its
-  scripts, so an app or a site like X comes back nearly empty. Loading it in a hidden window first
-  would get what you see in a browser.
+- **Pages that need JavaScript** (shipped, 9.20). A page that comes back nearly empty is loaded
+  again in a hidden, signed-out window that runs its scripts, for links you attach and pages the
+  model reads. Settings → Tools can turn it off.
+- **Sites that turn away a plain fetch** (Ongoing, from 9.20). Some sites answer a request that
+  isn't a browser's with 403 or a bot check, so attaching fails though the page opens in Safari.
+  Try those in the hidden window too.
+- **Pages behind a sign-in** (Ongoing, from 9.20). The window is signed out every time, so a page
+  you can read signed in comes back as its sign-in page. A kept session you sign in to on purpose,
+  per site, would reach them, with the trade-off that those sites then know it's you.
 
 ## Chats
 
@@ -562,6 +568,9 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   and Open on the tool's row, as remember has.
 - **Shortcuts in local-only mode** (from Review 4 of Phase 9). Leave them out, or say on the card
   that a shortcut may go online.
+- **Sites that turn away a plain fetch** (from 9.20). A 403 or a bot check on a page that opens in a
+  browser: try it in the hidden window too.
+- **Pages behind a sign-in** (from 9.20). A kept session you sign in to on purpose, per site.
 - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). Keep each server's tool
   descriptions as first seen; when they change, show what changed and leave its tools out until you
   look.

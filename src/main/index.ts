@@ -69,6 +69,7 @@ import { notifyNeedsYou, notifyReply, notifySpending, notifyStepLimit } from './
 import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
+import { pageRenderer } from './rendered-page'
 import { askToUnlock } from './unlock-window'
 import { ChatWindow } from './window'
 
@@ -286,7 +287,7 @@ async function start(): Promise<void> {
   // page (9.4), which asks per site. Mock's tool is for trying them in development; only Mock's
   // models are given it. The provider's own web search isn't one of these: it runs on its side.
   const tools = new ToolRegistry()
-  tools.register(fetchPage({ localOnly: () => settings.settings.localOnly }))
+  tools.register(fetchPage({ localOnly: () => settings.settings.localOnly, render: pageRenderer(settings) }))
   // The Mac's own (9.10): your shortcuts, and opening a link or an app. Each asks first.
   for (const tool of shortcutTools()) tools.register(tool)
   for (const tool of openTools({

@@ -12,7 +12,7 @@ const TIMEOUT_MS = 15_000
  * A browser's User-Agent: plenty of sites refuse requests that don't look like one. It still says
  * pockagent at the end.
  */
-const USER_AGENT =
+export const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36 pockagent'
 
 /** How many redirects a same-site fetch follows before giving up. */
