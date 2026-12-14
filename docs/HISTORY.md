@@ -519,4 +519,4 @@ each time.
   open a chat, and never send by themselves; ⌘K → Copy link to chat. #239
 - **10.8 A command-line tool:** off until you turn it on; `pockagent ask "…"` streams the reply from
   the running app over a socket only you can open, with piped input attached, `--model`, `--chat`
-  and `--json`; a tool that asks waits for you in the app. #PR
+  and `--json`; a tool that asks waits for you in the app. #240
