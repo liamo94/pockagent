@@ -159,6 +159,7 @@ describe('COMMANDS', () => {
       'Read last reply aloud',
       'Copy last reply as Markdown',
       'Copy last reply as plain text',
+      'Copy link to chat',
       'Copy chat as Markdown',
       'Export chat…',
       'Open chat in editor',

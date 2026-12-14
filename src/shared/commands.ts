@@ -523,6 +523,13 @@ export const COMMANDS = [
     why: noCode,
   },
   {
+    id: 'copy-chat-link',
+    title: 'Copy link to chat',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat,
+    why: () => 'open a chat first',
+  },
+  {
     id: 'copy-chat-markdown',
     title: 'Copy chat as Markdown',
     runsIn: 'window',

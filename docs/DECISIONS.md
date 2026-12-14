@@ -2815,6 +2815,27 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   read aloud. Checked and fine: one mic at a time (the quick window shows alone), Esc and leaving
   throw a recording away, and what pockagent copies stays out of history.
 
+## From elsewhere
+
+- **pockagent:// links** (10.5, `shared/deep-link.ts`; Liam's answers, all as recommended), for
+  other apps, scripts, notes and Shortcuts' own Open URLs action:
+  - `pockagent://ask?q=…`: a new chat with the text in the composer; `model=provider/model`,
+    `persona=<name>` and `folder=<path>` set it up as their pickers would.
+  - `pockagent://quick?q=…`: the quick answer box, filled in.
+  - `pockagent://chat/<id>`: that chat. ⌘K → Copy link to chat copies one.
+  - **A link only fills in; you send.** Any web page or app can open one, so a link never sends,
+    spends or runs a tool by itself. Its text is capped at 20,000 characters. An unknown link is
+    ignored; a persona or model that isn't there says so in a toast.
+  - **A link's folder must be one you've linked before** (your recent folders, Claude Code's and
+    Codex's, or a project's), so a page can't point a chat at, say, `~/.ssh`.
+  - **Registered when installed** (`protocols` in electron-builder.yml, and
+    `setAsDefaultProtocolClient`). In development only with `POCKAGENT_URL_SCHEME=1`, since it
+    changes which app macOS opens these links with. A link that launches the app is held until it's
+    ready.
+  - **Shortcuts:** its Open URLs action opens a link now. An "Ask pockagent" action that hands the
+    reply back needs App Intents, which is 10.7's; until then the command-line tool (10.8) can give
+    "Run Shell Script" a reply.
+
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,

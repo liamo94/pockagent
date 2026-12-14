@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   HistoryIcon,
+  LinkIcon,
   MicIcon,
   Volume2Icon,
   ArchiveIcon,
@@ -153,6 +154,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'copy-last-reply-markdown': <CopyIcon />,
   'copy-last-reply-plain': <ClipboardTypeIcon />,
   'copy-last-code-block': <FileCodeIcon />,
+  'copy-chat-link': <LinkIcon />,
   'copy-chat-markdown': <FileTextIcon />,
   'export-chat': <DownloadIcon />,
   'open-in-editor': <SquareArrowOutUpRightIcon />,

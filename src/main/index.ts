@@ -16,6 +16,7 @@ import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
 import { automationAccess, cameFrom } from '@core/came-from'
 import type { CameFrom } from '@shared/came-from'
+import { parseDeepLink, SCHEME } from '@shared/deep-link'
 import { isWebUrl } from '@shared/pages'
 import type { AppRef } from '@shared/types'
 import { openTools } from '@core/ai/tools/open-on-mac'
@@ -93,6 +94,16 @@ const PURGE_INTERVAL = 24 * 60 * 60 * 1000
 
 // For development: run against a separate data folder, e.g. a copy of your chats.
 if (process.env.POCKAGENT_DATA_DIR) app.setPath('userData', process.env.POCKAGENT_DATA_DIR)
+
+// pockagent:// links (10.5): one can launch the app, so they're caught from the start and held
+// until it's ready to follow them.
+const heldLinks: string[] = []
+let followLink: ((link: string) => void) | null = null
+app.on('open-url', (event, link) => {
+  event.preventDefault()
+  if (followLink) followLink(link)
+  else heldLinks.push(link)
+})
 
 // One copy at a time; opening it again just shows the window.
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -686,6 +697,25 @@ async function start(): Promise<void> {
   }
 
   app.on('second-instance', () => chatWindow.show())
+  // pockagent:// links (10.5) fill in a new chat or the quick box, or open a chat; never send.
+  // Installed, the app is the scheme's handler; in development only when asked, since it changes
+  // which app macOS opens these links with.
+  if (app.isPackaged) app.setAsDefaultProtocolClient(SCHEME)
+  else if (process.env.POCKAGENT_URL_SCHEME)
+    app.setAsDefaultProtocolClient(SCHEME, process.execPath, [app.getAppPath()])
+  followLink = (raw) => {
+    const link = parseDeepLink(raw)
+    if (!link) return
+    if (link.kind === 'quick') {
+      emit({ type: 'quick-ask' })
+      emit({ type: 'deep-link', link })
+      chatWindow.showQuick()
+      return
+    }
+    chatWindow.show()
+    emit({ type: 'deep-link', link })
+  }
+  for (const link of heldLinks.splice(0)) followLink(link)
   app.on('activate', () => chatWindow.show()) // clicking the app icon while it's already running
   // Quitting waits (up to 2 seconds) for LM Studio to unload the model pockagent loaded (7.11).
   let released = false

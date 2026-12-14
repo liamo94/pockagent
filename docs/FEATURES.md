@@ -419,8 +419,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Tool log** (shipped, 9.3). Every tool that ran, the provider's searches too, with its input,
   output, how it ended and who let it run, kept with its chat. ⌘K → Tool log, or "In the tool log"
   on a call.
-- **Use pockagent from elsewhere** (Phase 10). A Shortcuts action and a URL scheme
-  (`pockagent://ask?q=...`), so other apps and scripts can start a chat.
+- **Use pockagent from elsewhere** (links shipped, 10.5; a Shortcuts action with 10.7).
+  `pockagent://ask?q=…` fills in a new chat, `quick?q=…` the quick box, `chat/<id>` opens a chat;
+  you send.
 - **Spotlight, Raycast and Alfred** (Phase 10). Ask from the launcher you already use: extensions
   for Raycast and Alfred, and App Intents for Spotlight and Shortcuts.
 - **A command-line tool** (Phase 10). `git diff | pockagent ask "review this"` prints the reply
