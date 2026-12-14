@@ -507,4 +507,4 @@ each time.
   attaches it and fills in the composer. #234
 - **Review 1** of group A: only a tab pockagent could fetch is offered (not a new tab, a `file://`
   page, or an internet page in local-only mode); Finder's selection attaches 20 at most; no "can't
-  read" toast for a browser with no window. #PR
+  read" toast for a browser with no window. #235
