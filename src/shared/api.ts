@@ -429,6 +429,11 @@ export interface PockagentApi {
     writeImage(png: Uint8Array): Promise<void>
     dismiss(): void
   }
+  /** Voice input (10.4). */
+  voice: {
+    /** Whether pockagent may use the microphone, asking macOS the first time. */
+    allowMicrophone(): Promise<boolean>
+  }
   /** What the app you opened pockagent from offers (10.1). */
   cameFrom: {
     /**
@@ -854,6 +859,7 @@ export const API_METHODS = {
   },
   clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
   cameFrom: { allow: true },
+  voice: { allowMicrophone: true },
   window: {
     ready: true,
     pasteBack: true,

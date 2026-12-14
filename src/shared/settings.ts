@@ -138,6 +138,8 @@ export const settingsSchema = z
     localOnly: z.boolean().default(false).catch(false),
     /** Who transcribes audio you attach (7.7): this Mac, or OpenAI (core/ai/transcription.ts). */
     transcriber: z.enum(['mac', 'openai']).default('mac').catch('mac'),
+    /** Whether a reply to a message you spoke (10.4) is read aloud by itself, in the Mac's voice. */
+    readSpokenReplies: z.boolean().default(true).catch(true),
     /** The language this Mac transcribes in, like `fr_FR`. Null for the Mac's own. */
     transcriptionLanguage: z.string().nullable().default(null).catch(null),
     /**

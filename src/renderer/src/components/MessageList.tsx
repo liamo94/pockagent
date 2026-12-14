@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent } from 'react'
 import {
   ArrowDownIcon,
+  SquareIcon,
+  Volume2Icon,
   AudioLinesIcon,
   BracesIcon,
   BrainIcon,
@@ -83,7 +85,7 @@ import {
 } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
-import { useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
+import { readAloud, useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { attachmentMenu, DescribedBadge, pdfWhyText, SCAN_READ } from './AttachmentChip'
 import { CopyButton, Markdown } from './Markdown'
@@ -742,6 +744,22 @@ function ReplyCopyButton({ text, copies }: { text: string; copies: { json: strin
  * plain text on its own. On the last reply the tooltip and menu show the shortcuts, which only
  * paste that one.
  */
+/** Reads the reply aloud in the Mac's voice (10.4), or stops it. */
+function ReadAloudButton({ id, text }: { id: string; text: string }) {
+  const speaking = useStore((s) => s.speakingId === id)
+  return (
+    <Button
+      variant="quiet"
+      size="icon-action"
+      aria-label={speaking ? 'Stop reading' : 'Read aloud'}
+      title={speaking ? 'Stop reading' : 'Read aloud, in the Mac’s voice'}
+      onClick={() => readAloud(id, text)}
+    >
+      {speaking ? <SquareIcon className="size-3.5" /> : <Volume2Icon className="size-3.5" />}
+    </Button>
+  )
+}
+
 function PasteButton({
   text,
   isLast,
@@ -920,6 +938,7 @@ function AssistantMessage({
           )}
           {canRerun && message.status !== 'error' && <RerunMenu message={message} />}
           {canPaste && <PasteButton text={text} isLast={isLast} copies={copies} />}
+          {canPaste && <ReadAloudButton id={message.id} text={text} />}
           {!streaming && <MoreMenu message={message} text={text} />}
           {recording && (
             <Button

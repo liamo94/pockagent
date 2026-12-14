@@ -29,6 +29,7 @@ import type {
   Settings,
 } from '@shared/types'
 import { pickKey, type Picks } from '@shared/frecency'
+import { speak, stopSpeaking } from './speech'
 import type { FileStamp, FolderListing } from '@shared/folders'
 import { isBusy } from '@shared/chat-status'
 import {
@@ -139,6 +140,8 @@ export interface Draft {
   attachments: DraftAttachment[]
   /** The shape the reply has to fit, from a saved prompt (structured output): its chip's × clears it. */
   format?: ReplyFormat | null
+  /** Its words came from speaking (10.4), so its reply is read aloud. */
+  spoken?: boolean
 }
 
 const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
@@ -269,6 +272,12 @@ interface State {
   cameFrom: CameFrom | null
   /** The app you opened pockagent from, until it opens again: its persona starts new chats (10.2). */
   cameFromApp: AppRef | null
+  /** The reply being read aloud (10.4), for its button to say Stop. */
+  speakingId: string | null
+  setSpeakingId(id: string | null): void
+  /** A message you spoke was sent: its reply, in that chat (any, for a new one), is read aloud once done. */
+  awaitingSpoken: { chatId: string | null; at: number } | null
+  expectSpokenReply(chatId: string | null): void
   setCameFrom(cameFrom: CameFrom | null): void
   /** What you've picked in ⌘K and how much lately (shared/frecency.ts). */
   picks: Picks
@@ -887,9 +896,24 @@ export const useStore = create<StoreState>()((set, get) => {
           list.some((m) => m.id === event.message.id) ? list : [...list, event.message],
         )
         break
-      case 'message-updated':
+      case 'message-updated': {
         updateMessages(event.message.chatId, (list) => list.map((m) => (m.id === event.message.id ? event.message : m)))
+        // The reply to a message you spoke is read aloud once it's done (10.4).
+        const waiting = get().awaitingSpoken
+        const reply = event.message
+        if (
+          waiting &&
+          reply.role === 'assistant' &&
+          reply.status !== 'streaming' &&
+          reply.createdAt >= waiting.at &&
+          (waiting.chatId === null || waiting.chatId === reply.chatId)
+        ) {
+          set({ awaitingSpoken: null })
+          if (reply.status === 'complete' && get().settings?.readSpokenReplies !== false)
+            readAloud(reply.id, messageText(reply))
+        }
         break
+      }
       case 'messages-changed':
         if (get().messages[event.chatId]) void loadMessages(event.chatId)
         break
@@ -1047,6 +1071,8 @@ export const useStore = create<StoreState>()((set, get) => {
     clipboardOffer: null,
     cameFrom: null,
     cameFromApp: null,
+    speakingId: null,
+    awaitingSpoken: null,
     picks: {},
     promptToEdit: null,
     jumpedToLatest: 0,
@@ -1228,6 +1254,8 @@ export const useStore = create<StoreState>()((set, get) => {
     togglePalette: () => set((s) => ({ palette: s.palette ? null : { page: null } })),
     dismissClipboardOffer: () => set({ clipboardOffer: null }),
     setCameFrom: (cameFrom) => set({ cameFrom }),
+    setSpeakingId: (speakingId) => set({ speakingId }),
+    expectSpokenReply: (chatId) => set({ awaitingSpoken: { chatId, at: Date.now() } }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
     setEditRequested: (editRequested) => set({ editRequested }),
@@ -1639,3 +1667,13 @@ async function dataUrl(image: AttachmentInput): Promise<string> {
 
 // Lets development tools poke at state (e.g. to preview the UI with sample chats).
 if (import.meta.env.DEV) Object.assign(window, { __store: useStore })
+
+/** Reads a reply aloud (10.4), or stops it if it's the one being read; its button says which. */
+export function readAloud(id: string, markdown: string): void {
+  const { speakingId, setSpeakingId } = useStore.getState()
+  if (speakingId === id) return stopSpeaking()
+  setSpeakingId(id)
+  speak(id, markdown, () => {
+    if (useStore.getState().speakingId === id) setSpeakingId(null)
+  })
+}

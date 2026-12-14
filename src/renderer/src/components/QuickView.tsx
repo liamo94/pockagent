@@ -31,6 +31,7 @@ import { secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { showsQuickAnswer, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Mascot } from './Mascot'
+import { MicButton } from './MicButton'
 import { TypingDots } from './MessageList'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
@@ -189,11 +190,16 @@ function QuickAsk({ shot }: { shot?: string }) {
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
   const secrets = useSecretsStop()
   const secretsShown = secrets.shownFor(sendSignature(question.trim()))
+  /** Whether the question came from speaking (10.4), so its answer is read aloud. */
+  const spoken = useRef(false)
   /** As the composer does: the first ↩ says what secrets it found, the next masks them. */
   const ask = (anyway = false): void => {
     const found = checkSecrets && !anyway ? secretsIn(question.trim()) : []
     if (secrets.stops(sendSignature(question.trim()), found)) return
     secrets.dismiss()
+    // Spoken, the answer is read aloud once it's done (10.4).
+    if (spoken.current) useStore.getState().expectSpokenReply(null)
+    spoken.current = false
     reportErrors(askQuick(question, found.length > 0))
   }
   return (
@@ -229,6 +235,15 @@ function QuickAsk({ shot }: { shot?: string }) {
                 ask()
               }}
               className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
+            />
+            <MicButton
+              chatId={null}
+              onText={(said) => {
+                spoken.current = true
+                const typed = useStore.getState().quickQuestion
+                setQuestion(typed.trim() ? `${typed.trimEnd()} ${said}` : said)
+                document.querySelector<HTMLElement>('[aria-label="Quick question"]')?.focus()
+              }}
             />
             <QuickModel />
           </div>

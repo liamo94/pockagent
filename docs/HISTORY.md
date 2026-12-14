@@ -508,3 +508,6 @@ each time.
 - **Review 1** of group A: only a tab pockagent could fetch is offered (not a new tab, a `file://`
   page, or an internet page in local-only mode); Finder's selection attaches 20 at most; no "can't
   read" toast for a browser with no window. #235
+- **10.4 Voice input and reading aloud:** the mic (in the composer and quick window, or ⌘⇧D) records
+  and the chosen transcriber writes it into the composer; replies are read aloud in the Mac's voice,
+  by a button and by themselves after you speak. #236

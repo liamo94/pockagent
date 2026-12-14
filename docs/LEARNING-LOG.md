@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-14: a voice conversation is three models (10.4 Voice input and reading aloud)
+
+- **The chat model never hears you.** Speaking to pockagent goes speech-to-text (the transcriber),
+  then the chat model on the transcript, then text-to-speech on its reply. Each is a different
+  model. The middle one only ever reads and writes text, so it can't hear your tone, and a word
+  the first model misheard reaches it as the wrong word: hence the words go in the composer to
+  check before sending.
+- **A reply written to be read isn't one written to be heard.** Code, tables and links read aloud
+  are noise, so they're named in a few words instead. Audio-native models (trained on speech
+  itself) skip the two conversions and hear tone, but they're separate, costlier models.
+
+See [transcription](concepts/transcription.md#speaking-to-pockagent).
+
 ## 2026-12-14: a model can't see your screen (10.1 Where you came from)
 
 - **What you mean depends on where you are, and the model doesn't know where you are.** "Summarise

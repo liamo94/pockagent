@@ -604,6 +604,15 @@ export function SettingsView() {
 
         <Section title="Audio">
           <AudioRows settings={settings} update={update} />
+          <Row
+            label="Read replies to what you say"
+            hint="A reply to a message you spoke is read aloud in the Mac's voice (System Settings → Accessibility → Spoken Content). Every reply has Read aloud either way"
+          >
+            <Switch
+              checked={settings.readSpokenReplies}
+              onCheckedChange={(readSpokenReplies) => update({ readSpokenReplies })}
+            />
+          </Row>
         </Section>
 
         <Section title="Usage">
