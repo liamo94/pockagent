@@ -5,6 +5,7 @@ import { documentRuns, pictureMarker, picturePlan, type PictureGoing } from '@sh
 import { messageText } from '@shared/message-parts'
 import { pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { isSearched } from '@shared/retrieval'
+import { appText } from '@shared/came-from'
 import type { AttachmentMeta, ChatLink, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 import { deniedText } from '../tools/approval'
@@ -331,6 +332,8 @@ async function userMessage(
       content.push({ type: 'text', text: inlineFolder(a.name, new TextDecoder().decode(stored.data)) })
     else if (a.kind === 'chat' && a.chat)
       content.push({ type: 'text', text: inlineChat(a.chat, new TextDecoder().decode(stored.data)) })
+    // The app you came from (10.1): a line from pockagent, not the app's own text, so not fenced.
+    else if (a.kind === 'app') content.push({ type: 'text', text: appText(a.name) })
     else if (a.kind === 'skill' && a.skill)
       content.push({ type: 'text', text: inlineSkill(a.skill.name, new TextDecoder().decode(stored.data)) })
     else {

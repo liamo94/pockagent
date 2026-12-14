@@ -122,10 +122,13 @@ function PaletteBody({
     watch.observe(list, { childList: true, subtree: true })
     return () => watch.disconnect()
   }, [select])
-  // Attach page… starts from a link on the clipboard, selected, so typing replaces it.
+  // Attach page… starts from the tab of the browser you came from (10.1), or else a link on the
+  // clipboard, selected, so typing replaces it.
   useEffect(() => {
     if (page !== 'link') return
-    void api.clipboard.link().then((link) => {
+    const tab = useStore.getState().cameFrom?.tab
+    const fromTab = typeof tab === 'object' ? tab.url : null
+    void (fromTab ? Promise.resolve(fromTab) : api.clipboard.link()).then((link) => {
       if (!link || input.current?.value) return
       setQuery(link)
       requestAnimationFrame(() => input.current?.select())

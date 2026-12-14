@@ -11,6 +11,7 @@
 //   pockagent-helper calendar-*   Your calendar and reminders through EventKit (9.10): status,
 //                                 access, events, add-event, reminders, add-reminder,
 //                                 remove-reminder. Run on their own (below).
+//   pockagent-helper automation   Whether pockagent may send an app Apple events, without asking (10.1).
 
 import Foundation
 
@@ -94,6 +95,8 @@ case "calendar-add-reminder":
   EventKitStore.addReminder(readRequest(EventKitStore.AddReminderRequest.self))
 case "calendar-remove-reminder":
   EventKitStore.removeReminder(readRequest(EventKitStore.RemoveRequest.self))
+case "automation":
+  Automation.access(readRequest(Automation.Request.self))
 default:
   fail("bad-request", "Unknown command “\(command)”.")
 }

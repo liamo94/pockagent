@@ -1,3 +1,4 @@
+import { appText } from '@shared/came-from'
 import { toast } from 'sonner'
 import { namedTranscript } from '@shared/audio'
 import type { AttachmentFile, AttachmentKind, AudioInfo, ChatLink, DocumentPicture, PageInfo } from '@shared/types'
@@ -84,6 +85,14 @@ export function attachmentActions(
   }
 
   if (a.kind === 'folder') return { open: read?.run, openLabel: 'Show its tree', menu: [] }
+  // The app you came from (10.1) is one line from pockagent; that's all there is to show.
+  if (a.kind === 'app') {
+    const line: AttachmentMenuItem = {
+      label: 'What the model reads',
+      run: () => useStore.getState().showAttachmentText({ name: a.name, text: appText(a.name), kind: 'app' }),
+    }
+    return { open: line.run, openLabel: 'What the model reads', menu: [line] }
+  }
   // A linked chat (8.4) opens that chat; what the model reads is its summary or full text.
   if (a.kind === 'chat' && a.chat) {
     const chatId = a.chat.chatId

@@ -38,9 +38,19 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 10: Context from your Mac
 
-1. **Know where you came from:** the frontmost app, the browser tab's address and title, the Finder
-   selection (`platform.frontmostApp`), each one click to attach. ⌘K → Attach page… could start
-   from the tab's address the way it starts from a link on the clipboard.
+The order agreed at the start of the phase (14 December 2026), one PR a task, in three groups with a
+review after each (the third's is the end-of-phase review):
+
+- **A. Where you came from:** 1, 2, 6, and Review 1.
+- **B. Your voice and clipboard:** 4, 3, and Review 2.
+- **C. From elsewhere:** 5, 8, 7, and the end-of-phase review.
+
+Live checks that show a macOS prompt or use Liam's apps or microphone are asked about each time.
+
+1. **Know where you came from.** Done (10.1): a chip offers the app you opened pockagent from, one
+   click to attach: a browser's tab as its page (fetched signed out), Finder's selected files, or
+   any other app's name as a line for the model. macOS asks once per browser and for Finder, only
+   when you click; a private window offers nothing. ⌘K → Attach page… starts from the tab.
 2. **Per-app behaviour:** a default persona or prompt per app.
 3. **Clipboard history.**
 4. **Voice input,** and reading replies aloud.
@@ -344,6 +354,9 @@ screen.
   - **Memory by relevance** (from 9.21). Every fact goes with every chat that uses memory. Once it
     passes a few dozen facts, keep an embedding of each (Apple's on-device ones through the helper,
     or a provider's) and send only the closest few to each message. Ask Liam which first.
+  - **Safari's private windows** (from 10.1). Safari's AppleScript doesn't say whether a window is
+    private, so its tab can be offered from one. Find a way to tell (the window's Accessibility
+    attributes, say) and offer nothing from one, as for Chromium browsers and Arc.
   - **Run a skill's scripts** (from 9.8; found at Phase 9's end review). 9.8 said scripts would run
     with 9.11 or 9.12, but `run_code` gets copies of the chat's files, not a skill's. Give it a loaded
     skill's files too, so the model can run its Python or JavaScript in the sandbox.

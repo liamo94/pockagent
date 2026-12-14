@@ -192,6 +192,11 @@ export const settingsSchema = z
     checkSecrets: z.boolean().default(true).catch(true),
     /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */
     clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('show').catch('show'),
+    /**
+     * Whether the composer offers what the app you opened pockagent from has (10.1): a browser's
+     * tab, Finder's selection, or the app's name. Off, the app isn't looked at.
+     */
+    cameFromChip: z.enum(['show', 'off']).default('show').catch('show'),
     launchAtLogin: z.boolean().default(false).catch(false),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
     editor: z.enum(EDITOR_IDS).default('default').catch('default'),

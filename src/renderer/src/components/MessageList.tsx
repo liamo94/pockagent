@@ -23,6 +23,7 @@ import {
   RotateCcwIcon,
   MessagesSquareIcon,
   SparklesIcon,
+  AppWindowIcon,
   ScanSearchIcon,
   TerminalIcon,
   Trash2Icon,
@@ -289,6 +290,8 @@ function describeSent(
   }
   // A skill you picked for the message (9.8).
   if (a.kind === 'skill') return { icon: SparklesIcon, detail: 'Skill' }
+  // The app you opened pockagent from (10.1).
+  if (a.kind === 'app') return { icon: AppWindowIcon, detail: 'App', title: `Told the model you were in ${a.name}` }
   // Another chat linked in (8.4).
   if (a.kind === 'chat')
     return { icon: MessagesSquareIcon, detail: a.chat?.form === 'full' ? 'Chat · full text' : 'Chat · summary' }
