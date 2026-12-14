@@ -3659,6 +3659,35 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   is the same face in colour, from `resources/app-icon.png`, and a smaller version
   (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
   empty chat.
+- **Polish checkpoints** (12.1, Liam's choices). Phase 12 ends when every page scores at least 9
+  out of 10 on looking professional, ease, accessibility and cool (ROADMAP, Phase 12). The bar for a
+  9 is Raycast, Linear and Things 3.
+  - **Two blind scorers:** a fresh reviewer agent that didn't build anything, and the Claude doing
+    the work, each score the same screenshots without seeing the other's numbers. The lower score
+    counts, and Liam has the last word. In the baseline the reviewer's report came in before
+    Claude's scores were written, so those weren't blind; at each review Claude writes its scores
+    first.
+  - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
+    in `docs/scorecard/<round>.json` (`blind` and `claude`, one entry per page in ROADMAP's order),
+    and the numbers go on ROADMAP's checklist.
+  - **The scorecard** is a private Artifact (https://claude.ai/artifact/1HDeJ3XuxEiyqdYocb6Wso):
+    a matrix of pages and scores, then each page's reasons and screenshots, light or dark, with
+    a round picker. It holds about three rounds of screenshots, so older rounds keep only their
+    scores.
+  - **Screenshots** come from `scripts/screenshots/`, run against the built app (`pnpm build`) on a
+    scratch data folder with Mock. `seed.mjs <folder>` connects Mock and makes ten chats, one per
+    kind of reply (long, tables, code, thinking, a tool, a 429, a diagram, maths, links, plain).
+    `capture.mjs <folder> <out>` takes 168 screenshots in light and dark, small and expanded:
+    the welcome and unlock screens (from an empty folder and a copy without `database.key`), chat
+    states, ⌘K, a dialog, a toast, Usage, the inspector, the tool log, quick answer and each
+    Settings section. `scorecard.mjs <site> <round>=<out> …` builds the page to publish.
+  - **Safe to run:** `app.mjs` wraps `pockagent:invoke` by name and drops paste back, clipboard
+    writes and opening links or files, and checks the wrapper sees a call before anything else
+    runs. The clipboard and came-from chips are turned off, so nothing from your Mac shows. It uses
+    `playwright-core` (a dev dependency, no browsers) and the main checkout's Electron when a
+    worktree has none (`POCKAGENT_ELECTRON` overrides).
+  - **Playwright pins `prefers-color-scheme` to light,** so the script tells the page the theme as
+    well as setting Appearance; otherwise every dark screenshot comes out light.
 
 ## Tech
 

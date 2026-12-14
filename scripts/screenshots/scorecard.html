@@ -1,0 +1,622 @@
+<title>pockagent Polish Scorecard</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+/>
+<style>
+  /* Layout: a summary matrix of 14 pages × 4 criteria first, then one section per page: scores, what keeps it below 9, its screenshots. */
+  :root {
+    --bg: #f6f6f4;
+    --panel: #ffffff;
+    --fg: #18181a;
+    --muted: #64646b;
+    --line: #e3e3e0;
+    --accent: #c2261d;
+    --s-low: #c2261d;
+    --s-low-bg: #fbe6e3;
+    --s-mid: #9a5b00;
+    --s-mid-bg: #fbefd9;
+    --s-near: #5f6b00;
+    --s-near-bg: #eef2d2;
+    --s-pass: #17713b;
+    --s-pass-bg: #ddf2e4;
+    --shot-bg: #ecebe8;
+    --font: 'Geist', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #121214;
+      --panel: #1b1b1e;
+      --fg: #ededee;
+      --muted: #9a9aa2;
+      --line: #2c2c31;
+      --accent: #ef5146;
+      --s-low: #ff8a80;
+      --s-low-bg: #3a1a18;
+      --s-mid: #f2b45a;
+      --s-mid-bg: #36270f;
+      --s-near: #cfdb6b;
+      --s-near-bg: #2b2f12;
+      --s-pass: #6fd796;
+      --s-pass-bg: #123222;
+      --shot-bg: #222226;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --bg: #121214;
+    --panel: #1b1b1e;
+    --fg: #ededee;
+    --muted: #9a9aa2;
+    --line: #2c2c31;
+    --accent: #ef5146;
+    --s-low: #ff8a80;
+    --s-low-bg: #3a1a18;
+    --s-mid: #f2b45a;
+    --s-mid-bg: #36270f;
+    --s-near: #cfdb6b;
+    --s-near-bg: #2b2f12;
+    --s-pass: #6fd796;
+    --s-pass-bg: #123222;
+    --shot-bg: #222226;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.55 var(--font);
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-block: 40px 80px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    text-wrap: balance;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  h1 {
+    font-size: 32px;
+    line-height: 1.15;
+  }
+  h2 {
+    font-size: 21px;
+  }
+  p {
+    margin: 0;
+  }
+  .eyebrow {
+    font: 500 12px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .lede {
+    color: var(--muted);
+    max-width: 66ch;
+  }
+  header {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .meta b {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--panel);
+  }
+  .seg button {
+    font: inherit;
+    font-size: 13px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .seg button:focus-visible,
+  a:focus-visible,
+  .shot:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .label {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .progress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: baseline;
+  }
+  .progress .big {
+    font: 600 44px/1 var(--mono);
+    letter-spacing: -0.03em;
+  }
+  .progress .of {
+    color: var(--muted);
+  }
+
+  .matrix-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+  table.matrix {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 560px;
+    font-size: 14px;
+  }
+  .matrix th,
+  .matrix td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  .matrix tr:last-child td {
+    border-bottom: 0;
+  }
+  .matrix th {
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .matrix th.c,
+  .matrix td.c {
+    text-align: center;
+    width: 72px;
+  }
+  .matrix td a {
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .matrix td a:hover {
+    text-decoration: underline;
+  }
+  .box {
+    font: 500 14px/1 var(--mono);
+    color: var(--muted);
+  }
+  .box.done {
+    color: var(--s-pass);
+  }
+
+  .score {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font: 600 14px/1 var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .score.low {
+    color: var(--s-low);
+    background: var(--s-low-bg);
+  }
+  .score.mid {
+    color: var(--s-mid);
+    background: var(--s-mid-bg);
+  }
+  .score.near {
+    color: var(--s-near);
+    background: var(--s-near-bg);
+  }
+  .score.pass {
+    color: var(--s-pass);
+    background: var(--s-pass-bg);
+  }
+  .delta {
+    font: 500 11px/1 var(--mono);
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    align-items: center;
+  }
+  .legend .score {
+    min-width: 26px;
+    height: 20px;
+    font-size: 12px;
+  }
+
+  section.page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 16px;
+  }
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .page-head h2 {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .page-head .num {
+    font: 500 14px/1 var(--mono);
+    color: var(--muted);
+  }
+  .crit {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(76px, auto));
+    gap: 8px 24px;
+  }
+  .crit div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+  }
+  .crit .k {
+    font: 500 10.5px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .crit .who {
+    font: 400 11px/1.2 var(--mono);
+    color: var(--muted);
+  }
+
+  .notes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .notes > div {
+    min-width: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .notes h3 {
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .notes ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .shots {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scroll-snap-type: x proximity;
+  }
+  .shot {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: zoom-in;
+    color: var(--muted);
+    font: 12px/1.3 var(--mono);
+    text-align: left;
+    scroll-snap-align: start;
+  }
+  .shot img {
+    display: block;
+    height: 300px;
+    width: auto;
+    max-width: none;
+    border-radius: 10px;
+    background: var(--shot-bg);
+    border: 1px solid var(--line);
+  }
+  .shot.small img {
+    height: 300px;
+  }
+  .shot.expanded img {
+    height: 300px;
+  }
+  .empty {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  dialog {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    max-width: 96vw;
+    max-height: 94vh;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.72);
+  }
+  dialog img {
+    display: block;
+    max-width: 96vw;
+    max-height: 88vh;
+    width: auto;
+    height: auto;
+    border-radius: 10px;
+  }
+  dialog p {
+    color: #eee;
+    font: 13px var(--mono);
+    padding: 8px 2px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  dialog button {
+    font: inherit;
+    color: #eee;
+    background: rgb(255 255 255 / 0.12);
+    border: 0;
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+
+  footer {
+    color: var(--muted);
+    font-size: 13px;
+    max-width: 70ch;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  @media (max-width: 720px) {
+    h1 {
+      font-size: 26px;
+    }
+    .notes {
+      grid-template-columns: 1fr;
+    }
+    .shot img,
+    .shot.small img,
+    .shot.expanded img {
+      height: 220px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Phase 12 · checkpoints</span>
+    <h1>pockagent Polish Scorecard</h1>
+    <p class="lede">
+      Every page has to score at least 9 out of 10 on all four criteria before Phase 12 ends. The bar for a 9 is
+      Raycast, Linear and Things 3. Two scorers mark each page from the same screenshots without seeing each other's
+      numbers, and the lower score counts. Liam has the last word.
+    </p>
+    <div class="meta" id="meta"></div>
+    <div class="controls">
+      <span class="label">Round</span>
+      <div class="seg" id="rounds" role="group" aria-label="Round"></div>
+      <span class="label">Screenshots</span>
+      <div class="seg" id="themes" role="group" aria-label="Screenshot theme">
+        <button type="button" data-theme-pick="light" aria-pressed="true">Light</button>
+        <button type="button" data-theme-pick="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="progress" id="progress"></div>
+
+  <div class="legend">
+    <span>Scores</span>
+    <span><span class="score low">5</span> 5 or less</span>
+    <span><span class="score mid">7</span> 6–7</span>
+    <span><span class="score near">8</span> 8</span>
+    <span><span class="score pass">9</span> 9 or more</span>
+  </div>
+
+  <div class="matrix-wrap"><table class="matrix" id="matrix"></table></div>
+
+  <div id="pages"></div>
+
+  <footer>
+    <p>
+      <b>Professional:</b> consistent with the rest of the app, aligned, nothing looks put together from parts, in light
+      and dark, small and expanded. <b>Easy:</b> clear without the docs, nothing you need is hidden, words say what they
+      do, errors say what to do next. <b>Accessible:</b> what the screenshots can show: contrast, legible sizes, visible
+      focus, nothing clipped or told by colour alone. VoiceOver and keyboard are checked in the app. <b>Cool:</b> it has
+      character; the look and motion feel made on purpose.
+    </p>
+    <p>
+      Screenshots come from the built app on a scratch data folder with the Mock provider, so model names say Mock and
+      replies are test text.
+    </p>
+  </footer>
+</div>
+
+<dialog id="zoom" aria-label="Screenshot">
+  <img id="zoom-img" alt="" />
+  <p><span id="zoom-cap"></span><button type="button" id="zoom-close">Close</button></p>
+</dialog>
+
+<script>
+  const DATA = /*DATA*/ null
+  const CRIT = [
+    ['professional', 'Professional'],
+    ['easy', 'Easy'],
+    ['accessible', 'Accessible'],
+    ['cool', 'Cool'],
+  ]
+  let roundIx = DATA.rounds.length - 1
+  let theme = 'light'
+  try {
+    theme = localStorage.getItem('shot-theme') || theme
+  } catch {}
+
+  const band = (n) => (n >= 9 ? 'pass' : n >= 8 ? 'near' : n >= 6 ? 'mid' : 'low')
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const done = (p) => CRIT.every(([k]) => p.final[k] >= 9)
+  const slug = (i) => 'page-' + (i + 1)
+
+  function chip(n, prev) {
+    const d = prev == null || prev === n ? '' : `<span class="delta">${n > prev ? '+' : ''}${n - prev}</span>`
+    return `<span class="score ${band(n)}">${n}</span>${d}`
+  }
+
+  function render() {
+    const round = DATA.rounds[roundIx]
+    const prev = roundIx > 0 ? DATA.rounds[roundIx - 1] : null
+    document.getElementById('rounds').innerHTML = DATA.rounds
+      .map((r, i) => `<button type="button" data-round="${i}" aria-pressed="${i === roundIx}">${esc(r.label)}</button>`)
+      .join('')
+    document
+      .querySelectorAll('[data-theme-pick]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themePick === theme)))
+    document.getElementById('meta').innerHTML =
+      `<span>Round <b>${esc(round.label)}</b></span>` +
+      (round.date ? `<span>Scored <b>${esc(round.date)}</b></span>` : '') +
+      `<span><b>${round.pages.length}</b> pages</span><span><b>${round.pages.reduce((n, p) => n + p.shots.length, 0)}</b> screenshots</span>`
+
+    const ticked = round.pages.filter(done).length
+    const all = round.pages.flatMap((p) => CRIT.map(([k]) => p.final[k]))
+    const low = Math.min(...all)
+    document.getElementById('progress').innerHTML =
+      `<span class="big">${ticked}/${round.pages.length}</span><span class="of">pages ticked</span>` +
+      `<span class="of">· lowest score <b>${low}</b> · ${all.filter((n) => n >= 9).length} of ${all.length} scores at 9 or more</span>`
+
+    document.getElementById('matrix').innerHTML =
+      `<thead><tr><th class="c">Done</th><th>Page</th>${CRIT.map(([, l]) => `<th class="c">${l}</th>`).join('')}</tr></thead><tbody>` +
+      round.pages
+        .map((p, i) => {
+          const pp = prev?.pages[i]
+          return (
+            `<tr><td class="c"><span class="box ${done(p) ? 'done' : ''}" aria-label="${done(p) ? 'Ticked' : 'Not yet'}">${done(p) ? '[x]' : '[ ]'}</span></td>` +
+            `<td><a href="#${slug(i)}">${esc(p.title)}</a></td>` +
+            CRIT.map(([k]) => `<td class="c">${chip(p.final[k], pp?.final[k])}</td>`).join('') +
+            '</tr>'
+          )
+        })
+        .join('') +
+      '</tbody>'
+
+    document.getElementById('pages').innerHTML = round.pages
+      .map((p, i) => {
+        const shots = p.shots.filter((s) => s.theme === theme)
+        const list = (xs) =>
+          xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="empty">Nothing noted.</p>'
+        return `<section class="page" id="${slug(i)}">
+      <div class="page-head">
+        <h2><span class="num">${String(i + 1).padStart(2, '0')}</span>${esc(p.title)}</h2>
+        <div class="crit">${CRIT.map(([k, l]) => `<div><span class="k">${l}</span>${chip(p.final[k], prev?.pages[i].final[k])}<span class="who">blind ${p.blind[k]} · Claude ${p.mine[k]}</span></div>`).join('')}</div>
+      </div>
+      <div class="notes">
+        <div><h3>Blind scorer: below 9 because</h3>${list(p.blindNotes)}</div>
+        <div><h3>Claude, who builds it: below 9 because</h3>${list(p.myNotes)}</div>
+      </div>
+      <div class="shots">${shots.length ? '' : '<p class="empty">This round keeps its scores only; pick a later round for screenshots.</p>'}${shots
+        .map(
+          (
+            s,
+          ) => `<button type="button" class="shot ${s.size}" data-src="${esc(s.file)}" data-cap="${esc(s.size + ' · ' + s.name)}">
+          <img src="${esc(s.file)}" alt="${esc(p.title + ', ' + s.size + ' window, ' + s.name)}" loading="lazy">${esc(s.size)} · ${esc(s.name)}</button>`,
+        )
+        .join('')}</div>
+    </section>`
+      })
+      .join('')
+  }
+
+  document.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-round]')
+    if (r) {
+      roundIx = Number(r.dataset.round)
+      render()
+      return
+    }
+    const t = e.target.closest('[data-theme-pick]')
+    if (t) {
+      theme = t.dataset.themePick
+      try {
+        localStorage.setItem('shot-theme', theme)
+      } catch {}
+      render()
+      return
+    }
+    const s = e.target.closest('.shot')
+    if (s) {
+      document.getElementById('zoom-img').src = s.dataset.src
+      document.getElementById('zoom-img').alt = s.querySelector('img').alt
+      document.getElementById('zoom-cap').textContent = s.dataset.cap
+      document.getElementById('zoom').showModal()
+    }
+  })
+  document.getElementById('zoom-close').addEventListener('click', () => document.getElementById('zoom').close())
+  document.getElementById('zoom').addEventListener('click', (e) => {
+    if (e.target.id === 'zoom') e.target.close()
+  })
+  render()
+</script>
