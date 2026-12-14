@@ -593,4 +593,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   the vault writes tags Obsidian takes (`Q&A` is `Q-A`), reads values Obsidian wrote back, says
   when it can't write to the folder, won't open a link in it to a file outside, and Saved…
   offers to choose a folder when there's none; Settings → Vault's buttons say what they do, and a
-  bookmarked image's button says so. #PR
+  bookmarked image's button says so. #255
