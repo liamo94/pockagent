@@ -214,7 +214,8 @@ of `chats.sqlite` needs `database.key` beside it: the database is encrypted (7.4
 the Keychain can't read that key, so the app asks for the recovery code (7.17). Starting fresh
 there leaves `chats-locked-<date>.sqlite` (and `database-locked-<date>.key`) in the folder.
 Restoring a backup (11.7) leaves `chats-before-restore-<date>.sqlite`, its key and the settings
-from before, the same way.
+from before, the same way. Until the restart, a restore waits in `restore.json`, with
+`database.key.restore` when the backup came with its own key.
 
 ## Adding things
 

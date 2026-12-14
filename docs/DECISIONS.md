@@ -2513,7 +2513,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     setup, to import elsewhere.
   - **Delete all chats** is in Settings → Data: it asks once ("Delete all 412 chats?", archived
     and pinned ones too), then deletes them as one chat is deleted, with Undo, and the purge erases
-    them later. Prompts, personas, projects and memory stay.
+    them later. Prompts, personas, projects and memory stay. Settings stays open.
+  - **What's picked goes with the list:** leaving it (Settings, the small window) lets go, as a
+    new search does, so ⌘K's Tag chat… and Esc never act on chats you can't see (end-of-phase
+    review).
 - **Tags** (11.2, Liam's choices, all as recommended): names you give a chat by hand ("tax",
   "travel"), several to a chat, for grouping chats that have no folder.
   - **Tags, not hand-filed folders or nothing.** "Folder" already means a chat's working folder
@@ -3536,11 +3539,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   recommended): Settings → Data, or ⌘K's Export everything… and Import a pockagent export….
   - **What:** your chats, archived ones too, with their branches, attachments, bookmarks, tags,
     pins and tool log, and your saved prompts, personas, projects and memory. Not API keys (locked
-    to this Mac's Keychain), settings, the usage log or clipboard history. Deleted things waiting
-    for Undo or the purge stay out.
+    to this Mac's Keychain), settings, the usage log or clipboard history, so an imported chat
+    costs nothing in this Mac's usage dashboard: what it spent counts where it was spent. Deleted
+    things waiting for Undo or the purge stay out.
   - **The file** is a zip: `pockagent.json` has the rows as the database keeps them, so nothing is
     lost and it needs no format of its own to keep up, and each attachment is a file under
-    `files/`. Written a piece at a time, so a big export never sits in memory whole. It isn't
+    `files/`. Written a piece at a time, so a big export never sits in memory whole, and one that
+    fails partway (a full disk) is removed rather than left to fail at import. It isn't
     encrypted, as an exported Markdown file isn't, so Settings says to keep it somewhere safe;
     backups with a password are 11.7's.
   - **Versions:** it records how many of the database's migrations it had. A newer pockagent
@@ -3550,17 +3555,23 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     new chats, and the new messages of a chat that went on elsewhere (with their files, pins and
     tool runs), which then shows the export's newest. A project for a folder that has one here,
     and a memory with the same words, are left out too. Pinned chats go after yours, in their
-    order. Nothing here is changed or replaced.
+    order. Nothing here is changed or replaced. A chat you deleted here, still waiting for Undo
+    or the purge, comes back, as it would once purged (end-of-phase review: after Delete all
+    chats, importing your own export said everything in it was here already).
   - **It says first, then adds:** picking the file opens a dialog ("It adds 412 chats, new
     messages in 2 chats you have and 14 memories."), and Import adds it in one transaction, with
-    a toast and Undo, which takes back every row it added (and anything since in a chat it added).
+    a toast and Undo, which takes back every row it added, with anything since in a chat it added
+    or under a message it added (which would otherwise hang from nothing, out of sight). A chat it
+    brought back is deleted again, as before, and a chat of it on screen is left for a new one.
   - **ChatGPT and Claude exports** were planned for 11.4 too. Left for later (Liam: "not that
     important atm"); ROADMAP's Later has them.
 - **Backups** (11.7, `core/storage/backups.ts`; Liam's choices, all as recommended): Settings →
   Data → Backups.
   - **What:** a copy of `chats.sqlite`, still encrypted with its key, and `settings.json`, in a
-    folder of its own ("pockagent 2026-12-14 09.30", with `backup.json` saying when and how many
-    chats). Safe to keep in iCloud Drive: without the key it's noise. API keys stay in this Mac's
+    folder of its own ("pockagent 2026-12-14 09.30", with `backup.json` saying when, how many
+    chats, and which key opens it as a hash, `keyId`, so a list of backups needn't open each one:
+    in iCloud Drive that would download them all). Safe to keep in iCloud Drive: without the key
+    it's noise. API keys stay in this Mac's
     Keychain, so they aren't in it, nor are MCP secrets.
   - **How:** `VACUUM INTO` on a read-only connection of its own, in a worker thread: a consistent
     copy even while a reply is being saved, encrypted with the same key. SQLite's backup API
@@ -3570,15 +3581,24 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     and each hour), keeping the newest 7, and Back up now. Turn off forgets the folder and keeps
     the backups. A new recovery code (7.20) backs up at once, since older backups only open with
     the old code.
+  - **Each Mac's own** (end-of-phase review): the day and the 7 count only backups made with
+    this key, so two Macs backing up to one iCloud folder don't skip each other's days or remove
+    each other's backups, and the 7 from before a new code stay as they are. An old backup that
+    won't go is tried again next time rather than costing the new one. A folder that's gone or
+    can't be written to says so in a sentence, once until that changes.
   - **Restore replaces** your chats and settings with the backup's (11.4's Import is the way to
     merge): Settings → Data → Restore… lists the backups, newest first, and Choose another backup…
     picks one elsewhere. pockagent restarts, and the swap happens at launch before anything opens
     the chats (`finishRestore`), setting aside what was there as
     `chats-before-restore-<date>.sqlite`, with a copy of its key and the settings, so nothing is
-    lost. A toast says where.
+    lost. A toast says where. The backup is copied in before anything is set aside, so one that
+    can't be read at launch (iCloud Drive offline, say) leaves today's chats as they were and
+    says so. In dev, pockagent quits rather than restarts, since a restart would look for the dev
+    server that quit with it: run `pnpm dev` again.
   - **On another Mac** (or a backup from before a new code), the backup doesn't open with this
     Mac's key, so Restore asks for its recovery code and checks it opens the backup first; its key
-    waits beside it (`database.key.restore`) and takes over at the restart. The welcome screen has
+    waits beside it (`database.key.restore`) and takes over at the restart; restoring one of this
+    Mac's removes a key left from a restore that didn't go ahead. The welcome screen has
     Restore your chats from a backup… too. pockagent doesn't go looking through your folders for
     backups.
   - A backup from a newer pockagent is refused ("Update pockagent first").

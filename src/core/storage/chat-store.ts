@@ -125,11 +125,13 @@ export type BlobTable = 'attachments' | 'prompt_attachments'
 export type ExportRows = Record<ExportTable, Record<string, unknown>[]>
 
 /**
- * What importing an export would add (planImport): the rows that aren't here yet, and the chats
- * already here whose newest message changes, with the one each had, for Undo.
+ * What importing an export would add (planImport): the rows that aren't here yet, the chats you
+ * deleted here that it brings back, and the chats already here whose newest message changes, with
+ * the one each had, for Undo.
  */
 export interface ImportPlan {
   rows: ExportRows
+  revive: string[]
   leaves: { chatId: string; leaf: string | null; was: string | null }[]
   summary: Omit<ImportSummary, 'file'>
 }
@@ -137,6 +139,8 @@ export interface ImportPlan {
 /** What an import added, to take it back (Undo). */
 export interface ImportUndo {
   ids: Record<ExportTable, string[]>
+  /** The chats it brought back, with when they'd been deleted. */
+  revived: { chatId: string; at: number }[]
   leaves: { chatId: string; was: string | null }[]
 }
 

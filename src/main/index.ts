@@ -119,7 +119,12 @@ async function start(): Promise<void> {
 
   const dataDir = app.getPath('userData')
   // A backup you chose to restore (11.7) goes in place now, before the settings and chats open.
-  const restoredAside = finishRestore(dataDir)
+  let restored: { aside: string | null; error?: string }
+  try {
+    restored = { aside: finishRestore(dataDir) }
+  } catch (error) {
+    restored = { aside: null, error: (error as Error).message }
+  }
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
@@ -640,11 +645,12 @@ async function start(): Promise<void> {
   // Backups (11.7): a day after the newest, looked at soon after launch and each hour.
   const backups = new Backups({ dataDir, key: () => databaseKey, settings, emit })
   backups.start()
-  if (restoredAside) {
+  if (restored.error) emit({ type: 'toast', kind: 'error', message: restored.error })
+  if (restored.aside) {
     emit({
       type: 'toast',
       kind: 'info',
-      message: `Restored your backup. The chats you had are in pockagent’s data folder as ${restoredAside}.`,
+      message: `Restored your backup. The chats you had are in pockagent’s data folder as ${restored.aside}.`,
     })
   }
   powerMonitor.on('resume', () => void scheduler.check())

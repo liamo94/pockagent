@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { ArchiveRestoreIcon, KeyRoundIcon } from 'lucide-react'
 import type { BackupChoice } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -55,6 +55,17 @@ function Picker({ backups }: { backups: BackupChoice[] }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [restarting, setRestarting] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  // A radio group: Tab reaches the one picked, and the arrows move through them.
+  const step = (e: KeyboardEvent): void => {
+    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+    if (!by) return
+    e.preventDefault()
+    const at = backups.findIndex((b) => b.path === picked?.path)
+    const next = Math.min(backups.length - 1, Math.max(0, at + by))
+    setPicked(backups[next]!)
+    list.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus()
+  }
   const restore = (): void => {
     if (!picked) return
     setError(null)
@@ -75,13 +86,20 @@ function Picker({ backups }: { backups: BackupChoice[] }) {
       {backups.length === 0 ? (
         <p className="text-sm text-muted-foreground">No backups there.</p>
       ) : (
-        <div role="radiogroup" aria-label="Backups" className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+        <div
+          ref={list}
+          role="radiogroup"
+          aria-label="Backups"
+          onKeyDown={step}
+          className="flex max-h-60 flex-col gap-1 overflow-y-auto"
+        >
           {backups.map((b) => (
             <button
               key={b.path}
               type="button"
               role="radio"
               aria-checked={picked?.path === b.path}
+              tabIndex={picked?.path === b.path ? 0 : -1}
               onClick={() => setPicked(b)}
               className={cn(
                 'flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:bg-muted',
@@ -97,7 +115,10 @@ function Picker({ backups }: { backups: BackupChoice[] }) {
                 </span>
               </span>
               {b.needsCode && (
-                <KeyRoundIcon aria-label="Needs its recovery code" className="size-3.5 text-muted-foreground" />
+                <>
+                  <KeyRoundIcon aria-hidden className="size-3.5 text-muted-foreground" />
+                  <span className="sr-only">, needs its recovery code</span>
+                </>
               )}
             </button>
           ))}
@@ -110,16 +131,24 @@ function Picker({ backups }: { backups: BackupChoice[] }) {
             with.
           </span>
           <Input
-            autoFocus
+            // When the dialog opens on it, not while the arrows go through the list.
+            autoFocus={picked === backups[0]}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Recovery code"
             aria-label="Recovery code"
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={!!error}
             className="font-mono"
           />
         </label>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <DialogFooter className="items-center sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => void chooseBackup()}>
           Choose another backup…

@@ -1009,20 +1009,23 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async deleteChat(id: string): Promise<void> {
-    const now = this.now()
-    this.db.transaction(() => {
-      this.db.prepare('UPDATE chats SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
-      this.db
-        .prepare(
-          `UPDATE attachments SET deleted_at = ?, updated_at = ?
-           WHERE deleted_at IS NULL AND message_id IN (SELECT id FROM messages WHERE chat_id = ?)`,
-        )
-        .run(now, now, id)
-      this.db
-        .prepare('UPDATE messages SET deleted_at = ?, updated_at = ? WHERE chat_id = ? AND deleted_at IS NULL')
-        .run(now, now, id)
-    })()
+    this.db.transaction(() => this.markDeleted(id, this.now()))()
     this.changed(id)
+  }
+
+  /** Deletes a chat with its messages and their files, at `at`, which restoreChat goes by. */
+  private markDeleted(id: string, at: number): void {
+    const now = this.now()
+    this.db.prepare('UPDATE chats SET deleted_at = ?, updated_at = ? WHERE id = ?').run(at, now, id)
+    this.db
+      .prepare(
+        `UPDATE attachments SET deleted_at = ?, updated_at = ?
+         WHERE deleted_at IS NULL AND message_id IN (SELECT id FROM messages WHERE chat_id = ?)`,
+      )
+      .run(at, now, id)
+    this.db
+      .prepare('UPDATE messages SET deleted_at = ?, updated_at = ? WHERE chat_id = ? AND deleted_at IS NULL')
+      .run(at, now, id)
   }
 
   /** Nothing to keep: a store holds only saved chats or only temporary ones. */
@@ -1121,7 +1124,8 @@ export class SqliteChatStore implements ChatStore {
 
   /**
    * What isn't here yet, by ID: new chats, and new messages (with their files, pins and tool runs)
-   * in chats that are here, so importing the same export twice adds nothing. A project for a
+   * in chats that are here, so importing the same export twice adds nothing. A chat you deleted
+   * here (waiting for Undo or the purge) comes back, as it would once purged. A project for a
    * folder that has one here, and a memory with the same words, are left out too. Pinned chats go
    * after yours, in their order.
    */
@@ -1154,6 +1158,10 @@ export class SqliteChatStore implements ChatStore {
       willBe[of].has(row[column] as string) || here(of, row[column])
 
     add('chats')
+    const deletedHere = this.db.prepare('SELECT 1 FROM chats WHERE id = ? AND deleted_at IS NOT NULL')
+    const revive = (rows.chats ?? [])
+      .filter((c) => live(c) && deletedHere.get(c.id) !== undefined)
+      .map((c) => c.id as string)
     const top = (this.db.prepare('SELECT MAX(pinned) AS top FROM chats').get() as { top: number | null }).top ?? 0
     const pinned = plan.chats
       .filter((c) => typeof c.pinned === 'number')
@@ -1180,19 +1188,25 @@ export class SqliteChatStore implements ChatStore {
     add('memories', (m) => !facts.has(m.text as string))
 
     // A chat here that gets new messages shows the export's newest, as the other Mac did.
-    const newChats = new Set(plan.chats.map((c) => c.id))
-    const grown = [...new Set(plan.messages.map((m) => m.chat_id as string))].filter((id) => !newChats.has(id))
-    const leaves = grown.flatMap((chatId) => {
-      const leaf = (rows.chats.find((c) => c.id === chatId)?.leaf_id as string | null | undefined) ?? null
-      const was = (this.db.prepare('SELECT leaf_id FROM chats WHERE id = ?').get(chatId) as { leaf_id: string | null })
-        .leaf_id
-      return leaf && leaf !== was && willBe.messages.has(leaf) ? [{ chatId, leaf, was }] : []
-    })
+    const added = new Set(plan.chats.map((c) => c.id))
+    const newChats = new Set([...added, ...revive])
+    const withNew = [...new Set(plan.messages.map((m) => m.chat_id as string))]
+    const grown = withNew.filter((id) => !newChats.has(id))
+    const leaves = withNew
+      .filter((id) => !added.has(id))
+      .flatMap((chatId) => {
+        const leaf = (rows.chats.find((c) => c.id === chatId)?.leaf_id as string | null | undefined) ?? null
+        const was = (
+          this.db.prepare('SELECT leaf_id FROM chats WHERE id = ?').get(chatId) as { leaf_id: string | null }
+        ).leaf_id
+        return leaf && leaf !== was && willBe.messages.has(leaf) ? [{ chatId, leaf, was }] : []
+      })
     return {
       rows: plan,
+      revive,
       leaves,
       summary: {
-        chats: plan.chats.length,
+        chats: plan.chats.length + revive.length,
         alreadyHere: (rows.chats ?? []).filter((c) => live(c) && !newChats.has(c.id)).length,
         grown: grown.length,
         prompts: plan.prompts.length,
@@ -1205,7 +1219,12 @@ export class SqliteChatStore implements ChatStore {
 
   applyImport(plan: ImportPlan, blob: (table: BlobTable, id: string) => Uint8Array | null): ImportUndo {
     const ids = Object.fromEntries(EXPORT_TABLES.map((t) => [t, []])) as unknown as ImportUndo['ids']
+    const revived: ImportUndo['revived'] = []
     this.db.transaction(() => {
+      for (const chatId of plan.revive) {
+        const at = this.undelete(chatId)
+        if (at !== null) revived.push({ chatId, at })
+      }
       for (const table of EXPORT_TABLES) {
         // Only the columns this version has: an export from an older one lacks the newer ones,
         // which take their defaults.
@@ -1229,10 +1248,13 @@ export class SqliteChatStore implements ChatStore {
         this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(leaf, chatId)
       }
     })()
-    for (const chatId of new Set([...ids.chats, ...plan.rows.messages.map((m) => m.chat_id as string)])) {
-      this.changed(chatId)
-    }
-    return { ids, leaves: plan.leaves.map(({ chatId, was }) => ({ chatId, was })) }
+    const chatIds = [
+      ...ids.chats,
+      ...revived.map((r) => r.chatId),
+      ...plan.rows.messages.map((m) => m.chat_id as string),
+    ]
+    for (const chatId of new Set(chatIds)) this.changed(chatId)
+    return { ids, revived, leaves: plan.leaves.map(({ chatId, was }) => ({ chatId, was })) }
   }
 
   undoImport(undo: ImportUndo): void {
@@ -1242,8 +1264,19 @@ export class SqliteChatStore implements ChatStore {
         this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(was, chatId)
         touched.add(chatId)
       }
+      // What you've sent since under an imported message goes with it, as it would be left
+      // hanging from nothing.
+      const messages = (
+        this.db
+          .prepare(
+            `WITH RECURSIVE below(id) AS (
+               SELECT value FROM json_each(?) UNION SELECT m.id FROM messages m JOIN below ON m.parent_id = below.id
+             ) SELECT id FROM below`,
+          )
+          .all(JSON.stringify(undo.ids.messages)) as { id: string }[]
+      ).map((m) => m.id)
       for (const table of [...EXPORT_TABLES].reverse()) {
-        for (const id of undo.ids[table]) {
+        for (const id of table === 'messages' ? messages : undo.ids[table]) {
           if (table === 'chats') {
             // With anything added to it since.
             this.eraseChat(id)
@@ -1256,33 +1289,50 @@ export class SqliteChatStore implements ChatStore {
               { chat_id: string } | undefined
             if (owner) touched.add(owner.chat_id)
             this.db.prepare('DELETE FROM attachments WHERE message_id = ?').run(id)
+            this.db.prepare('DELETE FROM tool_runs WHERE message_id = ?').run(id)
           }
           this.db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id)
         }
+      }
+      for (const { chatId, at } of undo.revived) {
+        this.markDeleted(chatId, at)
+        touched.add(chatId)
+      }
+      // A chat whose branch on screen ended in what went shows its newest again.
+      for (const chatId of touched) {
+        this.db
+          .prepare(
+            `UPDATE chats SET leaf_id = NULL WHERE id = ? AND leaf_id IS NOT NULL
+             AND leaf_id NOT IN (SELECT id FROM messages)`,
+          )
+          .run(chatId)
       }
     })()
     for (const chatId of touched) this.changed(chatId)
   }
 
   async restoreChat(id: string): Promise<void> {
+    if (this.db.transaction(() => this.undelete(id))() !== null) this.changed(id)
+  }
+
+  /** Brings a deleted chat back, with what went with it. Returns when it was deleted, or null if it wasn't. */
+  private undelete(id: string): number | null {
     const row = this.db.prepare('SELECT deleted_at FROM chats WHERE id = ?').get(id) as
       { deleted_at: number | null } | undefined
-    if (!row?.deleted_at) return
+    if (!row?.deleted_at) return null
     // Only what went with the chat: messages removed earlier (edits, regenerates) share no timestamp.
     const params = { id, at: row.deleted_at, now: this.now() }
-    this.db.transaction(() => {
-      this.db
-        .prepare(
-          `UPDATE attachments SET deleted_at = NULL, updated_at = @now
-           WHERE deleted_at = @at AND message_id IN (SELECT id FROM messages WHERE chat_id = @id)`,
-        )
-        .run(params)
-      this.db
-        .prepare('UPDATE messages SET deleted_at = NULL, updated_at = @now WHERE chat_id = @id AND deleted_at = @at')
-        .run(params)
-      this.db.prepare('UPDATE chats SET deleted_at = NULL, updated_at = @now WHERE id = @id').run(params)
-    })()
-    this.changed(id)
+    this.db
+      .prepare(
+        `UPDATE attachments SET deleted_at = NULL, updated_at = @now
+         WHERE deleted_at = @at AND message_id IN (SELECT id FROM messages WHERE chat_id = @id)`,
+      )
+      .run(params)
+    this.db
+      .prepare('UPDATE messages SET deleted_at = NULL, updated_at = @now WHERE chat_id = @id AND deleted_at = @at')
+      .run(params)
+    this.db.prepare('UPDATE chats SET deleted_at = NULL, updated_at = @now WHERE id = @id').run(params)
+    return row.deleted_at
   }
 
   /**

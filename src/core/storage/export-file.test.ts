@@ -109,6 +109,36 @@ describe('Export everything and import (11.4)', () => {
     expect((await to.listMessages(chatId)).map(messageText)).toEqual(['What about receipts?', 'Keep them.'])
   })
 
+  it('takes back what you sent since under an imported message, with Undo', async () => {
+    const { store: from, chatId } = await source()
+    const to = new SqliteChatStore(':memory:')
+    importInto(to, await exported(from))
+    await from.addMessage({ chatId, role: 'user', parts: textParts('And invoices?') })
+    const { undo } = importInto(to, await exported(from))
+    await to.addMessage({ chatId, role: 'assistant', parts: textParts('Those too.'), model })
+    to.undoImport(undo)
+    expect((await to.listMessages(chatId)).map(messageText)).toEqual(['What about receipts?', 'Keep them.'])
+    // Not left hanging from nothing, out of sight.
+    expect(to.exportRows([chatId]).messages).toHaveLength(2)
+  })
+
+  it('brings back a chat you deleted here, and Undo deletes it again', async () => {
+    const { store: from, chatId } = await source()
+    const to = new SqliteChatStore(':memory:')
+    importInto(to, await exported(from))
+    await to.deleteChat(chatId)
+    const { summary, undo } = importInto(to, await exported(from))
+    expect(summary).toMatchObject({ chats: 1, alreadyHere: 1, grown: 0 })
+    expect((await to.listMessages(chatId)).map(messageText)).toEqual(['What about receipts?', 'Keep them.'])
+    expect((await to.listMessages(chatId))[0]!.attachments).toHaveLength(1)
+
+    to.undoImport(undo)
+    expect((await to.listChats()).map((c) => c.id)).not.toContain(chatId)
+    // Deleted as before, so its own Undo still works.
+    await to.restoreChat(chatId)
+    expect((await to.listMessages(chatId)).map(messageText)).toEqual(['What about receipts?', 'Keep them.'])
+  })
+
   it('takes a whole import back with Undo', async () => {
     const { store: from } = await source()
     const to = new SqliteChatStore(':memory:')

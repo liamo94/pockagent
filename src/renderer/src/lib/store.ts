@@ -1604,7 +1604,12 @@ export const useStore = create<StoreState>()((set, get) => {
       }
       const wasOpen = chats.find((c) => c.id === get().currentChatId) ?? null
       reportErrors(Promise.all(chats.map((c) => api.chats.delete(c.id))))
-      if (wasOpen) void get().openChat(null)
+      // Delete all chats is in Settings, which stays open.
+      const { view } = get()
+      if (wasOpen)
+        void get()
+          .openChat(null)
+          .then(() => view !== 'chat' && set({ view }))
       toast(`Deleted ${countOf(chats.length, 'chat')}.`, {
         action: {
           label: 'Undo',

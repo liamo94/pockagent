@@ -1,8 +1,27 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { backupDue, backUp, finishRestore, KEEP_BACKUPS, listBackups, restoreKeyPath, stageRestore } from './backups'
+import {
+  backupDue,
+  backUp,
+  finishRestore,
+  KEEP_BACKUPS,
+  keyId,
+  listBackups,
+  ownBackups,
+  restoreKeyPath,
+  stageRestore,
+} from './backups'
 import { isPlain, newDatabaseKey, opensWith } from './encryption'
 import { SqliteChatStore } from './sqlite-chat-store'
 
@@ -60,6 +79,46 @@ describe('backups (11.7)', () => {
     expect(listBackups(kept[0]!.path)).toEqual([kept[0]])
   })
 
+  it('keeps another Mac’s backups in the same folder out of its count', async () => {
+    const otherMac = mkdtempSync(join(tmpdir(), 'pockagent-data-'))
+    const other = newDatabaseKey()
+    new SqliteChatStore(join(otherMac, 'chats.sqlite'), Date.now, { key: other }).close()
+    const theirs = await backUp({ dataDir: otherMac, key: other, folder, now: new Date(2026, 11, 1, 9) })
+    const store = await chats('Tax')
+    for (let day = 2; day <= KEEP_BACKUPS + 3; day++) {
+      await backUp({ dataDir, key, folder, now: new Date(2026, 11, day, 9) })
+    }
+    store.close()
+    expect(theirs.keyId).toBe(keyId(other))
+    expect(ownBackups(folder, key)).toHaveLength(KEEP_BACKUPS)
+    expect(ownBackups(folder, other).map((b) => b.path)).toEqual([theirs.path])
+    expect(listBackups(folder)).toHaveLength(KEEP_BACKUPS + 1)
+  })
+
+  it('keeps a new backup when an old one won’t go', async () => {
+    const store = await chats('Tax')
+    for (let day = 1; day <= KEEP_BACKUPS; day++)
+      await backUp({ dataDir, key, folder, now: new Date(2026, 11, day, 9) })
+    const oldest = listBackups(folder).at(-1)!
+    chmodSync(folder, 0o555)
+    try {
+      // The folder itself is read-only: no backup, and a sentence saying why.
+      await expect(backUp({ dataDir, key, folder, now: new Date(2026, 11, 20, 9) })).rejects.toThrow(
+        'can’t write to your backup folder',
+      )
+    } finally {
+      chmodSync(folder, 0o755)
+    }
+    chmodSync(oldest.path, 0o555)
+    try {
+      const made = await backUp({ dataDir, key, folder, now: new Date(2026, 11, 21, 9) })
+      expect(existsSync(join(made.path, 'chats.sqlite'))).toBe(true)
+    } finally {
+      chmodSync(oldest.path, 0o755)
+      store.close()
+    }
+  })
+
   it('says when the folder is gone, and leaves nothing half made when the copy fails', async () => {
     await expect(backUp({ dataDir, key, folder: join(folder, 'gone') })).rejects.toThrow('isn’t there any more')
     await expect(
@@ -96,6 +155,24 @@ describe('backups (11.7)', () => {
     restored.close()
     // Done: the next launch has nothing to do.
     expect(finishRestore(dataDir)).toBeNull()
+  })
+
+  it('leaves today’s chats in place when the backup can’t be read', async () => {
+    const store = await chats('Today')
+    const made = await backUp({ dataDir, key, folder })
+    store.close()
+    writeFileSync(restoreKeyPath(dataDir), 'the backup’s key')
+    stageRestore(dataDir, made.path)
+    chmodSync(join(made.path, 'chats.sqlite'), 0o000)
+    try {
+      expect(() => finishRestore(dataDir)).toThrow('couldn’t be read (EACCES), so your chats are as they were')
+    } finally {
+      chmodSync(join(made.path, 'chats.sqlite'), 0o644)
+    }
+    expect(readdirSync(dataDir).filter((f) => f.includes('restor'))).toEqual([])
+    const today = new SqliteChatStore(join(dataDir, 'chats.sqlite'), Date.now, { key })
+    expect((await today.listChats()).map((c) => c.title)).toEqual(['Today'])
+    today.close()
   })
 
   it('takes the key a backup from another Mac came with, and does nothing for a backup that’s gone', async () => {

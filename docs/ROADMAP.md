@@ -32,77 +32,12 @@ to each other. "Concept page" means the change adds or updates a page in
    done, let the model act through tools: MCP, skills, harnesses that edit code, the Mac's own
    apps, and running on its own.
 4. **Phase 10, done, reached further into your Mac:** where you came from, voice, the clipboard's
-   history, links and a command-line tool. Phase 11 organises a growing history.
+   history, links and a command-line tool. Phase 11, done, organised a growing history: pins,
+   tags, search filters, a vault, bookmarks, export and import, selecting several chats, and
+   backups. Phase 12 is still to be planned, from Ongoing and Later below.
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
-
-## Phase 11: Organizing chats
-
-The order agreed at the start of the phase (14 December 2026), one PR a task, in four groups with a
-review after each (the fourth's is the end-of-phase review):
-
-- **A. Moving around:** 1, 6, 9, 13 (archiving by itself skips pinned chats, so it follows 1), and
-  Review 1.
-- **B. Finding:** 2, 3, 5, and Review 2.
-- **C. Keeping things:** 10, 11, 12, and Review 3.
-- **D. Data in and out:** 4, 8 (exporting several builds on 4's export), 7, and the end-of-phase
-  review.
-
-Import (4) is tried on Liam's own ChatGPT and Claude exports, read from a scratch copy into a
-scratch data folder; nothing from them goes in the repo. Backups and the vault are tried in scratch
-folders.
-
-1. **Pin chats.** Done (11.1): a Pinned section at the top of the sidebar, in the order you pin
-   them (drag, or Move up and Move down, to reorder), from a row's ⋯ menu and ⌘K, with Undo. ⌘1 to
-   ⌘9 go to pinned chats, then the newest. Keep chats never erases a pinned chat. Star was dropped:
-   one mark is enough.
-2. **Tags.** Done (11.2): tags you give a chat from ⌘K's Tag chat… or its ⋯ menu, shown on rows,
-   one tag at a time in the sidebar's filter, found by search, renamed and deleted in Settings →
-   Tags. Hand-filed folders were dropped: "folder" already means a chat's working folder.
-3. **Search filters.** Done (11.3): `model:`, `has:`, `after:`/`before:`/`on:` and `#tag` in the
-   sidebar's search and Open chat…, applied by the store's search, with chips, a funnel menu and
-   ⌘K suggestions.
-4. **Export everything.** Done (11.4): Settings → Data (and ⌘K) exports your chats and setup as a
-   zip (the rows as the database keeps them, attachments as files) and imports one again, adding
-   only what isn't here, after a dialog saying what, with Undo. Importing ChatGPT and Claude
-   exports moved to Later (Liam: not important for now).
-5. **Cost by chat.** Done (11.5): a Chat table in the usage dashboard (the costliest ten, Show
-   all, each opening its chat) and ⌘K's Costliest chats… for this month; the log now notes a
-   temporary chat's calls, so they show as "Temporary chats" and the rest that are gone as
-   "Deleted chats".
-6. **Next and previous chat.** Done (11.6): ⌥⌘↓ and ⌥⌘↑ go down and up what the sidebar shows
-   (pinned first, within its filter), keep going while held, stop at the ends, and work while you
-   type.
-7. **Backups and restore.** Done (11.7): Settings → Data → Backups copies `chats.sqlite`, still
-   encrypted (`VACUUM INTO` in a worker thread; SQLite's backup API refuses an encrypted
-   database), and settings to a folder you pick, once a day, keeping the newest 7. Restore (in
-   Settings, or the welcome screen) replaces your chats and settings at a restart, setting the old
-   ones aside; another Mac's backup asks for its recovery code. No looking through folders on
-   first launch, and no API keys in it (a password for them is in Later).
-8. **Select several chats.** Done (11.8): ⌘-click, ⇧-click and ⌘A in the sidebar (not Open
-   chat…, where picking several is awkward), then a bar to archive, pin, tag, export (Markdown
-   files or a pockagent export) or delete them, each with one Undo. Settings → Data → Delete all
-   chats asks once, then has Undo.
-9. **Back and forward.** Done (11.9): ⌘[ and ⌘] through the chats you've opened (⌘[ closes
-   Settings first), with a run of ⌃Tab or ⌥⌘ arrows as one stop; also in ⌘K, on a mouse's side
-   buttons and as ‹ › in the header.
-10. **Export part of a chat.** Done (11.10): ⌘K's Export… (and a message's ⋯) asks what (the
-    selected message or the last reply, alone or with its question; everything from a message on;
-    the whole chat), then where (copy as Markdown, save as `.md`, open in your Markdown app). Save
-    to the vault comes with 11.
-11. **A vault.** Done (11.11): Settings → Vault picks a folder (or the first save asks), Export… →
-    Save to your vault writes a file per save with front matter (title, models, date, a link back,
-    tags), and ⌘K's Saved… searches what pockagent saved there; chat search doesn't. An Obsidian
-    vault works as it is.
-12. **Bookmarks** (Liam). Done (11.12): bookmark a message (its ⋯, B when selected, ⌘K) or an
-    image in one (its menu), and find them on ⌘K's Bookmarks…, which opens the chat at that
-    message, on that version's branch. Keep this chat moved to a save-to-disk icon, so the
-    bookmark icon means bookmarks.
-13. **Archive by itself.** Done (11.13): Settings → Chat → Archive chats (Never, or after 7, 30 or
-    90 days without a message), run in the window when it shows, at most once a day, with a toast
-    and Undo. Pinned chats, the one on screen, and ones with a draft, a queued message or a
-    running reply stay.
 
 ## Ongoing: accessibility
 
@@ -363,6 +298,12 @@ screen.
     (`source: pockagent`). A note filed into a subfolder, or older than 500 others, drops out.
     Walk subfolders, read only each file's front matter first, and cap pockagent's notes rather
     than all files.
+  - **Import a big export without holding it** (from the end-of-phase review of Phase 11).
+    Importing reads the whole zip into main (`readFile`), then `unzipSync` unpacks every file
+    beside it (`readExport` in `core/storage/export-file.ts`), so a 2 GB export of images takes
+    4 GB and can bring main down. Read the zip's directory first and unpack each attachment as
+    it's inserted (fflate's `Unzip`, or `yauzl`). Exporting builds `pockagent.json` as one
+    string, which V8 caps at about 500 MB: write the rows a table at a time too.
   - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
     the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
   - **Safari's private windows** (from 10.1). Safari's AppleScript doesn't say whether a window is
