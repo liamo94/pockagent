@@ -528,4 +528,4 @@ Phase 9, so they wait for release signing.
   so they wait for release signing. #241
 - **End-of-phase review:** the command-line tool follows only a reply made after its request (an
   earlier one changing could print instead), and never installs over a `pockagent` of your own;
-  Phase 10 leaves ROADMAP. #PR
+  Phase 10 leaves ROADMAP. #242
