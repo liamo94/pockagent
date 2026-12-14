@@ -160,10 +160,10 @@ a model that can't read PDFs, or a PDF to its text, doesn't read it again. The e
 2,500 tokens a page: `buildContext` notes its pages on the file part (under a `pockagent` key in
 `providerOptions`, which providers ignore), since the file itself doesn't say.
 
-Other apps go further for big documents. ChatGPT sends a whole file only when it fits in about
-110K tokens; bigger ones go into a search index, and each question gets back just the passages
-that match (retrieval, or RAG). Coding agents like Claude Code read a PDF a few pages at a time
-with a tool. Both need things pockagent doesn't have yet: an index, or tools (Phase 9).
+A document too long for that, past a quarter of the model's room as text, isn't sent whole at
+all (9.18): it goes as its outline, and the model searches it with tools, or each message brings the
+passages that match it. ChatGPT does the same past about 110K tokens. See
+[retrieval](retrieval.md).
 
 ## Office files
 

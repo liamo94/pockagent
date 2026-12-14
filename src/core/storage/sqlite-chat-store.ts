@@ -317,6 +317,8 @@ export const MIGRATIONS = [
    ALTER TABLE prompts ADD COLUMN scheduled_at INTEGER;`,
   // A chat started as a background task (9.14).
   `ALTER TABLE chats ADD COLUMN task INTEGER NOT NULL DEFAULT 0;`,
+  // A long document you said to send whole rather than have searched (9.18).
+  `ALTER TABLE attachments ADD COLUMN send_whole INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 /**
@@ -595,6 +597,7 @@ interface AttachmentRow {
   skill?: string | null
   /** 1 when it has text beside it: for an image, a description. */
   has_text?: number | null
+  send_whole?: number
 }
 
 const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
@@ -676,6 +679,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   ...(row.chat ? { chat: JSON.parse(row.chat) as AttachmentMeta['chat'] } : {}),
   ...(row.skill ? { skill: JSON.parse(row.skill) as AttachmentMeta['skill'] } : {}),
   ...(row.kind === 'image' && row.has_text ? { described: true } : {}),
+  ...(row.send_whole ? { sendWhole: true } : {}),
 })
 
 const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
@@ -971,7 +975,7 @@ export class SqliteChatStore implements ChatStore {
     const attachments = this.db
       .prepare(
         `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page, a.chat, a.skill,
-           a.extracted_text IS NOT NULL AS has_text FROM attachments a
+           a.send_whole, a.extracted_text IS NOT NULL AS has_text FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
@@ -1040,7 +1044,7 @@ export class SqliteChatStore implements ChatStore {
     const attachments = this.db
       .prepare(
         `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, chat, skill,
-           extracted_text IS NOT NULL AS has_text
+           send_whole, extracted_text IS NOT NULL AS has_text
          FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`,
       )
       .all(id) as AttachmentRow[]
@@ -1359,6 +1363,16 @@ export class SqliteChatStore implements ChatStore {
       .run(JSON.stringify(info), this.now(), attachmentId)
     this.changed(row.chat_id)
     return { chatId: row.chat_id, messageId: row.message_id }
+  }
+
+  async setSendWhole(attachmentId: string, whole: boolean): Promise<{ chatId: string; messageId: string } | null> {
+    const owner = await this.attachmentOwner(attachmentId)
+    if (!owner) return null
+    this.db
+      .prepare('UPDATE attachments SET send_whole = ?, updated_at = ? WHERE id = ?')
+      .run(whole ? 1 : 0, this.now(), attachmentId)
+    this.changed(owner.chatId)
+    return { chatId: owner.chatId, messageId: owner.messageId }
   }
 
   async getAttachmentData(

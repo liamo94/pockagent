@@ -97,6 +97,7 @@ export class WithTemporaryChats implements ChatStore {
     this.holding('attachment', id).setDocumentText(id, text, info)
   setDocumentPictures: ChatStore['setDocumentPictures'] = (id, send) =>
     this.holding('attachment', id).setDocumentPictures(id, send)
+  setSendWhole: ChatStore['setSendWhole'] = (id, whole) => this.holding('attachment', id).setSendWhole(id, whole)
   getAttachmentData: ChatStore['getAttachmentData'] = (id) => this.holding('attachment', id).getAttachmentData(id)
 
   /** Saved chats only: a temporary chat isn't searched. */

@@ -1,13 +1,14 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
-import { namedTranscript } from '@shared/audio'
 import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
 import { documentRuns, pictureMarker, picturePlan, type PictureGoing } from '@shared/documents'
 import { messageText } from '@shared/message-parts'
-import { noPdfText, pdfsAsFiles, sentPdfs } from '@shared/pdf'
+import { pdfsAsFiles, sentPdfs } from '@shared/pdf'
+import { isSearched } from '@shared/retrieval'
 import type { AttachmentMeta, ChatLink, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 import { deniedText } from '../tools/approval'
+import { documentText, indexOf, outlineOf, passageLabel, searchedNote, type SearchIndex } from './retrieval'
 
 /**
  * Context: everything the model sees on a turn. Models remember nothing between calls, so every
@@ -80,6 +81,12 @@ export async function buildContext(input: {
   skills?: string
   /** The chat has a folder its model can't change: it marks replies that needed to (9.17). */
   needsHarness?: boolean
+  /**
+   * Long documents (9.18): one whose text is over `over` tokens goes as its outline (searchOver in
+   * shared/retrieval.ts). With `tools`, the model searches it itself; without, the passages that
+   * best match each message go with it. Without this, every document goes whole.
+   */
+  documents?: { over: number; tools: boolean }
 }): Promise<BuiltContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -96,6 +103,7 @@ export async function buildContext(input: {
     plan: input.loadPictures ? picturePlan(input.messages, seesImages) : new Map(),
     load: input.loadPictures,
   }
+  const documents: Documents = { ...(input.documents ?? { over: Infinity, tools: true }), searched: [] }
   const messages: ModelMessage[] = []
   const messageIds: string[] = []
   const add = (id: string, ...some: ModelMessage[]): void => {
@@ -104,7 +112,7 @@ export async function buildContext(input: {
   }
   for (const message of sent) {
     if (message.role === 'user')
-      add(message.id, await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures))
+      add(message.id, await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures, documents))
     else if (message.role === 'assistant') add(message.id, ...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
@@ -228,6 +236,20 @@ const PIECE = { [PDF_PAGES_OPTION]: { attachment: true } }
 export const isAttachmentPiece = (part: { providerOptions?: Record<string, Record<string, unknown>> }): boolean =>
   part.providerOptions?.[PDF_PAGES_OPTION]?.attachment === true
 
+/** Long documents in this request (9.18): which go as outlines, and how the model reads them. */
+interface Documents {
+  over: number
+  tools: boolean
+  /** Those sent so far, in order, for the passages that go with each later message. */
+  searched: { name: string; index: SearchIndex }[]
+}
+
+/** The passages of each long document that best match a message, without tools (9.18). */
+const PASSAGES_A_MESSAGE = 6
+
+/** Kinds whose text can be searched: a document's, not an image's, a folder's, a chat's or a skill's. */
+const SEARCHABLE = new Set<AttachmentMeta['kind']>(['pdf', 'document', 'audio', 'page', 'text'])
+
 /** How Office files' pictures go in this request (picturePlan), and where they come from. */
 interface Pictures {
   plan: Map<string, PictureGoing[]>
@@ -247,12 +269,23 @@ async function userMessage(
   pdfFiles: Set<string>,
   seesImages: boolean,
   pictures: Pictures,
+  documents: Documents,
 ): Promise<ModelMessage> {
   const text = messageText(message)
-  if (message.attachments.length === 0) return { role: 'user', content: text }
+  const retrieving = !documents.tools && documents.searched.length > 0
+  if (message.attachments.length === 0 && !(retrieving && text.trim())) return { role: 'user', content: text }
   const content: Exclude<UserContent, string> = []
   for (const a of message.attachments) {
     const stored = await loadAttachment(a.id)
+    // A long document goes as its outline, with a note on how to read the rest (9.18).
+    if (stored && SEARCHABLE.has(a.kind) && !pdfFiles.has(a.id) && isSearched(a, documents.over)) {
+      const whole = documentText(a, stored)
+      const index = indexOf(a.id, whole)
+      content.push({ type: 'text', text: inlineFile(a.name, outlineOf(index)) })
+      content.push({ type: 'text', text: searchedNote(a.name, index, whole, documents.tools) })
+      documents.searched.push({ name: a.name, index })
+      continue
+    }
     if (a.kind === 'image' && !seesImages) {
       // Described when you asked (describe-image.ts); otherwise a line saying there was one.
       content.push({ type: 'text', text: stored?.text ? inlineImage(a.name, stored.text) : unseenImageText(a.name) })
@@ -261,17 +294,13 @@ async function userMessage(
     if (!stored) continue
     if (a.kind === 'image') content.push({ type: 'file', data: stored.data, mediaType: stored.mediaType })
     else if (a.kind === 'pdf' && pdfFiles.has(a.id)) content.push(pdfFile(a, stored.data))
-    else if (a.kind === 'pdf')
-      content.push({ type: 'text', text: inlineFile(a.name, stored.text || noPdfText(a.name)) })
+    else if (a.kind === 'pdf') content.push({ type: 'text', text: inlineFile(a.name, documentText(a, stored)) })
     else if (a.kind === 'document') content.push(...(await documentParts(a, stored, pictures)))
     else if (a.kind === 'audio')
       content.push({
         type: 'text',
         // With the names you gave its speakers, when it says who said what (8.14).
-        text: inlineFile(
-          a.name,
-          namedTranscript(stored.text ?? '', a.audio?.names) || `[${a.name} has no speech in it]`,
-        ),
+        text: inlineFile(a.name, documentText(a, stored)),
       })
     else if (a.kind === 'page' && a.page)
       content.push({ type: 'text', text: inlinePage(a.page, new TextDecoder().decode(stored.data)) })
@@ -284,6 +313,21 @@ async function userMessage(
     else {
       const body = new TextDecoder().decode(stored.data)
       content.push({ type: 'text', text: inlineFile(a.name, body) })
+    }
+  }
+  // Without tools, each message brings the passages of the long documents so far that best match
+  // it. They're picked by the message's own words, so the same message always brings the same
+  // ones and the prompt cache holds.
+  if (!documents.tools && text.trim()) {
+    for (const { name, index } of documents.searched) {
+      const found = index.search(text, PASSAGES_A_MESSAGE).sort((a, b) => a.passage.number - b.passage.number)
+      if (found.length === 0) continue
+      const body = found.map(({ passage }) => `[${passageLabel(passage)}]\n${passage.text}`).join('\n\n')
+      const numbers = found.map(({ passage }) => passage.number).join(', ')
+      content.push({
+        type: 'text',
+        text: `<file name="${attribute(name)}" passages="${numbers}">\n${fenced(body)}\n</file>`,
+      })
     }
   }
   if (text) content.push({ type: 'text', text })

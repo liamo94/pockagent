@@ -114,6 +114,20 @@ export const sendPictures = (file: Pick<AttachmentMeta, 'id' | 'name'>, send: bo
     ),
   )
 
+/**
+ * Sends a long document already in the chat whole from now on, or has it searched again (9.18),
+ * with Undo in the toast to switch it back.
+ */
+export const sendWhole = (file: Pick<AttachmentMeta, 'id' | 'name'>, whole: boolean): void =>
+  reportErrors(
+    api.attachments.sendWhole(file.id, whole).then(() =>
+      toast(whole ? `All of ${file.name} goes from now on.` : `${file.name} is searched from now on.`, {
+        description: 'The next reply writes the chat to the cache again.',
+        action: { label: 'Undo', onClick: () => reportErrors(api.attachments.sendWhole(file.id, !whole)) },
+      }),
+    ),
+  )
+
 /** Has an image already in the chat described for models that can't see (6.29), and says so. */
 export const describeSentImage = (image: Pick<AttachmentMeta, 'id' | 'name'>): void => {
   const describing = toast.loading(`Describing ${image.name}…`)

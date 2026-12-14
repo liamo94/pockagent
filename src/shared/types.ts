@@ -423,6 +423,8 @@ export interface AttachmentMeta {
   skill?: SkillLink
   /** An image described for models that can't see (6.29): they read the description in its place. */
   described?: boolean
+  /** A long document you chose to send whole rather than have searched (9.18). */
+  sendWhole?: boolean
 }
 
 /**

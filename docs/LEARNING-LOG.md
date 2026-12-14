@@ -8,6 +8,25 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-14: a model doesn't need the whole document (9.18 Search long documents)
+
+- **Context is a budget, and a long document spends it on every message.** A 284,000-character
+  contract sent whole made every request about 73,000 tokens. Searched, the chat was about 3,000,
+  plus what the model chose to read. Every request resends everything, so what goes whole is paid
+  for again with each message.
+- **Two answers to "which part matters?"** Retrieval (RAG) picks passages before the request, by
+  matching the question's words. It works with any model but can't recover from a miss. A model with
+  tools picks for itself: it searches, reads, searches again with other words. That's an agent, and
+  it's how Claude Code reads a big codebase without loading it.
+- **Old search still works.** BM25 (1990s) finds the one clause in 450 passages in a millisecond,
+  scoring rare words highest. It misses synonyms, which is what embeddings (search by meaning) are
+  for. A model writing its own searches makes up for much of that.
+- **Picking passages stably keeps the cache.** Passages chosen from each message's own words are the
+  same every time that message is sent, so the request's start doesn't change and the prompt cache
+  holds.
+
+See [retrieval](concepts/retrieval.md).
+
 ## 2026-12-14: what a model reads depends on what the app runs (9.20 Pages that need JavaScript)
 
 - **"The model can't read that page" is usually the app.** Many sites send an empty shell and build

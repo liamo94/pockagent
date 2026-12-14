@@ -1805,6 +1805,36 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     clipboard when it runs.
   - **Follow-ups** (FEATURES, ROADMAP): choosing which tools a chat or model gets, asking before
     quitting with tasks running, only the task counting as a task, Shortcuts in local-only mode.
+- **Search long documents** (9.18, `core/ai/context/retrieval.ts`, `core/ai/tools/documents.ts`,
+  `shared/retrieval.ts`; Liam's choices, all as recommended). See [retrieval](concepts/retrieval.md).
+  - **Long is a quarter of the model's room:** a document whose text is over `roomToSend × 0.25`
+    tokens (34K for a 200K Claude model, 8K for a 32K local one) isn't sent whole. It scales with
+    the model, so a small local model is helped most. Counted from what's saved about the file (its
+    characters, or words for pages and transcripts), so the chip and the request agree.
+  - **Any long text:** PDFs going as text, Office and iWork files, text files, pages, transcripts.
+    Not a folder's tree, a linked chat or a skill. A PDF going as the file isn't (it fits by then).
+  - **What goes in its place:** its outline (headings with the passage each starts in, and its first
+    passage) in its `<file>` tag, then pockagent's note after the tag saying how long it is and how
+    to read the rest. An Office file's pictures don't go with the outline.
+  - **With tools, the model searches** (`search_document`: 8 best passages; `read_document`: up to
+    20 passages by number). Given only when the chat has a long document and the model gets our
+    tools. They don't ask: they read what you attached, on the Mac. Not counted as outside text, as
+    an attached file sent whole isn't (a page you attached already counts, 9.19).
+  - **Without tools, retrieval (RAG):** each message brings the 6 passages of each long document
+    before it that best match its own words. Picked by that message's words, so the same message
+    always brings the same ones and the prompt cache holds. For Apple Intelligence, Claude Code
+    working in the folder (its own tools only) and models that can't take ours.
+  - **Keyword search (BM25) for now,** on the Mac, instant and free: lower case, no accents,
+    plurals made singular. Search by meaning (embeddings) is a follow-up with memory by relevance.
+  - **Passages of about 1,600 characters** (400 tokens), cut at paragraph breaks and at headings,
+    each with the PDF page it starts on and its heading. Indexes are kept for the last 8 documents
+    used, so each request doesn't index again.
+  - **Send all of it** (chip menu in the chat, `attachments.sendWhole`, saved as `send_whole`): sends
+    it whole from now on, with Undo; "Search it from now on" goes back. The chip says "searched" or
+    "all of it". The composer's counter counts a long document at about 3,000 tokens
+    (`SEARCHED_TOKENS`), not all of it.
+  - **Mock** reads your own words (a message's last text) to pick what to do, so its scenarios work
+    with a file attached; `search-document …` and `read-document 3 5` call the tools.
 - **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
   See [tools](concepts/tools.md#running-code-911).
   - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in

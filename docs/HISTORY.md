@@ -471,3 +471,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.20 Pages that need JavaScript:** a page whose plain fetch is nearly empty is loaded again in a
   hidden, signed-out window that runs its scripts, for attached links and `fetch_page`; a switch in
   Settings → Tools. #228
+- **9.18 Search long documents:** a document over a quarter of the model's room goes as its outline;
+  `search_document` and `read_document` (BM25) for models with tools, the matching passages with
+  each message for those without; Send all of it on the chip. #PR

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { composerCount, estimateDraft, IMAGE_TOKENS } from './token-estimate'
+import { composerCount, estimateDraft, IMAGE_TOKENS, SEARCHED_TOKENS } from './token-estimate'
 
 const bytes = (n: number) => new Uint8Array(n)
 
@@ -14,6 +14,15 @@ describe('estimateDraft', () => {
     // 400 bytes, the name and about 20 characters of <file> tag around them.
     const file = { kind: 'text' as const, name: 'a.md', data: bytes(400) }
     expect(estimateDraft('', [image, file])).toBe(4 + IMAGE_TOKENS + Math.ceil(424 / 4))
+  })
+
+  it('counts a document too long to send whole as its outline, since it’s searched (9.18)', () => {
+    const book = { kind: 'text' as const, name: 'book.txt', data: bytes(400_000) }
+    const tree = { kind: 'folder' as const, name: 'src', data: bytes(400_000) }
+    expect(estimateDraft('', [book], undefined, false, 34_000)).toBe(4 + SEARCHED_TOKENS)
+    expect(estimateDraft('', [book])).toBe(4 + Math.ceil(400_028 / 4))
+    // A folder's tree isn't a document: it goes whole.
+    expect(estimateDraft('', [tree], undefined, false, 34_000)).toBe(4 + Math.ceil(400_023 / 4))
   })
 
   it('counts a Word or PowerPoint file’s pictures for a model that sees, up to a file’s cap (8.10)', () => {

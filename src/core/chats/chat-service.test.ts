@@ -294,6 +294,61 @@ describe('ChatService', () => {
     expect((await store.listMessages(chat.id)).map((m) => m.role)).toEqual(['user', 'assistant'])
   })
 
+  describe('long documents (9.18)', () => {
+    // Over a quarter of a 200K model's room: about 40K tokens.
+    const filler = Array.from({ length: 2000 }, (_, i) => `Ordinary clause ${i} about nothing much.`).join('\n\n')
+    const notes = {
+      kind: 'text' as const,
+      name: 'contract.txt',
+      mediaType: 'text/plain',
+      data: new TextEncoder().encode(`${filler}\n\nThe notice period is ninety days.\n\n${filler}`),
+    }
+    const texts = (call: { prompt: { role: string; content: unknown }[] }) =>
+      (call.prompt[1]!.content as { type: string; text?: string }[]).map((p) => p.text ?? '')
+
+    it('without tools, sends its outline and the passages that match, until you say to send all of it', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Ninety days.']) })
+      const { store, service, unseen } = setup(chatModel, { readsPdf: true })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'What is the notice period?', [notes])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+      const [outline, note, passages, question] = texts(chatModel.doStreamCalls[0]!)
+      expect(outline).toMatch(/^<file name="contract.txt">\nStart \(Passage 1\)/)
+      expect(note).toContain('contract.txt is too long to send whole')
+      expect(passages).toContain('The notice period is ninety days.')
+      expect(question).toBe('What is the notice period?')
+
+      const [sent] = (await store.listMessages(chat.id))[0]!.attachments
+      await service.sendWhole(sent!.id, true)
+      await service.send(chat.id, 'Thanks', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+      expect(texts(chatModel.doStreamCalls[1]!)[0]).toContain('Ordinary clause 1999')
+      await expect(service.sendWhole('missing', true)).rejects.toThrow('no longer in the chat')
+    })
+
+    it('with tools, sends its outline and gives the model search_document and read_document', async () => {
+      const tools = new ToolRegistry()
+      tools.register(
+        defineTool({
+          name: 'lookup',
+          description: 'Looks something up.',
+          inputSchema: z.object({}),
+          needsApproval: false,
+          execute: async () => 'found',
+        }),
+      )
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Let me look.']) })
+      const { store, service, unseen } = setup(chatModel, { readsPdf: true, tools })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'What is the notice period?', [notes])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce())
+      const call = chatModel.doStreamCalls[0]!
+      expect(texts(call)).toHaveLength(3)
+      expect(texts(call)[1]).toContain('Use search_document')
+      expect(call.tools?.map((t) => t.name)).toEqual(['lookup', 'search_document', 'read_document'])
+    })
+  })
+
   describe('PDFs already in the chat', () => {
     // A 200K model gets 27 pages as files, so of two 20-page PDFs only the newer goes as the file.
     const book = (name: string) => ({

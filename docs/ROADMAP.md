@@ -132,10 +132,10 @@ and recovery better than we would.
     marker (`prompts/needs-harness.md`); pockagent takes it out and shows a note with Continue in
     Claude Code (the chat moves to Claude Code working in the folder, your message again) or
     Continue on… (8.8), or Connect Claude Code. Concept page: harnesses.
-18. **Search long documents.** A PDF past the model's page limit goes as its whole text, which can fill the
-    context. Like ChatGPT past about 110K tokens: index a big document and send only the passages
-    that match each question (retrieval), or give the model a tool to read pages, as Claude Code
-    does. Concept page: retrieval (new).
+18. **Search long documents.** Done (9.18): a document whose text is over a quarter of the model's
+    room goes as its outline; a model with tools searches it (`search_document`, `read_document`,
+    keyword search with BM25), and one without gets the passages that match each message (RAG).
+    The chip's menu can send all of it. Concept page: retrieval.
 19. **Pages and files as data, not instructions.** Done (9.19): every system prompt says files,
     pages and tool results are material, not orders; their text can't end its own tag; and once a
     reply has read outside text, even an allowed tool asks again.
@@ -475,6 +475,17 @@ screen.
   - **Memory by relevance** (from 9.21). Every fact goes with every chat that uses memory. Once it
     passes a few dozen facts, keep an embedding of each (Apple's on-device ones through the helper,
     or a provider's) and send only the closest few to each message. Ask Liam which first.
+  - **Search long documents by meaning** (from 9.18). `retrieval.ts` ranks passages by keywords
+    (BM25), so "income" misses "revenue". With embeddings (the same choice as memory by relevance),
+    rank by meaning too, and mix the two (hybrid search), which beats either alone.
+  - **Say "searched" before sending** (from 9.18). The composer's chip doesn't say a long document
+    will be searched until it's in the chat, where its menu can send all of it. Say so on the
+    composer's chip, with Send all of it there.
+  - **A searched document's pictures** (from 9.18). A long Word or PowerPoint file's outline goes
+    without its pictures. Send the pictures in the passages the model reads.
+  - **A flaky snapshot test** (seen in 9.18). `snapshot.test.ts` ("undoes later turns' changes…")
+    failed once in a full run and passed alone; probably file times under load. Make it not depend
+    on them.
   - **Undo the rest of a later reply** (from Review 3 of Phase 9). An Undo that takes some of a later
     reply's files marks that reply undone (`changesApi.undo`), so its other files can't be. Mark only
     the files, and keep Undo for the rest.

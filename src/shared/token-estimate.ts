@@ -35,6 +35,12 @@ export function roomToSend({ context, input, output }: ModelLimits): number {
   return room > 0 ? room : context
 }
 
+/**
+ * About what a long document that's searched rather than sent whole costs a request (9.18): its
+ * outline, and the passages that go with a message or that the model reads.
+ */
+export const SEARCHED_TOKENS = 3000
+
 /** Each message carries a few tokens of wrapping (its role and where it starts and ends). */
 export const MESSAGE_TOKENS = 4
 
@@ -56,9 +62,15 @@ export function estimateDraft(
   attachments: Pick<AttachmentInput, 'kind' | 'name' | 'data' | 'pdf' | 'document' | 'audio' | 'noPictures'>[],
   pdfAsFile: (index: number) => boolean = () => false,
   seesImages = false,
+  /** A document's text over this many tokens is searched, not sent whole (searchOver, 9.18). */
+  searchedOver = Infinity,
 ): number {
   if (!text.trim() && attachments.length === 0) return 0
-  const wrapped = (chars: number, name: string): number => Math.ceil((chars + name.length + 20) / CHARS_PER_TOKEN)
+  const whole = (chars: number, name: string): number => Math.ceil((chars + name.length + 20) / CHARS_PER_TOKEN)
+  const wrapped = (chars: number, name: string): number => {
+    const tokens = whole(chars, name)
+    return tokens > searchedOver ? SEARCHED_TOKENS : tokens
+  }
   return attachments.reduce(
     (total, a, i) => {
       if (a.kind === 'image') return total + IMAGE_TOKENS
@@ -74,6 +86,8 @@ export function estimateDraft(
       }
       // Audio goes as its transcript; until it has one, it adds nothing.
       if (a.kind === 'audio') return total + (a.audio ? wrapped(a.audio.transcript.length, a.name) : 0)
+      if (a.kind === 'folder' || a.kind === 'chat' || a.kind === 'skill')
+        return total + whole(a.data.byteLength, a.name)
       if (a.kind !== 'pdf') return total + wrapped(a.data.byteLength, a.name)
       // Until main has read it, guess one page.
       const pdf = a.pdf ?? { pages: 1, chars: 0 }
