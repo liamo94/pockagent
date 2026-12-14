@@ -601,4 +601,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **11.8 Several chats at once:** ⌘-click, ⇧-click and ⌘A pick chats in the sidebar, as in
   Finder, and a bar archives, pins, tags, exports (Markdown files or a pockagent export) or
   deletes them, each with one Undo; Settings → Data → Delete all chats asks once, then has Undo.
-  #PR
+  #257
