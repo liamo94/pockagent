@@ -510,4 +510,4 @@ each time.
   read" toast for a browser with no window. #235
 - **10.4 Voice input and reading aloud:** the mic (in the composer and quick window, or ⌘⇧D) records
   and the chosen transcriber writes it into the composer; replies are read aloud in the Mac's voice,
-  by a button and by themselves after you speak. #PR
+  by a button and by themselves after you speak. #236
