@@ -585,4 +585,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   link back to the chat, tags); ⌘K's Saved… searches what pockagent saved there. #253
 - **11.12 Bookmarks:** bookmark a message (its ⋯, B when selected, ⌘K) or an image in one, and
   find them on ⌘K's Bookmarks…, which opens the chat at that version; Keep this chat moved to a
-  save-to-disk icon. #PR
+  save-to-disk icon. #254
