@@ -631,3 +631,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.2 Menus that animate:** `tw-animate-css` turns on the shadcn animations: menus, pickers,
   dialogs, ⌘K, tooltips and the / and @ menus fade in with a slight scale and slide in 150 ms,
   toasts move in 180 ms, and with Reduce Motion they only fade. #262
+- **12.3 Smooth expand and collapse:** ⌘⇧E fades the window's content out, changes size in one
+  step rather than with macOS's frame animation, and fades it back in with the sidebar in place,
+  about 180 ms; text no longer rewraps as the window grows, and the sidebar no longer pops in
+  partway. The screenshot scripts wait for main's IPC handler, which a launch could beat. #263

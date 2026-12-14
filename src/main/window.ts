@@ -26,6 +26,8 @@ const QUICK_WIDTH = 600
 const QUICK_MIN_HEIGHT = 56
 /** How much of the screen's height a long answer can take before it scrolls. */
 const QUICK_MAX_SHARE = 0.6
+/** ⌘⇧E waits this long for the content to fade out (App.tsx) before changing size. */
+const FADE_OUT_MS = 70
 
 /**
  * Where to open: next to the mouse (hotkey), under the menu bar icon (click), or where it was when
@@ -40,6 +42,9 @@ export type Anchor = { type: 'cursor' } | { type: 'tray'; bounds: Rectangle } | 
 export class ChatWindow {
   readonly win: BrowserWindow
   private expanded = false
+  /** Expanding or collapsing waits for the content to fade out; a second ⌘⇧E meanwhile undoes it. */
+  private expandTo: boolean | undefined
+  private expandTimer: NodeJS.Timeout | undefined
   private pinned: boolean
   /** Shrunk to the compact answer view (quick answers, acting on selected text). */
   private quick = false
@@ -304,15 +309,33 @@ export class ChatWindow {
     else this.show(anchor)
   }
 
+  /**
+   * Fades the content out, changes size in one step, and lets the UI fade it back in with the new
+   * layout (12.3). Animating the window's frame made the page lay itself out on every frame, so text
+   * rewrapped as it grew and the sidebar popped in partway.
+   */
   toggleExpanded(): void {
-    this.expanded = !this.expanded
-    const [width, height] = this.state.windowSize(this.mode)
-    const current = this.win.getBounds()
-    const area = screen.getDisplayMatching(current).workArea
-    // Grow around the window's centre, then keep it on screen.
-    const x = Math.round(current.x + current.width / 2 - width / 2)
-    const y = Math.round(current.y + current.height / 2 - height / 2)
-    this.win.setBounds(clamp({ x, y, width, height }, area), true)
+    this.expandTo = !(this.expandTo ?? this.expanded)
+    if (this.expandTimer) return
+    if (!this.win.isVisible()) return this.applyExpanded()
+    this.send({ type: 'window-resizing' })
+    this.expandTimer = setTimeout(() => this.applyExpanded(), FADE_OUT_MS)
+  }
+
+  private applyExpanded(): void {
+    this.expandTimer = undefined
+    const expanded = this.expandTo ?? this.expanded
+    this.expandTo = undefined
+    if (expanded !== this.expanded) {
+      this.expanded = expanded
+      const [width, height] = this.state.windowSize(this.mode)
+      const current = this.win.getBounds()
+      const area = screen.getDisplayMatching(current).workArea
+      // Around the window's centre, then kept on screen.
+      const x = Math.round(current.x + current.width / 2 - width / 2)
+      const y = Math.round(current.y + current.height / 2 - height / 2)
+      this.win.setBounds(clamp({ x, y, width, height }, area))
+    }
     this.sendMode()
   }
 

@@ -117,11 +117,9 @@ Scores at the baseline (12.1):
    components already asked for. Menus, pickers, dialogs, ⌘K, tooltips and the / and @ menus fade
    in with a slight scale and a 2px slide, 150 ms; toasts move in 180 ms; with Reduce Motion they
    only fade.
-3. **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)`
-   (`main/window.ts`) while the page lays itself out again on every frame, so text rewraps as the
-   window grows, and the sidebar pops in partway through, when the `window-mode` message arrives.
-   Options: tell the UI first and let the sidebar slide in over a message column that keeps its
-   width, or resize without the animation and cross-fade. Try it with a long chat open.
+3. **Smooth expand and collapse.** Done (12.3): ⌘⇧E fades the content out, changes size in one
+   step and fades it back in with the sidebar in place, about 180 ms, so nothing rewraps or pops in
+   on screen.
 4. **Sizes as tokens, one set of states.** One spacing scale, type scale and set of corner radii
    as theme tokens in `styles.css`, with the one-off sizes (`text-[11px]` is used 48 times) moved
    onto them. Every button, row and menu item gets the same hover, pressed, focus and disabled

@@ -168,6 +168,8 @@ export interface Draft {
 const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
 
 let nextAttachmentKey = 0
+/** Brings the content back should a new size never come (12.3). */
+let resizingTimer: ReturnType<typeof setTimeout> | undefined
 /** A file for the composer, with a thumbnail URL if it's an image. Revoke the URL once it's gone. */
 export function draftAttachment(input: AttachmentInput): DraftAttachment {
   const url =
@@ -296,6 +298,8 @@ interface State {
   /** ⌘K, open on a page or its top level; `messageId` is the message a page is about (Export…, 11.10). */
   palette: { page: PalettePage | null; query?: string; messageId?: string } | null
   expanded: boolean
+  /** The window is changing size (⌘⇧E): its content is faded out until the new layout is in (12.3). */
+  resizing: boolean
   pinned: boolean
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
   sidebarHidden: boolean
@@ -1040,11 +1044,17 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'open-chat':
         void get().openChat(event.chatId)
         break
+      case 'window-resizing':
+        set({ resizing: true })
+        clearTimeout(resizingTimer)
+        resizingTimer = setTimeout(() => set({ resizing: false }), 1000)
+        break
       case 'window-mode':
         // Leaving the answer view without asking (Esc, clicking away) lets go of ⌃⌥S's screenshot.
         if (!event.quick) setQuickShot(null)
         // The inspector and usage need the room, so collapsing the window goes back to the chat.
         set((s) => ({
+          resizing: false,
           expanded: event.expanded,
           pinned: event.pinned,
           quick: event.quick,
@@ -1140,6 +1150,7 @@ export const useStore = create<StoreState>()((set, get) => {
     view: 'chat',
     palette: null,
     expanded: false,
+    resizing: false,
     pinned: false,
     sidebarHidden: false,
     clipboardOffer: null,

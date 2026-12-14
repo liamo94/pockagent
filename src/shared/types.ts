@@ -1226,6 +1226,8 @@ export type AppEvent =
   | { type: 'run-command'; id: WindowCommandId }
   /** `quick`: shrunk to the compact answer view, for a quick answer or acting on selected text. */
   | { type: 'window-mode'; expanded: boolean; pinned: boolean; quick: boolean }
+  /** The window is about to change size (⌘⇧E): its content fades out until the next window-mode (12.3). */
+  | { type: 'window-resizing' }
   | { type: 'toast'; message: string; kind: 'info' | 'error' }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */
   | { type: 'requests-changed' }
