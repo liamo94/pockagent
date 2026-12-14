@@ -8,6 +8,7 @@ import {
   GlobeIcon,
   MessagesSquareIcon,
   SparklesIcon,
+  AppWindowIcon,
   TerminalIcon,
   LoaderCircleIcon,
   ScanTextIcon,
@@ -104,6 +105,7 @@ export function AttachmentChip({
   page,
   chat,
   skill,
+  app,
   waiting,
   unseen,
   described,
@@ -134,6 +136,8 @@ export function AttachmentChip({
   chat?: ChatLink
   /** A skill you picked for the message (9.8): its name is the name. */
   skill?: boolean
+  /** The app you opened pockagent from (10.1): its name is the name. */
+  app?: boolean
   /** What it's doing while it can't be sent yet: "Transcribing…", "Fetching…". */
   waiting?: string
   /** Opening it, and its ⋯ menu. None while it's still `waiting`. */
@@ -154,9 +158,11 @@ export function AttachmentChip({
         ? MessagesSquareIcon
         : skill
           ? SparklesIcon
-          : command !== null
-            ? TerminalIcon
-            : FileTextIcon
+          : app
+            ? AppWindowIcon
+            : command !== null
+              ? TerminalIcon
+              : FileTextIcon
   const open = waiting ? undefined : actions?.open
   const menu = attachmentMenu(name, waiting ? undefined : actions, 'absolute -top-1.5 right-4')
   return menu.wrap(
@@ -203,6 +209,7 @@ export function AttachmentChip({
               </div>
             )}
             {skill && !waiting && <div className="truncate text-muted-foreground">Skill</div>}
+            {app && <div className="truncate text-muted-foreground">The app you’re in</div>}
             {lines && <div className="truncate text-muted-foreground">{rangeLabel(lines.range)}</div>}
             {pdf && <PdfLine pdf={pdf} />}
             {document && <DocumentLine name={name} document={document} seesImages={seesImages} />}

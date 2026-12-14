@@ -14,6 +14,8 @@ import { PictureReader } from '@core/ai/context/office-pictures'
 import { ScanReader } from '@core/ai/context/scans'
 import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
+import { automationAccess, cameFrom } from '@core/came-from'
+import type { CameFrom } from '@shared/came-from'
 import { openTools } from '@core/ai/tools/open-on-mac'
 import { findPython, inWorker } from '@core/ai/tools/run-code'
 import { calendarTools, reminderTools } from '@core/ai/tools/mac-calendar'
@@ -248,6 +250,18 @@ async function start(): Promise<void> {
   const runHelper = helperAt(helper)
   // Your calendar and reminders (9.10), through EventKit in the helper, which macOS asks about.
   const eventKit = process.platform === 'darwin' ? eventKitWith(runHelper) : null
+  // What the app you opened pockagent from offers (10.1). Only `asking` lets macOS ask.
+  const readCameFrom = (asking = false): Promise<CameFrom | null> =>
+    cameFrom(
+      {
+        app: () => platform.frontmostApp(),
+        access: (bundleId) =>
+          process.platform === 'darwin' ? automationAccess(runHelper, bundleId) : Promise.resolve('denied'),
+        tab: (bundleId, waitForYou) => platform.browserTab(bundleId, waitForYou),
+        finderSelection: (waitForYou) => platform.finderSelection(waitForYou),
+      },
+      { asking },
+    ).catch(() => null)
   // Scanned PDF pages, read by Vision through the helper (8.9).
   const scans = new ScanReader(process.platform === 'darwin' ? recognizeWith(runHelper) : null)
   // Word's and PowerPoint's pictures, taken out in the worker and shrunk by the helper (8.10).
@@ -480,6 +494,10 @@ async function start(): Promise<void> {
     void (chip === 'off' ? Promise.resolve(null) : clipboard.offer())
       .catch(() => null)
       .then((offer) => emit({ type: 'window-shown', clipboard: chipOffer(offer, chip), back }))
+    // Back from a screenshot, the app in front is the one you were already in. Sent on its own, so
+    // asking a busy app never holds up the window.
+    if (!back && settings.settings.cameFromChip !== 'off')
+      void readCameFrom().then((offer) => emit({ type: 'came-from', cameFrom: offer }))
   })
 
   function openChat(chatId: string): void {
@@ -608,6 +626,7 @@ async function start(): Promise<void> {
     databaseSize: () => chatsFile.size(),
     helper: runHelper,
     eventKit,
+    cameFrom: readCameFrom,
     scans,
     pictures,
     tools,

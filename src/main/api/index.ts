@@ -2,6 +2,7 @@ import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 import { attachmentsApi } from './attachments'
 import { chatsApi } from './chats'
+import { cameFromApi } from './came-from'
 import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
 import { foldersApi } from './folders'
@@ -41,6 +42,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   folders: foldersApi(ctx),
   handoff: handoffApi(ctx),
   clipboard: clipboardApi(ctx),
+  cameFrom: cameFromApi(ctx),
   window: windowApi(ctx),
   quick: quickApi(ctx),
   commands: commandsApi(ctx),

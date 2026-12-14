@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-14: a model can't see your screen (10.1 Where you came from)
+
+- **What you mean depends on where you are, and the model doesn't know where you are.** "Summarise
+  this" from a browser means the tab; "why won't this build?" from Xcode means code. Chat apps that
+  feel clever about this are sending context you didn't type: the page, the app, the selection. A
+  model only knows what's in its request, so the app decides how much of your situation reaches it.
+- **Every piece of that context is a choice about privacy.** pockagent offers it as a chip you
+  click rather than sending it by itself, never offers a private window's page, and says the app's
+  name in its own words, so the model can't mistake it for something the app wrote.
+
+See [context](concepts/context.md#where-you-came-from).
+
 ## 2026-12-14: a retrieval budget is a share of the window (Phase 9 end-of-phase review)
 
 - **Six passages is a lot or nothing, depending on the model.** RAG sent each message the 6 passages

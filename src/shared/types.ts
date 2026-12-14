@@ -1,4 +1,5 @@
 // Types shared by the main process and the UI.
+import type { CameFrom } from './came-from'
 import type { ChatStatus } from './chat-status'
 import type { DocumentFormat } from './documents'
 import type { Spending } from './spending'
@@ -304,7 +305,18 @@ export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'error'
  * A 'folder' is its file tree as text; the files ticked in it are attachments of their own. 'audio'
  * goes as its transcript, and a 'page' (from a link) as its article in Markdown.
  */
-export type AttachmentKind = 'image' | 'text' | 'pdf' | 'document' | 'folder' | 'audio' | 'page' | 'chat' | 'skill'
+export type AttachmentKind =
+  | 'image'
+  | 'text'
+  | 'pdf'
+  | 'document'
+  | 'folder'
+  | 'audio'
+  | 'page'
+  | 'chat'
+  | 'skill'
+  /** The app you opened pockagent from (10.1): its name, and its bundle ID as the data. */
+  | 'app'
 
 /**
  * Another chat linked into a message (8.4): which one, its title then, and whether its summary or
@@ -1114,6 +1126,8 @@ export type AppEvent =
    * pockagent, and focus went back to the app it hid in front of.
    */
   | { type: 'window-shown'; clipboard: ClipboardOffer | null; back: boolean }
+  /** What the app you opened pockagent from offers the composer (10.1); null for nothing. */
+  | { type: 'came-from'; cameFrom: CameFrom | null }
   | { type: 'open-chat'; chatId: string }
   /** Run a command in the UI (shared/commands.ts), e.g. one started by a global shortcut. */
   | { type: 'run-command'; id: WindowCommandId }

@@ -8,8 +8,8 @@ import { withAudioFile, withAudioFolder } from '@core/lib/audio-files'
 import { copySelection, type Copied, type SelectionClipboard } from '@core/selection/copy-selection'
 import { afinfoSeconds } from '@shared/audio'
 import { isPrivateClipboard } from '../clipboard'
+import { BROWSERS } from '@shared/came-from'
 import type { Platform } from './index'
-import { notYet } from './not-yet'
 
 const run = promisify(execFile)
 
@@ -64,6 +64,54 @@ function run(argv) {
 
 const jxa = async (script: string, ...args: string[]): Promise<string> =>
   (await run('osascript', ['-l', 'JavaScript', '-e', script, ...args])).stdout.replace(/\n$/, '')
+
+/**
+ * A script that asks another app something (10.1): given up on after 5 seconds, so a busy app can't
+ * keep its chip waiting, or 2 minutes when macOS may be asking you whether pockagent may.
+ */
+const appleEvents = async (waitForYou: boolean, script: string, ...args: string[]): Promise<string> =>
+  (
+    await run('osascript', ['-l', 'JavaScript', '-e', script, ...args], { timeout: waitForYou ? 120_000 : 5000 })
+  ).stdout.trim()
+
+/**
+ * A browser's front tab as JSON (10.1), by how its dictionary has it: Chromium's say a window is
+ * incognito, Arc's too; Safari's dictionary doesn't say whether a window is private.
+ */
+const TAB_OF = {
+  safari: `function run(argv) {
+  const doc = Application(argv[0]).documents[0]
+  if (!doc.exists()) return ''
+  return JSON.stringify({ url: doc.url() || '', title: doc.name() || '', private: false })
+}`,
+  chromium: `function run(argv) {
+  const win = Application(argv[0]).windows[0]
+  if (!win.exists()) return ''
+  const tab = win.activeTab()
+  return JSON.stringify({ url: tab.url() || '', title: tab.title() || '', private: win.mode() === 'incognito' })
+}`,
+  arc: `function run(argv) {
+  const win = Application(argv[0]).windows[0]
+  if (!win.exists()) return ''
+  const tab = win.activeTab()
+  return JSON.stringify({ url: tab.url() || '', title: tab.title() || '', private: !!win.incognito() })
+}`,
+}
+
+/** Finder's selected files and folders, as paths. */
+const FINDER_SELECTION = `function run() {
+  const paths = Application('com.apple.finder').selection().map((item) => {
+    const url = item.url()
+    if (!url.startsWith('file://')) return null
+    try {
+      const path = decodeURIComponent(url.slice('file://'.length))
+      return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
+    } catch (e) {
+      return null
+    }
+  })
+  return JSON.stringify(paths.filter(Boolean))
+}`
 
 /** Presses ⌘C for copySelection (PRESS_COPY). */
 async function pressCopy(): Promise<Copied> {
@@ -225,5 +273,26 @@ export const mac: Platform = {
   openInGhostty: async (folder, command) => {
     await run('open', ['-na', 'Ghostty', '--args', `--working-directory=${folder}`, '-e', command])
   },
-  frontmostApp: notYet,
+  // lsappinfo lists apps front to back, so this works whether or not pockagent's window has come
+  // forward yet: the first that isn't pockagent.
+  frontmostApp: async () => {
+    const { stdout } = await run('lsappinfo', ['visibleProcessList'])
+    for (const asn of [...stdout.matchAll(/ASN:0x[0-9a-f]+-0x[0-9a-f]+/gi)].slice(0, 3).map((m) => m[0])) {
+      const info = (await run('lsappinfo', ['info', '-only', 'pid', '-only', 'bundleid', '-only', 'name', asn])).stdout
+      const pid = Number(/pid = (\d+)/.exec(info)?.[1])
+      const bundleId = /bundleID="([^"]+)"/.exec(info)?.[1]
+      const name = /^"([^"]+)" ASN/m.exec(info)?.[1]
+      if (pid === process.pid || !bundleId || !name) continue
+      return { name, bundleId }
+    }
+    return null
+  },
+  browserTab: async (bundleId, waitForYou = false) => {
+    const kind = BROWSERS[bundleId]?.kind
+    if (!kind) return null
+    const said = await appleEvents(waitForYou, TAB_OF[kind], bundleId)
+    return said ? (JSON.parse(said) as { url: string; title: string; private: boolean }) : null
+  },
+  finderSelection: async (waitForYou = false) =>
+    JSON.parse((await appleEvents(waitForYou, FINDER_SELECTION)) || '[]') as string[],
 }

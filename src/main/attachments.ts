@@ -26,6 +26,7 @@ const LIMITS = {
   page: MAX_TEXT_BYTES,
   chat: MAX_TEXT_BYTES,
   skill: MAX_TEXT_BYTES,
+  app: 1024,
 } satisfies Record<AttachmentInput['kind'], number>
 
 /**
@@ -52,7 +53,7 @@ export function checkAttachments(attachments: AttachmentInput[]): void {
   for (const a of attachments) {
     if (!Object.hasOwn(LIMITS, a.kind))
       throw new Error(
-        'Only images, PDFs, Office files, audio, text files, folders, pages, chats and skills can be attached.',
+        'Only images, PDFs, Office files, audio, text files, folders, pages, chats, skills and apps can be attached.',
       )
     if (a.data.byteLength > LIMITS[a.kind]) throw new Error(`${a.name} is too large to attach.`)
     if (a.kind === 'pdf' && a.mediaType !== 'application/pdf') throw new Error(`${a.name} isn’t a PDF.`)
@@ -64,5 +65,6 @@ export function checkAttachments(attachments: AttachmentInput[]): void {
     if (a.kind === 'chat' && !(a.chat && a.mediaType === 'text/markdown')) throw new Error(`${a.name} isn’t a chat.`)
     if (a.kind === 'skill' && !(a.skill && a.mediaType === 'text/markdown')) throw new Error(`${a.name} isn’t a skill.`)
     if (a.kind === 'document' && !documentFormat(a.name)) throw new Error(`${a.name} isn’t a document pockagent reads.`)
+    if (a.kind === 'app' && a.mediaType !== 'text/plain') throw new Error(`${a.name} isn’t an app.`)
   }
 }

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
+import type { CameFrom } from '@shared/came-from'
 import type { McpServerInfo } from '@shared/mcp'
 import type {
   AppEvent,
@@ -100,7 +101,7 @@ export type PalettePage =
 type MessageDelta = Extract<AppEvent, { type: 'message-delta' }>
 
 /** The attachments whose text the model reads can be shown (AttachmentTextDialog). */
-export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image' | 'chat' | 'skill'
+export type AttachmentTextKind = 'audio' | 'page' | 'pdf' | 'document' | 'folder' | 'image' | 'chat' | 'skill' | 'app'
 
 /** What the model reads of an attachment, open to read, with a Word or PowerPoint file's pictures (8.10). */
 export interface AttachmentText {
@@ -263,6 +264,9 @@ interface State {
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
   sidebarHidden: boolean
   clipboardOffer: ClipboardOffer | null
+  /** What the app you opened pockagent from offers the composer (10.1). */
+  cameFrom: CameFrom | null
+  setCameFrom(cameFrom: CameFrom | null): void
   /** What you've picked in ⌘K and how much lately (shared/frecency.ts). */
   picks: Picks
   /** The saved prompt Settings opens with its editor showing, from ⌘K's actions. */
@@ -937,6 +941,9 @@ export const useStore = create<StoreState>()((set, get) => {
         }))
         get().focusComposer()
         break
+      case 'came-from':
+        set({ cameFrom: event.cameFrom })
+        break
       case 'open-chat':
         void get().openChat(event.chatId)
         break
@@ -1035,6 +1042,7 @@ export const useStore = create<StoreState>()((set, get) => {
     pinned: false,
     sidebarHidden: false,
     clipboardOffer: null,
+    cameFrom: null,
     picks: {},
     promptToEdit: null,
     jumpedToLatest: 0,
@@ -1215,6 +1223,7 @@ export const useStore = create<StoreState>()((set, get) => {
     closePalette: () => set({ palette: null }),
     togglePalette: () => set((s) => ({ palette: s.palette ? null : { page: null } })),
     dismissClipboardOffer: () => set({ clipboardOffer: null }),
+    setCameFrom: (cameFrom) => set({ cameFrom }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
     setEditRequested: (editRequested) => set({ editRequested }),

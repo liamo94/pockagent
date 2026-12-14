@@ -487,3 +487,15 @@ request, so it's waiting on Apple, in Ongoing.
   page and frame there is sandboxed by header; a small model without tools gets fewer passages of a
   long document (Apple's got 40% of its room a message); Phase 9 leaves ROADMAP; running a skill's
   scripts, promised for 9.11 or 9.12, becomes a follow-up. #231
+
+## Phase 10: Context from your Mac (from 14 December 2026)
+
+Planned with Liam before any code, in ROADMAP.md until the phase ends: three groups, a review after
+each. A, where you came from (the app, its tab or selection, personas per app, suggestions); B,
+voice and the clipboard's history; C, reaching pockagent from elsewhere (a URL scheme, a
+command-line tool, launchers). Live checks that make macOS ask, or use Liam's apps, are asked about
+each time.
+
+- **10.1 Where you came from:** a chip offers the app you opened pockagent from: a browser's tab as
+  its page, Finder's selected files, or the app's name as a line for the model; macOS asks once per
+  app, only when you click. #PR

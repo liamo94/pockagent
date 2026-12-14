@@ -1,3 +1,4 @@
+import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
@@ -427,6 +428,14 @@ export interface PockagentApi {
     writeImage(png: Uint8Array): Promise<void>
     dismiss(): void
   }
+  /** What the app you opened pockagent from offers (10.1). */
+  cameFrom: {
+    /**
+     * Reads the app you came from again, letting macOS ask whether pockagent may (Show its tab,
+     * Show selected files). Resolves to what it offers now.
+     */
+    allow(): Promise<CameFrom | null>
+  }
   window: {
     /** The UI is listening for events. Main holds events until then, so none sent at launch are lost. */
     ready(): void
@@ -841,6 +850,7 @@ export const API_METHODS = {
     check: true,
   },
   clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
+  cameFrom: { allow: true },
   window: {
     ready: true,
     pasteBack: true,

@@ -144,6 +144,10 @@ core/
                   which fetches an image in a reply once you click to load it; for fetch_page it
                   follows redirects only within the site you allowed (`sameSite`). audio-files.ts
                   writes audio to the temp folder for the moment a macOS tool reads it.
+  came-from.ts    What the app you opened pockagent from offers (10.1): a browser's tab, Finder's
+                  selection or its name, reading only once macOS lets pockagent (the helper's
+                  `automation` command asks without a prompt); main/platform/mac.ts reads the app
+                  (lsappinfo) and asks it (JXA).
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 

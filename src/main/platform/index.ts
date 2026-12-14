@@ -59,16 +59,15 @@ export interface Platform {
    */
   openInGhostty(folder: string, command: string): Promise<void>
 
-  // Not built yet: placeholders for roadmap features, so callers can be written against them.
-  /** The app you came from, and its page if it's a browser (Phase 10: context from your Mac). */
-  frontmostApp(): Promise<FrontmostApp | null>
-}
-
-export interface FrontmostApp {
-  name: string
-  bundleId?: string
-  /** The open page's address and title, for browsers. */
-  page?: { url: string; title: string }
+  /** The app in front before pockagent (10.1), or null. Never pockagent itself. */
+  frontmostApp(): Promise<{ name: string; bundleId: string } | null>
+  /**
+   * A browser's front tab (10.1), and whether its window is private; null without one. macOS asks
+   * the first time pockagent reads that browser.
+   */
+  browserTab(bundleId: string, waitForYou?: boolean): Promise<{ url: string; title: string; private: boolean } | null>
+  /** Finder's selected files and folders, as paths (10.1). macOS asks the first time. */
+  finderSelection(waitForYou?: boolean): Promise<string[]>
 }
 
 const fallback: Platform = {
@@ -103,6 +102,8 @@ const fallback: Platform = {
     throw new Error('Opening a terminal only works on macOS so far.')
   },
   frontmostApp: notYet,
+  browserTab: notYet,
+  finderSelection: async () => [],
 }
 
 export const platform: Platform = process.platform === 'darwin' ? mac : fallback

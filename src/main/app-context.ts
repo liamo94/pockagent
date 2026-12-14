@@ -1,3 +1,4 @@
+import type { CameFrom } from '@shared/came-from'
 import type { EventKit } from '@core/ai/harness/helper/event-kit'
 import type { RunHelper } from '@core/ai/harness/helper/helper'
 import type { ScanReader } from '@core/ai/context/scans'
@@ -38,6 +39,8 @@ export interface AppContext {
   helper: RunHelper
   /** Your calendar and reminders through the helper (9.10); null off a Mac. */
   eventKit: EventKit | null
+  /** What the app you opened pockagent from offers (10.1); `asking` lets macOS ask for access. */
+  cameFrom: (asking?: boolean) => Promise<CameFrom | null>
   /** Reads PDFs' scanned pages with Vision, once each (core/ai/context/scans.ts, 8.9). */
   scans: ScanReader
   /** The tools the model can use (core/ai/tools/tool.ts). */

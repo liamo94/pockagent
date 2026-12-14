@@ -18,7 +18,8 @@ type SwitchKey =
   | 'recordRequests'
   | 'webSearch'
   | 'pageScripts'
-type ChoiceKey = 'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'editor' | 'keepChats'
+type ChoiceKey =
+  'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'cameFromChip' | 'editor' | 'keepChats'
 
 interface Base {
   /** Its label in Settings, which its row is found by (`data-setting`). */
@@ -120,6 +121,17 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'General',
     words: ['paste'],
     options: options(CLIPBOARD_CHIP_IDS, (id) => CLIPBOARD_CHIP[id]),
+  },
+  {
+    kind: 'choice',
+    key: 'cameFromChip',
+    label: 'App you came from',
+    section: 'General',
+    words: ['browser', 'tab', 'finder', 'frontmost'],
+    options: [
+      { value: 'show', name: 'Show' },
+      { value: 'off', name: 'Never' },
+    ],
   },
   { kind: 'switch', key: 'launchAtLogin', label: 'Launch at login', section: 'General', words: ['startup'] },
   {

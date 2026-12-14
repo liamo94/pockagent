@@ -406,6 +406,21 @@ What a model reads from the web depends on what the app can run, not on the mode
 hardly any text, the page probably needs signing in, and the chip says so. `fetch_page` tells the
 model too, after the page's tag, so it doesn't take an empty page for the page's answer.
 
+## Where you came from
+
+What you typed is only part of what you mean. "Why won't this build?" means something different
+from Xcode than from a recipe site, and "summarise this" means the page you're on. A person
+sitting next to you would see your screen; a model sees only its context. So when you open
+pockagent, a chip offers what the app you came from has (10.1, `core/came-from.ts`): a browser's
+tab as its page, Finder's selected files, or, for any other app, one line saying which app it is.
+
+Nothing goes without a click. That's deliberate: the app you were in could be anything, a
+private window, a password manager, a chat with someone else, and context the model gets without
+you choosing it is context you can't see. The line for an app is pockagent's own words
+(`[The user opened pockagent from Xcode.]`), not text from the app, so unlike a page it isn't
+fenced as outside content. Phase 10 builds on it: a persona per app (10.2), and suggestions in an
+empty chat (10.6).
+
 ## Summarising
 
 A chat can't grow forever: every model has a limit on how much context it reads. One way to make

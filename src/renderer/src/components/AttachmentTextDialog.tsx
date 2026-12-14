@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  AppWindowIcon,
   AudioLinesIcon,
   FileTextIcon,
   FolderIcon,
@@ -31,6 +32,12 @@ const ABOUT: Record<AttachmentTextKind, { icon: typeof FileTextIcon; about: stri
     about: 'The skill’s instructions, which go with the message for the model to follow.',
     empty: 'The skill has no instructions.',
   },
+  app: {
+    icon: AppWindowIcon,
+    about: 'The line that tells the model which app you opened pockagent from.',
+    empty: '',
+  },
+
   page: {
     icon: GlobeIcon,
     about: 'What the model reads of the page: its article, as Markdown.',

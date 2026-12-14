@@ -724,6 +724,27 @@ export function SettingsView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </Row>
+          <Row
+            label="App you came from"
+            hint="What the composer offers from the app you opened pockagent from: its tab, Finder's selection, or its name"
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  {settings.cameFromChip === 'show' ? 'Show' : 'Never'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.cameFromChip}
+                  onValueChange={(cameFromChip) => update({ cameFromChip: cameFromChip as 'show' | 'off' })}
+                >
+                  <DropdownMenuRadioItem value="show">Show</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="off">Never</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Row>
           <Row label="Launch at login" hint="Only applies to the installed app">
             <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
           </Row>

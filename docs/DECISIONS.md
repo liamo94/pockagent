@@ -2707,6 +2707,37 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     still streaming may not be complete). "Paste last code block" in ⌘K takes the last
     reply's last block, like Copy last code block, and has no default shortcut.
 
+## Where you came from
+
+- **The app you opened pockagent from offers itself** (10.1, `core/came-from.ts`,
+  `shared/came-from.ts`, `components/CameFromChip.tsx`; Liam's answers, all as recommended). A chip
+  beside the clipboard's, one click to attach:
+  - **A browser's tab** (Safari, Chrome, Arc, Edge, Brave, Vivaldi) as its page, fetched signed out
+    as Attach page does (`addLink`), so a page behind your sign-in comes back as its sign-in page.
+    Firefox has no AppleScript, so it offers its name only. ⌘K → Attach page… starts from the tab's
+    address, before the clipboard's link.
+  - **Finder's selected files and folders,** attached as if typed after `@` (`attachPath`). Finder
+    with nothing selected offers nothing.
+  - **Any other app** as a line telling the model you're in it: an `app` attachment, sent as
+    `[The user opened pockagent from Xcode.]`, pockagent's words rather than the app's, so not
+    fenced. Its chip opens to that line.
+- **Which app:** `lsappinfo visibleProcessList` lists apps front to back, so the first that isn't
+  pockagent (by pid) is the one you came from, whether or not the window has come forward yet. Read
+  when the window opens (not back from a screenshot) and sent as its own event, so a busy app never
+  holds the window up.
+- **macOS asks once per app,** and never by surprise: tabs and Finder's selection are read with
+  AppleScript (JXA through `osascript`), which macOS's Automation permission covers. The helper's
+  `automation` command asks macOS whether pockagent may, without asking you
+  (`AEDeterminePermissionToAutomateTarget`); until it may, the chip offers "Show its tab" or "Show
+  selected files", and only clicking sends the Apple event that makes macOS ask. Turned down, a
+  browser offers its name, and the toast says where to allow it. A read gives up after 5 seconds,
+  or 2 minutes while macOS may be asking you.
+- **A private window offers nothing,** not even that you were in a browser: Chromium browsers say a
+  window is incognito (`mode`), Arc too (`incognito`). Safari's dictionary doesn't say, so a Safari
+  private window's tab can still be offered (a follow-up).
+- **Settings → General → App you came from:** Show, or Never, when the app isn't looked at.
+- Checked live with Liam: Chrome's prompt and tab, Finder's selection, and another app's chip.
+
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,

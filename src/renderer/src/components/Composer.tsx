@@ -86,6 +86,7 @@ import {
 } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
+import { CameFromChip } from './CameFromChip'
 import { ColdCacheNote } from './ColdCacheNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
@@ -123,6 +124,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     useStore((s) => s.settings?.clipboardChip ?? 'show'),
   )
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
+  const setCameFrom = useStore((s) => s.setCameFrom)
   const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
   const queueMessage = useStore((s) => s.queueMessage)
@@ -539,6 +541,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     revokeUrls(pending)
     updateDraft(chatId, () => ({ text: '', attachments: [] }))
     dismissClipboardOffer()
+    setCameFrom(null)
     send(
       message,
       pending.map((p) => p.input),
@@ -734,6 +737,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           }}
         />
       )}
+      <CameFromChip chatId={chatId} />
       {clipboardOffer && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
           <button
@@ -801,6 +805,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   page={p.input.page}
                   chat={p.input.chat}
                   skill={p.input.kind === 'skill'}
+                  app={p.input.kind === 'app'}
                   waiting={p.waiting}
                   unseen={
                     p.input.kind === 'image' && !p.input.description && !seesImages(modelInfo)

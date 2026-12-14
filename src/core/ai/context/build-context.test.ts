@@ -33,6 +33,20 @@ const build = (messages: Message[], systemPrompt = '') =>
   buildContext({ messages, systemPrompt, loadAttachment: async () => null })
 
 describe('buildContext', () => {
+  it('tells the model which app you came from, in pockagent’s words, not fenced (10.1)', async () => {
+    const xcode = { id: 'x', kind: 'app' as const, name: 'Xcode', mediaType: 'text/plain', size: 18 }
+    const load = async () => ({ mediaType: 'text/plain', data: new TextEncoder().encode('com.apple.dt.Xcode') })
+    const context = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Why won’t this build?' }], { attachments: [xcode] })],
+      systemPrompt: '',
+      loadAttachment: load,
+    })
+    expect(context.messages[0]!.content).toEqual([
+      { type: 'text', text: '[The user opened pockagent from Xcode.]' },
+      { type: 'text', text: 'Why won’t this build?' },
+    ])
+  })
+
   it('notes what an image costs a model that prices them its own way (9.23)', async () => {
     const photo = { id: 'p', kind: 'image' as const, name: 'p.png', mediaType: 'image/png', size: 4 }
     const load = async () => ({ mediaType: 'image/png', data: new Uint8Array([1, 2, 3, 4]) })
