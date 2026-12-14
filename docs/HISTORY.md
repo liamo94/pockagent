@@ -606,4 +606,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   settings to a folder you pick once a day, keeping 7; Restore (Settings, or the welcome screen)
   swaps them in at a restart, setting today's aside, and asks for the recovery code for another
   Mac's. Settings rows with several buttons put them under the hint, so the small window doesn't
-  squeeze it. #PR
+  squeeze it. #258
