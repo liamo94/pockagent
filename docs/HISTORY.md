@@ -646,4 +646,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   selected, everywhere; one focus ring; menu values with a chevron (`MenuButton`), "App you came
   from" as a switch, removing as a bordered red button, and one `Segmented` control for
   Appearance, the spending limit and the add-key form. Settings rows are named groups, so
-  VoiceOver says which setting a switch or menu is for, where switches had no name. #PR
+  VoiceOver says which setting a switch or menu is for, where switches had no name. #265
