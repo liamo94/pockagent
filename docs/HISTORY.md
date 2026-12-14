@@ -628,3 +628,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   Things 3. Every page landed between 4 and 7. What no task covered went into tasks 4, 5, 7, 11
   and 16, and became 12.20 (Settings in sections) and 12.21 (the usage dashboard, the inspector
   and the tool log). #261
+- **12.2 Menus that animate:** `tw-animate-css` turns on the shadcn animations: menus, pickers,
+  dialogs, ⌘K, tooltips and the / and @ menus fade in with a slight scale and slide in 150 ms,
+  toasts move in 180 ms, and with Reduce Motion they only fade. #PR
