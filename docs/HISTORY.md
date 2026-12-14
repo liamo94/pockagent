@@ -541,4 +541,4 @@ Import is tried on Liam's own exports, in a scratch data folder.
 - **11.1 Pinned chats:** a Pinned section at the top of the sidebar, in the order you pin them
   (drag or Move up/down), from the ⋯ menu and ⌘K with Undo; ⌘1 to ⌘9 go to pinned chats first;
   Keep chats never erases one. Star dropped: one mark is enough. Typing another command's name
-  in ⌘K ("pin chat", "pin window") no longer reads as a note to pin. #PR
+  in ⌘K ("pin chat", "pin window") no longer reads as a note to pin. #243
