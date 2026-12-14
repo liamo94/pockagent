@@ -73,11 +73,11 @@ Live checks that show a macOS prompt or use Liam's apps or microphone are asked 
    one, which would give Shortcuts actions too. Listing chats in Spotlight's own search (Core
    Spotlight) would copy their text into macOS's index, outside the encrypted database (7.4), so
    that's off by default and titles only, if we do it at all.
-8. **A command-line tool** (Liam). `pockagent ask "…"` prints the reply, piped input goes as an
-   attachment (`git diff | pockagent ask "review this"`), `--model` picks the model and `--chat`
-   carries on a chat; `pockagent open` shows one. It talks to the running app over a local socket
-   in the data folder that only you can open, rather than reading keys and the database itself:
-   those are locked to the app through the Keychain. Its chats go in your history like any other.
+8. **A command-line tool** (Liam). Done (10.8): off until you turn it on (Settings → General);
+   `pockagent ask "…"` streams the reply, piped input goes as a text file, `--model`, `--chat` and
+   `--json`; `pockagent open`. It asks the running app over a socket only you can open; a tool that
+   asks waits for you in the app; ⌃C stops the reply. Installed to ~/.local/bin, run by the app's
+   own Node.
 
 ## Phase 11: Organizing chats
 

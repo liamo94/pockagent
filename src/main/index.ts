@@ -17,6 +17,7 @@ import { fetchPage } from '@core/ai/tools/fetch-page'
 import { automationAccess, cameFrom } from '@core/came-from'
 import type { CameFrom } from '@shared/came-from'
 import { parseDeepLink, SCHEME } from '@shared/deep-link'
+import { socketPath } from '@core/cli/socket'
 import { isWebUrl } from '@shared/pages'
 import type { AppRef } from '@shared/types'
 import { openTools } from '@core/ai/tools/open-on-mac'
@@ -54,7 +55,7 @@ import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
-import type { Settings, UsageEntry } from '@shared/types'
+import type { AppEvent, Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
 import { clearEditorCopies } from './api/chats'
 import type { AppContext } from './app-context'
@@ -76,6 +77,7 @@ import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
 import { ClipboardHistory } from './clipboard-history'
+import { CommandLine } from './cli-server'
 import { askToUnlock } from './unlock-window'
 import { ChatWindow } from './window'
 
@@ -175,7 +177,12 @@ async function start(): Promise<void> {
   )
 
   const chatWindow = new ChatWindow(state)
-  const emit = chatWindow.send.bind(chatWindow)
+  // Everything the window is sent, and the command-line tool's replies (10.8), which follow it too.
+  const listeners = new Set<(event: AppEvent) => void>()
+  const emit = (event: AppEvent): void => {
+    chatWindow.send(event)
+    for (const listener of listeners) listener(event)
+  }
   // `pnpm dev` loads the UI from the dev server. Until you choose, it records requests and the installed app doesn't.
   const dev = !!process.env.ELECTRON_RENDERER_URL
   const recordsRequests = (s: Settings): boolean => !!resolveSettings(s, dev).recordRequests
@@ -561,6 +568,11 @@ async function start(): Promise<void> {
     applyShortcuts(next.shortcuts)
     recorder.setEnabled(recordsRequests(next))
     clipboardHistory.apply(next.clipboardHistory)
+    void commandLine
+      .apply(next.commandLine)
+      .catch((error: Error) =>
+        emit({ type: 'toast', kind: 'error', message: `The command-line tool couldn’t start: ${error.message}` }),
+      )
     // A shorter Keep chats applies at once: Settings asked first.
     if (next.keepChats !== keeping) {
       keeping = next.keepChats
@@ -590,6 +602,24 @@ async function start(): Promise<void> {
     clipboardText: () => clipboard.text(),
     date: () => today(new Date(), app.getLocale()),
     readDocument: (name, format, data) => documents.read(name, format, data),
+  })
+  // The command-line tool (10.8): a socket and `pockagent` in ~/.local/bin while it's on.
+  const commandLine = new CommandLine({
+    socket: socketPath(dataDir, app.getPath('temp')),
+    install: {
+      dir: process.env.POCKAGENT_CLI_DIR || join(app.getPath('home'), '.local', 'bin'),
+      node: process.execPath,
+      script: join(app.getAppPath(), 'out', 'main', 'cli.js'),
+    },
+    chats,
+    quick,
+    store,
+    providers,
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    openChat: (chatId) => (chatId ? openChat(chatId) : chatWindow.show()),
   })
   // Saved prompts on a schedule (9.15): checked each minute, on waking and now, each due one run once.
   const scheduler = new Scheduler({
@@ -657,6 +687,7 @@ async function start(): Promise<void> {
     eventKit,
     cameFrom: readCameFrom,
     clipboardHistory,
+    commandLine,
     scans,
     pictures,
     tools,
@@ -732,6 +763,7 @@ async function start(): Promise<void> {
   })
   app.on('will-quit', () => {
     clipboardHistory.stop()
+    void commandLine.close()
     for (const file of watchedMcpFiles) unwatchFile(file)
     clearInterval(purgeTimer)
     clearInterval(scheduleTimer)

@@ -4,7 +4,8 @@ import { dueText } from '@shared/schedule'
 import { describeSecrets, findSecrets, maskSecrets, Masks } from '@shared/secrets'
 import type { SelectionChoice } from '@shared/selection-actions'
 import { replyFormat } from '@shared/structured'
-import type { AppEvent, AttachmentInput, NewChat, ReplyFormat, SavedPrompt } from '@shared/types'
+import { findPersona, personaSettings } from '@shared/personas'
+import type { AppEvent, AttachmentInput, ModelRef, NewChat, Persona, ReplyFormat, SavedPrompt } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SettingsStore } from '../settings/settings-store'
@@ -137,6 +138,22 @@ export class QuickChats {
     const message = fillPlaceholders(prompt.text, { clipboard, date: this.deps.date(), selection: '' }).text.trim()
     await this.deps.chats.send(chatId, message || prompt.name, files, { format: replyFormat(prompt) })
     return chatId
+  }
+
+  /**
+   * A new chat for the command-line tool (10.8), with `model` or the default model, and Settings'
+   * persona for new chats: an ordinary chat, in your history, that you send to yourself.
+   */
+  async forCommandLine(model: ModelRef | null, personas: Persona[]): Promise<string> {
+    const persona = findPersona(personas, this.deps.settings.settings.newChatPersona)
+    // A persona's model that isn't connected is left out, as when you pick it.
+    const from = persona ? personaSettings(persona, await this.deps.providers.models()).settings : {}
+    return this.create({
+      model: model ?? from.model ?? null,
+      systemPrompt: from.systemPrompt ?? null,
+      reasoning: from.reasoning ?? null,
+      personaId: from.personaId ?? null,
+    })
   }
 
   private async create(

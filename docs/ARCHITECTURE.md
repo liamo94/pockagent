@@ -9,6 +9,8 @@ How the code is laid out, and where new things go. For what the AI pieces mean, 
 src/
   shared/    Types and small pure helpers that both sides use, plus the API the UI calls.
   core/      The app's logic in plain TypeScript. No Electron, so tests run all of it directly.
+  cli/       `pockagent`, the command-line tool (10.8): asks the running app over its socket
+             (main/cli-server.ts), run by the app's own Node.
   main/      Electron: the window, menu bar icon, app menu, Keychain, global shortcuts, OS features.
              Builds the core pieces and connects them to the UI.
   preload/   Builds window.pockagent from the API method list.

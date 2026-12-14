@@ -204,6 +204,11 @@ export const settingsSchema = z
      * week, in the encrypted database, for ⌘K → Clipboard history. Off until you turn it on.
      */
     clipboardHistory: z.boolean().default(false).catch(false),
+    /**
+     * Whether the command-line tool works (10.8, Settings → General): a socket only you can open,
+     * and `pockagent` in ~/.local/bin. Off until you turn it on.
+     */
+    commandLine: z.boolean().default(false).catch(false),
     /** Whether an empty chat suggests things to ask about what's on offer (10.6). */
     suggestions: z.boolean().default(true).catch(true),
     launchAtLogin: z.boolean().default(false).catch(false),

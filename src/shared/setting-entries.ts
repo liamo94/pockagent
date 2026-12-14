@@ -20,6 +20,7 @@ type SwitchKey =
   | 'suggestions'
   | 'readSpokenReplies'
   | 'clipboardHistory'
+  | 'commandLine'
   | 'pageScripts'
 type ChoiceKey =
   'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'cameFromChip' | 'editor' | 'keepChats'
@@ -156,6 +157,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     label: 'Read replies to what you say',
     section: 'Audio',
     words: ['voice', 'speak', 'aloud', 'speech'],
+  },
+  {
+    kind: 'switch',
+    key: 'commandLine',
+    label: 'Command-line tool',
+    section: 'General',
+    words: ['terminal', 'cli', 'shell', 'pipe'],
   },
   { kind: 'switch', key: 'launchAtLogin', label: 'Launch at login', section: 'General', words: ['startup'] },
   {
