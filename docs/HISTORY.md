@@ -634,4 +634,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.3 Smooth expand and collapse:** ⌘⇧E fades the window's content out, changes size in one
   step rather than with macOS's frame animation, and fades it back in with the sidebar in place,
   about 180 ms; text no longer rewraps as the window grows, and the sidebar no longer pops in
-  partway. The screenshot scripts wait for main's IPC handler, which a launch could beat. #PR
+  partway. The screenshot scripts wait for main's IPC handler, which a launch could beat. #263
