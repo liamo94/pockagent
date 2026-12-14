@@ -136,6 +136,17 @@ describe('Export everything and import (11.4)', () => {
     expect(pinned.map((c) => c.id)).toEqual([mine.id, chatId])
   })
 
+  it('exports only the chats picked, without your setup (11.8)', async () => {
+    const { store: from, chatId } = await source()
+    const chunks: Uint8Array[] = []
+    await writeExport(from, async (chunk) => void chunks.push(chunk), { chatIds: [chatId] })
+    const { rows } = readExport(new Uint8Array(Buffer.concat(chunks)))
+    expect(rows.chats.map((c) => c.title)).toEqual(['Tax'])
+    expect(rows.messages).toHaveLength(2)
+    expect(rows.attachments).toHaveLength(1)
+    expect([rows.prompts, rows.personas, rows.projects, rows.memories].flat()).toEqual([])
+  })
+
   it('says what’s wrong with a file that isn’t one it can read', () => {
     expect(() => readExport(strToU8('hello'))).toThrow('isn’t a zip')
     expect(() => readExport(zipSync({ 'notes.txt': strToU8('x') }))).toThrow('no pockagent.json')

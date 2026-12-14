@@ -1078,16 +1078,23 @@ export class SqliteChatStore implements ChatStore {
     return (this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name)
   }
 
-  /** Live rows only: deleted ones are waiting for Undo, or to be erased. */
-  exportRows(): ExportRows {
-    const all = (sql: string): Record<string, unknown>[] => this.db.prepare(sql).all() as Record<string, unknown>[]
-    const inLiveChat = 'chat_id IN (SELECT id FROM chats WHERE deleted_at IS NULL)'
+  /**
+   * Live rows only: deleted ones are waiting for Undo, or to be erased. With `chatIds`, those chats
+   * alone (several picked in the sidebar, 11.8), without your setup.
+   */
+  exportRows(chatIds?: string[]): ExportRows {
+    const only = chatIds ? JSON.stringify(chatIds) : null
+    const all = (sql: string): Record<string, unknown>[] =>
+      this.db.prepare(sql).all({ only }) as Record<string, unknown>[]
+    const chosen = '(@only IS NULL OR id IN (SELECT value FROM json_each(@only)))'
+    const inLiveChat = `chat_id IN (SELECT id FROM chats WHERE deleted_at IS NULL AND ${chosen})`
+    const setup = 'deleted_at IS NULL AND @only IS NULL'
     const notData = (table: BlobTable): string =>
       this.columns(table)
         .filter((c) => c !== 'data')
         .join(', ')
     return {
-      chats: all('SELECT * FROM chats WHERE deleted_at IS NULL'),
+      chats: all(`SELECT * FROM chats WHERE deleted_at IS NULL AND ${chosen}`),
       messages: all(`SELECT * FROM messages WHERE deleted_at IS NULL AND ${inLiveChat} ORDER BY chat_id, position`),
       attachments: all(
         `SELECT ${notData('attachments')} FROM attachments WHERE deleted_at IS NULL
@@ -1096,14 +1103,14 @@ export class SqliteChatStore implements ChatStore {
       ),
       pins: all(`SELECT * FROM pins WHERE deleted_at IS NULL AND ${inLiveChat} ORDER BY created_at, rowid`),
       tool_runs: all(`SELECT * FROM tool_runs WHERE ${inLiveChat} ORDER BY started_at`),
-      prompts: all('SELECT * FROM prompts WHERE deleted_at IS NULL'),
+      prompts: all(`SELECT * FROM prompts WHERE ${setup}`),
       prompt_attachments: all(
-        `SELECT ${notData('prompt_attachments')} FROM prompt_attachments WHERE deleted_at IS NULL
+        `SELECT ${notData('prompt_attachments')} FROM prompt_attachments WHERE ${setup}
          AND prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL) ORDER BY created_at, rowid`,
       ),
-      personas: all('SELECT * FROM personas WHERE deleted_at IS NULL'),
-      projects: all('SELECT * FROM projects WHERE deleted_at IS NULL'),
-      memories: all('SELECT * FROM memories WHERE deleted_at IS NULL ORDER BY created_at, rowid'),
+      personas: all(`SELECT * FROM personas WHERE ${setup}`),
+      projects: all(`SELECT * FROM projects WHERE ${setup}`),
+      memories: all(`SELECT * FROM memories WHERE ${setup} ORDER BY created_at, rowid`),
     }
   }
 

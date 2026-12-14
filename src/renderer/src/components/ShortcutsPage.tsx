@@ -45,6 +45,15 @@ const MESSAGE_KEYS: ShortcutRow[] = [
   { id: 'deselect', title: 'Back to the composer', keys: 'Escape' },
 ]
 
+/** Picking several chats in the expanded window's sidebar (11.8), as in Finder. */
+const SIDEBAR_KEYS: ShortcutRow[] = [
+  { id: 'pick', title: 'Pick a chat, or take it out', keys: 'Command+Click' },
+  { id: 'run', title: 'Pick the chats down to this one', keys: 'Shift+Click' },
+  { id: 'all', title: 'Pick every chat the sidebar shows', keys: 'Command+A' },
+  { id: 'delete', title: 'Delete the chats picked, with Undo', keys: 'Command+Backspace' },
+  { id: 'let-go', title: 'Let go of them', keys: 'Escape' },
+]
+
 /** Keys in the find bar (⌘F). */
 const FIND_KEYS: ShortcutRow[] = [
   { id: 'next', title: 'Next match', keys: 'Enter' },
@@ -62,6 +71,7 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
     { heading: 'Anywhere', rows: shortcutRows(GLOBAL_COMMANDS, settings.shortcuts), runs: true },
     { heading: 'In pockagent', rows: shortcutRows(COMMANDS, settings.windowShortcuts), runs: true },
     { heading: 'Selected message', rows: MESSAGE_KEYS, runs: false },
+    { heading: 'Several chats in the sidebar', rows: SIDEBAR_KEYS, runs: false },
     { heading: 'Find in chat', rows: FIND_KEYS, runs: false },
     { heading: 'Typing', rows: TYPING_KEYS, runs: false },
   ]

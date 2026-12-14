@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app } from 'electron'
-import { chatAsMarkdown } from '@core/chats/export'
+import { chatAsMarkdown, writeMarkdownFiles } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
@@ -164,6 +164,16 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
     const path = join(dir, fileName)
     await writeFile(path, markdown)
     return openInEditor(path, settings.settings.editor)
+  },
+  exportMarkdownFiles: async (chatIds) => {
+    const [folder] = await chatWindow.openDialog({
+      properties: ['openDirectory', 'createDirectory'],
+      buttonLabel: 'Export here',
+      message: 'Choose a folder for the chats, one Markdown file each.',
+    })
+    if (!folder) return null
+    const ids = Array.isArray(chatIds) ? chatIds.filter((id): id is string => typeof id === 'string') : []
+    return { folder: basename(folder), written: await writeMarkdownFiles(store, await providers.models(), ids, folder) }
   },
   markdown: async (chatId, part) =>
     (await chatAsMarkdown(store, await providers.models(), chatId, readChatPart(part))).markdown,

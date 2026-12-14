@@ -253,9 +253,9 @@ code (closing fences, ↩ and Tab inside a code block).
   `~/Library/Application Support`; this covers clearing that out, and a new Mac. API keys are
   locked to this Mac's Keychain, so a restore asks for them again, unless the backup has a
   password of its own.
-- **Select several chats** (Phase 11). Pick chats in the sidebar (⌘-click, ⇧-click, or ⌘A in a
-  search) and archive, delete or export them together, with Undo. Also Delete all chats, in
-  Settings, behind a confirmation.
+- **Select several chats** (shipped, 11.8). Pick chats in the sidebar (⌘-click, ⇧-click, or ⌘A,
+  within a search) and archive, pin, tag, export or delete them together, with Undo. Also Delete
+  all chats, in Settings → Data, behind a confirmation.
 - **Back and forward** (shipped, 11.9). ⌘[ and ⌘] through the chats you've opened, like a
   browser, for hopping to a linked chat and back.
 

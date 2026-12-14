@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chatToMarkdown, markdownFileName, partOfChat, type ChatPart } from '@shared/markdown'
 import { modelName } from '@shared/model-ref'
 import type { Chat, Message, ModelInfo } from '@shared/types'
@@ -32,4 +34,33 @@ export async function chatAsMarkdown(
   const { chat, messages } = await chatPart(store, chatId, part)
   const markdown = chatToMarkdown(chat, messages, (ref) => modelName(models, ref))
   return { fileName: markdownFileName(chat.title), markdown }
+}
+
+/**
+ * Several chats as Markdown files in `folder` (11.8), one each named after it ("Tax.md", then
+ * "Tax 2.md"), never over a file that's there. A chat deleted meanwhile is skipped. Resolves to
+ * how many it wrote.
+ */
+export async function writeMarkdownFiles(
+  store: Pick<ChatStore, 'getChat' | 'listMessages'>,
+  models: ModelInfo[],
+  chatIds: string[],
+  folder: string,
+): Promise<number> {
+  let written = 0
+  for (const chatId of chatIds) {
+    const exported = await chatAsMarkdown(store, models, chatId).catch(() => null)
+    if (!exported) continue
+    const base = exported.fileName.replace(/\.md$/, '')
+    for (let n = 1; ; n++) {
+      try {
+        await writeFile(join(folder, `${base}${n === 1 ? '' : ` ${n}`}.md`), exported.markdown, { flag: 'wx' })
+        break
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      }
+    }
+    written++
+  }
+  return written
 }

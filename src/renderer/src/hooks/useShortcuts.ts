@@ -1,3 +1,4 @@
+import { NO_SELECTION } from '@shared/chat-selection'
 import { useEffect } from 'react'
 import { isCommandId } from '@shared/commands'
 import { commandForKeys, editsText, toAccelerator } from '@shared/shortcuts'
@@ -24,7 +25,9 @@ export function useShortcuts(): void {
       if (e.key === 'Escape') {
         // Dialogs and menus handle their own Esc first.
         if (overlayOpen()) return
-        if (state.view !== 'chat') state.setView('chat')
+        // Chats picked in the sidebar (11.8) are let go first.
+        if (state.chatSelection.ids.length > 0) state.setChatSelection(NO_SELECTION)
+        else if (state.view !== 'chat') state.setView('chat')
         else runCommand('hide-window')
         return
       }

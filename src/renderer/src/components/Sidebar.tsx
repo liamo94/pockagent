@@ -1,7 +1,12 @@
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import {
   ArchiveIcon,
+  ArchiveRestoreIcon,
   ChevronDownIcon,
+  DownloadIcon,
+  PinOffIcon,
+  TagIcon,
+  Trash2Icon,
   ChevronRightIcon,
   MoreHorizontalIcon,
   PinIcon,
@@ -21,14 +26,17 @@ import {
   type ChatFilter,
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
+import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinnedChats, sidebarOrder } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api, reportErrors } from '@/lib/api'
+import { exportChats } from '@/lib/data'
 import { runCommand } from '@/lib/commands'
 import { groupByDate, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
@@ -45,6 +53,7 @@ import { StatusDot } from './StatusDot'
  * and its tags follow (11.2), apart from the one the list is filtered to.
  * A pinned chat's row has `move`, to move it up or down the Pinned section (11.1) from its menu,
  * and drags, apart from while it's being renamed, so the mouse can select the name's text.
+ * `pick` takes a ⌘-click or ⇧-click (11.8), saying whether it did, so the click doesn't open it.
  */
 function ChatRow({
   chat,
@@ -52,15 +61,20 @@ function ChatRow({
   snippet = null,
   place = null,
   move,
+  pick,
 }: {
   chat: Chat
   searching?: boolean
   snippet?: string | null
   place?: string | null
   move?: { up: (() => void) | null; down: (() => void) | null }
+  pick: (chat: Chat, e: MouseEvent) => boolean
 }) {
   const status = useStore((s) => s.statuses[chat.id])
-  const current = useStore((s) => s.currentChatId === chat.id)
+  // While chats are picked (11.8), they're what's marked, not the one on screen.
+  const picking = useStore((s) => s.chatSelection.ids.length > 0)
+  const picked = useStore((s) => s.chatSelection.ids.includes(chat.id))
+  const current = useStore((s) => s.currentChatId === chat.id) && !picking
   const openChat = useStore((s) => s.openChat)
   const archive = useStore((s) => s.archive)
   const unarchive = useStore((s) => s.unarchive)
@@ -76,10 +90,14 @@ function ChatRow({
     <div
       title={isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
       draggable={!!move && rename.draft === null}
-      onClick={() => void openChat(chat.id)}
+      // ⇧-click would select the rows' text on its way.
+      onMouseDown={(e) => (e.shiftKey || e.metaKey) && e.preventDefault()}
+      onClick={(e) => pick(chat, e) || void openChat(chat.id)}
+      data-picked={picked || undefined}
       className={cn(
         'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
         current && 'bg-accent text-accent-foreground hover:bg-accent',
+        picked && 'bg-teal/15 hover:bg-teal/20',
       )}
     >
       <div className="min-w-0 flex-1">
@@ -95,6 +113,7 @@ function ChatRow({
             {/* Started as a background task (9.14). */}
             {chat.task && <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />}
             <span className="truncate">{chat.title}</span>
+            {picked && <span className="sr-only">(selected)</span>}
           </div>
         )}
         {snippet && (
@@ -195,6 +214,11 @@ export function Sidebar() {
     searchBox.current?.focus()
   }
   const [showArchived, setShowArchived] = useState(false)
+  const selection = useStore((s) => s.chatSelection)
+  const setChatSelection = useStore((s) => s.setChatSelection)
+  const list = useRef<HTMLDivElement>(null)
+  // What's picked goes with what the list shows: a new search or filter starts again.
+  useEffect(() => setChatSelection(NO_SELECTION), [query, filter, setChatSelection])
 
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
   const placeOf = (chat: Chat): string | null => (filter ? null : chatPlace(chat, projects))
@@ -223,6 +247,25 @@ export function Sidebar() {
     : []
   // Date headings, keyed by the first chat under each. Search results are by relevance, so none there.
   const headings = new Map(results ? [] : groupByDate(unpinned).map((g) => [g.items[0]!.id, g.label]))
+  // The rows in order, for ⇧-click's runs and ⌘A (11.8).
+  const shown = (results ? found.map((f) => f.chat) : [...pinned, ...unpinned, ...(showArchived ? archived : [])]).map(
+    (c) => c.id,
+  )
+  const picked = inOrder(selection.ids, shown).flatMap((id) => chats.find((c) => c.id === id) ?? [])
+  /** ⌘-click adds a chat or takes it out, ⇧-click picks a run, as in Finder; a plain click lets go. */
+  const pick = (chat: Chat, e: MouseEvent): boolean => {
+    if (!e.metaKey && !e.shiftKey) {
+      if (selection.ids.length > 0) setChatSelection(NO_SELECTION)
+      return false
+    }
+    const current = useStore.getState().currentChatId
+    setChatSelection(
+      e.shiftKey ? selectRun(selection, shown, chat.id, current) : toggleChat(selection, shown, chat.id, current),
+    )
+    // So ⌘A, Esc and ⌘⌫ reach the list.
+    list.current?.focus()
+    return true
+  }
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
@@ -242,12 +285,23 @@ export function Sidebar() {
         <FilterChips query={query} at={search.at} onChange={changeSearch} />
         {filter?.kind === 'project' && <NewChatInProject projectId={filter.id} />}
       </div>
-      <div className="flex-1 overflow-y-auto px-2 pb-2">
+      <div
+        ref={list}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.metaKey && e.key === 'a') setChatSelection({ ids: shown, anchor: shown[0] ?? null })
+          else if (e.key === 'Escape' && picked.length > 0) setChatSelection(NO_SELECTION)
+          else if (e.metaKey && e.key === 'Backspace' && picked.length > 0) useStore.getState().deleteChats(picked)
+          else return
+          e.preventDefault()
+        }}
+        className="flex-1 overflow-y-auto px-2 pb-2 outline-none"
+      >
         {results ? (
           <>
             {found.length === 0 && <p className="px-2 py-4 text-center text-xs text-muted-foreground">No matches</p>}
             {found.map(({ chat, snippet }) => (
-              <ChatRow key={chat.id} chat={chat} searching snippet={snippet} place={placeOf(chat)} />
+              <ChatRow key={chat.id} chat={chat} searching snippet={snippet} place={placeOf(chat)} pick={pick} />
             ))}
           </>
         ) : (
@@ -257,7 +311,7 @@ export function Sidebar() {
                 {filter ? 'No chats here yet' : 'No chats yet'}
               </p>
             )}
-            {pinned.length > 0 && <PinnedChats chats={pinned} placeOf={placeOf} />}
+            {pinned.length > 0 && <PinnedChats chats={pinned} placeOf={placeOf} pick={pick} />}
             {unpinned.map((chat) => (
               <Fragment key={chat.id}>
                 {headings.get(chat.id) && (
@@ -265,7 +319,7 @@ export function Sidebar() {
                     {headings.get(chat.id)}
                   </div>
                 )}
-                <ChatRow chat={chat} place={placeOf(chat)} />
+                <ChatRow chat={chat} place={placeOf(chat)} pick={pick} />
               </Fragment>
             ))}
             {archived.length > 0 && (
@@ -278,12 +332,19 @@ export function Sidebar() {
                   <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
                   Archived ({archived.length})
                 </button>
-                {showArchived && archived.map((chat) => <ChatRow key={chat.id} chat={chat} place={placeOf(chat)} />)}
+                {showArchived &&
+                  archived.map((chat) => <ChatRow key={chat.id} chat={chat} place={placeOf(chat)} pick={pick} />)}
               </>
             )}
           </>
         )}
       </div>
+      {picked.length > 0 && (
+        <SelectionBar
+          picked={picked}
+          all={picked.length < shown.length ? () => setChatSelection({ ids: shown, anchor: shown[0] ?? null }) : null}
+        />
+      )}
       <button
         type="button"
         onClick={() => runCommand('open-settings')}
@@ -296,10 +357,78 @@ export function Sidebar() {
 }
 
 /**
+ * What you can do to the chats picked in the list (11.8): archive or unarchive, pin or unpin, tag,
+ * export and delete them, each with one Undo. `all` picks every chat the list shows.
+ */
+function SelectionBar({ picked, all }: { picked: Chat[]; all: (() => void) | null }) {
+  const { archiveChats, pinChats, deleteChats, openPalette, setChatSelection } = useStore.getState()
+  const archived = picked.every((c) => c.archivedAt)
+  const pinned = picked.every((c) => c.pinned !== null)
+  const action = (label: string, icon: ReactNode, run: () => void) => (
+    <Button size="icon-xs" variant="ghost" aria-label={label} title={label} onClick={run}>
+      {icon}
+    </Button>
+  )
+  return (
+    <div role="toolbar" aria-label="Selected chats" className="flex flex-col gap-1 border-t px-3 py-2">
+      <div className="flex items-center gap-2 text-xs">
+        <span className="flex-1 font-medium">
+          {picked.length} chat{picked.length === 1 ? '' : 's'} selected
+        </span>
+        {all && (
+          <button type="button" onClick={all} className="text-muted-foreground hover:text-foreground">
+            Select all
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Clear the selection"
+          title="Clear the selection (Esc)"
+          onClick={() => setChatSelection(NO_SELECTION)}
+          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <XIcon className="size-3" />
+        </button>
+      </div>
+      <div className="flex items-center gap-0.5">
+        {archived
+          ? action('Unarchive', <ArchiveRestoreIcon />, () => archiveChats(picked, false))
+          : action('Archive', <ArchiveIcon />, () => archiveChats(picked, true))}
+        {pinned
+          ? action('Unpin', <PinOffIcon />, () => pinChats(picked, false))
+          : !archived && action('Pin', <PinIcon />, () => pinChats(picked, true))}
+        {action('Tags…', <TagIcon />, () => openPalette('tags'))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon-xs" variant="ghost" aria-label="Export…" title="Export…">
+              <DownloadIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={() => exportChats(picked, 'markdown')}>Markdown files…</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => exportChats(picked, 'pockagent')}>pockagent export…</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="flex-1" />
+        {action('Delete', <Trash2Icon className="text-destructive" />, () => deleteChats(picked))}
+      </div>
+    </div>
+  )
+}
+
+/**
  * The Pinned section (11.1), at the top of the list in the order you put them: dragging a row
  * moves it, as do Move up and Move down in its menu.
  */
-function PinnedChats({ chats, placeOf }: { chats: Chat[]; placeOf: (chat: Chat) => string | null }) {
+function PinnedChats({
+  chats,
+  placeOf,
+  pick,
+}: {
+  chats: Chat[]
+  placeOf: (chat: Chat) => string | null
+  pick: (chat: Chat, e: MouseEvent) => boolean
+}) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<{ id: string; after: boolean } | null>(null)
   const ids = chats.map((c) => c.id)
@@ -345,6 +474,7 @@ function PinnedChats({ chats, placeOf }: { chats: Chat[]; placeOf: (chat: Chat) 
           <ChatRow
             chat={chat}
             place={placeOf(chat)}
+            pick={pick}
             move={{
               up: i > 0 ? () => order(movePinned(ids, chat.id, ids[i - 1]!, false)) : null,
               down: i < ids.length - 1 ? () => order(movePinned(ids, chat.id, ids[i + 1]!, true)) : null,

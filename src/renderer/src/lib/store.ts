@@ -63,6 +63,7 @@ import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { setFold, type OpenFolds } from '@shared/open-folds'
 import { archivedMessage, AUTO_ARCHIVE_EVERY, chatsToArchive } from '@shared/auto-archive'
+import { NO_SELECTION, type ChatSelection } from '@shared/chat-selection'
 import { archiveChatsAfter } from '@shared/settings'
 import { chatCreated, NO_HISTORY, stepHistory, visit, type ChatHistory } from '@shared/chat-history'
 import {
@@ -262,6 +263,8 @@ interface State {
   namingSpeakers: { to: string | null; key: number } | null
   /** An export picked to import (11.4), whose dialog says what it adds before you import it. */
   importing: ImportSummary | null
+  /** Chats picked in the sidebar with ⌘-click, ⇧-click or ⌘A (11.8), to act on together. */
+  chatSelection: ChatSelection
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -523,6 +526,13 @@ interface Actions {
   /** Opens the form that names a draft recording's speakers (8.14), or closes it (null). */
   nameSpeakers(naming: { to: string | null; key: number } | null): void
   setImporting(importing: ImportSummary | null): void
+  setChatSelection(selection: ChatSelection): void
+  /** Archives several chats, or takes them out of Archived (11.8), with one Undo. */
+  archiveChats(chats: Chat[], archived: boolean): void
+  /** Pins several chats, after the pinned ones in the order given, or unpins them, with one Undo. */
+  pinChats(chats: Chat[], pinned: boolean): void
+  /** Deletes several chats (11.8, Delete all chats), with one Undo. */
+  deleteChats(chats: Chat[]): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */
@@ -1117,6 +1127,7 @@ export const useStore = create<StoreState>()((set, get) => {
     attachmentText: null,
     namingSpeakers: null,
     importing: null,
+    chatSelection: NO_SELECTION,
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
@@ -1545,6 +1556,61 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     setImporting: (importing) => set({ importing }),
+    setChatSelection: (chatSelection) => set({ chatSelection }),
+
+    archiveChats(chats, archived) {
+      const ids = chats.filter((c) => !!c.archivedAt !== archived).map((c) => c.id)
+      set({ chatSelection: NO_SELECTION })
+      if (ids.length === 0) return
+      reportErrors(api.chats.setArchived(ids, archived))
+      if (archived && ids.includes(get().currentChatId ?? '')) void get().openChat(null)
+      toast(`${archived ? 'Archived' : 'Unarchived'} ${countOf(ids.length, 'chat')}.`, {
+        action: { label: 'Undo', onClick: () => reportErrors(api.chats.setArchived(ids, !archived)) },
+      })
+    },
+
+    pinChats(chats, pinned) {
+      set({ chatSelection: NO_SELECTION })
+      // Archived chats can't be pinned, as from a row's menu.
+      const changing = chats.filter((c) => (c.pinned !== null) !== pinned && (!pinned || !c.archivedAt))
+      if (changing.length === 0) return
+      const order = pinnedChats(get().chats).map((c) => c.id)
+      // One at a time, so they're pinned in the order shown.
+      const each = async (pin: boolean): Promise<void> => {
+        for (const c of changing) await (pin ? api.chats.pin(c.id) : api.chats.unpin(c.id))
+      }
+      reportErrors(each(pinned))
+      toast(`${pinned ? 'Pinned' : 'Unpinned'} ${countOf(changing.length, 'chat')}.`, {
+        action: {
+          label: 'Undo',
+          onClick: () => reportErrors(pinned ? each(false) : each(true).then(() => api.chats.orderPinned(order))),
+        },
+      })
+    },
+
+    deleteChats(chats) {
+      set({ chatSelection: NO_SELECTION })
+      if (chats.length === 0) return
+      // As deleteChat: what's queued goes back to each chat's draft, so Undo brings it back too.
+      for (const chat of chats) {
+        const queued = takeQueued(chat.id)
+        if (queued) handBack(chat.id, queued)
+      }
+      const wasOpen = chats.find((c) => c.id === get().currentChatId) ?? null
+      reportErrors(Promise.all(chats.map((c) => api.chats.delete(c.id))))
+      if (wasOpen) void get().openChat(null)
+      toast(`Deleted ${countOf(chats.length, 'chat')}.`, {
+        action: {
+          label: 'Undo',
+          onClick: () =>
+            reportErrors(
+              Promise.all(chats.map((c) => api.chats.restore(c.id))).then(async () => {
+                if (wasOpen) await get().openChat(wasOpen.id)
+              }),
+            ),
+        },
+      })
+    },
     nameSpeakers(namingSpeakers) {
       set({ namingSpeakers })
       if (!namingSpeakers) get().focusComposer()
@@ -1775,6 +1841,9 @@ export function useFold(key: string): [boolean, (open: boolean) => void] {
   const setFoldOpen = useStore((s) => s.setFoldOpen)
   return [open, (next) => setFoldOpen(key, next)]
 }
+
+/** "1 chat", "3 chats". */
+const countOf = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** `record` without `key`. */
 const withoutKey = <T>(record: Record<string, T>, key: string): Record<string, T> =>

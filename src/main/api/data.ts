@@ -23,19 +23,21 @@ export const dataApi = ({ store, chatWindow, emit }: AppContext): ApiGroups['dat
     }
   }
   return {
-    export: async () => {
+    export: async (chatIds) => {
       const d = new Date()
+      const some = Array.isArray(chatIds) ? chatIds.filter((id): id is string => typeof id === 'string') : undefined
+      const what = some ? `${some.length} chat${some.length === 1 ? '' : 's'} ` : ''
       const path = await chatWindow.saveDialog({
         defaultPath: join(
           app.getPath('downloads'),
-          `pockagent ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.zip`,
+          `pockagent ${what}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.zip`,
         ),
         filters: [{ name: 'pockagent export', extensions: ['zip'] }],
       })
       if (!path) return null
       const file = await open(path, 'w')
       try {
-        const chats = await writeExport(store, async (chunk) => void (await file.write(chunk)))
+        const chats = await writeExport(store, async (chunk) => void (await file.write(chunk)), { chatIds: some })
         return { file: basename(path), chats }
       } finally {
         await file.close()
