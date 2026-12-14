@@ -470,4 +470,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   once with Undo. #227
 - **9.20 Pages that need JavaScript:** a page whose plain fetch is nearly empty is loaded again in a
   hidden, signed-out window that runs its scripts, for attached links and `fetch_page`; a switch in
-  Settings → Tools. #PR
+  Settings → Tools. #228
