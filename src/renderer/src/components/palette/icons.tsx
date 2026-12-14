@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import {
+  MicIcon,
+  Volume2Icon,
   ArchiveIcon,
   TimerIcon,
   ArchiveRestoreIcon,
@@ -144,6 +146,8 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'copy-last-reply': <CopyIcon />,
   'toggle-composer-preview': <EyeIcon />,
   'edit-queued-message': <ClockIcon />,
+  'voice-input': <MicIcon />,
+  'read-aloud': <Volume2Icon />,
   'copy-last-reply-markdown': <CopyIcon />,
   'copy-last-reply-plain': <ClipboardTypeIcon />,
   'copy-last-code-block': <FileCodeIcon />,

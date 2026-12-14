@@ -55,7 +55,9 @@ Live checks that show a macOS prompt or use Liam's apps or microphone are asked 
    came-from chip's menu), and new chats, quick answers and selection actions started from one of
    them start with it, in place of Settings' persona.
 3. **Clipboard history.**
-4. **Voice input,** and reading replies aloud.
+4. **Voice input,** and reading replies aloud. Done (10.4): the mic (composer, quick window, ⌘⇧D)
+   records, the chosen transcriber writes it into the composer; replies are read aloud in the
+   Mac's voice, by a button, and by themselves after you speak.
 5. **Use pockagent from elsewhere:** a `pockagent://` URL scheme and a Shortcuts action.
 6. **Suggestions in an empty chat.** Done (10.6): up to four, written by pockagent for the tab,
    Finder's files or what's copied (no model call), plus saved prompts that fit; clicking one

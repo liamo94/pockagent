@@ -87,6 +87,7 @@ import {
 import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { CameFromChip } from './CameFromChip'
+import { MicButton } from './MicButton'
 import { ColdCacheNote } from './ColdCacheNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
@@ -125,6 +126,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   )
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
   const setCameFrom = useStore((s) => s.setCameFrom)
+  const expectSpokenReply = useStore((s) => s.expectSpokenReply)
   const focusComposer = useStore((s) => s.focusComposer)
   const send = useStore((s) => s.send)
   const queueMessage = useStore((s) => s.queueMessage)
@@ -542,6 +544,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     updateDraft(chatId, () => ({ text: '', attachments: [] }))
     dismissClipboardOffer()
     setCameFrom(null)
+    // Spoken, its reply is read aloud once it's done (10.4).
+    if (draft.spoken) expectSpokenReply(chatId)
     send(
       message,
       pending.map((p) => p.input),
@@ -948,6 +952,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
         <div className="flex items-center justify-between px-2 pb-2">
           <AttachMenu />
+          <MicButton
+            chatId={chatId}
+            onText={(said) => {
+              updateDraft(chatId, (draft) => ({
+                ...draft,
+                text: draft.text.trim() ? `${draft.text.trimEnd()} ${said}` : said,
+                spoken: true,
+              }))
+              focusComposer()
+            }}
+          />
           <div className="flex min-w-0 flex-1 items-center">
             <PersonaPicker />
             <ProviderPicker />

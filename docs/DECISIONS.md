@@ -2772,6 +2772,29 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - Arc's `incognito` property isn't checked against a real Arc: if Arc doesn't have it, reading
     its tab fails and nothing is offered, which is the safe way round.
 
+## Voice
+
+- **Speak a message** (10.4, `components/MicButton.tsx`, `lib/voice.ts`; Liam's answers, all as
+  recommended): the mic beside the paperclip, and in the quick window, or ⌘⇧D. Click to start,
+  again to stop, Esc to throw it away; a running time shows while it records.
+  - **Recorded, then transcribed** by the transcriber Settings → Audio picks (the Mac's own by
+    default, offline), as an attached recording is (`attachments.transcribe`). What MediaRecorder
+    writes (WebM with Opus) is decoded and written again as 16 kHz mono WAV, which every
+    transcriber reads.
+  - **The words go in the composer,** after anything already typed, for you to fix and send.
+  - macOS asks about the microphone the first time (`voice.allowMicrophone`,
+    `systemPreferences.askForMediaAccess`); turned down, a toast says where to allow it. The
+    packaged app's Info.plist says why (`NSMicrophoneUsageDescription`).
+- **Replies read aloud** in the Mac's voice, through the browser's speech synthesis, which on
+  macOS is the system's text-to-speech: free and offline, the voice set in System Settings →
+  Accessibility → Spoken Content (`lib/speech.ts`).
+  - Read what a person would say (`spokenText` in `shared/spoken.ts`): a link as its words, a code
+    block, table or formula named in a few words, no Markdown marks; a line at a time.
+  - Read aloud on every finished reply (and ⌘K → Read last reply aloud), Stop on the same button.
+  - **A reply to a message you spoke is read out by itself** (Settings → Audio → Read replies to
+    what you say, on by default): the draft remembers it was spoken, and the next reply in that
+    chat (or, from a new chat or the quick window, the next reply) is read once it's done.
+
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,

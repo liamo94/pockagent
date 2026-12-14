@@ -481,6 +481,15 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.lastReply,
     why: noReply,
   },
+  // Voice (10.4): speak a message into the composer, and hear the last reply.
+  { id: 'voice-input', title: 'Speak a message', runsIn: 'window', shortcut: 'Shift+Command+D' },
+  {
+    id: 'read-aloud',
+    title: 'Read last reply aloud',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.lastReply,
+    why: noReply,
+  },
   {
     id: 'toggle-composer-preview',
     title: 'Preview message',

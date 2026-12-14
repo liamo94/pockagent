@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
+import { messageText } from '@shared/message-parts'
 import { commandContext } from '@shared/command-context'
 import {
   CHAT_NUMBERS,
@@ -23,7 +24,8 @@ import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { chooseFolder } from './folders'
 import { formatShortcut, modelName } from './format'
 import { restoreSecrets } from './secrets'
-import { useStore } from './store'
+import { readAloud, useStore } from './store'
+import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { makeProject } from './projects'
 
@@ -273,6 +275,11 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'toggle-composer-preview': () => {
     const { composerPreview, setComposerPreview } = useStore.getState()
     setComposerPreview(!composerPreview)
+  },
+  'voice-input': () => void window.dispatchEvent(new Event(VOICE_EVENT)),
+  'read-aloud': (ctx) => {
+    const reply = ctx.messages.findLast((m) => m.role === 'assistant')
+    if (reply) readAloud(reply.id, messageText(reply))
   },
   'copy-last-reply-markdown': (ctx) => copyText(ctx.lastReply!, 'Reply copied as Markdown.'),
   'copy-last-reply-plain': (ctx) =>

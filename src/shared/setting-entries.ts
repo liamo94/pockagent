@@ -18,6 +18,7 @@ type SwitchKey =
   | 'recordRequests'
   | 'webSearch'
   | 'suggestions'
+  | 'readSpokenReplies'
   | 'pageScripts'
 type ChoiceKey =
   'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'cameFromChip' | 'editor' | 'keepChats'
@@ -140,6 +141,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     label: 'Suggestions in an empty chat',
     section: 'General',
     words: ['ideas', 'empty', 'start'],
+  },
+  {
+    kind: 'switch',
+    key: 'readSpokenReplies',
+    label: 'Read replies to what you say',
+    section: 'Audio',
+    words: ['voice', 'speak', 'aloud', 'speech'],
   },
   { kind: 'switch', key: 'launchAtLogin', label: 'Launch at login', section: 'General', words: ['startup'] },
   {

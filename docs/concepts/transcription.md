@@ -126,3 +126,16 @@ from the file before sending it. A recording made in a browser (WebM) doesn't sa
 it's been read to the end, so the UI seeks past its end first. When the UI still can't tell, main
 asks macOS's `afinfo`, which reads most formats and always reads the M4A a big file is shrunk to.
 When nothing can tell (`afinfo` doesn't read Ogg), the call is counted as unpriced, not as free.
+
+## Speaking to pockagent
+
+Voice input (10.4) is transcription again: the mic records a WAV, the same transcriber turns it into
+text, and the text goes in the composer. Going the other way, reading a reply aloud is
+text-to-speech, a third kind of model, here the Mac's own voices, which run offline.
+
+So a spoken conversation with pockagent is three models in a row: speech to text, the chat model,
+text to speech. The chat model never hears you; it reads a transcript and writes text. That's
+why a misheard word can be fixed before sending, and why the reply's code blocks and links are
+left out when it's spoken: they were written to be read. Apps with a "voice mode" either do the
+same three steps quickly, or use a model trained on audio itself, which hears tone and can be
+interrupted, but costs more and is a different model from the one you chat with.
