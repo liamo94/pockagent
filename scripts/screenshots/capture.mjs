@@ -1,0 +1,217 @@
+// Screenshots every page on the scorecard (ROADMAP, Phase 12) in light and dark, in the small and
+// expanded window, from the built app. Run pnpm build and seed.mjs first.
+// node scripts/screenshots/capture.mjs <seeded data folder> <out folder> [only shots whose name has this]
+/* global window, document, CSS, innerWidth, getComputedStyle */
+import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import process from 'node:process'
+import { launch, run, say } from './app.mjs'
+
+const [dataDir, out, only] = process.argv.slice(2)
+if (!dataDir || !out) throw new Error('Usage: capture.mjs <seeded data folder> <out folder> [filter]')
+mkdirSync(out, { recursive: true })
+const ids = JSON.parse(readFileSync(join(dataDir, 'screenshot-chats.json'), 'utf8'))
+const THEMES = ['light', 'dark']
+
+let tag = ''
+async function shot(page, name) {
+  const file = `${tag}--${name}`
+  if (only && !file.includes(only)) return
+  await page.screenshot({ path: join(out, `${file}.png`) })
+  say(file)
+}
+
+// Playwright pins prefers-color-scheme to light, so the page has to be told as well as main.
+async function setTheme(page, theme) {
+  await page.evaluate((appearance) => window.pockagent.settings.update({ appearance }), theme).catch(() => {})
+  await page.emulateMedia({ colorScheme: theme })
+}
+
+async function setExpanded(page, want) {
+  if ((await page.evaluate(() => innerWidth > 600)) === want) return
+  await run(page, 'toggle-expanded').catch(() => {})
+  await page.waitForTimeout(900)
+}
+
+const removeScratchChats = (page) =>
+  page.evaluate(async () => {
+    for (const chat of await window.pockagent.chats.list())
+      if (/^Mock: |^slow$/.test(chat.title)) await window.pockagent.chats.delete(chat.id)
+  })
+
+/** Welcome (an empty folder) and unlock (a copy without its key), which come before any chat. */
+async function firstRun() {
+  for (const name of ['welcome', 'unlock']) {
+    const dir = join(out, `.data-${name}`)
+    rmSync(dir, { recursive: true, force: true })
+    if (name === 'unlock') {
+      cpSync(dataDir, dir, { recursive: true })
+      rmSync(join(dir, 'database.key'))
+    }
+    const { app, page } = await launch(dir)
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      for (const expanded of [false, true]) {
+        await setExpanded(page, expanded)
+        await page.waitForTimeout(500)
+        tag = `${theme}-${expanded ? 'expanded' : 'small'}`
+        await shot(page, name)
+      }
+    }
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+async function everyPage() {
+  const { app, page } = await launch(dataDir)
+  const wait = (ms = 450) => page.waitForTimeout(ms)
+  const escape = async (times = 2) => {
+    for (let i = 0; i < times; i++) {
+      await page.keyboard.press('Escape')
+      await wait(150)
+    }
+  }
+  const openChat = async (id) => {
+    await app.evaluate(
+      ({ app }, chatId) => app.emit('open-url', { preventDefault() {} }, `pockagent://chat/${chatId}`),
+      id,
+    )
+    await wait(700)
+  }
+  const noToasts = () =>
+    page.waitForFunction(() => !document.querySelector('[data-sonner-toast]'), null, { timeout: 15000 }).catch(() => {})
+
+  await removeScratchChats(page)
+  // Pinned, so the window doesn't hide when the test takes focus.
+  if (!(await page.evaluate(async () => (await window.pockagent.settings.get()).pinned).catch(() => false)))
+    await run(page, 'toggle-pinned')
+
+  for (const theme of THEMES) {
+    await setTheme(page, theme)
+    for (const expanded of [false, true]) {
+      await escape()
+      await run(page, 'back-to-chat').catch(() => {})
+      await setExpanded(page, expanded)
+      tag = `${theme}-${expanded ? 'expanded' : 'small'}`
+      await wait(600)
+
+      await run(page, 'new-chat')
+      await wait()
+      await shot(page, 'chat-empty')
+      for (const [name, key] of [
+        ['chat-long', 'long'],
+        ['chat-tables', 'tables'],
+        ['chat-code', 'code'],
+        ['chat-thinking', 'think'],
+        ['chat-tool', 'tool'],
+        ['chat-error', '429'],
+        ['chat-mermaid', 'mermaid'],
+        ['chat-maths', 'maths'],
+      ]) {
+        await openChat(ids[key])
+        await wait(500)
+        await shot(page, name)
+      }
+      await openChat(ids.long)
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll('*'))
+          if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY))
+            el.scrollTop = 0
+      })
+      await wait()
+      await shot(page, 'chat-long-top')
+
+      // A new chat is saved with its first message, so send before opening it.
+      const chat = await page.evaluate(() => window.pockagent.chats.create())
+      await page.evaluate((id) => void window.pockagent.messages.send(id, 'slow', []), chat.id)
+      await wait(300)
+      await openChat(chat.id)
+      await wait(900)
+      await shot(page, 'chat-streaming')
+      await page.evaluate((id) => window.pockagent.messages.stop(id), chat.id).catch(() => {})
+      await wait(300)
+      await page.evaluate((id) => window.pockagent.chats.delete(id), chat.id).catch(() => {})
+
+      await openChat(ids.long)
+      await page.keyboard.press('Meta+k')
+      await wait()
+      await shot(page, 'palette')
+      await page.keyboard.type('open chat')
+      await wait()
+      await shot(page, 'palette-search')
+      await escape(3)
+      await run(page, 'choose-model')
+      await wait()
+      await shot(page, 'palette-models')
+      await escape(3)
+      await run(page, 'edit-system-prompt')
+      await wait()
+      await shot(page, 'dialog-system-prompt')
+      await escape(2)
+
+      if (expanded) {
+        await run(page, 'open-usage')
+        await wait(900)
+        await shot(page, 'usage')
+        await run(page, 'back-to-chat')
+        await wait()
+        await run(page, 'open-inspector')
+        await wait(900)
+        await shot(page, 'inspector')
+        await page.evaluate(() => document.querySelector('button.flex.w-full.flex-col')?.click())
+        await wait()
+        await shot(page, 'inspector-request')
+        await run(page, 'back-to-chat')
+        await wait()
+        await openChat(ids.tool)
+        await run(page, 'open-tool-log')
+        await wait(900)
+        await shot(page, 'tool-log')
+        await run(page, 'back-to-chat')
+        await wait()
+      }
+
+      await run(page, 'open-settings')
+      await wait(800)
+      const sections = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-section]')].map((s) => s.dataset.section),
+      )
+      for (const [i, section] of sections.entries()) {
+        await page.evaluate(
+          (s) => document.querySelector(`[data-section="${CSS.escape(s)}"]`).scrollIntoView({ block: 'start' }),
+          section,
+        )
+        await wait(250)
+        await shot(page, `settings-${String(i).padStart(2, '0')}-${section.toLowerCase().replace(/[^a-z]+/g, '-')}`)
+      }
+      await run(page, 'open-settings')
+      await wait()
+
+      // Last, so the toast doesn't cover the other shots.
+      await openChat(ids.links)
+      await run(page, 'archive-chat')
+      await wait(600)
+      await shot(page, 'toast-archive')
+      await page.evaluate((id) => window.pockagent.chats.unarchive(id), ids.links)
+      await noToasts()
+    }
+
+    tag = `${theme}-quick`
+    await run(page, 'quick-answer')
+    await wait(900)
+    await shot(page, 'quick-empty')
+    await page.keyboard.type('long')
+    await page.keyboard.press('Enter')
+    await wait(2500)
+    await shot(page, 'quick-answer')
+    await escape(2)
+    await wait(600)
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].show())
+    await removeScratchChats(page)
+  }
+  await app.close()
+}
+
+await firstRun()
+await everyPage()

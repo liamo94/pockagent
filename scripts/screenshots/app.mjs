@@ -1,0 +1,73 @@
+// Launches the built app (pnpm build) for screenshots, on a scratch data folder, with everything
+// that reaches outside the app blocked: paste back, the clipboard, opening links and files.
+/* global window */
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'node:path'
+import process from 'node:process'
+import { _electron } from 'playwright-core'
+
+export const REPO = resolve(import.meta.dirname, '../..')
+
+// The test Electron is trusted for Accessibility, so a real ⌘V would land in the app in front.
+const BLOCKED = new Set([
+  'window.pasteBack',
+  'window.openLink',
+  'clipboard.write',
+  'clipboard.writeImage',
+  'previews.open',
+  'vault.open',
+  'vault.reveal',
+])
+
+/** A worktree doesn't download Electron: POCKAGENT_ELECTRON, then this checkout's, then the main checkout's. */
+function electronPath() {
+  if (process.env.POCKAGENT_ELECTRON) return process.env.POCKAGENT_ELECTRON
+  const own = createRequire(join(REPO, 'package.json'))('electron')
+  if (existsSync(own)) return own
+  const main = join(
+    process.env.HOME,
+    'Documents/dev/pockagent/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron',
+  )
+  if (existsSync(main)) return main
+  throw new Error('No Electron found: set POCKAGENT_ELECTRON')
+}
+
+export async function launch(dataDir) {
+  const app = await _electron.launch({
+    executablePath: electronPath(),
+    args: [REPO],
+    cwd: REPO,
+    env: { ...process.env, POCKAGENT_DATA_DIR: dataDir },
+  })
+  await app.evaluate(
+    ({ ipcMain }, blocked) => {
+      const handler = ipcMain._invokeHandlers.get('pockagent:invoke')
+      if (!handler) throw new Error('no pockagent:invoke handler')
+      const skip = new Set(blocked)
+      globalThis.__seen = []
+      ipcMain._invokeHandlers.set('pockagent:invoke', (event, path, ...args) => {
+        globalThis.__seen.push(path)
+        return skip.has(String(path)) ? undefined : handler(event, path, ...args)
+      })
+    },
+    [...BLOCKED],
+  )
+  const page = await app.firstWindow()
+  await page.waitForLoadState('domcontentloaded')
+  // A harmless call has to come through the wrapper before anything that could paste.
+  await page.evaluate(() => window.pockagent.settings.get()).catch(() => {})
+  const seen = await app.evaluate(() => globalThis.__seen)
+  if (!seen.length) throw new Error('The paste guard sees no calls; stopping before anything pastes.')
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    win.show()
+    win.focus()
+  })
+  return { app, page }
+}
+
+/** Runs a command from shared/commands.ts, in main or the window. */
+export const run = (page, id) => page.evaluate((command) => window.pockagent.commands.run(command), id)
+
+export const say = (text) => process.stdout.write(`${text}\n`)

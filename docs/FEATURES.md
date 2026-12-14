@@ -523,6 +523,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   you're working in.
 - **Empty states** (Phase 12). Suggestions of what to ask about the clipboard or the app you came
   from shipped (10.6).
+- **Settings in sections** (Phase 12, from 12.1). Settings is one long scroll of 21 sections. A
+  list of them to jump between, a sidebar in the expanded window, and shorter hints.
+- **The usage dashboard, the inspector and the tool log** (Phase 12, from 12.1). A chart with
+  values on its axis, tables whose columns line up, and a tool log that fills its page.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 
@@ -637,8 +641,8 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   login shell's environment, which an app opened from the Dock doesn't have.
 - **Forget the sign-ins of servers that went away** (from Review 2 of Phase 9), Claude Code's and
   plugins' as yours already are.
-- **Tools described for people** (from Review 1 of Phase 9). Settings → Tools shows each tool's
-  description written for the model; give it a line for people too.
+- **Tools described for people** (Phase 12, from Review 1 of Phase 9). Settings → Tools shows each
+  tool's description written for the model; give it a line for people too.
 - **Keep tool parts of failed replies in the context** (shipped, 9.2, from PR #2's review). A
   failed reply's finished tools go in later requests, and Retry goes on from them rather than
   running them again; Retry from the start runs them again.

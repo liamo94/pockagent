@@ -619,3 +619,12 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   chats in place; in dev, Restore quits rather than restarting into a dev server that's gone.
   Chats picked in the sidebar are let go when it goes (Settings, the small window), and Delete
   all chats leaves Settings open. Phase 11 leaves ROADMAP. #259
+
+## Phase 12: Polish (from 14 December 2026)
+
+- **12.1 Score every page:** 168 screenshots of the 14 pages on ROADMAP's checklist, in light and
+  dark, small and expanded, from `scripts/screenshots/` (seed, capture and the scorecard page);
+  scored by a blind reviewer agent and by Claude, the lower counting, against Raycast, Linear and
+  Things 3. Every page landed between 4 and 7. What no task covered went into tasks 4, 5, 7, 11
+  and 16, and became 12.20 (Settings in sections) and 12.21 (the usage dashboard, the inspector
+  and the tool log). #PR

@@ -52,9 +52,13 @@ the end-of-phase review):
 
 - **A. Fix first and foundations:** 1 to 6, and Review 1. Scoring every page (1) comes first, so
   the rest of the phase knows where the gaps are.
-- **B. The look:** 7 to 11, and Review 2. xAI (9) follows the logos (8), so it brings its own.
+- **B. The look:** 7 to 11, then 21, and Review 2. xAI (9) follows the logos (8), so it brings
+  its own.
 - **C. Motion and speed:** 12 to 15, and Review 3.
-- **D. First run, the window and settings:** 16 to 19, and the end-of-phase review.
+- **D. First run, the window and settings:** 16 to 20, and the end-of-phase review. Settings'
+  sections (20) follow the appearance settings (18), which add rows to them.
+
+20 and 21 came from 12.1's scores: they cover what no other task did.
 
 Animations stay under 200 ms and are off with Reduce Motion. A PR that changes how something
 looks shows it before and after, in light and dark and in the small and expanded window, from the
@@ -78,26 +82,37 @@ scores go after the page as Professional · Easy · Accessible · Cool. A box is
 reach 9, and Liam has the last word at the end-of-phase review. The phase ends when every box is
 ticked: a page still short by then gets a task of its own here, before the review.
 
-- [ ] Welcome and unlock
-- [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors
-- [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar
-- [ ] Quick answer
-- [ ] ⌘K and its pages
-- [ ] Settings → Providers
-- [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts
-- [ ] Settings → Audio, Usage, Shortcuts and Appearance
-- [ ] Settings → Tools, MCP servers, skills and plugins
-- [ ] Settings → Privacy, Data, General and Developer
-- [ ] The usage dashboard
-- [ ] The inspector
-- [ ] The tool log
-- [ ] Dialogs and toasts
+Two scorers mark each page from the same screenshots without seeing each other's numbers: a fresh
+reviewer agent that didn't build anything, and the Claude doing the phase. The lower score counts.
+The bar for a 9 is Raycast, Linear and Things 3. The screenshots, both sets of scores and every
+reason sit on a private scorecard page, https://claude.ai/artifact/1HDeJ3XuxEiyqdYocb6Wso, rebuilt
+each round with `scripts/screenshots/` (DECISIONS, Polish checkpoints). The scores are kept in
+`docs/scorecard/<round>.json`.
+
+Scores at the baseline (12.1):
+
+- [ ] Welcome and unlock: 6 · 5 · 6 · 6
+- [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7
+- [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
+  6 · 7 · 7 · 6
+- [ ] Quick answer: 7 · 7 · 6 · 7
+- [ ] ⌘K and its pages: 6 · 7 · 7 · 7
+- [ ] Settings → Providers: 6 · 7 · 7 · 5
+- [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5
+- [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5
+- [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5
+- [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5
+- [ ] The usage dashboard: 6 · 7 · 7 · 5
+- [ ] The inspector: 7 · 7 · 6 · 6
+- [ ] The tool log: 6 · 6 · 6 · 4
+- [ ] Dialogs and toasts: 6 · 6 · 6 · 6
 
 ### Tasks
 
-1. **Score every page.** Screenshots of each page above, in light and dark, small and expanded,
-   from the built app with Mock. Score each on the four, note what keeps it below 9 beside it, and
-   give anything that isn't covered by a task below a task of its own.
+1. **Score every page.** Done (12.1): 168 screenshots from `scripts/screenshots/`, scored by two
+   scorers, the lower counting. No page reached 8 on anything; Settings, the tool log and the
+   usage dashboard scored lowest, mostly on Cool. What no task covered went into the tasks below
+   (marked "from 12.1") or became 20 and 21.
 2. **Menus that animate.** Install `tw-animate-css`: the shadcn components already use
    `animate-in` and `fade-in-0`, but without it menus, dialogs, popovers and tooltips appear with
    no transition.
@@ -109,11 +124,16 @@ ticked: a page still short by then gets a task of its own here, before the revie
 4. **Sizes as tokens, one set of states.** One spacing scale, type scale and set of corner radii
    as theme tokens in `styles.css`, with the one-off sizes (`text-[11px]` is used 48 times) moved
    onto them. Every button, row and menu item gets the same hover, pressed, focus and disabled
-   states.
+   states. And one look per kind of control (from 12.1): a value that opens a menu shows a
+   chevron, on and off is always a switch (not "Off" and "Never" buttons), removing things looks
+   the same everywhere (red text in one row, a plain button in the next today), and segmented
+   controls, inputs and buttons in a row share a height and line up.
 5. **One spinner, one empty state, one error box.** Twelve components spin their own. Use the
    shared ones everywhere, and add loading states for model lists, key tests and Claude Code's
    slow start (about 1.5 seconds), so nothing looks frozen. Empty states that help: no search
-   results offers to clear the search, and no providers goes straight to adding one.
+   results offers to clear the search, and no providers goes straight to adding one. From 12.1:
+   a toast covers the small window's title and buttons, so place toasts clear of them; and a
+   failed reply shows a stray "…" under its error box.
 6. **Keep up with the harnesses** (Liam). Claude Code, the Agent SDK, Codex and the AI SDK change
    every few weeks, and pockagent leans on how they behave (the CLI's flags and model list, what it
    sends). A weekly scheduled check reads their release notes against what we rely on and opens an
@@ -123,6 +143,9 @@ ticked: a page still short by then gets a task of its own here, before the revie
 7. **Black and red.** Change the theme from Mangle's teal to black and red, with a light version
    as well as the dark one, on 4's tokens. Decide whether Mangle stays as a second theme; if it
    does, add Theme in Settings → Appearance and a "Theme: …" page in ⌘K next to "Appearance: …".
+   Every text and button colour passes WCAG AA in both versions (from 12.1): today's pale teal
+   fails on the disabled send button, Test & save, Unlock, Save and a switch that's on, and in
+   dark your own messages barely stand out from the page.
 8. **Provider logos** in the provider picker, Settings, ⌘K, the add-key form and on replies that
    name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
    provider's definition so a new provider brings its own. Check each brand's logo rules first.
@@ -146,7 +169,16 @@ ticked: a page still short by then gets a task of its own here, before the revie
 11. **Every screen in light and dark, small and expanded.** Long chat titles, model names and
     error messages truncate or wrap cleanly in the small window; every icon button has a tooltip
     with its shortcut; search snippets stop highlighting the "…" at their end as if it matched;
-    and the new look is checked with Increase Contrast and VoiceOver.
+    and the new look is checked with Increase Contrast and VoiceOver. From 12.1:
+    - Replies in the expanded window run to about 130 characters a line: give them a reading
+      width.
+    - The scroll-to-bottom button sits on top of code; a tool row's "Didn't run" and "Stopped"
+      spill past its edge; a table's Copy and Paste overlap the next paragraph; the token count
+      wraps onto two lines; a wide diagram shrinks until its labels can't be read; and replies say
+      "Paste back" where code blocks say "Paste".
+    - ⌘K: in the small window the model rows' highlight stops halfway across, the scrollbar sits
+      over the first row, the expanded window's preview pane is mostly empty, and in dark the
+      palette barely lifts off the page.
 12. **The window opens like Spotlight.** It fades and scales in when it opens and out when it
     hides.
 13. **Waiting for the first words.** A calmer waiting state before the first words than a bare
@@ -160,7 +192,9 @@ ticked: a page still short by then gets a task of its own here, before the revie
     window opens, and measure the time to the first token before and after. Concept page, and what
     that time is made of in LEARNING-LOG.
 16. **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back. Builds on
-    `Welcome.tsx`.
+    `Welcome.tsx`. From 12.1: the small window opens the welcome scrolled past its key field,
+    with no heading in view; seven "or use …" lines offer no recommended way in; and the unlock
+    screen prints its file's full path, broken mid-word.
 17. **Where the window opens, and its size.** Choose where it opens: at the cursor (now), where you
     left it, centred, or under the menu bar icon. And its size from the keyboard (Liam): a "Window
     size: …" page in ⌘K (small, medium, large, or a share of the screen such as 60%), "size 60%"
@@ -178,6 +212,20 @@ ticked: a page still short by then gets a task of its own here, before the revie
       `SETTING_ENTRIES` (`shared/setting-entries.ts`), labelled as its row is.
     - **Chats without a folder** (from 8.7). The sidebar's filter lists projects and folders, but
       not "No folder". Add it last in `filterChoices` (`shared/chat-filter.ts`).
+20. **Settings in sections** (from 12.1). Settings is one scroll of 21 sections with no way to
+    jump between them; in the expanded window it's a narrow column between empty margins, and it
+    has no "Back to chat" where Usage and the inspector do. List the sections (a sidebar in the
+    expanded window, a menu in the small one) and keep ⌘K's jump to a setting. Shorten hints that
+    run to five lines, and show "None" for a shortcut nobody set as an empty slot, not as a key.
+    With it:
+    - **Tools described for people** (from Review 1 of Phase 9). Settings → Tools shows raw names
+      (`fetch_page`, `run_shortcut`) and the description written for the model ("Use it to read a
+      link the user gives…"). Give each tool a name and a short line for people.
+21. **The usage dashboard, the inspector and the tool log** (from 12.1). The chart has no values
+    on its axis and no gridlines; the tables' columns don't line up from one table to the next;
+    and Spent says "Nothing" above a Spent column of token counts. The inspector's request list
+    is tiny type and its tabs are plain text. The tool log is a narrow strip in an empty page, and
+    its filter is the system's own menu, which looks foreign in dark.
 
 ## Ongoing: accessibility
 
@@ -476,9 +524,6 @@ or alongside a phase that changes the same screen.
   - **Forget the sign-ins of servers that went away** (from Review 2 of Phase 9). Removing one of
     your servers deletes its Keychain sign-in; one of Claude Code's or a plugin's that goes away
     leaves its sign-in in `mcp-secrets.json`. Clear them when their server isn't there any more.
-  - **Tools described for people in Settings → Tools** (from Review 1 of Phase 9). Each tool's row
-    shows its description, which is written for the model ("Use it to read a link the user
-    gives…"). Give tools a short line for people too.
   - A sent PDF's chip and Chat info count the composer's PDFs too, which go first: once sent, they
     can push an older PDF past the page limit to text, though its chip said the file (6.22).
 - **Settings and customization:**
