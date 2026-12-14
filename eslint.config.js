@@ -11,7 +11,7 @@ const layer = (files, banned, message) => ({
 })
 
 export default tseslint.config(
-  { ignores: ['out', 'dist', 'src/renderer/src/components/ui'] },
+  { ignores: ['out', 'dist', 'src/renderer/src/components/ui', 'integrations'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

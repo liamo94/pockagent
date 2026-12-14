@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  pockagent's Alfred workflow (10.7). `pa question` asks through the command-line tool (10.8) and
+  shows the reply in Large Type; ⌘↩ instead opens pockagent with the question filled in (10.5).
+  Build it with `node integrations/alfred/build.mjs`, then open the .alfredworkflow it writes.
+-->
+<plist version="1.0">
+<dict>
+  <key>bundleid</key>
+  <string>co.liamo.pockagent.alfred</string>
+  <key>name</key>
+  <string>pockagent</string>
+  <key>description</key>
+  <string>Ask pockagent from Alfred</string>
+  <key>createdby</key>
+  <string>pockagent</string>
+  <key>objects</key>
+  <array>
+    <dict>
+      <key>type</key>
+      <string>alfred.workflow.input.keyword</string>
+      <key>uid</key>
+      <string>4F5A0C1E-0001-4D3A-9B3E-POCKAGENT001</string>
+      <key>version</key>
+      <integer>1</integer>
+      <key>config</key>
+      <dict>
+        <key>keyword</key>
+        <string>pa</string>
+        <key>argumenttype</key>
+        <integer>0</integer>
+        <key>withspace</key>
+        <true/>
+        <key>text</key>
+        <string>Ask pockagent</string>
+        <key>subtext</key>
+        <string>↩ asks and shows the reply · ⌘↩ opens it in pockagent to send</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>type</key>
+      <string>alfred.workflow.action.script</string>
+      <key>uid</key>
+      <string>4F5A0C1E-0002-4D3A-9B3E-POCKAGENT002</string>
+      <key>version</key>
+      <integer>2</integer>
+      <key>config</key>
+      <dict>
+        <key>type</key>
+        <integer>0</integer>
+        <key>scriptargtype</key>
+        <integer>1</integer>
+        <key>escaping</key>
+        <integer>0</integer>
+        <key>script</key>
+        <string>"$HOME/.local/bin/pockagent" ask "$1" 2&gt;&amp;1 || echo "Turn on pockagent's command-line tool: Settings → General."</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>type</key>
+      <string>alfred.workflow.output.largetype</string>
+      <key>uid</key>
+      <string>4F5A0C1E-0003-4D3A-9B3E-POCKAGENT003</string>
+      <key>version</key>
+      <integer>3</integer>
+      <key>config</key>
+      <dict>
+        <key>text</key>
+        <string>{query}</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>type</key>
+      <string>alfred.workflow.action.script</string>
+      <key>uid</key>
+      <string>4F5A0C1E-0004-4D3A-9B3E-POCKAGENT004</string>
+      <key>version</key>
+      <integer>2</integer>
+      <key>config</key>
+      <dict>
+        <key>type</key>
+        <integer>0</integer>
+        <key>scriptargtype</key>
+        <integer>1</integer>
+        <key>escaping</key>
+        <integer>0</integer>
+        <key>script</key>
+        <string>open "pockagent://ask?q=$(osascript -l JavaScript -e 'function run(a) { return encodeURIComponent(a[0]) }' "$1")"</string>
+      </dict>
+    </dict>
+  </array>
+  <key>connections</key>
+  <dict>
+    <key>4F5A0C1E-0001-4D3A-9B3E-POCKAGENT001</key>
+    <array>
+      <dict>
+        <key>destinationuid</key>
+        <string>4F5A0C1E-0002-4D3A-9B3E-POCKAGENT002</string>
+        <key>modifiers</key>
+        <integer>0</integer>
+        <key>modifiersubtext</key>
+        <string></string>
+        <key>vitoclose</key>
+        <false/>
+      </dict>
+      <dict>
+        <key>destinationuid</key>
+        <string>4F5A0C1E-0004-4D3A-9B3E-POCKAGENT004</string>
+        <key>modifiers</key>
+        <integer>1048576</integer>
+        <key>modifiersubtext</key>
+        <string>Open in pockagent, to send there</string>
+        <key>vitoclose</key>
+        <false/>
+      </dict>
+    </array>
+    <key>4F5A0C1E-0002-4D3A-9B3E-POCKAGENT002</key>
+    <array>
+      <dict>
+        <key>destinationuid</key>
+        <string>4F5A0C1E-0003-4D3A-9B3E-POCKAGENT003</string>
+        <key>modifiers</key>
+        <integer>0</integer>
+        <key>modifiersubtext</key>
+        <string></string>
+        <key>vitoclose</key>
+        <false/>
+      </dict>
+    </array>
+  </dict>
+</dict>
+</plist>

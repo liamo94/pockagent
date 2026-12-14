@@ -520,3 +520,6 @@ each time.
 - **10.8 A command-line tool:** off until you turn it on; `pockagent ask "…"` streams the reply from
   the running app over a socket only you can open, with piped input attached, `--model`, `--chat`
   and `--json`; a tool that asks waits for you in the app. #240
+- **10.7 Raycast and Alfred:** an extension and a workflow that ask through the command-line tool or
+  open a link; Spotlight's App Intents were built and indexed but only run in a release-signed app,
+  so they wait for release signing. #PR
