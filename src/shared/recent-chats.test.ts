@@ -3,6 +3,8 @@ import {
   chatsByUse,
   chatsToKeep,
   finishChatCycle,
+  movePinned,
+  sidebarOrder,
   stepChatCycle,
   stepThrough,
   touchRecent,
@@ -10,7 +12,8 @@ import {
 } from './recent-chats'
 import type { Chat } from './types'
 
-const chat = (id: string, archived = false): Chat => ({ id, archivedAt: archived ? 1 : null }) as Chat
+const chat = (id: string, archived = false, pinned: number | null = null): Chat =>
+  ({ id, archivedAt: archived ? 1 : null, pinned }) as Chat
 
 describe('touchRecent', () => {
   it('moves the chat to the front without repeating it', () => {
@@ -32,6 +35,34 @@ describe('chatsByUse', () => {
 
   it('leaves out archived and deleted chats', () => {
     expect(chatsByUse(chats, ['old', 'gone', 'b'])).toEqual(['b', 'a', 'c', 'd'])
+  })
+
+  it('goes through pinned chats first after the ones opened this session (11.1)', () => {
+    expect(chatsByUse([chat('a'), chat('b'), chat('c', false, 0)], ['b'])).toEqual(['b', 'c', 'a'])
+  })
+})
+
+describe('sidebarOrder', () => {
+  it('puts pinned chats first in their order, then the rest as they come', () => {
+    const chats = [chat('a'), chat('b', false, 2), chat('c'), chat('d', false, 0), chat('e', true, 1)]
+    expect(sidebarOrder(chats).map((c) => c.id)).toEqual(['d', 'b', 'a', 'c'])
+  })
+})
+
+describe('movePinned', () => {
+  const ids = ['a', 'b', 'c', 'd']
+
+  it('moves a chat before or after another', () => {
+    expect(movePinned(ids, 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
+    expect(movePinned(ids, 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
+    expect(movePinned(ids, 'b', 'a', false)).toEqual(['b', 'a', 'c', 'd'])
+    expect(movePinned(ids, 'c', 'd', true)).toEqual(['a', 'b', 'd', 'c'])
+  })
+
+  it('leaves the order alone for itself or a chat not in it', () => {
+    expect(movePinned(ids, 'b', 'b', true)).toBe(ids)
+    expect(movePinned(ids, 'z', 'b', true)).toBe(ids)
+    expect(movePinned(ids, 'b', 'z', true)).toBe(ids)
   })
 })
 

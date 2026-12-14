@@ -336,6 +336,30 @@ describe('SqliteChatStore', () => {
     expect((await store.getChat(chat.id))!.archivedAt).toBeNull()
   })
 
+  it('pins chats in the order you pin them, reorders them and unpins one (11.1)', async () => {
+    const [a, b, c] = [await store.createChat(model), await store.createChat(model), await store.createChat(model)]
+    const pins = async (): Promise<Record<string, number | null>> =>
+      Object.fromEntries((await store.listChats()).map((x) => [x.id, x.pinned]))
+    expect((await store.getChat(a.id))!.pinned).toBeNull()
+
+    await store.setPinned(b.id, true)
+    await store.setPinned(a.id, true)
+    // Pinning a pinned chat leaves it where it is.
+    await store.setPinned(b.id, true)
+    expect(await pins()).toEqual({ [a.id]: 1, [b.id]: 0, [c.id]: null })
+
+    await store.orderPinned([a.id, b.id, c.id])
+    // c isn't pinned, so it stays that way.
+    expect(await pins()).toEqual({ [a.id]: 0, [b.id]: 1, [c.id]: null })
+
+    // Archiving keeps the pin, for when it comes back.
+    await store.setArchived(a.id, true)
+    expect((await store.getChat(a.id))!.pinned).toBe(0)
+    await store.setPinned(a.id, false)
+    await store.setPinned(c.id, true)
+    expect(await pins()).toEqual({ [a.id]: null, [b.id]: 1, [c.id]: 2 })
+  })
+
   it('keeps messages in order with their attachments', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({
@@ -669,6 +693,22 @@ describe('SqliteChatStore', () => {
     expect((await store.listChats()).map((c) => c.id)).toEqual([used.id])
     await store.purgeDeleted(30 * day)
     expect(await store.listChats()).toEqual([])
+  })
+
+  it('never erases a pinned chat for Keep chats, unless it was deleted (11.1)', async () => {
+    const day = 24 * 60 * 60 * 1000
+    const pinned = await store.createChat(model)
+    await store.setPinned(pinned.id, true)
+    const deleted = await store.createChat(model)
+    await store.setPinned(deleted.id, true)
+    await store.deleteChat(deleted.id)
+    // One that isn't pinned goes.
+    await store.createChat(model)
+    clock += 40 * day
+    expect(await store.countUnusedChats(30 * day)).toBe(1)
+    await store.purgeDeleted(30 * day)
+    expect((await store.listChats()).map((c) => c.id)).toEqual([pinned.id])
+    expect(rawDb(store).prepare('SELECT id FROM chats').all()).toEqual([{ id: pinned.id }])
   })
 
   it('leaves nothing of a purged chat in the file, search index included', async () => {

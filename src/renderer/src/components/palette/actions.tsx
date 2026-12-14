@@ -17,6 +17,7 @@ import {
   PencilIcon,
   PencilLineIcon,
   PinIcon,
+  PinOffIcon,
   RotateCcwIcon,
   ScrollTextIcon,
   SettingsIcon,
@@ -116,6 +117,11 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
           <PencilLineIcon />,
           () => void s.openChat(chat.id).then(() => s.openPalette('rename')),
         ),
+        ...(chat.pinned !== null
+          ? [act('unpin', 'Unpin', <PinOffIcon />, () => s.unpinChat(chat))]
+          : chat.archivedAt || chat.temporary
+            ? []
+            : [act('pin', 'Pin', <PinIcon />, () => s.pinChat(chat))]),
         chat.archivedAt
           ? act('unarchive', 'Unarchive', <ArchiveRestoreIcon />, () => s.unarchive(chat))
           : act('archive', 'Archive', <ArchiveIcon />, () => s.archive(chat)),

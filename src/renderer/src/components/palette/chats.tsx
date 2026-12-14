@@ -1,10 +1,10 @@
-import { ArchiveIcon, FolderIcon, FolderOpenIcon, MessageSquareIcon } from 'lucide-react'
+import { ArchiveIcon, FolderIcon, FolderOpenIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
 import { chatPlace, filterChoices, filterName, inFilter, placeMatches } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import type { SearchResult } from '@shared/types'
-import { isListed } from '@shared/recent-chats'
+import { isListed, sidebarOrder } from '@shared/recent-chats'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
@@ -34,6 +34,7 @@ interface ChatRow {
   messageId?: string | null
   lastActiveAt: number
   archived?: boolean
+  pinned?: boolean
   /** Its project's or folder's name (8.7). */
   place?: string | null
 }
@@ -61,7 +62,7 @@ function byPicks(results: SearchResult[], rank: (key: string) => number): Search
 
 /**
  * Chats matching the search (titles and messages), else the newest: a few at the top level, all
- * of them on the "Open chat…" page (`all`).
+ * of them on the "Open chat…" page (`all`), in the sidebar's order there (pinned first, 11.1).
  */
 export function ChatList({
   query,
@@ -89,11 +90,13 @@ export function ChatList({
     const chat = !filter && chats.find((c) => c.id === id)
     return chat ? chatPlace(chat, projects) : null
   }
+  const isPinned = (id: string): boolean => chats.some((c) => c.id === id && c.pinned !== null)
   const row = (c: (typeof chats)[number]): ChatRow => ({
     id: c.id,
     title: c.title,
     snippet: null,
     lastActiveAt: c.lastActiveAt,
+    pinned: c.pinned !== null,
     place: placeOf(c.id),
   })
   const searched: ChatRow[] = (results ? byPicks(results, rank) : [])
@@ -105,6 +108,7 @@ export function ChatList({
       messageId: r.messageId,
       lastActiveAt: r.lastActiveAt,
       archived: r.archived,
+      pinned: isPinned(r.chatId),
       place: placeOf(r.chatId),
     }))
   // Then the chats whose project or folder matches (8.7): "mangle" finds the ones in ~/dev/mangle.
@@ -115,7 +119,7 @@ export function ChatList({
           .filter((c) => isListed(c) && !searched.some((r) => r.id === c.id) && placeMatches(c, query, projects))
           .map(row),
       ]
-    : chats.filter(isListed).map(row)
+    : (all ? sidebarOrder(chats) : chats.filter(isListed)).map(row)
   const listed = rows.filter((r) => r.id !== leaveOut)
   const shown = listed.slice(0, all ? PAGE_CHATS : TOP_LEVEL_CHATS)
   if (shown.length === 0) return filter ? <FilteredEmpty /> : null
@@ -233,7 +237,11 @@ export function RunningPage({ query, close }: PageProps) {
   return (
     <CommandGroup heading="Running chats">
       {running.map((c) => (
-        <ChatItem key={c.id} chat={{ ...c, snippet: null }} onSelect={() => close(() => void openChat(c.id))} />
+        <ChatItem
+          key={c.id}
+          chat={{ ...c, snippet: null, pinned: c.pinned !== null }}
+          onSelect={() => close(() => void openChat(c.id))}
+        />
       ))}
     </CommandGroup>
   )
@@ -255,7 +263,11 @@ function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
       </div>
       <ActionsHint />
       {chat.place && <span className="max-w-24 truncate text-xs text-muted-foreground">{chat.place}</span>}
-      {chat.archived && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
+      {chat.archived ? (
+        <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />
+      ) : (
+        chat.pinned && <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
+      )}
       <StatusDot status={status ?? undefined} />
       <span className="text-xs text-muted-foreground">
         {isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}

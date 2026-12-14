@@ -195,14 +195,19 @@ code (closing fences, ↩ and Tab inside a code block).
 ## Chats
 
 - **Quick switching** (shipped). ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump
-  to the newest chats. Once pins exist (Phase 11), ⌘1 to ⌘9 jump to pinned chats instead.
+  to pinned chats, then the newest.
 - **Next and previous chat** (Phase 11). Hold a key and press ↑ or ↓ to move down and up the
   sidebar, for when you want the chat below rather than the one you used last.
 - **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
   where each chat is, and ⌘K finds chats by folder.
 - **Chats without a folder** (Ongoing), as a choice in the sidebar's filter.
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
-- **Pin, star, folders and tags** (Phase 11).
+- **Pinned chats** (shipped, 11.1). Pin a chat to keep it in a Pinned section at the top of the
+  sidebar, in the order you choose (drag to reorder), on ⌘1 to ⌘9, and safe from Keep chats. A
+  separate star was dropped: it would only have been a second mark.
+- **Drag a chat into Pinned** (Ongoing, from 11.1). Dragging a row from the list onto the Pinned
+  section pins it there, and dragging one out unpins it.
+- **Folders or tags** (Phase 11).
 - **Search filters** (Phase 11): by model, date and attachments.
 - **Active chats first in search** (shipped). Archived chats stay searchable but come after the
   ones you use, so an old archived match can't push them down or past the 50 results.
@@ -290,7 +295,7 @@ pages, and Backspace goes back.
 - **Paste last reply as plain text, and Paste last code block** (shipped). Next to Paste last reply
   into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
-- **Pin or star chat** (Phase 11).
+- **Pin chat and Unpin chat** (shipped, 11.1).
 - **New temporary chat and Keep this chat** (shipped). ⇧⌘N, kept in memory until you leave it.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
   folder…, side by side so "att" lists them all, and in the composer's attach button menu, with

@@ -140,6 +140,13 @@ export interface ChatStore {
    * opened. Chat lists leave them out themselves.
    */
   setArchived(id: string, archived: boolean): Promise<void>
+  /**
+   * Pins a chat (11.1) after the other pinned chats, or unpins it. Pinning one that's pinned leaves
+   * it where it is. An archived chat keeps its pin, for when it comes back.
+   */
+  setPinned(id: string, pinned: boolean): Promise<void>
+  /** Puts these pinned chats in this order, first to last. Chats not pinned are left alone. */
+  orderPinned(ids: string[]): Promise<void>
   deleteChat(id: string): Promise<void>
   /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
   restoreChat(id: string): Promise<void>

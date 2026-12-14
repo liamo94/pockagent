@@ -24,6 +24,16 @@ describe('typed arguments in ⌘K', () => {
     expect(typedArgument('link fol')).toBeNull()
   })
 
+  it('leaves the name of another command alone (11.1)', () => {
+    const names = ['Pin chat', 'Pin window']
+    expect(typedArgument('pin chat', names)).toBeNull()
+    expect(typedArgument('pin ch', names)).toBeNull()
+    expect(typedArgument('Pin window', names)).toBeNull()
+    expect(typedArgument('pin chats to remember', names)).toEqual({ id: 'pin-note', text: 'chats to remember' })
+    // Without the names, it's a note.
+    expect(typedArgument('pin chat')).toEqual({ id: 'pin-note', text: 'chat' })
+  })
+
   it('asks the model a word names', () => {
     const haiku: ModelInfo = { providerId: 'anthropic', modelId: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' }
     const work: ModelInfo = { ...haiku, providerId: 'anthropic~work' }

@@ -529,3 +529,16 @@ Phase 9, so they wait for release signing.
 - **End-of-phase review:** the command-line tool follows only a reply made after its request (an
   earlier one changing could print instead), and never installs over a `pockagent` of your own;
   Phase 10 leaves ROADMAP. #242
+
+## Phase 11: Organizing chats (from 14 December 2026)
+
+Planned with Liam before any code, in ROADMAP.md until the phase ends: four groups, a review after
+each. A, moving around (pins, next and previous, back and forward, archiving by itself); B, finding
+(folders or tags, search filters, cost by chat); C, keeping things (exporting part of a chat, a
+vault, bookmarks); D, data in and out (JSON export and import, selecting several chats, backups).
+Import is tried on Liam's own exports, in a scratch data folder.
+
+- **11.1 Pinned chats:** a Pinned section at the top of the sidebar, in the order you pin them
+  (drag or Move up/down), from the ⋯ menu and ⌘K with Undo; ⌘1 to ⌘9 go to pinned chats first;
+  Keep chats never erases one. Star dropped: one mark is enough. Typing another command's name
+  in ⌘K ("pin chat", "pin window") no longer reads as a note to pin. #243

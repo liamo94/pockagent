@@ -119,6 +119,11 @@ export interface PockagentApi {
     /** Moves a chat out of the list without deleting it. Sending a message in it brings it back. */
     archive(chatId: string): Promise<void>
     unarchive(chatId: string): Promise<void>
+    /** Pins a chat at the end of the sidebar's Pinned section (11.1), or unpins it. */
+    pin(chatId: string): Promise<void>
+    unpin(chatId: string): Promise<void>
+    /** Puts the pinned chats in this order, after a drag. */
+    orderPinned(chatIds: string[]): Promise<void>
     search(query: string): Promise<SearchResult[]>
     /** The project or folder the sidebar shows the chats of (8.7), or null for all. */
     filter(): Promise<ChatFilter | null>
@@ -782,6 +787,9 @@ export const API_METHODS = {
     restore: true,
     archive: true,
     unarchive: true,
+    pin: true,
+    unpin: true,
+    orderPinned: true,
     search: true,
     filter: true,
     setFilter: true,

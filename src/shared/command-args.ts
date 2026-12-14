@@ -20,11 +20,15 @@ export const ARGUMENT_COMMANDS: Record<ArgumentCommand, { chip: string; words: s
 
 export const isArgumentCommand = (id: string): id is ArgumentCommand => id in ARGUMENT_COMMANDS
 
-/** What you typed after a command's name and a space, or null when the search doesn't start with one. */
-export function typedArgument(query: string): { id: ArgumentCommand; text: string } | null {
+/**
+ * What you typed after a command's name and a space, or null when the search doesn't start with
+ * one. `names` are what ⌘K calls the other commands it lists: typing one of those is that command,
+ * so "pin chat" is Pin chat (11.1), not a note saying "chat".
+ */
+export function typedArgument(query: string, names: string[] = []): { id: ArgumentCommand; text: string } | null {
   const lower = query.trimStart().toLowerCase()
   // Still typing a command's name ("rename ch" on the way to "rename chat"): not an argument yet.
-  const all = Object.values(ARGUMENT_COMMANDS).flatMap((c) => c.words)
+  const all = [...Object.values(ARGUMENT_COMMANDS).flatMap((c) => c.words), ...names.map((n) => n.toLowerCase())]
   if (all.some((word) => word.startsWith(lower.trimEnd()))) return null
   let best: { id: ArgumentCommand; word: string } | null = null
   for (const [id, { words }] of Object.entries(ARGUMENT_COMMANDS) as [ArgumentCommand, { words: string[] }][]) {
