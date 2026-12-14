@@ -130,7 +130,8 @@ core/
                   recovery-code.ts writes the key out as the code you keep, and reads it back.
                   prompt-files.ts reads a saved prompt's files to attach. export-file.ts writes
                   Export everything's zip and reads one back (11.4); the store plans and adds
-                  the rows. The tool log (9.3)
+                  the rows. backups.ts makes a day's backup (11.7) with `VACUUM INTO`, in
+                  backup-worker.ts's thread, and puts one back at launch when you restore it. The tool log (9.3)
                   is `tool_runs`, kept with each chat.
   vault/          vault.ts: the vault (11.11), a folder of Markdown notes saved from Export…, with
                   front matter saying where each came from, and the search ⌘K's Saved… runs.
@@ -212,6 +213,8 @@ Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your 
 of `chats.sqlite` needs `database.key` beside it: the database is encrypted (7.4). On another Mac
 the Keychain can't read that key, so the app asks for the recovery code (7.17). Starting fresh
 there leaves `chats-locked-<date>.sqlite` (and `database-locked-<date>.key`) in the folder.
+Restoring a backup (11.7) leaves `chats-before-restore-<date>.sqlite`, its key and the settings
+from before, the same way.
 
 ## Adding things
 

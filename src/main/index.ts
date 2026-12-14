@@ -47,6 +47,7 @@ import { formatDiagnostics } from '@core/diagnostics'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { ChatsLocked, replaceKey, unlockChats } from '@core/storage/database-key'
+import { finishRestore } from '@core/storage/backups'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
@@ -71,6 +72,7 @@ import { serveApi } from './ipc'
 import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
 import { keychain } from './database-key'
+import { Backups } from './backups'
 import { notifyNeedsYou, notifyReply, notifySpending, notifyStepLimit } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
@@ -116,6 +118,8 @@ async function start(): Promise<void> {
   setAppMenu()
 
   const dataDir = app.getPath('userData')
+  // A backup you chose to restore (11.7) goes in place now, before the settings and chats open.
+  const restoredAside = finishRestore(dataDir)
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
@@ -633,6 +637,16 @@ async function start(): Promise<void> {
       }),
   })
   const scheduleTimer = setInterval(() => void scheduler.check(), 60_000)
+  // Backups (11.7): a day after the newest, looked at soon after launch and each hour.
+  const backups = new Backups({ dataDir, key: () => databaseKey, settings, emit })
+  backups.start()
+  if (restoredAside) {
+    emit({
+      type: 'toast',
+      kind: 'info',
+      message: `Restored your backup. The chats you had are in pockagent’s data folder as ${restoredAside}.`,
+    })
+  }
   powerMonitor.on('resume', () => void scheduler.check())
   setTimeout(() => void scheduler.check(), 5_000)
 
@@ -681,8 +695,12 @@ async function start(): Promise<void> {
     databaseKey: () => databaseKey,
     replaceDatabaseKey: async () => {
       databaseKey = await replaceKey(dataDir, await keychain(), (key) => chatsFile.rekey(key))
+      // Older backups only open with the old code now: a fresh one opens with the new.
+      if (settings.settings.backupFolder) void backups.backUpNow().catch(() => {})
     },
     databaseSize: () => chatsFile.size(),
+    dataDir,
+    backups,
     helper: runHelper,
     eventKit,
     cameFrom: readCameFrom,
@@ -767,6 +785,7 @@ async function start(): Promise<void> {
     for (const file of watchedMcpFiles) unwatchFile(file)
     clearInterval(purgeTimer)
     clearInterval(scheduleTimer)
+    backups.stop()
     store.close()
     clearCopies()
     clearAudioFiles()

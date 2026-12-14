@@ -3556,6 +3556,32 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     a toast and Undo, which takes back every row it added (and anything since in a chat it added).
   - **ChatGPT and Claude exports** were planned for 11.4 too. Left for later (Liam: "not that
     important atm"); ROADMAP's Later has them.
+- **Backups** (11.7, `core/storage/backups.ts`; Liam's choices, all as recommended): Settings →
+  Data → Backups.
+  - **What:** a copy of `chats.sqlite`, still encrypted with its key, and `settings.json`, in a
+    folder of its own ("pockagent 2026-12-14 09.30", with `backup.json` saying when and how many
+    chats). Safe to keep in iCloud Drive: without the key it's noise. API keys stay in this Mac's
+    Keychain, so they aren't in it, nor are MCP secrets.
+  - **How:** `VACUUM INTO` on a read-only connection of its own, in a worker thread: a consistent
+    copy even while a reply is being saved, encrypted with the same key. SQLite's backup API
+    refuses an encrypted database. The copy has to open with the key before it counts.
+  - **When:** off until you choose a folder, which backs up at once. Then once a day while
+    pockagent is open (a day after the newest backup in the folder, looked at soon after launch
+    and each hour), keeping the newest 7, and Back up now. Turn off forgets the folder and keeps
+    the backups. A new recovery code (7.20) backs up at once, since older backups only open with
+    the old code.
+  - **Restore replaces** your chats and settings with the backup's (11.4's Import is the way to
+    merge): Settings → Data → Restore… lists the backups, newest first, and Choose another backup…
+    picks one elsewhere. pockagent restarts, and the swap happens at launch before anything opens
+    the chats (`finishRestore`), setting aside what was there as
+    `chats-before-restore-<date>.sqlite`, with a copy of its key and the settings, so nothing is
+    lost. A toast says where.
+  - **On another Mac** (or a backup from before a new code), the backup doesn't open with this
+    Mac's key, so Restore asks for its recovery code and checks it opens the backup first; its key
+    waits beside it (`database.key.restore`) and takes over at the restart. The welcome screen has
+    Restore your chats from a backup… too. pockagent doesn't go looking through your folders for
+    backups.
+  - A backup from a newer pockagent is refused ("Update pockagent first").
 - **Temporary chats** (7.2) are kept in memory only: a second SQLite database opened as
   `:memory:` (with `temp_store = MEMORY`, so big sorts don't spill to temp files either).
   `WithTemporaryChats` (`core/storage/with-temporary-chats.ts`) puts it and `chats.sqlite` behind

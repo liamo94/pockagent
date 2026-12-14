@@ -71,3 +71,23 @@ export function exportChats(chats: Chat[], as: 'markdown' | 'pockagent'): void {
       )
   }
 }
+
+/** Restore from a backup (11.7): the dialog, with the backups in the folder Settings picks. */
+export function restoreBackup(): void {
+  void api.backups.list().then(
+    (backups) => (backups.length > 0 ? useStore.getState().setRestoring(backups) : chooseBackup()),
+    (error: Error) => toast.error(error.message),
+  )
+}
+
+/** Asks for a backup, or a folder of them, elsewhere (another Mac's), and lists it in the dialog. */
+export function chooseBackup(): void {
+  void api.backups.choose().then(
+    (backups) => {
+      if (!backups) return
+      if (backups.length === 0) toast.error('There’s no pockagent backup there.')
+      else useStore.getState().setRestoring(backups)
+    },
+    (error: Error) => toast.error(error.message),
+  )
+}

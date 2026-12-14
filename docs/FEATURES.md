@@ -247,12 +247,14 @@ code (closing fences, ↩ and Tab inside a code block).
   date, tags and a link back to the chat at the top. ⌘K → Saved… searches it. Since it's only
   files, an Obsidian vault or a folder in iCloud Drive works as one, and what you saved outlives
   the app.
-- **Backups and restore** (Phase 11). Copies of your chats, prompts and settings, made on their own
-  to a folder you pick (iCloud Drive, say), and a Restore in Settings. After deleting the app, or
-  on a new Mac, you get everything back. Deleting the app alone already leaves its data in
-  `~/Library/Application Support`; this covers clearing that out, and a new Mac. API keys are
-  locked to this Mac's Keychain, so a restore asks for them again, unless the backup has a
-  password of its own.
+- **Backups and restore** (shipped, 11.7). A copy of your chats (still encrypted) and settings,
+  made once a day to a folder you pick (iCloud Drive, say), the newest 7 kept, and Restore in
+  Settings → Data or the welcome screen. After deleting the app, or on a new Mac (with your
+  recovery code), you get your chats back. API keys are locked to this Mac's Keychain, so you
+  enter them again.
+- **Back up API keys too** (Later, from 11.7). A backup leaves keys out: they're locked to this
+  Mac's Keychain. With a password of its own, a backup could carry them, so a new Mac needs no
+  keys entered again.
 - **Select several chats** (shipped, 11.8). Pick chats in the sidebar (⌘-click, ⇧-click, or ⌘A,
   within a search) and archive, pin, tag, export or delete them together, with Undo. Also Delete
   all chats, in Settings → Data, behind a confirmation.

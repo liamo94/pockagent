@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import type { CameFrom } from '@shared/came-from'
 import type { McpServerInfo } from '@shared/mcp'
 import type {
+  BackupChoice,
   ImportSummary,
   AppRef,
   AppEvent,
@@ -263,6 +264,8 @@ interface State {
   namingSpeakers: { to: string | null; key: number } | null
   /** An export picked to import (11.4), whose dialog says what it adds before you import it. */
   importing: ImportSummary | null
+  /** Backups to restore one of (11.7), which the Restore dialog lists. */
+  restoring: BackupChoice[] | null
   /** Chats picked in the sidebar with ⌘-click, ⇧-click or ⌘A (11.8), to act on together. */
   chatSelection: ChatSelection
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
@@ -526,6 +529,7 @@ interface Actions {
   /** Opens the form that names a draft recording's speakers (8.14), or closes it (null). */
   nameSpeakers(naming: { to: string | null; key: number } | null): void
   setImporting(importing: ImportSummary | null): void
+  setRestoring(restoring: BackupChoice[] | null): void
   setChatSelection(selection: ChatSelection): void
   /** Archives several chats, or takes them out of Archived (11.8), with one Undo. */
   archiveChats(chats: Chat[], archived: boolean): void
@@ -1127,6 +1131,7 @@ export const useStore = create<StoreState>()((set, get) => {
     attachmentText: null,
     namingSpeakers: null,
     importing: null,
+    restoring: null,
     chatSelection: NO_SELECTION,
     messages: {},
     contextSize: null,
@@ -1556,6 +1561,7 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     setImporting: (importing) => set({ importing }),
+    setRestoring: (restoring) => set({ restoring }),
     setChatSelection: (chatSelection) => set({ chatSelection }),
 
     archiveChats(chats, archived) {

@@ -15,6 +15,7 @@ export function VaultSettings() {
     <Section title="Vault">
       <Row
         label="Folder"
+        below={!!folder}
         hint={
           folder
             ? `${shortPath(folder, home)}. Export… → Save to your vault adds a note; ⌘K → Saved… finds them`

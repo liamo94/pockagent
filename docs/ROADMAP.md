@@ -74,12 +74,12 @@ folders.
 6. **Next and previous chat.** Done (11.6): ⌥⌘↓ and ⌥⌘↑ go down and up what the sidebar shows
    (pinned first, within its filter), keep going while held, stop at the ends, and work while you
    type.
-7. **Backups and restore.** Copy `chats.sqlite` (SQLite's backup API, so a write in progress is
-   safe), the prompts' files and settings to a folder you pick, on a schedule, keeping the last
-   few. Restore from Settings, and offer it on first launch when a backup folder is found. Keys are
-   encrypted to this Mac's Keychain (`main/keys.ts`), so a restore asks for them again, unless the
-   backup is protected with a password. Goes with 7.4: an encrypted database needs its key backed
-   up too.
+7. **Backups and restore.** Done (11.7): Settings → Data → Backups copies `chats.sqlite`, still
+   encrypted (`VACUUM INTO` in a worker thread; SQLite's backup API refuses an encrypted
+   database), and settings to a folder you pick, once a day, keeping the newest 7. Restore (in
+   Settings, or the welcome screen) replaces your chats and settings at a restart, setting the old
+   ones aside; another Mac's backup asks for its recovery code. No looking through folders on
+   first launch, and no API keys in it (a password for them is in Later).
 8. **Select several chats.** Done (11.8): ⌘-click, ⇧-click and ⌘A in the sidebar (not Open
    chat…, where picking several is awkward), then a bar to archive, pin, tag, export (Markdown
    files or a pockagent export) or delete them, each with one Undo. Settings → Data → Delete all
@@ -542,6 +542,9 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   chats made since. Offer to merge it instead: enter its recovery code, and its chats join the
   ones you have (same IDs, so nothing doubles). Moved here at Phase 7's end review: it needs a
   lost Keychain and a Start fresh, and putting the file back already works.
+- **Back up API keys too** (from 11.7). A backup leaves keys out: the Keychain locks them to this
+  Mac. A password set for backups could encrypt them into each one, so a restore on a new Mac
+  brings them back. One more thing to remember, which is why 11.7 left it out.
 - **Import ChatGPT and Claude exports** (from 11.4, Liam: not important for now). Read
   `conversations.json` from each one's data export: ordinary chats with their titles and dates,
   tagged #chatgpt or #claude, replies under the model the export names, ChatGPT's edit branches

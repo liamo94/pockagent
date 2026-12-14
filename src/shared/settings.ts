@@ -232,6 +232,11 @@ export const settingsSchema = z
      * one, which the first save asks for.
      */
     vaultFolder: z.string().nullable().default(null).catch(null),
+    /**
+     * Backups (11.7): the folder a copy of your chats and settings goes to once a day, keeping the
+     * newest 7. Null, so none, until you pick one.
+     */
+    backupFolder: z.string().nullable().default(null).catch(null),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
     editor: z.enum(EDITOR_IDS).default('default').catch('default'),
     /**
