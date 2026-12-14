@@ -3232,6 +3232,18 @@ all.
   - Settings picks the editor: the default app for Markdown, VS Code, Cursor, Zed, Sublime Text
     or TextEdit. macOS opens it by bundle ID, wherever it's installed. All of them are listed, and
     one that isn't installed says so when you try. ⌘K names it: "Open chat in Zed".
+- **Export part of a chat** (11.10, Liam's choices): ⌘K's Export… (it was Export chat…) asks
+  what, then where.
+  - **What:** the message selected with ⌥↑ (or the one whose ⋯ → Export… you picked), alone or,
+    for a reply, with its question (Liam: "should be an option", as there are times you want the
+    question too); everything from that message on; the last reply, alone or with its question;
+    and the whole chat. A reply's question is the message of yours before it.
+  - **Where:** Copy as Markdown, Save as a Markdown file… (as Export chat did) and Open in the
+    editor Settings picks (the default app for Markdown, which is where Obsidian or Typora come
+    in), the same as Open chat in editor. Save to the vault joins them with 11.11, so Export…
+    shipped first. A part is the same Markdown as the whole chat: the title, then each message
+    under who wrote it, named after the chat. Main builds it from the branch on screen, so the
+    window sends only which part (`ChatPart`, `shared/markdown.ts`).
 - **⌃Tab switches chats in the order you used them,** like ⌘Tab for apps. One ⌃Tab flips to the
   chat you had open before; keep holding ⌃ and each Tab goes one further back, and ⌃⇧Tab goes the
   other way. The order holds still until you let go, and only the chat you stop on counts as

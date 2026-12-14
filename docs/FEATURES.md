@@ -226,11 +226,10 @@ code (closing fences, ↩ and Tab inside a code block).
   "Bookmarks…" page in ⌘K. A pointer into the chat, where the vault keeps a copy.
 - **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
   for backups, and import ChatGPT and Claude exports so your history can live in one place.
-- **Export part of a chat** (Phase 11). ⌘K → Export… asks what: the last reply, the message
-  selected with ⌥↑, everything from a message on, or the whole chat (what Export chat does now).
-  Then where: copy it as Markdown, save it as a `.md` file, open it in another app (your editor, or
-  whatever opens Markdown, like Obsidian or Typora), or save it to your vault. Copy last reply as
-  Markdown is already in ⌘K; this is for more than one reply, and for keeping it somewhere.
+- **Export part of a chat** (shipped, 11.10; the vault with 11.11). ⌘K → Export…, or a message's
+  ⋯ → Export…, asks what: the selected message or the last reply (alone, or with its question),
+  everything from a message on, or the whole chat. Then where: copy it as Markdown, save it as a
+  `.md` file, or open it in your editor or whatever opens Markdown, like Obsidian or Typora.
 - **A vault for what's worth keeping** (Phase 11). A folder you pick, of plain Markdown files, one
   for each reply or part of a chat you save, with its chat, model and date at the top and a way
   back to the chat. Search it from ⌘K. Since it's only files, an Obsidian vault or a folder in
@@ -256,7 +255,7 @@ pages, and Backspace goes back.
 
 - **Open chat…** (shipped). A page that lists your chats, newest first, and searches them as you
   type.
-- **Export chat** (shipped as Markdown; JSON later).
+- **Export…** (shipped as Markdown, a whole chat or part of one since 11.10; JSON later).
 - **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.

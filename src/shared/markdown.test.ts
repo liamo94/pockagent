@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chatToMarkdown, lastCodeBlock, markdownFileName } from './markdown'
+import { chatToMarkdown, lastCodeBlock, markdownFileName, partOfChat, readChatPart } from './markdown'
 import type { Message } from './types'
 
 const message = (role: Message['role'], text: string, extra: Partial<Message> = {}): Message =>
@@ -57,5 +57,43 @@ describe('markdownFileName', () => {
     expect(markdownFileName('.hidden')).toBe('hidden.md')
     expect(markdownFileName('  ')).toBe('Untitled.md')
     expect(markdownFileName('x'.repeat(300))).toBe(`${'x'.repeat(100)}.md`)
+  })
+})
+
+describe('partOfChat (11.10)', () => {
+  const chat = [
+    message('user', 'First question', { id: 'q1' }),
+    message('assistant', 'First answer', { id: 'a1' }),
+    message('summary', 'Earlier', { id: 's' }),
+    message('user', 'Second question', { id: 'q2' }),
+    message('assistant', 'Second answer', { id: 'a2' }),
+  ]
+  const ids = (part: Parameters<typeof partOfChat>[1]) => partOfChat(chat, part)?.map((m) => m.id) ?? null
+
+  it('takes a reply alone, or with the question it answers', () => {
+    expect(ids({ kind: 'message', messageId: 'a2', question: false })).toEqual(['a2'])
+    expect(ids({ kind: 'message', messageId: 'a2', question: true })).toEqual(['q2', 'a2'])
+    // A message of yours has no question to take.
+    expect(ids({ kind: 'message', messageId: 'q2', question: true })).toEqual(['q2'])
+  })
+
+  it('takes everything from a message on, or the whole chat', () => {
+    expect(ids({ kind: 'from', messageId: 'a1' })).toEqual(['a1', 's', 'q2', 'a2'])
+    expect(ids({ kind: 'whole' })).toHaveLength(5)
+  })
+
+  it('says when the message is gone', () => {
+    expect(ids({ kind: 'from', messageId: 'nope' })).toBeNull()
+  })
+
+  it('reads what the window sent, anything odd as the whole chat', () => {
+    expect(readChatPart({ kind: 'message', messageId: 'a1', question: 1 })).toEqual({
+      kind: 'message',
+      messageId: 'a1',
+      question: false,
+    })
+    expect(readChatPart({ kind: 'from', messageId: 'a1' })).toEqual({ kind: 'from', messageId: 'a1' })
+    expect(readChatPart({ kind: 'from' })).toEqual({ kind: 'whole' })
+    expect(readChatPart(undefined)).toEqual({ kind: 'whole' })
   })
 })

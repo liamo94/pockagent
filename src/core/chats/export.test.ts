@@ -22,6 +22,24 @@ describe('chatAsMarkdown', () => {
     expect(markdown).toBe('# Dates: a/b or b/a?\n\n## You\n\nWhich order?\n\n## Claude Test\n\nYear first.\n')
   })
 
+  it('exports part of a chat: a reply with its question (11.10)', async () => {
+    const store = new SqliteChatStore(':memory:')
+    const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
+    const chat = await store.createChat(model)
+    await store.updateChat(chat.id, { title: 'Dates' })
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Which order?') })
+    await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('Year first.'), model })
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Why?') })
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('It sorts.'), model })
+
+    const part = { kind: 'message', messageId: reply.id, question: true } as const
+    const { markdown } = await chatAsMarkdown(store, [], chat.id, part)
+    expect(markdown).toBe('# Dates\n\n## You\n\nWhy?\n\n## claude-test\n\nIt sorts.\n')
+    await expect(chatAsMarkdown(store, [], chat.id, { kind: 'from', messageId: 'gone' })).rejects.toThrow(
+      'message has been deleted',
+    )
+  })
+
   it('says so when the chat is gone', async () => {
     await expect(chatAsMarkdown(new SqliteChatStore(':memory:'), [], 'nope')).rejects.toThrow('deleted')
   })

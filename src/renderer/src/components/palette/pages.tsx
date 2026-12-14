@@ -12,6 +12,7 @@ import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pa
 import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
 import { TagsPage } from './tags-page'
+import { ExportPage } from './export-page'
 import { CostsPage } from './costs-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
@@ -50,6 +51,7 @@ export const PAGES: Record<PalettePage, Page> = {
   running: { placeholder: 'Search running chats…', Body: RunningPage },
   rename: { placeholder: 'New name…', Body: RenamePage, chip: 'Rename chat' },
   tags: { placeholder: 'Search tags, or type a new one…', Body: TagsPage, empty: 'Type a name for a new tag.' },
+  export: { placeholder: 'Export what?', Body: ExportPage },
   costs: {
     placeholder: 'Search this month’s chats by cost…',
     Body: CostsPage,

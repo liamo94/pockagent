@@ -580,12 +580,13 @@ export const COMMANDS = [
     why: noMessages,
   },
   {
+    // What (a reply, from a message on, the whole chat), then where (11.10): the Export… page.
     id: 'export-chat',
-    title: 'Export chat…',
+    title: 'Export…',
     runsIn: 'window',
     when: chatHasMessages,
     why: noMessages,
-    aliases: ['save as', 'download'],
+    aliases: ['export chat', 'export reply', 'save as', 'download', 'markdown file'],
   },
   {
     id: 'open-in-editor',

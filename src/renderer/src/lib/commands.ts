@@ -301,11 +301,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       'Chat copied as Markdown.',
     )
   },
-  'export-chat': (ctx) =>
-    void api.chats.export(ctx.chat!.id).then(
-      (name) => name && toast(`Saved ${name}.`),
-      (error: Error) => toast.error(error.message),
-    ),
+  'export-chat': () => useStore.getState().openPalette('export'),
   'open-in-editor': (ctx) =>
     void api.chats.openInEditor(ctx.chat!.id).then(
       (error) => error && toast.error(error),

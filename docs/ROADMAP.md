@@ -82,11 +82,10 @@ folders.
 9. **Back and forward.** Done (11.9): ⌘[ and ⌘] through the chats you've opened (⌘[ closes
    Settings first), with a run of ⌃Tab or ⌥⌘ arrows as one stop; also in ⌘K, on a mouse's side
    buttons and as ‹ › in the header.
-10. **Export part of a chat.** An Export… page in ⌘K: what (the last reply, the message selected
-    with ⌥↑, everything from a message on, the whole chat), then where (copy as Markdown, save as
-    `.md`, open in another app, save to the vault). Builds on `chatToMarkdown`
-    (`shared/markdown.ts`) and Open chat in an editor. Decide whether a reply goes alone or with
-    the question it answers.
+10. **Export part of a chat.** Done (11.10): ⌘K's Export… (and a message's ⋯) asks what (the
+    selected message or the last reply, alone or with its question; everything from a message on;
+    the whole chat), then where (copy as Markdown, save as `.md`, open in your Markdown app). Save
+    to the vault comes with 11.
 11. **A vault.** A folder of Markdown files you pick in Settings, one file for each thing you save,
     with front matter (chat title, model, date) and a way back to the chat. A "Saved…" page in ⌘K
     searches it; decide whether chat search does too. An Obsidian vault should work as one as it
