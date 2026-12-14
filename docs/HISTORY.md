@@ -567,3 +567,12 @@ Import is tried on Liam's own exports, in a scratch data folder.
   each opening its chat, and ⌘K's Costliest chats… for this month; the usage log notes temporary
   chats' calls, so they show as "Temporary chats", and other chats that are gone as "Deleted
   chats". #250
+- **Review 2** of group B: a tag of more than one word works as a search filter (`#"travel
+plans"`, as the funnel menu now types it) where it was cut at the space; the store's tag filter
+  matches whatever the case beyond ASCII ("#été" finds "Été"); a sidebar filtered to a tag
+  searches only that tag's chats in the store, so other chats can't use up the 20 and 50 results;
+  "Last 7 days" and `last month` span 7 and 30 days, not 8 and 31; a temporary chat you kept
+  shows as itself in the Chat table, not under "Temporary chats"; Settings → Tags' buttons name
+  their tag, the chips are a labelled group, and Show all moves the keyboard to the first row it
+  showed. Also, 7.22's test of stopping a transcription waits for the helper to start rather
+  than 10 ms, which failed once in a full run. #PR

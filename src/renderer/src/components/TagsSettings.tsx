@@ -46,11 +46,11 @@ function TagRow({ tag }: { tag: TagInfo }) {
       )}
       <div className="flex shrink-0 gap-2">
         {rename.draft === null && (
-          <Button size="sm" variant="outline" onClick={rename.start}>
+          <Button size="sm" variant="outline" aria-label={`Rename #${tag.name}`} onClick={rename.start}>
             Rename
           </Button>
         )}
-        <Button size="sm" variant="outline" onClick={() => deleteTag(tag.name)}>
+        <Button size="sm" variant="outline" aria-label={`Delete #${tag.name}`} onClick={() => deleteTag(tag.name)}>
           Delete
         </Button>
       </div>

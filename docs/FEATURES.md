@@ -201,6 +201,9 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
   where each chat is, and ⌘K finds chats by folder.
 - **Chats without a folder** (Ongoing), as a choice in the sidebar's filter.
+- **Search a project's chats in SQL** (Ongoing, from Review 2 of Phase 11). With the sidebar on
+  a project or folder, search its chats in the store, so other chats can't use up the results'
+  limits, as a tag already does.
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pinned chats** (shipped, 11.1). Pin a chat to keep it in a Pinned section at the top of the
   sidebar, in the order you choose (drag to reorder), on ⌘1 to ⌘9, and safe from Keep chats. A

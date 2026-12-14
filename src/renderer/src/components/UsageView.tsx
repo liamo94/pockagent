@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isExtraKey, providerKind, providerLabel } from '@shared/accounts'
 import { formatTokens } from '@shared/format'
 import { spendingLabel } from '@shared/spending'
@@ -148,6 +148,11 @@ interface Row {
 /** Only the first `most` rows, with a button for the rest, if given. */
 function Table({ heading, rows, most }: { heading: string; rows: Row[]; most?: number }) {
   const [all, setAll] = useState(false)
+  // Show all takes its button away, so the keyboard goes on to the first row it showed.
+  const firstMore = useRef<HTMLTableRowElement>(null)
+  useEffect(() => {
+    if (all) (firstMore.current?.querySelector('button') ?? firstMore.current)?.focus()
+  }, [all])
   if (rows.length === 0) return null
   const shown = all || most === undefined ? rows : rows.slice(0, most)
   return (
@@ -162,8 +167,13 @@ function Table({ heading, rows, most }: { heading: string; rows: Row[]; most?: n
         </tr>
       </thead>
       <tbody className="tabular-nums">
-        {shown.map((row) => (
-          <tr key={row.key} className="border-t border-border/60">
+        {shown.map((row, i) => (
+          <tr
+            key={row.key}
+            ref={i === most ? firstMore : undefined}
+            tabIndex={i === most ? -1 : undefined}
+            className="border-t border-border/60"
+          >
             <td className="py-1 pr-3">
               {row.open ? (
                 <button type="button" onClick={row.open} className="text-left hover:underline">

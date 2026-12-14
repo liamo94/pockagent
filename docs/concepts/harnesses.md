@@ -104,9 +104,8 @@ its memory of what it did. So pockagent takes its own snapshot of the folder bef
   unchanged files aren't read again. The copy keeps the index's time: git skips a file whose size
   and time to the second match what it recorded, unless the file is as new as the index, and a
   fresh copy would hide an edit made that same second. Changes made by its commands count as well
-  as its edits. Files
-  your `.gitignore` leaves out aren't in it, nor what happens inside a submodule (another repo, which
-  the snapshot holds only as a commit ID). Undo writes files back the way checking them out would,
+  as its edits. Files your `.gitignore` leaves out aren't in it, nor what happens inside a
+  submodule (another repo, which the snapshot holds only as a commit ID). Undo writes files back the way checking them out would,
   through the repo's filters (line endings, Git LFS), and puts links back as links.
 - **Outside git**, a copy of each file just before Claude Code's edit tools touch it, through a
   `PreToolUse` hook the SDK calls. What a command changes isn't seen, and the reply says so.

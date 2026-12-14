@@ -45,10 +45,16 @@ describe('MacTranscription', () => {
 
   it('stops the helper when the transcription is stopped (7.22)', async () => {
     let signal: AbortSignal | undefined
+    // Stopped once the helper runs: a fixed wait could stop it before, on a busy machine.
+    let started!: () => void
+    const running = new Promise<void>((r) => (started = r))
     const run: RunHelper = async function* (_command, _request, s) {
       signal = s
       yield { type: 'start' } as HelperLine
-      await new Promise((_, failed) => s!.addEventListener('abort', () => failed(s!.reason)))
+      await new Promise((_, failed) => {
+        s!.addEventListener('abort', () => failed(s!.reason))
+        started()
+      })
     }
     const stop = new AbortController()
     const done = transcribe({
@@ -56,7 +62,7 @@ describe('MacTranscription', () => {
       audio: new Uint8Array([1]),
       abortSignal: stop.signal,
     })
-    await new Promise((r) => setTimeout(r, 10))
+    await running
     stop.abort()
     await expect(done).rejects.toThrow()
     expect(signal?.aborted).toBe(true)

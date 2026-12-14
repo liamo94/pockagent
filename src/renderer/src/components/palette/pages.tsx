@@ -50,7 +50,11 @@ export const PAGES: Record<PalettePage, Page> = {
   running: { placeholder: 'Search running chats…', Body: RunningPage },
   rename: { placeholder: 'New name…', Body: RenamePage, chip: 'Rename chat' },
   tags: { placeholder: 'Search tags, or type a new one…', Body: TagsPage, empty: 'Type a name for a new tag.' },
-  costs: { placeholder: 'Search this month’s chats by cost…', Body: CostsPage, empty: 'Nothing spent this month.' },
+  costs: {
+    placeholder: 'Search this month’s chats by cost…',
+    Body: CostsPage,
+    empty: 'Nothing spent this month, or nothing matches.',
+  },
   appearance: { placeholder: 'Choose an appearance…', Body: AppearancePage },
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
