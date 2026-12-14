@@ -618,4 +618,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   backup, and moves with the arrow keys; a backup that can't be read at launch leaves today's
   chats in place; in dev, Restore quits rather than restarting into a dev server that's gone.
   Chats picked in the sidebar are let go when it goes (Settings, the small window), and Delete
-  all chats leaves Settings open. Phase 11 leaves ROADMAP. #PR
+  all chats leaves Settings open. Phase 11 leaves ROADMAP. #259
