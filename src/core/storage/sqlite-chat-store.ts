@@ -3,6 +3,7 @@ import Database from 'better-sqlite3-multiple-ciphers'
 import { messageText } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import type {
+  ClipboardEntry,
   AppRef,
   AttachmentKind,
   AttachmentMeta,
@@ -322,6 +323,21 @@ export const MIGRATIONS = [
   `ALTER TABLE attachments ADD COLUMN send_whole INTEGER NOT NULL DEFAULT 0;`,
   // The apps a persona is for (10.2), as JSON: their new chats start with it.
   `ALTER TABLE personas ADD COLUMN apps TEXT;`,
+  // Clipboard history (10.3): what you copied, a text or a PNG, kept a week at most. By signature,
+  // so copying the same thing again moves it to the top rather than adding it twice.
+  `
+  CREATE TABLE clipboard_history (
+    id TEXT PRIMARY KEY,
+    signature TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL,
+    text TEXT,
+    image BLOB,
+    preview TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX clipboard_history_at ON clipboard_history(at);
+  `,
 ]
 
 /**
@@ -1613,6 +1629,63 @@ export class SqliteChatStore implements ChatStore {
     this.db.prepare('UPDATE pins SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
     this.changed(pin.chatId)
     return pin
+  }
+
+  async addClipboardEntry(
+    entry: {
+      signature: string
+      kind: 'text' | 'image'
+      text?: string
+      image?: Uint8Array
+      preview: string
+      size: number
+    },
+    keep: { count: number; since: number },
+  ): Promise<void> {
+    const at = this.now()
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM clipboard_history WHERE signature = ?').run(entry.signature)
+      this.db
+        .prepare(
+          `INSERT INTO clipboard_history (id, signature, kind, text, image, preview, size, at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          randomUUID(),
+          entry.signature,
+          entry.kind,
+          entry.text ?? null,
+          entry.image ? Buffer.from(entry.image) : null,
+          entry.preview,
+          entry.size,
+          at,
+        )
+      // The newest `count`, from `since` on: the rest go.
+      this.db
+        .prepare(
+          `DELETE FROM clipboard_history WHERE at < ? OR id NOT IN
+             (SELECT id FROM clipboard_history ORDER BY at DESC, rowid DESC LIMIT ?)`,
+        )
+        .run(keep.since, keep.count)
+    })()
+  }
+
+  async listClipboardEntries(since: number): Promise<ClipboardEntry[]> {
+    return this.db
+      .prepare('SELECT id, kind, preview, size, at FROM clipboard_history WHERE at >= ? ORDER BY at DESC, rowid DESC')
+      .all(since) as ClipboardEntry[]
+  }
+
+  async getClipboardEntry(
+    id: string,
+  ): Promise<{ kind: 'text' | 'image'; text: string | null; image: Uint8Array | null } | null> {
+    const row = this.db.prepare('SELECT kind, text, image FROM clipboard_history WHERE id = ?').get(id) as
+      { kind: 'text' | 'image'; text: string | null; image: Buffer | null } | undefined
+    return row ? { kind: row.kind, text: row.text, image: row.image ? new Uint8Array(row.image) : null } : null
+  }
+
+  async clearClipboardHistory(): Promise<void> {
+    this.db.prepare('DELETE FROM clipboard_history').run()
   }
 
   async listPersonas(): Promise<Persona[]> {

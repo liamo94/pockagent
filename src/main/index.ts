@@ -74,6 +74,7 @@ import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
+import { ClipboardHistory } from './clipboard-history'
 import { askToUnlock } from './unlock-window'
 import { ChatWindow } from './window'
 
@@ -252,6 +253,13 @@ async function start(): Promise<void> {
   const runHelper = helperAt(helper)
   // Your calendar and reminders (9.10), through EventKit in the helper, which macOS asks about.
   const eventKit = process.platform === 'darwin' ? eventKitWith(runHelper) : null
+  // What you copy, while clipboard history is on (10.3).
+  const clipboardHistory = new ClipboardHistory({
+    run: process.platform === 'darwin' ? runHelper : null,
+    clipboard,
+    store,
+  })
+  clipboardHistory.apply(settings.settings.clipboardHistory)
   // What the app you opened pockagent from offers (10.1). Only `asking` lets macOS ask.
   const readCameFrom = (asking = false, app?: AppRef): Promise<CameFrom | null> =>
     cameFrom(
@@ -541,6 +549,7 @@ async function start(): Promise<void> {
     }
     applyShortcuts(next.shortcuts)
     recorder.setEnabled(recordsRequests(next))
+    clipboardHistory.apply(next.clipboardHistory)
     // A shorter Keep chats applies at once: Settings asked first.
     if (next.keepChats !== keeping) {
       keeping = next.keepChats
@@ -636,6 +645,7 @@ async function start(): Promise<void> {
     helper: runHelper,
     eventKit,
     cameFrom: readCameFrom,
+    clipboardHistory,
     scans,
     pictures,
     tools,
@@ -691,6 +701,7 @@ async function start(): Promise<void> {
     })
   })
   app.on('will-quit', () => {
+    clipboardHistory.stop()
     for (const file of watchedMcpFiles) unwatchFile(file)
     clearInterval(purgeTimer)
     clearInterval(scheduleTimer)

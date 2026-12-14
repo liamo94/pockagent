@@ -12,6 +12,7 @@ import {
   FolderPlusIcon,
   GlobeIcon,
   PaperclipIcon,
+  HistoryIcon,
   PencilIcon,
   PlusIcon,
   ReplaceIcon,
@@ -125,6 +126,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     useStore((s) => s.settings?.clipboardChip ?? 'show'),
   )
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
+  const clipboardHistoryOn = useStore((s) => !!s.settings?.clipboardHistory)
   const setCameFrom = useStore((s) => s.setCameFrom)
   const expectSpokenReply = useStore((s) => s.expectSpokenReply)
   const focusComposer = useStore((s) => s.focusComposer)
@@ -753,6 +755,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <span className="truncate text-muted-foreground">{chipLabel(clipboardOffer)}</span>
             <PlusIcon className="size-3.5 shrink-0" />
           </button>
+          {clipboardHistoryOn && (
+            <button
+              type="button"
+              aria-label="Clipboard history"
+              title="What you copied this week"
+              className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+              onClick={() => runCommand('clipboard-history')}
+            >
+              <HistoryIcon className="size-3" />
+            </button>
+          )}
           <button
             type="button"
             aria-label="Dismiss clipboard"

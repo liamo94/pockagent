@@ -12,6 +12,7 @@
 //                                 access, events, add-event, reminders, add-reminder,
 //                                 remove-reminder. Run on their own (below).
 //   pockagent-helper automation   Whether pockagent may send an app Apple events, without asking (10.1).
+//   pockagent-helper clipboard-watch  A line each time the clipboard changes, until stopped (10.3).
 
 import Foundation
 
@@ -97,6 +98,8 @@ case "calendar-remove-reminder":
   EventKitStore.removeReminder(readRequest(EventKitStore.RemoveRequest.self))
 case "automation":
   Automation.access(readRequest(Automation.Request.self))
+case "clipboard-watch":
+  await ClipboardWatch.watch()
 default:
   fail("bad-request", "Unknown command “\(command)”.")
 }

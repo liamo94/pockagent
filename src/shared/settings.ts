@@ -199,6 +199,11 @@ export const settingsSchema = z
      * tab, Finder's selection, or the app's name. Off, the app isn't looked at.
      */
     cameFromChip: z.enum(['show', 'off']).default('show').catch('show'),
+    /**
+     * Whether what you copy is kept (10.3, Settings → Privacy): text and images, the newest 100 for a
+     * week, in the encrypted database, for ⌘K → Clipboard history. Off until you turn it on.
+     */
+    clipboardHistory: z.boolean().default(false).catch(false),
     /** Whether an empty chat suggests things to ask about what's on offer (10.6). */
     suggestions: z.boolean().default(true).catch(true),
     launchAtLogin: z.boolean().default(false).catch(false),

@@ -233,6 +233,36 @@ describe('SqliteChatStore', () => {
     await expect(store.updatePersona(editor.id, { name: 'Back' })).rejects.toThrow('no longer exists')
   })
 
+  it('keeps clipboard history newest first, once each, the newest few from a week (10.3)', async () => {
+    const text = (t: string) => ({ signature: t, kind: 'text' as const, text: t, preview: t, size: t.length })
+    const keep = { count: 3, since: 0 }
+    for (const t of ['a', 'b', 'c']) await store.addClipboardEntry(text(t), keep)
+    expect((await store.listClipboardEntries(0)).map((e) => e.preview)).toEqual(['c', 'b', 'a'])
+    // Copied again, it moves to the top rather than going in twice.
+    await store.addClipboardEntry(text('a'), keep)
+    expect((await store.listClipboardEntries(0)).map((e) => e.preview)).toEqual(['a', 'c', 'b'])
+    // Past the count, the oldest go; past the age, so do older ones.
+    await store.addClipboardEntry(text('d'), keep)
+    expect((await store.listClipboardEntries(0)).map((e) => e.preview)).toEqual(['d', 'a', 'c'])
+    const [latest] = await store.listClipboardEntries(0)
+    await store.addClipboardEntry(text('e'), { count: 10, since: latest!.at })
+    expect((await store.listClipboardEntries(0)).map((e) => e.preview)).toEqual(['e', 'd'])
+    // An image keeps its bytes, which the list leaves out.
+    await store.addClipboardEntry(
+      { signature: 'png', kind: 'image', image: new Uint8Array([1, 2]), preview: '1×1', size: 2 },
+      { count: 10, since: 0 },
+    )
+    const [image] = await store.listClipboardEntries(0)
+    expect(image).toMatchObject({ kind: 'image', preview: '1×1', size: 2 })
+    expect(await store.getClipboardEntry(image!.id)).toEqual({
+      kind: 'image',
+      text: null,
+      image: new Uint8Array([1, 2]),
+    })
+    await store.clearClipboardHistory()
+    expect(await store.listClipboardEntries(0)).toEqual([])
+  })
+
   it('keeps the apps a persona is for, each app one persona’s at most (10.2)', async () => {
     const reviewer = await store.createPersona('Reviewer', '')
     const editor = await store.createPersona('Editor', '')

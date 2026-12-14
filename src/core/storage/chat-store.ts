@@ -1,4 +1,5 @@
 import type {
+  ClipboardEntry,
   AttachmentInput,
   DeletedVersion,
   AttachmentKind,
@@ -232,6 +233,27 @@ export interface ChatStore {
   /** Resolves to the pin as it was, so its chat can be told. */
   deletePin(id: string): Promise<Pin>
 
+  /**
+   * Clipboard history (10.3): adds what you copied (again, it moves to the top), keeping the newest
+   * `keep.count` from `keep.since` on.
+   */
+  addClipboardEntry(
+    entry: {
+      signature: string
+      kind: 'text' | 'image'
+      text?: string
+      image?: Uint8Array
+      preview: string
+      size: number
+    },
+    keep: { count: number; since: number },
+  ): Promise<void>
+  /** What you copied from `since` on, newest first, without the images. */
+  listClipboardEntries(since: number): Promise<ClipboardEntry[]>
+  getClipboardEntry(
+    id: string,
+  ): Promise<{ kind: 'text' | 'image'; text: string | null; image: Uint8Array | null } | null>
+  clearClipboardHistory(): Promise<void>
   /** Personas, by name. */
   listPersonas(): Promise<Persona[]>
   createPersona(name: string, systemPrompt: string): Promise<Persona>

@@ -113,6 +113,8 @@ code (closing fences, ↩ and Tab inside a code block).
   lines are copied when you send, with the file name and line numbers, so the chat still makes sense
   after the file changes. Sending 10 lines rather than a 2,000-line file keeps the context small
   and tells the model exactly where to look.
+- **Clipboard history** (shipped, 10.3). What you copied this week, in ⌘K, off until you turn it
+  on.
 - **Voice input and reading aloud** (shipped, 10.4). Speak a message (the mic, or ⌘⇧D) and hear
   the reply in the Mac's voice.
 

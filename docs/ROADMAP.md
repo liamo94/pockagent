@@ -54,7 +54,9 @@ Live checks that show a macOS prompt or use Liam's apps or microphone are asked 
 2. **Per-app behaviour.** Done (10.2): a persona can be for apps (Settings → Personas, or the
    came-from chip's menu), and new chats, quick answers and selection actions started from one of
    them start with it, in place of Settings' persona.
-3. **Clipboard history.**
+3. **Clipboard history.** Done (10.3): off until you turn it on (Settings → Privacy); text and
+   images, the newest 100 for a week, encrypted with your chats; ⌘K → Clipboard history attaches
+   one; turning it off clears it. No tool reads it.
 4. **Voice input,** and reading replies aloud. Done (10.4): the mic (composer, quick window, ⌘⇧D)
    records, the chosen transcriber writes it into the composer; replies are read aloud in the
    Mac's voice, by a button, and by themselves after you speak.
