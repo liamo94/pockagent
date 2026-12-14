@@ -474,3 +474,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.18 Search long documents:** a document over a quarter of the model's room goes as its outline;
   `search_document` and `read_document` (BM25) for models with tools, the matching passages with
   each message for those without; Send all of it on the chip. #229
+- **9.23 What Apple's framework added in macOS 27:** the on-device model sees images (about 150
+  tokens each); Private Cloud Compute needs a managed entitlement from Apple, so it and its tools
+  moved to Ongoing → Better UX. #PR

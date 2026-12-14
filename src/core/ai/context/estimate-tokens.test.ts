@@ -24,6 +24,16 @@ describe('estimateTokens', () => {
     expect(estimateTokens(context)).toBe(4 + 2 * IMAGE_TOKENS)
   })
 
+  it('counts an image at what buildContext noted for a model that prices them its own way (9.23)', () => {
+    const image = {
+      type: 'file' as const,
+      data: new Uint8Array(500_000),
+      mediaType: 'image/png',
+      providerOptions: { pockagent: { imageTokens: 160 } },
+    }
+    expect(estimateTokens({ instructions: undefined, messages: [{ role: 'user', content: [image] }] })).toBe(4 + 160)
+  })
+
   it('counts a PDF sent as a file by its pages, the way buildContext notes them', () => {
     const pdf = {
       type: 'file' as const,

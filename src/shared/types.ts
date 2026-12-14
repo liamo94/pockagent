@@ -85,6 +85,8 @@ export interface ModelLimits {
   input?: number
   /** The longest reply it can write. */
   output?: number
+  /** What an image costs it, where that's known to differ from IMAGE_TOKENS (Apple's model, 9.23). */
+  imageTokens?: number
 }
 
 /** Where the tokens of what a chat sends go, by estimate (core/ai/context/estimate-tokens.ts). */

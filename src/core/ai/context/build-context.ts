@@ -36,9 +36,10 @@ export type LoadAttachment = (
 ) => Promise<{ mediaType: string; data: Uint8Array; text?: string | null } | null>
 
 /**
- * Where a PDF sent as a file says how many pages it has, for the token estimate, and a piece of
- * an Office file's text cut by its pictures says it's part of an attachment (isInlinedFile can't
- * tell by its text). Providers only read their own namespace in `providerOptions`, so they ignore it.
+ * Where a PDF sent as a file says how many pages it has, for the token estimate, an image what it
+ * costs a model whose images aren't priced as usual (9.23), and a piece of an Office file's text
+ * cut by its pictures says it's part of an attachment (isInlinedFile can't tell by its text).
+ * Providers only read their own namespace in `providerOptions`, so they ignore it.
  */
 export const PDF_PAGES_OPTION = 'pockagent'
 
@@ -87,6 +88,11 @@ export async function buildContext(input: {
    * best match each message go with it. Without this, every document goes whole.
    */
   documents?: { over: number; tools: boolean }
+  /**
+   * What an image costs the model, where it's known to differ from the usual estimate (Apple's,
+   * 9.23): noted on each image for the token estimate, as a PDF's pages are.
+   */
+  imageTokens?: number
 }): Promise<BuiltContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -112,7 +118,10 @@ export async function buildContext(input: {
   }
   for (const message of sent) {
     if (message.role === 'user')
-      add(message.id, await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures, documents))
+      add(
+        message.id,
+        await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures, documents, input.imageTokens),
+      )
     else if (message.role === 'assistant') add(message.id, ...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
@@ -270,6 +279,7 @@ async function userMessage(
   seesImages: boolean,
   pictures: Pictures,
   documents: Documents,
+  imageTokens?: number,
 ): Promise<ModelMessage> {
   const text = messageText(message)
   const retrieving = !documents.tools && documents.searched.length > 0
@@ -292,7 +302,13 @@ async function userMessage(
       continue
     }
     if (!stored) continue
-    if (a.kind === 'image') content.push({ type: 'file', data: stored.data, mediaType: stored.mediaType })
+    if (a.kind === 'image')
+      content.push({
+        type: 'file',
+        data: stored.data,
+        mediaType: stored.mediaType,
+        ...(imageTokens !== undefined && { providerOptions: { [PDF_PAGES_OPTION]: { imageTokens } } }),
+      })
     else if (a.kind === 'pdf' && pdfFiles.has(a.id)) content.push(pdfFile(a, stored.data))
     else if (a.kind === 'pdf') content.push({ type: 'text', text: inlineFile(a.name, documentText(a, stored)) })
     else if (a.kind === 'document') content.push(...(await documentParts(a, stored, pictures)))

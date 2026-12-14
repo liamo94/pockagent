@@ -14,6 +14,8 @@ describe('estimateDraft', () => {
     // 400 bytes, the name and about 20 characters of <file> tag around them.
     const file = { kind: 'text' as const, name: 'a.md', data: bytes(400) }
     expect(estimateDraft('', [image, file])).toBe(4 + IMAGE_TOKENS + Math.ceil(424 / 4))
+    // A model that prices images its own way (Apple's, 9.23).
+    expect(estimateDraft('', [image], undefined, true, Infinity, 160)).toBe(4 + 160)
   })
 
   it('counts a document too long to send whole as its outline, since it’s searched (9.18)', () => {

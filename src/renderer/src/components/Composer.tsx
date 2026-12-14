@@ -1256,6 +1256,7 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
       (i) => !!pdfs.sending(attachments[i]!)?.asFile,
       seesImages(modelInfo),
       searchOver(modelInfo?.limits),
+      modelInfo?.limits?.imageTokens,
     ),
     modelName: modelName(models, chat?.model),
   })

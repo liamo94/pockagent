@@ -1330,6 +1330,7 @@ export class ChatRunner {
         tools: !this.worksIn(chat, chat.model) && this.toolsFor(chat.model, chat).length > 0,
       },
       seesImages: seesImages(model),
+      ...(model?.limits?.imageTokens !== undefined && { imageTokens: model.limits.imageTokens }),
       loadPictures: this.deps.loadPictures,
       memory: chat.usesMemory ? await store.listMemories() : [],
       // Listed only where the model can load them: it takes tools.

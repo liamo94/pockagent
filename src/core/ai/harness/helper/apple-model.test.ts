@@ -67,6 +67,23 @@ describe('AppleModel', () => {
     ])
   })
 
+  it('sends your images before the text of their turn, as base64, and names other files (9.23)', () => {
+    const png = new Uint8Array([137, 80, 78, 71])
+    const request = appleRequest({
+      prompt: [
+        {
+          role: 'user',
+          content: [
+            { type: 'file', data: { type: 'data', data: png }, mediaType: 'image/png', filename: 'a.png' },
+            { type: 'file', data: { type: 'data', data: 'R0lG' }, mediaType: 'image/gif' },
+            { type: 'text', text: 'What are these?' },
+          ],
+        },
+      ],
+    } as never)
+    expect(request.turns).toEqual([{ role: 'user', text: 'What are these?', images: ['iVBORw==', 'R0lG'] }])
+  })
+
   it('says a reply that reached the longest reply was cut off', async () => {
     const { run } = helper(reply)
     const { finishReason } = await generateText({
