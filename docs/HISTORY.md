@@ -549,4 +549,4 @@ Import is tried on Liam's own exports, in a scratch data folder.
   side buttons and as ‹ › in the header. #245
 - **11.13 Archive by itself:** Settings → Chat → Archive chats (Never, 7, 30 or 90 days); the window
   archives old chats the first time it shows each day, leaving pinned, open, drafted, queued and
-  running ones, with a toast and Undo. #PR
+  running ones, with a toast and Undo. #246
