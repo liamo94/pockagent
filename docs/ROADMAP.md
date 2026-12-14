@@ -92,11 +92,10 @@ folders.
     Starring (11.1) covers whole chats. The header's bookmark icon already means Keep this chat
     (temporary chats), so one of them needs another icon. Decide what a bookmark does when its
     message is edited, regenerated or erased (7.3).
-13. **Archive by itself** (Liam). Settings → Archive chats: Never (the default), or after 7, 30 or
-    90 days without a message. Pinned chats (11.1), and ones with a draft, a queued message or a
-    running reply, stay. It runs with the purge (at launch and once a day), and a toast says how
-    many went, with Undo. Archived chats stay in search, below active ones (see Fix first), and
-    sending a message in one already brings it back.
+13. **Archive by itself.** Done (11.13): Settings → Chat → Archive chats (Never, or after 7, 30 or
+    90 days without a message), run in the window the first time it shows each day, with a toast
+    and Undo. Pinned chats, the one on screen, and ones with a draft, a queued message or a
+    running reply stay.
 
 ## Ongoing: accessibility
 

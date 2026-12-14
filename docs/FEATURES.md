@@ -211,8 +211,9 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Search filters** (Phase 11): by model, date and attachments.
 - **Active chats first in search** (shipped). Archived chats stay searchable but come after the
   ones you use, so an old archived match can't push them down or past the 50 results.
-- **Archive by itself** (Phase 11). Chats without a message for 7, 30 or 90 days move to Archived,
-  set in Settings and off by default, skipping pinned chats and ones with a draft.
+- **Archive by itself** (shipped, 11.13). Chats without a message for 7, 30 or 90 days move to
+  Archived when you open pockagent, set in Settings and off by default, skipping pinned chats and
+  ones with a draft, with Undo.
 - **Bookmarks** (Phase 11). Bookmark a reply, a message or an image, and jump back to it from a
   "Bookmarks…" page in ⌘K. A pointer into the chat, where the vault keeps a copy.
 - **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON

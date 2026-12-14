@@ -1,7 +1,15 @@
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { EDITOR_IDS, EDITORS } from './editors'
 import { THINKING_LEVELS, thinkingName } from './reasoning'
-import { CACHE_TTL_NAMES, CACHE_TTLS, KEEP_CHATS, KEEP_CHATS_NAMES, type Settings } from './settings'
+import {
+  ARCHIVE_CHATS,
+  ARCHIVE_CHATS_NAMES,
+  CACHE_TTL_NAMES,
+  CACHE_TTLS,
+  KEEP_CHATS,
+  KEEP_CHATS_NAMES,
+  type Settings,
+} from './settings'
 
 /**
  * Every setting in ⌘K (8.15f): typing its name ("cache", "wrap") finds it, and `,` first lists
@@ -23,7 +31,14 @@ type SwitchKey =
   | 'commandLine'
   | 'pageScripts'
 type ChoiceKey =
-  'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'cameFromChip' | 'editor' | 'keepChats'
+  | 'appearance'
+  | 'cacheTtl'
+  | 'newChatThinking'
+  | 'clipboardChip'
+  | 'cameFromChip'
+  | 'editor'
+  | 'keepChats'
+  | 'archiveChats'
 
 interface Base {
   /** Its label in Settings, which its row is found by (`data-setting`). */
@@ -65,6 +80,14 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     options: options(CACHE_TTLS, (t) => CACHE_TTL_NAMES[t]),
   },
   { kind: 'jump', label: 'Quick answers', section: 'Chat', words: ['quick model'] },
+  {
+    kind: 'choice',
+    key: 'archiveChats',
+    label: 'Archive chats',
+    section: 'Chat',
+    words: ['auto archive', 'old chats', 'tidy'],
+    options: options(ARCHIVE_CHATS, (a) => ARCHIVE_CHATS_NAMES[a]),
+  },
   { kind: 'jump', label: 'Translate into', section: 'Chat', words: ['language'] },
   { kind: 'jump', label: 'Custom instructions', section: 'Chat', words: ['system prompt'] },
   { kind: 'jump', label: 'Memory', section: 'Memory', words: ['facts', 'remember'] },

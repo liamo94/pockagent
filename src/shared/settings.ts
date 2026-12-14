@@ -101,6 +101,19 @@ const DAY = 24 * 60 * 60 * 1000
 export const keepChatsFor = (keep: KeepChats): number | null =>
   ({ forever: null, '30d': 30 * DAY, '90d': 90 * DAY, '1y': 365 * DAY })[keep]
 
+/** How long a chat goes without a message before it's archived by itself (11.13). */
+export const ARCHIVE_CHATS = ['never', '7d', '30d', '90d'] as const
+export type ArchiveChats = (typeof ARCHIVE_CHATS)[number]
+export const ARCHIVE_CHATS_NAMES: Record<ArchiveChats, string> = {
+  never: 'Never',
+  '7d': 'After 7 days',
+  '30d': 'After 30 days',
+  '90d': 'After 90 days',
+}
+/** How long a chat goes without a message before it's archived, or null for never. */
+export const archiveChatsAfter = (archive: ArchiveChats): number | null =>
+  ({ never: null, '7d': 7 * DAY, '30d': 30 * DAY, '90d': 90 * DAY })[archive]
+
 export const settingsSchema = z
   .object({
     defaultModel: modelRef.nullable().default(null).catch(null),
@@ -134,6 +147,8 @@ export const settingsSchema = z
     notifications: z.boolean().default(true).catch(true),
     /** Erase chats this long after their last message (core/storage/sqlite-chat-store.ts purgeDeleted). */
     keepChats: z.enum(KEEP_CHATS).default('forever').catch('forever'),
+    /** Archive chats this long after their last message (11.13), when the window shows (shared/auto-archive.ts). */
+    archiveChats: z.enum(ARCHIVE_CHATS).default('never').catch('never'),
     /** Only models on this Mac or your network, and nothing sent over the internet (shared/local-only.ts). */
     localOnly: z.boolean().default(false).catch(false),
     /** Who transcribes audio you attach (7.7): this Mac, or OpenAI (core/ai/transcription.ts). */
