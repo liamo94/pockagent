@@ -193,8 +193,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-chat': () => useStore.getState().openPalette('chat'),
   'cycle-chats': () => useStore.getState().cycleChats(1),
   'cycle-chats-back': () => useStore.getState().cycleChats(-1),
-  'next-chat': (ctx) => void useStore.getState().openChat(ctx.chatBelow),
-  'previous-chat': (ctx) => void useStore.getState().openChat(ctx.chatAbove),
+  'next-chat': (ctx) => void useStore.getState().openChat(ctx.chatBelow, 'step'),
+  'previous-chat': (ctx) => void useStore.getState().openChat(ctx.chatAbove, 'step'),
   ...(Object.fromEntries(
     CHAT_NUMBERS.map((n) => [
       `go-to-chat-${n}`,
@@ -207,7 +207,10 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'toggle-sidebar': () => useStore.getState().toggleSidebar(),
   'open-settings': (ctx) =>
     ctx.view === 'settings' ? useStore.getState().setView('chat') : useStore.getState().openSettings(),
-  'back-to-chat': () => useStore.getState().setView('chat'),
+  // A view over the chat closes first; then Back goes through the chats you've opened (11.9).
+  'back-to-chat': (ctx) =>
+    ctx.view === 'chat' ? useStore.getState().goThroughHistory(-1) : useStore.getState().setView('chat'),
+  'go-forward': () => useStore.getState().goThroughHistory(1),
   'open-inspector': () => inspect(),
   'open-usage': () => {
     // The dashboard needs the room, like the inspector.

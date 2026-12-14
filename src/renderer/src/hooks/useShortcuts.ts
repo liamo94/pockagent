@@ -11,8 +11,8 @@ const hasText = (target: EventTarget | null): boolean =>
 const overlayOpen = (): boolean => !!document.querySelector('[role="dialog"], [role="menu"]')
 
 /**
- * Shortcuts inside the window: each command's from Settings (shared/commands.ts), plus Esc. The
- * global ones (show/hide, new chat) are registered by the main process.
+ * Shortcuts inside the window: each command's from Settings (shared/commands.ts), plus Esc and a
+ * mouse's side buttons. The global ones (show/hide, new chat) are registered by the main process.
  */
 export function useShortcuts(): void {
   useEffect(() => {
@@ -47,13 +47,21 @@ export function useShortcuts(): void {
       if (!e.ctrlKey && !e.altKey && !e.metaKey) useStore.getState().endChatCycle()
     }
     const onBlur = (): void => useStore.getState().endChatCycle()
+    // A mouse's side buttons go back and forward (11.9), as in a browser.
+    const onMouseUp = (e: MouseEvent): void => {
+      if (e.button !== 3 && e.button !== 4) return
+      e.preventDefault()
+      if (!overlayOpen()) runCommand(e.button === 3 ? 'back-to-chat' : 'go-forward')
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    window.addEventListener('mouseup', onMouseUp)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('mouseup', onMouseUp)
     }
   }, [])
 }

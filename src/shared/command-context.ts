@@ -2,6 +2,7 @@ import { providerLabel } from './accounts'
 import { seesImages } from './capabilities'
 import { structuredCopies } from './structured'
 import { inFilter, type ChatFilter } from './chat-filter'
+import { stepHistory, type ChatHistory } from './chat-history'
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
@@ -64,6 +65,8 @@ export interface CommandState {
   projects: Project[]
   /** The project or folder the sidebar shows the chats of (8.7), or null for all. */
   chatFilter: ChatFilter | null
+  /** The chats you've opened this session (11.9). */
+  chatHistory: ChatHistory
   /** What's pinned to each chat that's been opened. */
   pins: Record<string, Pin[]>
   defaultModel: ModelRef | null
@@ -109,6 +112,19 @@ export function webSearchOn(s: CommandState): boolean | null {
 function sidebarSteps(s: CommandState): { chatBelow: string | null; chatAbove: string | null } {
   const order = sidebarOrder(s.chats.filter((c) => inFilter(c, s.chatFilter, s.projects))).map((c) => c.id)
   return { chatBelow: stepDown(order, s.currentChatId, 1), chatAbove: stepDown(order, s.currentChatId, -1) }
+}
+
+/** What Back and Forward would open (11.9), by name. */
+export function historySteps(s: Pick<CommandState, 'chatHistory' | 'chats'>): {
+  backTo: string | null
+  forwardTo: string | null
+} {
+  const name = (step: 1 | -1): string | null => {
+    const next = stepHistory(s.chatHistory, step, (id) => s.chats.some((c) => c.id === id))
+    if (!next) return null
+    return next.chatId ? (s.chats.find((c) => c.id === next.chatId)?.title ?? null) : 'New chat'
+  }
+  return { backTo: name(-1), forwardTo: name(1) }
 }
 
 /** The open chat, or null for a new one. */
@@ -313,6 +329,7 @@ export function commandContext(s: CommandState): CommandContext {
     sidebarHidden: s.sidebarHidden,
     chats: s.chats,
     ...sidebarSteps(s),
+    ...historySteps(s),
     nextUnreadChatId: s.chats.find((c) => c.id !== s.currentChatId && s.statuses[c.id]?.type === 'unread')?.id ?? null,
     // Only chats still in the list, so the count matches the "Running chats…" page.
     runningChats: s.chats.filter((c) => isBusy(s.statuses[c.id])).length,

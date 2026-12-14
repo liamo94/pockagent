@@ -45,6 +45,8 @@ const base: CommandContext = {
   pinned: false,
   sidebarHidden: false,
   chats: [],
+  backTo: null,
+  forwardTo: null,
   chatBelow: null,
   chatAbove: null,
   nextUnreadChatId: null,
@@ -289,6 +291,10 @@ describe('COMMANDS', () => {
     expect(shown(base)).not.toContain('Back to chat')
     expect(shown({ ...base, view: 'usage' })).toEqual(expect.arrayContaining(['Back to chat', 'Settings…']))
     expect(shown({ ...base, view: 'settings' })).toEqual(expect.arrayContaining(['Back to chat', 'Close Settings']))
+    // From the chat, Back and Forward go through the chats you've opened (11.9).
+    const went = shown({ ...base, backTo: 'Plans', forwardTo: 'Tax' })
+    expect(went).toEqual(expect.arrayContaining(['Back to “Plans”', 'Forward to “Tax”']))
+    expect(shown({ ...base, view: 'usage', forwardTo: 'Tax' })).not.toContain('Forward to “Tax”')
   })
 
   it('name the editor a chat opens in', () => {

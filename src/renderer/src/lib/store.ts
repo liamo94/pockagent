@@ -61,6 +61,7 @@ import { availableModel, sameModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { setFold, type OpenFolds } from '@shared/open-folds'
+import { chatCreated, NO_HISTORY, stepHistory, visit, type ChatHistory } from '@shared/chat-history'
 import {
   chatsToKeep,
   finishChatCycle,
@@ -260,6 +261,8 @@ interface State {
   recentChatIds: string[]
   /** A ⌃Tab in progress (shared/recent-chats.ts). */
   chatCycle: ChatCycle | null
+  /** The chats you've opened this session, for Back and Forward (11.9). */
+  chatHistory: ChatHistory
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
   /** How full the open chat is, from main. Check `chatId`: it can still be the last chat's. */
@@ -382,7 +385,13 @@ interface State {
 interface Actions {
   /** Loads everything and starts listening to main. Call once, from main.tsx. */
   init(): Promise<void>
-  openChat(chatId: string | null): Promise<void>
+  /**
+   * Opens a chat, or a new one with null. `how` is 'step' for ⌃Tab and ⌥⌘↑/↓, whose run is one stop
+   * in Back's history, and 'history' for Back and Forward themselves, which add none.
+   */
+  openChat(chatId: string | null, how?: 'step' | 'history'): Promise<void>
+  /** Back (-1) or Forward (1) through the chats you've opened (11.9). */
+  goThroughHistory(step: 1 | -1): void
   /** Opens the next chat in the order you used them (`step` 1), or the one before (-1). */
   cycleChats(step: 1 | -1): void
   /** Ends a ⌃Tab once you let go of its modifier keys. */
@@ -1054,6 +1063,7 @@ export const useStore = create<StoreState>()((set, get) => {
     currentChatId: null,
     recentChatIds: [],
     chatCycle: null,
+    chatHistory: NO_HISTORY,
     draftModel: null,
     draftPreviousModel: null,
     draftFolder: null,
@@ -1146,11 +1156,12 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ settings, picks, home, chatFilter, ready: true })
     },
 
-    async openChat(chatId) {
+    async openChat(chatId, how) {
       // Leaving a temporary chat ends it, unless it's being deleted already.
       const left = get().chats.find((c) => c.id === get().currentChatId && c.temporary)
       if (left && left.id !== chatId && get().deletedChat?.id !== left.id) leaveTemporary(left)
       set((s) => ({
+        chatHistory: how === 'history' ? s.chatHistory : visit(s.chatHistory, s.currentChatId, chatId, how === 'step'),
         // ⌘N starts an ordinary chat; ⇧⌘N turns this on after.
         draftTemporary: false,
         currentChatId: chatId,
@@ -1175,7 +1186,15 @@ export const useStore = create<StoreState>()((set, get) => {
       const next = stepChatCycle(s.chatCycle, s.chats, s.recentChatIds, s.currentChatId, step)
       if (!next) return
       set({ chatCycle: next.cycle })
-      void get().openChat(next.chatId)
+      void get().openChat(next.chatId, 'step')
+    },
+
+    goThroughHistory(step) {
+      const s = get()
+      const next = stepHistory(s.chatHistory, step, (id) => s.chats.some((c) => c.id === id))
+      if (!next) return
+      set({ chatHistory: next.history })
+      void get().openChat(next.chatId, 'history')
     },
 
     endChatCycle() {
@@ -1517,6 +1536,7 @@ export const useStore = create<StoreState>()((set, get) => {
           // A second model picked for the new chat stays with it.
           alongside: moveKey(s.alongside, '', chat.id),
           currentChatId: chat.id,
+          chatHistory: chatCreated(s.chatHistory, chat.id),
           draftModel: null,
           draftPreviousModel: null,
           draftFolder: null,

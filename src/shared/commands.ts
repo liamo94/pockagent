@@ -75,6 +75,9 @@ export interface CommandContext {
   sidebarHidden: boolean
   /** Every chat, archived ones too, most recently active first. */
   chats: Chat[]
+  /** The names of the chats Back and Forward go to (11.9), "New chat" for a new one, or null. */
+  backTo: string | null
+  forwardTo: string | null
   /** The chat below the open one in the sidebar, and the one above (11.6), or null at an end. */
   chatBelow: string | null
   chatAbove: string | null
@@ -366,12 +369,24 @@ export const COMMANDS = [
     shortcut: 'Command+,',
     aliases: ['preferences', 'options', 'config'],
   },
+  // Back closes a view over the chat first (Settings, Usage, the inspector), then goes back through
+  // the chats you've opened (11.9). It kept its first ID, so keys you gave it still work.
   {
     id: 'back-to-chat',
-    title: 'Back to chat',
+    title: 'Back',
+    label: (ctx) => (ctx.view !== 'chat' ? 'Back to chat' : `Back to “${ctx.backTo}”`),
     runsIn: 'window',
     shortcut: 'Command+[',
-    when: (ctx) => ctx.view !== 'chat',
+    when: (ctx) => ctx.view !== 'chat' || ctx.backTo !== null,
+    aliases: ['go back'],
+  },
+  {
+    id: 'go-forward',
+    title: 'Forward',
+    label: (ctx) => `Forward to “${ctx.forwardTo}”`,
+    runsIn: 'window',
+    shortcut: 'Command+]',
+    when: (ctx) => ctx.view === 'chat' && ctx.forwardTo !== null,
   },
   {
     id: 'show-shortcuts',

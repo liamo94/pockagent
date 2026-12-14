@@ -544,3 +544,6 @@ Import is tried on Liam's own exports, in a scratch data folder.
   in ⌘K ("pin chat", "pin window") no longer reads as a note to pin. #243
 - **11.6 Next and previous chat:** ⌥⌘↓ and ⌥⌘↑ go down and up what the sidebar shows (pinned first,
   within its filter), keep going while held, stop at the ends, and work while you type. #244
+- **11.9 Back and forward:** ⌘[ and ⌘] through the chats you've opened (⌘[ closes Settings first);
+  a run of ⌃Tab or ⌥⌘ arrows is one stop and a new chat becomes its chat; also in ⌘K, on a mouse's
+  side buttons and as ‹ › in the header. #PR

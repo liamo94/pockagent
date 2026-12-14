@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   BookmarkPlusIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   FolderIcon,
   FolderOpenIcon,
   LoaderCircleIcon,
@@ -19,7 +22,7 @@ import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { isBusy } from '@shared/chat-status'
-import { currentFolder } from '@shared/command-context'
+import { currentFolder, historySteps } from '@shared/command-context'
 import { folderName, shortPath } from '@shared/folders'
 import { projectOf } from '@shared/projects'
 import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
@@ -31,11 +34,15 @@ function IconButton({
   label,
   onClick,
   active,
+  disabled,
+  className,
   children,
 }: {
   label: string
   onClick: () => void
   active?: boolean
+  disabled?: boolean
+  className?: string
   children: React.ReactNode
 }) {
   return (
@@ -45,9 +52,11 @@ function IconButton({
           type="button"
           aria-label={label}
           onClick={onClick}
+          disabled={disabled}
           className={cn(
-            'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground',
+            'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40',
             active && 'text-teal hover:text-teal',
+            className,
           )}
         >
           {children}
@@ -274,6 +283,37 @@ function RunningChats() {
   )
 }
 
+/**
+ * ‹ and › (11.9): Back and Forward through the chats you've opened, once there's somewhere to go,
+ * dimmed on the side with nowhere.
+ */
+function HistoryArrows() {
+  const { backTo, forwardTo } = useStore(useShallow(historySteps))
+  const backHint = useShortcutHint('back-to-chat')
+  const forwardHint = useShortcutHint('go-forward')
+  if (backTo === null && forwardTo === null) return null
+  return (
+    <div className="mr-1 flex shrink-0 items-center">
+      <IconButton
+        label={backTo === null ? 'Back' : `Back to “${backTo}”${backHint}`}
+        disabled={backTo === null}
+        onClick={() => runCommand('back-to-chat')}
+        className="p-1"
+      >
+        <ChevronLeftIcon className="size-4" />
+      </IconButton>
+      <IconButton
+        label={forwardTo === null ? 'Forward' : `Forward to “${forwardTo}”${forwardHint}`}
+        disabled={forwardTo === null}
+        onClick={() => runCommand('go-forward')}
+        className="p-1"
+      >
+        <ChevronRightIcon className="size-4" />
+      </IconButton>
+    </div>
+  )
+}
+
 export function Header() {
   const expanded = useStore((s) => s.expanded)
   const pinned = useStore((s) => s.pinned)
@@ -297,6 +337,7 @@ export function Header() {
           <span className="font-medium">Tool log</span>
         ) : (
           <>
+            <HistoryArrows />
             <Title />
             {showChatControls && <FolderChip />}
             {showChatControls && <TemporaryChip />}
