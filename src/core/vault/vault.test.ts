@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -82,9 +82,42 @@ describe('the vault (11.11)', () => {
     expect(await searchVault(join(vault, 'gone'), '')).toEqual([])
   })
 
-  it('only opens files inside the vault', () => {
-    expect(vaultFile('/v', 'Tax.md')).toBe('/v/Tax.md')
-    expect(() => vaultFile('/v', '../secrets.md')).toThrow()
-    expect(() => vaultFile('/v', 'Tax.sh')).toThrow()
+  it('only opens files inside the vault', async () => {
+    const vault = folder()
+    writeFileSync(join(vault, 'Tax.md'), 'x')
+    mkdirSync(join(vault, 'Old'))
+    writeFileSync(join(vault, 'Old', 'Rent.md'), 'x')
+    const outside = folder()
+    writeFileSync(join(outside, 'secrets.md'), 'x')
+    symlinkSync(join(outside, 'secrets.md'), join(vault, 'Linked.md'))
+
+    expect(await vaultFile(vault, 'Tax.md')).toBe(join(vault, 'Tax.md'))
+    expect(await vaultFile(vault, 'Old/Rent.md')).toBe(join(vault, 'Old', 'Rent.md'))
+    await expect(vaultFile(vault, '../secrets.md')).rejects.toThrow('isn’t a file in your vault')
+    await expect(vaultFile(vault, 'Tax.sh')).rejects.toThrow('isn’t a file in your vault')
+    // A link in the vault to a file outside it.
+    await expect(vaultFile(vault, 'Linked.md')).rejects.toThrow('isn’t a file in your vault')
+    await expect(vaultFile(vault, 'Gone.md')).rejects.toThrow('isn’t in your vault any more')
+  })
+
+  it('writes tags as Obsidian takes them, and reads values Obsidian wrote back', () => {
+    const note = vaultNote({ ...chat, tags: ['Q&A', 'été plans', 'travel plans', '#'] }, [], () => '', at)
+    expect(note).toContain('tags: ["Q-A","été-plans","travel-plans"]')
+    const edited =
+      "---\r\ntitle: 'It''s: \"done\"'\r\nsaved: 2026-12-14T09:05\r\nchat: pockagent://chat/c1\r\nsource: pockagent\r\n---\r\nText"
+    expect(readNote(edited)).toEqual({
+      fields: { title: 'It\'s: "done"', saved: '2026-12-14T09:05', chat: 'pockagent://chat/c1', source: 'pockagent' },
+      body: 'Text',
+    })
+  })
+
+  it('says so when it can’t write to the folder', async () => {
+    const vault = folder()
+    chmodSync(vault, 0o500)
+    try {
+      await expect(saveToVault(vault, 'x', 'x', at)).rejects.toThrow('can’t write to your vault folder')
+    } finally {
+      chmodSync(vault, 0o700)
+    }
   })
 })

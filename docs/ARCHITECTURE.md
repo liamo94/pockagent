@@ -248,8 +248,10 @@ API.
 **A ⌘K page** (a list a command opens, like "Model: …"). Add its name to `PalettePage` in
 `renderer/src/lib/store.ts` and an entry to `PAGES` in `components/palette/pages.tsx`: its
 placeholder and a component that takes the search, `close`, and `setQuery`, to change the search
-(as Open chat…'s filter suggestions do). The command opens it with
-`openPalette(page)`. Pages live in `components/palette/`, grouped by what they pick (models, the
+(as Open chat…'s filter suggestions do). A page of two steps, like Export… (what, then where),
+calls `setStep` on the second, with its placeholder and what Backspace goes back to. The command
+opens it with `openPalette(page)`, or `openPalette(page, query, messageId)` for a page about one
+message. Pages live in `components/palette/`, grouped by what they pick (models, the
 chat, chats); the top level, before you open a page, is `palette/top-level.tsx`. What ⌘↩ offers on
 a result is in `palette/actions.tsx`; a new kind of result needs a row value `targetOf` reads
 (`shared/palette-targets.ts`). What the expanded window shows beside a row is in

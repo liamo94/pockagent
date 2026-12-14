@@ -17,24 +17,35 @@ export function VaultSettings() {
         label="Folder"
         hint={
           folder
-            ? `${shortPath(folder, home)}. Export… → Save to vault adds a note; ⌘K → Saved… finds them`
+            ? `${shortPath(folder, home)}. Export… → Save to your vault adds a note; ⌘K → Saved… finds them`
             : 'Where Export… saves notes, one Markdown file each. An Obsidian vault works'
         }
       >
         <div className="flex shrink-0 gap-2">
           {folder && (
-            <Button size="sm" variant="outline" onClick={() => reportErrors(api.vault.reveal())}>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="Show the vault folder in Finder"
+              onClick={() => reportErrors(api.vault.reveal())}
+            >
               Show
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => reportErrors(api.vault.pick())}>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={folder ? 'Change the vault folder…' : 'Choose a vault folder…'}
+            onClick={() => reportErrors(api.vault.pick())}
+          >
             {folder ? 'Change…' : 'Choose…'}
           </Button>
           {folder && (
             <Button
               size="sm"
               variant="outline"
-              aria-label="Stop using this vault"
+              // Only forgets the folder: the notes in it stay.
+              aria-label="Remove the vault folder, keeping its notes"
               onClick={() => reportErrors(api.settings.update({ vaultFolder: null }))}
             >
               Remove

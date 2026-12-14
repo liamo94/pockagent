@@ -3241,16 +3241,21 @@ all.
   - **Where:** Copy as Markdown, Save as a Markdown file… (as Export chat did) and Open in the
     editor Settings picks (the default app for Markdown, which is where Obsidian or Typora come
     in), the same as Open chat in editor. Save to the vault joins them with 11.11, so Export…
-    shipped first. A part is the same Markdown as the whole chat: the title, then each message
-    under who wrote it, named after the chat. Main builds it from the branch on screen, so the
-    window sends only which part (`ChatPart`, `shared/markdown.ts`).
+    shipped first. Backspace on where goes back to what.
+  - A part is the same Markdown as the whole chat: the title, then each message under who wrote
+    it, named after the chat, with what you sent while a reply worked (9.5) as yours, between its
+    text. Main builds it from what's on screen, a reply side by side with another included
+    (Review 3 of Phase 11), so the window sends only which part (`ChatPart`, `shared/markdown.ts`).
+    Linking a chat in full (8.4) and handing it on (8.8) take the branch the model sees.
 - **Bookmarks** (11.12, Liam's choices, all as recommended): a message, or an image in one, you
   mark to find again. A pointer into the chat, where the vault (11.11) keeps a copy outside it;
   pinning (11.1) is for whole chats.
   - **From:** a message's ⋯ (Bookmark / Remove bookmark), B on a message selected with ⌥↑ (with C,
     E, R, P and O), ⌘K's Bookmark message (the selected message, else the last reply), and an
     image's menu (Bookmark image). No button on every message. A bookmarked message shows a filled
-    bookmark beside its buttons, always, which takes it off; an image, a small one in its corner.
+    bookmark beside its buttons, which takes it off; an older reply's buttons show on hover, so
+    until then its mark shows alone where they go (Review 3 of Phase 11). An image has a small
+    one in its corner, and its button's name says "(bookmarked)".
   - **The icon:** the bookmark is now bookmarks'. Keep this chat, which had it, moved to a
     save-to-disk icon, with the same name and place.
   - **It stays on that version:** a bookmark marks the message as you saw it. Editing or
@@ -3271,17 +3276,21 @@ all.
   - **Front matter** says where it came from: the chat's title, the models that answered, when it
     was saved (local time), a `pockagent://` link back to the chat (10.5; none for a temporary
     chat, which is gone once you leave it), its tags, and `source: pockagent`. Values are written
-    as JSON, which YAML reads, so Obsidian shows them as properties and the tags as tags (spaces
-    become `-`, which its tags can't have). Then the same Markdown as Export….
+    as JSON, which YAML reads, so Obsidian shows them as properties and the tags as tags (what
+    its tags can't have, like spaces or `&`, becomes `-`). Then the same Markdown as Export….
+    Saved… also reads a value as Obsidian writes it back once you edit a property: in single
+    quotes, or bare.
   - **No folder until you pick one:** Settings → Vault starts empty, and the first Save to vault
     asks for a folder (an Obsidian vault works as it is). Settings shows it, with Show, Change…
-    and Remove, which only forgets it: the files stay. A folder that's gone says so when you save.
+    and Remove, which only forgets it: the files stay. A folder that's gone, or one pockagent can't
+    write to, says so when you save; Saved… with no folder offers to choose one.
   - **⌘K's Saved… searches it,** not chat search, which stays about your chats: the notes
     pockagent saved there (`source: pockagent`, so the rest of an Obsidian vault is left out),
     newest first, matching every word in their title or text, the newest 500 files read.
     Picking one opens it in the editor Settings picks, as Open chat in editor does; its front
     matter's link goes back to the chat.
-  - The window names a note only by its file name, and main opens nothing outside the folder.
+  - The window names a note only by its file name, and main opens nothing outside the folder,
+    nor a link in it to a file outside.
 - **⌃Tab switches chats in the order you used them,** like ⌘Tab for apps. One ⌃Tab flips to the
   chat you had open before; keep holding ⌃ and each Tab goes one further back, and ⌃⇧Tab goes the
   other way. The order holds still until you let go, and only the chat you stop on counts as
@@ -3520,8 +3529,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **No list shows it:** not the sidebar, ⌘K's chats, ⌃Tab or ⌘1–9 (`isListed` in
     `shared/recent-chats.ts`), and search and ↑'s history only read saved chats. It can't be
     archived.
-  - **Keep this chat** (the header's save-to-disk icon, a bookmark until 11.12, or ⌘K) copies its rows to `chats.sqlite` as they are,
-    under the same ID, branches, attachments and pins included, and it's an ordinary chat from then on.
+  - **Keep this chat** (the header's save-to-disk icon, a bookmark until 11.12, or ⌘K) copies its
+    rows to `chats.sqlite` as they are, under the same ID, branches, attachments, pins and
+    bookmarks included, and it's an ordinary chat from then on.
   - **It still reads your memory,** and "remember …" still saves the fact, since you asked for
     that. Prompts, personas and memory live in the saved store. Its usage is logged (tokens, model
     and chat ID, no text), so the dashboard and spending limits count it. It gets a title as any

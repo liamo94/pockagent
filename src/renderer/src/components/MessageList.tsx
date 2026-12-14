@@ -201,7 +201,7 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
       { label: a.bookmarked ? 'Remove bookmark' : 'Bookmark image', run: () => toggleImageBookmark(a) },
     )
   const menu = attachmentMenu(a.name, actions, 'absolute -top-1.5 -right-1.5')
-  const label = `${actions.openLabel}: ${a.name}`
+  const label = `${actions.openLabel}: ${a.name}${a.bookmarked ? ' (bookmarked)' : ''}`
   if (a.kind === 'image') {
     return menu.wrap(
       <div className="group relative">
@@ -222,7 +222,8 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
         {a.bookmarked && (
           <span
             title="Bookmarked: ⌘K → Bookmarks… finds it"
-            aria-label="Bookmarked"
+            // The image's button says so, for VoiceOver.
+            aria-hidden
             className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-teal"
           >
             <BookmarkIcon className="size-3 fill-current" />
@@ -675,9 +676,7 @@ function RerunMenu({ message }: { message: Message }) {
   )
 }
 
-/** A message's less used actions, kept off its row of buttons: Pin to chat, Remember, Bookmark and Fork. */
-
-/** A bookmarked message's mark (11.12), always shown; clicking it takes the bookmark off. */
+/** A bookmarked message's mark (11.12), beside its buttons; clicking it takes the bookmark off. */
 function BookmarkMark({ message }: { message: Message }) {
   return (
     <Button
@@ -692,6 +691,8 @@ function BookmarkMark({ message }: { message: Message }) {
     </Button>
   )
 }
+
+/** A message's less used actions, kept off its row of buttons: Pin to chat, Remember, Bookmark and Fork. */
 function MoreMenu({ message, text }: { message: Message; text: string }) {
   const pinMessage = useStore((s) => s.pinMessage)
   const setRemembering = useStore((s) => s.setRemembering)
@@ -944,6 +945,22 @@ function AssistantMessage({
             </div>
           )}
         </div>
+      )}
+      {message.bookmarked && streaming && (
+        // A streaming reply has no buttons yet: its mark shows where they'll be (11.12).
+        <div className="mt-1 flex h-6 items-center">
+          <BookmarkMark message={message} />
+        </div>
+      )}
+      {message.bookmarked && !isLast && !streaming && (
+        // An older reply's buttons, its mark among them, only show on hover; until then the mark
+        // shows alone, in their place. Only for the eye: the buttons are there for VoiceOver.
+        <span
+          aria-hidden
+          className="absolute top-full left-0 flex size-6 items-center justify-center text-teal transition-opacity group-focus-within:opacity-0 group-hover:opacity-0 in-data-selected:opacity-0"
+        >
+          <BookmarkIcon className="size-3.5 fill-current" />
+        </span>
       )}
       {!streaming && (
         <div

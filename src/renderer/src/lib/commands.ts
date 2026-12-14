@@ -30,7 +30,6 @@ import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { makeProject } from './projects'
 
-/** Puts text on the clipboard and says so, e.g. "Reply copied." */
 /** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
 export function toggleBookmark(message: Message): void {
   const on = !message.bookmarked
@@ -49,6 +48,7 @@ export function toggleImageBookmark(image: AttachmentMeta): void {
   )
 }
 
+/** Puts text on the clipboard and says so, e.g. "Reply copied." */
 export const copyText = (text: string, done: string): void =>
   void api.clipboard.write(text).then(
     () => toast(done),

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
   ClipboardCopyIcon,
@@ -64,7 +64,7 @@ function partChoices(messages: Message[], selectedId: string | null): Choice[] {
  * copy it as Markdown, save it as a file, open it in the app Settings picks for Markdown, or save
  * it to the vault (11.11).
  */
-export function ExportPage({ query, close, setQuery }: PageProps) {
+export function ExportPage({ query, close, setQuery, setStep }: PageProps) {
   const chat = useCurrentChat()
   const messages = useCurrentMessages()
   // The message whose ⋯ opened it, else the one selected with ⌥↑, as it was when it opened.
@@ -75,6 +75,10 @@ export function ExportPage({ query, close, setQuery }: PageProps) {
   const editor = useStore((s) => s.settings?.editor ?? 'default')
   const vault = useStore((s) => !!s.settings?.vaultFolder)
   const [picked, setPicked] = useState<Choice | null>(null)
+  // Where is a second step: Backspace goes back to what.
+  useEffect(() => {
+    setStep?.(picked ? { placeholder: 'Export it where?', back: () => setPicked(null) } : null)
+  }, [picked, setStep])
   if (!chat) return null
 
   if (!picked) {
@@ -130,7 +134,7 @@ export function ExportPage({ query, close, setQuery }: PageProps) {
             toast(`Saved ${name} to your vault.`, {
               action: {
                 label: 'Open',
-                onClick: () => void api.vault.open(name).then((error) => error && toast.error(error)),
+                onClick: () => void api.vault.open(name).then((error) => error && toast.error(error), failed),
               },
             }),
           failed,

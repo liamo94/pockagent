@@ -1098,7 +1098,6 @@ export type { Appearance, Settings } from './settings'
 import type { SkillLink } from './skills'
 export type { ChatStatus, RetryNote } from './chat-status'
 
-/** Something you copied, kept in clipboard history (10.3): what ⌘K lists, without the image itself. */
 /** A note pockagent saved in the vault (11.11), as ⌘K's Saved… page lists it. */
 export interface VaultNote {
   fileName: string
@@ -1127,6 +1126,7 @@ export interface Bookmark {
   archived: boolean
 }
 
+/** Something you copied, kept in clipboard history (10.3): what ⌘K lists, without the image itself. */
 export interface ClipboardEntry {
   id: string
   kind: 'text' | 'image'

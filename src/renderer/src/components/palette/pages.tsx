@@ -24,6 +24,16 @@ export interface PageProps {
   close: (then: () => void) => void
   /** Changes the search, as picking a filter suggestion does (11.3). */
   setQuery: (query: string) => void
+  /**
+   * For a page of two steps, like Export… (what, then where): the second step's placeholder, and
+   * where Backspace on an empty search goes back to. Null on the first step.
+   */
+  setStep?: (step: PageStep | null) => void
+}
+
+export interface PageStep {
+  placeholder: string
+  back: () => void
 }
 
 interface Page {
@@ -62,7 +72,7 @@ export const PAGES: Record<PalettePage, Page> = {
   saved: {
     placeholder: 'Search your vault…',
     Body: SavedPage,
-    empty: 'Nothing saved yet, or nothing matches. Export… → Save to vault saves a note.',
+    empty: 'Nothing saved yet, or nothing matches. Export… → Save to your vault saves a note.',
   },
   costs: {
     placeholder: 'Search this month’s chats by cost…',

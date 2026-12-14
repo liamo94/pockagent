@@ -40,6 +40,32 @@ describe('chatAsMarkdown', () => {
     )
   })
 
+  it('exports a reply side by side with another, as on screen (Review 3 of Phase 11)', async () => {
+    const store = new SqliteChatStore(':memory:')
+    const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
+    const chat = await store.createChat(model)
+    await store.updateChat(chat.id, { title: 'Pair' })
+    const asked = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Which?') })
+    const first = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('One.'), model })
+    const other = { providerId: 'openai', modelId: 'gpt-test' } as const
+    const second = await store.addMessage({
+      chatId: chat.id,
+      role: 'assistant',
+      parts: textParts('Two.'),
+      model: other,
+      parentId: asked.id,
+    })
+    await store.compare(first.id, second.id)
+    await store.setLeaf(chat.id, first.id)
+
+    const part = { kind: 'message', messageId: second.id, question: true } as const
+    expect((await chatAsMarkdown(store, [], chat.id, part)).markdown).toBe(
+      '# Pair\n\n## You\n\nWhich?\n\n## gpt-test\n\nTwo.\n',
+    )
+    // Linking or handing on the chat sends the branch the model sees.
+    expect((await chatAsMarkdown(store, [], chat.id)).markdown).not.toContain('Two.')
+  })
+
   it('says so when the chat is gone', async () => {
     await expect(chatAsMarkdown(new SqliteChatStore(':memory:'), [], 'nope')).rejects.toThrow('deleted')
   })

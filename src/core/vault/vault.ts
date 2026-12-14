@@ -1,4 +1,4 @@
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { chatLink } from '@shared/deep-link'
 import { chatToMarkdown, markdownFileName } from '@shared/markdown'
@@ -18,9 +18,16 @@ const localDay = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1
 const localTime = (d: Date): string => `${localDay(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 
 /**
+ * A tag as Obsidian takes one: letters, numbers, `_`, `-` and `/`, so spaces and the rest become
+ * `-` ("travel plans" is `travel-plans`, "Q&A" `Q-A`). Null if nothing's left.
+ */
+const obsidianTag = (tag: string): string | null =>
+  tag.replace(/[^\p{L}\p{M}\p{N}_/-]+/gu, '-').replace(/^-+|-+$/g, '') || null
+
+/**
  * What a save writes: front matter (the chat's title, the models that answered, when, a link back
  * to the chat and its tags), then the Markdown Export… writes. A temporary chat has no link: it's
- * gone once you leave it. Tags lose their spaces, which Obsidian's tags can't have.
+ * gone once you leave it. Tags are written as Obsidian's tags can be (obsidianTag).
  */
 export function vaultNote(
   chat: Pick<Chat, 'id' | 'title' | 'tags' | 'temporary'>,
@@ -29,12 +36,13 @@ export function vaultNote(
   savedAt: Date,
 ): string {
   const models = [...new Set(messages.flatMap((m) => (m.role === 'assistant' && m.model ? [modelName(m.model)] : [])))]
+  const tags = [...new Set(chat.tags.flatMap((t) => obsidianTag(t) ?? []))]
   const lines = [
     `title: ${JSON.stringify(chat.title)}`,
     ...(models.length > 0 ? [`models: ${JSON.stringify(models)}`] : []),
     `saved: ${localTime(savedAt)}`,
     ...(chat.temporary ? [] : [`chat: ${JSON.stringify(chatLink(chat.id))}`]),
-    ...(chat.tags.length > 0 ? [`tags: ${JSON.stringify(chat.tags.map((t) => t.replace(/\s+/g, '-')))}`] : []),
+    ...(tags.length > 0 ? [`tags: ${JSON.stringify(tags)}`] : []),
     'source: pockagent',
   ]
   return `---\n${lines.join('\n')}\n---\n\n${chatToMarkdown(chat, messages, modelName)}`
@@ -58,23 +66,35 @@ export async function saveToVault(folder: string, title: string, note: string, s
       await writeFile(join(folder, fileName), note, { flag: 'wx' })
       return fileName
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      const { code } = error as NodeJS.ErrnoException
+      if (code === 'EEXIST') continue
+      if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS')
+        throw new Error(`pockagent can’t write to your vault folder (${folder}). Pick another in Settings → Vault.`, {
+          cause: error,
+        })
+      throw error
     }
   }
 }
 
-/** Splits a file into its front matter's fields and the rest. Fields we didn't write are ignored. */
+/**
+ * Splits a file into its front matter's fields and the rest. Fields we didn't write are ignored.
+ * A value is read as we write it (JSON), or as Obsidian writes it back once you edit a property:
+ * in single quotes, or bare.
+ */
 export function readNote(text: string): { fields: Record<string, unknown>; body: string } {
-  const match = /^---\n([\s\S]*?)\n---\n?/.exec(text)
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
   if (!match) return { fields: {}, body: text }
   const fields: Record<string, unknown> = {}
-  for (const line of match[1]!.split('\n')) {
-    const field = /^(\w+):\s*(.*)$/.exec(line)
+  for (const line of match[1]!.split(/\r?\n/)) {
+    const field = /^(\w+):\s*(.*?)\s*$/.exec(line)
     if (!field) continue
+    const value = field[2]!
+    const quoted = /^'(.*)'$/.exec(value)
     try {
-      fields[field[1]!] = JSON.parse(field[2]!)
+      fields[field[1]!] = quoted ? quoted[1]!.replaceAll("''", "'") : JSON.parse(value)
     } catch {
-      fields[field[1]!] = field[2]
+      fields[field[1]!] = value
     }
   }
   return { fields, body: text.slice(match[0].length) }
@@ -113,7 +133,7 @@ export async function searchVault(folder: string, query: string): Promise<VaultN
     notes.push({
       fileName,
       title,
-      saved: typeof fields.saved === 'string' ? fields.saved : '',
+      saved: typeof fields.saved === 'string' && !Number.isNaN(Date.parse(fields.saved)) ? fields.saved : '',
       chatId: link ?? null,
       snippet: snippet.trim().slice(0, 160),
     })
@@ -121,10 +141,17 @@ export async function searchVault(folder: string, query: string): Promise<VaultN
   return notes.sort((a, b) => b.saved.localeCompare(a.saved))
 }
 
-/** A file in the vault by its name, as the window sent it: never a path outside the folder. */
-export function vaultFile(folder: string, fileName: string): string {
+/**
+ * A file in the vault by its name, as the window sent it: never a path outside the folder, nor a
+ * link in it to a file outside.
+ */
+export async function vaultFile(folder: string, fileName: string): Promise<string> {
   const path = resolve(folder, fileName)
   if (!path.startsWith(resolve(folder) + sep) || !path.endsWith('.md'))
     throw new Error('That isn’t a file in your vault.')
+  const [real, inside] = await Promise.all([realpath(path), realpath(folder)]).catch((error: unknown) => {
+    throw new Error(`${fileName} isn’t in your vault any more.`, { cause: error })
+  })
+  if (!real.startsWith(inside + sep)) throw new Error('That isn’t a file in your vault.')
   return path
 }
