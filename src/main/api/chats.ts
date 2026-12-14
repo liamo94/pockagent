@@ -122,6 +122,7 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   restore: (chatId) => store.restoreChat(chatId),
   archive: (chatId) => store.setArchived(chatId, true),
   unarchive: (chatId) => store.setArchived(chatId, false),
+  setArchived: (chatIds, archived) => store.setArchivedMany(chatIds, archived),
   pin: (chatId) => store.setPinned(chatId, true),
   unpin: (chatId) => store.setPinned(chatId, false),
   orderPinned: (chatIds) => store.orderPinned(chatIds),

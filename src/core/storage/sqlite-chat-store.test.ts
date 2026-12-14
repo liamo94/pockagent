@@ -336,6 +336,17 @@ describe('SqliteChatStore', () => {
     expect((await store.getChat(chat.id))!.archivedAt).toBeNull()
   })
 
+  it('archives and unarchives several chats at once (11.13)', async () => {
+    const [a, b, c] = [await store.createChat(model), await store.createChat(model), await store.createChat(model)]
+    await store.setArchivedMany([a.id, b.id], true)
+    const archived = async (): Promise<string[]> =>
+      (await store.listChats()).filter((x) => x.archivedAt !== null).map((x) => x.id)
+    expect((await archived()).sort()).toEqual([a.id, b.id].sort())
+    await store.setArchivedMany([a.id, b.id], false)
+    expect(await archived()).toEqual([])
+    expect((await store.getChat(c.id))!.archivedAt).toBeNull()
+  })
+
   it('pins chats in the order you pin them, reorders them and unpins one (11.1)', async () => {
     const [a, b, c] = [await store.createChat(model), await store.createChat(model), await store.createChat(model)]
     const pins = async (): Promise<Record<string, number | null>> =>

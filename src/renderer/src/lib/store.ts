@@ -61,6 +61,8 @@ import { availableModel, sameModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { setFold, type OpenFolds } from '@shared/open-folds'
+import { archivedMessage, AUTO_ARCHIVE_EVERY, chatsToArchive } from '@shared/auto-archive'
+import { archiveChatsAfter } from '@shared/settings'
 import { chatCreated, NO_HISTORY, stepHistory, visit, type ChatHistory } from '@shared/chat-history'
 import {
   chatsToKeep,
@@ -263,6 +265,8 @@ interface State {
   chatCycle: ChatCycle | null
   /** The chats you've opened this session, for Back and Forward (11.9). */
   chatHistory: ChatHistory
+  /** When chats were last archived by themselves (11.13), or 0 since launch. */
+  autoArchivedAt: number
   /** Messages per chat, loaded when a chat is opened. */
   messages: Record<string, Message[]>
   /** How full the open chat is, from main. Check `chatId`: it can still be the last chat's. */
@@ -392,6 +396,11 @@ interface Actions {
   openChat(chatId: string | null, how?: 'step' | 'history'): Promise<void>
   /** Back (-1) or Forward (1) through the chats you've opened (11.9). */
   goThroughHistory(step: 1 | -1): void
+  /**
+   * Archives chats with no message for Settings' time (11.13), with Undo: once a day when the
+   * window shows, or now with `now` (the setting just changed).
+   */
+  autoArchive(now?: boolean): void
   /** Opens the next chat in the order you used them (`step` 1), or the one before (-1). */
   cycleChats(step: 1 | -1): void
   /** Ends a ⌃Tab once you let go of its modifier keys. */
@@ -972,10 +981,14 @@ export const useStore = create<StoreState>()((set, get) => {
           if (!isBusy(event.statuses[chatId])) releaseQueued(chatId)
         }
         break
-      case 'settings-changed':
+      case 'settings-changed': {
+        const archiving = get().settings?.archiveChats
         set({ settings: event.settings })
+        // A new time applies at once: archiving can be undone, so it doesn't ask first.
+        if (archiving && archiving !== event.settings.archiveChats) get().autoArchive(true)
         void loadProviders()
         break
+      }
       case 'providers-changed':
         void loadProviders()
         break
@@ -989,6 +1002,7 @@ export const useStore = create<StoreState>()((set, get) => {
           selection: s.selection?.chatId && !event.back ? null : s.selection,
         }))
         get().focusComposer()
+        get().autoArchive()
         break
       case 'came-from':
         set({ cameFrom: event.cameFrom, cameFromApp: event.app })
@@ -1064,6 +1078,7 @@ export const useStore = create<StoreState>()((set, get) => {
     recentChatIds: [],
     chatCycle: null,
     chatHistory: NO_HISTORY,
+    autoArchivedAt: 0,
     draftModel: null,
     draftPreviousModel: null,
     draftFolder: null,
@@ -1154,6 +1169,8 @@ export const useStore = create<StoreState>()((set, get) => {
         loadMcpServers(),
       ])
       set({ settings, picks, home, chatFilter, ready: true })
+      // The window may have shown before everything loaded.
+      if (!document.hidden) get().autoArchive()
     },
 
     async openChat(chatId, how) {
@@ -1187,6 +1204,29 @@ export const useStore = create<StoreState>()((set, get) => {
       if (!next) return
       set({ chatCycle: next.cycle })
       void get().openChat(next.chatId, 'step')
+    },
+
+    autoArchive(now = false) {
+      const s = get()
+      const after = s.settings ? archiveChatsAfter(s.settings.archiveChats) : null
+      // Not before the chats have loaded, which would count as today's run with nothing to go.
+      if (!s.ready || after === null || (!now && Date.now() - s.autoArchivedAt < AUTO_ARCHIVE_EVERY)) return
+      set({ autoArchivedAt: Date.now() })
+      // The window still has something for these, which only it knows: drafts and the queue live here.
+      const busy = new Set([
+        ...(s.currentChatId ? [s.currentChatId] : []),
+        ...Object.entries(s.drafts)
+          .filter(([, d]) => d.text.trim() || d.attachments.length > 0)
+          .map(([id]) => id),
+        ...Object.keys(s.queued),
+        ...Object.keys(s.statuses).filter((id) => isBusy(s.statuses[id])),
+      ])
+      const ids = chatsToArchive(s.chats, Date.now(), after, busy).map((c) => c.id)
+      if (ids.length === 0) return
+      reportErrors(api.chats.setArchived(ids, true))
+      toast(archivedMessage(ids.length, after / (24 * 60 * 60 * 1000)), {
+        action: { label: 'Undo', onClick: () => reportErrors(api.chats.setArchived(ids, false)) },
+      })
     },
 
     goThroughHistory(step) {

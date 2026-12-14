@@ -119,6 +119,8 @@ export interface PockagentApi {
     /** Moves a chat out of the list without deleting it. Sending a message in it brings it back. */
     archive(chatId: string): Promise<void>
     unarchive(chatId: string): Promise<void>
+    /** Archives or unarchives several chats at once: archiving by itself (11.13) and its Undo. */
+    setArchived(chatIds: string[], archived: boolean): Promise<void>
     /** Pins a chat at the end of the sidebar's Pinned section (11.1), or unpins it. */
     pin(chatId: string): Promise<void>
     unpin(chatId: string): Promise<void>
@@ -787,6 +789,7 @@ export const API_METHODS = {
     restore: true,
     archive: true,
     unarchive: true,
+    setArchived: true,
     pin: true,
     unpin: true,
     orderPinned: true,

@@ -40,6 +40,8 @@ export class WithTemporaryChats implements ChatStore {
   }
   updateChat = (id: string, patch: ChatPatch): Promise<Chat> => this.chat(id).updateChat(id, patch)
   setArchived = (id: string, archived: boolean): Promise<void> => this.chat(id).setArchived(id, archived)
+  /** A temporary chat is never archived: no list shows it. */
+  setArchivedMany = (ids: string[], archived: boolean): Promise<void> => this.saved.setArchivedMany(ids, archived)
   setPinned = (id: string, pinned: boolean): Promise<void> => this.chat(id).setPinned(id, pinned)
   /** A temporary chat is never pinned: no list shows it. */
   orderPinned = (ids: string[]): Promise<void> => this.saved.orderPinned(ids)

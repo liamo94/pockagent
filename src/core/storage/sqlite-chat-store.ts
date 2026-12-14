@@ -893,6 +893,13 @@ export class SqliteChatStore implements ChatStore {
     this.changed(id)
   }
 
+  async setArchivedMany(ids: string[], archived: boolean): Promise<void> {
+    const now = this.now()
+    const update = this.db.prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?')
+    this.db.transaction(() => ids.forEach((id) => update.run(archived ? now : null, now, id)))()
+    for (const id of ids) this.changed(id)
+  }
+
   async setPinned(id: string, pinned: boolean): Promise<void> {
     const row = this.db.prepare('SELECT pinned FROM chats WHERE id = ?').get(id) as
       { pinned: number | null } | undefined

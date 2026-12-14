@@ -140,6 +140,8 @@ export interface ChatStore {
    * opened. Chat lists leave them out themselves.
    */
   setArchived(id: string, archived: boolean): Promise<void>
+  /** setArchived for several chats at once (archiving by itself, 11.13), in one write. */
+  setArchivedMany(ids: string[], archived: boolean): Promise<void>
   /**
    * Pins a chat (11.1) after the other pinned chats, or unpins it. Pinning one that's pinned leaves
    * it where it is. An archived chat keeps its pin, for when it comes back.

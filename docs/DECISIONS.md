@@ -2443,6 +2443,21 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
   search, and are never purged. Sending a message in one brings it back to the list.
+- **Archive chats by themselves** (11.13, Settings → Chat → Archive chats; Liam's choices, all as
+  recommended): Never (the default), or after 7, 30 or 90 days without a message.
+  - **It runs when you open the window,** the first time it shows each day, so the toast is in
+    front of you: "Archived 12 chats with no message for 30 days.", with Undo. pockagent sits
+    hidden most of the time, and a toast shown to a hidden window would time out unseen.
+  - **In the window, not main's purge:** drafts and queued messages live only in the window's
+    memory, so it's the one that knows which chats to leave: pinned ones, the chat on screen,
+    and any with a draft, a queued message or a reply running (`shared/auto-archive.ts`).
+    Temporary chats are in no list. It waits for the chats to load, so a window shown at launch
+    doesn't count as the day's run.
+  - **A new time applies at once, without asking:** archiving can be undone and archived chats
+    stay in search, unlike Keep chats' erasing, which asks first. ⌘K's setting entry flips it the
+    same way.
+  - **All at once:** `chats.setArchived(ids, archived)` archives them in one write, and Undo brings
+    them all back.
 - **Pinned chats** (11.1, Liam's choices, all as recommended):
   - **Pin, not star.** One mark: a pinned chat sits in a Pinned section at the top of the sidebar.
     A star alone would have been a second mark doing little more, so it was dropped. "Pin chat"

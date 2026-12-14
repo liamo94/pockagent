@@ -9,11 +9,14 @@ import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
 import {
+  ARCHIVE_CHATS,
+  ARCHIVE_CHATS_NAMES,
   CACHE_TTL_NAMES,
   CACHE_TTLS,
   KEEP_CHATS,
   KEEP_CHATS_NAMES,
   keepChatsFor,
+  type ArchiveChats,
   type CacheTtl,
   type KeepChats,
 } from '@shared/settings'
@@ -578,6 +581,30 @@ export function SettingsView() {
                 none="Same as new chats"
               />
             </div>
+          </Row>
+          <Row
+            label="Archive chats"
+            hint="Move chats out of the list once they’ve had no message for this long, when you open pockagent. Pinned chats and ones you’re still writing in stay. Archived chats stay in search."
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  {ARCHIVE_CHATS_NAMES[settings.archiveChats]}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.archiveChats}
+                  onValueChange={(archive) => update({ archiveChats: archive as ArchiveChats })}
+                >
+                  {ARCHIVE_CHATS.map((archive) => (
+                    <DropdownMenuRadioItem key={archive} value={archive}>
+                      {ARCHIVE_CHATS_NAMES[archive]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </Row>
           <Row label="Translate into" hint="For Translate, when you act on selected text">
             <Input
