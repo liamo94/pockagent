@@ -2445,7 +2445,7 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   search, and are never purged. Sending a message in one brings it back to the list.
 - **Archive chats by themselves** (11.13, Settings → Chat → Archive chats; Liam's choices, all as
   recommended): Never (the default), or after 7, 30 or 90 days without a message.
-  - **It runs when you open the window,** the first time it shows each day, so the toast is in
+  - **It runs when you open the window,** at most once every 24 hours, so the toast is in
     front of you: "Archived 12 chats with no message for 30 days.", with Undo. pockagent sits
     hidden most of the time, and a toast shown to a hidden window would time out unseen.
   - **In the window, not main's purge:** drafts and queued messages live only in the window's
@@ -2458,6 +2458,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     same way.
   - **All at once:** `chats.setArchived(ids, archived)` archives them in one write, and Undo brings
     them all back.
+  - **A chat that comes back gets a full period** (Review 1): unarchiving it, or Undo on the
+    toast, notes when (`chats.unarchived_at`), and the time counts from then if that's later than
+    its last message. Without that, a chat you'd just brought back was archived again the next
+    day, with the same toast.
 - **Pinned chats** (11.1, Liam's choices, all as recommended):
   - **Pin, not star.** One mark: a pinned chat sits in a Pinned section at the top of the sidebar.
     A star alone would have been a second mark doing little more, so it was dropped. "Pin chat"
@@ -2465,7 +2469,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **In the order you pin them,** each new one at the end, and they stay put however you chat,
     so ⌘1 to ⌘9 keep meaning the same chats. Drag a row to reorder them, or use Move up and Move
     down in its ⋯ menu (from the keyboard, or VoiceOver). The order is a number on the chat
-    (`chats.pinned`), lowest first.
+    (`chats.pinned`), lowest first. A reorder moves only the chats it's given, among the places
+    they hold, so pinned chats it can't see (archived, deleted for Undo, or outside the sidebar's
+    filter) keep theirs (Review 1). A row being renamed doesn't drag, so the mouse can select its
+    text.
   - **Pin and Unpin** are in a sidebar row's ⋯ menu, ⌘K ("Pin chat", "Unpin chat", with "star"
     and "favourite" as aliases) and a chat result's action panel, each with Undo; undoing Unpin
     puts the chat back where it was. No default shortcut and no hover button.
@@ -2949,7 +2956,7 @@ all.
     mouse's side buttons; and ‹ › in the header beside the title, shown once there's somewhere to
     go and dimmed on the side with nowhere, each naming its chat and keys when you hover it.
 - **Holding a shortcut runs it once,** apart from the ones that move through a list (⌃Tab, ⌥↑,
-  ⌥↓), which keep going while you hold them. Holding ⌘⇧C doesn't stack up "Reply copied." toasts,
+  ⌥↓, ⌥⌘↑, ⌥⌘↓), which keep going while you hold them. Holding ⌘⇧C doesn't stack up "Reply copied." toasts,
   and holding ⌘↩ doesn't paste twice. A command says so with `repeats`.
 - **A text box with text keeps its editing keys.** ⌫ or an arrow with ⌘, ⌥ or ⇧ (⌘⌫ deletes to
   the start of the line, ⌥← goes back a word) goes to the text box you're in while it has text,

@@ -345,6 +345,9 @@ describe('SqliteChatStore', () => {
     await store.setArchivedMany([a.id, b.id], false)
     expect(await archived()).toEqual([])
     expect((await store.getChat(c.id))!.archivedAt).toBeNull()
+    // Coming back is noted, so archiving by itself counts from then; c was never archived.
+    expect((await store.getChat(a.id))!.unarchivedAt).toEqual(expect.any(Number))
+    expect((await store.getChat(c.id))!.unarchivedAt).toBeNull()
   })
 
   it('pins chats in the order you pin them, reorders them and unpins one (11.1)', async () => {
@@ -369,6 +372,36 @@ describe('SqliteChatStore', () => {
     await store.setPinned(a.id, false)
     await store.setPinned(c.id, true)
     expect(await pins()).toEqual({ [a.id]: null, [b.id]: 1, [c.id]: 2 })
+  })
+
+  it('reorders some pinned chats in their own places, leaving the others in theirs (11.1)', async () => {
+    const [a, b, c, d] = [
+      await store.createChat(model),
+      await store.createChat(model),
+      await store.createChat(model),
+      await store.createChat(model),
+    ]
+    for (const x of [a, b, c, d]) await store.setPinned(x.id, true)
+    const order = async (): Promise<string[]> =>
+      (await store.listChats())
+        .filter((x) => x.pinned !== null)
+        .sort((x, y) => x.pinned! - y.pinned!)
+        .map((x) => x.id)
+    // b is archived (or outside the sidebar's filter): a drag of the others leaves it second.
+    await store.setArchived(b.id, true)
+    await store.orderPinned([d.id, c.id, a.id])
+    expect(await order()).toEqual([d.id, b.id, c.id, a.id])
+    // Undoing Unpin puts c back where it was, which Unpin's Undo does with the listed ones.
+    await store.setPinned(c.id, false)
+    await store.setPinned(c.id, true)
+    await store.orderPinned([d.id, c.id, a.id])
+    expect(await order()).toEqual([d.id, b.id, c.id, a.id])
+    // A deleted pinned chat keeps its place for Undo, so a new pin goes after it.
+    await store.deleteChat(a.id)
+    const e = await store.createChat(model)
+    await store.setPinned(e.id, true)
+    await store.restoreChat(a.id)
+    expect(await order()).toEqual([d.id, b.id, c.id, a.id, e.id])
   })
 
   it('keeps messages in order with their attachments', async () => {

@@ -241,6 +241,8 @@ export interface Chat extends Timestamps {
   model: ModelRef
   /** When it was moved out of the chat list, or null. */
   archivedAt: number | null
+  /** When it last came back from Archived, or null: archiving by itself (11.13) counts from then. */
+  unarchivedAt: number | null
   /** Its place among pinned chats (11.1), lowest first, or null when it isn't pinned. */
   pinned: number | null
   /** When its newest message was added (or it was made). Lists sort by this, not `updatedAt`. */

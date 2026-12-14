@@ -89,11 +89,11 @@ folders.
 12. **Bookmarks** (Liam). Bookmark a reply, one of your messages or an image in one, and find them
     on a "Bookmarks…" page in ⌘K that opens the chat at that message. A bookmark points into the
     chat, where the vault (11.11) keeps a copy outside the app; one could lead to the other.
-    Starring (11.1) covers whole chats. The header's bookmark icon already means Keep this chat
+    Pinning (11.1) covers whole chats. The header's bookmark icon already means Keep this chat
     (temporary chats), so one of them needs another icon. Decide what a bookmark does when its
     message is edited, regenerated or erased (7.3).
 13. **Archive by itself.** Done (11.13): Settings → Chat → Archive chats (Never, or after 7, 30 or
-    90 days without a message), run in the window the first time it shows each day, with a toast
+    90 days without a message), run in the window when it shows, at most once a day, with a toast
     and Undo. Pinned chats, the one on screen, and ones with a draft, a queued message or a
     running reply stay.
 

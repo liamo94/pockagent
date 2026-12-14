@@ -548,5 +548,9 @@ Import is tried on Liam's own exports, in a scratch data folder.
   a run of ⌃Tab or ⌥⌘ arrows is one stop and a new chat becomes its chat; also in ⌘K, on a mouse's
   side buttons and as ‹ › in the header. #245
 - **11.13 Archive by itself:** Settings → Chat → Archive chats (Never, 7, 30 or 90 days); the window
-  archives old chats the first time it shows each day, leaving pinned, open, drafted, queued and
+  archives old chats when it shows, at most once a day, leaving pinned, open, drafted, queued and
   running ones, with a toast and Undo. #246
+- **Review 1** of group A: reordering pinned chats keeps the places of the ones it can't see
+  (archived, deleted for Undo, outside the sidebar's filter), where they had shared numbers and
+  came back out of order; a chat you unarchive, or bring back with Undo, isn't archived again the
+  next day; a pinned row being renamed no longer drags, so the mouse selects its text. #PR

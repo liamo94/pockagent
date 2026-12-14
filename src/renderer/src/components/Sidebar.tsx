@@ -32,7 +32,8 @@ import { StatusDot } from './StatusDot'
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
  * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered.
- * A pinned chat's row has `move`, to move it up or down the Pinned section (11.1) from its menu.
+ * A pinned chat's row has `move`, to move it up or down the Pinned section (11.1) from its menu,
+ * and drags, apart from while it's being renamed, so the mouse can select the name's text.
  */
 function ChatRow({
   chat,
@@ -61,6 +62,7 @@ function ChatRow({
   return (
     <div
       title={isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
+      draggable={!!move && rename.draft === null}
       onClick={() => void openChat(chat.id)}
       className={cn(
         'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
@@ -272,7 +274,6 @@ function PinnedChats({ chats, placeOf }: { chats: Chat[]; placeOf: (chat: Chat) 
       {chats.map((chat, i) => (
         <div
           key={chat.id}
-          draggable
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = 'move'
             setDragging(chat.id)
