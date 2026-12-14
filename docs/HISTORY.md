@@ -498,4 +498,4 @@ each time.
 
 - **10.1 Where you came from:** a chip offers the app you opened pockagent from: a browser's tab as
   its page, Finder's selected files, or the app's name as a line for the model; macOS asks once per
-  app, only when you click. #PR
+  app, only when you click. #232
