@@ -358,8 +358,8 @@ export interface ChatStore {
    * more than KEEP_DELETED_BRIEFLY_FOR ago.
    */
   purgeDeleted(keepChatsFor?: number | null, spare?: string[]): Promise<void>
-  /** Everything Export everything (11.4) writes, from saved chats. */
-  exportRows(): ExportRows
+  /** Everything Export everything (11.4) writes, from saved chats; or `chatIds` alone (11.8). */
+  exportRows(chatIds?: string[]): ExportRows
   /** A file's bytes, for an export. Null if it's gone. */
   exportBlob(table: BlobTable, id: string): Uint8Array | null
   /** What importing `rows` would add: what isn't here yet (planImport). */

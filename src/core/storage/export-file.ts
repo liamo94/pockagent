@@ -22,15 +22,15 @@ interface ExportData {
 }
 
 /**
- * Writes the export, a piece at a time through `write`, so a big one never sits in memory whole.
- * Resolves to how many chats it holds.
+ * Writes the export, a piece at a time through `write`, so a big one never sits in memory whole:
+ * everything, or only the chats `chatIds` names (11.8). Resolves to how many chats it holds.
  */
 export async function writeExport(
   store: Pick<ChatStore, 'exportRows' | 'exportBlob'>,
   write: (chunk: Uint8Array) => Promise<void>,
-  now = Date.now(),
+  { chatIds, now = Date.now() }: { chatIds?: string[]; now?: number } = {},
 ): Promise<number> {
-  const rows = store.exportRows()
+  const rows = store.exportRows(chatIds)
   const pending: Uint8Array[] = []
   let failed: Error | null = null
   const zip = new Zip((error, chunk) => {

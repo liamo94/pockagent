@@ -80,8 +80,10 @@ folders.
    encrypted to this Mac's Keychain (`main/keys.ts`), so a restore asks for them again, unless the
    backup is protected with a password. Goes with 7.4: an encrypted database needs its key backed
    up too.
-8. **Select several chats** in the sidebar and "Open chat…", and archive, delete or export them
-   together, with one Undo. Delete all chats in Settings, behind a confirmation.
+8. **Select several chats.** Done (11.8): ⌘-click, ⇧-click and ⌘A in the sidebar (not Open
+   chat…, where picking several is awkward), then a bar to archive, pin, tag, export (Markdown
+   files or a pockagent export) or delete them, each with one Undo. Settings → Data → Delete all
+   chats asks once, then has Undo.
 9. **Back and forward.** Done (11.9): ⌘[ and ⌘] through the chats you've opened (⌘[ closes
    Settings first), with a run of ⌃Tab or ⌥⌘ arrows as one stop; also in ⌘K, on a mouse's side
    buttons and as ‹ › in the header.

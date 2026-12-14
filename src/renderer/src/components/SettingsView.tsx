@@ -348,6 +348,28 @@ function RecoveryCodeRow() {
 const SHOWN_MS = 1600
 const SHOWN = ['ring-2', 'ring-inset', 'ring-teal/50']
 
+/**
+ * Delete all chats (11.8): archived and pinned ones too, asked once, then with Undo. They're
+ * deleted as one chat is, so the purge erases them later. Prompts, personas, projects and memory
+ * stay.
+ */
+function DeleteAllRow() {
+  const chats = useStore((s) => s.chats).filter((c) => !c.temporary && !c.deletedAt)
+  if (chats.length === 0) return null
+  return (
+    <Row
+      label="Delete all chats"
+      hint="Archived and pinned ones too, with Undo. Saved prompts, personas, projects and memory stay"
+    >
+      <ConfirmButton
+        label="Delete all…"
+        confirm={`Delete all ${chats.length} chat${chats.length === 1 ? '' : 's'}?`}
+        onConfirm={() => useStore.getState().deleteChats(chats)}
+      />
+    </Row>
+  )
+}
+
 export function SettingsView() {
   const settings = useStore((s) => s.settings)
   // Opened from ⌘K at a setting (8.15f): scrolled to its row, or its section, and highlighted.
@@ -775,6 +797,7 @@ export function SettingsView() {
               Import…
             </Button>
           </Row>
+          <DeleteAllRow />
         </Section>
 
         <Section title="General">

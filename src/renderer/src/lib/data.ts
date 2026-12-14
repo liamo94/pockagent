@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { whatImportAdds } from '@shared/import-summary'
+import type { Chat } from '@shared/types'
 import { api } from './api'
 import { useStore } from './store'
 
@@ -44,4 +45,29 @@ export function confirmImport(): void {
 export function cancelImport(): void {
   useStore.getState().setImporting(null)
   void api.data.cancelImport()
+}
+
+/**
+ * Exports several chats picked in the sidebar (11.8): as Markdown files, one each in a folder you
+ * choose, or as a pockagent export of just them, to import elsewhere.
+ */
+export function exportChats(chats: Chat[], as: 'markdown' | 'pockagent'): void {
+  const ids = chats.map((c) => c.id)
+  const failed = (error: Error): void => void toast.error(error.message)
+  if (as === 'markdown') {
+    void api.chats
+      .exportMarkdownFiles(ids)
+      .then(
+        (done) =>
+          done && toast(`Saved ${done.written} chat${done.written === 1 ? '' : 's'} as Markdown in ${done.folder}.`),
+        failed,
+      )
+  } else {
+    void api.data
+      .export(ids)
+      .then(
+        (saved) => saved && toast(`Exported ${saved.chats} chat${saved.chats === 1 ? '' : 's'} to ${saved.file}.`),
+        failed,
+      )
+  }
 }

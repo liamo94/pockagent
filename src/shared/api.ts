@@ -155,6 +155,11 @@ export interface PockagentApi {
     openInEditor(chatId: string, part?: ChatPart): Promise<string | null>
     /** The chat, or part of it, as Markdown, to copy (11.10). */
     markdown(chatId: string, part: ChatPart): Promise<string>
+    /**
+     * Writes several chats as Markdown files, one each, into a folder you choose (11.8). Resolves
+     * to the folder's name and how many it wrote, or null if you cancel.
+     */
+    exportMarkdownFiles(chatIds: string[]): Promise<{ folder: string; written: number } | null>
     /** Tells main which chat is on screen, so it can clear unread and error dots. */
     viewing(chatId: string | null): void
     /** Where the tokens of the chat's next request would go, for Chat info. Null for a chat that's gone. */
@@ -610,10 +615,10 @@ export interface PockagentApi {
   /** Export everything and import it again (11.4, core/storage/export-file.ts). */
   data: {
     /**
-     * Saves your chats and setup as a zip where you choose. Resolves to its name and how many chats
-     * it has, or null if you cancel.
+     * Saves your chats and setup as a zip where you choose, or only the chats `chatIds` names
+     * (11.8). Resolves to its name and how many chats it has, or null if you cancel.
      */
-    export(): Promise<{ file: string; chats: number } | null>
+    export(chatIds?: string[]): Promise<{ file: string; chats: number } | null>
     /**
      * Asks for an export to import and says what importing it would add, without adding anything
      * yet. Null if you cancel. Throws a sentence for a file it can't read.
@@ -865,6 +870,7 @@ export const API_METHODS = {
     export: true,
     openInEditor: true,
     markdown: true,
+    exportMarkdownFiles: true,
     viewing: true,
     info: true,
     countTokens: true,

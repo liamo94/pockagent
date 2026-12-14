@@ -2497,6 +2497,23 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **Keep chats never erases a pinned chat** (Liam's choice): pinning means you want it. The
     purge skips it, "Erase 42 chats?" doesn't count it, and the setting's note says so. A pinned
     chat you delete still goes, as any deleted chat does.
+- **Several chats at once** (11.8, Liam's choices, all as recommended, `shared/chat-selection.ts`):
+  - **Picked in the sidebar, as in Finder:** ⌘-click adds a chat or takes it out (the first adds
+    the chat on screen too, which is already marked), ⇧-click picks the run from the last ⌘-click,
+    ⌘A every chat the sidebar shows (within its search or filter), and Esc or a plain click lets
+    go. Not in ⌘K's Open chat…: picking several in a search list is awkward. So it's the expanded
+    window's, which has the sidebar. A new search or filter starts again.
+  - **A bar under the list** says how many, with Select all, and acts on them: Archive or
+    Unarchive, Pin or Unpin (in the order shown; archived chats aren't pinned, as from a row),
+    Tags… (⌘K's Tag chat… for all of them: a tag some have shows a dash, and picking it gives it
+    to the rest), Export… and Delete. Each has one Undo. ⌘⌫ deletes them while the list has the
+    keyboard (after a ⌘- or ⇧-click), as Finder does; Delete chat itself still has no keys.
+  - **Export…** makes Markdown files, one per chat in a folder you choose ("Tax.md", "Tax 2.md"),
+    to read or keep in Obsidian, or a pockagent export (11.4) of just those chats, without your
+    setup, to import elsewhere.
+  - **Delete all chats** is in Settings → Data: it asks once ("Delete all 412 chats?", archived
+    and pinned ones too), then deletes them as one chat is deleted, with Undo, and the purge erases
+    them later. Prompts, personas, projects and memory stay.
 - **Tags** (11.2, Liam's choices, all as recommended): names you give a chat by hand ("tax",
   "travel"), several to a chat, for grouping chats that have no folder.
   - **Tags, not hand-filed folders or nothing.** "Folder" already means a chat's working folder

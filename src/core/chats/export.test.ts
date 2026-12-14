@@ -1,8 +1,11 @@
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { textParts } from '@shared/message-parts'
 import type { ModelInfo } from '@shared/types'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
-import { chatAsMarkdown } from './export'
+import { chatAsMarkdown, writeMarkdownFiles } from './export'
 
 describe('chatAsMarkdown', () => {
   it('names the file after the chat and replies after their model', async () => {
@@ -64,6 +67,22 @@ describe('chatAsMarkdown', () => {
     )
     // Linking or handing on the chat sends the branch the model sees.
     expect((await chatAsMarkdown(store, [], chat.id)).markdown).not.toContain('Two.')
+  })
+
+  it('writes several chats as files of their own, two of a name side by side (11.8)', async () => {
+    const store = new SqliteChatStore(':memory:')
+    const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
+    const ids: string[] = []
+    for (const text of ['One', 'Two']) {
+      const chat = await store.createChat(model)
+      await store.updateChat(chat.id, { title: 'Tax' })
+      await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts(text) })
+      ids.push(chat.id)
+    }
+    const folder = mkdtempSync(join(tmpdir(), 'md-files-'))
+    expect(await writeMarkdownFiles(store, [], [...ids, 'gone'], folder)).toBe(2)
+    expect(readdirSync(folder).sort()).toEqual(['Tax 2.md', 'Tax.md'])
+    expect(readFileSync(join(folder, 'Tax.md'), 'utf8')).toBe('# Tax\n\n## You\n\nOne\n')
   })
 
   it('says so when the chat is gone', async () => {

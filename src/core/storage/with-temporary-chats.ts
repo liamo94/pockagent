@@ -171,7 +171,7 @@ export class WithTemporaryChats implements ChatStore {
   recoverInterrupted: ChatStore['recoverInterrupted'] = () => this.saved.recoverInterrupted()
   purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor, spare) => this.saved.purgeDeleted(keepChatsFor, spare)
   /** Saved chats only: a temporary chat isn't exported, and an import adds saved ones. */
-  exportRows: ChatStore['exportRows'] = () => this.saved.exportRows()
+  exportRows: ChatStore['exportRows'] = (chatIds) => this.saved.exportRows(chatIds)
   exportBlob: ChatStore['exportBlob'] = (table, id) => this.saved.exportBlob(table, id)
   planImport: ChatStore['planImport'] = (rows) => this.saved.planImport(rows)
   applyImport: ChatStore['applyImport'] = (plan, blob) => this.saved.applyImport(plan, blob)
