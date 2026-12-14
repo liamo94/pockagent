@@ -514,4 +514,4 @@ each time.
 - **10.3 Clipboard history:** off until you turn it on; text and images you copy, the newest 100 for
   a week, encrypted with your chats, in ⌘K → Clipboard history; the helper watches for copies. #237
 - **Review 2** of group B: clipboard history deletes what's past a week without waiting for a new
-  copy; a spoken message queued behind a reply gets its own reply read aloud. #PR
+  copy; a spoken message queued behind a reply gets its own reply read aloud. #238
