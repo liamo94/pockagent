@@ -54,18 +54,18 @@ _Idea_ line says what it is.
 - **A Claude Code sign-in you can still stop after leaving Settings** (Ongoing, from Review 3 of
   Phase 8). Leaving Settings while Add login waits for the browser keeps it waiting, with no Stop,
   for up to ten minutes.
-- **Move a removed key's chats in one go** (Ongoing). Removing a key leaves its chats on it; one
+- **Move a removed key's chats in one go** (Phase 12). Removing a key leaves its chats on it; one
   step could move them all to the same model on another key.
   _Idea: the prompt cache belongs to the account behind a key, so a chat moved to another key
   starts cold and pays full price once._
 - **A new chat's audio on the key picked for it** (Ongoing). Audio attached before the first
   message goes to the default model's key.
-- **Clear a key's name** (Ongoing), back to plain "Anthropic".
+- **Clear a key's name** (Phase 12), back to plain "Anthropic".
 - **Switch models in a key** (shipped). ⌘M chooses the model, and ⌃⌘M (Previous model) swaps
   the chat back and forth between two, the way ⌃Tab does for chats.
 - **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
   them, for when you move between more than two.
-- **xAI (Grok)** (Ongoing). Grok works through OpenRouter today; a direct provider would take an
+- **xAI (Grok)** (Phase 12). Grok works through OpenRouter today; a direct provider would take an
   xAI key.
 - **Codex** on your ChatGPT plan (shipped, 9.13): chat through it, and let it work in a chat's
   folder as Claude Code does, through `codex app-server`.
@@ -200,7 +200,7 @@ code (closing fences, ↩ and Tab inside a code block).
   keep going while held, for when you want the chat below rather than the one you used last.
 - **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
   where each chat is, and ⌘K finds chats by folder.
-- **Chats without a folder** (Ongoing), as a choice in the sidebar's filter.
+- **Chats without a folder** (Phase 12), as a choice in the sidebar's filter.
 - **Search a project's chats in SQL** (Ongoing, from Review 2 of Phase 11). With the sidebar on
   a project or folder, search its chats in the store, so other chats can't use up the results'
   limits, as a tag already does.
@@ -215,7 +215,7 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Pinned chats** (shipped, 11.1). Pin a chat to keep it in a Pinned section at the top of the
   sidebar, in the order you choose (drag to reorder), on ⌘1 to ⌘9, and safe from Keep chats. A
   separate star was dropped: it would only have been a second mark.
-- **Drag a chat into Pinned** (Ongoing, from 11.1). Dragging a row from the list onto the Pinned
+- **Drag a chat into Pinned** (Phase 12, from 11.1). Dragging a row from the list onto the Pinned
   section pins it there, and dragging one out unpins it.
 - **Tags** (shipped, 11.2). Give a chat tags ("tax", "travel") from ⌘K's Tag chat… or its ⋯ menu;
   rows show them, the sidebar's filter shows one tag's chats, search finds them, and Settings →
@@ -308,7 +308,7 @@ pages, and Backspace goes back.
   turns into a coding task, or you want a different app's tools.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
-- **Each shortcut as a setting in ⌘K** (Ongoing): "shortcut for new chat" jumps to its row.
+- **Each shortcut as a setting in ⌘K** (Phase 12): "shortcut for new chat" jumps to its row.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).
@@ -359,7 +359,7 @@ How the palette itself works:
   listed dimmed with the reason: "Compact chat · needs a longer chat".
 - **More than 20 matching chats** (Ongoing). "Open chat…" shows every chat matching a search,
   not the first 20 titles.
-- **Bold what matched** (Ongoing). ⌘K rows show which letters your search matched.
+- **Bold what matched** (Phase 12). ⌘K rows show which letters your search matched.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
   running, Compact in a short chat and Continue unless the reply was cut off. Keep doing that as the
   list grows.
@@ -499,29 +499,29 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Performance
 
-- **Faster first words** (Ongoing): warm up connections when the window opens.
+- **Faster first words** (Phase 12): warm up connections when the window opens.
 
 ## Polish
 
-- **A crowded composer row** (Ongoing). A chat with a persona shows four pickers under the text
+- **A crowded composer row** (Phase 12). A chat with a persona shows four pickers under the text
   box: persona, provider, model and thinking. Each truncates, but long names (Claude Code /
   Sonnet 5.5, a long persona name) squeeze the small window. Fold the provider into the model
   picker, or the persona and thinking into one control.
 - **Sent PDFs beside the draft's** (Ongoing). A sent PDF's chip and Chat info say how it goes in
   the next request, but leave out PDFs in the composer. Those go first, so once you send, an older
   PDF they push past the page limit goes as text though its chip said the file.
-- **Describe only when a model can** (Ongoing). The Describe button and menu item show even when
+- **Describe only when a model can** (Phase 12). The Describe button and menu item show even when
   no connected model can see an image; clicking says so in a toast. Hide them then. Adding an
   image to a saved prompt (6.37) tries too, and says so in a toast for each image: skip it then.
-- **Onboarding** (Ongoing).
-- **Settings, themes, fonts and window options** (Ongoing).
-- **Window size from the keyboard** (Ongoing). Sizes in ⌘K ("Window size: 60%"), and a pair of
+- **Onboarding** (Phase 12).
+- **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).
+- **Window size from the keyboard** (Phase 12). Sizes in ⌘K ("Window size: 60%"), and a pair of
   keys that grow and shrink the window a step at a time.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
-- **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
+- **Where the window opens** (Phase 12). It opens at the cursor. Let you choose: at the cursor,
   where you left it, or centred. Further: remember a place per screen, or open beside the text
   you're working in.
-- **Empty states** (Ongoing). Suggestions of what to ask about the clipboard or the app you came
+- **Empty states** (Phase 12). Suggestions of what to ask about the clipboard or the app you came
   from shipped (10.6).
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
@@ -532,7 +532,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   chat's size starting from the provider's count, and Count exactly never show with it. A Mock
   model with a price, cache reads and writes in its usage, and a counting endpoint would let every
   Phase 3 screen be checked for free.
-- **Keep up with the harnesses** (Ongoing). A weekly check of Claude Code's, Codex's and the SDKs'
+- **Keep up with the harnesses** (Phase 12). A weekly check of Claude Code's, Codex's and the SDKs'
   release notes against what pockagent relies on, opening an issue when something changes.
 - **Paste back without pasting, for tests** (Ongoing). A dev-only switch that records what paste
   back would paste instead of pressing ⌘V, so a Playwright run can't paste into another app by
