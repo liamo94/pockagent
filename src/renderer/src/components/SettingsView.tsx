@@ -162,8 +162,9 @@ function CommandFolders() {
 }
 
 /**
- * Settings → Privacy → Keep chats (7.3): erase chats this long after their last message. A shorter
- * time that would erase chats now says how many and asks first, since they can't come back.
+ * Settings → Privacy → Keep chats (7.3): erase chats this long after their last message, apart from
+ * pinned ones (11.1). A shorter time that would erase chats now says how many and asks first, since
+ * they can't come back.
  */
 function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: KeepChats) => void }) {
   const [asking, setAsking] = useState<{ keep: KeepChats; count: number } | null>(null)
@@ -180,7 +181,7 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
   return (
     <Row
       label="Keep chats"
-      hint="Erase chats for good once they’ve had no message for this long, with their attachments. Chats you delete are erased within a day too, rather than after 30 days."
+      hint="Erase chats for good once they’ve had no message for this long, with their attachments. Pinned chats stay. Chats you delete are erased within a day too, rather than after 30 days."
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

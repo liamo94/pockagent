@@ -190,6 +190,8 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'rename-chat': <PencilLineIcon />,
   'archive-chat': <ArchiveIcon />,
   'unarchive-chat': <ArchiveRestoreIcon />,
+  'pin-chat': <PinIcon />,
+  'unpin-chat': <PinOffIcon />,
   'delete-chat': <Trash2Icon />,
   'copy-summary': <ClipboardListIcon />,
   'compact-chat': <ShrinkIcon />,

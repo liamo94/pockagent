@@ -338,6 +338,8 @@ export const MIGRATIONS = [
   );
   CREATE INDEX clipboard_history_at ON clipboard_history(at);
   `,
+  // Pinned chats (11.1): a chat's place among them, lowest first, or null.
+  `ALTER TABLE chats ADD COLUMN pinned INTEGER;`,
 ]
 
 /**
@@ -435,6 +437,7 @@ interface ChatRow {
   updated_at: number
   deleted_at: number | null
   archived_at: number | null
+  pinned: number | null
   system_prompt: string | null
   reasoning: ReasoningLevel
   persona_id: string | null
@@ -630,6 +633,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
   archivedAt: row.archived_at,
+  pinned: row.pinned,
   lastActiveAt: row.last_active_at,
   systemPrompt: row.system_prompt,
   reasoning: row.reasoning,
@@ -887,6 +891,28 @@ export class SqliteChatStore implements ChatStore {
     const now = this.now()
     this.db.prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?').run(archived ? now : null, now, id)
     this.changed(id)
+  }
+
+  async setPinned(id: string, pinned: boolean): Promise<void> {
+    const row = this.db.prepare('SELECT pinned FROM chats WHERE id = ?').get(id) as
+      { pinned: number | null } | undefined
+    // Pinning a pinned chat leaves its place as it is.
+    if (!row || (row.pinned !== null) === pinned) return
+    const now = this.now()
+    const { last } = this.db.prepare('SELECT MAX(pinned) AS last FROM chats WHERE deleted_at IS NULL').get() as {
+      last: number | null
+    }
+    this.db
+      .prepare('UPDATE chats SET pinned = ?, updated_at = ? WHERE id = ?')
+      .run(pinned ? (last ?? -1) + 1 : null, now, id)
+    this.changed(id)
+  }
+
+  async orderPinned(ids: string[]): Promise<void> {
+    const now = this.now()
+    const update = this.db.prepare('UPDATE chats SET pinned = ?, updated_at = ? WHERE id = ? AND pinned IS NOT NULL')
+    this.db.transaction(() => ids.forEach((id, i) => update.run(i, now, id)))()
+    for (const id of ids) this.changed(id)
   }
 
   async deleteChat(id: string): Promise<void> {
@@ -1920,11 +1946,15 @@ export class SqliteChatStore implements ChatStore {
     return this.unusedChats(this.now() - ms, false).filter((id) => !spare.includes(id)).length
   }
 
-  /** Chats whose last message (or start, with none) is before `before`, deleted ones too unless not `deleted`. */
+  /**
+   * Chats whose last message (or start, with none) is before `before`, deleted ones too unless not
+   * `deleted`. Pinned ones are kept (11.1), unless deleted.
+   */
   private unusedChats(before: number, deleted = true): string[] {
     const rows = this.db
       .prepare(
-        `SELECT id FROM (SELECT ${CHAT_COLUMNS} FROM chats) WHERE last_active_at < ?${deleted ? '' : ' AND deleted_at IS NULL'}`,
+        `SELECT id FROM (SELECT ${CHAT_COLUMNS} FROM chats)
+         WHERE last_active_at < ? AND (pinned IS NULL OR deleted_at IS NOT NULL)${deleted ? '' : ' AND deleted_at IS NULL'}`,
       )
       .all(before) as { id: string }[]
     return rows.map((r) => r.id)

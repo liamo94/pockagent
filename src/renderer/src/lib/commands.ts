@@ -323,6 +323,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'new-temporary-chat': () => useStore.getState().newTemporaryChat(),
   'keep-chat': (ctx) => reportErrors(useStore.getState().keepChat(ctx.chat!)),
   'unarchive-chat': (ctx) => useStore.getState().unarchive(ctx.chat!),
+  'pin-chat': (ctx) => useStore.getState().pinChat(ctx.chat!),
+  'unpin-chat': (ctx) => useStore.getState().unpinChat(ctx.chat!),
   'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),
   'copy-summary': (ctx) =>
     void toast.promise(

@@ -6,7 +6,7 @@ import { pickKey } from './frecency'
 import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
-import { isListed } from './recent-chats'
+import { sidebarOrder } from './recent-chats'
 import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
@@ -158,15 +158,15 @@ const noCode = (ctx: CommandContext): string =>
 /** Why a command for the chat's messages doesn't apply: a new chat has none. */
 const noMessages = (): string => 'no messages yet'
 
-/** The chats in the sidebar, newest first. */
-export const listedChats = (ctx: CommandContext): Chat[] => ctx.chats.filter(isListed)
+/** The chats in the sidebar, in its order: pinned ones (11.1), then the rest newest first. */
+export const listedChats = (ctx: CommandContext): Chat[] => sidebarOrder(ctx.chats)
 /** Somewhere ⌃Tab can go: a chat in the sidebar other than this one. */
 const canSwitchChat = (ctx: CommandContext): boolean => listedChats(ctx).some((c) => c.id !== ctx.chat?.id)
 
 export const CHAT_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 export type GoToChatId = `go-to-chat-${(typeof CHAT_NUMBERS)[number]}`
 
-/** ⌘1 to ⌘9 open the sidebar's first nine chats. */
+/** ⌘1 to ⌘9 open the sidebar's first nine chats: pinned ones first (11.1), then the newest. */
 const goToChat = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
   ({
     id: `go-to-chat-${n}`,
@@ -815,6 +815,15 @@ export const COMMANDS = [
   },
   { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },
   {
+    id: 'pin-chat',
+    title: 'Pin chat',
+    runsIn: 'window',
+    // An archived chat keeps a pin it had, but pinning one wouldn't show anywhere.
+    when: (ctx) => !!ctx.chat && ctx.chat.pinned === null && !ctx.chat.archivedAt && !ctx.chat.temporary,
+    aliases: ['star', 'favourite', 'favorite', 'keep on top'],
+  },
+  { id: 'unpin-chat', title: 'Unpin chat', runsIn: 'window', when: (ctx) => !!ctx.chat && ctx.chat.pinned !== null },
+  {
     id: 'delete-chat',
     title: 'Delete chat',
     runsIn: 'window',
@@ -871,6 +880,10 @@ export const commandApplies = (command: CommandDefinition, ctx: CommandContext):
 /** What ⌘K calls the command right now. */
 export const commandLabel = (command: CommandDefinition, ctx: CommandContext): string =>
   command.label?.(ctx) ?? command.title
+
+/** What ⌘K calls each command it lists now, for telling a command's name from a typed argument. */
+export const commandNames = (ctx: CommandContext): string[] =>
+  PALETTE_COMMANDS.filter((c) => commandApplies(c, ctx)).map((c) => commandLabel(c, ctx))
 
 /**
  * The commands ⌘K lists for `query`: those that apply, the best match first. A command matches by

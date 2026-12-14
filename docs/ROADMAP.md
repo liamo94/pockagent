@@ -39,7 +39,24 @@ in a later phase turns out to be cheap, pull it forward.
 
 ## Phase 11: Organizing chats
 
-1. **Pin and star,** in the sidebar and ⌘K. ⌘1 to ⌘9 jump to pinned chats.
+The order agreed at the start of the phase (14 December 2026), one PR a task, in four groups with a
+review after each (the fourth's is the end-of-phase review):
+
+- **A. Moving around:** 1, 6, 9, 13 (archiving by itself skips pinned chats, so it follows 1), and
+  Review 1.
+- **B. Finding:** 2, 3, 5, and Review 2.
+- **C. Keeping things:** 10, 11, 12, and Review 3.
+- **D. Data in and out:** 4, 8 (exporting several builds on 4's export), 7, and the end-of-phase
+  review.
+
+Import (4) is tried on Liam's own ChatGPT and Claude exports, read from a scratch copy into a
+scratch data folder; nothing from them goes in the repo. Backups and the vault are tried in scratch
+folders.
+
+1. **Pin chats.** Done (11.1): a Pinned section at the top of the sidebar, in the order you pin
+   them (drag, or Move up and Move down, to reorder), from a row's ⋯ menu and ⌘K, with Undo. ⌘1 to
+   ⌘9 go to pinned chats, then the newest. Keep chats never erases a pinned chat. Star was dropped:
+   one mark is enough.
 2. **Folders or tags.**
 3. **Search filters:** by model, date, and chats with attachments.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
@@ -327,6 +344,8 @@ screen.
     (DECISIONS, From elsewhere). With release signing, add it to the app bundle (a small native app
     or extension that asks over the command-line socket), so Spotlight and Siri ask and Shortcuts
     gets the reply back.
+  - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
+    the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
   - **Safari's private windows** (from 10.1). Safari's AppleScript doesn't say whether a window is
     private, so its tab can be offered from one. Find a way to tell (the window's Accessibility
     attributes, say) and offer nothing from one, as for Chromium browsers and Arc.

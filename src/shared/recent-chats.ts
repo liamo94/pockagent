@@ -3,6 +3,30 @@ import type { Chat } from './types'
 /** In the chat list: not archived, and not a temporary chat (7.2), which no list shows. */
 export const isListed = (chat: Chat): boolean => !chat.archivedAt && !chat.temporary
 
+/** The pinned chats in the chat list (11.1), in their order. */
+export const pinnedChats = (chats: Chat[]): Chat[] =>
+  chats.filter((c) => isListed(c) && c.pinned !== null).sort((a, b) => a.pinned! - b.pinned!)
+
+/**
+ * The chat list in the sidebar's order: pinned chats first, then the rest in the order `chats`
+ * has them (newest first, as the store lists them).
+ */
+export const sidebarOrder = (chats: Chat[]): Chat[] => [
+  ...pinnedChats(chats),
+  ...chats.filter((c) => isListed(c) && c.pinned === null),
+]
+
+/**
+ * The pinned chats' order after moving `id` to just before `target`, or just after with `after`
+ * (a drag in the sidebar, 11.1). Unchanged if either isn't in `ids`.
+ */
+export function movePinned(ids: string[], id: string, target: string, after: boolean): string[] {
+  if (!ids.includes(id) || !ids.includes(target) || id === target) return ids
+  const rest = ids.filter((x) => x !== id)
+  const at = rest.indexOf(target) + (after ? 1 : 0)
+  return [...rest.slice(0, at), id, ...rest.slice(at)]
+}
+
 /** Moves a chat to the front of a list of chat IDs, most recently opened first. */
 export const touchRecent = (recent: string[], chatId: string): string[] => [
   chatId,
@@ -11,10 +35,10 @@ export const touchRecent = (recent: string[], chatId: string): string[] => [
 
 /**
  * The order ⌃Tab goes through chats: the ones you opened this session, latest first, then the
- * rest of the sidebar (newest first). Archived, deleted and temporary chats are left out.
+ * rest of the sidebar, in its order (pinned first). Archived, deleted and temporary chats are left out.
  */
 export function chatsByUse(chats: Chat[], recent: string[]): string[] {
-  const listed = chats.filter(isListed).map((c) => c.id)
+  const listed = sidebarOrder(chats).map((c) => c.id)
   const ids = new Set(listed)
   return [...new Set([...recent.filter((id) => ids.has(id)), ...listed])]
 }

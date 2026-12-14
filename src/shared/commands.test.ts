@@ -11,7 +11,7 @@ import {
 } from './commands'
 import type { Chat, Message } from './types'
 
-const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
+const chat = { id: 'c1', title: 'Chat', archivedAt: null, pinned: null } as Chat
 const message = (role: Message['role']): Message =>
   ({ id: role, role, parts: [{ type: 'text', text: 'hi' }], status: 'complete' }) as Message
 
@@ -189,6 +189,7 @@ describe('COMMANDS', () => {
       'Reply shape…',
       'Rename chat…',
       'Archive chat',
+      'Pin chat',
       'Delete chat',
       'Copy summary of chat',
       'Compact chat',
@@ -263,6 +264,23 @@ describe('COMMANDS', () => {
     expect(applies('go-to-chat-2', { ...base, chats: two })).toBe(true)
     expect(applies('go-to-chat-3', { ...base, chats: two })).toBe(false)
     expect(applies('go-to-chat-2', { ...base, chats: [chat, { ...chat, id: 'c2', archivedAt: 1 }] })).toBe(false)
+  })
+
+  it('go to pinned chats first, then the newest (11.1)', () => {
+    const chats = [chat, { ...chat, id: 'c2' }, { ...chat, id: 'c3', pinned: 4 }, { ...chat, id: 'c4', pinned: 1 }]
+    expect(listedChats({ ...base, chats }).map((c) => c.id)).toEqual(['c4', 'c3', 'c1', 'c2'])
+    // An archived chat keeps its pin, but isn't in the list.
+    const archived = { ...chat, id: 'c5', pinned: 0, archivedAt: 1 }
+    expect(listedChats({ ...base, chats: [...chats, archived] }).map((c) => c.id)).toEqual(['c4', 'c3', 'c1', 'c2'])
+  })
+
+  it('pin a saved chat in the list, and unpin a pinned one even once archived', () => {
+    const titles = (c: Chat): string[] => shown({ ...base, chat: c }).filter((t) => /pin chat/i.test(t))
+    expect(titles(chat)).toEqual(['Pin chat'])
+    expect(titles({ ...chat, pinned: 0 })).toEqual(['Unpin chat'])
+    expect(titles({ ...chat, archivedAt: 1 })).toEqual([])
+    expect(titles({ ...chat, archivedAt: 1, pinned: 0 })).toEqual(['Unpin chat'])
+    expect(titles({ ...chat, temporary: true })).toEqual([])
   })
 
   it('go back to the chat from a view over it, and close Settings with its own keys', () => {

@@ -2443,6 +2443,27 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
 - **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
   deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
   search, and are never purged. Sending a message in one brings it back to the list.
+- **Pinned chats** (11.1, Liam's choices, all as recommended):
+  - **Pin, not star.** One mark: a pinned chat sits in a Pinned section at the top of the sidebar.
+    A star alone would have been a second mark doing little more, so it was dropped. "Pin chat"
+    pins the chat itself; "Pin a note…" (6.3) is still how text goes with every message.
+  - **In the order you pin them,** each new one at the end, and they stay put however you chat,
+    so ⌘1 to ⌘9 keep meaning the same chats. Drag a row to reorder them, or use Move up and Move
+    down in its ⋯ menu (from the keyboard, or VoiceOver). The order is a number on the chat
+    (`chats.pinned`), lowest first.
+  - **Pin and Unpin** are in a sidebar row's ⋯ menu, ⌘K ("Pin chat", "Unpin chat", with "star"
+    and "favourite" as aliases) and a chat result's action panel, each with Undo; undoing Unpin
+    puts the chat back where it was. No default shortcut and no hover button.
+  - **Pinned rows carry a pin mark** in search results (the sidebar's and ⌘K's) and in ⌘K's chat
+    lists. "Open chat…" lists pinned chats first, as the sidebar does; ⌘K's top level still shows
+    the newest few.
+  - **Archiving keeps the pin** without showing it: an archived chat isn't in the Pinned section,
+    and comes back to it when unarchived. Pin isn't offered on an archived chat; Unpin is. A
+    temporary chat can't be pinned, as no list shows it. The sidebar's project or folder filter
+    (8.7) shows its own pinned chats.
+  - **Keep chats never erases a pinned chat** (Liam's choice): pinning means you want it. The
+    purge skips it, "Erase 42 chats?" doesn't count it, and the setting's note says so. A pinned
+    chat you delete still goes, as any deleted chat does.
   - **Search lists active chats first,** then archived ones, each by how well they match (title
     matches first), in the sidebar and ⌘K, with an Archived icon on those rows. Archived chats
     are put last inside each query too, before its limit (20 title matches, 50 message matches),
@@ -3065,8 +3086,10 @@ all.
   - **Or type its name and a space:** "rename Tax notes", "remember I use pnpm", "pin Postgres
     16", "attach example.com/post", "cd ~/dev/mangle" and "ask haiku what's a monad?" put a row at
     the top that runs it ("Rename chat to “Tax notes”"); Tab on that row carries the text into
-    the chip. While what you've typed is still part of a longer name ("rename ch"), it waits. A
-    model is named by a word of its name or ID, the one you pick most winning a tie.
+    the chip. While what you've typed is still part of a longer name ("rename ch"), it waits, and
+    so it does while it's part of another command's name: "pin chat" is Pin chat (11.1) and "pin
+    window" Pin window, not notes saying "chat" and "window". A model is named by a word of its
+    name or ID, the one you pick most winning a tie.
   - **Ask:** once you've typed something, the last row is "Ask: <what you typed>". ↩ sends it as
     a new chat on your default model; ⌘↩ offers a quick answer (the compact answer view) or
     asking it in the chat on screen. When nothing else matches it's the only row, so ↩ asks.
@@ -3114,14 +3137,17 @@ all.
   chat you had open before; keep holding ⌃ and each Tab goes one further back, and ⌃⇧Tab goes the
   other way. The order holds still until you let go, and only the chat you stop on counts as
   opened (`shared/recent-chats.ts`).
-  - The order is the chats you opened this session, then the rest of the sidebar, newest first. It
+  - The order is the chats you opened this session, then the rest of the sidebar in its order. It
     isn't saved: after a restart, the sidebar's order is close enough. Archived chats are skipped.
   - It opens each chat as you pass it rather than showing a list first, so it works the same in
     the small window, which has no sidebar.
 - **⌘1 to ⌘9 open the first nine chats in the sidebar's order:** the most recently active,
   skipping archived ones. A search in the sidebar doesn't change which is which, and they work the
   same in the small window, which has no sidebar. Not the ⌃Tab order: that changes every time you
-  switch, so ⌘2 wouldn't stay put. Once pins exist, they'll open pinned chats instead.
+  switch, so ⌘2 wouldn't stay put.
+  - **Pinned chats come first** (11.1), in their order, then the newest fill the rest, so every key
+    still opens a chat. With nothing pinned, nothing changes. ⌃Tab's "rest of the sidebar" goes
+    in the sidebar's order too, pinned first.
   - They're nine commands, but Settings shows them as one row, "Go to chat 1–9": the keys you press
     for chat 1 (⌃1, say) set all nine. ⌘K leaves them out, as it does ⌃Tab.
   - If their keys stop following on (changed in settings.json, or by an older version that listed
@@ -3298,7 +3324,7 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 legacy = 4; PRAGMA key = "x'<key>'"`.
 - **Keep chats for a set time** (7.3, Settings → Privacy → Keep chats): Forever (the default), 30
   days, 90 days or 1 year, counted from a chat's last message, so a chat you still use is never
-  erased however old it is.
+  erased however old it is. Pinned chats (11.1) are never erased by it.
   - **Past that, a chat is erased for good** at the next purge, archived ones too, with its
     attachments, pins and search entry. Its usage log stays (no text), so what was spent still counts.
   - **What you delete goes sooner too:** with a period set, deleted chats and messages are erased

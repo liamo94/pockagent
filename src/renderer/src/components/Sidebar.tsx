@@ -6,6 +6,7 @@ import {
   FolderIcon,
   FolderOpenIcon,
   MoreHorizontalIcon,
+  PinIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
@@ -14,12 +15,12 @@ import {
 } from 'lucide-react'
 import { chatPlace, filterChoices, filterName, inFilter, placeMatches, type ChatFilter } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
-import { isListed } from '@shared/recent-chats'
+import { movePinned, pinnedChats, sidebarOrder } from '@shared/recent-chats'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { groupByDate, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
@@ -31,23 +32,28 @@ import { StatusDot } from './StatusDot'
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
  * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered.
+ * A pinned chat's row has `move`, to move it up or down the Pinned section (11.1) from its menu.
  */
 function ChatRow({
   chat,
   searching = false,
   snippet = null,
   place = null,
+  move,
 }: {
   chat: Chat
   searching?: boolean
   snippet?: string | null
   place?: string | null
+  move?: { up: (() => void) | null; down: (() => void) | null }
 }) {
   const status = useStore((s) => s.statuses[chat.id])
   const current = useStore((s) => s.currentChatId === chat.id)
   const openChat = useStore((s) => s.openChat)
   const archive = useStore((s) => s.archive)
   const unarchive = useStore((s) => s.unarchive)
+  const pinChat = useStore((s) => s.pinChat)
+  const unpinChat = useStore((s) => s.unpinChat)
   const deleteChat = useStore((s) => s.deleteChat)
   const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
@@ -86,6 +92,9 @@ function ChatRow({
         <span className="max-w-20 shrink-0 truncate text-[10px] text-muted-foreground">{place}</span>
       )}
       {searching && chat.archivedAt && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
+      {searching && !chat.archivedAt && chat.pinned !== null && (
+        <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
+      )}
       <StatusDot status={status} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -118,6 +127,13 @@ function ChatRow({
               Continue on…
             </DropdownMenuItem>
           )}
+          {chat.pinned !== null ? (
+            <DropdownMenuItem onSelect={() => unpinChat(chat)}>Unpin</DropdownMenuItem>
+          ) : (
+            !chat.archivedAt && <DropdownMenuItem onSelect={() => pinChat(chat)}>Pin</DropdownMenuItem>
+          )}
+          {move?.up && <DropdownMenuItem onSelect={move.up}>Move up</DropdownMenuItem>}
+          {move?.down && <DropdownMenuItem onSelect={move.down}>Move down</DropdownMenuItem>}
           {chat.archivedAt ? (
             <DropdownMenuItem onSelect={() => unarchive(chat)}>Unarchive</DropdownMenuItem>
           ) : (
@@ -146,7 +162,9 @@ export function Sidebar() {
 
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
   const placeOf = (chat: Chat): string | null => (filter ? null : chatPlace(chat, projects))
-  const listed = chats.filter(isListed)
+  const listed = sidebarOrder(chats)
+  const pinned = pinnedChats(chats)
+  const unpinned = listed.slice(pinned.length)
   const archived = chats.filter((c) => c.archivedAt && !c.temporary)
   // Search results include archived chats; a result for a chat that's just been deleted is skipped.
   const searched = (results ?? []).flatMap((r) => {
@@ -163,7 +181,7 @@ export function Sidebar() {
       ]
     : []
   // Date headings, keyed by the first chat under each. Search results are by relevance, so none there.
-  const headings = new Map(results ? [] : groupByDate(listed).map((g) => [g.items[0]!.id, g.label]))
+  const headings = new Map(results ? [] : groupByDate(unpinned).map((g) => [g.items[0]!.id, g.label]))
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
@@ -195,7 +213,8 @@ export function Sidebar() {
                 {filter ? 'No chats here yet' : 'No chats yet'}
               </p>
             )}
-            {listed.map((chat) => (
+            {pinned.length > 0 && <PinnedChats chats={pinned} placeOf={placeOf} />}
+            {unpinned.map((chat) => (
               <Fragment key={chat.id}>
                 {headings.get(chat.id) && (
                   <div className="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground first:pt-1">
@@ -229,6 +248,69 @@ export function Sidebar() {
         <SettingsIcon className="size-3.5" /> Settings
       </button>
     </aside>
+  )
+}
+
+/**
+ * The Pinned section (11.1), at the top of the list in the order you put them: dragging a row
+ * moves it, as do Move up and Move down in its menu.
+ */
+function PinnedChats({ chats, placeOf }: { chats: Chat[]; placeOf: (chat: Chat) => string | null }) {
+  const [dragging, setDragging] = useState<string | null>(null)
+  const [over, setOver] = useState<{ id: string; after: boolean } | null>(null)
+  const ids = chats.map((c) => c.id)
+  const order = (next: string[]): void => {
+    if (next.some((id, i) => id !== ids[i])) reportErrors(api.chats.orderPinned(next))
+  }
+  const stop = (): void => {
+    setDragging(null)
+    setOver(null)
+  }
+  return (
+    <>
+      <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-muted-foreground">Pinned</div>
+      {chats.map((chat, i) => (
+        <div
+          key={chat.id}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.effectAllowed = 'move'
+            setDragging(chat.id)
+          }}
+          onDragOver={(e) => {
+            if (!dragging) return
+            e.preventDefault()
+            const box = e.currentTarget.getBoundingClientRect()
+            setOver({ id: chat.id, after: e.clientY > box.top + box.height / 2 })
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (dragging && over) order(movePinned(ids, dragging, over.id, over.after))
+            stop()
+          }}
+          onDragEnd={stop}
+          className={cn(
+            'relative',
+            dragging === chat.id && 'opacity-50',
+            over?.id === chat.id &&
+              dragging !== chat.id &&
+              (over.after
+                ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-teal'
+                : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-teal'),
+          )}
+        >
+          <ChatRow
+            chat={chat}
+            place={placeOf(chat)}
+            move={{
+              up: i > 0 ? () => order(movePinned(ids, chat.id, ids[i - 1]!, false)) : null,
+              down: i < ids.length - 1 ? () => order(movePinned(ids, chat.id, ids[i + 1]!, true)) : null,
+            }}
+          />
+        </div>
+      ))}
+      <div className="mx-2 mt-2 border-b" />
+    </>
   )
 }
 

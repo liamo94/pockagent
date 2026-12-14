@@ -61,7 +61,14 @@ import { availableModel, sameModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { setFold, type OpenFolds } from '@shared/open-folds'
-import { chatsToKeep, finishChatCycle, stepChatCycle, touchRecent, type ChatCycle } from '@shared/recent-chats'
+import {
+  chatsToKeep,
+  finishChatCycle,
+  pinnedChats,
+  stepChatCycle,
+  touchRecent,
+  type ChatCycle,
+} from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { api, reportErrors } from './api'
 import { shrinkImage } from './attachments'
@@ -507,6 +514,10 @@ interface Actions {
   archive(chat: Chat): void
   /** Brings an archived chat back to the list, with Undo. */
   unarchive(chat: Chat): void
+  /** Pins a chat at the end of the sidebar's Pinned section (11.1), with Undo. */
+  pinChat(chat: Chat): void
+  /** Unpins a chat, with Undo, which puts it back where it was. */
+  unpinChat(chat: Chat): void
   /** Deletes a chat, with Undo. Deleting the open chat starts a new one. */
   deleteChat(chat: Chat): void
   /** Brings back a deleted chat, opening it if `open`. */
@@ -1575,6 +1586,24 @@ export const useStore = create<StoreState>()((set, get) => {
       reportErrors(api.chats.unarchive(chat.id))
       toast(`Unarchived “${chat.title}”.`, {
         action: { label: 'Undo', onClick: () => reportErrors(api.chats.archive(chat.id)) },
+      })
+    },
+
+    pinChat(chat) {
+      reportErrors(api.chats.pin(chat.id))
+      toast(`Pinned “${chat.title}”.`, {
+        action: { label: 'Undo', onClick: () => reportErrors(api.chats.unpin(chat.id)) },
+      })
+    },
+
+    unpinChat(chat) {
+      const order = pinnedChats(get().chats).map((c) => c.id)
+      reportErrors(api.chats.unpin(chat.id))
+      toast(`Unpinned “${chat.title}”.`, {
+        action: {
+          label: 'Undo',
+          onClick: () => reportErrors(api.chats.pin(chat.id).then(() => api.chats.orderPinned(order))),
+        },
       })
     },
 

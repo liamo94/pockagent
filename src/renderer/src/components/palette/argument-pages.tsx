@@ -10,6 +10,7 @@ import {
   TimerIcon,
 } from 'lucide-react'
 import { typedArgument, typedAsk, type ArgumentCommand } from '@shared/command-args'
+import { commandNames } from '@shared/commands'
 import { pickKey } from '@shared/frecency'
 import { modelName } from '@shared/model-ref'
 import { siteOf, typedUrl } from '@shared/pages'
@@ -17,6 +18,7 @@ import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
 import { askInNewChat, linkTypedFolder, pinText, rememberText, startInBackground } from '@/lib/ask'
+import { useCommandContext } from '@/lib/commands'
 import { useCurrentChat, useStore } from '@/lib/store'
 import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
@@ -108,7 +110,8 @@ export function ArgumentRow({ query, close }: PageProps) {
   const connected = providers.filter((p) => p.connected).flatMap((p) => p.models)
   const rank = usePickRank()
   const asked = typedAsk(query, connected, (m) => rank(pickKey.model(m)))
-  const typed = typedArgument(query)
+  const ctx = useCommandContext()
+  const typed = typedArgument(query, commandNames(ctx))
   const row = asked ? (
     <Run
       // Names the model, so Tab carries the same one over.
