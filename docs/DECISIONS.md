@@ -2904,7 +2904,7 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
-as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌥⌘↑ and ⌥⌘↓ go up and down the sidebar, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
+as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌥⌘↑ and ⌥⌘↓ go up and down the sidebar, ⌘F finds in the chat, ⌘[ and ⌘] go back and forward (closing Settings first), ⌘/ lists them
 all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
@@ -2917,8 +2917,22 @@ all.
   refuses the Edit menu's keys, ⌘Q, and the Develop menu's ⇧⌘R and ⌥⌘I.
 - **Back to the chat** from a view that covers it (Settings, Usage, the inspector): Esc, ⌘[, or
   ⌘, again from Settings. Each view's "Back to chat" button names those keys when you hover it, and
-  ⌘K lists Back to chat while one is open. ⌘[ is the browser's Back; once Phase 11's back and
-  forward through chats arrives, the same keys go back through those from the chat.
+  ⌘K lists Back to chat while one is open. ⌘[ is the browser's Back, and from the chat it goes
+  back through the chats you've opened (11.9, below).
+- **Back and forward through chats** (11.9, Liam's choices, all as recommended): ⌘[ and ⌘], like a
+  browser, for hopping to a linked chat and back.
+  - **One Back:** ⌘[ closes Settings, Usage or the inspector first, as it did, and from the chat
+    goes back a chat. It's one command, so there's no key clash, and it kept its ID
+    (`back-to-chat`), so keys you gave it still work. Esc still only closes the view.
+  - **What counts:** every chat you open (the sidebar, ⌘K, ⌘1 to ⌘9, a linked chat's chip, a
+    link). A run of ⌃Tab, or of ⌥⌘↓ and ⌥⌘↑, is one stop, where you stopped, and a run that ends
+    where it started adds nothing. A new chat (⌘N) is a stop, which becomes its chat once you send.
+    Opening another chat after going back drops what you went back past. Deleted chats are passed
+    over; archived ones still open. The last 100 stops, for the session only
+    (`shared/chat-history.ts`).
+  - **Where:** the keys; ⌘K ("Back to “Plans”", "Forward to “Tax notes”", naming the chat); a
+    mouse's side buttons; and ‹ › in the header beside the title, shown once there's somewhere to
+    go and dimmed on the side with nowhere, each naming its chat and keys when you hover it.
 - **Holding a shortcut runs it once,** apart from the ones that move through a list (⌃Tab, ⌥↑,
   ⌥↓), which keep going while you hold them. Holding ⌘⇧C doesn't stack up "Reply copied." toasts,
   and holding ⌘↩ doesn't paste twice. A command says so with `repeats`.

@@ -74,8 +74,9 @@ folders.
    up too.
 8. **Select several chats** in the sidebar and "Open chat…", and archive, delete or export them
    together, with one Undo. Delete all chats in Settings, behind a confirmation.
-9. **Back and forward** through the chats you've opened (⌘[ and ⌘]), for following links between
-   chats (8.4) and coming back.
+9. **Back and forward.** Done (11.9): ⌘[ and ⌘] through the chats you've opened (⌘[ closes
+   Settings first), with a run of ⌃Tab or ⌥⌘ arrows as one stop; also in ⌘K, on a mouse's side
+   buttons and as ‹ › in the header.
 10. **Export part of a chat.** An Export… page in ⌘K: what (the last reply, the message selected
     with ⌥↑, everything from a message on, the whole chat), then where (copy as Markdown, save as
     `.md`, open in another app, save to the vault). Builds on `chatToMarkdown`

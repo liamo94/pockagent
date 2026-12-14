@@ -235,8 +235,8 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Select several chats** (Phase 11). Pick chats in the sidebar (⌘-click, ⇧-click, or ⌘A in a
   search) and archive, delete or export them together, with Undo. Also Delete all chats, in
   Settings, behind a confirmation.
-- **Back and forward** (Phase 11). ⌘[ and ⌘] through the chats you've opened, like a browser, for
-  hopping to a linked chat and back.
+- **Back and forward** (shipped, 11.9). ⌘[ and ⌘] through the chats you've opened, like a
+  browser, for hopping to a linked chat and back.
 
 ## Command palette (⌘K)
 

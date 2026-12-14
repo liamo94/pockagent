@@ -8,6 +8,7 @@ import {
   quickStart,
   type CommandState,
 } from './command-context'
+import { NO_HISTORY } from './chat-history'
 import { availableModel } from './model-ref'
 import { levelToSend } from './reasoning'
 import { DEFAULT_SETTINGS } from './settings'
@@ -50,6 +51,7 @@ const base: CommandState = {
   personas: [],
   projects: [],
   chatFilter: null,
+  chatHistory: NO_HISTORY,
   pins: {},
   defaultModel: null,
   providers: [anthropic],
@@ -164,6 +166,14 @@ describe('commandContext', () => {
     })
     expect(ctx.nextUnreadChatId).toBe('c2')
     expect(ctx.runningChats).toBe(1)
+  })
+
+  it('names the chats Back and Forward go to, passing over deleted ones (11.9)', () => {
+    const chatHistory = { stops: ['c2', null, 'gone', 'c1', 'c3'], at: 3, stepping: false }
+    const ctx = commandContext({ ...base, chatHistory })
+    expect([ctx.backTo, ctx.forwardTo]).toEqual(['New chat', 'c3'])
+    expect(commandContext({ ...base, chatHistory: { ...chatHistory, at: 1 } }).backTo).toBe('c2')
+    expect(commandContext(base).backTo).toBeNull()
   })
 
   it('steps down and up the list the sidebar shows, stopping at the ends (11.6)', () => {
