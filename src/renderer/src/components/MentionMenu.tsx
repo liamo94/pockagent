@@ -132,7 +132,7 @@ export function MentionMenu({
       id="mention-menu"
       role="listbox"
       aria-label="Files, folders and chats"
-      className="absolute right-0 bottom-full left-0 mb-2 max-h-64 overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg"
+      className="absolute right-0 bottom-full left-0 mb-2 max-h-64 origin-bottom animate-in overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg fade-in-0 zoom-in-95 slide-in-from-bottom-1"
     >
       {items.map((item, index) => (
         <div

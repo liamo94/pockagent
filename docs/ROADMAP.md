@@ -60,9 +60,9 @@ the end-of-phase review):
 
 20 and 21 came from 12.1's scores: they cover what no other task did.
 
-Animations stay under 200 ms and are off with Reduce Motion. A PR that changes how something
-looks shows it before and after, in light and dark and in the small and expanded window, from the
-built app on a scratch data folder with Mock.
+Animations stay under 200 ms, and with Reduce Motion they only fade (12.2). A PR that changes how
+something looks shows it before and after, in light and dark and in the small and expanded window,
+from the built app on a scratch data folder with Mock.
 
 ### Checkpoints
 
@@ -113,9 +113,10 @@ Scores at the baseline (12.1):
    scorers, the lower counting. No page reached 8 on anything; Settings, the tool log and the
    usage dashboard scored lowest, mostly on Cool. What no task covered went into the tasks below
    (marked "from 12.1") or became 20 and 21.
-2. **Menus that animate.** Install `tw-animate-css`: the shadcn components already use
-   `animate-in` and `fade-in-0`, but without it menus, dialogs, popovers and tooltips appear with
-   no transition.
+2. **Menus that animate.** Done (12.2): `tw-animate-css` turns on the animations the shadcn
+   components already asked for. Menus, pickers, dialogs, ⌘K, tooltips and the / and @ menus fade
+   in with a slight scale and a 2px slide, 150 ms; toasts move in 180 ms; with Reduce Motion they
+   only fade.
 3. **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)`
    (`main/window.ts`) while the page lays itself out again on every frame, so text rewraps as the
    window grows, and the sidebar pops in partway through, when the `window-mode` message arrives.
@@ -180,7 +181,8 @@ Scores at the baseline (12.1):
       over the first row, the expanded window's preview pane is mostly empty, and in dark the
       palette barely lifts off the page.
 12. **The window opens like Spotlight.** It fades and scales in when it opens and out when it
-    hides.
+    hides. The quick answer view's own fade takes 300 ms (`QuickView.tsx`): bring it under 200
+    with the rest (from 12.2).
 13. **Waiting for the first words.** A calmer waiting state before the first words than a bare
     spinner, with "Thinking" while the model reasons.
 14. **Sidebar and composer motion.** Sidebar rows animate when a chat is added, archived,

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 @import './themes/mangle.css';
 
 @custom-variant dark (&:is(.dark *));
@@ -231,6 +232,33 @@
 .hljs-property,
 .hljs-deletion {
   color: var(--code-attr);
+}
+
+/*
+ * Menus, dialogs, tooltips and the / and @ menus open with tw-animate-css: a fade, a slight scale
+ * and a 2px slide from the side they open on, 150 ms. With Reduce Motion they only fade, as Apple
+ * suggests, rather than popping in.
+ */
+@media (prefers-reduced-motion: reduce) {
+  [class*='animate-in'],
+  [class*='animate-out'] {
+    --tw-enter-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+  }
+}
+
+/* Toasts move in 180 ms, not Sonner's 400 to 500; with Reduce Motion they fade without moving. */
+[data-sonner-toaster] [data-sonner-toast] {
+  transition-duration: 180ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast] {
+    transition: opacity 150ms !important;
+  }
 }
 
 /* A message that arrives while you watch eases in (MessageList.tsx). */

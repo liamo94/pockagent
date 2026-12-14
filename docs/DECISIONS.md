@@ -3659,6 +3659,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   is the same face in colour, from `resources/app-icon.png`, and a smaller version
   (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
   empty chat.
+- **Motion** (12.2, Liam's choices, all as recommended). `tw-animate-css` gives the shadcn
+  components the animations their classes already name. Menus and the composer's pickers, dialogs
+  and ⌘K (with a fading backdrop), tooltips, and the composer's / and @ menus fade in with a
+  slight scale (from 95%) and a 2px slide from the side they open on, in 150 ms; all but the / and
+  @ menus close the same way in reverse. Tooltips wait 500 ms before the first and none between
+  neighbours. Toasts move in 180 ms rather than Sonner's 400 to 500. Nothing takes longer than
+  200 ms.
+  - **Reduce Motion fades** rather than cutting everything, as Apple suggests: in
+    `styles.css` the scale and slide variables are pinned to nothing, so the same animations
+    only change opacity, and toasts fade in place. A message easing in (`.message-in`) still
+    stops altogether.
 - **Polish checkpoints** (12.1, Liam's choices). Phase 12 ends when every page scores at least 9
   out of 10 on looking professional, ease, accessibility and cool (ROADMAP, Phase 12). The bar for a
   9 is Raycast, Linear and Things 3.
