@@ -575,4 +575,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   shows as itself in the Chat table, not under "Temporary chats"; Settings → Tags' buttons name
   their tag, the chips are a labelled group, and Show all moves the keyboard to the first row it
   showed. Also, 7.22's test of stopping a transcription waits for the helper to start rather
-  than 10 ms, which failed once in a full run. #PR
+  than 10 ms, which failed once in a full run. #251
