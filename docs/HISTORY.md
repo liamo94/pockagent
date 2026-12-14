@@ -476,4 +476,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   each message for those without; Send all of it on the chip. #229
 - **9.23 What Apple's framework added in macOS 27:** the on-device model sees images (about 150
   tokens each); Private Cloud Compute needs a managed entitlement from Apple, so it and its tools
-  moved to Ongoing → Better UX. #PR
+  moved to Ongoing → Better UX. #230
