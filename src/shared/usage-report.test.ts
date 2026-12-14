@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UsageEntry } from './types'
-import { rangeStart, usageReport } from './usage-report'
+import { costByChat, rangeStart, usageReport } from './usage-report'
 
 const sonnet = { providerId: 'anthropic', modelId: 'claude-sonnet' } as const
 const haiku = { providerId: 'anthropic', modelId: 'claude-haiku' } as const
@@ -75,5 +75,26 @@ describe('usageReport', () => {
     expect(report.measure).toBe('tokens')
     expect(report.buckets).toHaveLength(12)
     expect(report.buckets.map((b) => b.tokens).filter(Boolean)).toEqual([1000, 1000])
+  })
+})
+
+describe('costByChat (11.5)', () => {
+  it('adds up each chat, biggest spend first, with temporary and deleted chats one row each', () => {
+    const cheap = { inputTokens: 100_000, outputTokens: 0, price } // $0.30
+    const entries = [
+      entry(day(1), { chatId: 'a' }),
+      entry(day(2), { chatId: 'b', usage: cheap }),
+      entry(day(3), { chatId: 'a', usage: cheap }),
+      entry(day(4), { chatId: 't1', temporary: true }),
+      entry(day(4), { chatId: 't2', temporary: true }),
+      entry(day(5), { chatId: 'gone', usage: cheap }),
+    ]
+    const rows = costByChat(entries, (id) => ['a', 'b'].includes(id))
+    expect(rows.map((r) => [r.kind === 'chat' ? r.chatId : r.kind, r.calls, r.total.cost])).toEqual([
+      ['temporary', 2, 6],
+      ['a', 2, 3.3],
+      ['b', 1, 0.3],
+      ['deleted', 1, 0.3],
+    ])
   })
 })

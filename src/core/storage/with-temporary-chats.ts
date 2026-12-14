@@ -164,7 +164,9 @@ export class WithTemporaryChats implements ChatStore {
   recoverInterrupted: ChatStore['recoverInterrupted'] = () => this.saved.recoverInterrupted()
   purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor, spare) => this.saved.purgeDeleted(keepChatsFor, spare)
   countUnusedChats: ChatStore['countUnusedChats'] = (ms, spare) => this.saved.countUnusedChats(ms, spare)
-  logUsage: ChatStore['logUsage'] = (entry) => this.saved.logUsage(entry)
+  /** What was spent stays spent, a temporary chat's too, noted as one (11.5): the chat itself goes. */
+  logUsage: ChatStore['logUsage'] = (entry) =>
+    this.saved.logUsage(this.temporary.holds('chat', entry.chatId) ? { ...entry, temporary: true } : entry)
   /** A temporary chat's tool runs aren't kept (9.3), as nothing of it is. */
   addToolRun: ChatStore['addToolRun'] = async (run) => {
     if (!this.temporary.holds('chat', run.chatId)) await this.saved.addToolRun(run)

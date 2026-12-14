@@ -95,6 +95,7 @@ export type PalettePage =
   | 'running'
   | 'rename'
   | 'tags'
+  | 'costs'
   | 'appearance'
   | 'shortcuts'
   | 'info'

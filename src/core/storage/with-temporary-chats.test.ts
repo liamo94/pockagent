@@ -104,6 +104,12 @@ describe('WithTemporaryChats', () => {
     await store.addMemory('likes tea')
     await store.logUsage({ at: 1, chatId: chat.id, kind: 'reply', model, usage: { inputTokens: 1, outputTokens: 1 } })
     expect((await saved.listMemories()).map((m) => m.text)).toEqual(['likes tea'])
-    expect(await saved.listUsage(0)).toHaveLength(1)
+    // Noted as a temporary chat's (11.5), so the dashboard doesn't call it deleted once it's gone.
+    const kept = await store.createChat(model)
+    await store.logUsage({ at: 2, chatId: kept.id, kind: 'reply', model, usage: { inputTokens: 1, outputTokens: 1 } })
+    expect((await saved.listUsage(0)).map((e) => [e.chatId, e.temporary])).toEqual([
+      [chat.id, true],
+      [kept.id, undefined],
+    ])
   })
 })

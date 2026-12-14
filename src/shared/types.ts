@@ -814,6 +814,8 @@ export interface UsageEntry {
   model: ModelRef
   /** With the price at the time, so its cost doesn't change. */
   usage: TokenUsage
+  /** It was in a temporary chat (7.2), gone once you left it. Noted from 11.5 on. */
+  temporary?: boolean
 }
 
 /** A recorded request without what was sent and what came back: enough for the inspector's list. */

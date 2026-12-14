@@ -331,6 +331,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'pin-chat': (ctx) => useStore.getState().pinChat(ctx.chat!),
   'unpin-chat': (ctx) => useStore.getState().unpinChat(ctx.chat!),
   'tag-chat': () => useStore.getState().openPalette('tags'),
+  'costly-chats': () => useStore.getState().openPalette('costs'),
   'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),
   'copy-summary': (ctx) =>
     void toast.promise(

@@ -12,6 +12,7 @@ import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pa
 import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
 import { TagsPage } from './tags-page'
+import { CostsPage } from './costs-page'
 import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, ThinkingPage } from './model-pages'
 
 /** What every ⌘K list gets: the search, and `close`, which shuts ⌘K and then runs what was picked. */
@@ -49,6 +50,7 @@ export const PAGES: Record<PalettePage, Page> = {
   running: { placeholder: 'Search running chats…', Body: RunningPage },
   rename: { placeholder: 'New name…', Body: RenamePage, chip: 'Rename chat' },
   tags: { placeholder: 'Search tags, or type a new one…', Body: TagsPage, empty: 'Type a name for a new tag.' },
+  costs: { placeholder: 'Search this month’s chats by cost…', Body: CostsPage, empty: 'Nothing spent this month.' },
   appearance: { placeholder: 'Choose an appearance…', Body: AppearancePage },
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },

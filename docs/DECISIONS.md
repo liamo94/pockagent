@@ -710,6 +710,15 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     12 months) and tables by model and by what each call was for. Bars show money when anything
     was priced, and tokens when everything was on a plan.
   - Settings shows this month's spend under Usage, with a button to the dashboard.
+  - **Cost by chat** (11.5, Liam's choices, all as recommended): a Chat table after Model, in the
+    same columns, for the range picked: the costliest ten first (money, or tokens when everything
+    was on a plan, as the bars), then Show all. A chat's name opens it. ⌘K's "Costliest chats…"
+    lists this month's the same way, for the small window, which has no room for the dashboard.
+    - **Chats that are gone** have nothing to open, so each kind is one row: "Temporary chats" and
+      "Deleted chats" (deleted, or erased by Keep chats). The log only had the chat's ID, which
+      can't tell a temporary chat from a deleted one, so it now notes a temporary chat's calls
+      (`usage_log.temporary`, set by `WithTemporaryChats`); those from before count as deleted.
+      Archived chats open as any other.
   - **A spending limit** (6.18): one amount, per day or per month in local time, in Settings →
     Usage. Off by default. Each key can have its own beside it (8.16a, under Providers above). Only money actually charged counts: priced calls, OpenRouter's billed
     cost and transcriptions, not calls on a plan or local models. It warns once at 80% and once
