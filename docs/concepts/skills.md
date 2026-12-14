@@ -55,9 +55,9 @@ Two with the same name: the folder's wins, then yours, then Claude Code's. Each 
   `<skill>` block the model follows, so it doesn't have to decide. A skill marked
   `disable-model-invocation: true` (as in Claude Code) is only for you to pick: the model never sees
   it listed.
-- **Scripts can't run yet.** A skill's scripts need a place to run: code in a sandbox (9.11) or
-  Claude Code with its tools (9.12). Until then the model can read them, and is told it can't run
-  them.
+- **Scripts can't run yet.** A skill's scripts need a place to run. `run_code` (9.11) gets copies
+  of the chat's files, not a skill's, and Claude Code working in a folder (9.12) uses its own skills.
+  So the model can read them, and is told it can't run them; running them is a follow-up.
 
 A model that takes no tools (Claude Code as pockagent runs it, Apple Intelligence) gets no list, as
 it couldn't load one; skills you pick still go with your message.

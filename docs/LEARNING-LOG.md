@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-14: a retrieval budget is a share of the window (Phase 9 end-of-phase review)
+
+- **Six passages is a lot or nothing, depending on the model.** RAG sent each message the 6 passages
+  that matched it best, about 2,400 tokens: under 2% of a 200K model's room, but 40% of Apple's
+  on-device model's, so two questions about a 10-page PDF filled it. Anything sent with every
+  message (passages, tool definitions, memory) has to be measured against the window it lands in.
+  Now passages take at most an eighth of the room, and the line where a document counts as long was
+  already a quarter of it.
+
+See [retrieval](concepts/retrieval.md).
+
 ## 2026-12-14: what an image costs depends on the model (9.23 Apple's framework on macOS 27)
 
 - **A model sees an image at the size it chooses.** Apple's on-device model counted a 64-pixel

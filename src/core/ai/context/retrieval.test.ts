@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AttachmentMeta, Message } from '@shared/types'
-import { isSearched, searchOver, textTokensOf } from '@shared/retrieval'
+import { isSearched, passagesPerMessage, searchOver, textTokensOf } from '@shared/retrieval'
 import { documentTools } from '../tools/documents'
 import { buildContext } from './build-context'
 import { indexOf, outlineOf, passagesOf, SearchIndex, words } from './retrieval'
@@ -172,6 +172,24 @@ describe('long documents in a request (9.18)', () => {
     expect(later[0]).toContain('payment section')
     expect(later.at(-1)).toBe('And the payment section?')
     expect(JSON.stringify((await build()).messages)).toBe(JSON.stringify(context.messages))
+  })
+
+  it('without tools, sends fewer passages to a small model, shared between its documents (Review)', async () => {
+    expect(passagesPerMessage({ context: 8192, output: 2048 })).toBe(1)
+    expect(passagesPerMessage({ context: 200_000, output: 64_000 })).toBe(6)
+    expect(passagesPerMessage(undefined)).toBe(6)
+    const two = [
+      { ...pdf, id: 'a', name: 'a.pdf' },
+      { ...pdf, id: 'b', name: 'b.pdf' },
+    ]
+    const context = await buildContext({
+      messages: [message('user', 'termination notice payment', two)],
+      systemPrompt: '',
+      loadAttachment: load,
+      documents: { over: 1000, tools: false, passages: 4 },
+    })
+    const sent = texts(context.messages[0]!.content).filter((t) => t.includes(' passages="'))
+    expect(sent.map((t) => /passages="([^"]+)"/.exec(t)![1]!.split(', ').length)).toEqual([2, 2])
   })
 
   it('sends a document you said to send whole, whole', async () => {

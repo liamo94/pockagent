@@ -370,7 +370,7 @@ You attach one by typing `@https://…`, pasting a link on its own and taking th
 ⌘K → Attach page…, which asks for the link.
 
 Attaching a page yourself is the low-tech version of a **fetch tool**, where the model decides to
-read a page and the app fetches it in the middle of the reply (Phase 9). That needs a model that
+read a page and the app fetches it in the middle of the reply (`fetch_page`, 9.4). That needs a model that
 uses tools and costs an extra round trip; attaching works with any model, and you choose what
 goes in. Both use the same reader.
 
@@ -396,8 +396,9 @@ plainly, Mastodon's profile page has 0 words. So a page under 50 words is loaded
 browser window that runs its scripts (9.20, `main/rendered-page.ts`), read once its text stops
 changing: the same profile comes back with 114 words, Bluesky's with 1,179. Running a stranger's
 scripts on your Mac is what a browser does every day, but this window does less than a browser:
-it's signed out (a fresh session, cleared after each page), can't open windows, download, show
-dialogs or ask for permissions, and when the model fetched it, it can't leave the site you allowed.
+it's signed out (a fresh session, cleared after each page), and sandboxed like an iframe by a header
+pockagent adds, so it can't print, open windows, download, show dialogs or ask for permissions; when
+the model fetched it, it can't leave the site you allowed.
 It only runs for thin pages, so most links stay a fast plain fetch.
 
 What a model reads from the web depends on what the app can run, not on the model: the same model

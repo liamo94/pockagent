@@ -35,6 +35,8 @@ _Idea_ line says what it is.
 
 - **Apple Intelligence with images** (shipped, 9.23). On macOS 27 the on-device model sees images,
   at about 150 tokens each.
+- **Run a skill's scripts** (Ongoing, from 9.8). The model reads them today; `run_code` could run
+  them in its sandbox.
 - **Apple's bigger model, Private Cloud Compute** (Ongoing, from 9.23; waits on Apple). 32K,
   reasons, sees and calls tools, free within a quota, but it needs an entitlement Apple grants on
   request. Then: a second Apple model, off in local-only mode, with tools and thinking levels.

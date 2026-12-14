@@ -1156,7 +1156,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - CSV and TSV already went as text files.
 - **A page from a link goes as its article, in Markdown,** read on your Mac when you attach it
   (`core/ai/context/web-page.ts`, `shared/pages.ts`). Attaching it yourself works with any model
-  and costs no tool round; the fetch tool (Phase 9) will let the model do it, with the same
+  and costs no tool round; the fetch tool (`fetch_page`, 9.4) lets the model do it, with the same
   reader. See [concepts/context.md](concepts/context.md#pages-from-links).
   - **Two ways in:** type `@https://…` in a message, which attaches on a space like `@path` and
     becomes `@example.com`; or paste a message that's just a link, and a chip offers "Attach the
@@ -1802,6 +1802,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Checked live** (Liam, 2026-12-13, on Mock): both prompts showed as pockagent and were allowed,
     today's events and open reminders read, `add_reminder` added a test reminder after its card, and
     a Reminder card's button added one that Undo removed.
+- **End-of-phase review of Phase 9** (group E and the phase).
+  - **A page in the hidden window could print** (9.20): `window.print()` showed the Mac's print
+    panel. The pages' session now sandboxes every page and frame by header (above).
+  - **Passages fit the model** (9.18): without tools, a small model got 6 passages a message,
+    about 2,400 tokens of Apple's 6,000 or so; now at most an eighth of the room (above).
+  - Apple Intelligence's connection line reads "Ready · on this Mac · 8K window · sees images"
+    (it said "a 8K window").
+  - Skills' scripts were to run "with 9.11 or 9.12", but `run_code` can't reach a skill's files,
+    so it's a follow-up.
 - **Review 4 of Phase 9: Mac and background** (group D). See [tools](concepts/tools.md#running-code-911).
   - **Python's sandbox keeps it from other programs and the Mac's services.** The 9.11 profile
     allowed everything but the network, writing and reading /Users, so a program could run `open` or
@@ -1846,8 +1855,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     20 passages by number). Given only when the chat has a long document and the model gets our
     tools. They don't ask: they read what you attached, on the Mac. Not counted as outside text, as
     an attached file sent whole isn't (a page you attached already counts, 9.19).
-  - **Without tools, retrieval (RAG):** each message brings the 6 passages of each long document
-    before it that best match its own words. Picked by that message's words, so the same message
+  - **Without tools, retrieval (RAG):** each message brings the passages of the long documents
+    before it that best match its own words: up to 6, shared between the documents, and at most an
+    eighth of the model's room (`passagesPerMessage`, since the end-of-phase review: 6 for a 200K
+    model, 1 for Apple's on-device model, where 6 would have taken 40% of its room). Picked by that message's words, so the same message
     always brings the same ones and the prompt cache holds. For Apple Intelligence, Claude Code
     working in the folder (its own tools only) and models that can't take ours.
   - **Keyword search (BM25) for now,** on the Mac, instant and free: lower case, no accents,
@@ -2007,7 +2018,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     one ask again. Models that take no tools get no list.
   - **A skill's other files** are listed when it loads, and the tool reads them by path inside the
     skill's folder only (no `..`, no link out), text only, up to 100,000 characters. Scripts can't
-    run until 9.11 or 9.12; the model is told, and can read them.
+    run (a follow-up since the end-of-phase review: `run_code` doesn't get a skill's files); the
+    model is told, and can read them.
   - **You pick one from the / menu** ("/how", marked Skill): it joins the message as a chip, an
     attachment of the new kind `skill`, sent as a `<skill name="…">` block the model follows. A
     skill marked `disable-model-invocation: true` is only for you to pick, as in Claude Code.
@@ -2155,8 +2167,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     - **A fresh, signed-out visitor every time:** a session in memory only, cleared after each page,
       so no cookie or login reaches it and nothing it stores stays. Pages behind a sign-in come back
       as their sign-in page, and the chip says "hardly any text" rather than "may need JavaScript".
-    - **What the window can't do:** open windows, download, show dialogs (`alert()` returns at once),
-      ask for any permission, play sound or load images. For `fetch_page` the page can't leave its
+    - **What the window can't do:** print, open windows, download, show dialogs, ask for any
+      permission, play sound or load images. Since the end-of-phase review every page and frame in
+      it is sandboxed by a `Content-Security-Policy: sandbox allow-scripts allow-same-origin
+allow-forms` header the session adds: a page's `window.print()` had shown the Mac's print
+      panel, which `disableDialogs` doesn't cover, and Chromium enforces a sandbox in every frame
+      the page makes, where swapping `print` out from a script wouldn't reach them all. For `fetch_page` the page can't leave its
       site, by redirect or by script, as a plain fetch can't (Review 1); frames inside it may load
       other sites but never a link that isn't the web's. Local-only mode's guard covers its session,
       as every session.

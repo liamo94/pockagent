@@ -102,7 +102,7 @@ to check a port, Sonnet 5.5 through Claude Code said "I can run the check for yo
 said otherwise: Claude Code runs with its tools off, and the system prompt was only your custom
 instructions. The prompt goes first because it never changes, so the
 [prompt cache](prompt-caching.md) still matches when your instructions or a summary change after
-it. It goes away once a chat has tools (Phase 9). `outside-content.md` comes next, for the same
+it. It goes away once a chat has tools (Phase 9 gave them). `outside-content.md` comes next, for the same
 reason, in every chat. In a chat linked to a folder whose model can't change files,
 `needs-harness.md` follows: it asks the model to end a reply that needed changes there with a
 marker, which pockagent takes out to offer Claude Code or Codex (9.17); not in local-only mode,
