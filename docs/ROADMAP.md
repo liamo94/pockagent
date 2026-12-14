@@ -66,7 +66,10 @@ Live checks that show a macOS prompt or use Liam's apps or microphone are asked 
 6. **Suggestions in an empty chat.** Done (10.6): up to four, written by pockagent for the tab,
    Finder's files or what's copied (no model call), plus saved prompts that fit; clicking one
    attaches what it's about and fills in the composer.
-7. **Spotlight, Raycast and Alfred** (Liam). Ask pockagent from the launcher you already use.
+7. **Spotlight, Raycast and Alfred** (Liam). Done for Raycast and Alfred (10.7): an extension and a
+   workflow in `integrations/` that call the command-line tool and links. Spotlight's App Intents
+   need a release-signed app, so they're a follow-up (Ongoing → Better UX). The notes below are from
+   planning. Ask pockagent from the launcher you already use.
    Raycast and Alfred extensions can call the URL scheme (10.5) or the command-line tool (10.8).
    Spotlight in macOS 26 runs apps' App Intents, which need native code in the app bundle (an App
    Intents extension): check whether the Swift helper's build (Apple Intelligence, 6.21) can make
@@ -364,6 +367,11 @@ screen.
   - **Memory by relevance** (from 9.21). Every fact goes with every chat that uses memory. Once it
     passes a few dozen facts, keep an embedding of each (Apple's on-device ones through the helper,
     or a provider's) and send only the closest few to each message. Ask Liam which first.
+  - **Spotlight, Siri and Shortcuts actions** (from 10.7; needs release signing). An "Ask pockagent"
+    App Intent: built and indexed without Xcode, but macOS only runs a signed, installed app's
+    (DECISIONS, From elsewhere). With release signing, add it to the app bundle (a small native app
+    or extension that asks over the command-line socket), so Spotlight and Siri ask and Shortcuts
+    gets the reply back.
   - **Safari's private windows** (from 10.1). Safari's AppleScript doesn't say whether a window is
     private, so its tab can be offered from one. Find a way to tell (the window's Accessibility
     attributes, say) and offer nothing from one, as for Chromium browsers and Arc.

@@ -422,8 +422,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Use pockagent from elsewhere** (links shipped, 10.5; a Shortcuts action with 10.7).
   `pockagent://ask?q=…` fills in a new chat, `quick?q=…` the quick box, `chat/<id>` opens a chat;
   you send.
-- **Spotlight, Raycast and Alfred** (Phase 10). Ask from the launcher you already use: extensions
-  for Raycast and Alfred, and App Intents for Spotlight and Shortcuts.
+- **Raycast and Alfred** (shipped, 10.7). An extension and a workflow that ask through the
+  command-line tool, in `integrations/`.
+- **Spotlight, Siri and Shortcuts actions** (Ongoing, from 10.7; needs release signing). App
+  Intents that ask pockagent and hand back the reply.
 - **A command-line tool** (shipped, 10.8). `git diff | pockagent ask "review this"` prints the
   reply and keeps the chat in your history. It goes through the running app, which holds the keys;
   off until you turn it on.

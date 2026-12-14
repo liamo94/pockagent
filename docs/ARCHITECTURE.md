@@ -15,6 +15,7 @@ src/
              Builds the core pieces and connects them to the UI.
   preload/   Builds window.pockagent from the API method list.
   renderer/  The React UI.
+integrations/  Raycast and Alfred (10.7), which ask through the command-line tool.
 native/
   helper/    pockagent's Swift helper, for the macOS frameworks JavaScript can't reach (Apple
              Intelligence, transcription, reading scanned pages, shrinking pictures, your calendar

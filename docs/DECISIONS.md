@@ -2858,6 +2858,22 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
   - **A tool that asks waits for you in the app,** with its card and notification; the terminal
     says "Waiting for you in pockagent: run_code…". ⌃C closes the connection, which stops the
     reply. `pockagent open [ID]` shows the app or a chat.
+- **Launchers** (10.7, `integrations/`; Liam's answers): App Intents first, for Spotlight, Siri
+  and a Shortcuts action that hands back the reply; Raycast and Alfred files if they couldn't work.
+  Chats aren't listed in Spotlight's own index: they stay in the encrypted database.
+  - **App Intents need a release build.** Tried with a test app ("Intents Probe", one "Ask Probe"
+    action): built without Xcode (`swiftc -c` with `-emit-const-values` and the App Intents
+    protocols, then `xcrun appintentsmetadataprocessor` for `Metadata.appintents`), macOS's
+    indexer (`linkd`) took its actions from `~/Applications` (not from a temporary folder: "app not
+    found"). Ad hoc signed, it was "not trusted for binding"; signed with Liam's Apple Development
+    identity, Siri still "couldn't find an action or app". So the installed app has to be signed
+    (and likely notarized) for release first: a follow-up with release signing. The test app was
+    unregistered and deleted.
+  - **Raycast** (`integrations/raycast`): Ask pockagent runs the command-line tool and shows the
+    reply as it streams, to copy or paste (leaving stops it); Open in pockagent opens a
+    `pockagent://ask` link. **Alfred** (`integrations/alfred`, Powerpack): `pa question` shows the
+    reply in Large Type, ⌘↩ opens the link; `build.mjs` packs it. Neither launcher is installed on
+    this Mac, so they're untried there; what they call (the command line, links) is tested.
 
 ## Keyboard
 
