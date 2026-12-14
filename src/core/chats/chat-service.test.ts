@@ -2364,6 +2364,28 @@ describe('ChatService', () => {
     expect(moved.title).toBe((await store.getChat(chat.id))!.title)
   })
 
+  it('moves a pinned chat’s place and its tags to the new chat (11.1, 11.2)', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel)
+    const [first, chat, last] = [
+      await store.createChat(model),
+      await store.createChat(model),
+      await store.createChat(model),
+    ]
+    for (const c of [first, chat, last]) await store.setPinned(c.id, true)
+    await store.tagChats([chat.id], 'trips', true)
+    await service.send(chat.id, 'plan the trip', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+    const moved = await service.moveToNewChat(chat.id)
+    const pinned = (await store.listChats())
+      .filter((c) => c.pinned !== null)
+      .sort((a, b) => a.pinned! - b.pinned!)
+      .map((c) => c.id)
+    expect(pinned).toEqual([first.id, moved.id, last.id])
+    expect(moved.tags).toEqual(['trips'])
+  })
+
   it('replays the chat as the request sent it, without a summary written since', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
     const { store, service } = setup(chatModel)

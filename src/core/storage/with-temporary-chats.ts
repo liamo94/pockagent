@@ -45,6 +45,10 @@ export class WithTemporaryChats implements ChatStore {
   setPinned = (id: string, pinned: boolean): Promise<void> => this.chat(id).setPinned(id, pinned)
   /** A temporary chat is never pinned: no list shows it. */
   orderPinned = (ids: string[]): Promise<void> => this.saved.orderPinned(ids)
+  /** A temporary chat is never tagged: no list shows it. */
+  tagChats = (ids: string[], tag: string, on: boolean): Promise<void> => this.saved.tagChats(ids, tag, on)
+  renameTag = (from: string, to: string): Promise<void> => this.saved.renameTag(from, to)
+  deleteTag = (tag: string): Promise<string[]> => this.saved.deleteTag(tag)
 
   async deleteChat(id: string): Promise<void> {
     const store = this.chat(id)

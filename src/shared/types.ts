@@ -245,6 +245,8 @@ export interface Chat extends Timestamps {
   unarchivedAt: number | null
   /** Its place among pinned chats (11.1), lowest first, or null when it isn't pinned. */
   pinned: number | null
+  /** Labels you gave it (11.2, shared/tags.ts), in the order you added them. */
+  tags: string[]
   /** When its newest message was added (or it was made). Lists sort by this, not `updatedAt`. */
   lastActiveAt: number
   /** Its own system prompt, sent in place of your custom instructions. Null uses them; '' sends none. */

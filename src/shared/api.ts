@@ -126,6 +126,13 @@ export interface PockagentApi {
     unpin(chatId: string): Promise<void>
     /** Puts the pinned chats in this order, after a drag. */
     orderPinned(chatIds: string[]): Promise<void>
+    /** Adds a tag to these chats (11.2), and takes it off; several at once for Undo. */
+    tag(chatIds: string[], tag: string): Promise<void>
+    untag(chatIds: string[], tag: string): Promise<void>
+    /** Calls a tag something else on every chat with it (Settings → Tags). */
+    renameTag(from: string, to: string): Promise<void>
+    /** Takes a tag off every chat. Resolves to the chats it was on, for Undo. */
+    deleteTag(tag: string): Promise<string[]>
     search(query: string): Promise<SearchResult[]>
     /** The project or folder the sidebar shows the chats of (8.7), or null for all. */
     filter(): Promise<ChatFilter | null>
@@ -793,6 +800,10 @@ export const API_METHODS = {
     pin: true,
     unpin: true,
     orderPinned: true,
+    tag: true,
+    untag: true,
+    renameTag: true,
+    deleteTag: true,
     search: true,
     filter: true,
     setFilter: true,

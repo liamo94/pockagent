@@ -554,3 +554,7 @@ Import is tried on Liam's own exports, in a scratch data folder.
   (archived, deleted for Undo, outside the sidebar's filter), where they had shared numbers and
   came back out of order; a chat you unarchive, or bring back with Undo, isn't archived again the
   next day; a pinned row being renamed no longer drags, so the mouse selects its text. #247
+- **11.2 Tags:** names you give a chat from ⌘K's Tag chat… or its ⋯ menu, shown on rows, one at a
+  time in the sidebar's filter, found by search, renamed and deleted in Settings → Tags; chosen
+  over hand-filed folders, as "folder" means a chat's working folder. Move to a new chat now keeps
+  a pinned chat's place in Pinned, and Fork and Move keep tags. #248

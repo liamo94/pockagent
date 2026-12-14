@@ -73,6 +73,7 @@ import {
   type ChatCycle,
 } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
+import { sameTag } from '@shared/tags'
 import { api, reportErrors } from './api'
 import { shrinkImage } from './attachments'
 import { keepMasks, maskForNewChat, moveMasks } from './secrets'
@@ -93,6 +94,7 @@ export type PalettePage =
   | 'chat'
   | 'running'
   | 'rename'
+  | 'tags'
   | 'appearance'
   | 'shortcuts'
   | 'info'
@@ -536,6 +538,10 @@ interface Actions {
   pinChat(chat: Chat): void
   /** Unpins a chat, with Undo, which puts it back where it was. */
   unpinChat(chat: Chat): void
+  /** Calls a tag something else on every chat (11.2), keeping the sidebar on it if it showed it. */
+  renameTag(from: string, to: string): void
+  /** Takes a tag off every chat, with Undo. */
+  deleteTag(tag: string): void
   /** Deletes a chat, with Undo. Deleting the open chat starts a new one. */
   deleteChat(chat: Chat): void
   /** Brings back a deleted chat, opening it if `open`. */
@@ -1665,6 +1671,25 @@ export const useStore = create<StoreState>()((set, get) => {
           onClick: () => reportErrors(api.chats.pin(chat.id).then(() => api.chats.orderPinned(order))),
         },
       })
+    },
+
+    renameTag(from, to) {
+      const filter = get().chatFilter
+      reportErrors(
+        api.chats.renameTag(from, to).then(() => {
+          if (filter?.kind === 'tag' && sameTag(filter.name, from)) get().setChatFilter({ kind: 'tag', name: to })
+        }),
+      )
+    },
+
+    deleteTag(tag) {
+      const filter = get().chatFilter
+      api.chats.deleteTag(tag).then((ids) => {
+        if (filter?.kind === 'tag' && sameTag(filter.name, tag)) get().setChatFilter(null)
+        toast(`Deleted the tag “${tag}” from ${ids.length} ${ids.length === 1 ? 'chat' : 'chats'}.`, {
+          action: { label: 'Undo', onClick: () => reportErrors(api.chats.tag(ids, tag)) },
+        })
+      }, reportErrors)
     },
 
     deleteChat(chat) {

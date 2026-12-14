@@ -11,7 +11,7 @@ import {
 } from './commands'
 import type { Chat, Message } from './types'
 
-const chat = { id: 'c1', title: 'Chat', archivedAt: null, pinned: null } as Chat
+const chat = { id: 'c1', title: 'Chat', archivedAt: null, pinned: null, tags: [] as string[] } as Chat
 const message = (role: Message['role']): Message =>
   ({ id: role, role, parts: [{ type: 'text', text: 'hi' }], status: 'complete' }) as Message
 
@@ -194,6 +194,7 @@ describe('COMMANDS', () => {
       'Rename chat…',
       'Archive chat',
       'Pin chat',
+      'Tag chat…',
       'Delete chat',
       'Copy summary of chat',
       'Compact chat',
@@ -287,6 +288,13 @@ describe('COMMANDS', () => {
     expect(titles({ ...chat, temporary: true })).toEqual([])
   })
 
+  it('tag a saved chat, saying the tags it has (11.2)', () => {
+    const titles = (c: Chat): string[] => shown({ ...base, chat: c }).filter((t) => /^tag/i.test(t))
+    expect(titles(chat)).toEqual(['Tag chat…'])
+    expect(titles({ ...chat, tags: ['tax', 'receipts'] })).toEqual(['Tags: #tax #receipts'])
+    expect(titles({ ...chat, temporary: true })).toEqual([])
+  })
+
   it('go back to the chat from a view over it, and close Settings with its own keys', () => {
     expect(shown(base)).not.toContain('Back to chat')
     expect(shown({ ...base, view: 'usage' })).toEqual(expect.arrayContaining(['Back to chat', 'Settings…']))
@@ -375,7 +383,7 @@ describe('paletteCommands', () => {
   })
 
   it('says why a command you searched for doesn’t apply, after the ones that do', () => {
-    const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
+    const chat = { id: 'c1', title: 'Chat', archivedAt: null, tags: [] as string[] } as Chat
     const ctx = { ...base, chat, messages: [message('user')] }
     expect(reasons(ctx, '')).toEqual([])
     expect(reasons(ctx, 'compact')).toEqual(['Compact chat · needs a longer chat'])
@@ -402,7 +410,7 @@ describe('paletteCommands', () => {
 })
 
 describe('suggestedCommands', () => {
-  const chat = { id: 'c1', title: 'Chat', archivedAt: null } as Chat
+  const chat = { id: 'c1', title: 'Chat', archivedAt: null, tags: [] as string[] } as Chat
   const reply = (status: Message['status'], finishReason?: string): Message =>
     ({ id: 'r', role: 'assistant', parts: [{ type: 'text', text: 'hi' }], status, finishReason }) as Message
   const withReply = (m: Message): CommandContext => ({ ...base, chat, messages: [message('user'), m], lastReply: 'hi' })

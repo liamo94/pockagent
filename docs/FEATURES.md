@@ -207,7 +207,10 @@ code (closing fences, ↩ and Tab inside a code block).
   separate star was dropped: it would only have been a second mark.
 - **Drag a chat into Pinned** (Ongoing, from 11.1). Dragging a row from the list onto the Pinned
   section pins it there, and dragging one out unpins it.
-- **Folders or tags** (Phase 11).
+- **Tags** (shipped, 11.2). Give a chat tags ("tax", "travel") from ⌘K's Tag chat… or its ⋯ menu;
+  rows show them, the sidebar's filter shows one tag's chats, search finds them, and Settings →
+  Tags renames and deletes them. Hand-filed folders were left out: "folder" already means a chat's
+  working folder.
 - **Search filters** (Phase 11): by model, date and attachments.
 - **Active chats first in search** (shipped). Archived chats stay searchable but come after the
   ones you use, so an old archived match can't push them down or past the 50 results.

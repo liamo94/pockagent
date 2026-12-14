@@ -93,6 +93,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'jump', label: 'Memory', section: 'Memory', words: ['facts', 'remember'] },
   { kind: 'jump', label: 'Personas', section: 'Personas' },
   { kind: 'jump', label: 'Projects', section: 'Projects', words: ['folders'] },
+  { kind: 'jump', label: 'Tags', section: 'Tags', words: ['labels', 'rename tag', 'delete tag'] },
   { kind: 'jump', label: 'Saved prompts', section: 'Saved prompts' },
   { kind: 'jump', label: 'Tools', section: 'Tools', words: ['allow', 'approval', 'always allowed'] },
   { kind: 'switch', key: 'webSearch', label: 'Web search', section: 'Tools', words: ['internet', 'google'] },

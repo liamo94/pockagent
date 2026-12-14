@@ -1,16 +1,18 @@
-import { ArchiveIcon, FolderIcon, FolderOpenIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
-import { chatPlace, filterChoices, filterName, inFilter, placeMatches } from '@shared/chat-filter'
+import { ArchiveIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
+import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import type { SearchResult } from '@shared/types'
 import { isListed, sidebarOrder } from '@shared/recent-chats'
+import { sameTag } from '@shared/tags'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
 import { linkChat } from '@/lib/link-chat'
 import { useChatStatus, useStore } from '@/lib/store'
+import { FilterIcon } from '../FilterIcon'
 import { Highlight } from '../Highlight'
 import { StatusDot } from '../StatusDot'
 import { ActionsHint } from './actions'
@@ -37,6 +39,8 @@ interface ChatRow {
   pinned?: boolean
   /** Its project's or folder's name (8.7). */
   place?: string | null
+  /** Its tags (11.2), apart from the one the list is filtered to. */
+  tags?: string[]
 }
 
 /** Opens a chat, or a search hit's message in it, on its own branch if that isn't the one on screen. */
@@ -91,6 +95,8 @@ export function ChatList({
     return chat ? chatPlace(chat, projects) : null
   }
   const isPinned = (id: string): boolean => chats.some((c) => c.id === id && c.pinned !== null)
+  const tagsOf = (id: string): string[] =>
+    (chats.find((c) => c.id === id)?.tags ?? []).filter((t) => filter?.kind !== 'tag' || !sameTag(t, filter.name))
   const row = (c: (typeof chats)[number]): ChatRow => ({
     id: c.id,
     title: c.title,
@@ -98,6 +104,7 @@ export function ChatList({
     lastActiveAt: c.lastActiveAt,
     pinned: c.pinned !== null,
     place: placeOf(c.id),
+    tags: tagsOf(c.id),
   })
   const searched: ChatRow[] = (results ? byPicks(results, rank) : [])
     .filter((r) => chats.some((c) => c.id === r.chatId))
@@ -110,8 +117,10 @@ export function ChatList({
       archived: r.archived,
       pinned: isPinned(r.chatId),
       place: placeOf(r.chatId),
+      tags: tagsOf(r.chatId),
     }))
-  // Then the chats whose project or folder matches (8.7): "mangle" finds the ones in ~/dev/mangle.
+  // Then the chats whose project, folder or tag matches (8.7, 11.2): "mangle" finds the ones in
+  // ~/dev/mangle, "tax" the ones tagged #tax.
   const rows: ChatRow[] = results
     ? [
         ...searched,
@@ -182,11 +191,11 @@ export function FolderChatsPage({ query }: PageProps) {
     <CommandGroup heading="Chats in">
       {choices.map((c) => (
         <CommandItem
-          key={c.filter.kind === 'project' ? c.filter.id : c.filter.path}
-          value={`folder-chats:${c.filter.kind === 'project' ? c.filter.id : c.filter.path}`}
+          key={filterKey(c.filter)}
+          value={`folder-chats:${filterKey(c.filter)}`}
           onSelect={() => pick(c.filter)}
         >
-          {c.filter.kind === 'project' ? <FolderOpenIcon /> : <FolderIcon />}
+          <FilterIcon filter={c.filter} />
           <div className="min-w-0 flex-1">
             <div className="truncate">{c.name}</div>
             <div className="truncate text-xs text-muted-foreground">{c.where}</div>
@@ -263,6 +272,11 @@ function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
       </div>
       <ActionsHint />
       {chat.place && <span className="max-w-24 truncate text-xs text-muted-foreground">{chat.place}</span>}
+      {chat.tags && chat.tags.length > 0 && (
+        <span className="max-w-24 truncate text-xs text-muted-foreground">
+          {chat.tags.map((t) => `#${t}`).join(' ')}
+        </span>
+      )}
       {chat.archived ? (
         <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />
       ) : (

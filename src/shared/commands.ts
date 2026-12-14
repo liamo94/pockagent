@@ -861,6 +861,16 @@ export const COMMANDS = [
   },
   { id: 'unpin-chat', title: 'Unpin chat', runsIn: 'window', when: (ctx) => !!ctx.chat && ctx.chat.pinned !== null },
   {
+    id: 'tag-chat',
+    title: 'Tag chat…',
+    // Says the chat's tags once it has some: "Tags: #tax #receipts".
+    label: (ctx) => (ctx.chat?.tags.length ? `Tags: ${ctx.chat.tags.map((t) => `#${t}`).join(' ')}` : 'Tag chat…'),
+    runsIn: 'window',
+    // A temporary chat is in no list, so a tag would show nowhere.
+    when: (ctx) => !!ctx.chat && !ctx.chat.temporary,
+    aliases: ['tags', 'label', 'add tag', 'untag'],
+  },
+  {
     id: 'delete-chat',
     title: 'Delete chat',
     runsIn: 'window',
