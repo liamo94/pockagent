@@ -986,6 +986,16 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - The new chat keeps the model and system prompt you'd set for it, either way.
   - The shot is shrunk like any pasted image, so it costs the same tokens as pasting it.
 - **Expanding:** ⌘⇧E grows the same window into a bigger view with a chat sidebar. There's no second window.
+  - **It fades through** (12.3, Liam's choice): the content fades out in 70 ms, the window changes
+    size in one step (`setBounds` without macOS's animation), and the content fades back in with
+    the new layout, sidebar and all, in 120 ms, about 180 ms in all. The window's own background
+    stays, since it's transparent with vibrancy behind it: fading the whole window would flash the
+    desktop. Main waits 70 ms after sending `window-resizing` before changing size (`FADE_OUT_MS`
+    in `main/window.ts`), and `window-mode` brings the content back. A second ⌘⇧E during the fade
+    turns it back; the UI comes back by itself after a second, should the new size never come.
+  - Before, macOS animated the window's frame while the page laid itself out again on every frame,
+    so text rewrapped as the window grew and the sidebar popped in partway. With Reduce Motion it's
+    the same fade, which doesn't move anything.
 - **Settings** is a page inside the chat window, not a separate window. At its foot, a line
   points to Mangle on the App Store: "If you like pockagent, you'll like Mangle".
 - **No Dock icon.** Launch at login is off by default.

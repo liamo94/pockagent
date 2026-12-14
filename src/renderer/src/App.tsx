@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
 import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
@@ -92,6 +93,7 @@ export function App() {
   const ready = useStore((s) => s.ready)
   const view = useStore((s) => s.view)
   const expanded = useStore((s) => s.expanded)
+  const resizing = useStore((s) => s.resizing)
   const sidebarHidden = useStore((s) => s.sidebarHidden)
   const theme = useStore((s) => s.settings?.theme ?? 'mangle')
   const providers = useStore((s) => s.providers)
@@ -120,22 +122,30 @@ export function App() {
   return (
     <TooltipProvider delayDuration={500}>
       <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background">
-        <Header />
-        <div className="flex min-h-0 flex-1">
-          {expanded && !sidebarHidden && hasKey && view === 'chat' && <Sidebar />}
-          {view === 'settings' ? (
-            <SettingsView />
-          ) : view === 'inspector' ? (
-            <InspectorView />
-          ) : view === 'usage' ? (
-            <UsageView />
-          ) : view === 'tool-log' ? (
-            <ToolLogView />
-          ) : hasKey ? (
-            <ChatView />
-          ) : (
-            <Welcome />
+        {/* ⌘⇧E fades this out, changes size in one step, and fades it in with the new layout (12.3). */}
+        <div
+          className={cn(
+            'flex min-h-0 flex-1 flex-col transition-opacity ease-out',
+            resizing ? 'opacity-0 duration-[70ms]' : 'duration-[120ms]',
           )}
+        >
+          <Header />
+          <div className="flex min-h-0 flex-1">
+            {expanded && !sidebarHidden && hasKey && view === 'chat' && <Sidebar />}
+            {view === 'settings' ? (
+              <SettingsView />
+            ) : view === 'inspector' ? (
+              <InspectorView />
+            ) : view === 'usage' ? (
+              <UsageView />
+            ) : view === 'tool-log' ? (
+              <ToolLogView />
+            ) : hasKey ? (
+              <ChatView />
+            ) : (
+              <Welcome />
+            )}
+          </div>
         </div>
       </div>
       <CommandPalette />

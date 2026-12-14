@@ -1,6 +1,6 @@
 // Launches the built app (pnpm build) for screenshots, on a scratch data folder, with everything
 // that reaches outside the app blocked: paste back, the clipboard, opening links and files.
-/* global window */
+/* global window, setTimeout */
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -41,7 +41,10 @@ export async function launch(dataDir) {
     env: { ...process.env, POCKAGENT_DATA_DIR: dataDir },
   })
   await app.evaluate(
-    ({ ipcMain }, blocked) => {
+    async ({ ipcMain }, blocked) => {
+      // Main registers it once the chats are open, a moment after launch.
+      for (let i = 0; i < 200 && !ipcMain._invokeHandlers.has('pockagent:invoke'); i++)
+        await new Promise((resolve) => setTimeout(resolve, 50))
       const handler = ipcMain._invokeHandlers.get('pockagent:invoke')
       if (!handler) throw new Error('no pockagent:invoke handler')
       const skip = new Set(blocked)
