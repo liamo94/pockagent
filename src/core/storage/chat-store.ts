@@ -83,6 +83,8 @@ export const KEEP_DELETED_BRIEFLY_FOR = 60 * 60 * 1000
 export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   temporary?: boolean
   previousModel?: ModelRef | null
+  /** Its tags (11.2), from the chat it's a copy of. */
+  tags?: string[]
   folder?: string | null
   /** Whether it searches the web (9.4), or null for the default. */
   webSearch?: boolean | null
@@ -155,6 +157,15 @@ export interface ChatStore {
    * not given (archived, or outside the sidebar's filter) keep theirs. Chats not pinned are left alone.
    */
   orderPinned(ids: string[]): Promise<void>
+  /**
+   * Adds a tag to these chats (11.2), or takes it off with `on` false. Chats that have it already,
+   * or don't, stay as they are.
+   */
+  tagChats(ids: string[], tag: string, on: boolean): Promise<void>
+  /** Calls a tag something else on every chat with it, deleted ones too, merging into `to` if it's a tag already. */
+  renameTag(from: string, to: string): Promise<void>
+  /** Takes a tag off every chat, deleted ones too. Resolves to the chats it was on, for Undo. */
+  deleteTag(tag: string): Promise<string[]>
   deleteChat(id: string): Promise<void>
   /** Undoes deleteChat: brings back the chat with the messages and attachments deleted along with it. */
   restoreChat(id: string): Promise<void>

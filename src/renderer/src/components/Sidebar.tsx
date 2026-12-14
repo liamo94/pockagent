@@ -3,8 +3,6 @@ import {
   ArchiveIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  FolderIcon,
-  FolderOpenIcon,
   MoreHorizontalIcon,
   PinIcon,
   PlusIcon,
@@ -13,9 +11,18 @@ import {
   TimerIcon,
   XIcon,
 } from 'lucide-react'
-import { chatPlace, filterChoices, filterName, inFilter, placeMatches, type ChatFilter } from '@shared/chat-filter'
+import {
+  chatPlace,
+  filterChoices,
+  filterKey,
+  filterName,
+  inFilter,
+  placeMatches,
+  type ChatFilter,
+} from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { movePinned, pinnedChats, sidebarOrder } from '@shared/recent-chats'
+import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
@@ -25,13 +32,15 @@ import { runCommand } from '@/lib/commands'
 import { groupByDate, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { FilterIcon } from './FilterIcon'
 import { Highlight } from './Highlight'
 import { InlineEdit } from './InlineEdit'
 import { StatusDot } from './StatusDot'
 
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
- * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered.
+ * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered,
+ * and its tags follow (11.2), apart from the one the list is filtered to.
  * A pinned chat's row has `move`, to move it up or down the Pinned section (11.1) from its menu,
  * and drags, apart from while it's being renamed, so the mouse can select the name's text.
  */
@@ -56,6 +65,8 @@ function ChatRow({
   const pinChat = useStore((s) => s.pinChat)
   const unpinChat = useStore((s) => s.unpinChat)
   const deleteChat = useStore((s) => s.deleteChat)
+  const filter = useStore((s) => s.chatFilter)
+  const tags = chat.tags.filter((t) => filter?.kind !== 'tag' || !sameTag(t, filter.name))
   const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
 
@@ -93,6 +104,11 @@ function ChatRow({
       {place && rename.draft === null && (
         <span className="max-w-20 shrink-0 truncate text-[10px] text-muted-foreground">{place}</span>
       )}
+      {tags.length > 0 && rename.draft === null && (
+        <span className="max-w-24 shrink-0 truncate text-[10px] text-muted-foreground">
+          {tags.map((t) => `#${t}`).join(' ')}
+        </span>
+      )}
       {searching && chat.archivedAt && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
       {searching && !chat.archivedAt && chat.pinned !== null && (
         <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
@@ -120,6 +136,13 @@ function ChatRow({
           }}
         >
           <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
+          {!chat.temporary && (
+            <DropdownMenuItem
+              onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
+            >
+              Tags…
+            </DropdownMenuItem>
+          )}
           {!chat.temporary && (
             <DropdownMenuItem
               onSelect={() => {
@@ -316,8 +339,8 @@ function PinnedChats({ chats, placeOf }: { chats: Chat[]; placeOf: (chat: Chat) 
 }
 
 /**
- * The sidebar's filter (8.7): "All chats", or a project or folder, picked from your projects and
- * the folders chats are linked to. × goes back to all.
+ * The sidebar's filter (8.7): "All chats", or a project, folder or tag (11.2), picked from your
+ * projects, the folders chats are linked to and your tags. × goes back to all.
  */
 function FilterChip({ filter }: { filter: ChatFilter | null }) {
   const chats = useStore((s) => s.chats)
@@ -340,11 +363,7 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
               filter ? 'border-teal/50 text-foreground' : 'text-muted-foreground',
             )}
           >
-            {filter?.kind === 'project' ? (
-              <FolderOpenIcon className="size-3 shrink-0" />
-            ) : (
-              <FolderIcon className="size-3 shrink-0" />
-            )}
+            <FilterIcon filter={filter} className="size-3 shrink-0" />
             <span className="truncate">{name}</span>
             <ChevronDownIcon className="size-3 shrink-0" />
           </button>
@@ -353,11 +372,11 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
           <DropdownMenuItem onSelect={() => setChatFilter(null)}>All chats</DropdownMenuItem>
           {choices.map((choice) => (
             <DropdownMenuItem
-              key={choice.filter.kind === 'project' ? choice.filter.id : choice.filter.path}
+              key={filterKey(choice.filter)}
               onSelect={() => setChatFilter(choice.filter)}
               title={choice.where}
             >
-              {choice.filter.kind === 'project' ? <FolderOpenIcon /> : <FolderIcon />}
+              <FilterIcon filter={choice.filter} />
               <span className="min-w-0 flex-1 truncate">{choice.name}</span>
               <span className="text-xs text-muted-foreground">{choice.chats}</span>
             </DropdownMenuItem>

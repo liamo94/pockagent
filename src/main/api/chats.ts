@@ -5,6 +5,7 @@ import { app } from 'electron'
 import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
 import { readFilter } from '@shared/chat-filter'
+import { tagName } from '@shared/tags'
 import { keepChatsFor } from '@shared/settings'
 import { harnessModel } from '@shared/needs-harness'
 import type { AppContext } from '../app-context'
@@ -27,6 +28,13 @@ export const HANDOFF = 'handoff'
  */
 export const clearEditorCopies = (): void =>
   rmSync(join(app.getPath('temp'), 'pockagent'), { recursive: true, force: true })
+
+/** A tag's name as the UI sent it, tidied (shared/tags.ts): it can't be empty. */
+function checkedTag(typed: string): string {
+  const name = tagName(typed)
+  if (!name) throw new Error('A tag needs a name.')
+  return name
+}
 
 export const chatsApi = ({ store, chats, providers, settings, chatWindow, state }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
@@ -126,6 +134,10 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   pin: (chatId) => store.setPinned(chatId, true),
   unpin: (chatId) => store.setPinned(chatId, false),
   orderPinned: (chatIds) => store.orderPinned(chatIds),
+  tag: (chatIds, tag) => store.tagChats(chatIds, checkedTag(tag), true),
+  untag: (chatIds, tag) => store.tagChats(chatIds, tag, false),
+  renameTag: (from, to) => store.renameTag(from, checkedTag(to)),
+  deleteTag: (tag) => store.deleteTag(tag),
   search: (query) => store.search(query),
   filter: async () => state.chatFilter(),
   setFilter: async (filter) => state.setChatFilter(readFilter(filter)),

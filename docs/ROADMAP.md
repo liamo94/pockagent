@@ -57,7 +57,9 @@ folders.
    them (drag, or Move up and Move down, to reorder), from a row's ⋯ menu and ⌘K, with Undo. ⌘1 to
    ⌘9 go to pinned chats, then the newest. Keep chats never erases a pinned chat. Star was dropped:
    one mark is enough.
-2. **Folders or tags.**
+2. **Tags.** Done (11.2): tags you give a chat from ⌘K's Tag chat… or its ⋯ menu, shown on rows,
+   one tag at a time in the sidebar's filter, found by search, renamed and deleted in Settings →
+   Tags. Hand-filed folders were dropped: "folder" already means a chat's working folder.
 3. **Search filters:** by model, date, and chats with attachments.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
 5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,

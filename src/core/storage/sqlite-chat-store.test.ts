@@ -374,6 +374,31 @@ describe('SqliteChatStore', () => {
     expect(await pins()).toEqual({ [a.id]: null, [b.id]: 1, [c.id]: 2 })
   })
 
+  it('tags chats, renames a tag and deletes it, whatever its case (11.2)', async () => {
+    const [a, b, c] = [await store.createChat(model), await store.createChat(model), await store.createChat(model)]
+    const tags = async (): Promise<string[][]> =>
+      Promise.all([a, b, c].map(async (x) => (await store.getChat(x.id))?.tags ?? ['(deleted)']))
+    await store.tagChats([a.id, b.id], 'tax', true)
+    await store.tagChats([b.id], 'Tax', true)
+    await store.tagChats([b.id, c.id], 'money', true)
+    expect(await tags()).toEqual([['tax'], ['tax', 'money'], ['money']])
+    await store.tagChats([b.id], 'TAX', false)
+    expect(await tags()).toEqual([['tax'], ['money'], ['money']])
+
+    // Renaming into a tag a chat has already merges them; a deleted chat's tags change too.
+    await store.tagChats([b.id], 'tax', true)
+    await store.deleteChat(c.id)
+    await store.renameTag('money', 'Tax')
+    expect(await tags()).toEqual([['tax'], ['Tax'], ['(deleted)']])
+    await store.restoreChat(c.id)
+    expect((await store.getChat(c.id))!.tags).toEqual(['Tax'])
+
+    expect((await store.deleteTag('tax')).sort()).toEqual([a.id, b.id, c.id].sort())
+    expect(await tags()).toEqual([[], [], []])
+    // A new chat can start with tags, as a copy of another does.
+    expect((await store.createChat(model, { tags: ['trips'] })).tags).toEqual(['trips'])
+  })
+
   it('reorders some pinned chats in their own places, leaving the others in theirs (11.1)', async () => {
     const [a, b, c, d] = [
       await store.createChat(model),

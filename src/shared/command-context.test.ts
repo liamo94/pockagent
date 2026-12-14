@@ -20,6 +20,7 @@ const chat = (id: string, archivedAt: number | null = null): Chat =>
     title: id,
     archivedAt,
     pinned: null,
+    tags: [] as string[],
     folder: null,
     model: { providerId: 'anthropic', modelId: 'opus' },
   }) as Chat

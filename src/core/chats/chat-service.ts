@@ -734,14 +734,27 @@ export class ChatService {
       usage: summary.usage,
     })
     await store.setArchived(chatId, true)
+    if (chat.pinned !== null) await this.movePin(chatId, moved.id)
     return (await store.getChat(moved.id))!
   }
 
-  /** A new chat with `chat`'s model, level, system prompt, persona, folder, memory switch and pins. */
+  /** A pinned chat's place in Pinned (11.1) goes to `to`, which carries on from it. */
+  private async movePin(from: string, to: string): Promise<void> {
+    const { store } = this.deps
+    await store.setPinned(to, true)
+    const order = (await store.listChats())
+      .filter((c) => c.pinned !== null && c.id !== to)
+      .sort((a, b) => a.pinned! - b.pinned!)
+      .map((c) => (c.id === from ? to : c.id))
+    await store.orderPinned(order)
+    await store.setPinned(from, false)
+  }
+
+  /** A new chat with `chat`'s model, level, system prompt, persona, folder, tags, memory switch and pins. */
   private async copyChat(chat: Chat, title: string): Promise<Chat> {
     const { store } = this.deps
-    const { systemPrompt, reasoning, personaId, folder } = chat
-    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId, folder })
+    const { systemPrompt, reasoning, personaId, folder, tags } = chat
+    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId, folder, tags })
     await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
     for (const pin of await store.listPins(chat.id)) {
       await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })

@@ -23,6 +23,7 @@ import {
   SettingsIcon,
   SquareArrowOutUpRightIcon,
   StarIcon,
+  TagIcon,
   Trash2Icon,
   DownloadIcon,
   ZapIcon,
@@ -117,6 +118,9 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
           <PencilLineIcon />,
           () => void s.openChat(chat.id).then(() => s.openPalette('rename')),
         ),
+        ...(chat.temporary
+          ? []
+          : [act('tags', 'Tags…', <TagIcon />, () => void s.openChat(chat.id).then(() => s.openPalette('tags')))]),
         ...(chat.pinned !== null
           ? [act('unpin', 'Unpin', <PinOffIcon />, () => s.unpinChat(chat))]
           : chat.archivedAt || chat.temporary

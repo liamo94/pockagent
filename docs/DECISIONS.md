@@ -428,6 +428,7 @@ something, and paste the answer back where you were.
   - Move to a new chat (⌘K, Chat info) summarises the chat, starts a new one with that summary
     (shown as Summarised, as compaction's is) and the same settings and pins, opens it, and
     archives the old one, which stays searchable. It's only as a summary: not the last few turns.
+    Both keep the chat's tags (11.2), and a pinned chat's new one takes its place in Pinned (11.1).
   - Your messages and replies both keep their less used actions under ⋯: Pin to chat, Remember…
     and Fork from here.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
@@ -2486,6 +2487,29 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **Keep chats never erases a pinned chat** (Liam's choice): pinning means you want it. The
     purge skips it, "Erase 42 chats?" doesn't count it, and the setting's note says so. A pinned
     chat you delete still goes, as any deleted chat does.
+- **Tags** (11.2, Liam's choices, all as recommended): names you give a chat by hand ("tax",
+  "travel"), several to a chat, for grouping chats that have no folder.
+  - **Tags, not hand-filed folders or nothing.** "Folder" already means a chat's working folder
+    (8.1), and projects (8.6) group the chats of a folder, so a second kind of folder would make
+    the word mean two things. Most chats that aren't about code have no folder, and pins and
+    search alone don't group them.
+  - **Tagging:** ⌘K's "Tag chat…" (it says "Tags: #tax #travel" once there are some) opens a page
+    of your tags, the chat's own first and ticked. Picking one adds it or takes it off and ⌘K stays
+    open for the next; a name that isn't a tag yet is offered as "New tag “…”". The same page opens
+    from "Tags…" in a sidebar row's ⋯ menu and a chat result's action panel. No default shortcut,
+    like Pin. A temporary chat can't be tagged, as no list shows it.
+  - **A tag is just its name** on the chats (`chats.tags`, a JSON list, `shared/tags.ts`): it
+    exists while a chat has it. Names are case-insensitive ("Tax" is "tax", spelled as you first
+    wrote it), lose a leading `#`, and stop at 40 characters.
+  - **Rows show them** small and grey after the title, where the project name goes ("#tax"), in
+    the sidebar and ⌘K's chat lists, apart from the tag the list is filtered to.
+  - **The sidebar's filter** (8.7) lists your tags after projects and folders, each with its count,
+    and shows one thing at a time. The Pinned section, ⌥⌘↑ and ⌥⌘↓ follow it as they do a folder.
+    Open chat… and the sidebar's search find chats by a tag's name too, with or without the `#`.
+  - **Settings → Tags** lists each with its count, to rename (into another tag merges them, and a
+    sidebar showing it follows) or delete, with Undo. Renaming and deleting reach deleted chats
+    too, so Undo of a delete doesn't bring an old name back.
+  - **Not sent to the model:** a tag is for you, like the chat's title.
   - **Search lists active chats first,** then archived ones, each by how well they match (title
     matches first), in the sidebar and ⌘K, with an Archived icon on those rows. Archived chats
     are put last inside each query too, before its limit (20 title matches, 50 message matches),

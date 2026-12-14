@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { messageText } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
+import { renamedTag, sameTag, withoutTag, withTag } from '@shared/tags'
 import type {
   ClipboardEntry,
   AppRef,
@@ -342,6 +343,8 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN pinned INTEGER;`,
   // When a chat last came back from Archived, so archiving by itself (11.13) counts from then.
   `ALTER TABLE chats ADD COLUMN unarchived_at INTEGER;`,
+  // Tags (11.2): the names you gave a chat, as a JSON array.
+  `ALTER TABLE chats ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';`,
 ]
 
 /**
@@ -441,6 +444,7 @@ interface ChatRow {
   archived_at: number | null
   unarchived_at: number | null
   pinned: number | null
+  tags: string
   system_prompt: string | null
   reasoning: ReasoningLevel
   persona_id: string | null
@@ -637,6 +641,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   deletedAt: row.deleted_at,
   archivedAt: row.archived_at,
   unarchivedAt: row.unarchived_at,
+  tags: JSON.parse(row.tags) as string[],
   pinned: row.pinned,
   lastActiveAt: row.last_active_at,
   systemPrompt: row.system_prompt,
@@ -816,8 +821,8 @@ export class SqliteChatStore implements ChatStore {
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
             previous_provider_id, previous_model_id, folder, web_search, mcp_off, works_in_folder, task,
-            created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            tags, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -833,6 +838,7 @@ export class SqliteChatStore implements ChatStore {
         JSON.stringify(settings.mcpOff ?? []),
         settings.worksInFolder ? 1 : 0,
         settings.task ? 1 : 0,
+        JSON.stringify(settings.tags ?? []),
         now,
         now,
       )
@@ -937,6 +943,47 @@ export class SqliteChatStore implements ChatStore {
     const update = this.db.prepare('UPDATE chats SET pinned = ?, updated_at = ? WHERE id = ?')
     this.db.transaction(() => order.forEach((id, i) => moved.includes(id) && update.run(i, now, id)))()
     for (const id of moved) this.changed(id)
+  }
+
+  async tagChats(ids: string[], tag: string, on: boolean): Promise<void> {
+    await this.retag(ids, (tags) => (on ? withTag(tags, tag) : withoutTag(tags, tag)))
+  }
+
+  async renameTag(from: string, to: string): Promise<void> {
+    await this.retag(this.chatsTagged(from), (tags) => renamedTag(tags, from, to))
+  }
+
+  async deleteTag(tag: string): Promise<string[]> {
+    const ids = this.chatsTagged(tag)
+    await this.retag(ids, (tags) => withoutTag(tags, tag))
+    return ids
+  }
+
+  /** The chats with `tag`, deleted ones too. */
+  private chatsTagged(tag: string): string[] {
+    const rows = this.db.prepare(`SELECT id, tags FROM chats WHERE tags != '[]'`).all() as {
+      id: string
+      tags: string
+    }[]
+    return rows.filter((r) => (JSON.parse(r.tags) as string[]).some((t) => sameTag(t, tag))).map((r) => r.id)
+  }
+
+  /** Changes these chats' tags in one write, telling listeners about the ones that changed. */
+  private async retag(ids: string[], change: (tags: string[]) => string[]): Promise<void> {
+    const now = this.now()
+    const read = this.db.prepare('SELECT tags FROM chats WHERE id = ?')
+    const write = this.db.prepare('UPDATE chats SET tags = ?, updated_at = ? WHERE id = ?')
+    const changed = this.db.transaction(() =>
+      ids.filter((id) => {
+        const row = read.get(id) as { tags: string } | undefined
+        if (!row) return false
+        const tags = change(JSON.parse(row.tags) as string[])
+        if (JSON.stringify(tags) === row.tags) return false
+        write.run(JSON.stringify(tags), now, id)
+        return true
+      }),
+    )()
+    for (const id of changed) this.changed(id)
   }
 
   async deleteChat(id: string): Promise<void> {
