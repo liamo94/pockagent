@@ -630,4 +630,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   and the tool log). #261
 - **12.2 Menus that animate:** `tw-animate-css` turns on the shadcn animations: menus, pickers,
   dialogs, ⌘K, tooltips and the / and @ menus fade in with a slight scale and slide in 150 ms,
-  toasts move in 180 ms, and with Reduce Motion they only fade. #PR
+  toasts move in 180 ms, and with Reduce Motion they only fade. #262
