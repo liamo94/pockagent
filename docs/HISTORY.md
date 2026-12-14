@@ -501,4 +501,4 @@ each time.
   app, only when you click. #232
 - **10.2 A persona per app:** a persona can be for apps (picked in Settings → Personas or from the
   came-from chip), and new chats, quick answers and selection actions started from one start with
-  it. #PR
+  it. #233
