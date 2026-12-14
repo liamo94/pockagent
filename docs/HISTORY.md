@@ -488,13 +488,16 @@ request, so it's waiting on Apple, in Ongoing.
   long document (Apple's got 40% of its room a message); Phase 9 leaves ROADMAP; running a skill's
   scripts, promised for 9.11 or 9.12, becomes a follow-up. #231
 
-## Phase 10: Context from your Mac (from 14 December 2026)
+## Phase 10: Context from your Mac (14 December 2026)
 
-Planned with Liam before any code, in ROADMAP.md until the phase ends: three groups, a review after
-each. A, where you came from (the app, its tab or selection, personas per app, suggestions); B,
-voice and the clipboard's history; C, reaching pockagent from elsewhere (a URL scheme, a
-command-line tool, launchers). Live checks that make macOS ask, or use Liam's apps, are asked about
-each time.
+Planned with Liam before any code, in ROADMAP.md until the phase ended: three groups, a review after
+each (the third's the end-of-phase review). A, where you came from (the app, its tab or selection,
+personas per app, suggestions); B, voice and the clipboard's history; C, reaching pockagent from
+elsewhere (links, a command-line tool, launchers). Live checks that made macOS ask, or used Liam's
+apps, microphone or clipboard, were asked about each time. Everything that reaches pockagent from
+outside (links, the command-line tool, clipboard history) is off or fill-in-only until you choose.
+Spotlight's App Intents turned out to need a release-signed app, like Private Cloud Compute in
+Phase 9, so they wait for release signing.
 
 - **10.1 Where you came from:** a chip offers the app you opened pockagent from: a browser's tab as
   its page, Finder's selected files, or the app's name as a line for the model; macOS asks once per
@@ -523,3 +526,6 @@ each time.
 - **10.7 Raycast and Alfred:** an extension and a workflow that ask through the command-line tool or
   open a link; Spotlight's App Intents were built and indexed but only run in a release-signed app,
   so they wait for release signing. #241
+- **End-of-phase review:** the command-line tool follows only a reply made after its request (an
+  earlier one changing could print instead), and never installs over a `pockagent` of your own;
+  Phase 10 leaves ROADMAP. #242

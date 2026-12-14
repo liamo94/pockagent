@@ -128,7 +128,7 @@ export class CommandLine {
       chatId = await quick.forCommandLine(model, await store.listPersonas())
     }
     write({ type: 'chat', id: chatId })
-    const reply = new ReplyLines(chatId)
+    const reply = new ReplyLines(chatId, Date.now())
     let done = false
     const unsubscribe = this.deps.subscribe((event) => {
       for (const line of reply.read(event)) {
@@ -163,6 +163,10 @@ export class CommandLine {
   /** `pockagent`, a few lines of shell that run the tool with the app's own Node, so nothing else is needed. */
   private async installCommand(): Promise<void> {
     const { dir, node, script } = this.deps.install
+    // Never over one of your own (end-of-phase review): only a missing one, or pockagent's.
+    const existing = await readFile(this.command, 'utf8').catch(() => null)
+    if (existing !== null && !existing.includes(MARK))
+      throw new Error(`${this.command} is already there and isn’t pockagent’s, so it was left alone.`)
     const quote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
     await mkdir(dir, { recursive: true })
     await writeFile(

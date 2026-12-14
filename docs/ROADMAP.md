@@ -31,56 +31,11 @@ to each other. "Concept page" means the change adds or updates a page in
    chats folders, projects and more kinds of files, and made ⌘K the way to all of it. Phase 9,
    done, let the model act through tools: MCP, skills, harnesses that edit code, the Mac's own
    apps, and running on its own.
-4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
+4. **Phase 10, done, reached further into your Mac:** where you came from, voice, the clipboard's
+   history, links and a command-line tool. Phase 11 organises a growing history.
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
-
-## Phase 10: Context from your Mac
-
-The order agreed at the start of the phase (14 December 2026), one PR a task, in three groups with a
-review after each (the third's is the end-of-phase review):
-
-- **A. Where you came from:** 1, 2, 6, and Review 1 (done).
-- **B. Your voice and clipboard:** 4, 3, and Review 2 (done).
-- **C. From elsewhere:** 5, 8, 7, and the end-of-phase review.
-
-Live checks that show a macOS prompt or use Liam's apps or microphone are asked about each time.
-
-1. **Know where you came from.** Done (10.1): a chip offers the app you opened pockagent from, one
-   click to attach: a browser's tab as its page (fetched signed out), Finder's selected files, or
-   any other app's name as a line for the model. macOS asks once per browser and for Finder, only
-   when you click; a private window offers nothing. ⌘K → Attach page… starts from the tab.
-2. **Per-app behaviour.** Done (10.2): a persona can be for apps (Settings → Personas, or the
-   came-from chip's menu), and new chats, quick answers and selection actions started from one of
-   them start with it, in place of Settings' persona.
-3. **Clipboard history.** Done (10.3): off until you turn it on (Settings → Privacy); text and
-   images, the newest 100 for a week, encrypted with your chats; ⌘K → Clipboard history attaches
-   one; turning it off clears it. No tool reads it.
-4. **Voice input,** and reading replies aloud. Done (10.4): the mic (composer, quick window, ⌘⇧D)
-   records, the chosen transcriber writes it into the composer; replies are read aloud in the
-   Mac's voice, by a button, and by themselves after you speak.
-5. **Use pockagent from elsewhere.** Done for links (10.5): `pockagent://ask?q=…`, `quick?q=…` and
-   `chat/<id>` fill in a new chat or the quick box, or open a chat, and never send by themselves;
-   Shortcuts opens them with Open URLs. A Shortcuts action that returns the reply comes with 7.
-6. **Suggestions in an empty chat.** Done (10.6): up to four, written by pockagent for the tab,
-   Finder's files or what's copied (no model call), plus saved prompts that fit; clicking one
-   attaches what it's about and fills in the composer.
-7. **Spotlight, Raycast and Alfred** (Liam). Done for Raycast and Alfred (10.7): an extension and a
-   workflow in `integrations/` that call the command-line tool and links. Spotlight's App Intents
-   need a release-signed app, so they're a follow-up (Ongoing → Better UX). The notes below are from
-   planning. Ask pockagent from the launcher you already use.
-   Raycast and Alfred extensions can call the URL scheme (10.5) or the command-line tool (10.8).
-   Spotlight in macOS 26 runs apps' App Intents, which need native code in the app bundle (an App
-   Intents extension): check whether the Swift helper's build (Apple Intelligence, 6.21) can make
-   one, which would give Shortcuts actions too. Listing chats in Spotlight's own search (Core
-   Spotlight) would copy their text into macOS's index, outside the encrypted database (7.4), so
-   that's off by default and titles only, if we do it at all.
-8. **A command-line tool** (Liam). Done (10.8): off until you turn it on (Settings → General);
-   `pockagent ask "…"` streams the reply, piped input goes as a text file, `--model`, `--chat` and
-   `--json`; `pockagent open`. It asks the running app over a socket only you can open; a tool that
-   asks waits for you in the app; ⌃C stops the reply. Installed to ~/.local/bin, run by the app's
-   own Node.
 
 ## Phase 11: Organizing chats
 

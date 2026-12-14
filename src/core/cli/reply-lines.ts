@@ -14,7 +14,11 @@ export class ReplyLines {
   private printed = 0
   private waiting = new Set<string>()
 
-  constructor(private chatId: string) {}
+  /** `since`: when the request came in; a reply made before it isn't this one (end-of-phase review). */
+  constructor(
+    private chatId: string,
+    private since = 0,
+  ) {}
 
   read(event: AppEvent): CliLine[] {
     if (event.type === 'message-delta' && event.chatId === this.chatId) {
@@ -27,6 +31,8 @@ export class ReplyLines {
       event.message.chatId === this.chatId &&
       event.message.role === 'assistant'
     ) {
+      // An earlier reply in the chat can change too (carrying on a chat with --chat).
+      if (event.message.createdAt < this.since) return []
       if (!this.follows(event.message.id)) return []
       this.parts = event.message.parts
       return this.lines(event.message)
