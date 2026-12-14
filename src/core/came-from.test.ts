@@ -51,6 +51,17 @@ describe('where you came from (10.1)', () => {
     })
   })
 
+  it('offers a tab only when its page could be fetched (Review 1)', async () => {
+    const tabAt = (url: string) =>
+      mac(chrome, 'allowed', { tab: async () => ({ url, title: 'x', private: false }) }).fake
+    expect((await cameFrom(tabAt('chrome://newtab/')))?.tab).toBeUndefined()
+    expect((await cameFrom(tabAt('file:///Users/me/a.html')))?.tab).toBeUndefined()
+    // Local-only mode: only pages on your network.
+    const localOnly = { reachable: (url: string) => url.startsWith('http://192.168.') }
+    expect((await cameFrom(tabAt('https://example.com/'), localOnly))?.tab).toBeUndefined()
+    expect((await cameFrom(tabAt('http://192.168.1.2/'), localOnly))?.tab).toMatchObject({ url: 'http://192.168.1.2/' })
+  })
+
   it('offers nothing at all from a private window', async () => {
     const { fake } = mac(chrome, 'allowed', { tab: async () => ({ url: 'https://x.test', title: 'x', private: true }) })
     expect(await cameFrom(fake)).toBeNull()

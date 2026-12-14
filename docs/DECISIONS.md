@@ -2761,6 +2761,16 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **Clicking fills in, you send:** it attaches the tab, files or clipboard as their chips would,
     and puts the words in the composer; a saved prompt runs as from /. They go once you type.
   - Settings → General → Suggestions in an empty chat, on by default.
+- **Review 1 of Phase 10** (group A: 10.1, 10.2, 10.6):
+  - **Only a tab pockagent could fetch is offered:** a new tab, `chrome://` or `file://` page, or
+    in local-only mode a page on the internet, offered a chip (and suggestions) that could only
+    fail. Now such a tab offers the browser's name (`reachable` in `cameFrom`).
+  - **Finder's selection attaches 20 at most,** with a toast saying how many were left: a few
+    hundred selected files would each have been read and sent.
+  - **The chip no longer says it can't read a browser you've just allowed** when that browser has
+    no window open; it offers the browser's name.
+  - Arc's `incognito` property isn't checked against a real Arc: if Arc doesn't have it, reading
+    its tab fails and nothing is offered, which is the safe way round.
 
 ## Keyboard
 

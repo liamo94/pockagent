@@ -1,4 +1,5 @@
 import { BROWSERS, FINDER, type AutomationAccess, type CameFrom } from '@shared/came-from'
+import { isWebUrl } from '@shared/pages'
 import type { RunHelper } from './ai/harness/helper/helper'
 
 /**
@@ -26,7 +27,20 @@ export interface CameFromMac {
  * What the app you came from offers: read without asking macOS, unless `asking` (you clicked
  * "Show its tab" or "Show selected files"), which lets macOS ask. Null for nothing to offer.
  */
-export async function cameFrom(mac: CameFromMac, { asking = false } = {}): Promise<CameFrom | null> {
+export async function cameFrom(
+  mac: CameFromMac,
+  {
+    asking = false,
+    reachable = isWebUrl,
+  }: {
+    asking?: boolean
+    /**
+     * Whether pockagent could fetch a tab's page: a web link, and in local-only mode one on your
+     * network (Review 1). Any other tab (a new tab, `chrome://`, a file) offers the browser's name.
+     */
+    reachable?: (url: string) => boolean
+  } = {},
+): Promise<CameFrom | null> {
   const app = await mac.app()
   if (!app) return null
   const browser = BROWSERS[app.bundleId]
@@ -44,7 +58,7 @@ export async function cameFrom(mac: CameFromMac, { asking = false } = {}): Promi
   const tab = await mac.tab(app.bundleId, asking)
   // A private window's page is never offered, nor that you were in one.
   if (tab?.private) return null
-  return tab && tab.url ? { app: named, tab: { url: tab.url, title: tab.title } } : { app: named }
+  return tab && reachable(tab.url) ? { app: named, tab: { url: tab.url, title: tab.title } } : { app: named }
 }
 
 /** Whether macOS lets pockagent send `bundleId` Apple events, asked through the helper without a prompt. */

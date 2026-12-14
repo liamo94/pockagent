@@ -4,6 +4,9 @@ import { addAudio, addLink, addVideo } from './attach'
 import { attachPath } from './folders'
 import { addToDraft, draftAttachment } from './store'
 
+/** The most of Finder's selection one click attaches. */
+const MAX_FINDER_FILES = 20
+
 /**
  * Attaches what the app you came from offers (10.1), once macOS has let pockagent read it: a tab as
  * its page, Finder's files as if typed after `@`, or else the app itself, as a line for the model.
@@ -15,7 +18,13 @@ export async function attachFromApp({ app, tab, files }: CameFrom, chatId: strin
     return
   }
   if (Array.isArray(files)) {
-    for (const path of files) {
+    // A few hundred selected files would each be read and sent: the first are attached, and the
+    // toast says how many weren't (Review 1).
+    if (files.length > MAX_FINDER_FILES)
+      toast(`Attached the first ${MAX_FINDER_FILES} of ${files.length} selected items.`, {
+        description: 'Drop in any others you need.',
+      })
+    for (const path of files.slice(0, MAX_FINDER_FILES)) {
       try {
         const found = await attachPath(path, chatId)
         if (found && 'audio' in found) void addAudio(found.audio, chatId)

@@ -38,7 +38,8 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
       // macOS asks now, the first time; what it says comes back as what's offered.
       const now = await api.cameFrom.allow().catch(() => null)
       setCameFrom(now)
-      if (!now || now.tab === 'ask' || now.files === 'ask' || (!now.tab && !now.files))
+      // Turned down, the read fails and nothing's offered. A browser with no window just offers its name.
+      if (!now || now.tab === 'ask' || now.files === 'ask')
         toast(`pockagent can’t read ${app.name}`, {
           description: `Allow it in System Settings → Privacy & Security → Automation → pockagent → ${app.name}.`,
         })

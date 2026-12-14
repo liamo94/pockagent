@@ -41,7 +41,7 @@ in a later phase turns out to be cheap, pull it forward.
 The order agreed at the start of the phase (14 December 2026), one PR a task, in three groups with a
 review after each (the third's is the end-of-phase review):
 
-- **A. Where you came from:** 1, 2, 6, and Review 1.
+- **A. Where you came from:** 1, 2, 6, and Review 1 (done).
 - **B. Your voice and clipboard:** 4, 3, and Review 2.
 - **C. From elsewhere:** 5, 8, 7, and the end-of-phase review.
 
