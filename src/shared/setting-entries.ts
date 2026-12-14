@@ -10,7 +10,14 @@ import { CACHE_TTL_NAMES, CACHE_TTLS, KEEP_CHATS, KEEP_CHATS_NAMES, type Setting
  */
 
 type SwitchKey =
-  'wrapCode' | 'localOnly' | 'checkSecrets' | 'notifications' | 'launchAtLogin' | 'recordRequests' | 'webSearch'
+  | 'wrapCode'
+  | 'localOnly'
+  | 'checkSecrets'
+  | 'notifications'
+  | 'launchAtLogin'
+  | 'recordRequests'
+  | 'webSearch'
+  | 'pageScripts'
 type ChoiceKey = 'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'editor' | 'keepChats'
 
 interface Base {
@@ -61,6 +68,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'jump', label: 'Saved prompts', section: 'Saved prompts' },
   { kind: 'jump', label: 'Tools', section: 'Tools', words: ['allow', 'approval', 'always allowed'] },
   { kind: 'switch', key: 'webSearch', label: 'Web search', section: 'Tools', words: ['internet', 'google'] },
+  {
+    kind: 'switch',
+    key: 'pageScripts',
+    label: 'Run pages’ JavaScript',
+    section: 'Tools',
+    words: ['javascript', 'scripts', 'links', 'fetch'],
+  },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
   // Opens their rows rather than flipping: turning one on asks macOS (9.10).
   { kind: 'jump', label: 'Calendar', section: 'Tools', words: ['events', 'eventkit'] },

@@ -390,8 +390,20 @@ Text arrives as bytes, and the page has to say how to decode them. Most say so i
 so the reader looks there too, or "café" comes out as "cafÃ©".
 
 What a plain fetch can't get: pages behind a sign-in (it sends no cookies), and pages that build
-themselves with JavaScript, which come back nearly empty. The chip warns when a page has hardly
-any text.
+themselves with JavaScript. Plenty of sites (Mastodon, Bluesky, most web apps) send an empty shell,
+`<div id="root"></div>` and a script, and the browser builds the page by running it. Fetched
+plainly, Mastodon's profile page has 0 words. So a page under 50 words is loaded again in a hidden
+browser window that runs its scripts (9.20, `main/rendered-page.ts`), read once its text stops
+changing: the same profile comes back with 114 words, Bluesky's with 1,179. Running a stranger's
+scripts on your Mac is what a browser does every day, but this window does less than a browser:
+it's signed out (a fresh session, cleared after each page), can't open windows, download, show
+dialogs or ask for permissions, and when the model fetched it, it can't leave the site you allowed.
+It only runs for thin pages, so most links stay a fast plain fetch.
+
+What a model reads from the web depends on what the app can run, not on the model: the same model
+"can't read" a page through one app and reads it fine through another. When even the window gets
+hardly any text, the page probably needs signing in, and the chip says so. `fetch_page` tells the
+model too, after the page's tag, so it doesn't take an empty page for the page's answer.
 
 ## Summarising
 

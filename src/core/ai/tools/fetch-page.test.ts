@@ -36,6 +36,25 @@ describe('fetch_page (9.4)', () => {
     expect(tool.describe?.({ url: 'https://example.com/docs/', part: 2 })).toBe('Read example.com/docs, part 2')
   })
 
+  it('says when a page came back nearly empty, outside the page’s tag (9.20)', async () => {
+    const thin = (ranScripts: boolean): FetchedLink => ({
+      kind: 'page',
+      info: { url: 'https://example.com/a', title: 'App', words: 0, thin: true, ...(ranScripts ? { ranScripts } : {}) },
+      text: '',
+    })
+    const after = await run(fetchPage({ localOnly: () => false, fetch: async () => thin(true) }), {
+      url: 'https://example.com/a',
+    })
+    expect(after).toMatch(/<\/page>\n\[Hardly any text came back, even with the page’s JavaScript run/)
+    const off = await run(fetchPage({ localOnly: () => false, fetch: async () => thin(false) }), {
+      url: 'https://example.com/a',
+    })
+    expect(off).toMatch(/<\/page>\n\[Hardly any text came back: the page probably builds itself with JavaScript/)
+    expect(
+      await run(fetchPage({ localOnly: () => false, fetch: async () => page('Hi') }), { url: 'https://example.com/a' }),
+    ).not.toContain('Hardly')
+  })
+
   it('passes Stop on to the fetch (Review 1)', async () => {
     const stop = new AbortController()
     const fetch = vi.fn(async (_url: string, signal: AbortSignal) => {

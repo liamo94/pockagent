@@ -197,3 +197,64 @@ describe('fetchLink', () => {
     await expect(fetching).rejects.toThrow(/abort/i)
   })
 })
+
+describe('fetchLink with JavaScript (9.20)', () => {
+  const shell = '<html><head><title>App</title></head><body><div id="root"></div></body></html>'
+  const built = article(`<p>${words(80)}</p>`, 'Built')
+
+  it('loads a thin page again with its scripts run, staying on the site for fetch_page', async () => {
+    const asked: [string, boolean][] = []
+    const fetched = await fetchLink(
+      'https://app.example.com/',
+      answer(shell, 'text/html', { url: 'https://app.example.com/' }),
+      {
+        sameSite: true,
+        render: async (url, { sameSite }) => {
+          asked.push([url, sameSite])
+          return { html: built, url: 'https://app.example.com/home' }
+        },
+      },
+    )
+    expect(asked).toEqual([['https://app.example.com/', true]])
+    expect(fetched).toMatchObject({
+      kind: 'page',
+      info: { url: 'https://app.example.com/home', title: 'Built | Blog', ranScripts: true },
+    })
+    expect(fetched.kind === 'page' && fetched.info.thin).toBeFalsy()
+    expect(fetched.kind === 'page' && fetched.text).toContain('word79')
+  })
+
+  it('never runs a page with enough text, and keeps the plain one when running doesn’t help', async () => {
+    let rendered = 0
+    const render = async () => {
+      rendered++
+      return { html: shell, url: 'https://example.com/post' }
+    }
+    await fetchLink('https://example.com/p', answer(built, 'text/html'), { render })
+    expect(rendered).toBe(0)
+    const thin = await fetchLink('https://example.com/p', answer(article('<p>Sign in</p>'), 'text/html'), { render })
+    expect(rendered).toBe(1)
+    // Still thin, but it was tried: the chip says it needs more than JavaScript.
+    expect(thin).toMatchObject({ kind: 'page', info: { thin: true, ranScripts: true } })
+    expect(thin.kind === 'page' && thin.text).toContain('Sign in')
+  })
+
+  it('keeps the plain page when the window can’t load it or scripts are off', async () => {
+    for (const render of [async () => null, async () => Promise.reject(new Error('crashed'))]) {
+      const fetched = await fetchLink('https://app.example.com/', answer(shell, 'text/html'), { render })
+      expect(fetched).toMatchObject({ kind: 'page', info: { thin: true } })
+      expect(fetched.kind === 'page' && fetched.info.ranScripts).toBeUndefined()
+    }
+  })
+
+  it('stops when you stop it while the page loads', async () => {
+    const stop = new AbortController()
+    const fetching = fetchLink('https://app.example.com/', answer(shell, 'text/html'), {
+      signal: stop.signal,
+      render: (_url, { signal }) =>
+        new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason))),
+    })
+    setTimeout(() => stop.abort(), 10)
+    await expect(fetching).rejects.toThrow(/abort/i)
+  })
+})

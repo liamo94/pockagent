@@ -1153,8 +1153,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     a Markdown link, so a list of stories keeps where each one goes. List items have one
     space after the marker. A page with no article, like a news site's home page, goes as its whole
     body.
-  - **Pages that need JavaScript** come back nearly empty, since scripts aren't run. Under 50 words,
-    the chip warns "may need JavaScript". Loading those in a hidden window is 9.20.
+  - **Pages that need JavaScript** come back nearly empty from a plain fetch: under 50 words.
+    Those are loaded again with their scripts run (9.20, below).
   - **A link to a file** attaches as that file: a PDF, a PNG, JPEG, GIF or WebP image, plain text,
     Markdown, CSV or JSON, up to 20 MB. Anything else is refused, naming its type.
   - **Sent as** `<page url="…" title="…">` with the Markdown, so the model knows where it came from
@@ -2090,7 +2090,28 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Fetch asks per site:** the card says "The model wants to read example.com/docs" and offers
     "Allow example.com in this chat" (saved as `fetch_page:example.com`); another site asks again.
     Settings → Tools can allow it everywhere, all sites. Local-only mode only reads pages on your
-    own network. Since Review 1:
+    own network.
+  - **Pages that need JavaScript (9.20, Liam's answers):** a page whose plain fetch comes back with
+    under 50 words is loaded again in a hidden window that runs its scripts (`main/rendered-page.ts`),
+    and whichever reading has more words is kept. Automatic, since most pages never need it and
+    the plain fetch stays fast (Wikipedia: 0.4 s); a page that does takes 2 to 6 seconds. For links
+    you attach and for `fetch_page`, which still asks per site first.
+    - **A fresh, signed-out visitor every time:** a session in memory only, cleared after each page,
+      so no cookie or login reaches it and nothing it stores stays. Pages behind a sign-in come back
+      as their sign-in page, and the chip says "hardly any text" rather than "may need JavaScript".
+    - **What the window can't do:** open windows, download, show dialogs (`alert()` returns at once),
+      ask for any permission, play sound or load images. For `fetch_page` the page can't leave its
+      site, by redirect or by script, as a plain fetch can't (Review 1); frames inside it may load
+      other sites but never a link that isn't the web's. Local-only mode's guard covers its session,
+      as every session.
+    - **When it's read:** once the page's text has stopped changing for a second, at most 8 seconds
+      after it loads (15 for the load), read from a script world of pockagent's own, so the page's
+      scripts can't change what reading sees. One page at a time, since they share the session.
+    - **On by default, with a switch** (Settings → Tools → Run pages' JavaScript) for anyone who'd
+      rather a page's scripts never ran. Off, a thin page's chip says "may need JavaScript" as before.
+    - **The model is told when a page came back nearly empty**, after the page's tag, so it doesn't
+      take an empty page for what the page says.
+  - Since Review 1:
     - **A redirect to another site stops there** (`sameSite` in `core/lib/web-fetch.ts`): fetch
       follows redirects only within the site you allowed, and tells the model where the other goes
       ("example.com redirects to https://…, another site. Fetch that link to read it."), so reading

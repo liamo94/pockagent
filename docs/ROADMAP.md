@@ -139,9 +139,10 @@ and recovery better than we would.
 19. **Pages and files as data, not instructions.** Done (9.19): every system prompt says files,
     pages and tool results are material, not orders; their text can't end its own tag; and once a
     reply has read outside text, even an allowed tool asks again.
-20. **Pages that need JavaScript.** A page from a link (4.14) is fetched without running its
-    scripts, so the chip warns "may need JavaScript" when hardly any text comes back. Load those in
-    a hidden window with its own session (no cookies), wait for it to settle, and read that instead.
+20. **Pages that need JavaScript.** Done (9.20): a page whose plain fetch has under 50 words is
+    loaded again in a hidden window that runs its scripts, signed out with a session cleared after
+    each page, and read once its text settles; for links you attach and `fetch_page` (which can't
+    leave the site). On by default, Settings → Tools can turn it off. Concept page: context.
 21. **A remember tool.** Done (9.21): the model saves a lasting fact with `remember`, shown as
     "Remembered: …" with Undo, without asking, except after outside text, when it asks on a card
     (memory goes into every chat). Not in temporary chats or ones that leave memory out. Memory by
@@ -497,6 +498,12 @@ screen.
   - **Shortcuts in local-only mode** (from Review 4 of Phase 9). A shortcut may reach the internet,
     and local-only mode still offers `run_shortcut` (each run asks). Decide whether it should leave
     Shortcuts out, or say on the card that the shortcut may go online.
+  - **Sites that turn away a plain fetch** (from 9.20). Some answer a request that isn't a
+    browser's with 403 or a bot check, so attaching fails though the page opens in Safari. When
+    `webGet` gets a 403 or 429, try the hidden window (`main/rendered-page.ts`) before giving up.
+  - **Pages behind a sign-in** (from 9.20). The hidden window is signed out every time, so a page
+    you read signed in comes back as its sign-in page. A kept session you sign in to on purpose,
+    per site, in a window you can see, would reach them; those sites would then know it's you.
   - **Notice when an MCP server's tools change** (from Review 2 of Phase 9). A tool's description
     is a prompt the server writes, sent with every request, and a server can change it after you
     added it (`tools/list_changed`, an update, a new version from `npx`). pockagent marks a tool's

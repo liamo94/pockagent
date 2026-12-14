@@ -57,7 +57,8 @@ core/
                   mac-documents.ts the rest through macOS: textutil, Spotlight's importers, and
                   Pages, Numbers or Keynote exporting a copy (8.11). folder.ts lists a folder
                   as the file tree the model gets, following .gitignore. web-page.ts fetches a
-                  link and keeps its article as Markdown. describe-image.ts has a model that
+                  link and keeps its article as Markdown, loading a nearly empty page again
+                  with its JavaScript run through main/rendered-page.ts (9.20). describe-image.ts has a model that
                   sees write down an image, for models that can't.
     loop/         runAgent: model, then tools, then model again, until it stops asking for tools.
                   structured.ts asks for a reply shape in words where the provider can't hold

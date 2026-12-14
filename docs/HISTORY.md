@@ -468,3 +468,6 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   only time macOS asks, in the helper's own name); `calendar_events` and `list_reminders` read
   without asking, `add_calendar_event` and `add_reminder` ask on the card; a Reminder card adds at
   once with Undo. #227
+- **9.20 Pages that need JavaScript:** a page whose plain fetch is nearly empty is loaded again in a
+  hidden, signed-out window that runs its scripts, for attached links and `fetch_page`; a switch in
+  Settings → Tools. #228

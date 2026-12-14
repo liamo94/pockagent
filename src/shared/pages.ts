@@ -8,7 +8,7 @@ import type { PageInfo } from './types'
 /** About 50K tokens. Past it, the rest of the page is left out, and the text says so. */
 export const MAX_PAGE_CHARS = 200_000
 
-/** Fewer words than this, and the page probably fills itself in with JavaScript, which isn't run. */
+/** Fewer words than this, and the page probably fills itself in with JavaScript (9.20 runs it). */
 export const THIN_PAGE_WORDS = 50
 
 /** Whether some text is a link pockagent can fetch: http or https, and nothing else. */
