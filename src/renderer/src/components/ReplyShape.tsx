@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 const SELECT =
-  'h-8 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring dark:bg-input/30'
+  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring dark:bg-input/30'
 
 const NEW_FIELD: ShapeField = { name: '', type: 'text', description: '' }
 
@@ -84,7 +84,7 @@ export function ReplyShapeEditor({
                 value={field.name}
                 onChange={(e) => setFields(change(i, { name: e.target.value }))}
                 onBlur={() => saveFields(fields)}
-                className="h-8 w-28 font-mono text-xs"
+                className="h-control-md w-28 font-mono text-xs"
               />
               <select
                 aria-label="Field type"
@@ -104,7 +104,7 @@ export function ReplyShapeEditor({
                 value={field.description}
                 onChange={(e) => setFields(change(i, { description: e.target.value }))}
                 onBlur={() => saveFields(fields)}
-                className="h-8 min-w-0 flex-1 text-xs"
+                className="h-control-md min-w-0 flex-1 text-xs"
               />
               <button
                 type="button"
@@ -118,7 +118,7 @@ export function ReplyShapeEditor({
           ))}
           <div>
             <Button
-              size="sm"
+              size="md"
               variant="ghost"
               className="text-muted-foreground"
               onClick={() => setFields([...fields, { ...NEW_FIELD }])}

@@ -54,9 +54,9 @@ export function ChangesRow({
         </button>
         {!part.undone && !live && (
           <Button
-            size="sm"
+            size="md"
             variant="ghost"
-            className="ml-auto h-6 gap-1"
+            className="ml-auto h-control-xs gap-1"
             disabled={busy}
             title="Puts these files back as they were before this reply"
             onClick={() => undo(null)}
@@ -78,15 +78,10 @@ export function ChangesRow({
             <p className="text-muted-foreground">Left as it is, as you changed it since: {asking.yours.join(', ')}.</p>
           )}
           <div className="flex gap-1.5">
-            <Button
-              size="sm"
-              className="h-7"
-              disabled={busy || asking.restore.length === 0}
-              onClick={() => undo(asking)}
-            >
+            <Button size="sm" disabled={busy || asking.restore.length === 0} onClick={() => undo(asking)}>
               Undo {asking.restore.length} {asking.restore.length === 1 ? 'file' : 'files'}
             </Button>
-            <Button size="sm" variant="ghost" className="h-7" onClick={() => setAsking(null)}>
+            <Button size="sm" variant="ghost" onClick={() => setAsking(null)}>
               Cancel
             </Button>
           </div>
@@ -160,7 +155,7 @@ function FileRow({
           <span className="text-destructive">−{file.removed}</span>
         </span>
         {!gone && (
-          <Button size="sm" variant="ghost" className="h-6" onClick={openFile}>
+          <Button size="md" variant="ghost" className="h-control-xs" onClick={openFile}>
             Open
           </Button>
         )}
@@ -176,7 +171,7 @@ export function Diff({ text }: { text: string }) {
     .split('\n')
     .filter((line) => !/^(diff --git|index |--- |\+\+\+ |new file mode|deleted file mode)/.test(line))
   return (
-    <pre className="selectable max-h-80 overflow-auto px-3 py-1.5 font-mono text-[11px] leading-snug">
+    <pre className="selectable max-h-80 overflow-auto px-3 py-1.5 font-mono text-2xs leading-snug">
       {lines.map((line, i) => (
         <div
           key={i}

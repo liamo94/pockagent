@@ -58,7 +58,7 @@ export function SavedPrompts() {
         label={prompts.length > 0 ? 'Add another' : 'No saved prompts yet'}
         hint="Things you ask often, with their own model, system prompt and files"
       >
-        <Button size="sm" variant="outline" onClick={create}>
+        <Button size="md" variant="outline" onClick={create}>
           <PlusIcon /> New prompt
         </Button>
       </Row>
@@ -288,7 +288,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
             }}
           />
         ))}
-        <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => fileInput.current?.click()}>
+        <Button size="md" variant="ghost" className="text-muted-foreground" onClick={() => fileInput.current?.click()}>
           <PaperclipIcon /> Attach files
         </Button>
         <input
@@ -310,7 +310,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
           confirm="Delete prompt?"
           onConfirm={() => reportErrors(api.prompts.delete(prompt.id))}
         />
-        <Button size="sm" variant="outline" onClick={close}>
+        <Button size="md" variant="outline" onClick={close}>
           Done
         </Button>
       </div>
@@ -334,7 +334,7 @@ export function PromptModel({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" className="max-w-48 truncate">
+        <Button size="md" variant="outline" className="max-w-48 truncate">
           {value ? modelName(models, value) : none}
         </Button>
       </DropdownMenuTrigger>

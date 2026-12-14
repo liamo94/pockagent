@@ -37,9 +37,9 @@ export function ConnectLocalProvider({
           aria-label={`${provider.name} address`}
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          className="h-8 flex-1 font-mono text-xs"
+          className="h-control-md flex-1 font-mono text-xs"
         />
-        <Button type="submit" size="sm" variant="outline" disabled={connecting}>
+        <Button type="submit" size="md" variant="outline" disabled={connecting}>
           {connecting && <Loader2Icon className="animate-spin" />}
           {connecting ? 'Looking…' : 'Connect'}
         </Button>
@@ -81,12 +81,12 @@ export function LocalProviderRow({ provider }: { provider: LocalProviderInfo }) 
     >
       <div className="flex items-center gap-1.5">
         {down && (
-          <Button size="sm" variant="outline" disabled={starting} onClick={() => startTransition(start)}>
+          <Button size="md" variant="outline" disabled={starting} onClick={() => startTransition(start)}>
             {starting && <Loader2Icon className="animate-spin" />}
             {starting ? 'Starting…' : 'Start'}
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+        <Button size="md" variant="ghost" onClick={() => setEditing(true)}>
           Address
         </Button>
         <ConfirmButton

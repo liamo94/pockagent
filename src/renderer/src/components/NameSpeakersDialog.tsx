@@ -82,7 +82,7 @@ function NameFields() {
         </label>
       ))}
       <div className="flex justify-end pt-1">
-        <Button type="submit" size="sm">
+        <Button type="submit" size="md">
           Save names
         </Button>
       </div>

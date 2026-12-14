@@ -635,3 +635,10 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   step rather than with macOS's frame animation, and fades it back in with the sidebar in place,
   about 180 ms; text no longer rewraps as the window grows, and the sidebar no longer pops in
   partway. The screenshot scripts wait for main's IPC handler, which a launch could beat. #263
+- **12.4a One set of sizes:** a type scale, corner radii and four control heights as tokens in
+  `styles.css`; the 51 one-off type sizes, the stray radii and every button and input height moved
+  onto them, with Button's sizes lined up with the heights. Checked by capturing the same data
+  before and after: 90 of 168 screenshots pixel-identical, the rest only the folded sizes and
+  corners. The screenshot scripts keep the window pinned between runs (pinned lives in
+  `state.json`), and the paste guard retries its first call, and probes the unlock window with
+  its own API. #PR

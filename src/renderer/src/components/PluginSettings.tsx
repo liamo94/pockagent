@@ -71,10 +71,10 @@ export function PluginSettings() {
       >
         {!preview && (
           <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" disabled={looking} onClick={() => look()}>
+            <Button size="md" variant="outline" disabled={looking} onClick={() => look()}>
               From a folder…
             </Button>
-            <Button size="sm" variant="outline" disabled={looking} onClick={() => setAskingGit(!askingGit)}>
+            <Button size="md" variant="outline" disabled={looking} onClick={() => setAskingGit(!askingGit)}>
               From git…
             </Button>
           </div>
@@ -94,9 +94,9 @@ export function PluginSettings() {
             value={gitUrl}
             onChange={(e) => setGitUrl(e.target.value)}
             placeholder="https://github.com/owner/plugin"
-            className="h-8 font-mono text-xs"
+            className="h-control-md font-mono text-xs"
           />
-          <Button type="submit" size="sm" disabled={looking || !gitUrl.trim()}>
+          <Button type="submit" size="md" disabled={looking || !gitUrl.trim()}>
             {looking ? 'Cloning…' : 'Look'}
           </Button>
         </form>
@@ -151,10 +151,10 @@ function Preview({ plugin, onAdd, onCancel }: { plugin: PluginInfo; onAdd: () =>
         Adding it is your yes to all of this. Its tools still ask before they run.
       </p>
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <Button size="md" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="sm" onClick={onAdd}>
+        <Button size="md" onClick={onAdd}>
           Add plugin
         </Button>
       </div>
@@ -184,13 +184,13 @@ function PluginRow({ plugin }: { plugin: PluginInfo }) {
           </span>
         </div>
         {plugin.description && <div className="line-clamp-2 text-xs text-muted-foreground">{plugin.description}</div>}
-        <div className="text-[11px] text-muted-foreground/80">
+        <div className="text-2xs text-muted-foreground/80">
           {adds(plugin)}
           {plugin.unused.length > 0 && ` · not used here: ${plugin.unused.join(', ')}`}
         </div>
         <div className="mt-1 flex gap-1">
           {plugin.git && (
-            <Button size="sm" variant="ghost" className="h-7" disabled={updating} onClick={update}>
+            <Button size="sm" variant="ghost" disabled={updating} onClick={update}>
               {updating ? 'Updating…' : 'Update'}
             </Button>
           )}

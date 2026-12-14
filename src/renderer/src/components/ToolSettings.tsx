@@ -27,7 +27,7 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
   return (
     <Section title="Tools">
       <Row label="Tool log" hint="Every tool that ran, what it was given and returned, and who let it run">
-        <Button size="sm" variant="outline" onClick={() => runCommand('open-tool-log')}>
+        <Button size="md" variant="outline" onClick={() => runCommand('open-tool-log')}>
           Open
         </Button>
       </Row>
@@ -88,7 +88,7 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
       {chats.flatMap((chat) =>
         chat.allowedTools.map((tool) => (
           <Row key={`${chat.id}:${tool}`} label={chat.title} hint={`Allowed in this chat: ${tool.replace(':', ' · ')}`}>
-            <Button size="sm" variant="outline" onClick={() => reportErrors(api.tools.disallowInChat(chat.id, tool))}>
+            <Button size="md" variant="outline" onClick={() => reportErrors(api.tools.disallowInChat(chat.id, tool))}>
               Remove
             </Button>
           </Row>

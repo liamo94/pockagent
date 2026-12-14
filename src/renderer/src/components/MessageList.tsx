@@ -442,10 +442,10 @@ function UserMessage({
               />
             )}
             <div className="mt-1.5 flex justify-end gap-1.5">
-              <Button size="sm" variant="ghost" onClick={edit.cancel}>
+              <Button size="md" variant="ghost" onClick={edit.cancel}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={edit.save}>
+              <Button size="md" onClick={edit.save}>
                 Send
               </Button>
             </div>
@@ -453,7 +453,7 @@ function UserMessage({
         ) : (
           text && (
             // Markdown, like a reply, keeping the line breaks you typed (styles.css).
-            <div className="user-message max-w-full min-w-0 rounded-2xl rounded-br-md bg-user-bubble px-3.5 py-2">
+            <div className="user-message max-w-full min-w-0 rounded-xl rounded-br-md bg-user-bubble px-3.5 py-2">
               <Markdown text={text} messageId={message.id} />
             </div>
           )
@@ -461,7 +461,7 @@ function UserMessage({
         {message.format && !editing && (
           // It asked for a reply shape (structured output): the reply below is a card of these fields.
           <div
-            className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"
+            className="mt-1 flex items-center gap-1 text-2xs text-muted-foreground"
             title={`Asked for a reply with: ${shapeFieldNames(message.format.schema) || 'its own JSON Schema'}`}
           >
             <BracesIcon className="size-3" /> Reply as {message.format.name}
@@ -592,7 +592,7 @@ function BranchSwitcher({ message }: { message: Message }) {
       api.messages.switchBranch(message.chatId, message.id, step).then(() => useStore.getState().focusComposer()),
     )
   return (
-    <div className="flex shrink-0 items-center text-[11px] text-muted-foreground tabular-nums" aria-label="Branches">
+    <div className="flex shrink-0 items-center text-2xs text-muted-foreground tabular-nums" aria-label="Branches">
       <Button
         variant="quiet"
         size="icon-action"
@@ -1014,7 +1014,7 @@ function AssistantMessage({
               <ScanSearchIcon className="size-3.5" />
             </Button>
           )}
-          <span className="ml-auto text-[11px] text-muted-foreground">
+          <span className="ml-auto text-2xs text-muted-foreground">
             {notes.map((note, i) => (
               <span
                 key={note.text}

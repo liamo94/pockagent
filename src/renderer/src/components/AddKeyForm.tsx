@@ -82,7 +82,7 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
             maxLength={MAX_KEY_NAME}
             className="text-xs"
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             You have {withArticle(provider.kindName)} key. This one is added beside it, as “{provider.kindName} ·{' '}
             {name.trim() || 'Work'}”, with its own models, usage and limit.
           </p>
@@ -107,12 +107,12 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
         >
           Get {withArticle(provider.kindName)} key
         </a>
-        <Button type="submit" size="sm" disabled={!key.trim() || (another && !name.trim()) || testing}>
+        <Button type="submit" size="md" disabled={!key.trim() || (another && !name.trim()) || testing}>
           {testing && <Loader2Icon className="animate-spin" />}
           {testing ? 'Testing…' : 'Test & save'}
         </Button>
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         Keys are encrypted with your macOS Keychain and never leave this Mac except to call the provider.
       </p>
     </form>

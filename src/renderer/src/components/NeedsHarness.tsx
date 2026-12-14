@@ -42,7 +42,6 @@ export function NeedsHarnessNote({ chatId, messageId }: { chatId: string; messag
           {model ? (
             <Button
               size="sm"
-              className="h-7"
               disabled={busy}
               onClick={() => {
                 setBusy(true)
@@ -53,12 +52,12 @@ export function NeedsHarnessNote({ chatId, messageId }: { chatId: string; messag
             </Button>
           ) : (
             model === null && (
-              <Button size="sm" variant="outline" className="h-7" onClick={() => store.showSetting('Providers')}>
+              <Button size="sm" variant="outline" onClick={() => store.showSetting('Providers')}>
                 Connect Claude Code…
               </Button>
             )
           )}
-          <Button size="sm" variant="ghost" className="h-7" onClick={() => store.openPalette('continue')}>
+          <Button size="sm" variant="ghost" onClick={() => store.openPalette('continue')}>
             Continue on…
           </Button>
         </div>

@@ -304,8 +304,8 @@ function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: M
 function SteerNote({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <div className="max-w-[85%] rounded-2xl bg-teal/10 px-3 py-1.5 text-sm">
-        <div className="text-[11px] text-muted-foreground">You, between steps</div>
+      <div className="max-w-[85%] rounded-xl bg-teal/10 px-3 py-1.5 text-sm">
+        <div className="text-2xs text-muted-foreground">You, between steps</div>
         <div className="selectable whitespace-pre-wrap">{text}</div>
       </div>
     </div>
@@ -345,10 +345,10 @@ function FolderServersCard({ chatId, part, live }: { chatId: string; part: Folde
         </span>
       </div>
       <div className="flex gap-1.5 pl-5">
-        <Button size="sm" className="h-7" onClick={() => answer(true)}>
+        <Button size="sm" onClick={() => answer(true)}>
           Use them
         </Button>
-        <Button size="sm" variant="outline" className="h-7" onClick={() => answer(false)}>
+        <Button size="sm" variant="outline" onClick={() => answer(false)}>
           Not in this folder
         </Button>
       </div>
@@ -391,10 +391,10 @@ function SignInCard({ chatId, part, live }: { chatId: string; part: SignInPart; 
           <LoaderCircleIcon className="size-3.5 animate-spin text-muted-foreground" />
         ) : (
           <>
-            <Button size="sm" className="h-7" onClick={() => answer(true)}>
+            <Button size="sm" onClick={() => answer(true)}>
               Sign in
             </Button>
-            <Button size="sm" variant="outline" className="h-7" onClick={() => answer(false)}>
+            <Button size="sm" variant="outline" onClick={() => answer(false)}>
               Skip
             </Button>
           </>
@@ -425,10 +425,10 @@ function StepLimit({ part, live }: { part: StepLimitPart; live: boolean }) {
       className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/5 px-2.5 py-2 text-xs"
     >
       <span className="flex-1">It’s used {part.steps} steps. Keep going, or stop here with what it has?</span>
-      <Button size="sm" className="h-7" onClick={() => answer(true)}>
+      <Button size="sm" onClick={() => answer(true)}>
         Keep going
       </Button>
-      <Button size="sm" variant="outline" className="h-7" onClick={() => answer(false)}>
+      <Button size="sm" variant="outline" onClick={() => answer(false)}>
         Stop here
       </Button>
     </div>
@@ -501,7 +501,7 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
           </div>
         ) : codeOf(part) !== null ? (
           // Code it ran in the sandbox (9.11), as code.
-          <pre className="overflow-x-auto rounded bg-muted/50 px-2 py-1.5 whitespace-pre">{codeOf(part)}</pre>
+          <pre className="overflow-x-auto rounded-sm bg-muted/50 px-2 py-1.5 whitespace-pre">{codeOf(part)}</pre>
         ) : (
           <pre className="whitespace-pre-wrap">{pretty(part.input)}</pre>
         )}
@@ -609,25 +609,19 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
             onChange={(e) => setReason(e.target.value)}
             placeholder="Why not? The model is told."
             aria-label="Why you said no"
-            className="h-7 text-xs"
+            className="h-control-sm text-xs"
           />
-          <Button type="submit" size="sm" variant="outline" className="h-7" disabled={sent}>
+          <Button type="submit" size="sm" variant="outline" disabled={sent}>
             Deny
           </Button>
         </form>
       ) : (
         <div className="flex flex-wrap items-center gap-1.5 border-t px-2.5 py-2">
-          <Button size="sm" className="h-7" disabled={sent} ref={allowRef} onClick={() => answer({ allow: 'once' })}>
+          <Button size="sm" disabled={sent} ref={allowRef} onClick={() => answer({ allow: 'once' })}>
             Allow once
           </Button>
           {!part.askedAgain && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7"
-              disabled={sent}
-              onClick={() => answer({ allow: 'chat' })}
-            >
+            <Button size="sm" variant="outline" disabled={sent} onClick={() => answer({ allow: 'chat' })}>
               {/* A command allowed only as written (9.12) is too long to name on the button. */}
               {part.scope
                 ? (part.toolName === 'Bash' || part.toolName === 'shell') && /[\s;&|]/.test(part.scope)
@@ -639,7 +633,6 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
           <Button
             size="sm"
             variant="ghost"
-            className="h-7"
             disabled={sent}
             title="⌥-click to say why"
             onClick={(e) => (e.altKey ? setAsking(true) : deny())}

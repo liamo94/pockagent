@@ -784,7 +784,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
       <div
         className={cn(
-          'relative mx-auto max-w-3xl rounded-2xl border bg-card shadow-sm transition-colors focus-within:border-teal/60',
+          'relative mx-auto max-w-3xl rounded-xl border bg-card shadow-sm transition-colors focus-within:border-teal/60',
           dragging && 'border-teal bg-accent',
         )}
       >
@@ -992,9 +992,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           <TokenCounter chatId={chatId} />
           {(markdown || previewing) && (
             <Button
-              size="icon"
+              size="icon-sm"
               variant="ghost"
-              className={cn('size-7 rounded-full text-muted-foreground', previewing && 'bg-muted text-foreground')}
+              className={cn('rounded-full text-muted-foreground', previewing && 'bg-muted text-foreground')}
               aria-label="Preview"
               aria-pressed={previewing}
               title={`${previewing ? 'Back to editing' : 'Preview your message'}${previewHint}`}
@@ -1005,9 +1005,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           )}
           {busy ? (
             <Button
-              size="icon"
+              size="icon-sm"
               variant="secondary"
-              className="size-7 rounded-full"
+              className="rounded-full"
               aria-label={`Stop${stopHint}`}
               onClick={() => runCommand('stop-reply')}
             >
@@ -1015,8 +1015,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             </Button>
           ) : (
             <Button
-              size="icon"
-              className="size-7 rounded-full"
+              size="icon-sm"
+              className="rounded-full"
               aria-label="Send"
               disabled={!text.trim() && pending.length === 0}
               onClick={() => void submit(false, false)}
@@ -1085,8 +1085,8 @@ function SlashMenu({
               <span className="font-normal text-muted-foreground"> {item.command.argumentHint}</span>
             )}
           </span>
-          {item.kind === 'skill' && <span className="shrink-0 text-[11px] text-teal">Skill</span>}
-          {item.kind === 'command' && <span className="shrink-0 text-[11px] text-teal">{item.command.plugin}</span>}
+          {item.kind === 'skill' && <span className="shrink-0 text-2xs text-teal">Skill</span>}
+          {item.kind === 'command' && <span className="shrink-0 text-2xs text-teal">{item.command.plugin}</span>}
           <span className="truncate text-xs text-muted-foreground">{item.title}</span>
         </div>
       ))}
@@ -1144,13 +1144,13 @@ function ReplaceBar() {
   const copyHint = useShortcutHint('copy-last-reply')
   return (
     <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5 text-xs">
-      <Button size="sm" className="h-7 rounded-full" onClick={replaceSelection}>
+      <Button size="sm" className="rounded-full" onClick={replaceSelection}>
         <ReplaceIcon /> Replace the selection ↩
       </Button>
       <Button
         size="sm"
         variant="outline"
-        className="h-7 rounded-full"
+        className="rounded-full"
         aria-label={`Copy reply${copyHint}`}
         onClick={() => runCommand('copy-last-reply')}
       >
@@ -1248,7 +1248,7 @@ function AttachMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label="Attach">
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Attach">
           <PaperclipIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -1301,7 +1301,7 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
     <span
       title={count.title}
       className={cn(
-        'mr-2 shrink-0 text-[11px] text-muted-foreground tabular-nums',
+        'mr-2 shrink-0 text-2xs text-muted-foreground tabular-nums',
         count.level === 'near' && 'text-amber-700 dark:text-amber-400',
         count.level === 'over' && 'text-destructive',
       )}

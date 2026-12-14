@@ -1,6 +1,6 @@
 // Launches the built app (pnpm build) for screenshots, on a scratch data folder, with everything
 // that reaches outside the app blocked: paste back, the clipboard, opening links and files.
-/* global window, setTimeout */
+/* global window, location, setTimeout */
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -58,9 +58,19 @@ export async function launch(dataDir) {
   )
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
-  // A harmless call has to come through the wrapper before anything that could paste.
-  await page.evaluate(() => window.pockagent.settings.get()).catch(() => {})
-  const seen = await app.evaluate(() => globalThis.__seen)
+  // A harmless call has to come through the wrapper before anything that could paste. A locked
+  // app's window serves only the unlock API (7.17); unlocking registers the handler again, without
+  // the wrapper, so never unlock in a script. The page can take a moment to answer at launch.
+  let seen = []
+  for (let i = 0; i < 20 && !seen.length; i++) {
+    await page
+      .evaluate(() =>
+        location.hash === '#unlock' ? window.pockagent.unlock.problem() : window.pockagent.settings.get(),
+      )
+      .catch(() => {})
+    seen = await app.evaluate(() => globalThis.__seen)
+    if (!seen.length) await page.waitForTimeout(100)
+  }
   if (!seen.length) throw new Error('The paste guard sees no calls; stopping before anything pastes.')
   await app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0]

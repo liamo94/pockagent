@@ -160,7 +160,7 @@ export function FindBar() {
         className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
       />
       {query && (
-        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
           {count ? `${at + 1} of ${count}` : 'No matches'}
         </span>
       )}

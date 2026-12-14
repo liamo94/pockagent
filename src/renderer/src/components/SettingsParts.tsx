@@ -61,7 +61,7 @@ export function ConfirmButton({
   }, [asking])
   return (
     <Button
-      size="sm"
+      size="md"
       variant={asking ? 'destructive' : 'ghost'}
       className={cn(!asking && 'text-destructive')}
       onBlur={() => setAsking(false)}

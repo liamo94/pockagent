@@ -145,7 +145,7 @@ function Picker({ close }: { close: () => void }) {
             <Input
               aria-label="First line"
               inputMode="numeric"
-              className="h-8 w-20"
+              className="h-control-md w-20"
               value={start}
               onChange={(e) => setStart(e.target.value.replace(/\D/g, ''))}
               onKeyDown={(e) => e.key === 'Enter' && attach()}
@@ -154,7 +154,7 @@ function Picker({ close }: { close: () => void }) {
             <Input
               aria-label="Last line"
               inputMode="numeric"
-              className="h-8 w-20"
+              className="h-control-md w-20"
               value={end}
               placeholder={start}
               onChange={(e) => setEnd(e.target.value.replace(/\D/g, ''))}

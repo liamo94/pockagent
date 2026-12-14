@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 const SELECT =
-  'h-8 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring dark:bg-input/30'
+  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring dark:bg-input/30'
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -81,7 +81,7 @@ export function ScheduleEditor({
                   aria-label={DAY_NAMES[day]}
                   aria-pressed={on}
                   className={cn(
-                    'size-7 rounded-full border text-xs',
+                    'size-control-sm rounded-full border text-xs',
                     on ? 'border-teal bg-teal/15 text-foreground' : 'text-muted-foreground hover:bg-muted',
                   )}
                   onClick={() => {
@@ -103,7 +103,7 @@ export function ScheduleEditor({
               if (/^\d{2}:\d{2}$/.test(typed)) onChange({ ...schedule, time: typed })
               else setTyped(schedule.time)
             }}
-            className="h-8 w-28 text-sm"
+            className="h-control-md w-28 text-sm"
           />
         </div>
       )}

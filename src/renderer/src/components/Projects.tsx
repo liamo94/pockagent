@@ -57,7 +57,7 @@ export function Projects() {
         label={projects.length > 0 ? 'Add another' : 'No projects yet'}
         hint="A folder whose chats share instructions and notes. ⌘K → New chat in project starts one there"
       >
-        <Button size="sm" variant="outline" onClick={() => reportErrors(create())}>
+        <Button size="md" variant="outline" onClick={() => reportErrors(create())}>
           <PlusIcon /> New project
         </Button>
       </Row>
@@ -131,7 +131,7 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
               : 'Chats linked to this folder, or a folder inside it, are in the project'}
           </div>
         </div>
-        <Button size="sm" variant="outline" onClick={() => reportErrors(relink())}>
+        <Button size="md" variant="outline" onClick={() => reportErrors(relink())}>
           Relink…
         </Button>
       </div>
@@ -194,7 +194,7 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
           confirm="Delete project? Its chats stay"
           onConfirm={() => reportErrors(api.projects.delete(project.id))}
         />
-        <Button size="sm" variant="outline" onClick={close}>
+        <Button size="md" variant="outline" onClick={close}>
           Done
         </Button>
       </div>
@@ -231,7 +231,7 @@ function ProjectNotes({ notes, onChange }: { notes: ProjectNote[]; onChange: (no
           <div>Pinned notes</div>
           <div className="text-xs text-muted-foreground">Pinned to every chat in the project</div>
         </div>
-        <Button size="sm" variant="outline" onClick={add}>
+        <Button size="md" variant="outline" onClick={add}>
           <PlusIcon /> Add note
         </Button>
       </div>
@@ -281,9 +281,9 @@ function ProjectNoteEditor({
           value={note.name}
           onChange={(e) => edit({ name: e.target.value })}
           onBlur={() => save()}
-          className="h-7 text-xs font-medium"
+          className="h-control-sm text-xs font-medium"
         />
-        <Button size="icon-sm" variant="ghost" aria-label={`Remove ${note.name}`} onClick={remove}>
+        <Button size="icon-md" variant="ghost" aria-label={`Remove ${note.name}`} onClick={remove}>
           <XIcon className="size-3.5" />
         </Button>
       </div>
@@ -307,7 +307,7 @@ function PersonaChoice({ value, onChange }: { value: string | null; onChange: (i
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
+        <Button size="md" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
           {findPersona(personas, value)?.name ?? 'None'}
         </Button>
       </DropdownMenuTrigger>

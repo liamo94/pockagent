@@ -90,7 +90,7 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
         {/* Audio is transcribed as you attach it, before a new chat exists, or for a saved prompt. */}
         {chat?.title ?? (request.label.chatId ? 'A chat' : 'No chat yet')}
       </span>
-      <span className="flex flex-wrap gap-x-1.5 text-[11px] text-muted-foreground tabular-nums">
+      <span className="flex flex-wrap gap-x-1.5 text-2xs text-muted-foreground tabular-nums">
         <span>{clock(request.startedAt)}</span>
         {running ? <span>· running</span> : <span>· {ms(request.duration!)}</span>}
         {cost && <span>· {cost}</span>}
@@ -104,7 +104,7 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
 function Breakpoint() {
   return (
     <span
-      className="rounded-sm border px-1 text-[11px] font-normal text-muted-foreground"
+      className="rounded-sm border px-1 text-2xs font-normal text-muted-foreground"
       title="A prompt cache breakpoint: the provider can cache everything up to the end of this message"
     >
       cache breakpoint
@@ -278,7 +278,7 @@ function Marker({ row, reachInMatch }: { row: DiffRow; reachInMatch: boolean }) 
         ? 'The last request’s cache breakpoint: everything above can be read from the cache.'
         : `Same as the last request up to here.${reachInMatch ? '' : ' It marked no cache breakpoint in this part, so a cache read depends on the provider.'}`
   return (
-    <div className="flex items-center gap-2 py-1 text-[11px] text-muted-foreground">
+    <div className="flex items-center gap-2 py-1 text-2xs text-muted-foreground">
       <span className="h-px flex-1 bg-border" />
       <span className="max-w-md text-center">{text}</span>
       <span className="h-px flex-1 bg-border" />
@@ -376,7 +376,7 @@ function DiffTab({ request }: { request: RecordedRequest }) {
             >
               <summary className="flex cursor-default items-center gap-1.5">
                 <span className="text-xs font-semibold text-muted-foreground">{row.role}</span>
-                {row.change !== 'same' && <span className="text-[11px] text-muted-foreground">{row.change}</span>}
+                {row.change !== 'same' && <span className="text-2xs text-muted-foreground">{row.change}</span>}
                 {row.breakpoint && <Breakpoint />}
                 <span className={cn('truncate', row.change === 'removed' && 'line-through')}>{preview(row)}</span>
               </summary>
@@ -611,7 +611,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           {shown.map((fact) => (
             <div key={fact.label} title={fact.hint}>
-              <div className="text-[11px] text-muted-foreground">{fact.label}</div>
+              <div className="text-2xs text-muted-foreground">{fact.label}</div>
               <div className="tabular-nums">{fact.value}</div>
             </div>
           ))}

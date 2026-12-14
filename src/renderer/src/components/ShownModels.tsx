@@ -17,7 +17,7 @@ export function ShownModels({ provider }: { provider: KeyProviderInfo }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="md" variant="outline" onClick={() => setOpen(true)}>
         Choose models
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -74,14 +74,14 @@ function ModelChooser({ provider }: { provider: KeyProviderInfo }) {
           >
             <span
               className={cn(
-                'flex size-4 shrink-0 items-center justify-center rounded border',
+                'flex size-4 shrink-0 items-center justify-center rounded-sm border',
                 shown.has(m.modelId) && 'border-teal bg-teal text-white',
               )}
             >
               {shown.has(m.modelId) && <CheckIcon className="size-3" />}
             </span>
             <span className="min-w-0 flex-1 truncate">{m.name}</span>
-            <span className="shrink-0 text-[11px] text-muted-foreground">
+            <span className="shrink-0 text-2xs text-muted-foreground">
               {m.price ? (m.price.input === 0 && m.price.output === 0 ? 'Free' : costTier(m.price)) : ''}
             </span>
           </button>
@@ -89,7 +89,7 @@ function ModelChooser({ provider }: { provider: KeyProviderInfo }) {
         {all && models.length === 0 && <p className="px-1.5 py-2 text-sm text-muted-foreground">Nothing found.</p>}
       </div>
       <div className="flex justify-end">
-        <Button size="sm" variant="ghost" onClick={() => save(null)}>
+        <Button size="md" variant="ghost" onClick={() => save(null)}>
           Reset to the short list
         </Button>
       </div>

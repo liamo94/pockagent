@@ -58,7 +58,7 @@ function Stat({
 }) {
   return (
     <div title={hint}>
-      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="text-2xs text-muted-foreground">{label}</div>
       <div
         className={cn(
           'text-lg tabular-nums',
@@ -97,7 +97,7 @@ function Bars({
   const amount = (n: number): string => (measure === 'cost' ? formatCost(n) : `${formatTokens(n)} tokens`)
   return (
     <figure className="flex flex-col gap-1">
-      <figcaption className="flex justify-between text-[11px] text-muted-foreground">
+      <figcaption className="flex justify-between text-2xs text-muted-foreground">
         <span>
           {measure === 'cost' ? 'Spent' : 'Tokens'} each {monthly ? 'month' : 'day'}
         </span>
@@ -122,13 +122,13 @@ function Bars({
             title={`${date(b.start)}: ${amount(value(b))} · ${b.calls === 1 ? '1 call' : `${count(b.calls)} calls`}`}
           >
             <div
-              className="w-full rounded-t bg-teal group-hover:opacity-80"
+              className="w-full rounded-t-sm bg-teal group-hover:opacity-80"
               style={{ height: max > 0 && value(b) > 0 ? `max(2px, ${(value(b) / max) * 100}%)` : 0 }}
             />
           </div>
         ))}
       </div>
-      <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
+      <div className="flex justify-between text-2xs text-muted-foreground tabular-nums">
         <span>{buckets[0] && date(buckets[0].start)}</span>
         <span>{buckets.at(-1) && date(buckets.at(-1)!.start)}</span>
       </div>
@@ -157,7 +157,7 @@ function Table({ heading, rows, most }: { heading: string; rows: Row[]; most?: n
   const shown = all || most === undefined ? rows : rows.slice(0, most)
   return (
     <table className="w-full text-sm">
-      <thead className="text-left text-[11px] text-muted-foreground">
+      <thead className="text-left text-2xs text-muted-foreground">
         <tr>
           <th className="pb-1 font-normal">{heading}</th>
           <th className="pb-1 text-right font-normal">Calls</th>

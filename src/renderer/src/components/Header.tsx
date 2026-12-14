@@ -132,7 +132,7 @@ function LocalOnlyChip() {
       type="button"
       title="Only models on this Mac or your network, and nothing sent over the internet. Click to turn it off"
       onClick={() => runCommand('toggle-local-only')}
-      className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-teal/60 px-2 py-0.5 text-[11px] text-teal [app-region:no-drag]"
+      className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-teal/60 px-2 py-0.5 text-2xs text-teal [app-region:no-drag]"
     >
       <WifiOffIcon className="size-3" /> Local only
     </button>
@@ -149,7 +149,7 @@ function TemporaryChip() {
   const setDraftTemporary = useStore((s) => s.setDraftTemporary)
   const hint = useShortcutHint('new-temporary-chat')
   const about = 'Kept in memory only, never saved, and gone once you leave it'
-  const chip = 'ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] [app-region:no-drag]'
+  const chip = 'ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs [app-region:no-drag]'
   if (chat && !chat.temporary) return null
   if (chat)
     return (
@@ -203,7 +203,7 @@ function FolderChip() {
       title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
       className={cn(
-        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] [app-region:no-drag]',
+        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border px-2 py-0.5 text-2xs [app-region:no-drag]',
         missing
           ? 'border-dashed border-destructive/60 text-destructive'
           : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -245,7 +245,7 @@ function ChatCost() {
   return (
     <span
       title={describeTotal(total)}
-      className="ml-2 shrink-0 text-[11px] text-muted-foreground tabular-nums opacity-0 transition-opacity [app-region:no-drag] group-hover/header:opacity-100"
+      className="ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums opacity-0 transition-opacity [app-region:no-drag] group-hover/header:opacity-100"
     >
       {label}
     </span>

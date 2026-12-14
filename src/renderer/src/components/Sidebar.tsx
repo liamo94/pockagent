@@ -117,16 +117,16 @@ function ChatRow({
           </div>
         )}
         {snippet && (
-          <div className="truncate text-[11px] text-muted-foreground">
+          <div className="truncate text-2xs text-muted-foreground">
             <Highlight snippet={snippet} />
           </div>
         )}
       </div>
       {place && rename.draft === null && (
-        <span className="max-w-20 shrink-0 truncate text-[10px] text-muted-foreground">{place}</span>
+        <span className="max-w-20 shrink-0 truncate text-2xs text-muted-foreground">{place}</span>
       )}
       {tags.length > 0 && rename.draft === null && (
-        <span className="max-w-24 shrink-0 truncate text-[10px] text-muted-foreground">
+        <span className="max-w-24 shrink-0 truncate text-2xs text-muted-foreground">
           {tags.map((t) => `#${t}`).join(' ')}
         </span>
       )}
@@ -141,7 +141,7 @@ function ChatRow({
             type="button"
             aria-label="Chat options"
             onClick={(e) => e.stopPropagation()}
-            className="rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
+            className="rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
           >
             <MoreHorizontalIcon className="size-3.5" />
           </button>
@@ -280,7 +280,7 @@ export function Sidebar() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
-            className="h-7 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+            className="h-control-sm w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
           <FilterMenu query={query} onChange={setQuery} input={searchBox} />
         </div>
@@ -317,7 +317,7 @@ export function Sidebar() {
             {unpinned.map((chat) => (
               <Fragment key={chat.id}>
                 {headings.get(chat.id) && (
-                  <div className="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground first:pt-1">
+                  <div className="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground first:pt-1">
                     {headings.get(chat.id)}
                   </div>
                 )}
@@ -329,7 +329,7 @@ export function Sidebar() {
                 <button
                   type="button"
                   onClick={() => setShowArchived(!showArchived)}
-                  className="flex w-full items-center gap-1 px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                  className="flex w-full items-center gap-1 px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
                 >
                   <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
                   Archived ({archived.length})
@@ -387,7 +387,7 @@ function SelectionBar({ picked, all }: { picked: Chat[]; all: (() => void) | nul
           aria-label="Clear the selection"
           title="Clear the selection (Esc)"
           onClick={() => setChatSelection(NO_SELECTION)}
-          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <XIcon className="size-3" />
         </button>
@@ -443,7 +443,7 @@ function PinnedChats({
   }
   return (
     <>
-      <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-muted-foreground">Pinned</div>
+      <div className="px-2 pt-1 pb-1 text-2xs font-medium text-muted-foreground">Pinned</div>
       {chats.map((chat, i) => (
         <div
           key={chat.id}
@@ -510,7 +510,7 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
             type="button"
             aria-label={`Showing ${name}`}
             className={cn(
-              'flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] hover:bg-muted',
+              'flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs hover:bg-muted',
               filter ? 'border-teal/50 text-foreground' : 'text-muted-foreground',
             )}
           >
@@ -539,7 +539,7 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
           type="button"
           aria-label="Show all chats"
           onClick={() => setChatFilter(null)}
-          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <XIcon className="size-3" />
         </button>
