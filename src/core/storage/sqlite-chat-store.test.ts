@@ -233,6 +233,25 @@ describe('SqliteChatStore', () => {
     await expect(store.updatePersona(editor.id, { name: 'Back' })).rejects.toThrow('no longer exists')
   })
 
+  it('keeps the apps a persona is for, each app one persona’s at most (10.2)', async () => {
+    const reviewer = await store.createPersona('Reviewer', '')
+    const editor = await store.createPersona('Editor', '')
+    const xcode = { bundleId: 'com.apple.dt.Xcode', name: 'Xcode' }
+    const notes = { bundleId: 'com.apple.Notes', name: 'Notes' }
+    await store.updatePersona(reviewer.id, { apps: [xcode, notes] })
+    expect((await store.listPersonas()).find((p) => p.id === reviewer.id)!.apps).toEqual([xcode, notes])
+    // Given to the editor, Notes leaves the reviewer; Xcode stays.
+    await store.updatePersona(editor.id, { apps: [notes] })
+    const after = await store.listPersonas()
+    expect(after.find((p) => p.id === reviewer.id)!.apps).toEqual([xcode])
+    expect(after.find((p) => p.id === editor.id)!.apps).toEqual([notes])
+    // A change that doesn't name apps keeps them.
+    await store.updatePersona(editor.id, { name: 'Writer' })
+    expect((await store.listPersonas()).find((p) => p.id === editor.id)!.apps).toEqual([notes])
+    await store.updatePersona(editor.id, { apps: [] })
+    expect((await store.listPersonas()).find((p) => p.id === editor.id)!.apps).toEqual([])
+  })
+
   it('keeps projects by name, with their notes and what new chats start with (8.6)', async () => {
     const app = await store.createProject('pockagent', '/u/dev/pockagent', true)
     await store.createProject('Accounts', '/u/docs/accounts')

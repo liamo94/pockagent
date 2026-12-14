@@ -360,6 +360,15 @@ something, and paste the answer back where you were.
   - New chats can start with one: Settings → Chat → Persona (None by default). Its model and level
     win over the default model and Settings' thinking level, and anything you pick for the new
     chat wins over it. Quick answers and acting on selected text start with it too.
+  - **A persona per app** (10.2, Liam's answers, all as recommended): a persona can be for apps
+    (Settings → Personas → Apps, picked from the apps on this Mac, which Spotlight lists), and a
+    new chat started from one of them starts with it in place of Settings' persona: new chats,
+    quick answers and acting on selected text (`personaForApp` in `newChatStart`). An app is one
+    persona's at most: giving it to another takes it from the first (`updatePersona`). The chat's
+    persona button shows it, so None or another is one pick away; open chats aren't changed. The
+    came-from chip (10.1) has a persona menu too ("Always Reviewer" for new chats from that app).
+    Which app it is goes to the UI whenever the window opens, even with the chip set to Never,
+    which only stops the chip and reading the app's tab or files.
 - **Memory across chats** (6.4): short facts kept in Settings → Memory and sent with every chat.
   `shared/memory.ts`, `docs/concepts/memory.md`.
   - You add them: Settings → Memory and ⌘K → Remember…; Remember on a message, which opens its

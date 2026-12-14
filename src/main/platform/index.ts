@@ -1,3 +1,4 @@
+import type { AppRef } from '@shared/types'
 import { mac } from './mac'
 import { notYet } from './not-yet'
 
@@ -68,6 +69,8 @@ export interface Platform {
   browserTab(bundleId: string, waitForYou?: boolean): Promise<{ url: string; title: string; private: boolean } | null>
   /** Finder's selected files and folders, as paths (10.1). macOS asks the first time. */
   finderSelection(waitForYou?: boolean): Promise<string[]>
+  /** The apps on this Mac, by name, to give a persona (10.2). */
+  installedApps(): Promise<AppRef[]>
 }
 
 const fallback: Platform = {
@@ -104,6 +107,7 @@ const fallback: Platform = {
   frontmostApp: notYet,
   browserTab: notYet,
   finderSelection: async () => [],
+  installedApps: async () => [],
 }
 
 export const platform: Platform = process.platform === 'darwin' ? mac : fallback

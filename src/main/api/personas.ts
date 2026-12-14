@@ -1,5 +1,6 @@
 import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
+import { platform } from '../platform'
 
 const named = (name: string): string => name.trim() || 'Untitled'
 
@@ -20,5 +21,6 @@ export const personasApi = ({ store, emit }: AppContext): ApiGroups['personas'] 
     }),
     // Settings' persona for new chats may still name it; a persona that's gone counts as none.
     delete: changing((id: string) => store.deletePersona(id)),
+    installedApps: () => platform.installedApps().catch(() => []),
   }
 }

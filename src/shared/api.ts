@@ -7,6 +7,7 @@ import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
 import type {
+  AppRef,
   AppEvent,
   AttachmentFile,
   AttachmentInput,
@@ -542,6 +543,8 @@ export interface PockagentApi {
     create(name: string): Promise<Persona>
     update(id: string, patch: PersonaPatch): Promise<void>
     delete(id: string): Promise<void>
+    /** The apps on this Mac, by name, to give a persona (10.2). */
+    installedApps(): Promise<AppRef[]>
   }
   /** Continue on… (8.8): hands a chat to another app (shared/handoff.ts). */
   handoff: {
@@ -883,6 +886,7 @@ export const API_METHODS = {
     create: true,
     update: true,
     delete: true,
+    installedApps: true,
   },
   handoff: { apps: true, send: true },
   projects: {

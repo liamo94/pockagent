@@ -971,9 +971,20 @@ export interface Persona extends Timestamps {
   model: ModelRef | null
   /** Null keeps the chat's level. */
   reasoning: ReasoningLevel | null
+  /**
+   * Apps whose new chats start with it (10.2), in place of Settings' persona for new chats. An app
+   * is in one persona's list at most.
+   */
+  apps: AppRef[]
 }
 
-export type PersonaPatch = Partial<Pick<Persona, 'name' | 'systemPrompt' | 'model' | 'reasoning'>>
+/** An app on this Mac, by its bundle ID, with the name it had when picked. */
+export interface AppRef {
+  bundleId: string
+  name: string
+}
+
+export type PersonaPatch = Partial<Pick<Persona, 'name' | 'systemPrompt' | 'model' | 'reasoning' | 'apps'>>
 
 /**
  * A project (8.6): a folder you named and gave instructions. Chats linked to its folder, or a
@@ -1126,8 +1137,11 @@ export type AppEvent =
    * pockagent, and focus went back to the app it hid in front of.
    */
   | { type: 'window-shown'; clipboard: ClipboardOffer | null; back: boolean }
-  /** What the app you opened pockagent from offers the composer (10.1); null for nothing. */
-  | { type: 'came-from'; cameFrom: CameFrom | null }
+  /**
+   * The app you opened pockagent from (its persona starts new chats, 10.2), and what it offers the
+   * composer (10.1); null for nothing.
+   */
+  | { type: 'came-from'; app: AppRef | null; cameFrom: CameFrom | null }
   | { type: 'open-chat'; chatId: string }
   /** Run a command in the UI (shared/commands.ts), e.g. one started by a global shortcut. */
   | { type: 'run-command'; id: WindowCommandId }

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { ChevronRightIcon, PlusIcon, XIcon } from 'lucide-react'
 import { personaSummary } from '@shared/personas'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
-import type { Persona, PersonaPatch, ReasoningLevel } from '@shared/types'
+import type { AppRef, Persona, PersonaPatch, ReasoningLevel } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -22,7 +22,8 @@ import { ConfirmButton, Row, Section } from './SettingsParts'
 
 /**
  * Settings → Personas: a system prompt with the model and thinking level it suits. Picking one in
- * ⌘K copies them into the chat (shared/personas.ts).
+ * ⌘K copies them into the chat (shared/personas.ts). One can be for apps: new chats started from
+ * them use it (10.2).
  */
 export function Personas() {
   const personas = useStore((s) => s.personas)
@@ -122,6 +123,14 @@ function PersonaEditor({ persona, close }: { persona: Persona; close: () => void
         <ThinkingChoice value={persona.reasoning} onChange={(reasoning) => update({ reasoning })} />
       </div>
 
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div>Apps</div>
+          <div className="text-xs text-muted-foreground">New chats started from them use it</div>
+        </div>
+        <AppsChoice persona={persona} onChange={(apps) => update({ apps })} />
+      </div>
+
       <div className="flex items-center justify-between">
         <ConfirmButton
           label="Delete"
@@ -132,6 +141,60 @@ function PersonaEditor({ persona, close }: { persona: Persona; close: () => void
           Done
         </Button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The apps a persona is for (10.2): each removable, and more added from the apps on this Mac. An app
+ * that's another persona's says so; picking it moves it here.
+ */
+function AppsChoice({ persona, onChange }: { persona: Persona; onChange: (apps: AppRef[]) => void }) {
+  const personas = useStore((s) => s.personas)
+  const [installed, setInstalled] = useState<AppRef[] | null>(null)
+  const owner = (bundleId: string): string | undefined =>
+    personas.find((p) => p.id !== persona.id && p.apps.some((a) => a.bundleId === bundleId))?.name
+  const mine = new Set(persona.apps.map((a) => a.bundleId))
+  return (
+    <div className="flex max-w-80 flex-wrap justify-end gap-1.5">
+      {persona.apps.map((app) => (
+        <span
+          key={app.bundleId}
+          className="flex items-center gap-1 rounded-full border bg-card py-0.5 pr-1 pl-2.5 text-xs"
+        >
+          {app.name}
+          <button
+            type="button"
+            aria-label={`Stop using it for ${app.name}`}
+            className="rounded-full p-0.5 text-muted-foreground hover:bg-muted"
+            onClick={() => onChange(persona.apps.filter((a) => a.bundleId !== app.bundleId))}
+          >
+            <XIcon className="size-3" />
+          </button>
+        </span>
+      ))}
+      <DropdownMenu
+        onOpenChange={(open) => open && !installed && reportErrors(api.personas.installedApps().then(setInstalled))}
+      >
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline">
+            <PlusIcon /> Add app
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+          {!installed && <DropdownMenuItem disabled>Looking…</DropdownMenuItem>}
+          {installed
+            ?.filter((app) => !mine.has(app.bundleId))
+            .map((app) => (
+              <DropdownMenuItem key={app.bundleId} onSelect={() => onChange([...persona.apps, app])}>
+                {app.name}
+                {owner(app.bundleId) && (
+                  <span className="ml-auto pl-3 text-xs text-muted-foreground">{owner(app.bundleId)}</span>
+                )}
+              </DropdownMenuItem>
+            ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

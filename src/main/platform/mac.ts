@@ -9,6 +9,7 @@ import { copySelection, type Copied, type SelectionClipboard } from '@core/selec
 import { afinfoSeconds } from '@shared/audio'
 import { isPrivateClipboard } from '../clipboard'
 import { BROWSERS } from '@shared/came-from'
+import { parseInstalledApps } from '@shared/apps'
 import type { Platform } from './index'
 
 const run = promisify(execFile)
@@ -292,6 +293,18 @@ export const mac: Platform = {
     if (!kind) return null
     const said = await appleEvents(waitForYou, TAB_OF[kind], bundleId)
     return said ? (JSON.parse(said) as { url: string; title: string; private: boolean }) : null
+  },
+  installedApps: async () => {
+    const folders = ['/Applications', '/System/Applications', join(app.getPath('home'), 'Applications')]
+    const { stdout } = await run('mdfind', [
+      ...folders.flatMap((folder) => ['-onlyin', folder]),
+      '-attr',
+      'kMDItemCFBundleIdentifier',
+      '-attr',
+      'kMDItemDisplayName',
+      "kMDItemContentType == 'com.apple.application-bundle'",
+    ])
+    return parseInstalledApps(stdout)
   },
   finderSelection: async (waitForYou = false) =>
     JSON.parse((await appleEvents(waitForYou, FINDER_SELECTION)) || '[]') as string[],

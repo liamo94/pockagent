@@ -11,7 +11,7 @@ import {
 import { availableModel } from './model-ref'
 import { levelToSend } from './reasoning'
 import { DEFAULT_SETTINGS } from './settings'
-import type { Chat, Message, ModelInfo, Persona, ProviderInfo } from './types'
+import type { AppRef, Chat, Message, ModelInfo, Persona, ProviderInfo } from './types'
 
 const chat = (id: string, archivedAt: number | null = null): Chat =>
   ({ id, title: id, archivedAt, model: { providerId: 'anthropic', modelId: 'opus' } }) as Chat
@@ -192,6 +192,7 @@ describe('newChatStart', () => {
     systemPrompt: 'You edit.',
     model: { providerId: 'anthropic', modelId: 'opus' },
     reasoning: 'high',
+    apps: [] as AppRef[],
   } as Persona
   const fresh: CommandState = {
     ...base,
@@ -218,6 +219,34 @@ describe('newChatStart', () => {
       draftReasoning: 'low' as const,
     }
     expect(newChatStart(picked)).toMatchObject({ model: picked.draftModel, reasoning: 'low', personaId: 'p1' })
+  })
+
+  it('starts from the persona for the app you came from, over Settings’ (10.2)', () => {
+    const reviewer = {
+      ...editor,
+      id: 'p2',
+      name: 'Reviewer',
+      systemPrompt: 'You review code.',
+      model: null,
+      reasoning: null,
+      apps: [{ bundleId: 'com.apple.dt.Xcode', name: 'Xcode' }],
+    } as Persona
+    const fromXcode = {
+      ...fresh,
+      personas: [editor, reviewer],
+      cameFromApp: { bundleId: 'com.apple.dt.Xcode', name: 'Xcode' },
+    }
+    expect(newChatStart(fromXcode)).toEqual({
+      model: null,
+      systemPrompt: 'You review code.',
+      reasoning: null,
+      personaId: 'p2',
+    })
+    // Another app: Settings' persona. And picking none still wins.
+    expect(newChatStart({ ...fromXcode, cameFromApp: { bundleId: 'com.apple.Notes', name: 'Notes' } }).personaId).toBe(
+      'p1',
+    )
+    expect(newChatStart({ ...fromXcode, draftPersonaId: null }).personaId).toBeNull()
   })
 
   it('starts with none once you pick none, or Settings’ persona is gone', () => {

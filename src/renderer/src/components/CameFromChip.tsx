@@ -1,8 +1,17 @@
-import { AppWindowIcon, FolderIcon, GlobeIcon, PlusIcon, XIcon } from 'lucide-react'
+import { AppWindowIcon, FolderIcon, GlobeIcon, PlusIcon, UserRoundIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { appText, type CameFrom } from '@shared/came-from'
 import { siteOf } from '@shared/pages'
-import { api } from '@/lib/api'
+import { personaForApp } from '@shared/personas'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { api, reportErrors } from '@/lib/api'
 import { addAudio, addLink, addVideo } from '@/lib/attach'
 import { attachPath } from '@/lib/folders'
 import { addToDraft, draftAttachment, useStore } from '@/lib/store'
@@ -77,6 +86,7 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
         <span className="truncate text-muted-foreground">{offer.label}</span>
         <PlusIcon className="size-3.5 shrink-0" />
       </button>
+      <AppPersona app={cameFrom.app} />
       <button
         type="button"
         aria-label={`Dismiss ${cameFrom.app.name}`}
@@ -86,6 +96,49 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
         <XIcon className="size-3" />
       </button>
     </div>
+  )
+}
+
+/**
+ * Which persona new chats from this app start with (10.2): set here as on the persona in Settings,
+ * where an app is one persona's at most.
+ */
+function AppPersona({ app }: { app: CameFrom['app'] }) {
+  const personas = useStore((s) => s.personas)
+  if (personas.length === 0) return null
+  const current = personaForApp(personas, app.bundleId)
+  const choose = (id: string): void => {
+    const next = personas.find((p) => p.id === id)
+    // Giving it to a persona takes it from the one it had (the store sees to that).
+    if (next)
+      reportErrors(api.personas.update(next.id, { apps: [...next.apps, { bundleId: app.bundleId, name: app.name }] }))
+    else if (current)
+      reportErrors(api.personas.update(current.id, { apps: current.apps.filter((a) => a.bundleId !== app.bundleId) }))
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Persona for ${app.name}`}
+          title={current ? `New chats from ${app.name} start as ${current.name}` : `Pick a persona for ${app.name}`}
+          className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+        >
+          <UserRoundIcon className="size-3" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuLabel>New chats from {app.name}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={current?.id ?? ''} onValueChange={choose}>
+          <DropdownMenuRadioItem value="">Settings’ persona</DropdownMenuRadioItem>
+          {personas.map((persona) => (
+            <DropdownMenuRadioItem key={persona.id} value={persona.id}>
+              Always {persona.name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
