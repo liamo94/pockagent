@@ -137,6 +137,8 @@ core/
                   linked-code.ts reads a text file's lines for Link code (8.3). projects.ts reads
                   a project's CLAUDE.md and AGENTS.md, and makes a folder Claude Code or Codex
                   works in a project when you link it (8.6).
+  cli/            The command-line tool's side in core (10.8): reply-lines.ts turns the app's events
+                  into what the terminal prints; socket.ts says where its socket is.
   shell/          shell-command.ts runs a `!` command (8.5) in your login shell, in a folder,
                   with a timeout, and returns what it printed and how it ended.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for

@@ -2858,6 +2858,10 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
   - **A tool that asks waits for you in the app,** with its card and notification; the terminal
     says "Waiting for you in pockagent: run_code…". ⌃C closes the connection, which stops the
     reply. `pockagent open [ID]` shows the app or a chat.
+  - **End-of-phase review:** it follows only a reply made after the request (`ReplyLines` takes
+    when it came in), since carrying on a chat, an earlier reply changing could have been printed
+    instead; and it never installs over a `~/.local/bin/pockagent` that isn't pockagent's (it says
+    so instead).
 - **Launchers** (10.7, `integrations/`; Liam's answers): App Intents first, for Spotlight, Siri
   and a Shortcuts action that hands back the reply; Raycast and Alfred files if they couldn't work.
   Chats aren't listed in Spotlight's own index: they stay in the encrypted database.

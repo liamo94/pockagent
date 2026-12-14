@@ -67,6 +67,17 @@ describe('what the command line prints (10.8)', () => {
     ).toEqual([{ type: 'error', message: 'Rate limited.' }])
   })
 
+  it('follows only a reply made after the request, not an earlier one that changes (end-of-phase review)', () => {
+    const lines = new ReplyLines('c1', 100)
+    const earlier = reply({ id: 'old', status: 'complete', createdAt: 50, parts: [{ type: 'text', text: 'Old.' }] })
+    expect(lines.read({ type: 'message-updated', message: earlier })).toEqual([])
+    const now = reply({ id: 'new', status: 'complete', createdAt: 150, parts: [{ type: 'text', text: 'New.' }] })
+    expect(lines.read({ type: 'message-updated', message: now })).toEqual([
+      { type: 'text', text: 'New.' },
+      { type: 'done', usage: null },
+    ])
+  })
+
   it('puts the socket in the data folder, or the temp folder when that path is too long', () => {
     expect(socketPath('/Users/me/Library/Application Support/pockagent', '/tmp')).toBe(
       '/Users/me/Library/Application Support/pockagent/pockagent.sock',
