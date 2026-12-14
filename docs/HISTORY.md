@@ -473,4 +473,4 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
   Settings → Tools. #228
 - **9.18 Search long documents:** a document over a quarter of the model's room goes as its outline;
   `search_document` and `read_document` (BM25) for models with tools, the matching passages with
-  each message for those without; Send all of it on the chip. #PR
+  each message for those without; Send all of it on the chip. #229
