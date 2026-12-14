@@ -557,4 +557,4 @@ Import is tried on Liam's own exports, in a scratch data folder.
 - **11.2 Tags:** names you give a chat from ⌘K's Tag chat… or its ⋯ menu, shown on rows, one at a
   time in the sidebar's filter, found by search, renamed and deleted in Settings → Tags; chosen
   over hand-filed folders, as "folder" means a chat's working folder. Move to a new chat now keeps
-  a pinned chat's place in Pinned, and Fork and Move keep tags. #PR
+  a pinned chat's place in Pinned, and Fork and Move keep tags. #248
