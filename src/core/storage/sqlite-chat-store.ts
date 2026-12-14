@@ -340,6 +340,8 @@ export const MIGRATIONS = [
   `,
   // Pinned chats (11.1): a chat's place among them, lowest first, or null.
   `ALTER TABLE chats ADD COLUMN pinned INTEGER;`,
+  // When a chat last came back from Archived, so archiving by itself (11.13) counts from then.
+  `ALTER TABLE chats ADD COLUMN unarchived_at INTEGER;`,
 ]
 
 /**
@@ -437,6 +439,7 @@ interface ChatRow {
   updated_at: number
   deleted_at: number | null
   archived_at: number | null
+  unarchived_at: number | null
   pinned: number | null
   system_prompt: string | null
   reasoning: ReasoningLevel
@@ -633,6 +636,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
   archivedAt: row.archived_at,
+  unarchivedAt: row.unarchived_at,
   pinned: row.pinned,
   lastActiveAt: row.last_active_at,
   systemPrompt: row.system_prompt,
@@ -888,15 +892,17 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async setArchived(id: string, archived: boolean): Promise<void> {
-    const now = this.now()
-    this.db.prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?').run(archived ? now : null, now, id)
-    this.changed(id)
+    await this.setArchivedMany([id], archived)
   }
 
   async setArchivedMany(ids: string[], archived: boolean): Promise<void> {
     const now = this.now()
-    const update = this.db.prepare('UPDATE chats SET archived_at = ?, updated_at = ? WHERE id = ?')
-    this.db.transaction(() => ids.forEach((id) => update.run(archived ? now : null, now, id)))()
+    const update = this.db.prepare(
+      archived
+        ? 'UPDATE chats SET archived_at = @now, updated_at = @now WHERE id = @id'
+        : 'UPDATE chats SET archived_at = NULL, unarchived_at = @now, updated_at = @now WHERE id = @id AND archived_at IS NOT NULL',
+    )
+    this.db.transaction(() => ids.forEach((id) => update.run({ now, id })))()
     for (const id of ids) this.changed(id)
   }
 
@@ -906,9 +912,8 @@ export class SqliteChatStore implements ChatStore {
     // Pinning a pinned chat leaves its place as it is.
     if (!row || (row.pinned !== null) === pinned) return
     const now = this.now()
-    const { last } = this.db.prepare('SELECT MAX(pinned) AS last FROM chats WHERE deleted_at IS NULL').get() as {
-      last: number | null
-    }
+    // Deleted chats count too: Undo brings one back with its place.
+    const { last } = this.db.prepare('SELECT MAX(pinned) AS last FROM chats').get() as { last: number | null }
     this.db
       .prepare('UPDATE chats SET pinned = ?, updated_at = ? WHERE id = ?')
       .run(pinned ? (last ?? -1) + 1 : null, now, id)
@@ -916,10 +921,22 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async orderPinned(ids: string[]): Promise<void> {
+    const rows = this.db
+      .prepare('SELECT id, pinned FROM chats WHERE pinned IS NOT NULL ORDER BY pinned, rowid')
+      .all() as {
+      id: string
+      pinned: number
+    }[]
+    const moving = ids.filter((id) => rows.some((r) => r.id === id))
+    // These take the places they hold between them, in their new order. The other pinned chats
+    // (archived, deleted, outside the sidebar's filter) keep theirs, and all are numbered afresh.
+    let next = 0
+    const order = rows.map((r) => (moving.includes(r.id) ? moving[next++]! : r.id))
+    const moved = order.flatMap((id, i) => (rows.find((r) => r.id === id)!.pinned === i ? [] : [id]))
     const now = this.now()
-    const update = this.db.prepare('UPDATE chats SET pinned = ?, updated_at = ? WHERE id = ? AND pinned IS NOT NULL')
-    this.db.transaction(() => ids.forEach((id, i) => update.run(i, now, id)))()
-    for (const id of ids) this.changed(id)
+    const update = this.db.prepare('UPDATE chats SET pinned = ?, updated_at = ? WHERE id = ?')
+    this.db.transaction(() => order.forEach((id, i) => moved.includes(id) && update.run(i, now, id)))()
+    for (const id of moved) this.changed(id)
   }
 
   async deleteChat(id: string): Promise<void> {
