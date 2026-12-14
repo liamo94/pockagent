@@ -254,6 +254,8 @@ export interface ChatStore {
     id: string,
   ): Promise<{ kind: 'text' | 'image'; text: string | null; image: Uint8Array | null } | null>
   clearClipboardHistory(): Promise<void>
+  /** Deletes what's past the newest `keep.count` or older than `keep.since`, without adding (Review 2). */
+  pruneClipboardHistory(keep: { count: number; since: number }): Promise<void>
   /** Personas, by name. */
   listPersonas(): Promise<Persona[]>
   createPersona(name: string, systemPrompt: string): Promise<Persona>

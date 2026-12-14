@@ -23,10 +23,13 @@ describe('clipboard history (10.3)', () => {
     const store = {
       addClipboardEntry: vi.fn(async () => {}),
       clearClipboardHistory: vi.fn(async () => {}),
+      pruneClipboardHistory: vi.fn(async () => {}),
     } as unknown as ChatStore
     const history = new ClipboardHistory({ run, clipboard, store, now: () => 8 * 24 * 60 * 60 * 1000 })
 
     history.apply(true)
+    // What's past a week goes when it starts, not only when something's copied (Review 2).
+    expect(store.pruneClipboardHistory).toHaveBeenCalledWith({ count: KEEP_COUNT, since: 24 * 60 * 60 * 1000 })
     await vi.waitFor(() => expect(clipboard.snapshot).toHaveBeenCalledTimes(2))
     expect(store.addClipboardEntry).toHaveBeenCalledOnce()
     expect(store.addClipboardEntry).toHaveBeenCalledWith(expect.objectContaining({ signature: 'a', text: 'first' }), {
