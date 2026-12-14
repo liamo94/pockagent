@@ -3515,6 +3515,30 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     leaves those, and the count in "Erase 42 chats?" doesn't include them. They go at the first
     purge after, if still unused. Before Review 1, a chat you were reading could vanish under you,
     and your next message failed.
+- **Export everything and import it** (11.4, `core/storage/export-file.ts`; Liam's choices, all as
+  recommended): Settings → Data, or ⌘K's Export everything… and Import a pockagent export….
+  - **What:** your chats, archived ones too, with their branches, attachments, bookmarks, tags,
+    pins and tool log, and your saved prompts, personas, projects and memory. Not API keys (locked
+    to this Mac's Keychain), settings, the usage log or clipboard history. Deleted things waiting
+    for Undo or the purge stay out.
+  - **The file** is a zip: `pockagent.json` has the rows as the database keeps them, so nothing is
+    lost and it needs no format of its own to keep up, and each attachment is a file under
+    `files/`. Written a piece at a time, so a big export never sits in memory whole. It isn't
+    encrypted, as an exported Markdown file isn't, so Settings says to keep it somewhere safe;
+    backups with a password are 11.7's.
+  - **Versions:** it records how many of the database's migrations it had. A newer pockagent
+    imports an older export, the columns it lacks taking their defaults; an older one refuses a
+    newer export ("Update pockagent to import it") rather than lose what it can't read.
+  - **Importing adds what isn't here, by ID,** so importing the same export twice adds nothing:
+    new chats, and the new messages of a chat that went on elsewhere (with their files, pins and
+    tool runs), which then shows the export's newest. A project for a folder that has one here,
+    and a memory with the same words, are left out too. Pinned chats go after yours, in their
+    order. Nothing here is changed or replaced.
+  - **It says first, then adds:** picking the file opens a dialog ("It adds 412 chats, new
+    messages in 2 chats you have and 14 memories."), and Import adds it in one transaction, with
+    a toast and Undo, which takes back every row it added (and anything since in a chat it added).
+  - **ChatGPT and Claude exports** were planned for 11.4 too. Left for later (Liam: "not that
+    important atm"); ROADMAP's Later has them.
 - **Temporary chats** (7.2) are kept in memory only: a second SQLite database opened as
   `:memory:` (with `temp_store = MEMORY`, so big sorts don't spill to temp files either).
   `WithTemporaryChats` (`core/storage/with-temporary-chats.ts`) puts it and `chats.sqlite` behind

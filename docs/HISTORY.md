@@ -594,3 +594,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   when it can't write to the folder, won't open a link in it to a file outside, and Saved…
   offers to choose a folder when there's none; Settings → Vault's buttons say what they do, and a
   bookmarked image's button says so. #255
+- **11.4 Export everything:** Settings → Data (and ⌘K) saves your chats and setup as a zip and
+  imports one again, here or on another Mac, adding only what isn't there (a chat that went on
+  gets its new messages) after a dialog saying what, with Undo. Importing ChatGPT and Claude
+  exports moved to Later. #256

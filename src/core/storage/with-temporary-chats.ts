@@ -170,6 +170,12 @@ export class WithTemporaryChats implements ChatStore {
   /** The in-memory store starts empty each launch, so only the saved one has anything to recover or purge. */
   recoverInterrupted: ChatStore['recoverInterrupted'] = () => this.saved.recoverInterrupted()
   purgeDeleted: ChatStore['purgeDeleted'] = (keepChatsFor, spare) => this.saved.purgeDeleted(keepChatsFor, spare)
+  /** Saved chats only: a temporary chat isn't exported, and an import adds saved ones. */
+  exportRows: ChatStore['exportRows'] = () => this.saved.exportRows()
+  exportBlob: ChatStore['exportBlob'] = (table, id) => this.saved.exportBlob(table, id)
+  planImport: ChatStore['planImport'] = (rows) => this.saved.planImport(rows)
+  applyImport: ChatStore['applyImport'] = (plan, blob) => this.saved.applyImport(plan, blob)
+  undoImport: ChatStore['undoImport'] = (undo) => this.saved.undoImport(undo)
   countUnusedChats: ChatStore['countUnusedChats'] = (ms, spare) => this.saved.countUnusedChats(ms, spare)
   /** What was spent stays spent, a temporary chat's too, noted as one (11.5): the chat itself goes. */
   logUsage: ChatStore['logUsage'] = (entry) =>

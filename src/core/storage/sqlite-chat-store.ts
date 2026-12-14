@@ -43,11 +43,17 @@ import type {
   UsageEntry,
 } from '@shared/types'
 import {
+  EXPORT_TABLES,
   KEEP_DELETED_BRIEFLY_FOR,
   KEEP_DELETED_FOR,
+  type BlobTable,
   type ChatPatch,
   type ChatRows,
   type ChatStore,
+  type ExportRows,
+  type ExportTable,
+  type ImportPlan,
+  type ImportUndo,
   type MessagePatch,
   type NewChatSettings,
   type NewMessage,
@@ -1065,6 +1071,190 @@ export class SqliteChatStore implements ChatStore {
       this.db.prepare('DELETE FROM messages WHERE chat_id = @id').run({ id })
       this.db.prepare('DELETE FROM chats WHERE id = @id').run({ id })
     })()
+  }
+
+  /** A table's columns, as this version of the app has them. */
+  private columns(table: ExportTable): string[] {
+    return (this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name)
+  }
+
+  /** Live rows only: deleted ones are waiting for Undo, or to be erased. */
+  exportRows(): ExportRows {
+    const all = (sql: string): Record<string, unknown>[] => this.db.prepare(sql).all() as Record<string, unknown>[]
+    const inLiveChat = 'chat_id IN (SELECT id FROM chats WHERE deleted_at IS NULL)'
+    const notData = (table: BlobTable): string =>
+      this.columns(table)
+        .filter((c) => c !== 'data')
+        .join(', ')
+    return {
+      chats: all('SELECT * FROM chats WHERE deleted_at IS NULL'),
+      messages: all(`SELECT * FROM messages WHERE deleted_at IS NULL AND ${inLiveChat} ORDER BY chat_id, position`),
+      attachments: all(
+        `SELECT ${notData('attachments')} FROM attachments WHERE deleted_at IS NULL
+         AND message_id IN (SELECT id FROM messages WHERE deleted_at IS NULL AND ${inLiveChat})
+         ORDER BY created_at, rowid`,
+      ),
+      pins: all(`SELECT * FROM pins WHERE deleted_at IS NULL AND ${inLiveChat} ORDER BY created_at, rowid`),
+      tool_runs: all(`SELECT * FROM tool_runs WHERE ${inLiveChat} ORDER BY started_at`),
+      prompts: all('SELECT * FROM prompts WHERE deleted_at IS NULL'),
+      prompt_attachments: all(
+        `SELECT ${notData('prompt_attachments')} FROM prompt_attachments WHERE deleted_at IS NULL
+         AND prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL) ORDER BY created_at, rowid`,
+      ),
+      personas: all('SELECT * FROM personas WHERE deleted_at IS NULL'),
+      projects: all('SELECT * FROM projects WHERE deleted_at IS NULL'),
+      memories: all('SELECT * FROM memories WHERE deleted_at IS NULL ORDER BY created_at, rowid'),
+    }
+  }
+
+  exportBlob(table: BlobTable, id: string): Uint8Array | null {
+    const row = this.db.prepare(`SELECT data FROM ${table} WHERE id = ?`).get(id) as { data: Buffer } | undefined
+    return row ? new Uint8Array(row.data) : null
+  }
+
+  /**
+   * What isn't here yet, by ID: new chats, and new messages (with their files, pins and tool runs)
+   * in chats that are here, so importing the same export twice adds nothing. A project for a
+   * folder that has one here, and a memory with the same words, are left out too. Pinned chats go
+   * after yours, in their order.
+   */
+  planImport(rows: ExportRows): ImportPlan {
+    const statements = new Map<ExportTable, Database.Statement>()
+    const here = (table: ExportTable, id: unknown): boolean => {
+      let statement = statements.get(table)
+      if (!statement) statements.set(table, (statement = this.db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`)))
+      return statement.get(id) !== undefined
+    }
+    const live = (row: Record<string, unknown>): boolean => typeof row.id === 'string' && row.deleted_at == null
+    const plan = Object.fromEntries(EXPORT_TABLES.map((t) => [t, []])) as unknown as ExportRows
+    const willBe = Object.fromEntries(EXPORT_TABLES.map((t) => [t, new Set<string>()])) as Record<
+      ExportTable,
+      Set<string>
+    >
+    // Each table's live rows not here yet, whose parent (`parent` in `of`) is or will be.
+    const add = (table: ExportTable, keep: (row: Record<string, unknown>) => boolean = () => true): void => {
+      for (const row of rows[table] ?? []) {
+        if (!live(row)) continue
+        const id = row.id as string
+        if (here(table, id)) willBe[table].add(id)
+        else if (keep(row)) {
+          plan[table].push(row)
+          willBe[table].add(id)
+        }
+      }
+    }
+    const under = (column: string, of: ExportTable) => (row: Record<string, unknown>) =>
+      willBe[of].has(row[column] as string) || here(of, row[column])
+
+    add('chats')
+    const top = (this.db.prepare('SELECT MAX(pinned) AS top FROM chats').get() as { top: number | null }).top ?? 0
+    const pinned = plan.chats
+      .filter((c) => typeof c.pinned === 'number')
+      .sort((a, b) => (a.pinned as number) - (b.pinned as number))
+    plan.chats = plan.chats.map((c) => (pinned.includes(c) ? { ...c, pinned: top + 1 + pinned.indexOf(c) } : c))
+    add('messages', under('chat_id', 'chats'))
+    add('attachments', under('message_id', 'messages'))
+    add('pins', under('chat_id', 'chats'))
+    add('tool_runs', under('chat_id', 'chats'))
+    add('prompts')
+    add('prompt_attachments', under('prompt_id', 'prompts'))
+    add('personas')
+    const folders = new Set(
+      (this.db.prepare('SELECT folder FROM projects WHERE deleted_at IS NULL').all() as { folder: string }[]).map(
+        (p) => p.folder,
+      ),
+    )
+    add('projects', (p) => !folders.has(p.folder as string))
+    const facts = new Set(
+      (this.db.prepare('SELECT text FROM memories WHERE deleted_at IS NULL').all() as { text: string }[]).map(
+        (m) => m.text,
+      ),
+    )
+    add('memories', (m) => !facts.has(m.text as string))
+
+    // A chat here that gets new messages shows the export's newest, as the other Mac did.
+    const newChats = new Set(plan.chats.map((c) => c.id))
+    const grown = [...new Set(plan.messages.map((m) => m.chat_id as string))].filter((id) => !newChats.has(id))
+    const leaves = grown.flatMap((chatId) => {
+      const leaf = (rows.chats.find((c) => c.id === chatId)?.leaf_id as string | null | undefined) ?? null
+      const was = (this.db.prepare('SELECT leaf_id FROM chats WHERE id = ?').get(chatId) as { leaf_id: string | null })
+        .leaf_id
+      return leaf && leaf !== was && willBe.messages.has(leaf) ? [{ chatId, leaf, was }] : []
+    })
+    return {
+      rows: plan,
+      leaves,
+      summary: {
+        chats: plan.chats.length,
+        alreadyHere: (rows.chats ?? []).filter((c) => live(c) && !newChats.has(c.id)).length,
+        grown: grown.length,
+        prompts: plan.prompts.length,
+        personas: plan.personas.length,
+        projects: plan.projects.length,
+        memories: plan.memories.length,
+      },
+    }
+  }
+
+  applyImport(plan: ImportPlan, blob: (table: BlobTable, id: string) => Uint8Array | null): ImportUndo {
+    const ids = Object.fromEntries(EXPORT_TABLES.map((t) => [t, []])) as unknown as ImportUndo['ids']
+    this.db.transaction(() => {
+      for (const table of EXPORT_TABLES) {
+        // Only the columns this version has: an export from an older one lacks the newer ones,
+        // which take their defaults.
+        const columns = new Set(this.columns(table))
+        for (const row of plan.rows[table]) {
+          const values = Object.fromEntries(Object.entries(row).filter(([c]) => columns.has(c) && c !== 'data'))
+          if (table === 'attachments' || table === 'prompt_attachments') {
+            const data = blob(table, row.id as string)
+            // A file missing from the export: its message comes without it.
+            if (!data) continue
+            values.data = Buffer.from(data)
+          }
+          const names = Object.keys(values)
+          this.db
+            .prepare(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map((c) => `@${c}`).join(', ')})`)
+            .run(values)
+          ids[table].push(row.id as string)
+        }
+      }
+      for (const { chatId, leaf } of plan.leaves) {
+        this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(leaf, chatId)
+      }
+    })()
+    for (const chatId of new Set([...ids.chats, ...plan.rows.messages.map((m) => m.chat_id as string)])) {
+      this.changed(chatId)
+    }
+    return { ids, leaves: plan.leaves.map(({ chatId, was }) => ({ chatId, was })) }
+  }
+
+  undoImport(undo: ImportUndo): void {
+    const touched = new Set<string>()
+    this.db.transaction(() => {
+      for (const { chatId, was } of undo.leaves) {
+        this.db.prepare('UPDATE chats SET leaf_id = ? WHERE id = ?').run(was, chatId)
+        touched.add(chatId)
+      }
+      for (const table of [...EXPORT_TABLES].reverse()) {
+        for (const id of undo.ids[table]) {
+          if (table === 'chats') {
+            // With anything added to it since.
+            this.eraseChat(id)
+            touched.add(id)
+            continue
+          }
+          if (table === 'prompts') this.db.prepare('DELETE FROM prompt_attachments WHERE prompt_id = ?').run(id)
+          if (table === 'messages') {
+            const owner = this.db.prepare('SELECT chat_id FROM messages WHERE id = ?').get(id) as
+              { chat_id: string } | undefined
+            if (owner) touched.add(owner.chat_id)
+            this.db.prepare('DELETE FROM attachments WHERE message_id = ?').run(id)
+          }
+          this.db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id)
+        }
+      }
+    })()
+    for (const chatId of touched) this.changed(chatId)
   }
 
   async restoreChat(id: string): Promise<void> {

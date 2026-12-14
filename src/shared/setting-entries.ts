@@ -95,6 +95,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { kind: 'jump', label: 'Projects', section: 'Projects', words: ['folders'] },
   { kind: 'jump', label: 'Tags', section: 'Tags', words: ['labels', 'rename tag', 'delete tag'] },
   { kind: 'jump', label: 'Vault', section: 'Vault', words: ['obsidian', 'saved notes', 'notes folder'] },
+  { kind: 'jump', label: 'Data', section: 'Data', words: ['export everything', 'import', 'zip', 'another mac'] },
   { kind: 'jump', label: 'Saved prompts', section: 'Saved prompts' },
   { kind: 'jump', label: 'Tools', section: 'Tools', words: ['allow', 'approval', 'always allowed'] },
   { kind: 'switch', key: 'webSearch', label: 'Web search', section: 'Tools', words: ['internet', 'google'] },

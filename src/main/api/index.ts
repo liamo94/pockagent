@@ -27,6 +27,7 @@ import { toolsApi } from './tools'
 import { mcpApi } from './mcp'
 import { skillsApi } from './skills'
 import { vaultApi } from './vault'
+import { dataApi } from './data'
 import { bookmarksApi } from './bookmarks'
 import { changesApi } from './changes'
 import { pluginsApi } from './plugins'
@@ -67,6 +68,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   mcp: mcpApi(ctx),
   skills: skillsApi(ctx),
   vault: vaultApi(ctx),
+  data: dataApi(ctx),
   bookmarks: bookmarksApi(ctx),
   changes: changesApi(ctx),
   plugins: pluginsApi(ctx),

@@ -1,4 +1,5 @@
 import type {
+  ImportSummary,
   Bookmark,
   BookmarkTarget,
   ClipboardEntry,
@@ -96,6 +97,47 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   worksInFolder?: boolean
   /** Started as a background task (9.14). */
   task?: boolean
+}
+
+/**
+ * The tables Export everything writes (11.4): your chats and your setup, parents before what
+ * points at them, so an import adds them in this order. Not the usage log, clipboard history or
+ * settings.
+ */
+export const EXPORT_TABLES = [
+  'chats',
+  'messages',
+  'attachments',
+  'pins',
+  'tool_runs',
+  'prompts',
+  'prompt_attachments',
+  'personas',
+  'projects',
+  'memories',
+] as const
+export type ExportTable = (typeof EXPORT_TABLES)[number]
+
+/** The two tables whose rows carry a file's bytes, which an export keeps as files of their own. */
+export type BlobTable = 'attachments' | 'prompt_attachments'
+
+/** Rows as SQLite has them, live ones only, without the bytes of files (`data`). */
+export type ExportRows = Record<ExportTable, Record<string, unknown>[]>
+
+/**
+ * What importing an export would add (planImport): the rows that aren't here yet, and the chats
+ * already here whose newest message changes, with the one each had, for Undo.
+ */
+export interface ImportPlan {
+  rows: ExportRows
+  leaves: { chatId: string; leaf: string | null; was: string | null }[]
+  summary: Omit<ImportSummary, 'file'>
+}
+
+/** What an import added, to take it back (Undo). */
+export interface ImportUndo {
+  ids: Record<ExportTable, string[]>
+  leaves: { chatId: string; was: string | null }[]
 }
 
 /** Every row of one chat, as SQLite has them, to move it between stores. */
@@ -316,6 +358,16 @@ export interface ChatStore {
    * more than KEEP_DELETED_BRIEFLY_FOR ago.
    */
   purgeDeleted(keepChatsFor?: number | null, spare?: string[]): Promise<void>
+  /** Everything Export everything (11.4) writes, from saved chats. */
+  exportRows(): ExportRows
+  /** A file's bytes, for an export. Null if it's gone. */
+  exportBlob(table: BlobTable, id: string): Uint8Array | null
+  /** What importing `rows` would add: what isn't here yet (planImport). */
+  planImport(rows: ExportRows): ImportPlan
+  /** Adds what the plan says, with each file's bytes from `blob`. Resolves to what Undo takes back. */
+  applyImport(plan: ImportPlan, blob: (table: BlobTable, id: string) => Uint8Array | null): ImportUndo
+  /** Takes an import back. */
+  undoImport(undo: ImportUndo): void
   /** How many chats have had no message for `ms`: what purgeDeleted(ms, spare) would erase. */
   countUnusedChats(ms: number, spare?: string[]): Promise<number>
   /** Keeps one model call's usage for good (core/ai/usage-meter.ts). */

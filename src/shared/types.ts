@@ -1126,6 +1126,21 @@ export interface Bookmark {
   archived: boolean
 }
 
+/**
+ * What importing a pockagent export (11.4) adds, as the dialog says before you import: chats new
+ * here, ones already here (`grown` of them with messages to add), and the setup that's new.
+ */
+export interface ImportSummary {
+  file: string
+  chats: number
+  alreadyHere: number
+  grown: number
+  prompts: number
+  personas: number
+  projects: number
+  memories: number
+}
+
 /** Something you copied, kept in clipboard history (10.3): what ⌘K lists, without the image itself. */
 export interface ClipboardEntry {
   id: string
