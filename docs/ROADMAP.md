@@ -42,7 +42,7 @@ The order agreed at the start of the phase (14 December 2026), one PR a task, in
 review after each (the third's is the end-of-phase review):
 
 - **A. Where you came from:** 1, 2, 6, and Review 1 (done).
-- **B. Your voice and clipboard:** 4, 3, and Review 2.
+- **B. Your voice and clipboard:** 4, 3, and Review 2 (done).
 - **C. From elsewhere:** 5, 8, 7, and the end-of-phase review.
 
 Live checks that show a macOS prompt or use Liam's apps or microphone are asked about each time.

@@ -2702,6 +2702,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **The helper watches** (`clipboard-watch`): macOS's pasteboard change count, twice a second, a
     line when it moves, so main reads the clipboard only after a copy rather than every second.
   - **Only you see it:** no tool reads it, so a model gets only what you pick from it.
+  - **A week on disk, too** (Review 2): what's past a week, or past the newest 100, is deleted when
+    history starts, when you open it and hourly, not only when something new is copied, which left
+    old entries in the database (hidden from the list) after a quiet spell.
   - This needs Accessibility permission, which it asks for the first time you use it.
   - **Any reply, not only the last.** Paste back is in every reply's actions, next to Copy, and P
     pastes a reply selected with ⌥↑. Not one still streaming (it would paste half), or one that
@@ -2805,7 +2808,12 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - Read aloud on every finished reply (and ⌘K → Read last reply aloud), Stop on the same button.
   - **A reply to a message you spoke is read out by itself** (Settings → Audio → Read replies to
     what you say, on by default): the draft remembers it was spoken, and the next reply in that
-    chat (or, from a new chat or the quick window, the next reply) is read once it's done.
+    chat (or, from a new chat or the quick window, the next reply) is read once it's done. One
+    queued while a reply streams has its own reply read, not the one finishing (Review 2).
+- **Review 2 of Phase 10** (group B: 10.4, 10.3): clipboard history deletes what's past a week
+  without waiting for a copy; a spoken message queued behind a streaming reply gets its own reply
+  read aloud. Checked and fine: one mic at a time (the quick window shows alone), Esc and leaving
+  throw a recording away, and what pockagent copies stays out of history.
 
 ## Keyboard
 

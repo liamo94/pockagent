@@ -25,6 +25,14 @@ export class ClipboardHistory {
     return (this.deps.now ?? Date.now)() - KEEP_DAYS * DAY_MS
   }
 
+  /**
+   * Deletes what's past a week (or the newest 100) even when nothing new is copied, so "a week"
+   * holds on disk, not only in the list (Review 2): when it starts, when you look, and hourly.
+   */
+  prune(): Promise<void> {
+    return this.deps.store.pruneClipboardHistory({ count: KEEP_COUNT, since: this.since() }).catch(() => {})
+  }
+
   /** Watches while `on`; turning it off stops, and clears what was kept. */
   apply(on: boolean): void {
     if (on && !this.watching) this.watch()
@@ -45,6 +53,9 @@ export class ClipboardHistory {
     if (!run) return
     const watching = new AbortController()
     this.watching = watching
+    void this.prune()
+    const hourly = setInterval(() => void this.prune(), 60 * 60 * 1000)
+    watching.signal.addEventListener('abort', () => clearInterval(hourly))
     void (async () => {
       // If the helper stops by itself, it starts again a moment later, while still on.
       while (!watching.signal.aborted) {

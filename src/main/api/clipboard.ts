@@ -8,7 +8,11 @@ export const clipboardApi = ({ clipboard, clipboardHistory, store, settings }: A
   write: (text, html) => clipboard.writeText(text, typeof html === 'string' ? html : undefined),
   writeImage: (png) => clipboard.writeImage(png),
   dismiss: () => void clipboard.dismiss(),
-  history: async () => (settings.settings.clipboardHistory ? store.listClipboardEntries(clipboardHistory.since()) : []),
+  history: async () => {
+    if (!settings.settings.clipboardHistory) return []
+    await clipboardHistory.prune()
+    return store.listClipboardEntries(clipboardHistory.since())
+  },
   // As the clipboard chip attaches what's copied now (main/clipboard.ts).
   fromHistory: async (id) => {
     const entry = await store.getClipboardEntry(id)

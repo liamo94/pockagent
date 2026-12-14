@@ -1660,14 +1660,22 @@ export class SqliteChatStore implements ChatStore {
           entry.size,
           at,
         )
-      // The newest `count`, from `since` on: the rest go.
-      this.db
-        .prepare(
-          `DELETE FROM clipboard_history WHERE at < ? OR id NOT IN
-             (SELECT id FROM clipboard_history ORDER BY at DESC, rowid DESC LIMIT ?)`,
-        )
-        .run(keep.since, keep.count)
+      this.pruneClipboard(keep)
     })()
+  }
+
+  async pruneClipboardHistory(keep: { count: number; since: number }): Promise<void> {
+    this.pruneClipboard(keep)
+  }
+
+  /** The newest `count`, from `since` on: the rest go. */
+  private pruneClipboard(keep: { count: number; since: number }): void {
+    this.db
+      .prepare(
+        `DELETE FROM clipboard_history WHERE at < ? OR id NOT IN
+           (SELECT id FROM clipboard_history ORDER BY at DESC, rowid DESC LIMIT ?)`,
+      )
+      .run(keep.since, keep.count)
   }
 
   async listClipboardEntries(since: number): Promise<ClipboardEntry[]> {

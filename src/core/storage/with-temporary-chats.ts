@@ -139,6 +139,7 @@ export class WithTemporaryChats implements ChatStore {
   listClipboardEntries: ChatStore['listClipboardEntries'] = (since) => this.saved.listClipboardEntries(since)
   getClipboardEntry: ChatStore['getClipboardEntry'] = (id) => this.saved.getClipboardEntry(id)
   clearClipboardHistory: ChatStore['clearClipboardHistory'] = () => this.saved.clearClipboardHistory()
+  pruneClipboardHistory: ChatStore['pruneClipboardHistory'] = (keep) => this.saved.pruneClipboardHistory(keep)
   listPersonas: ChatStore['listPersonas'] = () => this.saved.listPersonas()
   createPersona: ChatStore['createPersona'] = (name, systemPrompt) => this.saved.createPersona(name, systemPrompt)
   updatePersona: ChatStore['updatePersona'] = (id, patch) => this.saved.updatePersona(id, patch)

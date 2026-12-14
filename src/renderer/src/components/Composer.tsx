@@ -537,7 +537,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return
     }
     if (busy && chatId) {
-      // It goes when the reply finishes.
+      // It goes when the reply finishes. Spoken, its own reply is read aloud: the one finishing now
+      // started before this, so it isn't (10.4, Review 2).
+      if (draft.spoken) expectSpokenReply(chatId)
       queueMessage(chatId, { text: message, attachments: pending, format: draft.format ?? null })
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
       return

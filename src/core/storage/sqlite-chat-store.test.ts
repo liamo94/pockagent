@@ -259,6 +259,9 @@ describe('SqliteChatStore', () => {
       text: null,
       image: new Uint8Array([1, 2]),
     })
+    // Pruned without adding anything: the newest one stays.
+    await store.pruneClipboardHistory({ count: 1, since: 0 })
+    expect((await store.listClipboardEntries(0)).map((e) => e.preview)).toEqual(['1×1'])
     await store.clearClipboardHistory()
     expect(await store.listClipboardEntries(0)).toEqual([])
   })
