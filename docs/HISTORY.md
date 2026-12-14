@@ -486,4 +486,4 @@ request, so it's waiting on Apple, in Ongoing.
 - **End-of-phase review:** a page in the hidden window could open the Mac's print panel, so every
   page and frame there is sandboxed by header; a small model without tools gets fewer passages of a
   long document (Apple's got 40% of its room a message); Phase 9 leaves ROADMAP; running a skill's
-  scripts, promised for 9.11 or 9.12, becomes a follow-up. #PR
+  scripts, promised for 9.11 or 9.12, becomes a follow-up. #231
