@@ -39,10 +39,11 @@ export function FilterChips({ query, at, onChange }: { query: string; at: number
   const { words } = parseSearch(query, at)
   if (words.length === 0) return null
   return (
-    <div className="flex flex-wrap gap-1" aria-label="Search filters">
-      {words.map((word) => (
+    <div role="group" className="flex flex-wrap gap-1" aria-label="Search filters">
+      {/* By place: the same filter can be typed twice. */}
+      {words.map((word, i) => (
         <span
-          key={word.written}
+          key={i}
           className="flex items-center gap-0.5 rounded-full border border-teal/50 py-0.5 pr-0.5 pl-2 text-[11px]"
         >
           {word.label}

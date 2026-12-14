@@ -347,6 +347,11 @@ screen.
     (DECISIONS, From elsewhere). With release signing, add it to the app bundle (a small native app
     or extension that asks over the command-line socket), so Spotlight and Siri ask and Shortcuts
     gets the reply back.
+  - **Search a project's chats in SQL** (from Review 2 of Phase 11). With the sidebar showing a
+    project or folder (8.7), its search runs over every chat and the window then keeps that
+    project's, so the store's limits (20 title matches, 50 message matches, 200 for filters
+    alone) count other chats too, and in a long history a project's matches can be cut. A tag
+    is passed to the store as `#tag`; pass a project or folder too, as the folder paths it covers.
   - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
     the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
   - **Safari's private windows** (from 10.1). Safari's AppleScript doesn't say whether a window is

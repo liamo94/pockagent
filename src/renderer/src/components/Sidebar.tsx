@@ -22,7 +22,7 @@ import {
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { movePinned, pinnedChats, sidebarOrder } from '@shared/recent-chats'
-import { parseSearch, passesHere } from '@shared/search-filters'
+import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -187,7 +187,7 @@ export function Sidebar() {
   const [search, setSearch] = useState({ query: '', at: 0 })
   const query = search.query
   const setQuery = (next: string): void => setSearch({ query: next, at: Date.now() })
-  const results = useSearch(query)
+  const results = useSearch(searchIn(query, filter))
   const searchBox = useRef<HTMLInputElement>(null)
   // A filter picked from the menu or taken out by its chip (11.3), with the search ready for more.
   const changeSearch = (next: string): void => {

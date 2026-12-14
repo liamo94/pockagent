@@ -6,7 +6,7 @@ import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import type { SearchResult } from '@shared/types'
 import { isListed, sidebarOrder } from '@shared/recent-chats'
-import { filterSuggestions, finishFilter, parseSearch, passesHere } from '@shared/search-filters'
+import { filterSuggestions, finishFilter, parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { allTags, sameTag } from '@shared/tags'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
@@ -90,7 +90,7 @@ export function ChatList({
   const projects = useStore((s) => s.projects)
   const filter = useStore((s) => (filtered ? s.chatFilter : null))
   const rank = usePickRank()
-  const results = useSearch(query)
+  const results = useSearch(searchIn(query, filter))
   // Filters (11.3) are the store's to apply; the chats found by folder or tag go by the text.
   const [openedAt] = useState(Date.now)
   const parsed = parseSearch(query, openedAt)

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { dateRange, filterSuggestions, finishFilter, parseSearch, withFilter, withoutFilter } from './search-filters'
+import {
+  dateRange,
+  filterSuggestions,
+  finishFilter,
+  parseSearch,
+  searchIn,
+  withFilter,
+  withoutFilter,
+} from './search-filters'
 
 // Wednesday 18 November 2026, 15:00 on this Mac's clock.
 const now = new Date(2026, 10, 18, 15).getTime()
@@ -25,22 +33,34 @@ describe('search filters (11.3)', () => {
     expect(dateRange('2026-11', now)).toEqual({ start: day(2026, 11, 1), end: day(2026, 12, 1) })
     expect(dateRange('2025', now)).toEqual({ start: day(2025, 1, 1), end: day(2026, 1, 1) })
     expect(dateRange('yesterday', now)).toEqual({ start: day(2026, 11, 17), end: day(2026, 11, 18) })
-    expect(dateRange('Last  Week', now)).toEqual({ start: day(2026, 11, 11), end: day(2026, 11, 19) })
+    // The 7 days up to and including today, as the menu's "Last 7 days".
+    expect(dateRange('Last  Week', now)).toEqual({ start: day(2026, 11, 12), end: day(2026, 11, 19) })
+    expect(dateRange('last month', now)).toEqual({ start: day(2026, 10, 20), end: day(2026, 11, 19) })
     expect(dateRange('2026-02-31', now)).toBeNull()
     expect(dateRange('2026-13', now)).toBeNull()
 
     expect(parseSearch('after:2026-11 before:"last week"', now).filters).toMatchObject({
       after: day(2026, 11, 1),
-      before: day(2026, 11, 11),
+      before: day(2026, 11, 12),
     })
     expect(parseSearch('before:last week tax', now)).toMatchObject({
       text: 'tax',
-      filters: { after: null, before: day(2026, 11, 11) },
+      filters: { after: null, before: day(2026, 11, 12) },
     })
     expect(parseSearch('on:yesterday', now).filters).toMatchObject({
       after: day(2026, 11, 17),
       before: day(2026, 11, 18),
     })
+  })
+
+  it('reads a tag of two words in quotes, and types one that way', () => {
+    const parsed = parseSearch('budget #"travel plans"', now)
+    expect(parsed).toMatchObject({ text: 'budget', filters: { tags: ['travel plans'] } })
+    expect(parsed.words.map((w) => w.label)).toEqual(['#travel plans'])
+    expect(withFilter('budget', '#travel plans')).toBe('budget #"travel plans" ')
+    expect(withoutFilter('budget #"travel plans" ', parsed.words[0]!)).toBe('budget')
+    expect(filterSuggestions('#"tr', [], ['travel plans'])).toEqual(['#travel plans'])
+    expect(finishFilter('#tr', '#travel plans')).toBe('#"travel plans" ')
   })
 
   it('adds and takes out a filter, as the menu and a chip’s × do', () => {
@@ -49,6 +69,12 @@ describe('search filters (11.3)', () => {
     const query = 'tax has:pdf #money'
     const [has] = parseSearch(query, now).words
     expect(withoutFilter(query, has!)).toBe('tax #money')
+  })
+
+  it('searches a list filtered to a tag with the tag as a filter, so the limits count only its chats', () => {
+    expect(searchIn('budget', { kind: 'tag', name: 'travel plans' })).toBe('budget #"travel plans" ')
+    expect(searchIn('', { kind: 'tag', name: 'tax' })).toBe('')
+    expect(searchIn('budget', { kind: 'folder', path: '/x' })).toBe('budget')
   })
 
   it('suggests how to finish the filter you’re typing', () => {

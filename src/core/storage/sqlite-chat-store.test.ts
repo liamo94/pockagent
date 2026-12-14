@@ -549,6 +549,12 @@ describe('SqliteChatStore', () => {
     // A title search is narrowed too.
     await dated.updateChat(old.id, { title: 'Trip budget', titleSource: 'user' })
     expect(await ids('trip has:pdf')).toEqual([])
+    // A tag beyond ASCII matches whatever its case, as the window's own check does.
+    await dated.tagChats([old.id], 'Été', true)
+    expect(await ids('#été')).toEqual([old.id])
+    // A tag of two words, quoted, as the filter menu types it.
+    await dated.tagChats([old.id], 'travel plans', true)
+    expect(await ids('budget #"travel plans"')).toEqual([old.id])
   })
 
   it('searches titles and message text', async () => {

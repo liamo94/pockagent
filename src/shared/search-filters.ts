@@ -1,3 +1,4 @@
+import type { ChatFilter } from './chat-filter'
 import { hasTag, tagName } from './tags'
 import type { AttachmentKind, Chat } from './types'
 
@@ -56,15 +57,15 @@ const addDays = (at: number, days: number): number => {
 
 /**
  * The time a date word covers, by your Mac's clock: a day, a month or a year, or "last week" and
- * "last month" as the 7 and 30 days up to today. Null if it isn't one.
+ * "last month" as the 7 and 30 days up to and including today. Null if it isn't one.
  */
 export function dateRange(word: string, now: number): { start: number; end: number } | null {
   const today = startOfDay(now)
   const w = word.toLowerCase().replace(/\s+/g, ' ')
   if (w === 'today') return { start: today, end: addDays(today, 1) }
   if (w === 'yesterday') return { start: addDays(today, -1), end: today }
-  if (w === 'last week') return { start: addDays(today, -7), end: addDays(today, 1) }
-  if (w === 'last month') return { start: addDays(today, -30), end: addDays(today, 1) }
+  if (w === 'last week') return { start: addDays(today, -6), end: addDays(today, 1) }
+  if (w === 'last month') return { start: addDays(today, -29), end: addDays(today, 1) }
   const m = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/.exec(w)
   if (!m) return null
   const [year, month, day] = [Number(m[1]), m[2] ? Number(m[2]) - 1 : null, m[3] ? Number(m[3]) : null]
@@ -79,8 +80,8 @@ export function dateRange(word: string, now: number): { start: number; end: numb
   return { start: new Date(year, 0, 1).getTime(), end: new Date(year + 1, 0, 1).getTime() }
 }
 
-// A filter word: `key:value`, `key:"two words"`, `key:last week` (as it reads), or `#tag`.
-const FILTER = /^(?:(model|has|after|before|on):("[^"]*"?|last\s+(?:week|month)\b|\S+)|#(\S+))/i
+// A filter word: `key:value`, `key:"two words"`, `key:last week` (as it reads), `#tag` or `#"two words"`.
+const FILTER = /^(?:(model|has|after|before|on):("[^"]*"?|last\s+(?:week|month)\b|\S+)|#("[^"]*"?|\S+))/i
 
 /** Splits a search into the text to search for and the filters (11.3), as of `now`. */
 export function parseSearch(query: string, now: number): ParsedSearch {
@@ -101,7 +102,7 @@ export function parseSearch(query: string, now: number): ParsedSearch {
 function apply(match: RegExpExecArray, filters: SearchFilters, words: FilterWord[], now: number): boolean {
   const written = match[0]
   if (match[3] !== undefined) {
-    const tag = tagName(match[3])
+    const tag = tagName(match[3].replace(/^"|"$/g, ''))
     if (!tag) return false
     filters.tags.push(tag)
     words.push({ written, label: `#${tag}` })
@@ -152,11 +153,21 @@ export function withoutFilter(query: string, word: FilterWord): string {
   return `${query.slice(0, at)}${query.slice(at + word.written.length)}`.replace(/\s{2,}/g, ' ').trim()
 }
 
-/** The search with a filter added at the end, as the filter menu and ⌘K's suggestions type it. */
+/**
+ * The search with a filter added at the end, as the filter menu and ⌘K's suggestions type it, in
+ * quotes when it's more than a word (`after:"last week"`, `#"travel plans"`).
+ */
 export function withFilter(query: string, word: string): string {
-  const quoted = word.replace(/^(\w+):(.* .*)$/, '$1:"$2"')
+  const quoted = word.replace(/^(\w+:|#)(.* .*)$/, '$1"$2"')
   return `${query.trimEnd()} ${quoted}`.trimStart() + ' '
 }
+
+/**
+ * The search the store runs for a list filtered to a tag (8.7, 11.2): with the tag as a filter too,
+ * so the search's limits count only that tag's chats. A project or folder the window checks itself.
+ */
+export const searchIn = (query: string, filter: ChatFilter | null): string =>
+  filter?.kind === 'tag' && query.trim() ? withFilter(query, `#${filter.name}`) : query
 
 /**
  * What can finish the filter word you're typing at the end of the search, for ⌘K's suggestions:
@@ -167,7 +178,9 @@ export function filterSuggestions(query: string, models: string[], tags: string[
   const last = /(?:^|\s)((model|has|after|before|on):(\S*)|#(\S*))$/i.exec(query)
   if (!last) return []
   const [, , key, typed = '', tag] = last
-  const starts = (option: string, part: string): boolean => option.toLowerCase().startsWith(part.toLowerCase())
+  // A quote opening a value of more than a word isn't part of it.
+  const starts = (option: string, part: string): boolean =>
+    option.toLowerCase().startsWith(part.replace(/^"/, '').toLowerCase())
   if (tag !== undefined) return tags.filter((t) => starts(t, tag)).map((t) => `#${t}`)
   const k = key!.toLowerCase()
   const options = k === 'has' ? Object.keys(HAS_KINDS) : k === 'model' ? models : DATE_WORDS

@@ -97,4 +97,9 @@ describe('costByChat (11.5)', () => {
       ['deleted', 1, 0.3],
     ])
   })
+
+  it('counts a kept temporary chat as itself, calls from before it was kept too', () => {
+    const rows = costByChat([entry(day(1), { chatId: 'kept', temporary: true })], (id) => id === 'kept')
+    expect(rows.map((r) => (r.kind === 'chat' ? r.chatId : r.kind))).toEqual(['kept'])
+  })
 })

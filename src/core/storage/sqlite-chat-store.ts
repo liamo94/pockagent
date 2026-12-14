@@ -780,6 +780,8 @@ export class SqliteChatStore implements ChatStore {
     this.db.pragma('secure_delete = ON')
     // Big sorts and indexes can spill into temporary files; a temporary chat must never reach the disk.
     if (temporary) this.db.pragma('temp_store = MEMORY')
+    // Tags are the same whatever their case (shared/tags.ts), beyond ASCII too, where SQL's lower() stops.
+    this.db.function('same_tag', { deterministic: true }, (a, b) => (sameTag(String(a), String(b)) ? 1 : 0))
     this.migrate()
   }
 
@@ -1603,8 +1605,8 @@ export class SqliteChatStore implements ChatStore {
       params.push(...kinds)
     }
     for (const tag of f.tags) {
-      sql.push(`EXISTS (SELECT 1 FROM json_each(chats.tags) WHERE lower(json_each.value) = ?)`)
-      params.push(tag.toLowerCase())
+      sql.push(`EXISTS (SELECT 1 FROM json_each(chats.tags) WHERE same_tag(json_each.value, ?))`)
+      params.push(tag)
     }
     if (f.after !== null) {
       sql.push('last_active_at >= ?')

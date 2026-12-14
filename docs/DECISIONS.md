@@ -718,6 +718,7 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
       "Deleted chats" (deleted, or erased by Keep chats). The log only had the chat's ID, which
       can't tell a temporary chat from a deleted one, so it now notes a temporary chat's calls
       (`usage_log.temporary`, set by `WithTemporaryChats`); those from before count as deleted.
+      A temporary chat you kept is a chat like any other, with the calls from before you kept it.
       Archived chats open as any other.
   - **A spending limit** (6.18): one amount, per day or per month in local time, in Settings →
     Usage. Off by default. Each key can have its own beside it (8.16a, under Providers above). Only money actually charged counts: priced calls, OpenRouter's billed
@@ -2524,7 +2525,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   search and Open chat….
   - **The words:** `model:opus`, `has:image` (or `attachment`, `pdf`, `file`, `link`, `folder`),
     `after:`, `before:` and `on:` with a date (`2026-11-03`, a month `2026-11`, a year) or a word
-    (`today`, `yesterday`, `last week`, `last month`, quoted or not), and `#tax` for a tag (11.2).
+    (`today`, `yesterday`, `last week`, `last month`, quoted or not), and `#tax` for a tag (11.2),
+    in quotes when it's more than a word (`#"travel plans"`, as the menu types it).
     Each narrows the search further; with nothing else typed they list the chats that pass,
     newest first. A word that isn't a filter (`has:nothing`, `after:soon`) is searched for as text.
   - **What they match:** `model:` is any reply in the chat by a model whose ID or provider has that
@@ -2533,10 +2535,14 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     documents and audio; `link` a web page; linked chats, skills and the app chip aren't
     attachments here. Dates go by the chat's last message, on this Mac's clock: `after:` is from
     the start of that day, month or year, `before:` up to it, `on:` within it; `last week` and
-    `last month` are the 7 and 30 days up to today.
+    `last month` are the 7 and 30 days up to and including today, as the menu's "Last 7 days".
   - **In SQL:** the store applies them to each of its queries (titles, messages), so a query's
-    limit counts only chats that pass. Chats found by their folder or tag name (8.7) come after
-    only when the window can check the filters itself (tags and dates), not with `model:` or `has:`.
+    limit counts only chats that pass. A tag matches whatever its case beyond ASCII too, where
+    SQL's `lower()` stops (`same_tag`, from `shared/tags.ts`). The sidebar's tag (and ⌘K's Chats
+    in…) goes to the store as one more `#tag`, so the limits count only its chats; a project or
+    folder is still checked in the window, after them. Chats found by their folder or tag name
+    (8.7) come after only when the window can check the filters itself (tags and dates), not with
+    `model:` or `has:`.
   - **Shown as chips** under the sidebar's search, each with × to take it out, and a funnel button
     in the search box lists them (attachments, Today/Last 7 days/Last 30 days, the models your
     chats use, your tags): picking one types it in, so the search reads the same either way.
