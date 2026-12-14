@@ -33,6 +33,7 @@ import type {
   Settings,
   TranscriptionLanguages,
   UsageEntry,
+  BackupChoice,
 } from '@shared/types'
 import { formatCost } from '@shared/usage-display'
 import { rangeStart, usageReport } from '@shared/usage-report'
@@ -64,7 +65,7 @@ import { PluginSettings } from './PluginSettings'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
-import { formatShortcut, formatTokens, modelName, sameModel } from '@/lib/format'
+import { formatShortcut, formatTokens, modelName, sameModel, timeAgo } from '@/lib/format'
 import { listOf } from '@shared/format'
 import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useRecording, useStore } from '@/lib/store'
@@ -77,7 +78,7 @@ import { ConnectCliProvider } from './ConnectCliProvider'
 import { ConnectLocalProvider, LocalProviderRow } from './LocalProvider'
 import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
-import { exportEverything, pickImport } from '@/lib/data'
+import { exportEverything, pickImport, restoreBackup } from '@/lib/data'
 import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
 import { Projects } from './Projects'
@@ -347,6 +348,71 @@ function RecoveryCodeRow() {
 /** How long a row ⌘K jumped to stays highlighted. */
 const SHOWN_MS = 1600
 const SHOWN = ['ring-2', 'ring-inset', 'ring-teal/50']
+
+/**
+ * Backups (11.7): off until you choose a folder, then a copy of your chats and settings once a day,
+ * the newest 7 kept, with when the last was made and Back up now.
+ */
+function BackupsRow() {
+  const folder = useStore((s) => s.settings?.backupFolder ?? null)
+  const home = useStore((s) => s.home)
+  // The newest backup in the folder, as last read: for that folder only.
+  const [read, setRead] = useState<{ folder: string; backup: BackupChoice | null } | null>(null)
+  const last = folder && read?.folder === folder ? read.backup : null
+  const [busy, setBusy] = useState(false)
+  const reread = (from: string): Promise<void> => api.backups.last().then((backup) => setRead({ folder: from, backup }))
+  useEffect(() => {
+    if (folder) void reread(folder).catch(() => {})
+  }, [folder])
+  const run = (job: Promise<unknown>): void => {
+    setBusy(true)
+    job
+      .then(() => {
+        const now = useStore.getState().settings?.backupFolder
+        return now ? reread(now) : undefined
+      })
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <Row
+      label="Backups"
+      below
+      hint={
+        folder
+          ? `${shortPath(folder, home)}. Once a day, the newest 7 kept, still encrypted: another Mac needs your recovery code. Not your API keys. ${last ? `Last backed up ${timeAgo(last.madeAt).toLowerCase()}` : 'None yet'}`
+          : 'Off. Choose a folder, iCloud Drive say, and your chats and settings are copied there once a day, the newest 7 kept'
+      }
+    >
+      <div className="flex shrink-0 gap-2">
+        {folder && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => run(api.backups.backUpNow())}>
+            {busy ? 'Backing up…' : 'Back up now'}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={folder ? 'Change the backup folder…' : 'Choose a backup folder…'}
+          disabled={busy}
+          onClick={() => run(api.backups.pickFolder())}
+        >
+          {folder ? 'Change…' : 'Choose…'}
+        </Button>
+        {folder && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label="Turn off backups, keeping the ones made"
+            onClick={() => reportErrors(api.settings.update({ backupFolder: null }))}
+          >
+            Turn off
+          </Button>
+        )}
+      </div>
+    </Row>
+  )
+}
 
 /**
  * Delete all chats (11.8): archived and pinned ones too, asked once, then with Undo. They're
@@ -795,6 +861,15 @@ export function SettingsView() {
           >
             <Button size="sm" variant="outline" aria-label="Import a pockagent export…" onClick={pickImport}>
               Import…
+            </Button>
+          </Row>
+          <BackupsRow />
+          <Row
+            label="Restore from a backup"
+            hint="Your chats and settings become a backup’s, and pockagent restarts. The ones you have now are set aside, so nothing is lost"
+          >
+            <Button size="sm" variant="outline" aria-label="Restore from a backup…" onClick={restoreBackup}>
+              Restore…
             </Button>
           </Row>
           <DeleteAllRow />

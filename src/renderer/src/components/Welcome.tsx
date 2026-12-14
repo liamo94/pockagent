@@ -1,3 +1,4 @@
+import { chooseBackup } from '@/lib/data'
 import type { CliProviderInfo, KeyProviderInfo, LocalProviderInfo } from '@shared/types'
 import { useStore } from '@/lib/store'
 import { AddKeyForm } from './AddKeyForm'
@@ -44,6 +45,14 @@ export function Welcome() {
             </div>
           ))}
         </div>
+        {/* A new Mac (11.7): your chats come back from a backup; keys are entered again here. */}
+        <button
+          type="button"
+          onClick={chooseBackup}
+          className="mt-6 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          Restore your chats from a backup…
+        </button>
       </div>
     </div>
   )

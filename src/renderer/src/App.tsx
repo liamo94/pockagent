@@ -7,6 +7,7 @@ import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/sto
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
+import { RestoreDialog } from './components/RestoreDialog'
 import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
 import { FindBar } from './components/FindBar'
@@ -148,6 +149,7 @@ export function App() {
       <AttachmentTextDialog />
       <NameSpeakersDialog />
       <ImportDialog />
+      <RestoreDialog />
       <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
     </TooltipProvider>
   )

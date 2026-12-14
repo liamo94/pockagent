@@ -8,6 +8,7 @@ import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
 import type {
+  BackupChoice,
   ImportSummary,
   Bookmark,
   BookmarkTarget,
@@ -631,6 +632,24 @@ export interface PockagentApi {
     /** Takes the last import back. */
     undoImport(): Promise<void>
   }
+  /** Backups (11.7, core/storage/backups.ts): your chats and settings, copied once a day. */
+  backups: {
+    /** The newest backup in the folder Settings picks, or null. */
+    last(): Promise<BackupChoice | null>
+    /** Asks for the folder to back up to, keeps it in Settings, and backs up at once. Null if you cancel. */
+    pickFolder(): Promise<string | null>
+    /** Backs up now. Throws a sentence if it can't. */
+    backUpNow(): Promise<BackupChoice>
+    /** The backups in the folder Settings picks, newest first. */
+    list(): Promise<BackupChoice[]>
+    /** Asks for a backup, or a folder of them, elsewhere (another Mac's). Null if you cancel. */
+    choose(): Promise<BackupChoice[] | null>
+    /**
+     * Restores a backup: pockagent restarts with its chats and settings, setting aside the ones it
+     * has. `code` is its recovery code, for one that needs it. Throws a sentence if it can't.
+     */
+    restore(path: string, code?: string): Promise<void>
+  }
   /** The vault (11.11, core/vault/vault.ts): a folder of notes saved from Export…. */
   vault: {
     /** Asks for the vault's folder and keeps it in Settings. Resolves to it, or null if you cancel. */
@@ -1002,6 +1021,7 @@ export const API_METHODS = {
   },
   handoff: { apps: true, send: true },
   data: { export: true, pickImport: true, import: true, cancelImport: true, undoImport: true },
+  backups: { last: true, pickFolder: true, backUpNow: true, list: true, choose: true, restore: true },
   vault: { pick: true, save: true, search: true, open: true, reveal: true },
   bookmarks: { list: true, set: true },
   projects: {

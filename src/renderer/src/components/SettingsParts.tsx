@@ -13,10 +13,27 @@ export function Section({ title, children }: { title: string; children: ReactNod
   )
 }
 
-export function Row({ label, hint, children }: { label: string; hint?: string; children?: ReactNode }) {
+/**
+ * A setting: its label and hint, with its control beside them, or `below` them for a row of
+ * buttons that would squeeze the hint in the small window.
+ */
+export function Row({
+  label,
+  hint,
+  below = false,
+  children,
+}: {
+  label: string
+  hint?: string
+  below?: boolean
+  children?: ReactNode
+}) {
   return (
     // ⌘K finds a row by its label to show it (8.15f, shared/setting-entries.ts).
-    <div data-setting={label} className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+    <div
+      data-setting={label}
+      className={cn('flex gap-4 px-3.5 py-2.5', below ? 'flex-col gap-2' : 'items-center justify-between')}
+    >
       <div className="min-w-0">
         <div>{label}</div>
         {hint && <div className="text-xs text-muted-foreground">{hint}</div>}

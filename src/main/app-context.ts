@@ -1,3 +1,4 @@
+import type { Backups } from './backups'
 import type { ClipboardHistory } from './clipboard-history'
 import type { CommandLine } from './cli-server'
 import type { CameFrom } from '@shared/came-from'
@@ -72,6 +73,10 @@ export interface AppContext {
   replaceDatabaseKey: () => Promise<void>
   /** How big chats.sqlite is, in bytes, for how long replaceDatabaseKey takes. */
   databaseSize: () => number
+  /** Where chats.sqlite, settings.json and the rest live (POCKAGENT_DATA_DIR, or Application Support). */
+  dataDir: string
+  /** Backups of the chats and settings (11.7, main/backups.ts). */
+  backups: Backups
   /** Things the app remembers, like ⌘K's recent commands (state.json). */
   state: AppState
   commands: CommandRegistry

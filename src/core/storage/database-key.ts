@@ -81,8 +81,16 @@ async function readKey(dataDir: string, keychain: Keychain): Promise<string> {
   return key
 }
 
-/** Through a temporary file, so a crash can't leave half a key behind. */
-async function saveKey(dataDir: string, key: string, keychain: Keychain, path = keyPath(dataDir)): Promise<void> {
+/**
+ * Through a temporary file, so a crash can't leave half a key behind. `path` is another file for a
+ * key that waits: a new one (7.20), or a backup's from its recovery code (11.7).
+ */
+export async function saveKey(
+  dataDir: string,
+  key: string,
+  keychain: Keychain,
+  path = keyPath(dataDir),
+): Promise<void> {
   const temp = `${path}.tmp`
   writeFileSync(temp, (await keychain.encrypt(key)).toString('base64'), { mode: 0o600 })
   renameSync(temp, path)

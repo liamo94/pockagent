@@ -1141,6 +1141,16 @@ export interface ImportSummary {
   memories: number
 }
 
+/** A backup (11.7), as Settings and Restore list it. */
+export interface BackupChoice {
+  path: string
+  name: string
+  madeAt: number
+  chats: number
+  /** Not this Mac's key (another Mac's, or from before a new recovery code): restoring asks for its code. */
+  needsCode: boolean
+}
+
 /** Something you copied, kept in clipboard history (10.3): what ⌘K lists, without the image itself. */
 export interface ClipboardEntry {
   id: string
