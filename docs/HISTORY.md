@@ -562,4 +562,4 @@ Import is tried on Liam's own exports, in a scratch data folder.
   search and Open chat…, applied in the store's queries, shown as chips, typed in by a funnel menu
   and finished by ⌘K's suggestions. Also fixed 9.16's snapshots missing a same-size edit made in
   the second git last recorded the file (the copied index looked newer), which was the snapshot
-  test that failed now and then. #PR
+  test that failed now and then. #249
