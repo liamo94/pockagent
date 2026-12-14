@@ -1,0 +1,69 @@
+import type { CliLine } from '@shared/cli'
+import { applyPartUpdate, messageText } from '@shared/message-parts'
+import { costOf } from '@shared/pricing'
+import type { AppEvent, Message, MessagePart } from '@shared/types'
+
+/**
+ * What the command-line tool prints of a reply (10.8), from the app's own events for `chatId`: its
+ * text as it grows (not its thinking or tool calls), a line when a tool waits for you in the app, and
+ * the end. The first reply in the chat after it's made is the one followed.
+ */
+export class ReplyLines {
+  private messageId: string | null = null
+  private parts: MessagePart[] = []
+  private printed = 0
+  private waiting = new Set<string>()
+
+  constructor(private chatId: string) {}
+
+  read(event: AppEvent): CliLine[] {
+    if (event.type === 'message-delta' && event.chatId === this.chatId) {
+      if (!this.follows(event.messageId)) return []
+      this.parts = applyPartUpdate(this.parts, event.update)
+      return this.lines(null)
+    }
+    if (
+      event.type === 'message-updated' &&
+      event.message.chatId === this.chatId &&
+      event.message.role === 'assistant'
+    ) {
+      if (!this.follows(event.message.id)) return []
+      this.parts = event.message.parts
+      return this.lines(event.message)
+    }
+    return []
+  }
+
+  private follows(messageId: string): boolean {
+    this.messageId ??= messageId
+    return this.messageId === messageId
+  }
+
+  /** New text, tools now waiting, and the end once `message` is done. */
+  private lines(message: Message | null): CliLine[] {
+    const lines: CliLine[] = []
+    const text = messageText({ parts: this.parts } as Message)
+    if (text.length > this.printed) {
+      lines.push({ type: 'text', text: text.slice(this.printed) })
+      this.printed = text.length
+    }
+    for (const part of this.parts) {
+      if (part.type !== 'tool' || part.state !== 'awaiting-approval' || this.waiting.has(part.toolCallId)) continue
+      this.waiting.add(part.toolCallId)
+      lines.push({ type: 'waiting', tool: part.toolName })
+    }
+    if (message && message.status !== 'streaming') {
+      if (message.status === 'error') lines.push({ type: 'error', message: message.error ?? 'The reply failed.' })
+      else {
+        const usage = message.usage
+        lines.push({
+          type: 'done',
+          usage: usage
+            ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cost: costOf(usage) }
+            : null,
+        })
+      }
+    }
+    return lines
+  }
+}

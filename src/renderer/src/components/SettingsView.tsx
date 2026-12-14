@@ -780,6 +780,7 @@ export function SettingsView() {
           >
             <Switch checked={settings.suggestions} onCheckedChange={(suggestions) => update({ suggestions })} />
           </Row>
+          <CommandLineRow on={settings.commandLine} onChange={(commandLine) => update({ commandLine })} />
           <Row label="Launch at login" hint="Only applies to the installed app">
             <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
           </Row>
@@ -829,5 +830,30 @@ export function SettingsView() {
         </p>
       </div>
     </div>
+  )
+}
+
+/**
+ * Settings → General → Command-line tool (10.8): installs `pockagent` in ~/.local/bin and opens the
+ * socket it talks to. Says where it is, and the line for your shell when a new terminal won't find it.
+ */
+function CommandLineRow({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const [status, setStatus] = useState<{ command: string; onPath: boolean } | null>(null)
+  useEffect(() => {
+    if (!on) return
+    // A moment for the command to be installed after switching on.
+    const timer = setTimeout(() => reportErrors(api.commandLine.status().then(setStatus)), 300)
+    return () => clearTimeout(timer)
+  }, [on])
+  const shown = on ? status : null
+  const hint = !shown
+    ? 'pockagent ask "…" in a terminal asks the app, and piped text goes with it. Off, nothing listens'
+    : shown.onPath
+      ? `Installed at ${shown.command}. Try pockagent --help in a new terminal`
+      : `Installed at ${shown.command}, which a new terminal won't find yet: add export PATH="$HOME/.local/bin:$PATH" to your shell's profile`
+  return (
+    <Row label="Command-line tool" hint={hint}>
+      <Switch checked={on} onCheckedChange={onChange} />
+    </Row>
   )
 }

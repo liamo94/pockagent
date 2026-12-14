@@ -435,6 +435,11 @@ export interface PockagentApi {
     fromHistory(id: string): Promise<AttachmentInput | null>
     clearHistory(): Promise<void>
   }
+  /** The command-line tool (10.8). */
+  commandLine: {
+    /** Where `pockagent` is, and whether a new terminal finds it; null while it's off. */
+    status(): Promise<{ command: string; onPath: boolean } | null>
+  }
   /** Voice input (10.4). */
   voice: {
     /** Whether pockagent may use the microphone, asking macOS the first time. */
@@ -876,6 +881,7 @@ export const API_METHODS = {
   },
   cameFrom: { allow: true },
   voice: { allowMicrophone: true },
+  commandLine: { status: true },
   window: {
     ready: true,
     pasteBack: true,

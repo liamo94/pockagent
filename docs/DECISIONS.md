@@ -2835,6 +2835,29 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **Shortcuts:** its Open URLs action opens a link now. An "Ask pockagent" action that hands the
     reply back needs App Intents, which is 10.7's; until then the command-line tool (10.8) can give
     "Run Shell Script" a reply.
+- **The command-line tool** (10.8, `src/cli/`, `main/cli-server.ts`, `core/cli/`; Liam's answers,
+  all as recommended): `pockagent ask "…"` in a terminal asks the running app and prints the reply.
+  - **Off until you turn it on** (Settings → General → Command-line tool): then a socket only your
+    user account can open (`pockagent.sock` in the data folder, mode 600, or your own temporary
+    folder when that path is past macOS's 104 bytes), and `pockagent` in `~/.local/bin`, a few lines
+    of shell that run the tool with the app's own Node (`ELECTRON_RUN_AS_NODE`), so nothing else
+    is needed. Settings says where, and the line to add when a new terminal won't find it. Off, the
+    socket and the command go; quitting closes the socket and leaves the command, which then says
+    the app isn't running.
+  - **It talks to the app rather than reading keys or the database:** those are locked to the app
+    through the Keychain. One JSON request line, then JSON lines back (`shared/cli.ts`).
+  - **`ask`** sends as if you'd typed it, in a new chat (the default model, or `--model
+provider/model`, and Settings' persona for new chats) or one you name with `--chat` (its ID or
+    its pockagent:// link). Its chats go in your history.
+  - **Piped in** (`git diff | pockagent ask "review this"`) goes as a text file, "Piped in.txt", up
+    to about 2 MB, checked as anything attached is. Read only from a shell's pipe or a file: a
+    program that starts `pockagent` without writing to it leaves a socket open that never ends.
+  - **The reply streams as plain Markdown** as it's written (its text, not thinking or tool calls),
+    so `| less` and `> notes.md` work; `--json` prints one object at the end: the text, the chat,
+    tokens and cost (`ReplyLines` in `core/cli/reply-lines.ts`).
+  - **A tool that asks waits for you in the app,** with its card and notification; the terminal
+    says "Waiting for you in pockagent: run_code…". ⌃C closes the connection, which stops the
+    reply. `pockagent open [ID]` shows the app or a chat.
 
 ## Keyboard
 

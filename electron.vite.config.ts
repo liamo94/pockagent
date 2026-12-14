@@ -9,6 +9,8 @@ const core = { '@core': resolve('src/core') }
 export default defineConfig({
   main: {
     resolve: { alias: { ...shared, ...core } },
+    // The command-line tool (10.8) is built beside main, and run by the app's own Node.
+    build: { rollupOptions: { input: { index: resolve('src/main/index.ts'), cli: resolve('src/cli/index.ts') } } },
   },
   preload: {
     resolve: { alias: shared },

@@ -4,6 +4,7 @@ import { attachmentsApi } from './attachments'
 import { chatsApi } from './chats'
 import { cameFromApi } from './came-from'
 import { voiceApi } from './voice'
+import { commandLineApi } from './command-line'
 import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
 import { foldersApi } from './folders'
@@ -45,6 +46,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   clipboard: clipboardApi(ctx),
   cameFrom: cameFromApi(ctx),
   voice: voiceApi(),
+  commandLine: commandLineApi(ctx),
   window: windowApi(ctx),
   quick: quickApi(ctx),
   commands: commandsApi(ctx),

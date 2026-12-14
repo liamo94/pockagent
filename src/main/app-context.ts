@@ -1,4 +1,5 @@
 import type { ClipboardHistory } from './clipboard-history'
+import type { CommandLine } from './cli-server'
 import type { CameFrom } from '@shared/came-from'
 import type { EventKit } from '@core/ai/harness/helper/event-kit'
 import type { RunHelper } from '@core/ai/harness/helper/helper'
@@ -77,6 +78,8 @@ export interface AppContext {
   clipboard: ClipboardOffers
   /** What you copied, while clipboard history is on (10.3). */
   clipboardHistory: ClipboardHistory
+  /** The command-line tool's socket and command (10.8). */
+  commandLine: CommandLine
   /** Reads Office files' text in a worker thread (core/ai/context/document-reader.ts). */
   documents: DocumentReader
   /** Pages that preview HTML and SVG code blocks (main/previews.ts). */
