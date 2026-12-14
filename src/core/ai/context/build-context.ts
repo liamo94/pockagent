@@ -87,7 +87,7 @@ export async function buildContext(input: {
    * shared/retrieval.ts). With `tools`, the model searches it itself; without, the passages that
    * best match each message go with it. Without this, every document goes whole.
    */
-  documents?: { over: number; tools: boolean }
+  documents?: { over: number; tools: boolean; passages?: number }
   /**
    * What an image costs the model, where it's known to differ from the usual estimate (Apple's,
    * 9.23): noted on each image for the token estimate, as a PDF's pages are.
@@ -109,7 +109,12 @@ export async function buildContext(input: {
     plan: input.loadPictures ? picturePlan(input.messages, seesImages) : new Map(),
     load: input.loadPictures,
   }
-  const documents: Documents = { ...(input.documents ?? { over: Infinity, tools: true }), searched: [] }
+  const documents: Documents = {
+    over: input.documents?.over ?? Infinity,
+    tools: input.documents?.tools ?? true,
+    passages: input.documents?.passages ?? PASSAGES_A_MESSAGE,
+    searched: [],
+  }
   const messages: ModelMessage[] = []
   const messageIds: string[] = []
   const add = (id: string, ...some: ModelMessage[]): void => {
@@ -249,11 +254,13 @@ export const isAttachmentPiece = (part: { providerOptions?: Record<string, Recor
 interface Documents {
   over: number
   tools: boolean
+  /** How many passages go with each message, without tools, shared between the documents (passagesPerMessage). */
+  passages: number
   /** Those sent so far, in order, for the passages that go with each later message. */
   searched: { name: string; index: SearchIndex }[]
 }
 
-/** The passages of each long document that best match a message, without tools (9.18). */
+/** The passages that best match a message, without tools, when the model's room isn't known (9.18). */
 const PASSAGES_A_MESSAGE = 6
 
 /** Kinds whose text can be searched: a document's, not an image's, a folder's, a chat's or a skill's. */
@@ -335,8 +342,9 @@ async function userMessage(
   // it. They're picked by the message's own words, so the same message always brings the same
   // ones and the prompt cache holds.
   if (!documents.tools && text.trim()) {
+    const each = Math.max(1, Math.floor(documents.passages / documents.searched.length))
     for (const { name, index } of documents.searched) {
-      const found = index.search(text, PASSAGES_A_MESSAGE).sort((a, b) => a.passage.number - b.passage.number)
+      const found = index.search(text, each).sort((a, b) => a.passage.number - b.passage.number)
       if (found.length === 0) continue
       const body = found.map(({ passage }) => `[${passageLabel(passage)}]\n${passage.text}`).join('\n\n')
       const numbers = found.map(({ passage }) => passage.number).join(', ')

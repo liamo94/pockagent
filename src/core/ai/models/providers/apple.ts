@@ -70,7 +70,7 @@ export function appleIntelligence(helper: string): CliProvider<AppleConnection> 
     connect: () => findAppleIntelligence(run),
     check: () => findAppleIntelligence(run),
     describe: (connection) =>
-      `Ready · on this Mac, a ${Math.round(connection.contextSize / 1024)}K window${connection.images ? ', sees images' : ''}`,
+      `Ready · on this Mac · ${Math.round(connection.contextSize / 1024)}K window${connection.images ? ' · sees images' : ''}`,
     listModels: async (connection) => [appleModel(connection.contextSize ?? LAUNCH_WINDOW, !!connection.images)],
     languageModel: (_connection, modelId) => new AppleModel(modelId, run),
   }

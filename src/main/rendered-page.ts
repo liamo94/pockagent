@@ -8,8 +8,9 @@ import { isWebUrl, siteOf } from '@shared/pages'
  * Pages that need JavaScript (9.20): a thin page loaded again in a hidden window that runs its
  * scripts, read once it stops changing. The window is a signed-out visitor: a session kept in
  * memory only and cleared after every page, so no cookie or login reaches it and nothing it sets
- * stays. It can't open windows, download, ask for permissions, show dialogs or play sound, and
- * with `sameSite` (fetch_page) it can't leave the link's site. Local-only mode's guard covers its
+ * stays. Every page in it is sandboxed as an iframe would be: it can't print, show dialogs, open
+ * windows or download. It can't ask for permissions or play sound either, and with `sameSite`
+ * (fetch_page) it can't leave the link's site. Local-only mode's guard covers its
  * session as every other (local-only.ts). One page at a time, since they share the session.
  */
 
@@ -48,8 +49,26 @@ function pagesSession(): Session {
   pages.setPermissionCheckHandler(() => false)
   pages.on('will-download', (event) => event.preventDefault())
   pages.setSpellCheckerEnabled(false)
+  // window.print() showed the Mac's print panel (Review of Phase 9). A sandbox in the page's own
+  // headers is enforced by Chromium in the page and every frame it makes, where swapping print()
+  // out from a script wouldn't reach them all: scripts run and keep their origin (so storage
+  // works), and nothing else is allowed.
+  pages.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (details, done) => {
+    if (details.resourceType !== 'mainFrame' && details.resourceType !== 'subFrame') return done({})
+    const headers = { ...details.responseHeaders }
+    const key =
+      Object.keys(headers).find((k) => k.toLowerCase() === 'content-security-policy') ?? 'Content-Security-Policy'
+    headers[key] = [...(headers[key] ?? []), SANDBOX]
+    done({ responseHeaders: headers })
+  })
   return pages
 }
+
+/**
+ * What a page here may do: run scripts with its own origin, and fill in forms. Not print, show
+ * dialogs, open windows, download or move the top page.
+ */
+const SANDBOX = 'sandbox allow-scripts allow-same-origin allow-forms'
 
 async function load(
   url: string,

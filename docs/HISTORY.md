@@ -372,13 +372,19 @@ were to be one paid OpenAI sitting, but OpenAI's speaker model is going with no 
   lost "Send without pictures", and one read with Pages failed to read again; the composer's count
   left out Office files' pictures; the roadmap's Phase 8 section moved here. #199
 
-## Phase 9: Tools, MCP and agents (from 13 December 2026)
+## Phase 9: Tools, MCP and agents (13 to 14 December 2026)
 
-Planned with Liam before any code, in ROADMAP.md until the phase ends: five groups, a review after
+Planned with Liam before any code, in ROADMAP.md until the phase ended: five groups, a review after
 each of the first four and one at the end. A, the tools foundations (approvals, failed replies'
 tool parts, pages as data, web search and fetch, the tool log, agent progress); B, extensions (MCP,
 sharing Claude Code's setup, skills, plugins); C, harnesses that edit code; D, Mac tools and running
-on its own; E, the rest. Web search uses each provider's own, and fetching asks per site, per chat.
+on its own; E, the rest. Decided while planning: web search uses each provider's own search tool,
+so it needs no new key and local models get none; fetching asks per site, per chat, since a page
+could steer the model into a URL that leaks the chat; and code edits go through harnesses (Claude
+Code, Codex) rather than edit tools of pockagent's own, with pockagent showing what changed and
+undoing it. Calendar and Reminders waited until Liam was at the Mac for macOS's prompts, so they
+came after Review 4. Private Cloud Compute (9.23) turned out to need an entitlement Apple grants on
+request, so it's waiting on Apple, in Ongoing.
 
 - **9.1 Approvals:** a tool that asks first shows a card in the reply (Allow once, Allow in this
   chat, Deny with a reason the model is told); Settings → Tools lets a tool run everywhere; a chat
@@ -477,3 +483,7 @@ on its own; E, the rest. Web search uses each provider's own, and fetching asks 
 - **9.23 What Apple's framework added in macOS 27:** the on-device model sees images (about 150
   tokens each); Private Cloud Compute needs a managed entitlement from Apple, so it and its tools
   moved to Ongoing → Better UX. #230
+- **End-of-phase review:** a page in the hidden window could open the Mac's print panel, so every
+  page and frame there is sandboxed by header; a small model without tools gets fewer passages of a
+  long document (Apple's got 40% of its room a message); Phase 9 leaves ROADMAP; running a skill's
+  scripts, promised for 9.11 or 9.12, becomes a follow-up. #PR

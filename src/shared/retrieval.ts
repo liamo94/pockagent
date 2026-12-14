@@ -38,6 +38,20 @@ export function textTokensOf(a: Pick<AttachmentMeta, 'kind' | 'size' | 'pdf' | '
 export const searchOver = (limits: ModelLimits | undefined): number =>
   limits ? Math.floor(roomToSend(limits) * SEARCH_SHARE) : Infinity
 
+/** About what one passage costs: core/ai/context/retrieval.ts cuts them at about 1,600 characters. */
+export const PASSAGE_TOKENS = 400
+
+/** The share of the model's room the passages that go with one message may take, without tools. */
+const PASSAGES_SHARE = 0.125
+
+/**
+ * How many passages go with each message for a model without tools (Review of Phase 9): up to 6,
+ * fewer for a small model, so they take at most an eighth of its room. Apple's on-device model,
+ * with about 6,000 tokens of room, gets 1; a 200K model gets 6.
+ */
+export const passagesPerMessage = (limits: ModelLimits | undefined): number =>
+  limits ? Math.max(1, Math.min(6, Math.floor((roomToSend(limits) * PASSAGES_SHARE) / PASSAGE_TOKENS))) : 6
+
 /** Whether an attachment goes as its outline, to be searched, rather than whole: unless you said to send all of it. */
 export const isSearched = (
   a: Pick<AttachmentMeta, 'kind' | 'size' | 'pdf' | 'document' | 'audio' | 'page' | 'sendWhole'>,

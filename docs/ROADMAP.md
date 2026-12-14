@@ -28,141 +28,13 @@ to each other. "Concept page" means the change adds or updates a page in
    replies render better and stay fast: diagrams, maths, previews, images and formatted copy.
    Phase 6, done, gave control over the model and its context.
 3. **Phase 7, done, added privacy before Phase 8 pulled files into chats.** Phase 8, done, gave
-   chats folders, projects and more kinds of files, and made ⌘K the way to all of it. Phase 9
-   lets the model act through tools.
+   chats folders, projects and more kinds of files, and made ⌘K the way to all of it. Phase 9,
+   done, let the model act through tools: MCP, skills, harnesses that edit code, the Mac's own
+   apps, and running on its own.
 4. **Phases 10 and 11 reach further into your Mac and organise a growing history.**
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
-
-## Phase 9: Tools, MCP and agents
-
-pockagent goes from chat to agent.
-
-The order agreed at the start of the phase (13 December 2026), one PR a task, in five groups with a
-review after each of the first four and one at the end:
-
-- **A. Tools foundations:** 1, 2, 19, 4, 3 and 5, and Review 1 (done).
-- **B. Extensions:** 6, 7, 24 (MCP), 8 and 9, and Review 2 (done).
-- **C. Harnesses that edit code:** 12, 16, 17, 13, and Review 3 (done).
-- **D. Mac and running on its own:** 10, 22, 21, 14, 15, 11, and Review 4 (done).
-- **E. The rest:** 18, 20, 23.
-
-Decided while planning: web search (4) uses each provider's own search tool (Anthropic's, OpenAI's,
-Gemini's, OpenRouter's `:online`), so it needs no new key and local models get none; and fetching a
-page asks per site, per chat (allow once, allow this site in this chat, or deny), since a page could
-steer the model into fetching a URL that leaks the chat.
-
-Code edits go through harnesses (9.12, 9.13). Rather than give chat models edit tools of our own,
-pockagent shows what a harness changed and can undo it (9.16), and points you to a harness when a
-chat model is asked to change code (9.17). Claude Code and Codex already handle edits, approvals
-and recovery better than we would.
-
-1. **Approvals in the popup.** Done (9.1): a card in the reply where the call is, with Allow once,
-   Allow in this chat and Deny with a reason the model is told; Settings → Tools lets a tool run
-   everywhere; a chat waiting for you says "Needs you".
-2. **Keep tool parts of failed replies.** Done (9.2): later requests send a failed reply's finished
-   tool calls and results, and Retry goes on from them, so nothing runs twice; Retry from the start
-   runs them again.
-3. **Tool log.** Done (9.3): every tool call, the provider's searches too, with its input, the
-   first 4,000 characters of its output, how it ended and who let it run, kept with its chat; a view
-   like Usage, filtered by chat and tool.
-4. **Web search and fetch a URL.** Done (9.4): the provider's own search (Anthropic, OpenAI,
-   Gemini, OpenRouter), on by default with a Web toggle per chat, its searches shown as rows and
-   its sources at the end, each search's fee in the cost; and pockagent's own `fetch_page`, in parts
-   of about 10,000 tokens, asking per site. Tools' definitions are counted in Count exactly and in
-   the estimate of a reply that broke off.
-5. **Agent progress.** Done (9.5): a step line while it runs, tool calls folded into "Used 4 tools
-   in 3 steps" once it's done, a message sent while tools run read before the next step, and a
-   question at the step limit.
-6. **MCP over stdio.** Done (9.6): servers in Settings → MCP servers (a form, or Claude Code's
-   JSON pasted in), secrets in the Keychain, started when first needed and again after a crash, on
-   in every chat with a plug menu to turn one off; every tool asks first and its result is outside
-   text. Concept page: MCP.
-7. **MCP over HTTP,** with OAuth sign-in. Done (9.7): Streamable HTTP with the older HTTP+SSE as a
-   fallback, headers kept in the Keychain, OAuth (discovery, registration, PKCE, refresh) through
-   your browser and a one-time 127.0.0.1 redirect, and a sign-in card in the reply when one is
-   needed.
-8. **Skills.** Done (9.8): yours, Claude Code's (`~/.claude/skills`) and a linked folder's
-   (`.claude/skills`); the system prompt lists their names and descriptions, the model loads one
-   with the `skill` tool (and its other files), and / in the composer picks one for a message.
-   Scripts wait for 11 or 12. Concept page: skills.
-9. **Plugins** in Claude Code's format. Done (9.9): added from a folder or a git address after a
-   preview of what they add (that yes covers their MCP servers), plus Claude Code's enabled plugins
-   (read only); their commands join / (with `$ARGUMENTS` filled in), skills join skills and MCP
-   servers join MCP; agents, hooks and language servers aren't used. Update pulls a git plugin.
-10. **Mac tools:** Apple Shortcuts, calendar and reminders, opening URLs and apps. First part done
-    (9.10): `list_shortcuts` and `run_shortcut` (each run asks; Allow in this chat per shortcut;
-    Settings → Tools allows one shortcut everywhere), `open_link` (asks per site) and `open_app`
-    (asks per app). Calendar and Reminders done too: `calendar_events` and `list_reminders` read
-    without asking, `add_calendar_event` and `add_reminder` ask on the card, through EventKit in the
-    Swift helper, which asks macOS in its own name; each is offered once turned on in Settings →
-    Tools (when macOS asks). Concept
-    page: tools.
-11. **Run code** in a sandbox. Done (9.11): `run_code` takes JavaScript (QuickJS, WebAssembly, in a
-    worker thread) and Python (the Mac's `python3` under `sandbox-exec`: no network, no home folder,
-    no other programs, writes only to scratch), with copies of the chat's attached files; it doesn't ask, stops after
-    30 seconds, and returns what it prints. Concept page: tools.
-12. **Claude Code with tools on.** Done (9.12): the hammer by the composer, in a chat linked to a
-    folder, lets Claude Code work there with its own tools, set up as in your terminal; where its
-    permissions would ask, pockagent's card asks (Allow once, Allow in this chat, by program for a
-    command, Deny); its session carries on from message to message. Concept page: harnesses.
-13. **Codex.** Done (9.13): a provider for your ChatGPT plan through `codex` (on your PATH, else
-    Codex.app's), plain chat, and working in a chat's folder with the hammer, through
-    `codex app-server`: its commands and edits show and ask on pockagent's card (`untrusted`
-    policy, `workspace-write` sandbox), its thread carries on, and 9.16's diffs and Undo and 9.17's
-    Continue in… cover it. Concept page: harnesses.
-14. **Background tasks.** Done (9.14): ⌘K's "Do in the background…", ⌥↩ in the composer (with
-    that chat's model, instructions, folder and Web toggle) or in the quick answer view starts a new
-    chat that runs without opening; the menu bar shows how many are running; a card waits in its
-    chat and pings you; it gets 50 steps before asking (and pings then); when it's done a
-    notification (its text and first line) opens it, and the sidebar marks it. Concept page: agent loop.
-15. **Scheduled prompts.** Done (9.15): a saved prompt's Schedule row (every day, weekdays, days
-    you tick at a time, or every few hours); each run is a background task (9.14) in a new chat
-    named after the prompt and when it was due, with its text, model, instructions, files and shape;
-    a run missed while asleep or closed runs once when pockagent is back. "Summarise my calendar"
-    waits for 9.10's Calendar tool. Concept page: agent loop.
-16. **Show what changed.** Done (9.16): Claude Code's Edit and Write rows show the lines they change;
-    the reply ends with "Changed N files" (a diff each, Open in your editor) and Undo, from
-    pockagent's own snapshot (a commit under `refs/pockagent/` in a git repo, copies of edited files
-    outside git). Undo takes later replies' changes to those files too (asking first), leaves files
-    you changed since, and the next message tells Claude Code. Concept page: harnesses.
-17. **Notice when a chat needs a harness.** Done (9.17): in a chat linked to a folder whose model
-    can't edit files, the system prompt asks it to end a reply that needed changes there with a
-    marker (`prompts/needs-harness.md`); pockagent takes it out and shows a note with Continue in
-    Claude Code (the chat moves to Claude Code working in the folder, your message again) or
-    Continue on… (8.8), or Connect Claude Code. Concept page: harnesses.
-18. **Search long documents.** Done (9.18): a document whose text is over a quarter of the model's
-    room goes as its outline; a model with tools searches it (`search_document`, `read_document`,
-    keyword search with BM25), and one without gets the passages that match each message (RAG).
-    The chip's menu can send all of it. Concept page: retrieval.
-19. **Pages and files as data, not instructions.** Done (9.19): every system prompt says files,
-    pages and tool results are material, not orders; their text can't end its own tag; and once a
-    reply has read outside text, even an allowed tool asks again.
-20. **Pages that need JavaScript.** Done (9.20): a page whose plain fetch has under 50 words is
-    loaded again in a hidden window that runs its scripts, signed out with a session cleared after
-    each page, and read once its text settles; for links you attach and `fetch_page` (which can't
-    leave the site). On by default, Settings → Tools can turn it off. Concept page: context.
-21. **A remember tool.** Done (9.21): the model saves a lasting fact with `remember`, shown as
-    "Remembered: …" with Undo, without asking, except after outside text, when it asks on a card
-    (memory goes into every chat). Not in temporary chats or ones that leave memory out. Memory by
-    relevance (embeddings, the closest few facts with each request) is its own task, for when
-    memory passes a few dozen facts. Concept page: memory.
-22. **Act on a structured reply.** Done (9.22): a shape names what its card's
-    button does: Add to Calendar (an `.ics` in Calendar's own Add dialog), Add to Contacts (a `.vcf`
-    in Contacts' import dialog) or Run a shortcut with the reply's JSON; built-in Event and Contact
-    shapes come with theirs, your own shapes pick one in the editor (fields matched by name). Only
-    you press it. Add to Reminders (built-in Reminder shape) adds at once through 9.10's EventKit,
-    with Undo. Concept page: structured output.
-23. **What Apple's framework added in macOS 27** (was 7.21). Done for images (9.23): the
-    on-device model (AFM 3) sees them, at about 150 tokens each. Private Cloud Compute needs a
-    managed entitlement from Apple, so it and tools for it are a follow-up (Ongoing → Better UX),
-    with Liam's answers and the tool bridge, proven on-device, in DECISIONS.
-24. **Share setup with Claude Code** (Liam: keeping in step with your agents). Done for MCP (9.24):
-    Claude Code's servers (`~/.claude.json`, a folder's `.mcp.json`) are read, never written, user
-    ones in every chat and a folder's in chats linked to it (a `.mcp.json` asks once), on by default,
-    with Copy to pockagent; changes show up without a restart. Skills and plugins come with 8 and 9.
-    Concept pages: MCP, skills.
 
 ## Phase 10: Context from your Mac
 
@@ -472,6 +344,9 @@ screen.
   - **Memory by relevance** (from 9.21). Every fact goes with every chat that uses memory. Once it
     passes a few dozen facts, keep an embedding of each (Apple's on-device ones through the helper,
     or a provider's) and send only the closest few to each message. Ask Liam which first.
+  - **Run a skill's scripts** (from 9.8; found at Phase 9's end review). 9.8 said scripts would run
+    with 9.11 or 9.12, but `run_code` gets copies of the chat's files, not a skill's. Give it a loaded
+    skill's files too, so the model can run its Python or JavaScript in the sandbox.
   - **Private Cloud Compute** (from 9.23; waits on Apple). Liam requests the managed entitlement
     `com.apple.developer.private-cloud-compute` (developer.apple.com/contact/request/private-cloud-compute).
     Once granted, sign the helper with it and offer a second Apple model: says it runs on Apple's

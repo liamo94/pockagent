@@ -13,7 +13,7 @@ import {
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
-import { isSearched, searchOver } from '@shared/retrieval'
+import { isSearched, passagesPerMessage, searchOver } from '@shared/retrieval'
 import { levelToSend } from '@shared/reasoning'
 import { randomUUID } from 'node:crypto'
 import type {
@@ -1328,6 +1328,7 @@ export class ChatRunner {
       documents: {
         over: searchOver(model?.limits),
         tools: !this.worksIn(chat, chat.model) && this.toolsFor(chat.model, chat).length > 0,
+        passages: passagesPerMessage(model?.limits),
       },
       seesImages: seesImages(model),
       ...(model?.limits?.imageTokens !== undefined && { imageTokens: model.limits.imageTokens }),

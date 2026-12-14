@@ -76,8 +76,10 @@ it searches it and reads the parts it needs. It costs a round trip or two per qu
 model has to be good with tools.
 
 **Without tools** (Apple Intelligence, Claude Code working in your folder, any model that can't take
-pockagent's tools): the outline goes the same way. Then each message you send brings the 6 passages
-of each long document that best match its own words, picked before the request goes. That's
+pockagent's tools): the outline goes the same way. Then each message you send brings the passages
+of the long documents that best match its own words, picked before the request goes: up to 6, but
+no more than an eighth of the model's room, so Apple's on-device model, with about 6,000 tokens to
+spare, gets 1. That's
 classic **RAG**, retrieval-augmented generation. It works with any model. The model can't look
 further, though: if the question's words aren't the document's ("can I get out of this early?"
 against "termination"), the passages miss, and the model only knows it from what it got. Its note
