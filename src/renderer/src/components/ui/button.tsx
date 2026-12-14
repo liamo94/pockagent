@@ -8,19 +8,25 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        // pockagent: one set of states (12.4): hover grey, pressed a step darker; teal tint only
+        // for what's selected.
+        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+        // pockagent: removing things (Delete, Remove, Disconnect): a bordered button with red text.
+        // Filled red only inside a confirmation (ConfirmButton's second click).
+        "destructive-outline":
+          "border bg-background text-destructive shadow-xs hover:bg-destructive/10 active:bg-destructive/15 dark:border-input dark:bg-input/30 dark:hover:bg-destructive/15",
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border bg-background shadow-xs hover:bg-muted active:bg-pressed dark:border-input dark:bg-input/30 dark:hover:bg-muted dark:active:bg-pressed",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "bg-secondary text-secondary-foreground hover:bg-pressed active:bg-pressed",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "hover:bg-muted active:bg-pressed",
         link: "text-primary underline-offset-4 hover:underline",
         // pockagent: the small actions beside and under messages (Copy, Regenerate, Edit).
         quiet:
-          "font-normal text-muted-foreground hover:bg-muted hover:text-foreground",
+          "font-normal text-muted-foreground hover:bg-muted hover:text-foreground active:bg-pressed",
       },
       // pockagent: heights from the control scale in styles.css (12.4): xs 24, sm 28, md 32,
       // default 36px.

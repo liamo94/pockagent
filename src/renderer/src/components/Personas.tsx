@@ -19,6 +19,7 @@ import { useStore } from '@/lib/store'
 import { PromptModel } from './SavedPrompts'
 import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
+import { MenuButton } from './MenuButton'
 
 /**
  * Settings → Personas: a system prompt with the model and thinking level it suits. Picking one in
@@ -57,7 +58,7 @@ function PersonaRow({ persona, onOpen }: { persona: Persona; onOpen: () => void 
     <button
       type="button"
       onClick={onOpen}
-      className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-accent/50"
+      className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-muted active:bg-pressed"
     >
       <div className="min-w-0 flex-1">
         <div className="truncate">{persona.name}</div>
@@ -166,7 +167,7 @@ function AppsChoice({ persona, onChange }: { persona: Persona; onChange: (apps: 
           <button
             type="button"
             aria-label={`Stop using it for ${app.name}`}
-            className="rounded-full p-0.5 text-muted-foreground hover:bg-muted"
+            className="rounded-full p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed"
             onClick={() => onChange(persona.apps.filter((a) => a.bundleId !== app.bundleId))}
           >
             <XIcon className="size-3" />
@@ -212,9 +213,7 @@ export function ThinkingChoice({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="md" variant="outline">
-          {value ? thinkingName(value) : none}
-        </Button>
+        <MenuButton>{value ? thinkingName(value) : none}</MenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => onChange(null)}>{none}</DropdownMenuItem>

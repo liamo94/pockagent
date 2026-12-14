@@ -75,7 +75,7 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
   return (
     <button
       className={cn(
-        'flex w-full flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-left hover:bg-muted',
+        'flex w-full flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-left hover:bg-muted active:bg-pressed',
         selected && 'bg-muted',
       )}
       onClick={() => useStore.getState().inspectRequest(request.id)}

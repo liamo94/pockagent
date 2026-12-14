@@ -44,7 +44,7 @@ export function SkillSettings() {
         />
       )}
       {(skills ?? []).map((skill) => (
-        <div key={skill.id} data-skill={skill.id} className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+        <div key={skill.id} data-skill={skill.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
           <div className="min-w-0">
             <div>
               /{skill.name} <span className="text-xs text-muted-foreground">· {SKILL_SOURCE_NAMES[skill.source]}</span>

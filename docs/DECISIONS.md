@@ -3687,6 +3687,20 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Checked by pixel:** the same seeded data captured on main and on 12.4a: 90 of 168
     screenshots identical, the rest only the folded sizes (code a half pixel smaller, so long
     replies scroll differently) and the corners.
+- **One set of states** (12.4b, Liam's choices, all as recommended). Hover is grey (`bg-muted`)
+  and pressing a step darker (`bg-pressed`, a theme colour); the teal tint (`bg-accent`) only
+  means selected or highlighted: the open chat, ⌘K's current row, a menu's keyboard choice.
+  Keyboard focus is one 3px ring, the shadcn components' own and, for everything else, a base
+  `:focus-visible` outline that looks the same. Disabled is half opacity.
+  - **One look per kind of control:** a value that opens a menu is a `MenuButton` (the value
+    and the composer pickers' ⌄); a setting that's on or off is a switch ("App you came from"
+    was a Show/Never menu); removing (Delete, Remove, Disconnect, Delete all) is Button's
+    `destructive-outline`, bordered with red text, and filled red only when `ConfirmButton`
+    asks; a few options side by side are `Segmented` (Appearance, the spending limit's day or
+    month, the add-key form's providers), a radio group moved through with the arrow keys and as
+    tall as the controls beside it. Skill and plugin rows centre their switches like every row.
+  - **Settings rows are groups** named by their label and described by their hint, so VoiceOver
+    says "Prompt cache, 1 hour, pop-up button" rather than a bare "switch, off".
 - **Motion** (12.2, Liam's choices, all as recommended). `tw-animate-css` gives the shadcn
   components the animations their classes already name. Menus and the composer's pickers, dialogs
   and ⌘K (with a fading backdrop), tooltips, and the composer's / and @ menus fade in with a

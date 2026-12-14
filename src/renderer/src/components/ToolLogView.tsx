@@ -131,7 +131,7 @@ function RunRow({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent/50"
+        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted active:bg-pressed"
       >
         <ChevronRightIcon className={cn('size-3.5 shrink-0 text-muted-foreground', open && 'rotate-90')} />
         <span className="min-w-0 flex-1 truncate">

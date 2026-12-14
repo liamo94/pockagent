@@ -107,7 +107,7 @@ function PickerButton({ label, children }: { label: string; children: ReactNode 
       <button
         type="button"
         aria-label={label}
-        className="flex max-w-44 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="flex max-w-44 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
       >
         <span className="truncate">{children}</span>
         <ChevronDownIcon className="size-3 shrink-0" />
@@ -270,7 +270,7 @@ export function WebToggle() {
       onClick={() => void setWebSearch(!on)}
       // An icon, so the model's and provider's names keep their room in a narrow window.
       className={cn(
-        'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+        'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted active:bg-pressed hover:text-foreground',
         on ? 'text-foreground' : 'text-muted-foreground/60',
       )}
     >
@@ -308,7 +308,7 @@ export function WorkToggle() {
       }
       onClick={() => void setWorksInFolder(!on)}
       className={cn(
-        'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+        'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted active:bg-pressed hover:text-foreground',
         on ? 'text-foreground' : 'text-muted-foreground/60',
       )}
     >
@@ -350,7 +350,7 @@ export function McpPicker() {
         aria-label="MCP servers"
         title={`MCP servers: ${on} of ${servers.length} on in this chat. Their tools ask before they run.`}
         className={cn(
-          'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+          'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted active:bg-pressed hover:text-foreground',
           on > 0 ? 'text-foreground' : 'text-muted-foreground/60',
         )}
       >
@@ -459,7 +459,7 @@ export function AlongsidePicker() {
         type="button"
         title="Each message also goes to this model, side by side. Click to pick another."
         onClick={() => runCommand('side-by-side')}
-        className="max-w-32 truncate rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground"
+        className="max-w-32 truncate rounded-md px-1.5 py-1 hover:bg-muted active:bg-pressed hover:text-foreground"
       >
         {modelName(models, alongside)}
       </button>
@@ -467,7 +467,7 @@ export function AlongsidePicker() {
         type="button"
         aria-label="Stop answering side by side"
         onClick={() => setAlongside(null)}
-        className="rounded-md p-1 hover:bg-muted hover:text-foreground"
+        className="rounded-md p-1 hover:bg-muted active:bg-pressed hover:text-foreground"
       >
         <XIcon className="size-3" />
       </button>

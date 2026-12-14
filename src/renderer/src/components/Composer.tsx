@@ -703,7 +703,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           <button
             type="button"
             aria-label="Don’t attach the page"
-            className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
             onClick={() => {
               setLinkOffer(null)
               focusComposer()
@@ -762,7 +762,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               type="button"
               aria-label="Clipboard history"
               title="What you copied this week"
-              className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+              className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
               onClick={() => runCommand('clipboard-history')}
             >
               <HistoryIcon className="size-3" />
@@ -771,7 +771,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           <button
             type="button"
             aria-label="Dismiss clipboard"
-            className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
             onClick={() => {
               api.clipboard.dismiss()
               dismissClipboardOffer()
@@ -1113,7 +1113,7 @@ function LinesOffer({ pasted, onAttach, onDismiss }: { pasted: string; onAttach:
       <button
         type="button"
         aria-label="Don’t attach the lines"
-        className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+        className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
         onClick={onDismiss}
       >
         <XIcon className="size-3" />

@@ -561,7 +561,7 @@ function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: M
             aria-selected={tab === i}
             onClick={() => setTab(i)}
             className={cn(
-              'flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-muted-foreground hover:bg-muted',
+              'flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-muted-foreground hover:bg-muted active:bg-pressed',
               tab === i && 'bg-muted text-foreground',
             )}
           >
@@ -1085,7 +1085,7 @@ function SummaryDivider({ message }: { message?: Message }) {
           <button
             type="button"
             aria-expanded={open}
-            className="rounded-full px-2 py-0.5 hover:bg-muted hover:text-foreground"
+            className="rounded-full px-2 py-0.5 hover:bg-muted active:bg-pressed hover:text-foreground"
             title="The model is sent this summary instead of the messages above. Click to read it."
             onClick={() => setOpen(!open)}
           >

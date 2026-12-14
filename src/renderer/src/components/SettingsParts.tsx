@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { type ReactNode, useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -28,15 +28,24 @@ export function Row({
   below?: boolean
   children?: ReactNode
 }) {
+  const id = useId()
   return (
-    // ⌘K finds a row by its label to show it (8.15f, shared/setting-entries.ts).
+    // ⌘K finds a row by its label to show it (8.15f, shared/setting-entries.ts). A group named by
+    // its label, so VoiceOver says which setting a switch or menu is for (12.4).
     <div
       data-setting={label}
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={hint ? `${id}-hint` : undefined}
       className={cn('flex gap-4 px-3.5 py-2.5', below ? 'flex-col gap-2' : 'items-center justify-between')}
     >
       <div className="min-w-0">
-        <div>{label}</div>
-        {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+        <div id={`${id}-label`}>{label}</div>
+        {hint && (
+          <div id={`${id}-hint`} className="text-xs text-muted-foreground">
+            {hint}
+          </div>
+        )}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -62,8 +71,8 @@ export function ConfirmButton({
   return (
     <Button
       size="md"
-      variant={asking ? 'destructive' : 'ghost'}
-      className={cn(!asking && 'text-destructive')}
+      // Removing looks the same everywhere: bordered, red text; filled red as it asks (12.4).
+      variant={asking ? 'destructive' : 'destructive-outline'}
       onBlur={() => setAsking(false)}
       onClick={() => (asking ? onConfirm() : setAsking(true))}
     >

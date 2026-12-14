@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { useSpending } from '@/hooks/useSpending'
 import { api } from '@/lib/api'
 import { useStore } from '@/lib/store'
+import { Segmented } from './Segmented'
 import { cn } from '@/lib/utils'
 
 /**
@@ -62,23 +63,17 @@ export function SpendingLimitRow({ providerId }: { providerId?: ProviderId }) {
           onChange={(e) => setAmount(e.target.value)}
           onBlur={() => save({ amount, per })}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          className="h-control-sm w-20 text-right tabular-nums"
+          className="h-control-md w-20 text-right tabular-nums"
         />
-        <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
-          {(['day', 'month'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => save({ amount, per: p })}
-              className={cn(
-                'rounded-md px-2.5 py-0.5 text-xs text-muted-foreground',
-                per === p && 'bg-card text-foreground shadow-sm',
-              )}
-            >
-              a {p}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Per"
+          options={[
+            { value: 'day', label: 'a day' },
+            { value: 'month', label: 'a month' },
+          ]}
+          value={per}
+          onChange={(p) => save({ amount, per: p })}
+        />
       </div>
     </div>
   )

@@ -50,7 +50,12 @@ function TagRow({ tag }: { tag: TagInfo }) {
             Rename
           </Button>
         )}
-        <Button size="md" variant="outline" aria-label={`Delete #${tag.name}`} onClick={() => deleteTag(tag.name)}>
+        <Button
+          size="md"
+          variant="destructive-outline"
+          aria-label={`Delete #${tag.name}`}
+          onClick={() => deleteTag(tag.name)}
+        >
           Delete
         </Button>
       </div>

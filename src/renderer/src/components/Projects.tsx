@@ -21,6 +21,7 @@ import { ThinkingChoice } from './Personas'
 import { PromptModel } from './SavedPrompts'
 import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
+import { MenuButton } from './MenuButton'
 
 /**
  * Settings → Projects (8.6): folders with instructions and notes for every chat in them, and what
@@ -77,7 +78,7 @@ function ProjectRow({ project, onOpen }: { project: Project; onOpen: () => void 
     <button
       type="button"
       onClick={onOpen}
-      className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-accent/50"
+      className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-muted active:bg-pressed"
     >
       <div className="min-w-0 flex-1">
         <div className="truncate">{project.name}</div>
@@ -307,9 +308,7 @@ function PersonaChoice({ value, onChange }: { value: string | null; onChange: (i
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="md" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
-          {findPersona(personas, value)?.name ?? 'None'}
-        </Button>
+        <MenuButton disabled={personas.length === 0}>{findPersona(personas, value)?.name ?? 'None'}</MenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
         <DropdownMenuItem onSelect={() => onChange(null)}>None</DropdownMenuItem>

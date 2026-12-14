@@ -78,7 +78,7 @@ export function ContextWarning() {
         <button
           type="button"
           aria-label="Dismiss"
-          className="rounded-full p-1 hover:bg-muted"
+          className="rounded-full p-1 hover:bg-muted active:bg-pressed"
           onClick={() => state.dismissWarning(chat.id, size.level)}
         >
           <XIcon className="size-3" />

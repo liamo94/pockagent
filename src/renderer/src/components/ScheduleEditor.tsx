@@ -82,7 +82,9 @@ export function ScheduleEditor({
                   aria-pressed={on}
                   className={cn(
                     'size-control-sm rounded-full border text-xs',
-                    on ? 'border-teal bg-teal/15 text-foreground' : 'text-muted-foreground hover:bg-muted',
+                    on
+                      ? 'border-teal bg-teal/15 text-foreground'
+                      : 'text-muted-foreground hover:bg-muted active:bg-pressed',
                   )}
                   onClick={() => {
                     const picked = on ? schedule.days.filter((d) => d !== day) : [...schedule.days, day].sort()

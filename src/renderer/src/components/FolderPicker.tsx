@@ -193,7 +193,7 @@ function Picker({
     return (
       <li key={entry.path} role="treeitem" aria-expanded={entry.dir ? open : undefined}>
         <div
-          className="flex items-center gap-1.5 rounded-md py-0.5 pr-1.5 text-sm hover:bg-accent"
+          className="flex items-center gap-1.5 rounded-md py-0.5 pr-1.5 text-sm hover:bg-muted active:bg-pressed"
           style={{ paddingLeft: `${depth * 14 + 4}px` }}
         >
           {entry.dir && !entry.ignored ? (
