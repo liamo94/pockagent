@@ -627,4 +627,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   scored by a blind reviewer agent and by Claude, the lower counting, against Raycast, Linear and
   Things 3. Every page landed between 4 and 7. What no task covered went into tasks 4, 5, 7, 11
   and 16, and became 12.20 (Settings in sections) and 12.21 (the usage dashboard, the inspector
-  and the tool log). #PR
+  and the tool log). #261
