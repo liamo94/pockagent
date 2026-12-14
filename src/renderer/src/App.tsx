@@ -21,6 +21,7 @@ import { MessageList } from './components/MessageList'
 import { QuickView } from './components/QuickView'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar } from './components/Sidebar'
+import { Suggestions } from './components/Suggestions'
 import { RememberDialog } from './components/Memory'
 import { RecoveryCodeDialog } from './components/RecoveryCode'
 import { PinDialog } from './components/Pins'
@@ -43,6 +44,7 @@ function useDarkMode(): boolean {
 function EmptyChat() {
   const paletteKeys = useStore((s) => s.settings?.windowShortcuts['open-palette'])
   const temporary = useStore((s) => s.draftTemporary && !s.currentChatId)
+  const chatId = useStore((s) => s.currentChatId)
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground">
       <Mascot className="mb-3 w-12" />
@@ -56,6 +58,7 @@ function EmptyChat() {
         Paste or drop images, PDFs, documents, audio, video and text files, a folder or a link.
         {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
       </p>
+      <Suggestions chatId={chatId} />
     </div>
   )
 }

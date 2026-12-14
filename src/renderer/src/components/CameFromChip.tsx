@@ -12,9 +12,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
-import { addAudio, addLink, addVideo } from '@/lib/attach'
-import { attachPath } from '@/lib/folders'
-import { addToDraft, draftAttachment, useStore } from '@/lib/store'
+import { attachFromApp } from '@/lib/came-from'
+import { useStore } from '@/lib/store'
 
 /**
  * Where you came from (10.1): a chip beside the clipboard's offering what the app you opened
@@ -46,31 +45,7 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
       return
     }
     done()
-    if (tab) {
-      void addLink(tab.url, chatId)
-      return
-    }
-    if (files) {
-      for (const path of files) {
-        try {
-          const found = await attachPath(path, chatId)
-          if (found && 'audio' in found) void addAudio(found.audio, chatId)
-          else if (found && 'video' in found) void addVideo(found.video, chatId)
-        } catch (error) {
-          toast.error((error as Error).message)
-        }
-      }
-      return
-    }
-    addToDraft(
-      chatId,
-      draftAttachment({
-        kind: 'app',
-        name: app.name,
-        mediaType: 'text/plain',
-        data: new TextEncoder().encode(app.bundleId),
-      }),
-    )
+    await attachFromApp(cameFrom, chatId)
   }
   const Icon = offer.icon
   return (

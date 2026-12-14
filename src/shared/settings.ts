@@ -197,6 +197,8 @@ export const settingsSchema = z
      * tab, Finder's selection, or the app's name. Off, the app isn't looked at.
      */
     cameFromChip: z.enum(['show', 'off']).default('show').catch('show'),
+    /** Whether an empty chat suggests things to ask about what's on offer (10.6). */
+    suggestions: z.boolean().default(true).catch(true),
     launchAtLogin: z.boolean().default(false).catch(false),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
     editor: z.enum(EDITOR_IDS).default('default').catch('default'),

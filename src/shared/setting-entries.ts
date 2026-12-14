@@ -17,6 +17,7 @@ type SwitchKey =
   | 'launchAtLogin'
   | 'recordRequests'
   | 'webSearch'
+  | 'suggestions'
   | 'pageScripts'
 type ChoiceKey =
   'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'cameFromChip' | 'editor' | 'keepChats'
@@ -132,6 +133,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
       { value: 'show', name: 'Show' },
       { value: 'off', name: 'Never' },
     ],
+  },
+  {
+    kind: 'switch',
+    key: 'suggestions',
+    label: 'Suggestions in an empty chat',
+    section: 'General',
+    words: ['ideas', 'empty', 'start'],
   },
   { kind: 'switch', key: 'launchAtLogin', label: 'Launch at login', section: 'General', words: ['startup'] },
   {

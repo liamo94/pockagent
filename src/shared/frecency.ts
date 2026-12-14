@@ -11,7 +11,10 @@ export interface Pick {
   at: number
 }
 
-/** Picks by what was picked: `command:new-chat`, `model:anthropic/opus`, `chat:<id>`, `prompt:<id>`, `folder:<path>`. */
+/**
+ * Picks by what was picked: `command:new-chat`, `model:anthropic/opus`, `chat:<id>`, `prompt:<id>`,
+ * `folder:<path>`, and saved prompts run from an app, `app:<bundle ID>:prompt:<id>` (10.6).
+ */
 export type Picks = Record<string, Pick>
 
 export const HALF_LIFE_MS = 3.5 * 24 * 60 * 60 * 1000
@@ -26,6 +29,8 @@ export const pickKey = {
   chat: (id: string): string => `chat:${id}`,
   prompt: (id: string): string => `prompt:${id}`,
   folder: (path: string): string => `folder:${path}`,
+  /** A saved prompt run from an app (10.6), so an empty chat opened from it suggests it. */
+  fromApp: (bundleId: string, promptId: string): string => `app:${bundleId}:prompt:${promptId}`,
 }
 
 /** `pick`'s score now, faded since it was worked out. */

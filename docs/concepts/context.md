@@ -419,7 +419,8 @@ private window, a password manager, a chat with someone else, and context the mo
 you choosing it is context you can't see. The line for an app is pockagent's own words
 (`[The user opened pockagent from Xcode.]`), not text from the app, so unlike a page it isn't
 fenced as outside content. Phase 10 builds on it: a persona per app (10.2), and suggestions in an
-empty chat (10.6).
+empty chat (10.6), which are written by pockagent from what's on offer rather than by a model: a
+model would need to be sent what you copied before you'd asked anything.
 
 ## Summarising
 
