@@ -2904,7 +2904,7 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
-as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
+as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌥⌘↑ and ⌥⌘↓ go up and down the sidebar, ⌘F finds in the chat, ⌘[ goes back to the chat, ⌘/ lists them
 all.
 
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
@@ -2924,7 +2924,8 @@ all.
   and holding ⌘↩ doesn't paste twice. A command says so with `repeats`.
 - **A text box with text keeps its editing keys.** ⌫ or an arrow with ⌘, ⌥ or ⇧ (⌘⌫ deletes to
   the start of the line, ⌥← goes back a word) goes to the text box you're in while it has text,
-  even when a command has those keys (`editsText` in `shared/shortcuts.ts`).
+  even when a command has those keys (`editsText` in `shared/shortcuts.ts`). Apart from ⌥⌘↑ and
+  ⌥⌘↓ (11.6), which do nothing more in a text box than ⌘↑ and ⌘↓.
 - **Delete chat has no default keys.** It had ⌘⌫, which deleted the chat from an empty composer,
   and that was easy to hit by accident: you clear a line and press it once more out of habit.
   Undo only lasts a few seconds. Delete is in ⌘K and the sidebar's menu, and Settings can still
@@ -3152,6 +3153,19 @@ all.
     for chat 1 (⌃1, say) set all nine. ⌘K leaves them out, as it does ⌃Tab.
   - If their keys stop following on (changed in settings.json, or by an older version that listed
     them one by one), Settings lists all nine. Keys for chat 1 that end in 1 join them up again.
+- **⌥⌘↓ and ⌥⌘↑ go down and up the sidebar** (11.6, Liam's choices, all as recommended), one chat
+  at a time, and keep going while held. ⌃Tab goes by when you used chats; these go by where they
+  sit. The keys pair with ⌥↓ and ⌥↑, which do the same for messages.
+  - **They follow what the sidebar shows:** pinned chats, then the rest, within its project or
+    folder filter (8.7). Its search doesn't change them, as it doesn't ⌘1 to ⌘9. The small window,
+    which has no sidebar, goes by the same list.
+  - **They stop at either end** rather than wrapping round, so holding the keys can't race back to
+    the top. From a new chat, or one not in the list (archived, or outside the filter), ⌥⌘↓
+    starts at the top and ⌥⌘↑ does nothing: a new chat sits above the list.
+  - **They work while you type** (see the next rule): a text box does nothing more with ⌥⌘↑ than
+    with ⌘↑, so these two are let through.
+  - Not in ⌘K, like ⌃Tab: Open chat… is the way to a chat from there. macOS and our app menu
+    leave both free.
 - **⌥↑ and ⌥↓ select a message,** with a ring round it and its buttons showing. The selected
   message has the keyboard, so plain letters act on it: C copies it, E edits it, R regenerates it
   and P pastes it back, each only where its button would work (E on your last message, R on the

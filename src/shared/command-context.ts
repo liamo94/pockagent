@@ -1,6 +1,7 @@
 import { providerLabel } from './accounts'
 import { seesImages } from './capabilities'
 import { structuredCopies } from './structured'
+import { inFilter, type ChatFilter } from './chat-filter'
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
@@ -8,6 +9,7 @@ import { availableModel, modelName, sameModel } from './model-ref'
 import { findPersona, personaForApp, personaSettings } from './personas'
 import { projectOf } from './projects'
 import { canThink, levelToSend, thinkingName } from './reasoning'
+import { sidebarOrder, stepDown } from './recent-chats'
 import type {
   AppRef,
   Chat,
@@ -60,6 +62,8 @@ export interface CommandState {
   personas: Persona[]
   /** Your projects (8.6). */
   projects: Project[]
+  /** The project or folder the sidebar shows the chats of (8.7), or null for all. */
+  chatFilter: ChatFilter | null
   /** What's pinned to each chat that's been opened. */
   pins: Record<string, Pin[]>
   defaultModel: ModelRef | null
@@ -96,6 +100,15 @@ export function webSearchOn(s: CommandState): boolean | null {
   if (!s.settings || s.settings.localOnly || !currentProvider(s)?.webSearch) return null
   const chat = currentChat(s)
   return (chat ? chat.webSearch : s.draftWebSearch) ?? s.settings.webSearch
+}
+
+/**
+ * The chats ⌥⌘↓ and ⌥⌘↑ go to (11.6): one down and one up the list the sidebar shows, pinned chats
+ * first and within its project or folder. Its search doesn't count, as for ⌘1 to ⌘9.
+ */
+function sidebarSteps(s: CommandState): { chatBelow: string | null; chatAbove: string | null } {
+  const order = sidebarOrder(s.chats.filter((c) => inFilter(c, s.chatFilter, s.projects))).map((c) => c.id)
+  return { chatBelow: stepDown(order, s.currentChatId, 1), chatAbove: stepDown(order, s.currentChatId, -1) }
 }
 
 /** The open chat, or null for a new one. */
@@ -299,6 +312,7 @@ export function commandContext(s: CommandState): CommandContext {
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,
     chats: s.chats,
+    ...sidebarSteps(s),
     nextUnreadChatId: s.chats.find((c) => c.id !== s.currentChatId && s.statuses[c.id]?.type === 'unread')?.id ?? null,
     // Only chats still in the list, so the count matches the "Running chats…" page.
     runningChats: s.chats.filter((c) => isBusy(s.statuses[c.id])).length,

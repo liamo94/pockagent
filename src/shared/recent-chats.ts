@@ -17,6 +17,17 @@ export const sidebarOrder = (chats: Chat[]): Chat[] => [
 ]
 
 /**
+ * The chat one down (`step` 1) or up (-1) the sidebar from the open one (11.6), stopping at either
+ * end rather than wrapping round. From a chat that isn't in the list (a new chat, or an archived
+ * one) going down starts at the top, and going up goes nowhere: a new chat sits above the list.
+ */
+export function stepDown(order: string[], currentChatId: string | null, step: 1 | -1): string | null {
+  const at = currentChatId ? order.indexOf(currentChatId) : -1
+  if (at === -1) return step === 1 ? (order[0] ?? null) : null
+  return order[at + step] ?? null
+}
+
+/**
  * The pinned chats' order after moving `id` to just before `target`, or just after with `after`
  * (a drag in the sidebar, 11.1). Unchanged if either isn't in `ids`.
  */

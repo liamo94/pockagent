@@ -193,6 +193,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-chat': () => useStore.getState().openPalette('chat'),
   'cycle-chats': () => useStore.getState().cycleChats(1),
   'cycle-chats-back': () => useStore.getState().cycleChats(-1),
+  'next-chat': (ctx) => void useStore.getState().openChat(ctx.chatBelow),
+  'previous-chat': (ctx) => void useStore.getState().openChat(ctx.chatAbove),
   ...(Object.fromEntries(
     CHAT_NUMBERS.map((n) => [
       `go-to-chat-${n}`,

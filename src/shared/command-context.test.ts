@@ -14,7 +14,14 @@ import { DEFAULT_SETTINGS } from './settings'
 import type { AppRef, Chat, Message, ModelInfo, Persona, ProviderInfo } from './types'
 
 const chat = (id: string, archivedAt: number | null = null): Chat =>
-  ({ id, title: id, archivedAt, model: { providerId: 'anthropic', modelId: 'opus' } }) as Chat
+  ({
+    id,
+    title: id,
+    archivedAt,
+    pinned: null,
+    folder: null,
+    model: { providerId: 'anthropic', modelId: 'opus' },
+  }) as Chat
 const message = (id: string, role: Message['role'], text: string, status: Message['status'] = 'complete'): Message =>
   ({ id, role, status, parts: text ? [{ type: 'text', text }] : [] }) as Message
 
@@ -42,6 +49,7 @@ const base: CommandState = {
   draftPersonaId: undefined,
   personas: [],
   projects: [],
+  chatFilter: null,
   pins: {},
   defaultModel: null,
   providers: [anthropic],
@@ -156,6 +164,25 @@ describe('commandContext', () => {
     })
     expect(ctx.nextUnreadChatId).toBe('c2')
     expect(ctx.runningChats).toBe(1)
+  })
+
+  it('steps down and up the list the sidebar shows, stopping at the ends (11.6)', () => {
+    const chats = [chat('c1'), chat('c2'), { ...chat('c3'), pinned: 0 }, chat('c4', 1)]
+    const steps = (currentChatId: string | null, more: Partial<CommandState> = {}) => {
+      const ctx = commandContext({ ...base, chats, currentChatId, ...more })
+      return [ctx.chatAbove, ctx.chatBelow]
+    }
+    // Pinned c3 first, then c1 and c2; archived c4 isn't in it.
+    expect(steps('c3')).toEqual([null, 'c1'])
+    expect(steps('c1')).toEqual(['c3', 'c2'])
+    expect(steps('c2')).toEqual(['c1', null])
+    // From a new or archived chat, down starts at the top.
+    expect(steps(null)).toEqual([null, 'c3'])
+    expect(steps('c4')).toEqual([null, 'c3'])
+    // Within the sidebar's folder.
+    const inMangle = chats.map((c) => (c.id === 'c1' || c.id === 'c2' ? { ...c, folder: '/dev/mangle' } : c))
+    const filter = { kind: 'folder' as const, path: '/dev/mangle' }
+    expect(steps('c1', { chats: inMangle, chatFilter: filter })).toEqual([null, 'c2'])
   })
 
   it('moves between the selected message’s branches, else the last one’s that has them', () => {

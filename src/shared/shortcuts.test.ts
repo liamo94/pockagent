@@ -93,6 +93,7 @@ describe('commandForKeys', () => {
     expect(commandForKeys('Shift+Command+C', shortcuts, held)).toBeNull()
     expect(commandForKeys('Control+Tab', shortcuts, held)).toBe('cycle-chats')
     expect(commandForKeys('Alt+Up', shortcuts, held)).toBe('select-previous-message')
+    expect(commandForKeys('Alt+Command+Down', shortcuts, held)).toBe('next-chat')
   })
 })
 
@@ -103,6 +104,9 @@ describe('editsText', () => {
     expect(editsText('Shift+Command+Down')).toBe(true)
     expect(editsText('Command+R')).toBe(false)
     expect(editsText('Control+Left')).toBe(false)
+    // Next and previous chat (11.6) work while you type.
+    expect(editsText('Alt+Command+Down')).toBe(false)
+    expect(editsText('Alt+Command+Up')).toBe(false)
   })
 })
 
