@@ -3244,6 +3244,25 @@ all.
     shipped first. A part is the same Markdown as the whole chat: the title, then each message
     under who wrote it, named after the chat. Main builds it from the branch on screen, so the
     window sends only which part (`ChatPart`, `shared/markdown.ts`).
+- **Bookmarks** (11.12, Liam's choices, all as recommended): a message, or an image in one, you
+  mark to find again. A pointer into the chat, where the vault (11.11) keeps a copy outside it;
+  pinning (11.1) is for whole chats.
+  - **From:** a message's ⋯ (Bookmark / Remove bookmark), B on a message selected with ⌥↑ (with C,
+    E, R, P and O), ⌘K's Bookmark message (the selected message, else the last reply), and an
+    image's menu (Bookmark image). No button on every message. A bookmarked message shows a filled
+    bookmark beside its buttons, always, which takes it off; an image, a small one in its corner.
+  - **The icon:** the bookmark is now bookmarks'. Keep this chat, which had it, moved to a
+    save-to-disk icon, with the same name and place.
+  - **It stays on that version:** a bookmark marks the message as you saw it. Editing or
+    regenerating makes another version and leaves it where it was; opening it shows its version's
+    branch, as a search hit does. A version erased for good takes its bookmark with it; a deleted
+    chat's are hidden and come back with Undo. Fork and Move to a new chat don't copy them.
+  - **On the row:** `messages.bookmarked_at` and `attachments.bookmarked_at`, so deleting, Undo,
+    the purge and keeping a temporary chat carry them with no more code. A temporary chat's are
+    listed while it lasts and kept with it.
+  - **⌘K's Bookmarks…** lists them newest first (an image with its thumbnail), searched by their
+    words, the image's name or the chat's title, archived chats included; picking one opens the
+    chat at the message, and an image in Quick Look.
 - **The vault** (11.11, `core/vault/vault.ts`; Liam's choices, all as recommended): a folder of
   Markdown files, one for each thing you save from Export… → Save to your vault.
   - **One file per save,** named after the chat and the day ("Tax 2026-12-14.md", then "… 2.md"),
@@ -3501,7 +3520,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **No list shows it:** not the sidebar, ⌘K's chats, ⌃Tab or ⌘1–9 (`isListed` in
     `shared/recent-chats.ts`), and search and ↑'s history only read saved chats. It can't be
     archived.
-  - **Keep this chat** (the header's bookmark, or ⌘K) copies its rows to `chats.sqlite` as they are,
+  - **Keep this chat** (the header's save-to-disk icon, a bookmark until 11.12, or ⌘K) copies its rows to `chats.sqlite` as they are,
     under the same ID, branches, attachments and pins included, and it's an ordinary chat from then on.
   - **It still reads your memory,** and "remember …" still saves the fact, since you asked for
     that. Prompts, personas and memory live in the saved store. Its usage is logged (tokens, model

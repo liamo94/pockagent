@@ -8,6 +8,8 @@ import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
 import type {
+  Bookmark,
+  BookmarkTarget,
   VaultNote,
   ClipboardEntry,
   AppRef,
@@ -597,6 +599,13 @@ export interface PockagentApi {
      */
     send(chatId: string, app: HandoffAppId, whole: boolean): Promise<{ copied: boolean }>
   }
+  /** Bookmarks (11.12): messages, or images in them, you marked to find again. */
+  bookmarks: {
+    /** Every bookmark in chats that aren't deleted, newest first. */
+    list(): Promise<Bookmark[]>
+    /** Bookmarks a message or an image, or takes it off. */
+    set(target: BookmarkTarget, on: boolean): Promise<void>
+  }
   /** The vault (11.11, core/vault/vault.ts): a folder of notes saved from Export…. */
   vault: {
     /** Asks for the vault's folder and keeps it in Settings. Resolves to it, or null if you cancel. */
@@ -967,6 +976,7 @@ export const API_METHODS = {
   },
   handoff: { apps: true, send: true },
   vault: { pick: true, save: true, search: true, open: true, reveal: true },
+  bookmarks: { list: true, set: true },
   projects: {
     list: true,
     create: true,

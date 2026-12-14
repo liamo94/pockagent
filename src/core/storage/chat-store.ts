@@ -1,4 +1,6 @@
 import type {
+  Bookmark,
+  BookmarkTarget,
   ClipboardEntry,
   AttachmentInput,
   DeletedVersion,
@@ -221,6 +223,10 @@ export interface ChatStore {
   setDocumentPictures(attachmentId: string, send: boolean): Promise<{ chatId: string; messageId: string } | null>
   /** Sends a long document whole from now on (true), or has it searched (9.18). Null when it isn't in a chat. */
   setSendWhole(attachmentId: string, whole: boolean): Promise<{ chatId: string; messageId: string } | null>
+  /** Bookmarks a message or an image in one (11.12), or takes it off. Null if it's gone. */
+  setBookmark(target: BookmarkTarget, on: boolean): Promise<{ chatId: string } | null>
+  /** Every bookmark in chats that aren't deleted, newest first. */
+  listBookmarks(): Promise<Bookmark[]>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,

@@ -99,6 +99,15 @@ describe('WithTemporaryChats', () => {
     expect(saved.holds('chat', chat.id)).toBe(true)
   })
 
+  it('lists a temporary chat’s bookmarks while it lasts, and keeps them with it (11.12)', async () => {
+    const chat = await store.createChat(model, { temporary: true })
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('a good answer') })
+    await store.setBookmark({ kind: 'message', id: reply.id }, true)
+    expect((await store.listBookmarks()).map((b) => b.text)).toEqual(['a good answer'])
+    await store.keepChat(chat.id)
+    expect((await saved.listBookmarks()).map((b) => b.messageId)).toEqual([reply.id])
+  })
+
   it('sends memory, prompts and usage to the saved store', async () => {
     const chat = await store.createChat(model, { temporary: true })
     await store.addMemory('likes tea')

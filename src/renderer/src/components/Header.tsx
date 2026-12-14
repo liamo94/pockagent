@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
-  BookmarkPlusIcon,
+  HardDriveDownloadIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   FolderIcon,
@@ -158,7 +158,7 @@ function TemporaryChip() {
           <MessageCircleDashedIcon className="size-3" /> Temporary
         </span>
         <IconButton label="Keep this chat: save it to your chats" onClick={() => runCommand('keep-chat')}>
-          <BookmarkPlusIcon className="size-4" />
+          <HardDriveDownloadIcon className="size-4" />
         </IconButton>
       </>
     )

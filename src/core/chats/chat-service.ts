@@ -9,6 +9,7 @@ import { leastThinking, recordedReasoning, sentReasoning } from '@shared/reasoni
 import { canReplay, replyOf } from '@shared/requests'
 import { estimateTextTokens } from '@shared/token-estimate'
 import type {
+  BookmarkTarget,
   AppEvent,
   AttachmentInput,
   Chat,
@@ -449,6 +450,14 @@ export class ChatService {
   async sendWhole(attachmentId: string, whole: boolean): Promise<void> {
     const changed = await this.deps.store.setSendWhole(attachmentId, whole)
     if (!changed) throw new Error('That file is no longer in the chat.')
+    this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
+  }
+
+  /** Bookmarks a message or an image in one (11.12), or takes it off. */
+  async setBookmark(target: BookmarkTarget, on: boolean): Promise<void> {
+    const changed = await this.deps.store.setBookmark(target, on)
+    if (!changed)
+      throw new Error(target.kind === 'image' ? 'That image is no longer in the chat.' : 'That message is gone.')
     this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
   }
 

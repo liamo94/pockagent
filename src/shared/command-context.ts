@@ -320,6 +320,9 @@ export function commandContext(s: CommandState): CommandContext {
       reply?.status === 'complete',
     thinkingName: providerName ? thinkingShown(currentModelInfo(s), currentReasoning(s)) : null,
     branched: branchAt(messages, s.selectedMessageId),
+    // The selected message, else the last reply (11.12): what ⌘K's Bookmark message marks.
+    bookmarkable:
+      messages.find((m) => m.id === s.selectedMessageId) ?? messages.findLast((m) => m.role === 'assistant') ?? null,
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,
     personas: s.personas.length,
     pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,

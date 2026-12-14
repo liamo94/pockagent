@@ -41,6 +41,7 @@ const MESSAGE_KEYS: ShortcutRow[] = [
   { id: 'regenerate', title: 'Regenerate it (the last reply)', keys: 'R' },
   { id: 'paste', title: 'Paste it into the app you came from (a reply)', keys: 'P' },
   { id: 'open', title: 'Open its attachment, or list them', keys: 'O' },
+  { id: 'bookmark', title: 'Bookmark it, or take its bookmark off', keys: 'B' },
   { id: 'deselect', title: 'Back to the composer', keys: 'Escape' },
 ]
 

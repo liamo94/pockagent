@@ -5,6 +5,8 @@ import { sameModel } from '@shared/model-ref'
 import { HAS_KINDS, parseSearch, type SearchFilters } from '@shared/search-filters'
 import { renamedTag, sameTag, withoutTag, withTag } from '@shared/tags'
 import type {
+  Bookmark,
+  BookmarkTarget,
   ClipboardEntry,
   AppRef,
   AttachmentKind,
@@ -349,6 +351,10 @@ export const MIGRATIONS = [
   // Cost by chat (11.5): a call in a temporary chat, which is gone afterwards, so the dashboard
   // can say so rather than call it deleted.
   `ALTER TABLE usage_log ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0;`,
+  // Bookmarks (11.12): when you bookmarked a message, or an image in one. On the row itself, so
+  // deleting, Undo, the purge and keeping a temporary chat take them along.
+  `ALTER TABLE messages ADD COLUMN bookmarked_at INTEGER;
+   ALTER TABLE attachments ADD COLUMN bookmarked_at INTEGER;`,
 ]
 
 /**
@@ -612,6 +618,7 @@ interface MessageRow {
   compared_with: string | null
   format: string | null
   folder: string | null
+  bookmarked_at: number | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -633,6 +640,7 @@ interface AttachmentRow {
   /** 1 when it has text beside it: for an image, a description. */
   has_text?: number | null
   send_whole?: number
+  bookmarked_at?: number | null
 }
 
 const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
@@ -718,6 +726,7 @@ const toAttachment = (row: Omit<AttachmentRow, 'message_id'>): AttachmentMeta =>
   ...(row.skill ? { skill: JSON.parse(row.skill) as AttachmentMeta['skill'] } : {}),
   ...(row.kind === 'image' && row.has_text ? { described: true } : {}),
   ...(row.send_whole ? { sendWhole: true } : {}),
+  ...(row.bookmarked_at ? { bookmarked: true } : {}),
 })
 
 const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => ({
@@ -738,6 +747,7 @@ const toMessage = (row: MessageRow, attachments: AttachmentMeta[]): Message => (
   comparedWith: row.compared_with,
   format: row.format ? (JSON.parse(row.format) as ReplyFormat) : null,
   folder: row.folder,
+  ...(row.bookmarked_at ? { bookmarked: true } : {}),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -1099,7 +1109,7 @@ export class SqliteChatStore implements ChatStore {
     const attachments = this.db
       .prepare(
         `SELECT a.id, a.message_id, a.kind, a.name, a.media_type, a.size, a.pdf, a.document, a.audio, a.page, a.chat, a.skill,
-           a.send_whole, a.extracted_text IS NOT NULL AS has_text FROM attachments a
+           a.send_whole, a.bookmarked_at, a.extracted_text IS NOT NULL AS has_text FROM attachments a
          JOIN messages m ON m.id = a.message_id
          WHERE m.chat_id = ? AND a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`,
       )
@@ -1168,7 +1178,7 @@ export class SqliteChatStore implements ChatStore {
     const attachments = this.db
       .prepare(
         `SELECT id, message_id, kind, name, media_type, size, pdf, document, audio, page, chat, skill,
-           send_whole, extracted_text IS NOT NULL AS has_text
+           send_whole, bookmarked_at, extracted_text IS NOT NULL AS has_text
          FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`,
       )
       .all(id) as AttachmentRow[]
@@ -1497,6 +1507,69 @@ export class SqliteChatStore implements ChatStore {
       .run(whole ? 1 : 0, this.now(), attachmentId)
     this.changed(owner.chatId)
     return { chatId: owner.chatId, messageId: owner.messageId }
+  }
+
+  async setBookmark(target: BookmarkTarget, on: boolean): Promise<{ chatId: string } | null> {
+    const owner =
+      target.kind === 'image'
+        ? await this.attachmentOwner(target.id)
+        : (this.db
+            .prepare('SELECT chat_id AS chatId FROM messages WHERE id = ? AND deleted_at IS NULL')
+            .get(target.id) as { chatId: string } | undefined)
+    if (!owner) return null
+    const table = target.kind === 'image' ? 'attachments' : 'messages'
+    // Not updated_at: a bookmark isn't an edit, and the message's time shouldn't move.
+    this.db.prepare(`UPDATE ${table} SET bookmarked_at = ? WHERE id = ?`).run(on ? this.now() : null, target.id)
+    this.changed(owner.chatId)
+    return { chatId: owner.chatId }
+  }
+
+  async listBookmarks(): Promise<Bookmark[]> {
+    type Row = {
+      id: string
+      message_id: string
+      chat_id: string
+      role: Message['role']
+      text: string
+      at: number
+      title: string
+      archived: number
+    }
+    const live = 'm.deleted_at IS NULL AND c.deleted_at IS NULL'
+    const messages = this.db
+      .prepare(
+        `SELECT m.id, m.id AS message_id, m.chat_id, m.role, m.parts AS text, m.bookmarked_at AS at, c.title,
+           c.archived_at IS NOT NULL AS archived
+         FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.bookmarked_at IS NOT NULL AND ${live}`,
+      )
+      .all() as Row[]
+    const images = this.db
+      .prepare(
+        `SELECT a.id, m.id AS message_id, m.chat_id, m.role, a.name AS text, a.bookmarked_at AS at, c.title,
+           c.archived_at IS NOT NULL AS archived
+         FROM attachments a JOIN messages m ON m.id = a.message_id JOIN chats c ON c.id = m.chat_id
+         WHERE a.bookmarked_at IS NOT NULL AND a.deleted_at IS NULL AND ${live}`,
+      )
+      .all() as Row[]
+    const bookmark = (kind: BookmarkTarget['kind'], row: Row): Bookmark => ({
+      target: { kind, id: row.id },
+      chatId: row.chat_id,
+      chatTitle: row.title,
+      messageId: row.message_id,
+      role: row.role,
+      text:
+        kind === 'image'
+          ? row.text
+          : messageText({ parts: JSON.parse(row.text) as MessagePart[] })
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 200),
+      bookmarkedAt: row.at,
+      archived: row.archived === 1,
+    })
+    return [...messages.map((r) => bookmark('message', r)), ...images.map((r) => bookmark('image', r))].sort(
+      (a, b) => b.bookmarkedAt - a.bookmarkedAt,
+    )
   }
 
   async getAttachmentData(

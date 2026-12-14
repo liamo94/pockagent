@@ -107,6 +107,13 @@ export class WithTemporaryChats implements ChatStore {
   setDocumentPictures: ChatStore['setDocumentPictures'] = (id, send) =>
     this.holding('attachment', id).setDocumentPictures(id, send)
   setSendWhole: ChatStore['setSendWhole'] = (id, whole) => this.holding('attachment', id).setSendWhole(id, whole)
+  setBookmark: ChatStore['setBookmark'] = (target, on) =>
+    this.holding(target.kind === 'image' ? 'attachment' : 'message', target.id).setBookmark(target, on)
+  /** A temporary chat's too, while it's open; they go with it, or come along when you keep it. */
+  listBookmarks: ChatStore['listBookmarks'] = async () =>
+    [...(await this.temporary.listBookmarks()), ...(await this.saved.listBookmarks())].sort(
+      (a, b) => b.bookmarkedAt - a.bookmarkedAt,
+    )
   getAttachmentData: ChatStore['getAttachmentData'] = (id) => this.holding('attachment', id).getAttachmentData(id)
 
   /** Saved chats only: a temporary chat isn't searched. */
