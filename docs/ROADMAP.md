@@ -51,7 +51,9 @@ Live checks that show a macOS prompt or use Liam's apps or microphone are asked 
    click to attach: a browser's tab as its page (fetched signed out), Finder's selected files, or
    any other app's name as a line for the model. macOS asks once per browser and for Finder, only
    when you click; a private window offers nothing. ⌘K → Attach page… starts from the tab.
-2. **Per-app behaviour:** a default persona or prompt per app.
+2. **Per-app behaviour.** Done (10.2): a persona can be for apps (Settings → Personas, or the
+   came-from chip's menu), and new chats, quick answers and selection actions started from one of
+   them start with it, in place of Settings' persona.
 3. **Clipboard history.**
 4. **Voice input,** and reading replies aloud.
 5. **Use pockagent from elsewhere:** a `pockagent://` URL scheme and a Shortcuts action.

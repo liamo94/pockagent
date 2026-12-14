@@ -11,7 +11,7 @@ const anthropic = {
 } as ProviderInfo
 
 const persona = (patch: Partial<Persona> = {}): Persona =>
-  ({ id: 'p1', name: 'Editor', systemPrompt: 'You edit.', model: null, reasoning: null, ...patch }) as Persona
+  ({ id: 'p1', name: 'Editor', systemPrompt: 'You edit.', model: null, reasoning: null, apps: [], ...patch }) as Persona
 
 describe('personaSettings', () => {
   it('sets the system prompt always, and the model and level when the persona has them', () => {

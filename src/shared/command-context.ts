@@ -5,10 +5,11 @@ import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import { messageText } from './message-parts'
 import { availableModel, modelName, sameModel } from './model-ref'
-import { findPersona, personaSettings } from './personas'
+import { findPersona, personaForApp, personaSettings } from './personas'
 import { projectOf } from './projects'
 import { canThink, levelToSend, thinkingName } from './reasoning'
 import type {
+  AppRef,
   Chat,
   ChatStatus,
   Message,
@@ -54,6 +55,8 @@ export interface CommandState {
    * you pick, and Settings' persona for new chats fills in what you haven't set (newChatStart).
    */
   draftPersonaId: string | null | undefined
+  /** The app you opened pockagent from (10.1), whose persona new chats start with (10.2). */
+  cameFromApp?: AppRef | null
   personas: Persona[]
   /** Your projects (8.6). */
   projects: Project[]
@@ -106,6 +109,7 @@ type DraftState = Pick<
   | 'draftSystemPrompt'
   | 'draftReasoning'
   | 'draftPersonaId'
+  | 'cameFromApp'
   | 'personas'
   | 'providers'
   | 'models'
@@ -113,12 +117,15 @@ type DraftState = Pick<
 >
 
 /**
- * What a new chat starts with: what you've picked for it, then what Settings' persona for new chats
- * sets, until you pick a persona (or none) yourself. A model or level left null here is filled in
- * later: the default model, and Settings' level.
+ * What a new chat starts with: what you've picked for it, then what the persona for the app you came
+ * from sets (10.2), or else Settings' persona for new chats, until you pick a persona (or none)
+ * yourself. A model or level left null here is filled in later: the default model, and Settings' level.
  */
 export function newChatStart(s: DraftState): NewChat {
-  const fallback = s.draftPersonaId === undefined ? findPersona(s.personas, s.settings?.newChatPersona) : null
+  const fallback =
+    s.draftPersonaId === undefined
+      ? (personaForApp(s.personas, s.cameFromApp?.bundleId) ?? findPersona(s.personas, s.settings?.newChatPersona))
+      : null
   const from = fallback ? personaSettings(fallback, s.models).settings : {}
   return {
     model: s.draftModel ?? from.model ?? null,

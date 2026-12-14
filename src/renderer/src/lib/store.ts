@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import type { CameFrom } from '@shared/came-from'
 import type { McpServerInfo } from '@shared/mcp'
 import type {
+  AppRef,
   AppEvent,
   AttachmentFile,
   AttachmentInput,
@@ -266,6 +267,8 @@ interface State {
   clipboardOffer: ClipboardOffer | null
   /** What the app you opened pockagent from offers the composer (10.1). */
   cameFrom: CameFrom | null
+  /** The app you opened pockagent from, until it opens again: its persona starts new chats (10.2). */
+  cameFromApp: AppRef | null
   setCameFrom(cameFrom: CameFrom | null): void
   /** What you've picked in ⌘K and how much lately (shared/frecency.ts). */
   picks: Picks
@@ -942,7 +945,7 @@ export const useStore = create<StoreState>()((set, get) => {
         get().focusComposer()
         break
       case 'came-from':
-        set({ cameFrom: event.cameFrom })
+        set({ cameFrom: event.cameFrom, cameFromApp: event.app })
         break
       case 'open-chat':
         void get().openChat(event.chatId)
@@ -1043,6 +1046,7 @@ export const useStore = create<StoreState>()((set, get) => {
     sidebarHidden: false,
     clipboardOffer: null,
     cameFrom: null,
+    cameFromApp: null,
     picks: {},
     promptToEdit: null,
     jumpedToLatest: 0,

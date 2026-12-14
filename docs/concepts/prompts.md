@@ -16,7 +16,9 @@ switching role is one pick (⌘K → Persona). Picking one copies them into the 
 linking it: a chat's requests are read fresh each time, so if editing a persona changed old chats
 too, their replies would sit under instructions they weren't written to. To the model a persona
 is nothing more than its system prompt; the model and level only decide where and how the
-request goes (`shared/personas.ts`).
+request goes (`shared/personas.ts`). A persona can also be for apps (10.2): a new chat started from
+Xcode starts as the code reviewer, from Mail as the editor. The role follows from where you are,
+which is the same idea as 10.1's chip: the model can't see where you are, so the app picks for it.
 
 Changing a chat's system prompt partway through is allowed, and it's sent with every request from
 then on. The model never sees that it changed: each request is read fresh, so earlier replies

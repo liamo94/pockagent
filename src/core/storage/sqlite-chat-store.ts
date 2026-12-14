@@ -3,6 +3,7 @@ import Database from 'better-sqlite3-multiple-ciphers'
 import { messageText } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import type {
+  AppRef,
   AttachmentKind,
   AttachmentMeta,
   AudioInfo,
@@ -319,6 +320,8 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN task INTEGER NOT NULL DEFAULT 0;`,
   // A long document you said to send whole rather than have searched (9.18).
   `ALTER TABLE attachments ADD COLUMN send_whole INTEGER NOT NULL DEFAULT 0;`,
+  // The apps a persona is for (10.2), as JSON: their new chats start with it.
+  `ALTER TABLE personas ADD COLUMN apps TEXT;`,
 ]
 
 /**
@@ -475,6 +478,7 @@ interface PersonaRow {
   provider_id: ModelRef['providerId'] | null
   model_id: string | null
   reasoning: ReasoningLevel | null
+  apps: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -524,6 +528,7 @@ const toPersona = (row: PersonaRow): Persona => ({
   systemPrompt: row.system_prompt,
   model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
   reasoning: row.reasoning,
+  apps: row.apps ? (JSON.parse(row.apps) as AppRef[]) : [],
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -1636,20 +1641,37 @@ export class SqliteChatStore implements ChatStore {
   async updatePersona(id: string, patch: PersonaPatch): Promise<Persona> {
     const current = this.livePersona(id)
     const model = patch.model === undefined ? current.model : patch.model
-    this.db
-      .prepare(
-        `UPDATE personas SET name = ?, system_prompt = ?, provider_id = ?, model_id = ?, reasoning = ?, updated_at = ?
-         WHERE id = ?`,
-      )
-      .run(
-        patch.name ?? current.name,
-        patch.systemPrompt ?? current.systemPrompt,
-        model?.providerId ?? null,
-        model?.modelId ?? null,
-        patch.reasoning === undefined ? current.reasoning : patch.reasoning,
-        this.now(),
-        id,
-      )
+    const apps = patch.apps ?? current.apps
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE personas SET name = ?, system_prompt = ?, provider_id = ?, model_id = ?, reasoning = ?, apps = ?,
+             updated_at = ? WHERE id = ?`,
+        )
+        .run(
+          patch.name ?? current.name,
+          patch.systemPrompt ?? current.systemPrompt,
+          model?.providerId ?? null,
+          model?.modelId ?? null,
+          patch.reasoning === undefined ? current.reasoning : patch.reasoning,
+          apps.length > 0 ? JSON.stringify(apps) : null,
+          this.now(),
+          id,
+        )
+      // An app is one persona's at most (10.2): giving it to this one takes it from the others.
+      if (!patch.apps) return
+      const taken = new Set(patch.apps.map((a) => a.bundleId))
+      const others = this.db
+        .prepare('SELECT * FROM personas WHERE id != ? AND deleted_at IS NULL AND apps IS NOT NULL')
+        .all(id) as PersonaRow[]
+      for (const other of others.map(toPersona)) {
+        const kept = other.apps.filter((a) => !taken.has(a.bundleId))
+        if (kept.length === other.apps.length) continue
+        this.db
+          .prepare('UPDATE personas SET apps = ?, updated_at = ? WHERE id = ?')
+          .run(kept.length > 0 ? JSON.stringify(kept) : null, this.now(), other.id)
+      }
+    })()
     return this.livePersona(id)
   }
 

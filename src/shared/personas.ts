@@ -55,8 +55,13 @@ export function personaSummary(persona: Persona, models: ModelInfo[]): string {
   return [
     persona.model && modelName(models, persona.model),
     persona.reasoning && `Thinking: ${thinkingName(persona.reasoning)}`,
+    persona.apps.length > 0 && `For ${persona.apps.map((a) => a.name).join(', ')}`,
     oneLine(persona.systemPrompt) || 'No system prompt yet',
   ]
     .filter(Boolean)
     .join(' · ')
 }
+
+/** The persona for new chats started from the app `bundleId` (10.2), or null when none is for it. */
+export const personaForApp = (personas: Persona[], bundleId: string | null | undefined): Persona | null =>
+  bundleId ? (personas.find((p) => p.apps.some((a) => a.bundleId === bundleId)) ?? null) : null
