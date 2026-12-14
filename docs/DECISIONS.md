@@ -2746,6 +2746,21 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   private window's tab can still be offered (a follow-up).
 - **Settings → General → App you came from:** Show, or Never, when the app isn't looked at.
 - Checked live with Liam: Chrome's prompt and tab, Finder's selection, and another app's chip.
+- **Suggestions in an empty chat** (10.6, `shared/suggestions.ts`, `components/Suggestions.tsx`;
+  Liam's answers, all as recommended): up to four things to ask about what's on offer, under the
+  empty chat's greeting.
+  - **Written by pockagent, not a model:** from a tab, "Summarise this page" and "What are the key
+    points?"; from Finder's files, "Summarise these files"; from copied code (brackets, arrows,
+    keywords, indented lines in the chip's preview), "Explain this code" and "Find bugs in this
+    code"; from copied prose, "Fix the grammar" and "Translate this into …" (left for you to
+    finish); from an image, "What's in this image?"; with the clipboard chip showing only the kind,
+    "Explain this". Instant and free, and nothing leaves the Mac before you send.
+  - **Saved prompts that fit mix in:** one you've run from this app before (each run from an app
+    is a pick, `app:<bundle ID>:prompt:<id>`), or one with `{{clipboard}}` when something's copied,
+    the most used first. One place is kept for them when any fit.
+  - **Clicking fills in, you send:** it attaches the tab, files or clipboard as their chips would,
+    and puts the words in the composer; a saved prompt runs as from /. They go once you type.
+  - Settings → General → Suggestions in an empty chat, on by default.
 
 ## Keyboard
 

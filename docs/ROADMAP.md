@@ -57,7 +57,9 @@ Live checks that show a macOS prompt or use Liam's apps or microphone are asked 
 3. **Clipboard history.**
 4. **Voice input,** and reading replies aloud.
 5. **Use pockagent from elsewhere:** a `pockagent://` URL scheme and a Shortcuts action.
-6. **Suggestions in an empty chat,** from the clipboard or the app you came from.
+6. **Suggestions in an empty chat.** Done (10.6): up to four, written by pockagent for the tab,
+   Finder's files or what's copied (no model call), plus saved prompts that fit; clicking one
+   attaches what it's about and fills in the composer.
 7. **Spotlight, Raycast and Alfred** (Liam). Ask pockagent from the launcher you already use.
    Raycast and Alfred extensions can call the URL scheme (10.5) or the command-line tool (10.8).
    Spotlight in macOS 26 runs apps' App Intents, which need native code in the app bundle (an App

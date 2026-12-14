@@ -482,8 +482,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Where the window opens** (Ongoing). It opens at the cursor. Let you choose: at the cursor,
   where you left it, or centred. Further: remember a place per screen, or open beside the text
   you're working in.
-- **Empty states** (Ongoing), and suggestions of what to ask based on the clipboard or the app you
-  came from (Phase 10).
+- **Empty states** (Ongoing). Suggestions of what to ask about the clipboard or the app you came
+  from shipped (10.6).
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 

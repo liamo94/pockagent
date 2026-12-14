@@ -28,7 +28,7 @@ import type {
   SavedPrompt,
   Settings,
 } from '@shared/types'
-import type { Picks } from '@shared/frecency'
+import { pickKey, type Picks } from '@shared/frecency'
 import type { FileStamp, FolderListing } from '@shared/folders'
 import { isBusy } from '@shared/chat-status'
 import {
@@ -1386,6 +1386,9 @@ export const useStore = create<StoreState>()((set, get) => {
 
     async runPrompt(prompt) {
       const chatId = get().currentChatId
+      // Run from an app, an empty chat opened from it later suggests it (10.6).
+      const app = get().cameFromApp
+      if (app) get().addPick(pickKey.fromApp(app.bundleId, prompt.id))
       const files = await applyPrompt(chatId, prompt)
       let clipboard = ''
       if (placeholdersIn(prompt.text).has('clipboard')) {

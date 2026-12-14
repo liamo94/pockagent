@@ -745,6 +745,12 @@ export function SettingsView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </Row>
+          <Row
+            label="Suggestions in an empty chat"
+            hint="Things to ask about the page, files or what you copied, and saved prompts that fit. Written by pockagent: nothing is sent until you do"
+          >
+            <Switch checked={settings.suggestions} onCheckedChange={(suggestions) => update({ suggestions })} />
+          </Row>
           <Row label="Launch at login" hint="Only applies to the installed app">
             <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
           </Row>
