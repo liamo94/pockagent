@@ -14,6 +14,7 @@ import {
   ClipboardPasteIcon,
   CopyIcon,
   EllipsisIcon,
+  DownloadIcon,
   GitForkIcon,
   FileTextIcon,
   FolderIcon,
@@ -682,6 +683,12 @@ function MoreMenu({ message, text }: { message: Message; text: string }) {
         )}
         <DropdownMenuItem onSelect={() => reportErrors(forkFrom(message))}>
           <GitForkIcon /> Fork from here
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          // Export… (11.10) about this message, as about one selected with ⌥↑.
+          onSelect={() => useStore.getState().openPalette('export', undefined, message.id)}
+        >
+          <DownloadIcon /> Export…
         </DropdownMenuItem>
         {message.branch && !message.comparedWith && (
           <DropdownMenuItem disabled={busy} onSelect={() => deleteVersion(message)}>

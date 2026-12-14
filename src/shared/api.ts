@@ -2,6 +2,7 @@ import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
+import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
@@ -138,10 +139,18 @@ export interface PockagentApi {
     filter(): Promise<ChatFilter | null>
     /** Sets the sidebar's filter, kept until you clear it (null). */
     setFilter(filter: ChatFilter | null): Promise<void>
-    /** Saves the chat as a Markdown file where you choose. Resolves to its name, or null if you cancel. */
-    export(chatId: string): Promise<string | null>
-    /** Writes the chat to a Markdown file and opens it in your editor. Resolves to an error message or null. */
-    openInEditor(chatId: string): Promise<string | null>
+    /**
+     * Saves the chat, or part of it (11.10), as a Markdown file where you choose. Resolves to its
+     * name, or null if you cancel.
+     */
+    export(chatId: string, part?: ChatPart): Promise<string | null>
+    /**
+     * Writes the chat, or part of it, to a Markdown file and opens it in your editor. Resolves to an
+     * error message or null.
+     */
+    openInEditor(chatId: string, part?: ChatPart): Promise<string | null>
+    /** The chat, or part of it, as Markdown, to copy (11.10). */
+    markdown(chatId: string, part: ChatPart): Promise<string>
     /** Tells main which chat is on screen, so it can clear unread and error dots. */
     viewing(chatId: string | null): void
     /** Where the tokens of the chat's next request would go, for Chat info. Null for a chat that's gone. */
@@ -809,6 +818,7 @@ export const API_METHODS = {
     setFilter: true,
     export: true,
     openInEditor: true,
+    markdown: true,
     viewing: true,
     info: true,
     countTokens: true,

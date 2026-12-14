@@ -5,6 +5,7 @@ import { app } from 'electron'
 import { chatAsMarkdown } from '@core/chats/export'
 import type { ApiGroups } from '@shared/api'
 import { readFilter } from '@shared/chat-filter'
+import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
 import { keepChatsFor } from '@shared/settings'
 import { harnessModel } from '@shared/needs-harness'
@@ -141,8 +142,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   search: (query) => store.search(query),
   filter: async () => state.chatFilter(),
   setFilter: async (filter) => state.setChatFilter(readFilter(filter)),
-  export: async (chatId) => {
-    const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId)
+  export: async (chatId, part) => {
+    const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId, readChatPart(part))
     const path = await chatWindow.saveDialog({
       defaultPath: join(app.getPath('downloads'), fileName),
       filters: [{ name: 'Markdown', extensions: ['md'] }],
@@ -151,8 +152,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
     await writeFile(path, markdown)
     return basename(path)
   },
-  openInEditor: async (chatId) => {
-    const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId)
+  openInEditor: async (chatId, part) => {
+    const { fileName, markdown } = await chatAsMarkdown(store, await providers.models(), chatId, readChatPart(part))
     // A fresh copy each time. Emptied first, so a renamed chat doesn't leave its old copy behind,
     // but not of a handoff another app may still be about to read.
     const dir = editorCopies(chatId)
@@ -164,6 +165,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
     await writeFile(path, markdown)
     return openInEditor(path, settings.settings.editor)
   },
+  markdown: async (chatId, part) =>
+    (await chatAsMarkdown(store, await providers.models(), chatId, readChatPart(part))).markdown,
   viewing: (chatId) => chats.setViewing(chatId),
   info: (chatId) => chats.info(chatId),
   countTokens: (chatId) => chats.countTokens(chatId),

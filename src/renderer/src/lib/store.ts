@@ -95,6 +95,7 @@ export type PalettePage =
   | 'running'
   | 'rename'
   | 'tags'
+  | 'export'
   | 'costs'
   | 'appearance'
   | 'shortcuts'
@@ -281,7 +282,8 @@ interface State {
   view: View
   /** ⌘K, open at its commands (page null) or one of its lists. Null when it's closed. */
   /** ⌘K, open on its top level or one of its lists, with what to start the search with (8.15e). */
-  palette: { page: PalettePage | null; query?: string } | null
+  /** ⌘K, open on a page or its top level; `messageId` is the message a page is about (Export…, 11.10). */
+  palette: { page: PalettePage | null; query?: string; messageId?: string } | null
   expanded: boolean
   pinned: boolean
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
@@ -438,7 +440,8 @@ interface Actions {
   /** Shows or hides the expanded window's sidebar. */
   toggleSidebar(): void
   /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
-  openPalette(page?: PalettePage | null, query?: string): void
+  /** Opens ⌘K, on `page` if given, about `messageId` for a page that takes one (Export…). */
+  openPalette(page?: PalettePage | null, query?: string, messageId?: string): void
   closePalette(): void
   togglePalette(): void
   setModel(model: ModelRef): Promise<void>
@@ -1331,7 +1334,8 @@ export const useStore = create<StoreState>()((set, get) => {
     forgetRequests: () =>
       set({ requests: [], inspectedRequestId: null, inspectedRequest: null, unrecordedReply: false }),
     toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
-    openPalette: (page = null, query) => set({ palette: { page, ...(query ? { query } : {}) } }),
+    openPalette: (page = null, query, messageId) =>
+      set({ palette: { page, ...(query ? { query } : {}), ...(messageId ? { messageId } : {}) } }),
     closePalette: () => set({ palette: null }),
     togglePalette: () => set((s) => ({ palette: s.palette ? null : { page: null } })),
     dismissClipboardOffer: () => set({ clipboardOffer: null }),

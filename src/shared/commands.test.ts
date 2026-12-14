@@ -167,7 +167,7 @@ describe('COMMANDS', () => {
       'Copy last reply as plain text',
       'Copy link to chat',
       'Copy chat as Markdown',
-      'Export chat…',
+      'Export…',
       'Open chat in editor',
       'Regenerate reply',
       'Rerun with model…',

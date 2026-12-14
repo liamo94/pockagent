@@ -23,6 +23,37 @@ export function chatToMarkdown(
   return [`# ${chat.title}`, ...sections].join('\n\n') + '\n'
 }
 
+/**
+ * What part of a chat to export (11.10): all of it, one message (a reply with the question it
+ * answers, if `question`), or everything from a message on.
+ */
+export type ChatPart =
+  { kind: 'whole' } | { kind: 'message'; messageId: string; question: boolean } | { kind: 'from'; messageId: string }
+
+/**
+ * The messages a part of a chat covers, from the branch on screen. A reply's question is the
+ * message of yours before it. Null if its message isn't there any more.
+ */
+export function partOfChat(messages: Message[], part: ChatPart): Message[] | null {
+  if (part.kind === 'whole') return messages
+  const at = messages.findIndex((m) => m.id === part.messageId)
+  if (at === -1) return null
+  if (part.kind === 'from') return messages.slice(at)
+  const message = messages[at]!
+  if (!part.question || message.role !== 'assistant') return [message]
+  const asked = messages.slice(0, at).findLast((m) => m.role === 'user')
+  return asked ? [asked, message] : [message]
+}
+
+/** A part as the window sent it, checked: anything else is the whole chat's. */
+export function readChatPart(sent: unknown): ChatPart {
+  if (typeof sent !== 'object' || sent === null) return { kind: 'whole' }
+  const { kind, messageId, question } = sent as Record<string, unknown>
+  if (kind === 'message' && typeof messageId === 'string') return { kind, messageId, question: question === true }
+  if (kind === 'from' && typeof messageId === 'string') return { kind, messageId }
+  return { kind: 'whole' }
+}
+
 /** The code in the last fenced code block of some Markdown, without its fences, or null. */
 export function lastCodeBlock(markdown: string): string | null {
   // A fence is three or more backticks or tildes; it closes with at least as many of the same.

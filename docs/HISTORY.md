@@ -576,3 +576,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   their tag, the chips are a labelled group, and Show all moves the keyboard to the first row it
   showed. Also, 7.22's test of stopping a transcription waits for the helper to start rather
   than 10 ms, which failed once in a full run. #251
+- **11.10 Export part of a chat:** ⌘K's Export chat… became Export…, also on a message's ⋯: the
+  selected message or the last reply, alone or with its question, everything from a message on,
+  or the whole chat; then copy it as Markdown, save it as a file or open it in your Markdown app.
+  #PR
