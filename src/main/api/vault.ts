@@ -1,7 +1,8 @@
 import { shell } from 'electron'
+import { chatPart } from '@core/chats/export'
 import { saveToVault, searchVault, vaultFile, vaultNote } from '@core/vault/vault'
 import type { ApiGroups } from '@shared/api'
-import { partOfChat, readChatPart } from '@shared/markdown'
+import { readChatPart } from '@shared/markdown'
 import { modelName } from '@shared/model-ref'
 import { resolveSettings } from '@shared/settings'
 import type { AppContext } from '../app-context'
@@ -40,10 +41,7 @@ export const vaultApi = ({
     save: async (chatId, sent) => {
       const at = settings.settings.vaultFolder ?? (await pick())
       if (!at) return null
-      const chat = await store.getChat(chatId)
-      if (!chat) throw new Error('That chat has been deleted.')
-      const messages = partOfChat(await store.listMessages(chatId), readChatPart(sent))
-      if (!messages) throw new Error('That message has been deleted.')
+      const { chat, messages } = await chatPart(store, chatId, readChatPart(sent))
       const models = await providers.models()
       const now = new Date()
       return saveToVault(
@@ -57,10 +55,10 @@ export const vaultApi = ({
       const at = settings.settings.vaultFolder
       return at ? searchVault(at, query) : []
     },
-    open: (fileName) => openInEditor(vaultFile(folder(), fileName), settings.settings.editor),
+    open: async (fileName) => openInEditor(await vaultFile(folder(), fileName), settings.settings.editor),
     reveal: async (fileName) => {
       const at = folder()
-      if (fileName) shell.showItemInFolder(vaultFile(at, fileName))
+      if (fileName) shell.showItemInFolder(await vaultFile(at, fileName))
       else void shell.openPath(at)
     },
   }

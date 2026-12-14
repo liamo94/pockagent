@@ -204,6 +204,13 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Search a project's chats in SQL** (Ongoing, from Review 2 of Phase 11). With the sidebar on
   a project or folder, search its chats in the store, so other chats can't use up the results'
   limits, as a tag already does.
+- **Export a reply while it streams** (Ongoing, from Review 3 of Phase 11). Export… and Save to
+  your vault write what's saved, and a streaming reply is saved when it ends, so exporting it
+  before then leaves its text out. Write what's on screen.
+- **Saved… finds moved notes** (Ongoing, from Review 3 of Phase 11). Saved… reads the vault's top
+  level, the newest 500 Markdown files, so a note you file into a subfolder, or one buried under
+  500 newer notes of your own, drops out. Look through subfolders, reading only front matter to
+  find pockagent's.
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
 - **Pinned chats** (shipped, 11.1). Pin a chat to keep it in a Pinned section at the top of the
   sidebar, in the order you choose (drag to reorder), on ⌘1 to ⌘9, and safe from Keep chats. A

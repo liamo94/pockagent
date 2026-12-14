@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { NotebookTextIcon } from 'lucide-react'
+import { FolderOpenIcon, NotebookTextIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { VaultNote } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
+import { useStore } from '@/lib/store'
 import type { PageProps } from './pages'
 
 /**
@@ -12,6 +13,7 @@ import type { PageProps } from './pages'
  * text. Picking one opens it in the editor Settings picks; its front matter links back to the chat.
  */
 export function SavedPage({ query, close }: PageProps) {
+  const vault = useStore((s) => !!s.settings?.vaultFolder)
   const [notes, setNotes] = useState<VaultNote[] | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -23,6 +25,17 @@ export function SavedPage({ query, close }: PageProps) {
       clearTimeout(timer)
     }
   }, [query])
+  // No vault yet: pick one here, as the first Save to your vault would ask.
+  if (!vault) {
+    return (
+      <CommandGroup heading="Saved in your vault">
+        <CommandItem value="saved:pick" onSelect={() => close(() => reportErrors(api.vault.pick()))}>
+          <FolderOpenIcon />
+          <span className="truncate">Choose a vault folder…</span>
+        </CommandItem>
+      </CommandGroup>
+    )
+  }
   if (!notes || notes.length === 0) return null
   const open = (note: VaultNote): void =>
     void api.vault.open(note.fileName).then(

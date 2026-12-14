@@ -349,6 +349,15 @@ screen.
     project's, so the store's limits (20 title matches, 50 message matches, 200 for filters
     alone) count other chats too, and in a long history a project's matches can be cut. A tag
     is passed to the store as `#tag`; pass a project or folder too, as the folder paths it covers.
+  - **Export a reply while it streams** (from Review 3 of Phase 11). Export… and Save to your
+    vault read the chat from the store (`chatPart` in `core/chats/export.ts`), where a streaming
+    reply's parts are saved only when it ends, so its text is left out until then. Read it as
+    `ChatService.listMessages` does, with the parts streamed so far (`withLiveParts`).
+  - **Saved… finds moved notes** (from Review 3 of Phase 11). `searchVault` reads the vault's top
+    level, the 500 newest `.md` files by time changed, yours included, before keeping pockagent's
+    (`source: pockagent`). A note filed into a subfolder, or older than 500 others, drops out.
+    Walk subfolders, read only each file's front matter first, and cap pockagent's notes rather
+    than all files.
   - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
     the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
   - **Safari's private windows** (from 10.1). Safari's AppleScript doesn't say whether a window is

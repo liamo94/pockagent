@@ -4,21 +4,30 @@ import type { Chat, Message, ModelRef } from './types'
 /**
  * A chat as one Markdown document: its title, then each message under who wrote it. Your
  * attachments are listed by name. Summaries, thinking and tool calls are left out, since the
- * messages they stand for or led to are already there.
+ * messages they stand for or led to are already there. What you sent while a reply worked (9.5)
+ * is yours, between the reply's text before and after it.
  */
 export function chatToMarkdown(
   chat: Pick<Chat, 'title'>,
   messages: Message[],
   modelName: (ref: ModelRef) => string = (ref) => ref.modelId,
 ): string {
+  const section = (author: string, body: string): string[] => (body ? [`## ${author}\n\n${body}`] : [])
   const sections = messages.flatMap((m) => {
     if (m.role === 'summary') return []
-    const text = messageText(m)
-    const attached = m.attachments.length > 0 ? `_Attached: ${m.attachments.map((a) => a.name).join(', ')}_` : ''
-    const body = [attached, text].filter(Boolean).join('\n\n')
-    if (!body) return []
     const author = m.role === 'user' ? 'You' : m.model ? modelName(m.model) : 'Assistant'
-    return [`## ${author}\n\n${body}`]
+    const attached = m.attachments.length > 0 ? `_Attached: ${m.attachments.map((a) => a.name).join(', ')}_` : ''
+    // A reply you steered is cut at each message you sent, which goes between.
+    const steers = m.parts.flatMap((p, i) => (p.type === 'steer' ? [{ at: i, text: p.text.trim() }] : []))
+    return [{ at: -1, text: '' }, ...steers].flatMap((steer, n) => [
+      ...section('You', steer.text),
+      ...section(
+        author,
+        [n === 0 ? attached : '', messageText({ parts: m.parts.slice(steer.at + 1, steers[n]?.at) })]
+          .filter(Boolean)
+          .join('\n\n'),
+      ),
+    ])
   })
   return [`# ${chat.title}`, ...sections].join('\n\n') + '\n'
 }

@@ -10,7 +10,7 @@ import { targetOf, type ActionTarget } from '@shared/palette-targets'
 import { cn } from '@/lib/utils'
 import { ActionsPage } from './palette/actions'
 import { Preview } from './palette/preview'
-import { PAGES } from './palette/pages'
+import { PAGES, type PageStep } from './palette/pages'
 import { SCOPES, TopLevel } from './palette/top-level'
 
 /** The list Tab on a command that takes text opens (8.15e), with its chip in the search box. */
@@ -107,6 +107,8 @@ function PaletteBody({
   const [scope, setScope] = useState<(typeof SCOPES)[string] | null>(null)
   // A result's actions (⌘↩ or →), and the search to go back to (Backspace).
   const [actions, setActions] = useState<{ target: ActionTarget; query: string } | null>(null)
+  // A page's second step (Export…'s where), which Backspace goes back from.
+  const [step, setStep] = useState<PageStep | null>(null)
   const input = useRef<HTMLInputElement>(null)
   // Whenever the rows change and none is highlighted, the first is.
   useEffect(() => {
@@ -166,7 +168,9 @@ function PaletteBody({
         placeholder={
           actions
             ? 'Search actions…'
-            : (shown?.placeholder ?? (scope ? `Search ${scope.name.toLowerCase()}…` : 'Type a command, model or chat…'))
+            : (step?.placeholder ??
+              shown?.placeholder ??
+              (scope ? `Search ${scope.name.toLowerCase()}…` : 'Type a command, model or chat…'))
         }
         onKeyDown={(e) => {
           const field = e.currentTarget
@@ -208,13 +212,16 @@ function PaletteBody({
           }
           if (e.key !== 'Backspace' || query) return
           // Backspace on an empty search goes back from actions to the list they came from, drops
-          // the scope, or goes back from a list to the commands.
+          // the scope, goes back a page's step, or goes back from a list to the commands.
           if (actions) {
             e.preventDefault()
             setQuery(actions.query)
             setActions(null)
           } else if (scope) setScope(null)
-          else if (page) openPalette(null)
+          else if (step) {
+            e.preventDefault()
+            step.back()
+          } else if (page) openPalette(null)
         }}
       />
       <div className="flex min-h-0">
@@ -223,7 +230,7 @@ function PaletteBody({
           {actions ? (
             <ActionsPage target={actions.target} query={query} close={close} setQuery={search} />
           ) : shown ? (
-            <shown.Body query={query} close={close} setQuery={search} />
+            <shown.Body query={query} close={close} setQuery={search} setStep={setStep} />
           ) : (
             <TopLevel query={query} close={close} setQuery={search} scope={scope?.scope ?? null} />
           )}

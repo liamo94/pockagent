@@ -32,6 +32,29 @@ describe('chatToMarkdown', () => {
       ].join('\n\n') + '\n',
     )
   })
+
+  it('puts what you sent while a reply worked (9.5) between its text, as yours', () => {
+    const steered = message('assistant', '', {
+      parts: [
+        { type: 'text', text: 'Looking at the files.' },
+        { type: 'steer', text: 'Only the tests, please' },
+        { type: 'text', text: 'The tests pass.' },
+      ],
+    })
+    expect(chatToMarkdown({ title: 'Tests' }, [message('user', 'Check it'), steered])).toBe(
+      [
+        '# Tests',
+        '## You',
+        'Check it',
+        '## Assistant',
+        'Looking at the files.',
+        '## You',
+        'Only the tests, please',
+        '## Assistant',
+        'The tests pass.',
+      ].join('\n\n') + '\n',
+    )
+  })
 })
 
 describe('lastCodeBlock', () => {

@@ -586,3 +586,11 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **11.12 Bookmarks:** bookmark a message (its ⋯, B when selected, ⌘K) or an image in one, and
   find them on ⌘K's Bookmarks…, which opens the chat at that version; Keep this chat moved to a
   save-to-disk icon. #254
+- **Review 3** of group C: exporting or saving a reply side by side with another works, where it
+  said the message was deleted (the server looked only on the branch); what you sent while a
+  reply worked (9.5) is in an export, as yours, where it was left out; Backspace on Export…'s
+  where goes back to what, not to the commands; an older reply's bookmark shows without hovering;
+  the vault writes tags Obsidian takes (`Q&A` is `Q-A`), reads values Obsidian wrote back, says
+  when it can't write to the folder, won't open a link in it to a file outside, and Saved…
+  offers to choose a folder when there's none; Settings → Vault's buttons say what they do, and a
+  bookmarked image's button says so. #255
