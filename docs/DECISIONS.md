@@ -3244,6 +3244,25 @@ all.
     shipped first. A part is the same Markdown as the whole chat: the title, then each message
     under who wrote it, named after the chat. Main builds it from the branch on screen, so the
     window sends only which part (`ChatPart`, `shared/markdown.ts`).
+- **The vault** (11.11, `core/vault/vault.ts`; Liam's choices, all as recommended): a folder of
+  Markdown files, one for each thing you save from Export… → Save to your vault.
+  - **One file per save,** named after the chat and the day ("Tax 2026-12-14.md", then "… 2.md"),
+    never written over. Not a file per chat that grows: pockagent would have to edit files you
+    may have changed yourself. What you saved is yours to move, edit or delete.
+  - **Front matter** says where it came from: the chat's title, the models that answered, when it
+    was saved (local time), a `pockagent://` link back to the chat (10.5; none for a temporary
+    chat, which is gone once you leave it), its tags, and `source: pockagent`. Values are written
+    as JSON, which YAML reads, so Obsidian shows them as properties and the tags as tags (spaces
+    become `-`, which its tags can't have). Then the same Markdown as Export….
+  - **No folder until you pick one:** Settings → Vault starts empty, and the first Save to vault
+    asks for a folder (an Obsidian vault works as it is). Settings shows it, with Show, Change…
+    and Remove, which only forgets it: the files stay. A folder that's gone says so when you save.
+  - **⌘K's Saved… searches it,** not chat search, which stays about your chats: the notes
+    pockagent saved there (`source: pockagent`, so the rest of an Obsidian vault is left out),
+    newest first, matching every word in their title or text, the newest 500 files read.
+    Picking one opens it in the editor Settings picks, as Open chat in editor does; its front
+    matter's link goes back to the chat.
+  - The window names a note only by its file name, and main opens nothing outside the folder.
 - **⌃Tab switches chats in the order you used them,** like ⌘Tab for apps. One ⌃Tab flips to the
   chat you had open before; keep holding ⌃ and each Tab goes one further back, and ⌃⇧Tab goes the
   other way. The order holds still until you let go, and only the chat you stop on counts as

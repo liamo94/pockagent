@@ -81,6 +81,7 @@ import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
 import { Projects } from './Projects'
 import { TagsSettings } from './TagsSettings'
+import { VaultSettings } from './VaultSettings'
 import { useRecoveryCodeSaved } from './RecoveryCode'
 import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
@@ -629,6 +630,7 @@ export function SettingsView() {
         <Personas />
         <Projects />
         <TagsSettings />
+        <VaultSettings />
 
         <SavedPrompts />
 

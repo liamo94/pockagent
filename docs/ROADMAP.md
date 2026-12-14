@@ -86,10 +86,10 @@ folders.
     selected message or the last reply, alone or with its question; everything from a message on;
     the whole chat), then where (copy as Markdown, save as `.md`, open in your Markdown app). Save
     to the vault comes with 11.
-11. **A vault.** A folder of Markdown files you pick in Settings, one file for each thing you save,
-    with front matter (chat title, model, date) and a way back to the chat. A "Saved…" page in ⌘K
-    searches it; decide whether chat search does too. An Obsidian vault should work as one as it
-    is. Goes with 11.10.
+11. **A vault.** Done (11.11): Settings → Vault picks a folder (or the first save asks), Export… →
+    Save to your vault writes a file per save with front matter (title, models, date, a link back,
+    tags), and ⌘K's Saved… searches what pockagent saved there; chat search doesn't. An Obsidian
+    vault works as it is.
 12. **Bookmarks** (Liam). Bookmark a reply, one of your messages or an image in one, and find them
     on a "Bookmarks…" page in ⌘K that opens the chat at that message. A bookmark points into the
     chat, where the vault (11.11) keeps a copy outside the app; one could lead to the other.

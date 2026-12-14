@@ -8,6 +8,7 @@ import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
 import type {
+  VaultNote,
   ClipboardEntry,
   AppRef,
   AppEvent,
@@ -596,6 +597,22 @@ export interface PockagentApi {
      */
     send(chatId: string, app: HandoffAppId, whole: boolean): Promise<{ copied: boolean }>
   }
+  /** The vault (11.11, core/vault/vault.ts): a folder of notes saved from Export…. */
+  vault: {
+    /** Asks for the vault's folder and keeps it in Settings. Resolves to it, or null if you cancel. */
+    pick(): Promise<string | null>
+    /**
+     * Saves the chat, or part of it, as a new note in the vault, asking for the folder first if
+     * there isn't one. Resolves to the file's name, or null if you cancel.
+     */
+    save(chatId: string, part: ChatPart): Promise<string | null>
+    /** The notes pockagent saved there, newest first, with every word of `query` in them. */
+    search(query: string): Promise<VaultNote[]>
+    /** Opens a note in the editor Settings picks. Resolves to an error message or null. */
+    open(fileName: string): Promise<string | null>
+    /** Shows a note in Finder, or opens the vault's folder. */
+    reveal(fileName?: string): Promise<void>
+  }
   /** Projects (8.6): folders with instructions and notes for every chat in them (shared/projects.ts). */
   projects: {
     /** Yours, by name. */
@@ -949,6 +966,7 @@ export const API_METHODS = {
     installedApps: true,
   },
   handoff: { apps: true, send: true },
+  vault: { pick: true, save: true, search: true, open: true, reveal: true },
   projects: {
     list: true,
     create: true,
