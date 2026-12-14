@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { messageText } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
+import { HAS_KINDS, parseSearch, type SearchFilters } from '@shared/search-filters'
 import { renamedTag, sameTag, withoutTag, withTag } from '@shared/tags'
 import type {
   ClipboardEntry,
@@ -1509,25 +1510,45 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async search(query: string): Promise<SearchResult[]> {
-    const fts = toFtsQuery(query)
-    if (!fts) return []
+    // Filters (11.3) narrow each query in SQL, so its limit counts only chats that pass them.
+    const { text, filters } = parseSearch(query, this.now())
+    const only = this.filterSql(filters)
+    const fts = toFtsQuery(text)
+    if (!fts) {
+      if (!only.sql) return []
+      // Filters alone list the chats that pass them, active ones first, newest first.
+      const rows = this.db
+        .prepare(
+          `SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL${only.sql}
+           ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 200`,
+        )
+        .all(...only.params) as ChatRow[]
+      return rows.map((row) => ({
+        chatId: row.id,
+        title: row.title,
+        snippet: null,
+        messageId: null,
+        lastActiveAt: row.last_active_at,
+        archived: row.archived_at !== null,
+      }))
+    }
     const titleMatches = this.db
       .prepare(
         `SELECT ${CHAT_COLUMNS} FROM chats
-         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\'
+         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\'${only.sql}
          ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 20`,
       )
-      .all(`%${query.trim().replace(/[\\%_]/g, '\\$&')}%`) as ChatRow[]
+      .all(`%${text.trim().replace(/[\\%_]/g, '\\$&')}%`, ...only.params) as ChatRow[]
     const messageMatches = this.db
       .prepare(
         `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
          FROM messages_fts
          JOIN messages m ON m.rowid = messages_fts.rowid
          JOIN chats ON chats.id = m.chat_id
-         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
+         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL${only.sql}
          ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`,
       )
-      .all(fts) as (ChatRow & { snippet: string; message_id: string })[]
+      .all(fts, ...only.params) as (ChatRow & { snippet: string; message_id: string })[]
 
     // Archived chats come after active ones in each query, so they can't push those past the limit.
     // One result per chat; a title match wins over a message match.
@@ -1556,6 +1577,41 @@ export class SqliteChatStore implements ChatStore {
     }
     // Active chats first, each part keeping its order: title matches, then by rank.
     return [...results.values()].sort((a, b) => Number(a.archived) - Number(b.archived))
+  }
+
+  /**
+   * Search filters (11.3) as conditions on `chats`, each starting " AND", with their values. A
+   * model is any reply's, by a word of its ID or provider; an attachment any message's.
+   */
+  private filterSql(f: SearchFilters): { sql: string; params: (string | number)[] } {
+    const sql: string[] = []
+    const params: (string | number)[] = []
+    for (const word of f.models) {
+      sql.push(`EXISTS (SELECT 1 FROM messages fm WHERE fm.chat_id = chats.id AND fm.deleted_at IS NULL
+        AND fm.role = 'assistant' AND (lower(fm.model_id) LIKE ? ESCAPE '\\' OR lower(fm.provider_id) LIKE ? ESCAPE '\\'))`)
+      const like = `%${word.replace(/[\\%_]/g, '\\$&')}%`
+      params.push(like, like)
+    }
+    for (const kind of f.has) {
+      const kinds = HAS_KINDS[kind]
+      sql.push(`EXISTS (SELECT 1 FROM attachments fa JOIN messages fm ON fm.id = fa.message_id
+        WHERE fm.chat_id = chats.id AND fm.deleted_at IS NULL AND fa.deleted_at IS NULL
+        AND fa.kind IN (${kinds.map(() => '?').join(', ')}))`)
+      params.push(...kinds)
+    }
+    for (const tag of f.tags) {
+      sql.push(`EXISTS (SELECT 1 FROM json_each(chats.tags) WHERE lower(json_each.value) = ?)`)
+      params.push(tag.toLowerCase())
+    }
+    if (f.after !== null) {
+      sql.push('last_active_at >= ?')
+      params.push(f.after)
+    }
+    if (f.before !== null) {
+      sql.push('last_active_at < ?')
+      params.push(f.before)
+    }
+    return { sql: sql.map((c) => ` AND ${c}`).join(''), params }
   }
 
   async linkedFrom(chatId: string): Promise<{ id: string; title: string }[]> {

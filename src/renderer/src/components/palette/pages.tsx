@@ -18,6 +18,8 @@ import { AlongsidePage, ModelPage, PersonaPage, ProviderPage, RerunPage, Thinkin
 export interface PageProps {
   query: string
   close: (then: () => void) => void
+  /** Changes the search, as picking a filter suggestion does (11.3). */
+  setQuery: (query: string) => void
 }
 
 interface Page {

@@ -558,3 +558,8 @@ Import is tried on Liam's own exports, in a scratch data folder.
   time in the sidebar's filter, found by search, renamed and deleted in Settings → Tags; chosen
   over hand-filed folders, as "folder" means a chat's working folder. Move to a new chat now keeps
   a pinned chat's place in Pinned, and Fork and Move keep tags. #248
+- **11.3 Search filters:** `model:`, `has:`, `after:`, `before:`, `on:` and `#tag` in the sidebar's
+  search and Open chat…, applied in the store's queries, shown as chips, typed in by a funnel menu
+  and finished by ⌘K's suggestions. Also fixed 9.16's snapshots missing a same-size edit made in
+  the second git last recorded the file (the copied index looked newer), which was the snapshot
+  test that failed now and then. #PR

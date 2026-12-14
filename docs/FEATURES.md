@@ -211,7 +211,9 @@ code (closing fences, ↩ and Tab inside a code block).
   rows show them, the sidebar's filter shows one tag's chats, search finds them, and Settings →
   Tags renames and deletes them. Hand-filed folders were left out: "folder" already means a chat's
   working folder.
-- **Search filters** (Phase 11): by model, date and attachments.
+- **Search filters** (shipped, 11.3). Words in the sidebar's search and Open chat… that narrow
+  it: `model:opus`, `has:image`, `after:2026-11`, `before:"last week"`, `on:yesterday`, `#tax`.
+  A funnel button types them in, chips take them out, and ⌘K suggests how to finish one.
 - **Active chats first in search** (shipped). Archived chats stay searchable but come after the
   ones you use, so an old archived match can't push them down or past the 50 results.
 - **Archive by itself** (shipped, 11.13). Chats without a message for 7, 30 or 90 days move to

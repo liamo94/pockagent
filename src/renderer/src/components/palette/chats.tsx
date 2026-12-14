@@ -1,11 +1,13 @@
-import { ArchiveIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
+import { useState } from 'react'
+import { ArchiveIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
 import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import type { SearchResult } from '@shared/types'
 import { isListed, sidebarOrder } from '@shared/recent-chats'
-import { sameTag } from '@shared/tags'
+import { filterSuggestions, finishFilter, parseSearch, passesHere } from '@shared/search-filters'
+import { allTags, sameTag } from '@shared/tags'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
@@ -89,6 +91,9 @@ export function ChatList({
   const filter = useStore((s) => (filtered ? s.chatFilter : null))
   const rank = usePickRank()
   const results = useSearch(query)
+  // Filters (11.3) are the store's to apply; the chats found by folder or tag go by the text.
+  const [openedAt] = useState(Date.now)
+  const parsed = parseSearch(query, openedAt)
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
   const placeOf = (id: string): string | null => {
     const chat = !filter && chats.find((c) => c.id === id)
@@ -125,7 +130,13 @@ export function ChatList({
     ? [
         ...searched,
         ...chats
-          .filter((c) => isListed(c) && !searched.some((r) => r.id === c.id) && placeMatches(c, query, projects))
+          .filter(
+            (c) =>
+              isListed(c) &&
+              !searched.some((r) => r.id === c.id) &&
+              passesHere(c, parsed.filters) &&
+              placeMatches(c, parsed.text, projects),
+          )
           .map(row),
       ]
     : (all ? sidebarOrder(chats) : chats.filter(isListed)).map(row)
@@ -139,7 +150,7 @@ export function ChatList({
         filter
           ? `Chats in ${filterName(filter, projects) ?? 'a deleted project'}`
           : results
-            ? 'Matching chats'
+            ? ['Matching chats', ...parsed.words.map((w) => w.label)].join(' · ')
             : all
               ? 'Chats'
               : 'Recent chats'
@@ -157,7 +168,32 @@ export function ChatList({
   )
 }
 
-export const ChatPage = (props: PageProps) => <ChatList {...props} all />
+/** Open chat…: every chat, searched, with suggestions to finish a filter you're typing (11.3). */
+export const ChatPage = (props: PageProps) => (
+  <>
+    <FilterSuggestions {...props} />
+    <ChatList {...props} all />
+  </>
+)
+
+/** What can finish the filter word you're typing (`has:p` → `has:pdf`), from your models and tags. */
+function FilterSuggestions({ query, setQuery }: PageProps) {
+  const chats = useStore((s) => s.chats)
+  const models = [...new Set(chats.filter((c) => !c.temporary).map((c) => c.model.modelId))]
+  const tags = allTags(chats).map((t) => t.name)
+  const suggestions = filterSuggestions(query, models, tags).slice(0, 8)
+  if (suggestions.length === 0) return null
+  return (
+    <CommandGroup heading="Filters">
+      {suggestions.map((word) => (
+        <CommandItem key={word} value={`filter:${word}`} onSelect={() => setQuery(finishFilter(query, word))}>
+          <FunnelIcon />
+          <span className="truncate">{word}</span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
 
 /** "Chats in folder…" (8.7), once one is picked: the chats of the sidebar's project or folder. */
 export const FilteredChatsPage = (props: PageProps) => <ChatList {...props} all filtered />

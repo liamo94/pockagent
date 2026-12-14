@@ -221,11 +221,11 @@ function PaletteBody({
         <CommandList className={preview !== null ? 'min-w-0 flex-1' : undefined}>
           <CommandEmpty>{shown?.empty ?? 'Nothing found.'}</CommandEmpty>
           {actions ? (
-            <ActionsPage target={actions.target} query={query} close={close} />
+            <ActionsPage target={actions.target} query={query} close={close} setQuery={search} />
           ) : shown ? (
-            <shown.Body query={query} close={close} />
+            <shown.Body query={query} close={close} setQuery={search} />
           ) : (
-            <TopLevel query={query} close={close} scope={scope?.scope ?? null} />
+            <TopLevel query={query} close={close} setQuery={search} scope={scope?.scope ?? null} />
           )}
         </CommandList>
         {preview !== null && <Preview value={preview} />}

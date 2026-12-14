@@ -511,6 +511,46 @@ describe('SqliteChatStore', () => {
     expect(await store.getAttachmentData(messages[0]!.attachments[0]!.id)).not.toBeNull()
   })
 
+  it('narrows a search by model, attachment, tag and date, and lists chats by filters alone (11.3)', async () => {
+    let at = new Date(2026, 10, 1, 12).getTime()
+    const dated = new SqliteChatStore(':memory:', () => at)
+    const old = await dated.createChat(model)
+    await dated.addMessage({ chatId: old.id, role: 'user', parts: textParts('budget for the trip') })
+    await dated.addMessage({
+      chatId: old.id,
+      role: 'assistant',
+      parts: textParts('ok'),
+      model: { providerId: 'openai', modelId: 'gpt-5' },
+    })
+    at = new Date(2026, 10, 18, 12).getTime()
+    const recent = await dated.createChat(model)
+    await dated.addMessage({
+      chatId: recent.id,
+      role: 'user',
+      parts: textParts('budget receipt'),
+      attachments: [{ kind: 'pdf', name: 'r.pdf', mediaType: 'application/pdf', data: new Uint8Array([1]) }],
+    })
+    await dated.addMessage({ chatId: recent.id, role: 'assistant', parts: textParts('ok'), model })
+    await dated.tagChats([recent.id], 'Tax', true)
+    const ids = async (query: string): Promise<string[]> => (await dated.search(query)).map((r) => r.chatId)
+
+    expect((await ids('budget')).sort()).toEqual([old.id, recent.id].sort())
+    expect(await ids('budget model:GPT')).toEqual([old.id])
+    expect(await ids('budget model:openai')).toEqual([old.id])
+    expect(await ids('budget model:claude')).toEqual([recent.id])
+    expect(await ids('budget has:pdf')).toEqual([recent.id])
+    expect(await ids('budget has:image')).toEqual([])
+    expect(await ids('budget #tax')).toEqual([recent.id])
+    expect(await ids('budget before:2026-11-10')).toEqual([old.id])
+    expect(await ids('budget on:2026-11-18')).toEqual([recent.id])
+    // Filters alone list the chats that pass them, newest first.
+    expect(await ids('after:2026-11')).toEqual([recent.id, old.id])
+    expect(await ids('has:attachment')).toEqual([recent.id])
+    // A title search is narrowed too.
+    await dated.updateChat(old.id, { title: 'Trip budget', titleSource: 'user' })
+    expect(await ids('trip has:pdf')).toEqual([])
+  })
+
   it('searches titles and message text', async () => {
     const recipes = await store.createChat(model)
     await store.updateChat(recipes.id, { title: 'Pasta recipes', titleSource: 'user' })
