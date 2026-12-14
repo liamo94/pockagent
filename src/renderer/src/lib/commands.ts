@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { messageText } from '@shared/message-parts'
+import { chatLink } from '@shared/deep-link'
 import { commandContext } from '@shared/command-context'
 import {
   CHAT_NUMBERS,
@@ -286,6 +287,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'copy-last-reply-plain': (ctx) =>
     copyText(ctx.lastReplyCard ?? markdownToPlainText(ctx.lastReply!), 'Reply copied as plain text.'),
   'copy-last-code-block': (ctx) => copyText(lastCodeBlock(ctx.lastReply!)!, 'Code copied.'),
+  // A pockagent:// link that opens this chat, for notes, other apps or Shortcuts (10.5).
+  'copy-chat-link': (ctx) => copyText(chatLink(ctx.chat!.id), 'Link copied: it opens this chat.'),
   'copy-chat-markdown': (ctx) => {
     const models = useStore.getState().models
     copyText(

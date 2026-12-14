@@ -29,6 +29,7 @@ import type {
   Settings,
 } from '@shared/types'
 import { pickKey, type Picks } from '@shared/frecency'
+import type { DeepLink } from '@shared/deep-link'
 import { speak, stopSpeaking } from './speech'
 import type { FileStamp, FolderListing } from '@shared/folders'
 import { isBusy } from '@shared/chat-status'
@@ -990,6 +991,9 @@ export const useStore = create<StoreState>()((set, get) => {
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
         break
+      case 'deep-link':
+        void followDeepLink(event.link)
+        break
       case 'quick-ask':
         setQuickShot(null)
         set({ selection: null, quickChat: null, quickQuestion: '', quickModel: null, palette: null })
@@ -1677,4 +1681,37 @@ export function readAloud(id: string, markdown: string): void {
   speak(id, markdown, () => {
     if (useStore.getState().speakingId === id) setSpeakingId(null)
   })
+}
+
+/**
+ * Follows a pockagent:// link (10.5): fills in a new chat (with its model, persona and folder) or the
+ * quick box, or opens a chat. Never sends: anything can open a link. A folder must be one you've
+ * linked before or a project's, so a page can't point a chat at one you never chose.
+ */
+async function followDeepLink(link: DeepLink): Promise<void> {
+  const state = useStore.getState()
+  if (link.kind === 'quick') return state.setQuickQuestion(link.text)
+  if (link.kind === 'chat') {
+    if (!state.chats.some((c) => c.id === link.id && !c.deletedAt)) return void toast('That chat isn’t there any more.')
+    return state.openChat(link.id)
+  }
+  await state.openChat(null)
+  const { personas, models } = useStore.getState()
+  if (link.persona) {
+    const persona = personas.find((p) => p.name.toLowerCase() === link.persona!.toLowerCase())
+    if (persona) state.setPersona(persona.id)
+    else toast(`There’s no persona called “${link.persona}”.`)
+  }
+  if (link.model) {
+    const model = models.find((m) => m.providerId === link.model!.providerId && m.modelId === link.model!.modelId)
+    if (model) state.setModel({ providerId: model.providerId, modelId: model.modelId })
+    else toast(`The link asked for ${link.model.providerId}/${link.model.modelId}, which isn’t connected.`)
+  }
+  if (link.folder) {
+    const known = [...(await api.folders.recent()), ...useStore.getState().projects.map((p) => p.folder)]
+    if (known.includes(link.folder)) await state.setFolder(link.folder)
+    else toast('A link can only open a folder you’ve linked before.', { description: link.folder })
+  }
+  state.updateDraft(null, (draft) => ({ ...draft, text: link.text }))
+  state.focusComposer()
 }

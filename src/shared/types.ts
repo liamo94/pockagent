@@ -1,5 +1,6 @@
 // Types shared by the main process and the UI.
 import type { CameFrom } from './came-from'
+import type { DeepLink } from './deep-link'
 import type { ChatStatus } from './chat-status'
 import type { DocumentFormat } from './documents'
 import type { Spending } from './spending'
@@ -1148,6 +1149,8 @@ export type AppEvent =
    * pockagent, and focus went back to the app it hid in front of.
    */
   | { type: 'window-shown'; clipboard: ClipboardOffer | null; back: boolean }
+  /** A pockagent:// link to follow (10.5): fill in a new chat or the quick box, or open a chat. */
+  | { type: 'deep-link'; link: DeepLink }
   /**
    * The app you opened pockagent from (its persona starts new chats, 10.2), and what it offers the
    * composer (10.1); null for nothing.

@@ -22,6 +22,11 @@ mac:
   # Don't sign local builds (it would pick up any Developer ID in your Keychain and prompt for it).
   identity: null
   target: dmg
+  # pockagent:// links (10.5): they fill in a new chat or the quick box, or open a chat.
+  protocols:
+    - name: pockagent
+      schemes:
+        - pockagent
   extendInfo:
     # Menu bar only: no Dock icon, no app menu.
     LSUIElement: true

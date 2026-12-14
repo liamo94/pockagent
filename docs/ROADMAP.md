@@ -60,7 +60,9 @@ Live checks that show a macOS prompt or use Liam's apps or microphone are asked 
 4. **Voice input,** and reading replies aloud. Done (10.4): the mic (composer, quick window, ⌘⇧D)
    records, the chosen transcriber writes it into the composer; replies are read aloud in the
    Mac's voice, by a button, and by themselves after you speak.
-5. **Use pockagent from elsewhere:** a `pockagent://` URL scheme and a Shortcuts action.
+5. **Use pockagent from elsewhere.** Done for links (10.5): `pockagent://ask?q=…`, `quick?q=…` and
+   `chat/<id>` fill in a new chat or the quick box, or open a chat, and never send by themselves;
+   Shortcuts opens them with Open URLs. A Shortcuts action that returns the reply comes with 7.
 6. **Suggestions in an empty chat.** Done (10.6): up to four, written by pockagent for the tab,
    Finder's files or what's copied (no model call), plus saved prompts that fit; clicking one
    attaches what it's about and fills in the composer.
