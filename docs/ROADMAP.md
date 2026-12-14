@@ -34,10 +34,150 @@ to each other. "Concept page" means the change adds or updates a page in
 4. **Phase 10, done, reached further into your Mac:** where you came from, voice, the clipboard's
    history, links and a command-line tool. Phase 11, done, organised a growing history: pins,
    tags, search filters, a vault, bookmarks, export and import, selecting several chats, and
-   backups. Phase 12 is still to be planned, from Ongoing and Later below.
+   backups.
+5. **Phase 12 polishes what's there before more people see it:** one look (black and red), the
+   same sizes, states and components everywhere, motion, onboarding and faster first words, until
+   every page scores at least 9 out of 10. Getting ready for a public release (below) comes next,
+   as Phase 13, so the first public build is the polished one.
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
+
+## Phase 12: Polish
+
+The app works, but it still looks put together from parts. This phase makes it feel like one
+native Mac app, good enough on every page to show someone. The order agreed at the start of the
+phase (14 December 2026), one PR a task, in four groups with a review after each (the fourth's is
+the end-of-phase review):
+
+- **A. Fix first and foundations:** 1 to 6, and Review 1. Scoring every page (1) comes first, so
+  the rest of the phase knows where the gaps are.
+- **B. The look:** 7 to 11, and Review 2. xAI (9) follows the logos (8), so it brings its own.
+- **C. Motion and speed:** 12 to 15, and Review 3.
+- **D. First run, the window and settings:** 16 to 19, and the end-of-phase review.
+
+Animations stay under 200 ms and are off with Reduce Motion. A PR that changes how something
+looks shows it before and after, in light and dark and in the small and expanded window, from the
+built app on a scratch data folder with Mock.
+
+### Checkpoints
+
+Every page scores at least 9 out of 10 on each of these:
+
+- **Professional:** consistent with the rest of the app (the same sizes, states and components),
+  aligned, and nothing looks put together from parts, in light and dark, small and expanded.
+- **Easy:** what to do is clear without the docs, nothing you need is hidden, words say what they
+  do, and errors say what to do next.
+- **Accessible:** VoiceOver labels and announcements, everything reachable from the keyboard with
+  a visible focus, contrast that passes WCAG AA, and Reduce Motion, Increase Contrast and the
+  system text size followed.
+- **Cool:** it has character. The look and the motion feel made on purpose.
+
+Each page is scored in 12.1 and again at each review, with a line on what keeps it below 9. The
+scores go after the page as Professional · Easy · Accessible · Cool. A box is ticked when all four
+reach 9, and Liam has the last word at the end-of-phase review. The phase ends when every box is
+ticked: a page still short by then gets a task of its own here, before the review.
+
+- [ ] Welcome and unlock
+- [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors
+- [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar
+- [ ] Quick answer
+- [ ] ⌘K and its pages
+- [ ] Settings → Providers
+- [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts
+- [ ] Settings → Audio, Usage, Shortcuts and Appearance
+- [ ] Settings → Tools, MCP servers, skills and plugins
+- [ ] Settings → Privacy, Data, General and Developer
+- [ ] The usage dashboard
+- [ ] The inspector
+- [ ] The tool log
+- [ ] Dialogs and toasts
+
+### Tasks
+
+1. **Score every page.** Screenshots of each page above, in light and dark, small and expanded,
+   from the built app with Mock. Score each on the four, note what keeps it below 9 beside it, and
+   give anything that isn't covered by a task below a task of its own.
+2. **Menus that animate.** Install `tw-animate-css`: the shadcn components already use
+   `animate-in` and `fade-in-0`, but without it menus, dialogs, popovers and tooltips appear with
+   no transition.
+3. **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)`
+   (`main/window.ts`) while the page lays itself out again on every frame, so text rewraps as the
+   window grows, and the sidebar pops in partway through, when the `window-mode` message arrives.
+   Options: tell the UI first and let the sidebar slide in over a message column that keeps its
+   width, or resize without the animation and cross-fade. Try it with a long chat open.
+4. **Sizes as tokens, one set of states.** One spacing scale, type scale and set of corner radii
+   as theme tokens in `styles.css`, with the one-off sizes (`text-[11px]` is used 48 times) moved
+   onto them. Every button, row and menu item gets the same hover, pressed, focus and disabled
+   states.
+5. **One spinner, one empty state, one error box.** Twelve components spin their own. Use the
+   shared ones everywhere, and add loading states for model lists, key tests and Claude Code's
+   slow start (about 1.5 seconds), so nothing looks frozen. Empty states that help: no search
+   results offers to clear the search, and no providers goes straight to adding one.
+6. **Keep up with the harnesses** (Liam). Claude Code, the Agent SDK, Codex and the AI SDK change
+   every few weeks, and pockagent leans on how they behave (the CLI's flags and model list, what it
+   sends). A weekly scheduled check reads their release notes against what we rely on and opens an
+   issue when something touches us, and a short run against the real CLI comes before we upgrade
+   it. Each issue ends as a CHANGELOG-AI entry or a task here. Decide whether it runs as a Claude
+   Code routine or a GitHub Action.
+7. **Black and red.** Change the theme from Mangle's teal to black and red, with a light version
+   as well as the dark one, on 4's tokens. Decide whether Mangle stays as a second theme; if it
+   does, add Theme in Settings → Appearance and a "Theme: …" page in ⌘K next to "Appearance: …".
+8. **Provider logos** in the provider picker, Settings, ⌘K, the add-key form and on replies that
+   name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
+   provider's definition so a new provider brings its own. Check each brand's logo rules first.
+   The key rows' loose ends come with it:
+   - **Clear a key's name** (from 8.16a). Rename can't empty a first key's name back to plain
+     "Anthropic": `useInlineEdit` doesn't save an empty draft. `renameKey` already takes `''`.
+   - **Move a removed key's chats in one go** (from 8.16a). Removing a key leaves its chats on it,
+     and each one says so when you send. Offer "Move its 12 chats to Anthropic" with the removal,
+     which puts each on the same model on the key you pick (`chats.setModel`). Their next
+     messages start cold.
+9. **xAI (Grok)** (Liam). Grok models already work through OpenRouter; a direct provider uses your
+   xAI key, through `@ai-sdk/xai`. Check its models.dev entry for prices and long-prompt tiers
+   (7.23), how its reasoning effort maps to our Thinking levels, and whether its prompt cache needs
+   anything from us. Concept page and CHANGELOG-AI. A paid check needs Liam's xAI key: ask first.
+10. **The composer's row of pickers.** With a persona it has four (persona, provider, model,
+    thinking), and long names squeeze the small window. Fold the provider into the model picker,
+    or the persona and thinking into one control. Also hide Describe (the composer chip's button
+    and the ⋯ item) when no connected model can see, which needs `pickDescriber` in `shared/` so
+    the UI can ask it (6.29); then a saved prompt's new image (6.37) can skip describing, rather
+    than toast for each image.
+11. **Every screen in light and dark, small and expanded.** Long chat titles, model names and
+    error messages truncate or wrap cleanly in the small window; every icon button has a tooltip
+    with its shortcut; search snippets stop highlighting the "…" at their end as if it matched;
+    and the new look is checked with Increase Contrast and VoiceOver.
+12. **The window opens like Spotlight.** It fades and scales in when it opens and out when it
+    hides.
+13. **Waiting for the first words.** A calmer waiting state before the first words than a bare
+    spinner, with "Thinking" while the model reasons.
+14. **Sidebar and composer motion.** Sidebar rows animate when a chat is added, archived,
+    restored or deleted; the composer grows and shrinks smoothly as you type; attachments animate
+    in and out. With the rows:
+    - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
+      the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
+15. **Faster first words.** Warm up connections (DNS, TCP and TLS to the chat's provider) when the
+    window opens, and measure the time to the first token before and after. Concept page, and what
+    that time is made of in LEARNING-LOG.
+16. **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back. Builds on
+    `Welcome.tsx`.
+17. **Where the window opens, and its size.** Choose where it opens: at the cursor (now), where you
+    left it, centred, or under the menu bar icon. And its size from the keyboard (Liam): a "Window
+    size: …" page in ⌘K (small, medium, large, or a share of the screen such as 60%), "size 60%"
+    typed straight in, and a pair of keys that grow and shrink it a step at a time. Sizes stay
+    separate for the small and expanded window, as they are now (`state.json`). Not ⌘+ and ⌘−,
+    which belong to text size: ⌥⌘= and ⌥⌘− perhaps, checked against macOS and our menu first.
+18. **Appearance settings:** font and font size, following the system text size, and a compact
+    mode. An accent colour if 7's theme leaves room for one.
+19. **Sidebar and ⌘K loose ends:**
+    - Keep each chat's scroll position when you switch away and back.
+    - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
+      them in each row, the way search snippets already mark theirs.
+    - **Each shortcut as a setting in ⌘K** (from 8.15f). ⌘K finds "Shortcuts in pockagent" as a
+      whole; "shortcut for new chat" could jump to that command's row. Add an entry per command in
+      `SETTING_ENTRIES` (`shared/setting-entries.ts`), labelled as its row is.
+    - **Chats without a folder** (from 8.7). The sidebar's filter lists projects and folders, but
+      not "No folder". Add it last in `filterChoices` (`shared/chat-filter.ts`).
 
 ## Ongoing: accessibility
 
@@ -49,44 +189,23 @@ Check these with every phase, not at the end.
 
 ## Ongoing: UX and UI polish
 
-The app works, but it still looks put together from parts. The goal is for it to feel like one
-native Mac app. Pick tasks from here between phases, or alongside a phase that changes the same
-screen.
+The goal is for pockagent to feel like one native Mac app. Phase 12 takes the look, consistency,
+motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
+or alongside a phase that changes the same screen.
 
-- **Fix first:**
-  - **Smooth expand and collapse.** ⌘⇧E animates the window with `setBounds(…, true)` while the page
-    lays itself out again on every frame, so text rewraps as the window grows. The sidebar also
-    pops in partway through, when the `window-mode` message arrives. Options: tell the UI first and
-    let the sidebar slide in over a message column that keeps its width, or resize without the
-    animation and cross-fade the content. Try it with a long chat open.
-  - **Turn on the existing menu animations.** The shadcn components already use `animate-in` and
-    `fade-in-0`, but `tw-animate-css` isn't installed. Until it is, menus, dialogs and tooltips
-    appear with no transition.
-- **Consistency:**
-  - Write down one spacing scale, type scale and set of corner radii as theme tokens, and move the
-    one-off sizes (`text-[11px]` and friends) onto them.
-  - Give every button, row and menu item the same hover, pressed, focus and disabled states.
-  - Use one spinner, one empty-state layout and one error box everywhere.
-  - The composer's row of pickers: with a persona it has four (persona, provider, model,
-    thinking), and long names squeeze the small window. Fold the provider into the model picker,
-    or the persona and thinking into one control.
-  - Check every screen in light and dark, in the small and expanded window.
+- **Checking it:**
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
     title), so a change can be checked in one place. The Mock provider feeds it.
   - A Mock model that bills per token: a price, cache reads and writes in its usage, and a
     counting endpoint, so costs, the prompt cache, the chat's size from the provider's count and
     Count exactly can all be checked without a real request.
-  - Save each model's name in the usage log, so the dashboard doesn't show ids like "sonnet" for a
-    provider you've disconnected.
   - A dev-only switch (`POCKAGENT_NO_PASTE`, say) that makes paste back record the text instead of
     writing the clipboard and pressing ⌘V, so a Playwright run can check what would be pasted.
     Today a script has to wrap the IPC handler in main, and if that goes wrong while the app has
     Accessibility access, the real ⌘V lands in whatever app is in front.
-- **Provider logos:** in the provider picker, Settings, ⌘K, the add-key form and on replies that
-  name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
-  provider's definition so a new provider brings its own. Check each brand's logo rules first.
 - **Better UX:**
-  - Keep each chat's scroll position when you switch away and back.
+  - Save each model's name in the usage log, so the dashboard doesn't show ids like "sonnet" for a
+    provider you've disconnected.
   - **More than 20 matching chats** (from 8.15b). Search returns at most 20 title matches and 50
     message matches (`search` in `core/storage/sqlite-chat-store.ts`), so on "Open chat…" a word
     in 1,000 titles shows 20 of them. Page the results there (more as you scroll), keeping the
@@ -113,21 +232,12 @@ screen.
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
     attachment's Describe (`AttachmentChip.tsx`). Add them there, one group per table or image.
-  - **Move a removed key's chats in one go** (from 8.16a). Removing a key leaves its chats on
-    it, and each one says so when you send. Offer "Move its 12 chats to Anthropic" with the
-    removal, which puts each on the same model on the key you pick (`chats.setModel`), so you
-    don't switch them one at a time. Their next messages start cold.
   - **A new chat's audio on the key picked for it** (from 8.16a). Audio attached before a new
     chat's first message is transcribed with the default model's key (`transcribe` gets `''` for
     its chat), not the one you picked for the draft. Pass the draft's model with it.
-  - **Clear a key's name** (from 8.16a). Rename can't empty a first key's name back to plain
-    "Anthropic": `useInlineEdit` doesn't save an empty draft. `renameKey` already takes `''`.
   - **Recent folders from a second Claude Code login** (from 8.16b). 8.1's recent folders read
     `~/.claude/projects`; a login used in Terminal keeps its projects in `~/.claude-work/projects`.
     Read each login's folder too (`claudeCodeFolders` in `core/folders/working-folder.ts`).
-  - **Each shortcut as a setting in ⌘K** (from 8.15f). ⌘K finds "Shortcuts in pockagent" as a
-    whole; "shortcut for new chat" could jump to that command's row. Add an entry per command
-    in `SETTING_ENTRIES` (`shared/setting-entries.ts`), labelled as its row is.
   - **More commands that take what you type** (from 8.15e). System prompt ›, Find in chat › and
     Run saved prompt › with its input are the next ones; each is an entry in
     `ARGUMENT_COMMANDS` (`shared/command-args.ts`) and a page.
@@ -135,9 +245,6 @@ screen.
     prompt deep link, `cursor://anysphere.cursor-deeplink/prompt?text=`, against the app),
     Terminal and iTerm beside Ghostty, and T3 Code's own prompt link if it gets one. Each is an
     entry in `HANDOFF_APPS` and a case in `handoffUrl` (`shared/handoff.ts`).
-  - **Chats without a folder** (from 8.7). The sidebar's filter lists projects and folders, but
-    not "No folder", for the chats you haven't linked anywhere. Add it last in `filterChoices`
-    (`shared/chat-filter.ts`).
   - **CLAUDE.md files further down** (from 8.6). A project sends the CLAUDE.md and AGENTS.md at
     its folder's top; Claude Code also reads one in the folder you're working in, and
     `~/.claude/CLAUDE.md`. Send the chat's own folder's too when it's deeper than the project's
@@ -204,16 +311,9 @@ screen.
     Code (signing in on another device), Claude's page shows a code that `claude auth login`
     reads on stdin. Add a field for it beside the sign-in page link (`signIn` in
     `harness/claude-code/cli.ts` keeps stdin open already).
-  - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
-    them in each row, the way search snippets already mark theirs.
   - **Starred models on keys** (from switching models by key, Phase 8). Star models in the
     picker and give them ⌘⌥1 to ⌘⌥9, for moving between more than the two ⌃⌘M swaps. Check the
     keys against macOS and our menu first.
-  - **Window size from the keyboard** (Liam). A "Window size: …" page in ⌘K (small, medium, large,
-    or a share of the screen such as 60%), "size 60%" typed straight in once ⌘K takes arguments
-    (8.15), and a pair of keys that grow and shrink it a step at a time. Sizes stay separate for
-    the small and expanded window, as they are now (`state.json`). Not ⌘+ and ⌘−, which belong to
-    text size (Accessibility): ⌥⌘= and ⌥⌘− perhaps, checked first.
   - **Outside text from earlier replies** (from Review 1 of Phase 9). An allowed tool asks again
     after outside text only within the reply that read it (9.19), but the page stays in the chat:
     the next reply can call fetch on a site you allowed in the chat without asking, with whatever
@@ -304,8 +404,6 @@ screen.
     4 GB and can bring main down. Read the zip's directory first and unpack each attachment as
     it's inserted (fflate's `Unzip`, or `yauzl`). Exporting builds `pockagent.json` as one
     string, which V8 caps at about 500 MB: write the rows a table at a time too.
-  - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
-    the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
   - **Safari's private windows** (from 10.1). Safari's AppleScript doesn't say whether a window is
     private, so its tab can be offered from one. Find a way to tell (the window's Accessibility
     attributes, say) and offer nothing from one, as for Chromium browsers and Arc.
@@ -381,47 +479,19 @@ screen.
   - **Tools described for people in Settings → Tools** (from Review 1 of Phase 9). Each tool's row
     shows its description, which is written for the model ("Use it to read a link the user
     gives…"). Give tools a short line for people too.
-  - Empty states that help: a new chat suggests what to try, no search results offers to clear the
-    search, no providers goes straight to adding one.
-  - Loading states for model lists, key tests and Claude Code's slow start (about 1.5 seconds), so
-    nothing looks frozen.
-  - Every icon button has a tooltip with its shortcut.
-  - Search snippets highlight the "…" at their end as if it matched.
-  - Long chat titles, model names and error messages truncate or wrap cleanly in the small window.
   - A sent PDF's chip and Chat info count the composer's PDFs too, which go first: once sent, they
     can push an older PDF past the page limit to text, though its chip said the file (6.22).
-  - Hide Describe (the composer chip's button and the ⋯ item) when no connected model can see.
-    That needs `pickDescriber` in `shared/` so the UI can ask it (6.29). Then a saved prompt's
-    new image (6.37) can skip describing, rather than toast for each image.
-- **Animations:** short (under 200 ms), on purpose, and off when Reduce Motion is on.
-  - The window fades and scales in when it opens and out when it hides, like Spotlight.
-  - A calmer waiting state before the first words than a bare spinner, with "Thinking" while the
-    model reasons.
-  - Sidebar rows animate when a chat is added, archived, restored or deleted.
-  - The composer grows and shrinks smoothly as you type, and attachments animate in and out.
-- **A black and red look.** Change the theme from Mangle's teal to black and red, with a light
-  version as well as the dark one. Decide whether Mangle stays as a second theme; if it does,
-  that's when "Theme: …" goes into ⌘K.
 - **Settings and customization:**
-  - Themes beyond Mangle, accent colour, font and font size, compact mode. With a second theme,
-    add a "Theme: …" page to ⌘K next to "Appearance: …".
-  - Where it opens: at the cursor (now), where you left it, centred, or under the menu bar icon.
-    Further: remember a place per screen, or open beside the app or text you're working in
-    (Accessibility already reads the selection for ⌃⌥A). Plus window size and opacity.
+  - Where it opens, further than Phase 12's choices (17): remember a place per screen, or open
+    beside the app or text you're working in (Accessibility already reads the selection for ⌃⌥A).
+    Plus the window's opacity.
   - Choose the title model, notification style and menu bar icon style.
   - Default model per provider and per persona.
-- **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back.
-- **Faster first words:** warm up connections when the window opens.
 
 ## Ongoing: providers and models
 
-Add a provider when it's worth it, each in its own small PR (`core/ai/models/providers/`).
-
-- **xAI (Grok)** (Liam). Grok models already work through OpenRouter (tick them in its Choose
-  models). A direct provider would use your xAI key, through `@ai-sdk/xai`. Check its models.dev
-  entry for prices and long-prompt tiers (7.23), how its reasoning effort maps to our Thinking
-  levels, and whether its prompt cache needs anything from us. Its web and X search tools wait for
-  Phase 9.
+Add a provider when it's worth it, each in its own small PR (`core/ai/models/providers/`). xAI is
+Phase 12's 9.
 
 ## Ongoing: learning
 
@@ -432,11 +502,7 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 - Add what each task taught about how models work to [LEARNING-LOG.md](LEARNING-LOG.md).
 - Add a concept page with each new idea we build. The tasks above say which.
 - When upgrading the AI SDK or Agent SDK, read their changelogs and note what's new and worth trying.
-- **Keep up with the harnesses** (Liam). Claude Code, the Agent SDK, Codex and the AI SDK change
-  every few weeks, and pockagent leans on how they behave (the CLI's flags and model list, what it
-  sends). A weekly scheduled check that reads their release notes against what we rely on and
-  opens an issue when something touches us, plus a short run against the real CLI before we
-  upgrade it. Each issue ends as a CHANGELOG-AI entry or a task here.
+  Phase 12's 6 checks the harnesses' release notes every week.
 
 ## Before a public release
 
