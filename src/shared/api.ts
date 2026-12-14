@@ -8,6 +8,7 @@ import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
 import type {
+  ImportSummary,
   Bookmark,
   BookmarkTarget,
   VaultNote,
@@ -606,6 +607,25 @@ export interface PockagentApi {
     /** Bookmarks a message or an image, or takes it off. */
     set(target: BookmarkTarget, on: boolean): Promise<void>
   }
+  /** Export everything and import it again (11.4, core/storage/export-file.ts). */
+  data: {
+    /**
+     * Saves your chats and setup as a zip where you choose. Resolves to its name and how many chats
+     * it has, or null if you cancel.
+     */
+    export(): Promise<{ file: string; chats: number } | null>
+    /**
+     * Asks for an export to import and says what importing it would add, without adding anything
+     * yet. Null if you cancel. Throws a sentence for a file it can't read.
+     */
+    pickImport(): Promise<ImportSummary | null>
+    /** Imports the export pickImport read. */
+    import(): Promise<void>
+    /** Forgets the export pickImport read. */
+    cancelImport(): Promise<void>
+    /** Takes the last import back. */
+    undoImport(): Promise<void>
+  }
   /** The vault (11.11, core/vault/vault.ts): a folder of notes saved from Export…. */
   vault: {
     /** Asks for the vault's folder and keeps it in Settings. Resolves to it, or null if you cancel. */
@@ -975,6 +995,7 @@ export const API_METHODS = {
     installedApps: true,
   },
   handoff: { apps: true, send: true },
+  data: { export: true, pickImport: true, import: true, cancelImport: true, undoImport: true },
   vault: { pick: true, save: true, search: true, open: true, reveal: true },
   bookmarks: { list: true, set: true },
   projects: {

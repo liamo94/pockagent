@@ -232,8 +232,11 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Bookmarks** (shipped, 11.12). Bookmark a reply, a message or an image, from its ⋯ (or B on a
   message selected with ⌥↑, or ⌘K), and jump back to it from ⌘K's Bookmarks…. A pointer into the
   chat, where the vault keeps a copy.
-- **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
-  for backups, and import ChatGPT and Claude exports so your history can live in one place.
+- **Export everything** (shipped, 11.4). Your chats and setup as one zip, from Settings → Data or
+  ⌘K, and imported again here or on another Mac, adding only what isn't there, with Undo.
+- **Import ChatGPT and Claude exports** (Later). So your history can live in one place: their
+  chats, as ordinary chats tagged #chatgpt or #claude, with their dates, and ChatGPT's edits as
+  versions.
 - **Export part of a chat** (shipped, 11.10; the vault, 11.11). ⌘K → Export…, or a message's
   ⋯ → Export…, asks what: the selected message or the last reply (alone, or with its question),
   everything from a message on, or the whole chat. Then where: copy it as Markdown, save it as a
@@ -265,7 +268,8 @@ pages, and Backspace goes back.
 
 - **Open chat…** (shipped). A page that lists your chats, newest first, and searches them as you
   type.
-- **Export…** (shipped as Markdown, a whole chat or part of one since 11.10; JSON later).
+- **Export…** (shipped as Markdown, a whole chat or part of one since 11.10; everything as a zip,
+  11.4).
 - **Open chat in an editor** (shipped). Write the chat to a Markdown file and open it in the editor
   you pick in Settings (VS Code, Cursor, Zed and so on). Good for long replies you want to edit,
   search or keep.

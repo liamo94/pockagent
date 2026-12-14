@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import type { CameFrom } from '@shared/came-from'
 import type { McpServerInfo } from '@shared/mcp'
 import type {
+  ImportSummary,
   AppRef,
   AppEvent,
   AttachmentFile,
@@ -259,6 +260,8 @@ interface State {
   attachmentText: AttachmentText | null
   /** Audio in a chat's draft whose speakers are being named (8.14): the draft (null for a new chat) and its key. */
   namingSpeakers: { to: string | null; key: number } | null
+  /** An export picked to import (11.4), whose dialog says what it adds before you import it. */
+  importing: ImportSummary | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -519,6 +522,7 @@ interface Actions {
   showAttachmentText(shown: AttachmentText | null): void
   /** Opens the form that names a draft recording's speakers (8.14), or closes it (null). */
   nameSpeakers(naming: { to: string | null; key: number } | null): void
+  setImporting(importing: ImportSummary | null): void
   /** Switches provider, picking the model you last used with it (or its best one). */
   setProvider(providerId: ProviderId): Promise<void>
   /** Sends to the chat on screen, or to `to`. A null chat is a new one, saved now. */
@@ -1112,6 +1116,7 @@ export const useStore = create<StoreState>()((set, get) => {
     folderPicker: null,
     attachmentText: null,
     namingSpeakers: null,
+    importing: null,
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
@@ -1539,6 +1544,7 @@ export const useStore = create<StoreState>()((set, get) => {
       if (!attachmentText) get().focusComposer()
     },
 
+    setImporting: (importing) => set({ importing }),
     nameSpeakers(namingSpeakers) {
       set({ namingSpeakers })
       if (!namingSpeakers) get().focusComposer()

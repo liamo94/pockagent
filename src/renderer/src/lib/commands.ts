@@ -28,6 +28,7 @@ import { restoreSecrets } from './secrets'
 import { readAloud, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
+import { exportEverything, pickImport } from './data'
 import { makeProject } from './projects'
 
 /** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
@@ -347,6 +348,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'tag-chat': () => useStore.getState().openPalette('tags'),
   'costly-chats': () => useStore.getState().openPalette('costs'),
   'saved-notes': () => useStore.getState().openPalette('saved'),
+  'export-everything': () => exportEverything(),
+  'import-chats': () => pickImport(),
   'bookmark-message': (ctx) => toggleBookmark(ctx.bookmarkable!),
   bookmarks: () => useStore.getState().openPalette('bookmarks'),
   'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),

@@ -77,6 +77,7 @@ import { ConnectCliProvider } from './ConnectCliProvider'
 import { ConnectLocalProvider, LocalProviderRow } from './LocalProvider'
 import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
+import { exportEverything, pickImport } from '@/lib/data'
 import { MemorySettings } from './Memory'
 import { Personas, ThinkingChoice } from './Personas'
 import { Projects } from './Projects'
@@ -755,6 +756,25 @@ export function SettingsView() {
           </Row>
           <RecoveryCodeRow />
           <CommandFolders />
+        </Section>
+
+        <Section title="Data">
+          <Row
+            label="Export everything"
+            hint="Your chats, archived ones too, with their attachments, and your saved prompts, personas, projects and memory, as one zip to keep or to import on another Mac. Not your API keys or settings. It isn’t encrypted, so keep it somewhere safe"
+          >
+            <Button size="sm" variant="outline" aria-label="Export everything…" onClick={exportEverything}>
+              Export…
+            </Button>
+          </Row>
+          <Row
+            label="Import"
+            hint="Adds the chats and setup in a pockagent export. What’s here already stays as it is, and a chat that went on there gets its new messages"
+          >
+            <Button size="sm" variant="outline" aria-label="Import a pockagent export…" onClick={pickImport}>
+              Import…
+            </Button>
+          </Row>
         </Section>
 
         <Section title="General">

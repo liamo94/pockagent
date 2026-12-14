@@ -128,7 +128,9 @@ core/
                   the Keychain passed in, says why when it can't unlock the chats, and swaps in
                   a new one when you make a new recovery code;
                   recovery-code.ts writes the key out as the code you keep, and reads it back.
-                  prompt-files.ts reads a saved prompt's files to attach. The tool log (9.3)
+                  prompt-files.ts reads a saved prompt's files to attach. export-file.ts writes
+                  Export everything's zip and reads one back (11.4); the store plans and adds
+                  the rows. The tool log (9.3)
                   is `tool_runs`, kept with each chat.
   vault/          vault.ts: the vault (11.11), a folder of Markdown notes saved from Export…, with
                   front matter saying where each came from, and the search ⌘K's Saved… runs.

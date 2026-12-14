@@ -63,7 +63,10 @@ folders.
 3. **Search filters.** Done (11.3): `model:`, `has:`, `after:`/`before:`/`on:` and `#tag` in the
    sidebar's search and Open chat…, applied by the store's search, with chips, a funnel menu and
    ⌘K suggestions.
-4. **Export everything as JSON,** and import ChatGPT and Claude exports.
+4. **Export everything.** Done (11.4): Settings → Data (and ⌘K) exports your chats and setup as a
+   zip (the rows as the database keeps them, attachments as files) and imports one again, adding
+   only what isn't here, after a dialog saying what, with Undo. Importing ChatGPT and Claude
+   exports moved to Later (Liam: not important for now).
 5. **Cost by chat.** Done (11.5): a Chat table in the usage dashboard (the costliest ten, Show
    all, each opening its chat) and ⌘K's Costliest chats… for this month; the log now notes a
    temporary chat's calls, so they show as "Temporary chats" and the rest that are gone as
@@ -537,6 +540,11 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   chats made since. Offer to merge it instead: enter its recovery code, and its chats join the
   ones you have (same IDs, so nothing doubles). Moved here at Phase 7's end review: it needs a
   lost Keychain and a Start fresh, and putting the file back already works.
+- **Import ChatGPT and Claude exports** (from 11.4, Liam: not important for now). Read
+  `conversations.json` from each one's data export: ordinary chats with their titles and dates,
+  tagged #chatgpt or #claude, replies under the model the export names, ChatGPT's edit branches
+  as versions, skipping chats already imported by their own IDs. Try it on Liam's real exports,
+  read from a scratch copy into a scratch data folder.
 - **Plugins for pockagent itself** (Liam). 9.9 installs Claude Code's plugins: commands, skills and
   MCP servers, which run as their own processes. Plugins that change the app (⌘K commands, a
   renderer for a file type, a provider, a panel) would run their code inside an app holding your

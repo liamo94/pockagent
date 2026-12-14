@@ -484,6 +484,19 @@ export const COMMANDS = [
     runsIn: 'window',
     aliases: ['vault', 'saved notes', 'obsidian', 'notes'],
   },
+  // Your chats and setup as a zip, and one imported again (11.4).
+  {
+    id: 'export-everything',
+    title: 'Export everything…',
+    runsIn: 'window',
+    aliases: ['export all chats', 'backup', 'zip', 'json', 'move to another mac'],
+  },
+  {
+    id: 'import-chats',
+    title: 'Import a pockagent export…',
+    runsIn: 'window',
+    aliases: ['import chats', 'restore', 'from another mac'],
+  },
   {
     id: 'costly-chats',
     title: 'Costliest chats…',
