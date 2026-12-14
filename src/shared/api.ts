@@ -7,6 +7,7 @@ import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
 import type {
+  ClipboardEntry,
   AppRef,
   AppEvent,
   AttachmentFile,
@@ -428,6 +429,11 @@ export interface PockagentApi {
     /** Puts a PNG on the clipboard (Copy as image on a diagram), without offering it back either. */
     writeImage(png: Uint8Array): Promise<void>
     dismiss(): void
+    /** Clipboard history (10.3), newest first, while it's on; empty when off. */
+    history(): Promise<ClipboardEntry[]>
+    /** Something from clipboard history as an attachment, as the clipboard chip would attach it. */
+    fromHistory(id: string): Promise<AttachmentInput | null>
+    clearHistory(): Promise<void>
   }
   /** Voice input (10.4). */
   voice: {
@@ -857,7 +863,17 @@ export const API_METHODS = {
     relist: true,
     check: true,
   },
-  clipboard: { take: true, link: true, text: true, write: true, writeImage: true, dismiss: true },
+  clipboard: {
+    take: true,
+    link: true,
+    text: true,
+    write: true,
+    writeImage: true,
+    dismiss: true,
+    history: true,
+    fromHistory: true,
+    clearHistory: true,
+  },
   cameFrom: { allow: true },
   voice: { allowMicrophone: true },
   window: {

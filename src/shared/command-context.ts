@@ -294,6 +294,7 @@ export function commandContext(s: CommandState): CommandContext {
     personaName: onScreen ? (currentPersona(s)?.name ?? null) : null,
     personas: s.personas.length,
     pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,
+    clipboardHistory: !!s.settings?.clipboardHistory,
     expanded: s.expanded,
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,

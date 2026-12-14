@@ -135,6 +135,10 @@ export class WithTemporaryChats implements ChatStore {
   updatePin: ChatStore['updatePin'] = (id, patch) => this.holding('pin', id).updatePin(id, patch)
   deletePin: ChatStore['deletePin'] = (id) => this.holding('pin', id).deletePin(id)
 
+  addClipboardEntry: ChatStore['addClipboardEntry'] = (entry, keep) => this.saved.addClipboardEntry(entry, keep)
+  listClipboardEntries: ChatStore['listClipboardEntries'] = (since) => this.saved.listClipboardEntries(since)
+  getClipboardEntry: ChatStore['getClipboardEntry'] = (id) => this.saved.getClipboardEntry(id)
+  clearClipboardHistory: ChatStore['clearClipboardHistory'] = () => this.saved.clearClipboardHistory()
   listPersonas: ChatStore['listPersonas'] = () => this.saved.listPersonas()
   createPersona: ChatStore['createPersona'] = (name, systemPrompt) => this.saved.createPersona(name, systemPrompt)
   updatePersona: ChatStore['updatePersona'] = (id, patch) => this.saved.updatePersona(id, patch)

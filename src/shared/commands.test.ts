@@ -40,6 +40,7 @@ const base: CommandContext = {
   personaName: null,
   personas: 0,
   pinCount: 0,
+  clipboardHistory: false,
   expanded: false,
   pinned: false,
   sidebarHidden: false,

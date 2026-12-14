@@ -701,6 +701,26 @@ export function SettingsView() {
             <Switch checked={settings.checkSecrets} onCheckedChange={(checkSecrets) => update({ checkSecrets })} />
           </Row>
           <KeepChatsRow keep={settings.keepChats} onChange={(keepChats) => update({ keepChats })} />
+          <Row
+            label="Clipboard history"
+            hint="Keeps what you copy, text and images, the newest 100 for a week, encrypted with your chats, for ⌘K → Clipboard history. Not what password managers mark as secret, nor what pockagent copies. Only you see it; turning it off clears it"
+          >
+            <div className="flex items-center gap-2">
+              {settings.clipboardHistory && (
+                <ConfirmButton
+                  label="Clear"
+                  confirm="Clear clipboard history?"
+                  onConfirm={() =>
+                    reportErrors(api.clipboard.clearHistory().then(() => toast('Clipboard history cleared.')))
+                  }
+                />
+              )}
+              <Switch
+                checked={settings.clipboardHistory}
+                onCheckedChange={(clipboardHistory) => update({ clipboardHistory })}
+              />
+            </div>
+          </Row>
           <RecoveryCodeRow />
           <CommandFolders />
         </Section>

@@ -511,3 +511,5 @@ each time.
 - **10.4 Voice input and reading aloud:** the mic (in the composer and quick window, or ⌘⇧D) records
   and the chosen transcriber writes it into the composer; replies are read aloud in the Mac's voice,
   by a button and by themselves after you speak. #236
+- **10.3 Clipboard history:** off until you turn it on; text and images you copy, the newest 100 for
+  a week, encrypted with your chats, in ⌘K → Clipboard history; the helper watches for copies. #237

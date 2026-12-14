@@ -19,6 +19,7 @@ type SwitchKey =
   | 'webSearch'
   | 'suggestions'
   | 'readSpokenReplies'
+  | 'clipboardHistory'
   | 'pageScripts'
 type ChoiceKey =
   'appearance' | 'cacheTtl' | 'newChatThinking' | 'clipboardChip' | 'cameFromChip' | 'editor' | 'keepChats'
@@ -112,6 +113,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'Privacy',
     words: ['erase', 'retention', 'history'],
     options: options(KEEP_CHATS, (k) => KEEP_CHATS_NAMES[k]),
+  },
+  {
+    kind: 'switch',
+    key: 'clipboardHistory',
+    label: 'Clipboard history',
+    section: 'Privacy',
+    words: ['copied', 'paste', 'history'],
   },
   { kind: 'jump', label: 'Recovery code', section: 'Privacy', words: ['database key'] },
   { kind: 'jump', label: 'Folders that can run ! commands', section: 'Privacy', words: ['shell', 'commands'] },

@@ -10,6 +10,8 @@ import type { AttachmentInput, ClipboardOffer } from '@shared/types'
  */
 export class ClipboardOffers {
   private handled: string | null = null
+  /** What pockagent itself last put on the clipboard: clipboard history leaves it out (10.3). */
+  private written: string | null = null
 
   async offer(): Promise<ClipboardOffer | null> {
     const current = await read()
@@ -48,7 +50,7 @@ export class ClipboardOffers {
   async writeText(text: string, html?: string): Promise<void> {
     if (html) await clipboard.write([new ClipboardItem({ 'text/plain': text, 'text/html': html })])
     else await clipboard.writeText(text)
-    this.handled = signature(text)
+    this.handled = this.written = signature(text)
   }
 
   /**
@@ -62,15 +64,44 @@ export class ClipboardOffers {
       // Copied without the mark is still copied.
       await clipboard.writeText(text)
     }
-    this.handled = signature(text)
+    this.handled = this.written = signature(text)
   }
 
   /** Puts a PNG on the clipboard (a diagram, for Copy as image) without offering it back to you. */
   async writeImage(png: Uint8Array): Promise<void> {
     await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })])
     // macOS can hand back different bytes from the ones it was given, so note what reads back.
-    this.handled = (await read())?.signature ?? null
+    this.handled = this.written = (await read())?.signature ?? null
   }
+
+  /**
+   * What's on the clipboard now, for clipboard history (10.3): not something concealed, and not
+   * something pockagent put there itself. Null for neither text nor an image.
+   */
+  async snapshot(): Promise<ClipboardSnapshot | null> {
+    const current = await read()
+    if (!current || current.signature === this.written) return null
+    const { attachment } = current
+    const kind = attachment.kind === 'image' ? 'image' : 'text'
+    return {
+      signature: current.signature,
+      kind,
+      ...(kind === 'image' ? { image: attachment.data } : { text: new TextDecoder().decode(attachment.data) }),
+      preview:
+        kind === 'image' ? current.offer.preview : oneLine(new TextDecoder().decode(attachment.data)).slice(0, 200),
+      size: attachment.data.byteLength,
+    }
+  }
+}
+
+/** What's on the clipboard, as clipboard history keeps it. */
+export interface ClipboardSnapshot {
+  signature: string
+  kind: 'text' | 'image'
+  text?: string
+  image?: Uint8Array
+  preview: string
+  size: number
 }
 
 const signature = (value: string | Buffer): string => createHash('sha1').update(value).digest('hex')

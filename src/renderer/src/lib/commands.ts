@@ -187,6 +187,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'move-to-new-chat': () => reportErrors(useStore.getState().moveToNewChat()),
   'pin-note': (ctx) => ctx.chat && useStore.getState().setPinEditor({ chatId: ctx.chat.id, pinId: null }),
   'show-pins': () => useStore.getState().openPalette('pins'),
+  'clipboard-history': () => useStore.getState().openPalette('clipboard-history'),
   'new-chat': () => void useStore.getState().openChat(null),
   'open-chat': () => useStore.getState().openPalette('chat'),
   'cycle-chats': () => useStore.getState().cycleChats(1),

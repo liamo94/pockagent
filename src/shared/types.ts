@@ -1085,6 +1085,17 @@ export type { Appearance, Settings } from './settings'
 import type { SkillLink } from './skills'
 export type { ChatStatus, RetryNote } from './chat-status'
 
+/** Something you copied, kept in clipboard history (10.3): what ⌘K lists, without the image itself. */
+export interface ClipboardEntry {
+  id: string
+  kind: 'text' | 'image'
+  /** The start of the text, or an image's size. */
+  preview: string
+  /** Bytes: the text's, or the image's PNG. */
+  size: number
+  at: number
+}
+
 export interface ClipboardOffer {
   kind: 'text' | 'image'
   /** A short preview for text, a size like "1280×720" for images. */

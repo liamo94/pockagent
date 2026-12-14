@@ -4,6 +4,7 @@ import { ChatInfoPage } from '../ChatInfoPage'
 import { ShortcutsPage } from '../ShortcutsPage'
 import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage } from './chat-pages'
 import { MessageActionsPage } from './actions'
+import { ClipboardHistoryPage } from './clipboard-history-page'
 import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
 import { HandoffPage } from './handoff-page'
@@ -48,6 +49,11 @@ export const PAGES: Record<PalettePage, Page> = {
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },
+  'clipboard-history': {
+    placeholder: 'Search what you copied…',
+    Body: ClipboardHistoryPage,
+    empty: 'Nothing copied this week yet, or nothing matches.',
+  },
   link: {
     placeholder: 'Paste or type a link…',
     Body: LinkPage,

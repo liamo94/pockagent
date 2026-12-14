@@ -2689,7 +2689,19 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     image", or no chip, for when you'd rather what you copied didn't show, say while sharing your
     screen. Main leaves the preview out before it reaches the UI, and with the chip off doesn't
     read the clipboard at all (`chipOffer` in `shared/clipboard-chip.ts`). A change shows at once.
-- **Clipboard out:** ⌘⏎ pastes the last reply into the app you came from.
+- **Clipboard history** (10.3, `main/clipboard-history.ts`; Liam's answers, all as recommended):
+  what you copy, kept for ⌘K → Clipboard history, where picking one attaches it as the clipboard
+  chip would (the chip has a button for it too).
+  - **Off until you turn it on** (Settings → Privacy → Clipboard history), since it keeps
+    everything you copy, including what password managers don't mark (a token from a terminal).
+    Turning it off clears it; Clear is beside the switch.
+  - **Text and images, the newest 100 for a week,** in the encrypted database with your chats
+    (`clipboard_history`, one row per signature, so copying something again moves it to the top).
+    Concealed and transient items are never kept, nor what pockagent copies itself (a reply you
+    pasted back): `ClipboardOffers.snapshot`.
+  - **The helper watches** (`clipboard-watch`): macOS's pasteboard change count, twice a second, a
+    line when it moves, so main reads the clipboard only after a copy rather than every second.
+  - **Only you see it:** no tool reads it, so a model gets only what you pick from it.
   - This needs Accessibility permission, which it asks for the first time you use it.
   - **Any reply, not only the last.** Paste back is in every reply's actions, next to Copy, and P
     pastes a reply selected with ⌥↑. Not one still streaming (it would paste half), or one that

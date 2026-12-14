@@ -67,6 +67,8 @@ export interface CommandContext {
   personas: number
   /** How many pins the chat on screen has. */
   pinCount: number
+  /** Whether what you copy is kept (10.3). */
+  clipboardHistory: boolean
   expanded: boolean
   pinned: boolean
   /** You hid the sidebar of the expanded window. */
@@ -682,6 +684,13 @@ export const COMMANDS = [
     title: 'Pin a note…',
     runsIn: 'window',
     when: (ctx) => !!ctx.chat,
+  },
+  {
+    id: 'clipboard-history',
+    title: 'Clipboard history…',
+    runsIn: 'window',
+    when: (ctx) => ctx.clipboardHistory,
+    why: () => 'turn it on in Settings → Privacy',
   },
   {
     id: 'show-pins',

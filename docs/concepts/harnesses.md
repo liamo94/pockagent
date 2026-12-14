@@ -172,6 +172,11 @@ itself, and macOS asks in the helper's own name ("pockagent"), with the reasons 
 linked into the binary (`native/helper/Info.plist`). macOS knows a program by its signature, so
 in development a rebuilt helper is a new program and may ask again.
 
+Two smaller jobs came with Phase 10: it asks macOS whether pockagent may send an app Apple events
+without asking you (`automation`, for the came-from chip, 10.1), and it watches the clipboard's
+change count while clipboard history is on (`clipboard-watch`, 10.3), one long-running process
+that prints a line after each copy.
+
 macOS 27 added a bigger model on Apple's servers, Private Cloud Compute, through the same
 framework. pockagent doesn't offer it yet: Apple grants it per developer (a managed entitlement,
 `com.apple.developer.private-cloud-compute`), and without it the framework refuses. Tools are the
