@@ -16,6 +16,7 @@ import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
 import { automationAccess, cameFrom } from '@core/came-from'
 import type { CameFrom } from '@shared/came-from'
+import { isWebUrl } from '@shared/pages'
 import type { AppRef } from '@shared/types'
 import { openTools } from '@core/ai/tools/open-on-mac'
 import { findPython, inWorker } from '@core/ai/tools/run-code'
@@ -48,7 +49,7 @@ import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
 import { today } from '@shared/placeholders'
-import { LOCAL_ONLY } from '@shared/local-only'
+import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
@@ -261,7 +262,7 @@ async function start(): Promise<void> {
         tab: (bundleId, waitForYou) => platform.browserTab(bundleId, waitForYou),
         finderSelection: (waitForYou) => platform.finderSelection(waitForYou),
       },
-      { asking },
+      { asking, reachable: (url) => isWebUrl(url) && (!settings.settings.localOnly || isLocalAddress(url)) },
     ).catch(() => null)
   // Scanned PDF pages, read by Vision through the helper (8.9).
   const scans = new ScanReader(process.platform === 'darwin' ? recognizeWith(runHelper) : null)

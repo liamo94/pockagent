@@ -505,3 +505,6 @@ each time.
 - **10.6 Suggestions in an empty chat:** up to four things to ask about the tab, Finder's files or
   what's copied, written by pockagent with no model call, plus saved prompts that fit; clicking one
   attaches it and fills in the composer. #234
+- **Review 1** of group A: only a tab pockagent could fetch is offered (not a new tab, a `file://`
+  page, or an internet page in local-only mode); Finder's selection attaches 20 at most; no "can't
+  read" toast for a browser with no window. #235
