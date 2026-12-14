@@ -1,7 +1,9 @@
-// Apple Intelligence's on-device model, through the Foundation Models framework (7.13).
+// Apple Intelligence's on-device model, through the Foundation Models framework (7.13). On macOS
+// 27 it sees images too (9.23): each turn's go before its text.
 
 import Foundation
 import FoundationModels
+import ImageIO
 
 enum AppleModel {
   /// A chat to answer: its instructions, the turns so far, and how to answer the last one.
@@ -10,6 +12,8 @@ enum AppleModel {
       /// `user` or `assistant`.
       let role: String
       let text: String
+      /// Images in the turn, base64 PNG, JPEG, GIF or WebP, before its text (macOS 27).
+      let images: [String]?
     }
 
     let instructions: String?
@@ -21,12 +25,12 @@ enum AppleModel {
     let schema: GenerationSchema?
   }
 
-  /// `{ available, contextSize }`, or `{ available: false, reason }`. Never fails.
+  /// `{ available, contextSize, images }`, or `{ available: false, reason }`. Never fails.
   static func status() async {
     let model = SystemLanguageModel.default
     switch model.availability {
     case .available:
-      emit(["available": true, "contextSize": model.contextSize])
+      emit(["available": true, "contextSize": model.contextSize, "images": seesImages(model)])
     case .unavailable(let reason):
       emit(["available": false, "reason": unavailable(reason)])
     }
@@ -51,14 +55,15 @@ enum AppleModel {
       entries.append(
         turn.role == "assistant"
           ? .response(.init(assetIDs: [], segments: [text(turn.text)]))
-          : .prompt(.init(segments: [text(turn.text)])))
+          : .prompt(.init(segments: segments(turn, model))))
     }
+    let prompt = promptOf(latest, model)
     let session = LanguageModelSession(model: model, transcript: Transcript(entries: entries))
     let options = GenerationOptions(temperature: request.temperature, maximumResponseTokens: request.maxTokens)
 
     var start: [String: Any] = ["type": "start", "contextSize": model.contextSize]
     if #available(macOS 26.4, *) {
-      let asked = entries + [.prompt(.init(segments: [text(latest.text)]))]
+      let asked = entries + [.prompt(.init(segments: segments(latest, model)))]
       if var tokens = try? await model.tokenCount(for: asked) {
         if let schema = request.schema { tokens += (try? await model.tokenCount(for: schema)) ?? 0 }
         start["inputTokens"] = tokens
@@ -70,12 +75,12 @@ enum AppleModel {
       var written = ""
       if let schema = request.schema {
         // The JSON is whole only at the end, so it goes in one piece.
-        for try await snapshot in session.streamResponse(to: latest.text, schema: schema, options: options) {
+        for try await snapshot in session.streamResponse(to: prompt, schema: schema, options: options) {
           written = snapshot.content.jsonString
         }
         emit(["type": "delta", "text": written])
       } else {
-        for try await snapshot in session.streamResponse(to: latest.text, options: options) {
+        for try await snapshot in session.streamResponse(to: prompt, options: options) {
           let now = snapshot.content
           // Each snapshot is the reply so far; send what's new.
           if now.hasPrefix(written), now.count > written.count {
@@ -104,6 +109,48 @@ enum AppleModel {
 
   private static func text(_ content: String) -> Transcript.Segment {
     .text(.init(content: content))
+  }
+
+  /// Whether the model sees images: Apple's model does from macOS 27 (AFM 3).
+  static func seesImages(_ model: SystemLanguageModel) -> Bool {
+    if #available(macOS 27.0, *) { return model.capabilities.contains(.vision) }
+    return false
+  }
+
+  /// A turn's images that could be read, where the model sees them.
+  private static func images(_ turn: Request.Turn, _ model: SystemLanguageModel) -> [CGImage] {
+    guard seesImages(model) else { return [] }
+    return (turn.images ?? []).compactMap { base64 in
+      guard let data = Data(base64Encoded: base64),
+        let source = CGImageSourceCreateWithData(data as CFData, nil)
+      else { return nil }
+      return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+  }
+
+  /// A turn of yours as the transcript keeps it: its images, then its text.
+  private static func segments(_ turn: Request.Turn, _ model: SystemLanguageModel) -> [Transcript.Segment] {
+    var segments: [Transcript.Segment] = []
+    if #available(macOS 27.0, *) {
+      for image in images(turn, model) {
+        segments.append(.attachment(.init(content: .image(Transcript.ImageAttachment(image)))))
+      }
+    }
+    return segments + [text(turn.text)]
+  }
+
+  /// Your latest message as the prompt it answers: its images, then its text.
+  private static func promptOf(_ turn: Request.Turn, _ model: SystemLanguageModel) -> Prompt {
+    if #available(macOS 27.0, *) {
+      let pictures = images(turn, model)
+      if !pictures.isEmpty {
+        return Prompt {
+          for picture in pictures { Attachment(picture) }
+          turn.text
+        }
+      }
+    }
+    return Prompt(turn.text)
   }
 
   private static func unavailable(_ reason: SystemLanguageModel.Availability.UnavailableReason) -> String {

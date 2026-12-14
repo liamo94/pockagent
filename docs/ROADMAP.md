@@ -154,13 +154,10 @@ and recovery better than we would.
     shapes come with theirs, your own shapes pick one in the editor (fields matched by name). Only
     you press it. Add to Reminders (built-in Reminder shape) adds at once through 9.10's EventKit,
     with Undo. Concept page: structured output.
-23. **What Apple's framework added in macOS 27** (was 7.21). The Foundation Models framework
-    there takes images in a transcript (attachments), has a model that reasons, calls tools, and
-    reaches Private Cloud Compute, Apple's bigger model on its servers
-    (`PrivateCloudComputeLanguageModel`). The helper uses none of it yet: Apple Intelligence gets
-    text only. Try each, and offer what works, keeping the on-device model where macOS 26 is all
-    there is. Private Cloud Compute leaves the Mac, so decide how it sits with local-only mode
-    (7.6). Found by 7.13; moved here at Phase 7's end review, with the other tools work.
+23. **What Apple's framework added in macOS 27** (was 7.21). Done for images (9.23): the
+    on-device model (AFM 3) sees them, at about 150 tokens each. Private Cloud Compute needs a
+    managed entitlement from Apple, so it and tools for it are a follow-up (Ongoing → Better UX),
+    with Liam's answers and the tool bridge, proven on-device, in DECISIONS.
 24. **Share setup with Claude Code** (Liam: keeping in step with your agents). Done for MCP (9.24):
     Claude Code's servers (`~/.claude.json`, a folder's `.mcp.json`) are read, never written, user
     ones in every chat and a folder's in chats linked to it (a `.mcp.json` asks once), on by default,
@@ -475,6 +472,11 @@ screen.
   - **Memory by relevance** (from 9.21). Every fact goes with every chat that uses memory. Once it
     passes a few dozen facts, keep an embedding of each (Apple's on-device ones through the helper,
     or a provider's) and send only the closest few to each message. Ask Liam which first.
+  - **Private Cloud Compute** (from 9.23; waits on Apple). Liam requests the managed entitlement
+    `com.apple.developer.private-cloud-compute` (developer.apple.com/contact/request/private-cloud-compute).
+    Once granted, sign the helper with it and offer a second Apple model: says it runs on Apple's
+    servers, off in local-only mode, quota in Chat info, pockagent's tools through the bridge in
+    DECISIONS, reasoning from the chat's thinking level.
   - **Search long documents by meaning** (from 9.18). `retrieval.ts` ranks passages by keywords
     (BM25), so "income" misses "revenue". With embeddings (the same choice as memory by relevance),
     rank by meaning too, and mix the two (hybrid search), which beats either alone.

@@ -149,8 +149,10 @@ Local-only mode (Settings → Privacy) leans on this: with it on, pockagent runs
 and sends nothing over the internet, so a chat can hold what you can't give a provider.
 
 Apple Intelligence runs a small model (about 3B parameters, a 4K window at launch) built into
-macOS, with nothing to download: an 8K window on macOS 27. pockagent reaches it through a Swift
-helper of its own (see [harnesses](harnesses.md#a-helper-for-apples-model)).
+macOS, with nothing to download: an 8K window on macOS 27, where it also sees images (AFM 3). An
+image costs it about 150 tokens however big it is, since the model scales every image to the same
+size first; providers that cut an image into tiles charge more for a bigger one. pockagent reaches
+it through a Swift helper of its own (see [harnesses](harnesses.md#a-helper-for-apples-model)).
 
 Because the server is an app you open and close, "can't connect" usually means it isn't running,
 not that you're offline, so the error says so and offers Start (`providers/local.ts`).

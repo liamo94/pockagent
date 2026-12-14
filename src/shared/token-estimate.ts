@@ -64,6 +64,8 @@ export function estimateDraft(
   seesImages = false,
   /** A document's text over this many tokens is searched, not sent whole (searchOver, 9.18). */
   searchedOver = Infinity,
+  /** What an image costs this model (ModelLimits.imageTokens: Apple's, 9.23). */
+  imageTokens = IMAGE_TOKENS,
 ): number {
   if (!text.trim() && attachments.length === 0) return 0
   const whole = (chars: number, name: string): number => Math.ceil((chars + name.length + 20) / CHARS_PER_TOKEN)
@@ -73,7 +75,7 @@ export function estimateDraft(
   }
   return attachments.reduce(
     (total, a, i) => {
-      if (a.kind === 'image') return total + IMAGE_TOKENS
+      if (a.kind === 'image') return total + imageTokens
       // An Office file goes as its text; until main has read it, its zipped size is a guess.
       if (a.kind === 'document') {
         const pictures =

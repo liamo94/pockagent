@@ -88,10 +88,10 @@ function partTokens(part: Part): number {
     case 'reasoning':
       return estimateTextTokens(part.text)
     case 'image':
-      return IMAGE_TOKENS
+      return imageTokens(part.providerOptions)
     case 'file':
       // A provider's prompt can say just "image" for the type.
-      if (part.mediaType.startsWith('image')) return IMAGE_TOKENS
+      if (part.mediaType.startsWith('image')) return imageTokens(part.providerOptions)
       if (part.mediaType === 'application/pdf') return pdfPages(part.providerOptions) * PDF_PAGE_TOKENS
       return fileTokens(part.data)
     case 'tool-call':
@@ -120,4 +120,10 @@ function fileTokens(data: unknown): number {
     if (data.type === 'text' && 'text' in data) return fileTokens(data.text)
   }
   return 0 // a URL or a file the provider already has: we can't see inside
+}
+
+/** What an image costs: as buildContext noted it for a model that prices images its own way (9.23), else the usual. */
+const imageTokens = (options: { [key: string]: Record<string, unknown> } | undefined): number => {
+  const noted = options?.[PDF_PAGES_OPTION]?.imageTokens
+  return typeof noted === 'number' ? noted : IMAGE_TOKENS
 }

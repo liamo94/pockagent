@@ -33,9 +33,11 @@ _Idea_ line says what it is.
 
 ## Models
 
-- **Apple Intelligence with images, reasoning and Apple's bigger model** (Phase 9). macOS 27's
-  Foundation Models framework takes images, reasons, calls tools and reaches Private Cloud
-  Compute; pockagent sends it text only.
+- **Apple Intelligence with images** (shipped, 9.23). On macOS 27 the on-device model sees images,
+  at about 150 tokens each.
+- **Apple's bigger model, Private Cloud Compute** (Ongoing, from 9.23; waits on Apple). 32K,
+  reasons, sees and calls tools, free within a quota, but it needs an entitlement Apple grants on
+  request. Then: a second Apple model, off in local-only mode, with tools and thinking levels.
   _Idea: one framework, two models: a small one on the device and a bigger one on Apple's
   servers, private by design._
 - **A second Claude Code login** (shipped, 8.16b). Add login signs in to another Claude account

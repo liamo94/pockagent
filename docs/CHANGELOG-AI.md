@@ -4,6 +4,26 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-14: Foundation Models on macOS 27 (9.23)
+
+macOS 27.2's framework, tried on this Mac:
+
+- **The on-device model is AFM 3** ("AFM 3 Core Advanced"), 8,192 tokens, and it **sees images**
+  (`model.capabilities.contains(.vision)`), holds to a schema, and calls tools; it doesn't reason.
+  Images go in a prompt as `Attachment(cgImage)`, or in a transcript as an `.attachment` segment.
+  We now send them (`native/helper/apple-model.swift`), at about 150 tokens each whatever the size.
+- **Private Cloud Compute** (`PrivateCloudComputeLanguageModel`) says it's available: 32,768 tokens,
+  reasons (`ContextOptions(reasoningLevel: .light/.moderate/.deep)`), sees, calls tools, with a
+  quota (`quotaUsage`). Using it needs the managed entitlement
+  `com.apple.developer.private-cloud-compute`: ad hoc–signed it fails with `ModelManagerError` 1046,
+  and with a developer identity but no entitlement the framework stops with "Missing entitlement".
+  Not offered until Apple grants it.
+- **Sessions run tools themselves.** A `Tool`'s `call` runs inside `streamResponse`. There's no way
+  to continue a transcript without a new prompt, and the executor channel's events can't be read
+  from outside. To hand a call to our own loop, a tool that throws stops the session, and the
+  next step is a new session with `.toolCalls` and `.toolOutput` in its transcript. Tried
+  on-device; not shipped (no tools for the 8K model).
+
 ## 2026-12-13: what the harnesses do on their own (Phase 9 Review 3)
 
 Checked without Liam's plans: Codex against a fake Responses server (a scratch `CODEX_HOME` whose

@@ -200,8 +200,34 @@ something, and paste the answer back where you were.
     off (with where to turn it on), a Mac that can't run it, or its model still downloading.
   - On-device only, not Private Cloud Compute. One model, "Apple Intelligence", in the pickers
     like any other, labelled "On this Mac", $0. Its window is what the framework says
-    (`contextSize`: 8K on macOS 27.2, 4K at launch), a quarter kept for the reply. No images, no
-    thinking, no tools yet.
+    (`contextSize`: 8K on macOS 27.2, 4K at launch), a quarter kept for the reply. No thinking or
+    tools; images from macOS 27 (9.23, below).
+  - **What macOS 27 added (9.23, Liam's choices):** this Mac's model is "AFM 3 Core Advanced", which
+    sees images, holds to a schema and can call tools; Private Cloud Compute
+    (`PrivateCloudComputeLanguageModel`: 32K, reasons, sees, calls tools, free within Apple's
+    quota) answers "available".
+    - **Images go to the on-device model** where the framework says it sees (`status` says
+      `images`): each of your turns' images, base64, go before its text, in the transcript and
+      the prompt. An image costs it about 150 tokens whatever its size (a 64-pixel icon and a
+      3000×3000 photo both measured that), so the model's limits say `imageTokens: 160` and
+      `buildContext` notes it on each image for the estimate (`IMAGE_TOKENS`, 1,600, would be a
+      fifth of its window).
+    - **No tools for it:** about 1,100 tokens of definitions on every request is too much of 8K.
+      Liam's answer was tools for Private Cloud Compute only.
+    - **Private Cloud Compute isn't offered:** it needs the managed entitlement
+      `com.apple.developer.private-cloud-compute`, which Apple grants on request (a form in the
+      developer account, with eligibility rules). Ad hoc–signed, it fails with `ModelManagerError`
+      1046; signed with Liam's Apple Development identity, the framework stops with "Missing
+      entitlement". Liam's answers for when it comes: a second Apple model in the picker that says it
+      runs on Apple's servers, off in local-only mode, pockagent's tools, and reasoning from the
+      chat's thinking level (light, moderate, deep).
+    - **How tools would work:** the framework runs a tool inside its session (a Swift `Tool`'s
+      `call`), where pockagent's loop runs tools itself, asking first. Proven on-device: a tool
+      whose `call` throws stops the session with the call in hand; the next step starts a new
+      session whose transcript ends with the call and its output (`.toolCalls`, `.toolOutput`),
+      prompted to go on. The executor API (`LanguageModelExecutorGenerationChannel`) looked like
+      a way to get one step at a time, but its events can only be written, not read: it's for
+      writing your own model backend.
   - Each reply runs the helper's `respond` with the chat as its turns, which the framework takes as
     a transcript, and streams the reply back: the first words in about a second and a half. The
     counts are the framework's own (`tokenCount`, from macOS 26.4), estimated before that. A

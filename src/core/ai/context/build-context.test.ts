@@ -33,6 +33,19 @@ const build = (messages: Message[], systemPrompt = '') =>
   buildContext({ messages, systemPrompt, loadAttachment: async () => null })
 
 describe('buildContext', () => {
+  it('notes what an image costs a model that prices them its own way (9.23)', async () => {
+    const photo = { id: 'p', kind: 'image' as const, name: 'p.png', mediaType: 'image/png', size: 4 }
+    const load = async () => ({ mediaType: 'image/png', data: new Uint8Array([1, 2, 3, 4]) })
+    const messages = [message('user', [{ type: 'text', text: 'What is it?' }], { attachments: [photo] })]
+    const noted = await buildContext({ messages, systemPrompt: '', loadAttachment: load, imageTokens: 160 })
+    expect(noted.messages[0]!.content).toMatchObject([
+      { type: 'file', mediaType: 'image/png', providerOptions: { pockagent: { imageTokens: 160 } } },
+      { type: 'text', text: 'What is it?' },
+    ])
+    const usual = await buildContext({ messages, systemPrompt: '', loadAttachment: load })
+    expect((usual.messages[0]!.content as { providerOptions?: unknown }[])[0]!.providerOptions).toBeUndefined()
+  })
+
   describe('pictures in Office files (8.10)', () => {
     const deck = {
       id: 'd',

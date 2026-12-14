@@ -147,7 +147,8 @@ Foundation Models framework. So pockagent has a small Swift program of its own, 
 - The chat goes in as JSON on stdin: the system prompt, the turns so far, and the schema of a reply
   shape. The helper hands the turns to the framework as a **transcript**, what a session would
   have said and heard, so the model sees a real conversation rather than one long message.
-  Images and PDFs can't go yet; they're named.
+  On macOS 27 its images go too, before the turn's text, as the model sees them (9.23); PDFs and
+  other files are named.
 - The reply comes back as JSON lines on stdout, one per piece as the model writes it, so it
   streams. The framework counts tokens itself (from macOS 26.4) and says its window.
 - A schema goes to the framework's **guided generation**, which only lets the model write what
@@ -170,6 +171,15 @@ would just fail. So for these commands the helper starts a copy of itself "discl
 itself, and macOS asks in the helper's own name ("pockagent"), with the reasons from the Info.plist
 linked into the binary (`native/helper/Info.plist`). macOS knows a program by its signature, so
 in development a rebuilt helper is a new program and may ask again.
+
+macOS 27 added a bigger model on Apple's servers, Private Cloud Compute, through the same
+framework. pockagent doesn't offer it yet: Apple grants it per developer (a managed entitlement,
+`com.apple.developer.private-cloud-compute`), and without it the framework refuses. Tools are the
+other gap. The framework runs a tool itself, inside its session, by calling Swift code you give it,
+where pockagent's agent loop wants the model to stop and hand the call back, so it can ask you
+first. A tool whose code stops the session does that, and the next step starts a new session from
+the transcript with the result in it. Proven on the on-device model; given only to Private Cloud
+Compute when it comes, since tool definitions would take an eighth of the small model's window.
 
 It's the same trick as the Claude Code wrapper, a few lines of `LanguageModelV4` around a program
 that isn't an API, but here we wrote the program. Until 7.13 pockagent went through a shortcut

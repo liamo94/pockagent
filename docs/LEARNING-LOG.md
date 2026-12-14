@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-14: what an image costs depends on the model (9.23 Apple's framework on macOS 27)
+
+- **A model sees an image at the size it chooses.** Apple's on-device model counted a 64-pixel
+  icon and a 3000×3000 photo at about 150 tokens each: it scales every image to one size before
+  reading it. Anthropic's and OpenAI's models cut a big image into tiles and charge for each, so a
+  photo costs 1,000 or more there. The same picture costs ten times more on one model than
+  another, and so does the detail it can see.
+- **Where tools run is a design choice.** An HTTP API returns "call this tool" and waits for the
+  app to send the result back, so the app can ask you first. Apple's framework calls the tool's
+  code itself, inside the session. Fitting that into pockagent's loop means stopping the session
+  at the call and starting a new one with the result in its transcript. The model doesn't know the
+  difference: it only ever sees a transcript.
+- **"On your device" and "on our servers" can be the same API.** Private Cloud Compute is one line
+  away from the on-device model in code, but it leaves the Mac, has a quota, and Apple decides
+  which developers can use it. Whether a request leaves the Mac is a fact about each model, not the app.
+
 ## 2026-12-14: a model doesn't need the whole document (9.18 Search long documents)
 
 - **Context is a budget, and a long document spends it on every message.** A 284,000-character

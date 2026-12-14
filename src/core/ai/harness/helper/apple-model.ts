@@ -12,14 +12,16 @@ import type { RunHelper } from './helper'
 /**
  * Apple Intelligence's on-device model, through the helper's `respond` (7.13), which runs it with
  * Apple's Foundation Models framework. The chat goes as its turns, which the framework takes as a
- * transcript, and the reply streams back. Text only: files are named, not sent. A reply shape is
- * held to its schema (guided generation). See docs/concepts/harnesses.md.
+ * transcript, and the reply streams back. Images go too on macOS 27, whose model sees them (9.23);
+ * other files are named, not sent. A reply shape is held to its schema (guided generation). See
+ * docs/concepts/harnesses.md.
  */
 
 /** What `respond` takes. */
 export interface AppleRequest {
   instructions: string | null
-  turns: { role: 'user' | 'assistant'; text: string }[]
+  /** Each of your turns' images go as base64, before its text (9.23). */
+  turns: { role: 'user' | 'assistant'; text: string; images?: string[] }[]
   maxTokens: number | null
   temperature: number | null
   schema: unknown
@@ -31,9 +33,11 @@ const CARRY_ON = 'Carry on from exactly where your last reply stopped.'
 /** The chat as `respond` takes it. */
 export function appleRequest(options: LanguageModelV4CallOptions): AppleRequest {
   const system = options.prompt.flatMap((m) => (m.role === 'system' ? [m.content] : []))
-  const turns = options.prompt.flatMap((m) =>
-    m.role === 'user' || m.role === 'assistant' ? [{ role: m.role, text: textOf(m.content) }] : [],
-  )
+  const turns: AppleRequest['turns'] = options.prompt.flatMap((m) => {
+    if (m.role !== 'user' && m.role !== 'assistant') return []
+    const images = m.role === 'user' ? imagesOf(m.content) : []
+    return [{ role: m.role, text: textOf(m.content), ...(images.length > 0 && { images }) }]
+  })
   if (turns.at(-1)?.role !== 'user') turns.push({ role: 'user', text: CARRY_ON })
   const format = options.responseFormat
   return {
@@ -45,12 +49,25 @@ export function appleRequest(options: LanguageModelV4CallOptions): AppleRequest 
   }
 }
 
-/** A turn's text, with a text file inlined and anything else named, since the model takes only text. */
-const textOf = (parts: Extract<LanguageModelV4Prompt[number], { role: 'user' | 'assistant' }>['content']): string =>
+type TurnParts = Extract<LanguageModelV4Prompt[number], { role: 'user' | 'assistant' }>['content']
+
+/** An image the helper can send: its bytes, which buildContext gives it, as base64. */
+const imageData = (part: TurnParts[number]): string | null =>
+  part.type === 'file' && part.mediaType.startsWith('image/') && part.data.type === 'data'
+    ? typeof part.data.data === 'string'
+      ? part.data.data
+      : Buffer.from(part.data.data).toString('base64')
+    : null
+
+/** A turn's images, in order. buildContext sends them only to a model that sees (macOS 27's). */
+const imagesOf = (parts: TurnParts): string[] => parts.flatMap((part) => imageData(part) ?? [])
+
+/** A turn's text, with a text file inlined and any other file named, since it can't go. */
+const textOf = (parts: TurnParts): string =>
   parts
     .flatMap((part) => {
       if (part.type === 'text') return part.text ? [part.text] : []
-      if (part.type !== 'file') return []
+      if (part.type !== 'file' || imageData(part) !== null) return []
       const name = part.filename ?? 'attachment'
       if (part.data.type === 'text') return [`<file name="${name}">\n${part.data.text}\n</file>`]
       return [`[${name} can’t be sent to Apple Intelligence]`]
