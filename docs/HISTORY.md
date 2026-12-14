@@ -504,4 +504,4 @@ each time.
   it. #233
 - **10.6 Suggestions in an empty chat:** up to four things to ask about the tab, Finder's files or
   what's copied, written by pockagent with no model call, plus saved prompts that fit; clicking one
-  attaches it and fills in the composer. #PR
+  attaches it and fills in the composer. #234
