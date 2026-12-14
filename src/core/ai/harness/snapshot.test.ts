@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,6 +61,21 @@ describe('snapshots of a folder Claude Code works in (9.16)', () => {
     expect(await snapshots.undo(turn, [])).toEqual({ restore: ['a.txt', 'b.txt'], yours: [], later: [] })
     expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('yours\n')
     expect(existsSync(join(dir, 'b.txt'))).toBe(false)
+  })
+
+  it('sees a same-size edit made in the second git last recorded the file', async () => {
+    const dir = repo()
+    // Git's entry for a.txt says 4 bytes at second `at`, and the index was written that second too.
+    const at = Math.floor(Date.now() / 1000) - 100
+    utimesSync(join(dir, 'a.txt'), at, at + 0.1)
+    git(dir, 'update-index', '--refresh')
+    utimesSync(join(dir, '.git', 'index'), at, at + 0.5)
+    const snapshots = new Snapshots({ dir: scratch('data') })
+    const before = await snapshots.take(dir, 'm1')
+    writeFileSync(join(dir, 'a.txt'), 'two\n')
+    utimesSync(join(dir, 'a.txt'), at, at + 0.7)
+    const { files } = await snapshots.finish(before, 'm1')
+    expect(files).toEqual([{ path: 'a.txt', status: 'modified', added: 1, removed: 1 }])
   })
 
   it('undoes later turns’ changes to the same files too, and leaves alone a file you changed since', async () => {

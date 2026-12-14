@@ -60,7 +60,9 @@ folders.
 2. **Tags.** Done (11.2): tags you give a chat from ⌘K's Tag chat… or its ⋯ menu, shown on rows,
    one tag at a time in the sidebar's filter, found by search, renamed and deleted in Settings →
    Tags. Hand-filed folders were dropped: "folder" already means a chat's working folder.
-3. **Search filters:** by model, date, and chats with attachments.
+3. **Search filters.** Done (11.3): `model:`, `has:`, `after:`/`before:`/`on:` and `#tag` in the
+   sidebar's search and Open chat…, applied by the store's search, with chips, a funnel menu and
+   ⌘K suggestions.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
 5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,
    from the usage log's `chat_id`. A temporary chat's (7.2) is logged too, but the chat is gone:

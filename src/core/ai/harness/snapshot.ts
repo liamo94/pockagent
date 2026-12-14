@@ -10,6 +10,7 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -270,11 +271,19 @@ export class Snapshots {
   /**
    * The working tree as a commit, without touching it: `git add -A` into a copy of the index (so
    * unchanged files aren't read again), then a tree and a commit, kept under refs/pockagent/.
+   *
+   * The copy keeps the index's time. Git trusts a file whose size and time (to the second) match
+   * its entry, unless the file is as new as the index, when it reads it again ("racily clean").
+   * A copy made now would look newer than a same-size edit made in the second the entry was
+   * recorded, so the edit was missed: the 9.16 test that failed now and then (found with 11.3).
    */
   private async commit(root: string, name: string): Promise<string> {
     const index = resolve(root, (await this.git(['rev-parse', '--git-path', 'index'], root)).trim())
     const scratch = join(tmpdir(), `pockagent-index-${name}-${process.pid}`)
-    await copyFile(index, scratch).catch(() => {})
+    await copyFile(index, scratch)
+      .then(() => stat(index))
+      .then(({ atime, mtime }) => utimes(scratch, atime, mtime))
+      .catch(() => {})
     try {
       const env = { GIT_INDEX_FILE: scratch, ...AUTHOR }
       await this.git(['add', '-A', '--', '.'], root, env)

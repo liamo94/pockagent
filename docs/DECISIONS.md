@@ -2510,6 +2510,29 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     sidebar showing it follows) or delete, with Undo. Renaming and deleting reach deleted chats
     too, so Undo of a delete doesn't bring an old name back.
   - **Not sent to the model:** a tag is for you, like the chat's title.
+- **Search filters** (11.3, `shared/search-filters.ts`; Liam's choices, all as recommended): words
+  in a search that narrow it instead of being searched for, as in Gmail or Slack, in the sidebar's
+  search and Open chat….
+  - **The words:** `model:opus`, `has:image` (or `attachment`, `pdf`, `file`, `link`, `folder`),
+    `after:`, `before:` and `on:` with a date (`2026-11-03`, a month `2026-11`, a year) or a word
+    (`today`, `yesterday`, `last week`, `last month`, quoted or not), and `#tax` for a tag (11.2).
+    Each narrows the search further; with nothing else typed they list the chats that pass,
+    newest first. A word that isn't a filter (`has:nothing`, `after:soon`) is searched for as text.
+  - **What they match:** `model:` is any reply in the chat by a model whose ID or provider has that
+    word ("opus", "gpt-5", "openai"), from each reply's own model, so a chat that moved from Opus
+    to GPT matches both. `has:` is an attachment of that kind in any message: `file` is text,
+    documents and audio; `link` a web page; linked chats, skills and the app chip aren't
+    attachments here. Dates go by the chat's last message, on this Mac's clock: `after:` is from
+    the start of that day, month or year, `before:` up to it, `on:` within it; `last week` and
+    `last month` are the 7 and 30 days up to today.
+  - **In SQL:** the store applies them to each of its queries (titles, messages), so a query's
+    limit counts only chats that pass. Chats found by their folder or tag name (8.7) come after
+    only when the window can check the filters itself (tags and dates), not with `model:` or `has:`.
+  - **Shown as chips** under the sidebar's search, each with × to take it out, and a funnel button
+    in the search box lists them (attachments, Today/Last 7 days/Last 30 days, the models your
+    chats use, your tags): picking one types it in, so the search reads the same either way.
+    ⌘K's Open chat… suggests how to finish one you're typing (`has:p` → `has:pdf`, `model:` → your
+    models, `#` → your tags), and its heading names the filters ("Matching chats · Model: opus").
   - **Search lists active chats first,** then archived ones, each by how well they match (title
     matches first), in the sidebar and ⌘K, with an Archived icon on those rows. Archived chats
     are put last inside each query too, before its limit (20 title matches, 50 message matches),

@@ -22,6 +22,7 @@ import {
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { movePinned, pinnedChats, sidebarOrder } from '@shared/recent-chats'
+import { parseSearch, passesHere } from '@shared/search-filters'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -34,6 +35,7 @@ import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { FilterIcon } from './FilterIcon'
 import { Highlight } from './Highlight'
+import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
 import { StatusDot } from './StatusDot'
 
@@ -181,8 +183,17 @@ export function Sidebar() {
   const allChats = useStore((s) => s.chats)
   const projects = useStore((s) => s.projects)
   const filter = useStore((s) => s.chatFilter)
-  const [query, setQuery] = useState('')
+  // When you last changed the search, for its date filters' "today" (11.3).
+  const [search, setSearch] = useState({ query: '', at: 0 })
+  const query = search.query
+  const setQuery = (next: string): void => setSearch({ query: next, at: Date.now() })
   const results = useSearch(query)
+  const searchBox = useRef<HTMLInputElement>(null)
+  // A filter picked from the menu or taken out by its chip (11.3), with the search ready for more.
+  const changeSearch = (next: string): void => {
+    setQuery(next)
+    searchBox.current?.focus()
+  }
   const [showArchived, setShowArchived] = useState(false)
 
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
@@ -196,12 +207,17 @@ export function Sidebar() {
     const chat = chats.find((c) => c.id === r.chatId)
     return chat ? [{ chat, snippet: r.snippet }] : []
   })
-  // Chats whose project or folder matches come after (8.7): "mangle" finds the ones in ~/dev/mangle.
+  // Chats whose project, folder or tag matches come after (8.7, 11.2): "mangle" finds the ones in
+  // ~/dev/mangle. Only by the text searched for, and only those passing its filters (11.3).
+  const { text, filters } = parseSearch(query, search.at)
   const found = results
     ? [
         ...searched,
         ...listed
-          .filter((c) => !searched.some((f) => f.chat.id === c.id) && placeMatches(c, query, projects))
+          .filter(
+            (c) =>
+              !searched.some((f) => f.chat.id === c.id) && passesHere(c, filters) && placeMatches(c, text, projects),
+          )
           .map((chat) => ({ chat, snippet: null })),
       ]
     : []
@@ -215,12 +231,15 @@ export function Sidebar() {
         <div className="flex items-center gap-1.5 rounded-md border bg-card px-2">
           <SearchIcon className="size-3.5 text-muted-foreground" />
           <input
+            ref={searchBox}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
             className="h-7 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
+          <FilterMenu query={query} onChange={setQuery} input={searchBox} />
         </div>
+        <FilterChips query={query} at={search.at} onChange={changeSearch} />
         {filter?.kind === 'project' && <NewChatInProject projectId={filter.id} />}
       </div>
       <div className="flex-1 overflow-y-auto px-2 pb-2">
