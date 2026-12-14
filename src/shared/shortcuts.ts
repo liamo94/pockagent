@@ -68,11 +68,13 @@ export function typesText(keys: string): boolean {
 /**
  * Keys that move or delete in a text box: ⌫ or an arrow with ⌘, ⌥ or ⇧, like ⌘⌫ (delete to the
  * start of the line) or ⌥← (back a word). While a text box you're in has text, they go to it
- * rather than to a command.
+ * rather than to a command. ⌥⌘↑ and ⌥⌘↓ don't: a text box does nothing more with them than with
+ * ⌘↑ and ⌘↓, so they stay next and previous chat (11.6) while you type.
  */
 export function editsText(keys: string): boolean {
   const modifiers = keys.split('+')
   const key = modifiers.pop()!
+  if (keys === 'Alt+Command+Up' || keys === 'Alt+Command+Down') return false
   return ['Backspace', 'Left', 'Right', 'Up', 'Down'].includes(key) && !modifiers.includes('Control')
 }
 

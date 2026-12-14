@@ -75,6 +75,9 @@ export interface CommandContext {
   sidebarHidden: boolean
   /** Every chat, archived ones too, most recently active first. */
   chats: Chat[]
+  /** The chat below the open one in the sidebar, and the one above (11.6), or null at an end. */
+  chatBelow: string | null
+  chatAbove: string | null
   /** The newest chat with a reply you haven't seen, apart from this one. */
   nextUnreadChatId: string | null
   /** How many chats have a reply or a summary running. */
@@ -280,6 +283,25 @@ export const COMMANDS = [
     repeats: true,
   },
   ...CHAT_NUMBERS.map(goToChat),
+  // Down and up the sidebar (11.6), where ⌃Tab goes by use. ⌥↓ and ⌥↑ do the same for messages.
+  {
+    id: 'next-chat',
+    title: 'Next chat in the sidebar',
+    runsIn: 'window',
+    shortcut: 'Alt+Command+Down',
+    when: (ctx) => !!ctx.chatBelow,
+    inPalette: false,
+    repeats: true,
+  },
+  {
+    id: 'previous-chat',
+    title: 'Previous chat in the sidebar',
+    runsIn: 'window',
+    shortcut: 'Alt+Command+Up',
+    when: (ctx) => !!ctx.chatAbove,
+    inPalette: false,
+    repeats: true,
+  },
   {
     id: 'next-unread-chat',
     title: 'Next unread chat',

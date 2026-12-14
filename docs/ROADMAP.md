@@ -63,11 +63,9 @@ folders.
 5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,
    from the usage log's `chat_id`. A temporary chat's (7.2) is logged too, but the chat is gone:
    show those as "Temporary chats", with nothing to open.
-6. **Next and previous chat.** ⌃Tab goes in the order you used chats; add a pair of shortcuts that
-   go down and up the sidebar instead, and keep going while held (`repeats`), like ⌥↑ and ⌥↓ do
-   for messages. ⌥⌘↑ and ⌥⌘↓ look free (⌃↑ and ⌃↓ are Mission Control's), but `editsText` gives
-   arrows with ⌘ or ⌥ to a text box that has text, so either let these through or pick other keys.
-   Check them against macOS and our menu, as the other defaults were. Cheap, so it can go any time.
+6. **Next and previous chat.** Done (11.6): ⌥⌘↓ and ⌥⌘↑ go down and up what the sidebar shows
+   (pinned first, within its filter), keep going while held, stop at the ends, and work while you
+   type.
 7. **Backups and restore.** Copy `chats.sqlite` (SQLite's backup API, so a write in progress is
    safe), the prompts' files and settings to a folder you pick, on a schedule, keeping the last
    few. Restore from Settings, and offer it on first launch when a backup folder is found. Keys are

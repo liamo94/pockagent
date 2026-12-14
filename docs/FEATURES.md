@@ -196,8 +196,8 @@ code (closing fences, ↩ and Tab inside a code block).
 
 - **Quick switching** (shipped). ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump
   to pinned chats, then the newest.
-- **Next and previous chat** (Phase 11). Hold a key and press ↑ or ↓ to move down and up the
-  sidebar, for when you want the chat below rather than the one you used last.
+- **Next and previous chat** (shipped, 11.6). ⌥⌘↓ and ⌥⌘↑ move down and up the sidebar, and
+  keep going while held, for when you want the chat below rather than the one you used last.
 - **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
   where each chat is, and ⌘K finds chats by folder.
 - **Chats without a folder** (Ongoing), as a choice in the sidebar's filter.

@@ -45,6 +45,8 @@ const base: CommandContext = {
   pinned: false,
   sidebarHidden: false,
   chats: [],
+  chatBelow: null,
+  chatAbove: null,
   nextUnreadChatId: null,
   runningChats: 0,
   deletedChat: null,

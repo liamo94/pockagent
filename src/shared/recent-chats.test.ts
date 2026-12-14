@@ -6,6 +6,7 @@ import {
   movePinned,
   sidebarOrder,
   stepChatCycle,
+  stepDown,
   stepThrough,
   touchRecent,
   type ChatCycle,
@@ -46,6 +47,15 @@ describe('sidebarOrder', () => {
   it('puts pinned chats first in their order, then the rest as they come', () => {
     const chats = [chat('a'), chat('b', false, 2), chat('c'), chat('d', false, 0), chat('e', true, 1)]
     expect(sidebarOrder(chats).map((c) => c.id)).toEqual(['d', 'b', 'a', 'c'])
+  })
+})
+
+describe('stepDown', () => {
+  it('stops at either end', () => {
+    expect(stepDown(['a', 'b'], 'a', -1)).toBeNull()
+    expect(stepDown(['a', 'b'], 'a', 1)).toBe('b')
+    expect(stepDown(['a', 'b'], 'b', 1)).toBeNull()
+    expect(stepDown([], null, 1)).toBeNull()
   })
 })
 
