@@ -516,4 +516,4 @@ each time.
 - **Review 2** of group B: clipboard history deletes what's past a week without waiting for a new
   copy; a spoken message queued behind a reply gets its own reply read aloud. #238
 - **10.5 pockagent:// links:** `ask`, `quick` and `chat/<id>` fill in a new chat or the quick box, or
-  open a chat, and never send by themselves; ⌘K → Copy link to chat. #PR
+  open a chat, and never send by themselves; ⌘K → Copy link to chat. #239
