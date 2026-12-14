@@ -404,6 +404,7 @@ function BackupsRow() {
             size="sm"
             variant="outline"
             aria-label="Turn off backups, keeping the ones made"
+            disabled={busy}
             onClick={() => reportErrors(api.settings.update({ backupFolder: null }))}
           >
             Turn off

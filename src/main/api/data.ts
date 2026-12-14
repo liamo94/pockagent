@@ -1,4 +1,4 @@
-import { open, readFile } from 'node:fs/promises'
+import { open, readFile, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app } from 'electron'
 import type { ImportUndo } from '@core/storage/chat-store'
@@ -36,12 +36,17 @@ export const dataApi = ({ store, chatWindow, emit }: AppContext): ApiGroups['dat
       })
       if (!path) return null
       const file = await open(path, 'w')
+      let chats: number
       try {
-        const chats = await writeExport(store, async (chunk) => void (await file.write(chunk)), { chatIds: some })
-        return { file: basename(path), chats }
-      } finally {
+        chats = await writeExport(store, async (chunk) => void (await file.write(chunk)), { chatIds: some })
+      } catch (error) {
+        // Half an export (a full disk, say) would only fail to import later.
         await file.close()
+        await rm(path, { force: true })
+        throw error
       }
+      await file.close()
+      return { file: basename(path), chats }
     },
     pickImport: async () => {
       const [path] = await chatWindow.openDialog({

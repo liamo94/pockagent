@@ -33,7 +33,13 @@ export function confirmImport(): void {
           label: 'Undo',
           onClick: () =>
             void api.data.undoImport().then(
-              () => toast('Import undone.'),
+              async () => {
+                // A chat it added may be the one on screen.
+                const open = useStore.getState().currentChatId
+                if (open && !(await api.chats.list()).some((c) => c.id === open))
+                  await useStore.getState().openChat(null)
+                toast('Import undone.')
+              },
               (error: Error) => toast.error(error.message),
             ),
         },

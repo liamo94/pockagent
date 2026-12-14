@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { applyKey, opensWith } from './encryption'
@@ -38,6 +39,30 @@ export interface BackupInfo {
   chats: number
   /** How many of the database's migrations it had: an older app can't open a newer one's. */
   schema: number
+  /** Which key it opens with (keyId), or null for one made before backups said. */
+  keyId: string | null
+}
+
+/**
+ * Says which key a backup opens with, without giving the key away (it's 32 random bytes), so a
+ * list of backups needn't open each one: in iCloud Drive that would download them all.
+ */
+export const keyId = (key: string): string =>
+  createHash('sha256').update(`pockagent backup ${key}`).digest('hex').slice(0, 16)
+
+/**
+ * The backups in `folder` made with this key, newest first: another Mac backing up to the same
+ * folder has its own, and the ones from before a new recovery code (7.20) are left as they are.
+ */
+export const ownBackups = (folder: string, key: string): BackupInfo[] =>
+  listBackups(folder).filter((b) => b.keyId === null || b.keyId === keyId(key))
+
+/** Why a backup folder can't be written to, as a sentence, or the error as it was. */
+const folderError = (error: unknown, folder: string): Error => {
+  const code = (error as NodeJS.ErrnoException).code
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS')
+    return new Error(`pockagent can’t write to your backup folder (${folder}). Choose another in Settings → Data.`)
+  return error instanceof Error ? error : new Error(String(error))
 }
 
 /**
@@ -67,9 +92,10 @@ export const backupName = (d: Date): string =>
 export const backupDue = (last: number | null, now: number): boolean => last === null || now - last >= BACK_UP_EVERY
 
 /**
- * Makes a backup in `folder`, then removes all but the newest KEEP_BACKUPS there (only folders
- * that are backups). `copy` is copyChats, in a worker thread in the app. A copy the key doesn't
- * open is removed again, and throws.
+ * Makes a backup in `folder`, then removes all but the newest KEEP_BACKUPS made with this key
+ * there (only folders that are backups). `copy` is copyChats, in a worker thread in the app. A copy
+ * the key doesn't open is removed again, and throws; an old one that won't go stays, as the new
+ * one is made.
  */
 export async function backUp({
   dataDir,
@@ -88,23 +114,35 @@ export async function backUp({
   let name = backupName(now)
   for (let n = 2; existsSync(join(folder, name)); n++) name = `${backupName(now)} ${n}`
   const path = join(folder, name)
-  mkdirSync(path)
+  try {
+    mkdirSync(path)
+  } catch (error) {
+    throw folderError(error, folder)
+  }
+  let info: BackupInfo
   try {
     const chats = await copy(join(dataDir, 'chats.sqlite'), key, join(path, 'chats.sqlite'))
     if (!opensWith(join(path, 'chats.sqlite'), key)) throw new Error('The backup’s copy of your chats didn’t open.')
     const settings = join(dataDir, 'settings.json')
     if (existsSync(settings)) copyFileSync(settings, join(path, 'settings.json'))
-    const info: BackupInfo = { path, name, madeAt: now.getTime(), chats, schema: MIGRATIONS.length }
+    info = { path, name, madeAt: now.getTime(), chats, schema: MIGRATIONS.length, keyId: keyId(key) }
+    const { madeAt, schema } = info
     writeFileSync(
       join(path, MANIFEST),
-      JSON.stringify({ format: FORMAT, schema: MIGRATIONS.length, madeAt: info.madeAt, chats }, null, 2),
+      JSON.stringify({ format: FORMAT, schema, madeAt, chats, keyId: info.keyId }, null, 2),
     )
-    for (const old of listBackups(folder).slice(KEEP_BACKUPS)) rmSync(old.path, { recursive: true, force: true })
-    return info
   } catch (error) {
     rmSync(path, { recursive: true, force: true })
-    throw error
+    throw folderError(error, folder)
   }
+  for (const old of ownBackups(folder, key).slice(KEEP_BACKUPS)) {
+    try {
+      rmSync(old.path, { recursive: true, force: true })
+    } catch {
+      // Tried again after the next backup.
+    }
+  }
+  return info
 }
 
 /** The backup in `path`, or null if it isn't one. */
@@ -120,6 +158,7 @@ export function readBackup(path: string): BackupInfo | null {
       madeAt: manifest.madeAt,
       chats: typeof manifest.chats === 'number' ? manifest.chats : 0,
       schema: typeof manifest.schema === 'number' ? manifest.schema : 0,
+      keyId: typeof manifest.keyId === 'string' ? manifest.keyId : null,
     }
   } catch {
     return null
@@ -160,7 +199,9 @@ const CHATS_FILES = ['chats.sqlite', 'chats.sqlite-wal', 'chats.sqlite-shm', 'ch
  * aside what was there (`chats-before-restore-<date>.sqlite`, with a copy of its key, and
  * `settings-before-restore-<date>.json`), so nothing is lost. Its key from the recovery code
  * becomes the key, if it came with one. Resolves to the name the old chats were given, or null
- * when nothing was waiting (or the backup has gone, which cancels it).
+ * when nothing was waiting (or the backup has gone, which cancels it). The backup is copied in
+ * before anything is set aside, so one that can't be read (iCloud Drive offline, say) throws with
+ * today's chats still in place.
  */
 export function finishRestore(dataDir: string, now = new Date()): string | null {
   const pending = pendingPath(dataDir)
@@ -177,6 +218,19 @@ export function finishRestore(dataDir: string, now = new Date()): string | null 
     rmSync(newKey, { force: true })
     return null
   }
+  const incoming = join(dataDir, 'chats.sqlite.restoring')
+  const backupSettings = join(backup.path, 'settings.json')
+  let newSettings: Buffer | null
+  try {
+    newSettings = existsSync(backupSettings) ? readFileSync(backupSettings) : null
+    copyFileSync(join(backup.path, 'chats.sqlite'), incoming)
+  } catch (error) {
+    rmSync(incoming, { force: true })
+    rmSync(newKey, { force: true })
+    // The code ("EACCES"), not the message, which spells out both paths.
+    const why = (error as NodeJS.ErrnoException).code ?? (error as Error).message
+    throw new Error(`The backup couldn’t be read (${why}), so your chats are as they were.`, { cause: error })
+  }
   const date = now.toISOString().slice(0, 10)
   let name = `chats-before-restore-${date}`
   for (let n = 2; existsSync(join(dataDir, `${name}.sqlite`)); n++) name = `chats-before-restore-${date}-${n}`
@@ -186,11 +240,11 @@ export function finishRestore(dataDir: string, now = new Date()): string | null 
   }
   const key = join(dataDir, 'database.key')
   if (existsSync(key)) copyFileSync(key, join(dataDir, `${name.replace('chats', 'database')}.key`))
-  copyFileSync(join(backup.path, 'chats.sqlite'), join(dataDir, 'chats.sqlite'))
+  renameSync(incoming, join(dataDir, 'chats.sqlite'))
   const settings = join(dataDir, 'settings.json')
-  if (existsSync(join(backup.path, 'settings.json'))) {
+  if (newSettings) {
     if (existsSync(settings)) renameSync(settings, join(dataDir, `${name.replace('chats', 'settings')}.json`))
-    copyFileSync(join(backup.path, 'settings.json'), settings)
+    writeFileSync(settings, newSettings)
   }
   if (existsSync(newKey)) renameSync(newKey, key)
   return `${name}.sqlite`

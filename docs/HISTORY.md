@@ -530,13 +530,15 @@ Phase 9, so they wait for release signing.
   earlier one changing could print instead), and never installs over a `pockagent` of your own;
   Phase 10 leaves ROADMAP. #242
 
-## Phase 11: Organizing chats (from 14 December 2026)
+## Phase 11: Organizing chats (14 December 2026)
 
-Planned with Liam before any code, in ROADMAP.md until the phase ends: four groups, a review after
-each. A, moving around (pins, next and previous, back and forward, archiving by itself); B, finding
-(folders or tags, search filters, cost by chat); C, keeping things (exporting part of a chat, a
-vault, bookmarks); D, data in and out (JSON export and import, selecting several chats, backups).
-Import is tried on Liam's own exports, in a scratch data folder.
+Planned with Liam before any code, in ROADMAP.md until the phase ended: four groups, a review after
+each (the fourth's the end-of-phase review). A, moving around (pins, next and previous, back and
+forward, archiving by itself); B, finding (tags, search filters, cost by chat); C, keeping things
+(exporting part of a chat, a vault, bookmarks); D, data in and out (export everything and import
+it, selecting several chats, backups). Pins dropped star, tags were chosen over hand-filed
+folders, and importing ChatGPT and Claude exports moved to Later, so Liam's own exports were never
+needed. Backups, exports and the vault were tried in scratch folders only.
 
 - **11.1 Pinned chats:** a Pinned section at the top of the sidebar, in the order you pin them
   (drag or Move up/down), from the ⋯ menu and ⌘K with Undo; ⌘1 to ⌘9 go to pinned chats first;
@@ -607,3 +609,13 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   swaps them in at a restart, setting today's aside, and asks for the recovery code for another
   Mac's. Settings rows with several buttons put them under the hint, so the small window doesn't
   squeeze it. #258
+- **End-of-phase review** (also group D's): importing your own export after Delete all chats
+  brings the chats back, where it said everything in it was here already; an import's Undo also
+  takes what you sent since under its messages, and leaves a chat of it on screen; an export that
+  fails partway is removed. Backups go by each Mac's key, so two Macs sharing a folder keep their
+  own day and their own 7; an old backup that won't go no longer costs the new one; a folder that
+  can't be written to says so in a sentence, once; Restore's list doesn't open (download) each
+  backup, and moves with the arrow keys; a backup that can't be read at launch leaves today's
+  chats in place; in dev, Restore quits rather than restarting into a dev server that's gone.
+  Chats picked in the sidebar are let go when it goes (Settings, the small window), and Delete
+  all chats leaves Settings open. Phase 11 leaves ROADMAP. #PR

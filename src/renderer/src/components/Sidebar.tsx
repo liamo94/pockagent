@@ -217,8 +217,10 @@ export function Sidebar() {
   const selection = useStore((s) => s.chatSelection)
   const setChatSelection = useStore((s) => s.setChatSelection)
   const list = useRef<HTMLDivElement>(null)
-  // What's picked goes with what the list shows: a new search or filter starts again.
-  useEffect(() => setChatSelection(NO_SELECTION), [query, filter, setChatSelection])
+  // What's picked goes with what the list shows: a new search or filter starts again, and so does
+  // leaving the list (Settings, the small window), so ⌘K's Tag chat… and Esc never act on chats
+  // you can't see.
+  useEffect(() => () => setChatSelection(NO_SELECTION), [query, filter, setChatSelection])
 
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
   const placeOf = (chat: Chat): string | null => (filter ? null : chatPlace(chat, projects))

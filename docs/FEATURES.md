@@ -234,6 +234,9 @@ code (closing fences, ↩ and Tab inside a code block).
   chat, where the vault keeps a copy.
 - **Export everything** (shipped, 11.4). Your chats and setup as one zip, from Settings → Data or
   ⌘K, and imported again here or on another Mac, adding only what isn't there, with Undo.
+- **Import a big export** (Ongoing, from the end-of-phase review of Phase 11). Importing holds
+  the whole zip in memory, unpacked too, so an export with gigabytes of images could fail. Read
+  it a file at a time.
 - **Import ChatGPT and Claude exports** (Later). So your history can live in one place: their
   chats, as ordinary chats tagged #chatgpt or #claude, with their dates, and ChatGPT's edits as
   versions.

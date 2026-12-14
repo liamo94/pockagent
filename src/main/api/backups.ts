@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { readBackup, restoreKeyPath, stageRestore } from '@core/storage/backups'
 import { saveKey } from '@core/storage/database-key'
@@ -21,7 +22,7 @@ export const backupsApi = ({
   dataDir,
   databaseKey,
 }: AppContext): ApiGroups['backups'] => ({
-  last: async () => backups.list()[0] ?? null,
+  last: async () => backups.last(),
   pickFolder: async () => {
     const [folder] = await chatWindow.openDialog({
       properties: ['openDirectory', 'createDirectory'],
@@ -53,16 +54,20 @@ export const backupsApi = ({
     const chats = join(backup.path, 'chats.sqlite')
     // Another Mac's, or from before a new recovery code (7.20): its code opens it, and its key
     // waits beside it to take over at the restart.
-    if (!opensWith(chats, databaseKey())) {
+    if (opensWith(chats, databaseKey())) {
+      // A key left from a restore that didn't go ahead would take over from this Mac's.
+      rmSync(restoreKeyPath(dataDir), { force: true })
+    } else {
       if (typeof code !== 'string' || !code.trim()) throw new Error('This backup needs its recovery code.')
       const key = keyFromRecoveryCode(code)
       if (!opensWith(chats, key)) throw new Error('That recovery code doesn’t open this backup.')
       await saveKey(dataDir, key, await keychain(), restoreKeyPath(dataDir))
     }
     stageRestore(dataDir, backup.path)
-    // The swap happens as the app starts again (finishRestore), before the chats are opened.
+    // The swap happens as the app starts again (finishRestore), before the chats are opened. In
+    // dev, a relaunched app would look for a dev server that quits with it: run `pnpm dev` again.
     setTimeout(() => {
-      app.relaunch()
+      if (!dev) app.relaunch()
       app.quit()
     }, 300)
   },
