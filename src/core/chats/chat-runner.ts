@@ -13,6 +13,7 @@ import {
 import { sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
+import { isSearched, searchOver } from '@shared/retrieval'
 import { levelToSend } from '@shared/reasoning'
 import { randomUUID } from 'node:crypto'
 import type {
@@ -61,6 +62,8 @@ import {
 } from '../ai/harness/claude-code/tools'
 import { skillsText, skillTool } from '../ai/skills/skill-tool'
 import { rememberTool } from '../ai/tools/remember'
+import { documentTools } from '../ai/tools/documents'
+import { documentText, indexOf } from '../ai/context/retrieval'
 import { runCodeTool, type RunJavaScript } from '../ai/tools/run-code'
 import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
 import { estimateUsage, sumUsage, withPrice } from '../ai/usage'
@@ -618,6 +621,10 @@ export class ChatRunner {
       }
     }
     const tools = this.toolsFor(model, chat)
+    // A long document goes as its outline, for the model to search (9.18): then it gets the tools.
+    const over = searchOver((await this.infoOf(model))?.limits)
+    if (tools.length > 0 && branch.some((m) => m.attachments.some((a) => isSearched(a, over))))
+      tools.push(...this.documentTools(chat.id))
 
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
@@ -1257,6 +1264,22 @@ export class ChatRunner {
     })
   }
 
+  /** search_document and read_document (9.18), over the documents attached to `chatId`. */
+  private documentTools(chatId: string): Tool[] {
+    return documentTools({
+      documents: async () => {
+        const messages = await this.deps.store.listMessages(chatId)
+        const found = []
+        for (const a of messages.flatMap((m) => m.attachments)) {
+          if (!['pdf', 'document', 'audio', 'page', 'text'].includes(a.kind)) continue
+          const stored = await this.deps.store.getAttachmentData(a.id).catch(() => null)
+          if (stored) found.push({ name: a.name, index: indexOf(a.id, documentText(a, stored)) })
+        }
+        return found
+      },
+    })
+  }
+
   /** The remember tool (9.21): saves to your memory, and tells the UI, which reloads it. */
   private readonly remember = rememberTool({
     listMemories: () => this.deps.store.listMemories(),
@@ -1300,6 +1323,12 @@ export class ChatRunner {
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools(chat, chat.model),
       pdfPages: pdfPageLimit(model),
+      // Searched with tools where the model gets ours (the run adds them); otherwise each message
+      // brings its passages (9.18). Claude Code working in the folder has only its own tools.
+      documents: {
+        over: searchOver(model?.limits),
+        tools: !this.worksIn(chat, chat.model) && this.toolsFor(chat.model, chat).length > 0,
+      },
       seesImages: seesImages(model),
       loadPictures: this.deps.loadPictures,
       memory: chat.usesMemory ? await store.listMemories() : [],

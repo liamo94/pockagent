@@ -192,6 +192,8 @@ export interface ChatStore {
    * message, or null when there's no such file.
    */
   setDocumentPictures(attachmentId: string, send: boolean): Promise<{ chatId: string; messageId: string } | null>
+  /** Sends a long document whole from now on (true), or has it searched (9.18). Null when it isn't in a chat. */
+  setSendWhole(attachmentId: string, whole: boolean): Promise<{ chatId: string; messageId: string } | null>
   /** An attachment's contents, and for a PDF the text read from it (empty for a scan). */
   getAttachmentData(
     id: string,

@@ -156,6 +156,7 @@ export const attachmentsApi = ({
       return pictures.read(id, data, paths)
     },
     sendPictures: (id, send) => chats.sendPictures(id, send),
+    sendWhole: (id, whole) => chats.sendWhole(id, whole),
     describeImage: (mediaType, data, chatId) => chats.describeImage(chatId, { mediaType, data }),
     describeSentImage: (id) => chats.describeSentImage(id),
     open: async (file, how) => {

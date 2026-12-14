@@ -139,10 +139,16 @@ code (closing fences, ↩ and Tab inside a code block).
   scanned PDF from the composer leaves the Mac reading up to 100 of its pages.
 - **Read a failed scan again** (Ongoing, from Review 4 of Phase 8). A scan Vision couldn't read
   goes as the text it has from then on; its chip could offer to try again.
-- **Search long documents** (Phase 9). A PDF past the model's page limit goes as all its text. Searching it and
-  sending only the passages that match each question would keep the context small.
-  _Idea: retrieval (RAG): split a document into chunks, find the ones closest to the question,
-  and send only those._
+- **Search long documents** (shipped, 9.18). A document too long for a quarter of the model's room
+  goes as its outline: the model searches it and reads passages with tools, or each message brings
+  the passages that match it. The chip's menu can send all of it.
+  _Idea: retrieval. Cut a document into passages, find the ones that match, send only those._
+- **Search long documents by meaning** (Ongoing, from 9.18). Keyword search misses a different
+  word for the same thing; embeddings would find it.
+- **Say "searched" before sending** (Ongoing, from 9.18). On the composer's chip, with Send all of
+  it there.
+- **A searched document's pictures** (Ongoing, from 9.18). Send a Word or PowerPoint file's pictures
+  with the passages the model reads.
 - **Pictures in Office files** (shipped, 8.10). A Word or PowerPoint file's pictures go to models
   that see, each after the text where it sat, and its charts go to every model as tables of their
   numbers.

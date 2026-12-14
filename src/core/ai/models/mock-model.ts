@@ -332,6 +332,16 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'Let me look at your reminders. ',
     toolCall: { toolName: 'list_reminders', input: {} },
   },
+  'search-document': {
+    about: 'searches the chat’s long document for the rest of your message with search_document (9.18)',
+    text: 'I’ll search the document. ',
+    toolCall: { toolName: 'search_document', input: { query: 'notice' } },
+  },
+  'read-document': {
+    about: 'reads the passage numbers after the word with read_document, like “read-document 3 5” (9.18)',
+    text: 'I’ll read those passages. ',
+    toolCall: { toolName: 'read_document', input: { from: 1 } },
+  },
   'add-reminder': {
     about: 'adds the rest of your message as a reminder with add_reminder, which asks first (9.10)',
     text: 'I’ll add that. ',
@@ -526,8 +536,9 @@ export function exampleOf(schema: Record<string, unknown>, key = 'value'): unkno
 const hasImage = (prompt: LanguageModelV4Prompt): boolean =>
   prompt.some((m) => m.role === 'user' && m.content.some((p) => p.type === 'file' && p.mediaType.startsWith('image/')))
 
+/** What you typed: a message's last text, after any attachments, which go first (buildContext). */
 const textOf = (message: LanguageModelV4Prompt[number] | undefined): string =>
-  message?.role === 'user' ? message.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('') : ''
+  message?.role === 'user' ? (message.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).at(-1) ?? '') : ''
 
 const firstWord = (text: string): string => text.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
 
@@ -634,6 +645,12 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   const fact = message.trim().split(/\s+/).slice(1).join(' ')
   if (scenario?.toolCall?.toolName === 'remember' && fact)
     return { ...scenario, toolCall: { toolName: 'remember', input: { fact } } }
+  // "search-document notice period" searches for "notice period"; "read-document 3 5" reads 3 to 5 (9.18).
+  if (scenario?.toolCall?.toolName === 'search_document' && fact)
+    return { ...scenario, toolCall: { toolName: 'search_document', input: { query: fact } } }
+  const [from, to] = fact.split(' ').map(Number)
+  if (scenario?.toolCall?.toolName === 'read_document' && from)
+    return { ...scenario, toolCall: { toolName: 'read_document', input: { from, ...(to && { to }) } } }
   // "add-reminder Call Sam" adds "Call Sam" (9.10).
   if (scenario?.toolCall?.toolName === 'add_reminder' && fact)
     return { ...scenario, toolCall: { toolName: 'add_reminder', input: { title: fact } } }

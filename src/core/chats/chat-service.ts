@@ -443,6 +443,16 @@ export class ChatService {
   }
 
   /**
+   * Sends a long document whole from now on, or has it searched again (9.18). Like sendPictures,
+   * the next reply misses the prompt cache from that message on.
+   */
+  async sendWhole(attachmentId: string, whole: boolean): Promise<void> {
+    const changed = await this.deps.store.setSendWhole(attachmentId, whole)
+    if (!changed) throw new Error('That file is no longer in the chat.')
+    this.deps.emit({ type: 'messages-changed', chatId: changed.chatId })
+  }
+
+  /**
    * Has a model that can see describe an image, for models that can't (6.29): the small model
    * beside your model for new chats, or the chat's, if it sees (pickDescriber). Its cost goes under
    * `chatId` ('' for a new chat). Resolves to the description.

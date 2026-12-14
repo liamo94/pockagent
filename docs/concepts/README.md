@@ -10,6 +10,7 @@ it. Read them in order the first time; each one builds on the last.
    - [Transcription](transcription.md): turning audio, and a video's sound, into text a chat
      model can read, and telling who said what
    - [Memory](memory.md): facts kept across chats, sent in every system prompt
+   - [Retrieval](retrieval.md): searching a long document rather than sending it whole
 5. [Compaction](compaction.md): making room in a long chat by summarising the start
 6. [Prompts](prompts.md): the instructions we write, and the ones you write
 7. [Streaming](streaming.md): how a reply arrives a few words at a time

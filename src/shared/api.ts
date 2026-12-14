@@ -320,6 +320,8 @@ export interface PockagentApi {
     readWithApp(name: string, data: Uint8Array): Promise<AttachmentInput>
     /** Sends a Word or PowerPoint file already in a chat with its pictures from now on (true), or without (8.10). */
     sendPictures(attachmentId: string, send: boolean): Promise<void>
+    /** Sends a long document already in a chat whole from now on (true), or has it searched (9.18). */
+    sendWhole(attachmentId: string, whole: boolean): Promise<void>
     /**
      * Has a model that can see describe an image in the composer, for models that can't, its cost
      * under `chatId` ('' for a new chat). Resolves to the description. Throws a sentence to show you.
@@ -816,6 +818,7 @@ export const API_METHODS = {
     pictures: true,
     readWithApp: true,
     sendPictures: true,
+    sendWhole: true,
     describeImage: true,
     describeSentImage: true,
     fetchLink: true,

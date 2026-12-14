@@ -48,6 +48,8 @@ import { pageSummary } from '@shared/pages'
 import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
+import { searchOver, textTokensOf } from '@shared/retrieval'
+import { formatTokens } from '@shared/format'
 import type { AttachmentMeta, ErrorAction, FinishReason, Message, ModelRef, RetryNote } from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
@@ -69,6 +71,7 @@ import {
   copyText,
   deleteVersion,
   describeSentImage,
+  sendWhole,
   inspect,
   pasteBack,
   pasteReply,
@@ -158,7 +161,16 @@ function Attachments({
 function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; files: AttachmentMeta[] }) {
   const pdf = useSentPdf(a)
   const sees = useStore((s) => seesImages(currentModelInfo(s)))
+  const over = useStore((s) => searchOver(currentModelInfo(s)?.limits))
   const actions = attachmentActions(a, { id: a.id })
+  // A document too long to send whole for this model is searched, or all of it goes if you say (9.18).
+  const tokens = textTokensOf(a)
+  const long = tokens > over && !pdf?.asFile
+  if (long)
+    actions.menu.push({
+      label: a.sendWhole ? 'Search it from now on' : 'Send all of it from now on',
+      run: () => sendWhole(a, !a.sendWhole),
+    })
   // A Word or PowerPoint file's pictures can stop going, or start again (8.10).
   if (a.document?.pictures?.length)
     actions.menu.push({
@@ -199,7 +211,14 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
       </div>,
     )
   }
-  const { icon: Icon, detail, title } = describeSent(a, files, pdf, sees)
+  const sent = describeSent(a, files, pdf, sees)
+  const { icon: Icon } = sent
+  const detail = long ? `${sent.detail} · ${a.sendWhole ? 'all of it' : 'searched'}` : sent.detail
+  const title = !long
+    ? sent.title
+    : a.sendWhole
+      ? `About ${formatTokens(tokens)} tokens, all sent with every request, as you chose. “Search it from now on” in its menu sends its outline instead.`
+      : `About ${formatTokens(tokens)} tokens, too long to send whole for this model, so it goes as its outline and the model searches it, or gets the passages that match each message. “Send all of it” is in its menu.`
   return menu.wrap(
     <div className="group relative max-w-full">
       <button

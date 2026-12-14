@@ -39,6 +39,7 @@ import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
 import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
+import { searchOver } from '@shared/retrieval'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { ChatLink, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -1254,6 +1255,7 @@ function TokenCounter({ chatId }: { chatId: string | null }) {
       attachments.map((a) => a.input),
       (i) => !!pdfs.sending(attachments[i]!)?.asFile,
       seesImages(modelInfo),
+      searchOver(modelInfo?.limits),
     ),
     modelName: modelName(models, chat?.model),
   })
