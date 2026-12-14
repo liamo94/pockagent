@@ -557,6 +557,42 @@ describe('SqliteChatStore', () => {
     expect(await ids('budget #"travel plans"')).toEqual([old.id])
   })
 
+  it('bookmarks messages and images, hidden while deleted and back with Undo (11.12)', async () => {
+    const chat = await store.createChat(model)
+    await store.updateChat(chat.id, { title: 'Trip' })
+    const question = await store.addMessage({
+      chatId: chat.id,
+      role: 'user',
+      parts: textParts('Which  hotel?'),
+      attachments: [{ kind: 'image', name: 'map.png', mediaType: 'image/png', data: new Uint8Array([1]) }],
+    })
+    const reply = await store.addMessage({
+      chatId: chat.id,
+      role: 'assistant',
+      parts: textParts('The one by the sea.'),
+    })
+    const image = question.attachments[0]!.id
+    expect(await store.setBookmark({ kind: 'message', id: reply.id }, true)).toEqual({ chatId: chat.id })
+    await store.setBookmark({ kind: 'image', id: image }, true)
+    await store.setBookmark({ kind: 'message', id: question.id }, true)
+    await store.setBookmark({ kind: 'message', id: question.id }, false)
+    expect(await store.setBookmark({ kind: 'message', id: 'gone' }, true)).toBeNull()
+
+    const list = async () => (await store.listBookmarks()).map((b) => [b.target.kind, b.text, b.chatTitle])
+    expect((await list()).sort()).toEqual([
+      ['image', 'map.png', 'Trip'],
+      ['message', 'The one by the sea.', 'Trip'],
+    ])
+    const [shown] = await store.listMessages(chat.id)
+    expect(shown!.attachments[0]!.bookmarked).toBe(true)
+    expect((await store.listMessages(chat.id))[1]!.bookmarked).toBe(true)
+
+    await store.deleteChat(chat.id)
+    expect(await list()).toEqual([])
+    await store.restoreChat(chat.id)
+    expect(await list()).toHaveLength(2)
+  })
+
   it('searches titles and message text', async () => {
     const recipes = await store.createChat(model)
     await store.updateChat(recipes.id, { title: 'Pasta recipes', titleSource: 'user' })

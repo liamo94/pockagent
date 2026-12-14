@@ -14,6 +14,8 @@ import {
   ClipboardPasteIcon,
   CopyIcon,
   EllipsisIcon,
+  BookmarkIcon,
+  BookmarkXIcon,
   DownloadIcon,
   GitForkIcon,
   FileTextIcon,
@@ -82,6 +84,8 @@ import {
   runCommand,
   sendPdfAsText,
   sendPictures,
+  toggleBookmark,
+  toggleImageBookmark,
   useShortcutHint,
 } from '@/lib/commands'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
@@ -188,10 +192,14 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
       run: () => sendPdfAsText(a, pdf.asFile, textSwitch(currentMessages(useStore.getState()), pdf.limit, a.id)),
     })
   if (a.kind === 'image')
-    actions.menu.push({
-      label: a.described ? 'Describe again' : 'Describe for models that can’t see',
-      run: () => describeSentImage(a),
-    })
+    actions.menu.push(
+      {
+        label: a.described ? 'Describe again' : 'Describe for models that can’t see',
+        run: () => describeSentImage(a),
+      },
+      // An image of its own (11.12), apart from its message.
+      { label: a.bookmarked ? 'Remove bookmark' : 'Bookmark image', run: () => toggleImageBookmark(a) },
+    )
   const menu = attachmentMenu(a.name, actions, 'absolute -top-1.5 -right-1.5')
   const label = `${actions.openLabel}: ${a.name}`
   if (a.kind === 'image') {
@@ -211,6 +219,15 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
           />
         </button>
         {a.described && <DescribedBadge />}
+        {a.bookmarked && (
+          <span
+            title="Bookmarked: ⌘K → Bookmarks… finds it"
+            aria-label="Bookmarked"
+            className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-teal"
+          >
+            <BookmarkIcon className="size-3 fill-current" />
+          </span>
+        )}
         {menu.button}
       </div>,
     )
@@ -400,6 +417,7 @@ function UserMessage({
   return (
     <div className="group flex items-end justify-end gap-1">
       {actions}
+      {message.bookmarked && !editing && <BookmarkMark message={message} />}
       {!editing && <BranchSwitcher message={message} />}
       <div className={cn('flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
         <Attachments items={message.attachments} listing={listing} onListed={onListed} />
@@ -657,7 +675,23 @@ function RerunMenu({ message }: { message: Message }) {
   )
 }
 
-/** A message's less used actions, kept off its row of buttons: Pin to chat, Remember and Fork. */
+/** A message's less used actions, kept off its row of buttons: Pin to chat, Remember, Bookmark and Fork. */
+
+/** A bookmarked message's mark (11.12), always shown; clicking it takes the bookmark off. */
+function BookmarkMark({ message }: { message: Message }) {
+  return (
+    <Button
+      variant="quiet"
+      size="icon-action"
+      aria-label="Bookmarked: remove the bookmark"
+      title="Bookmarked: ⌘K → Bookmarks… finds it. Click to remove the bookmark."
+      onClick={() => toggleBookmark(message)}
+      className="text-teal opacity-100"
+    >
+      <BookmarkIcon className="size-3.5 fill-current" />
+    </Button>
+  )
+}
 function MoreMenu({ message, text }: { message: Message; text: string }) {
   const pinMessage = useStore((s) => s.pinMessage)
   const setRemembering = useStore((s) => s.setRemembering)
@@ -681,6 +715,10 @@ function MoreMenu({ message, text }: { message: Message; text: string }) {
             <BrainIcon /> Remember…
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onSelect={() => toggleBookmark(message)}>
+          {message.bookmarked ? <BookmarkXIcon /> : <BookmarkIcon />}
+          {message.bookmarked ? 'Remove bookmark' : 'Bookmark'}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => reportErrors(forkFrom(message))}>
           <GitForkIcon /> Fork from here
         </DropdownMenuItem>
@@ -947,6 +985,7 @@ function AssistantMessage({
           {canPaste && <PasteButton text={text} isLast={isLast} copies={copies} />}
           {canPaste && <ReadAloudButton id={message.id} text={text} />}
           {!streaming && <MoreMenu message={message} text={text} />}
+          {message.bookmarked && <BookmarkMark message={message} />}
           {recording && (
             <Button
               title="Inspect: see the request behind this reply"
@@ -1174,7 +1213,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     if (selectedId && !messages.some((m) => m.id === selectedId)) clearSelected(true)
   }, [messages, selectedId, clearSelected])
 
-  // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E, R, P and O reach it, and bring it into view.
+  // ⌥↑ and ⌥↓ select a message: give it the keyboard, so C, E, R, P, O and B reach it, and bring it into view.
   useEffect(() => {
     const el = selectedId && scroller.current?.querySelector<HTMLElement>(`[data-message-id="${selectedId}"]`)
     if (!el) return
@@ -1200,6 +1239,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
     } else if (e.code === 'KeyC' && text) {
       if (message.role === 'assistant') copyReply(text)
       else copyText(text, 'Message copied.')
+    } else if (e.code === 'KeyB') {
+      toggleBookmark(message)
     } else if (e.code === 'KeyE' && canEdit) {
       useStore.getState().setEditRequested(message.id)
     } else if (e.code === 'KeyR' && canRegenerate) {

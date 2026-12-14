@@ -583,3 +583,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **11.11 The vault:** Settings → Vault (or the first save) picks a folder; Export… → Save to your
   vault writes a Markdown file per save with front matter Obsidian reads (title, models, date, a
   link back to the chat, tags); ⌘K's Saved… searches what pockagent saved there. #253
+- **11.12 Bookmarks:** bookmark a message (its ⋯, B when selected, ⌘K) or an image in one, and
+  find them on ⌘K's Bookmarks…, which opens the chat at that version; Keep this chat moved to a
+  save-to-disk icon. #PR

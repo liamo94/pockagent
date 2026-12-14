@@ -446,6 +446,8 @@ export interface AttachmentMeta {
   described?: boolean
   /** A long document you chose to send whole rather than have searched (9.18). */
   sendWhole?: boolean
+  /** You bookmarked this image (11.12). */
+  bookmarked?: boolean
 }
 
 /**
@@ -881,6 +883,8 @@ export interface Message extends Timestamps {
   format: ReplyFormat | null
   /** The folder the chat was linked to when it was written (8.1), or null. */
   folder: string | null
+  /** You bookmarked it (11.12): this version, wherever it branches. */
+  bookmarked?: boolean
   /**
    * Only on a reply fetched while it streams: how many of its updates (`message-delta`) its parts
    * already include. Never saved.
@@ -1105,6 +1109,22 @@ export interface VaultNote {
   chatId: string | null
   /** The first line of what was saved that matches the search, or its first line. */
   snippet: string
+}
+
+/** What a bookmark points at (11.12): a message, or an image in one. */
+export type BookmarkTarget = { kind: 'message'; id: string } | { kind: 'image'; id: string }
+
+/** A bookmark, as ⌘K's Bookmarks… lists it. */
+export interface Bookmark {
+  target: BookmarkTarget
+  chatId: string
+  chatTitle: string
+  messageId: string
+  role: MessageRole
+  /** The message's first words, or the image's name. */
+  text: string
+  bookmarkedAt: number
+  archived: boolean
 }
 
 export interface ClipboardEntry {

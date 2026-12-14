@@ -222,8 +222,9 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Archive by itself** (shipped, 11.13). Chats without a message for 7, 30 or 90 days move to
   Archived when you open pockagent, set in Settings and off by default, skipping pinned chats and
   ones with a draft, with Undo.
-- **Bookmarks** (Phase 11). Bookmark a reply, a message or an image, and jump back to it from a
-  "Bookmarks…" page in ⌘K. A pointer into the chat, where the vault keeps a copy.
+- **Bookmarks** (shipped, 11.12). Bookmark a reply, a message or an image, from its ⋯ (or B on a
+  message selected with ⌥↑, or ⌘K), and jump back to it from ⌘K's Bookmarks…. A pointer into the
+  chat, where the vault keeps a copy.
 - **Export** (shipped for one chat as Markdown; Phase 11 for the rest). Export everything as JSON
   for backups, and import ChatGPT and Claude exports so your history can live in one place.
 - **Export part of a chat** (shipped, 11.10; the vault, 11.11). ⌘K → Export…, or a message's

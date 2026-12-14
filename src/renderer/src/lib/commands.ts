@@ -31,6 +31,24 @@ import { newLinkedChat } from './link-chat'
 import { makeProject } from './projects'
 
 /** Puts text on the clipboard and says so, e.g. "Reply copied." */
+/** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
+export function toggleBookmark(message: Message): void {
+  const on = !message.bookmarked
+  api.bookmarks.set({ kind: 'message', id: message.id }, on).then(
+    () => toast(on ? 'Bookmarked. ⌘K → Bookmarks… finds it.' : 'Bookmark removed.'),
+    (error: Error) => toast.error(error.message),
+  )
+}
+
+/** Bookmarks an image in a sent message on its own, or takes its bookmark off (11.12). */
+export function toggleImageBookmark(image: AttachmentMeta): void {
+  const on = !image.bookmarked
+  api.bookmarks.set({ kind: 'image', id: image.id }, on).then(
+    () => toast(on ? 'Image bookmarked. ⌘K → Bookmarks… finds it.' : 'Bookmark removed.'),
+    (error: Error) => toast.error(error.message),
+  )
+}
+
 export const copyText = (text: string, done: string): void =>
   void api.clipboard.write(text).then(
     () => toast(done),
@@ -329,6 +347,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'tag-chat': () => useStore.getState().openPalette('tags'),
   'costly-chats': () => useStore.getState().openPalette('costs'),
   'saved-notes': () => useStore.getState().openPalette('saved'),
+  'bookmark-message': (ctx) => toggleBookmark(ctx.bookmarkable!),
+  bookmarks: () => useStore.getState().openPalette('bookmarks'),
   'delete-chat': (ctx) => useStore.getState().deleteChat(ctx.chat!),
   'copy-summary': (ctx) =>
     void toast.promise(

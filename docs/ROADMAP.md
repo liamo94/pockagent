@@ -90,12 +90,10 @@ folders.
     Save to your vault writes a file per save with front matter (title, models, date, a link back,
     tags), and ⌘K's Saved… searches what pockagent saved there; chat search doesn't. An Obsidian
     vault works as it is.
-12. **Bookmarks** (Liam). Bookmark a reply, one of your messages or an image in one, and find them
-    on a "Bookmarks…" page in ⌘K that opens the chat at that message. A bookmark points into the
-    chat, where the vault (11.11) keeps a copy outside the app; one could lead to the other.
-    Pinning (11.1) covers whole chats. The header's bookmark icon already means Keep this chat
-    (temporary chats), so one of them needs another icon. Decide what a bookmark does when its
-    message is edited, regenerated or erased (7.3).
+12. **Bookmarks** (Liam). Done (11.12): bookmark a message (its ⋯, B when selected, ⌘K) or an
+    image in one (its menu), and find them on ⌘K's Bookmarks…, which opens the chat at that
+    message, on that version's branch. Keep this chat moved to a save-to-disk icon, so the
+    bookmark icon means bookmarks.
 13. **Archive by itself.** Done (11.13): Settings → Chat → Archive chats (Never, or after 7, 30 or
     90 days without a message), run in the window when it shows, at most once a day, with a toast
     and Undo. Pinned chats, the one on screen, and ones with a draft, a queued message or a

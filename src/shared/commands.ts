@@ -17,7 +17,7 @@ export interface CommandContext {
   chat: Chat | null
   /** The chat on screen's messages, or none. */
   messages: Message[]
-  /** A message picked with ⌥↑ or ⌥↓, so C, E, R, P and O act on it. */
+  /** A message picked with ⌥↑ or ⌥↓, so C, E, R, P, O and B act on it. */
   messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean
@@ -59,6 +59,8 @@ export interface CommandContext {
    * own message, so ⌘K's shallow comparison sees it unchanged.
    */
   branched: Message | null
+  /** The message ⌘K's Bookmark message marks (11.12): the selected one, else the last reply. */
+  bookmarkable: Message | null
   /** The chat's thinking level, or null when its model can't think (or Settings covers it). */
   thinkingName: string | null
   /** The chat's persona, or null for none. */
@@ -475,6 +477,7 @@ export const COMMANDS = [
     runsIn: 'window',
     aliases: ['cost', 'spend', 'billing', 'tokens used', 'dashboard'],
   },
+  { id: 'bookmarks', title: 'Bookmarks…', runsIn: 'window', aliases: ['bookmarked', 'find bookmark'] },
   {
     id: 'saved-notes',
     title: 'Saved…',
@@ -722,6 +725,15 @@ export const COMMANDS = [
     label: (ctx) => `Delete this version (${ctx.branched!.branch!.at} of ${ctx.branched!.branch!.of})`,
     runsIn: 'window',
     when: (ctx) => !ctx.busy && !!ctx.branched?.branch,
+  },
+  {
+    id: 'bookmark-message',
+    title: 'Bookmark message',
+    label: (ctx) => (ctx.bookmarkable?.bookmarked ? 'Remove bookmark' : 'Bookmark message'),
+    runsIn: 'window',
+    when: (ctx) => !!ctx.bookmarkable,
+    why: () => 'select a message with ⌥↑, or wait for a reply',
+    aliases: ['save for later', 'remember this message', 'flag'],
   },
   {
     id: 'fork-chat',
