@@ -92,7 +92,7 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="md"
         aria-label="Stop recording"
         title="Stop and write what you said (Esc throws it away)"
         className="gap-1.5 text-red-600 dark:text-red-400"
@@ -108,8 +108,8 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      className="size-7 text-muted-foreground"
+      size="icon-sm"
+      className="text-muted-foreground"
       aria-label={state === 'transcribing' ? 'Writing what you said' : 'Speak a message'}
       title={state === 'transcribing' ? 'Writing what you said…' : 'Speak a message'}
       disabled={state !== 'idle'}

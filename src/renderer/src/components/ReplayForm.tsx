@@ -23,7 +23,7 @@ const REASONING: [ReasoningLevel, string][] = [
 const key = (ref: ModelRef): string => `${ref.providerId}/${ref.modelId}`
 
 const SELECT =
-  'h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring dark:bg-input/30'
+  'h-control-md w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring dark:bg-input/30'
 
 /**
  * Sends a reply's request again with another model, reasoning level or system prompt. Main
@@ -71,7 +71,7 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
         what a reply costs. The replay shows up in the list, and nothing is saved to the chat.
       </p>
       <label className="flex flex-col gap-1">
-        <span className="text-[11px] text-muted-foreground">Model</span>
+        <span className="text-2xs text-muted-foreground">Model</span>
         <select className={SELECT} value={model} onChange={(e) => setModel(e.target.value)}>
           {!providers.some((p) => p.models.some((m) => sameModel(m, request.model))) && (
             <option value={key(request.model)}>{modelName(models, request.model)}</option>
@@ -88,7 +88,7 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
         </select>
       </label>
       <label className="flex flex-col gap-1" title={thinks ? undefined : 'This model doesn’t think first.'}>
-        <span className="text-[11px] text-muted-foreground">Reasoning</span>
+        <span className="text-2xs text-muted-foreground">Reasoning</span>
         <select
           className={SELECT}
           value={thinks ? reasoning : 'provider-default'}
@@ -103,7 +103,7 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
         </select>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[11px] text-muted-foreground">System prompt</span>
+        <span className="text-2xs text-muted-foreground">System prompt</span>
         <Textarea
           className="max-h-48 font-mono text-xs"
           value={instructions}
@@ -112,10 +112,10 @@ export function ReplayForm({ request, onClose }: { request: RecordedRequest; onC
         />
       </label>
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onClose}>
+        <Button size="md" variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button size="sm" disabled={!!before} onClick={send}>
+        <Button size="md" disabled={!!before} onClick={send}>
           {before ? 'Sending…' : 'Replay'}
         </Button>
       </div>

@@ -20,7 +20,7 @@ export function ConnectCliProvider({ provider, onConnected }: { provider: CliPro
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">{provider.about}</p>
-        <Button size="sm" variant="outline" disabled={connecting} onClick={() => startTransition(connect)}>
+        <Button size="md" variant="outline" disabled={connecting} onClick={() => startTransition(connect)}>
           {connecting && <Loader2Icon className="animate-spin" />}
           {connecting ? 'Connecting…' : 'Connect'}
         </Button>

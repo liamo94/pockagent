@@ -83,9 +83,9 @@ async function everyPage() {
     page.waitForFunction(() => !document.querySelector('[data-sonner-toast]'), null, { timeout: 15000 }).catch(() => {})
 
   await removeScratchChats(page)
-  // Pinned, so the window doesn't hide when the test takes focus.
-  if (!(await page.evaluate(async () => (await window.pockagent.settings.get()).pinned).catch(() => false)))
-    await run(page, 'toggle-pinned')
+  // Pinned, so the window doesn't hide when the test takes focus. Main keeps it in state.json.
+  const state = JSON.parse(readFileSync(join(dataDir, 'state.json'), 'utf8'))
+  if (!state.pinned) await run(page, 'toggle-pinned')
 
   for (const theme of THEMES) {
     await setTheme(page, theme)

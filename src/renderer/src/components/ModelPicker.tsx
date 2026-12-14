@@ -92,11 +92,11 @@ export function ModelRow({
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{model.name}</span>
         {note && <TriangleAlertIcon aria-label={note} className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}
-        {tier && <span className={cn('shrink-0 text-[11px]', TIER_STYLE[tier])}>{tier}</span>}
+        {tier && <span className={cn('shrink-0 text-2xs', TIER_STYLE[tier])}>{tier}</span>}
         {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
       </div>
-      {unlisted && <span className="text-[11px] text-muted-foreground">Not in your list</span>}
-      {model.about && <span className="line-clamp-2 text-[11px] text-muted-foreground">{model.about}</span>}
+      {unlisted && <span className="text-2xs text-muted-foreground">Not in your list</span>}
+      {model.about && <span className="line-clamp-2 text-2xs text-muted-foreground">{model.about}</span>}
     </div>
   )
 }
@@ -134,7 +134,7 @@ export function ProviderPicker() {
             <DropdownMenuItem key={p.id} onSelect={() => void setProvider(p.id)}>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span>{p.name}</span>
-                <span className="text-[11px] text-muted-foreground">{billingNote(p)}</span>
+                <span className="text-2xs text-muted-foreground">{billingNote(p)}</span>
               </div>
               {p.id === current?.id && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
             </DropdownMenuItem>
@@ -162,7 +162,7 @@ export function PersonaRow({ persona, selected }: { persona: Persona | null; sel
         <span className="flex-1 truncate">{persona?.name ?? 'None'}</span>
         {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
       </div>
-      <span className="line-clamp-2 text-[11px] text-muted-foreground">
+      <span className="line-clamp-2 text-2xs text-muted-foreground">
         {persona ? personaSummary(persona, models) : 'Your custom instructions, and the chat’s model and level'}
       </span>
     </div>
@@ -215,7 +215,7 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
         <span className="flex-1 truncate">{thinkingName(level)}</span>
         {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
       </div>
-      <span className="text-[11px] text-muted-foreground">{THINKING_ABOUT[level]}</span>
+      <span className="text-2xs text-muted-foreground">{THINKING_ABOUT[level]}</span>
     </div>
   )
 }
@@ -270,7 +270,7 @@ export function WebToggle() {
       onClick={() => void setWebSearch(!on)}
       // An icon, so the model's and provider's names keep their room in a narrow window.
       className={cn(
-        'relative flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+        'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
         on ? 'text-foreground' : 'text-muted-foreground/60',
       )}
     >
@@ -308,7 +308,7 @@ export function WorkToggle() {
       }
       onClick={() => void setWorksInFolder(!on)}
       className={cn(
-        'relative flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+        'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
         on ? 'text-foreground' : 'text-muted-foreground/60',
       )}
     >
@@ -350,7 +350,7 @@ export function McpPicker() {
         aria-label="MCP servers"
         title={`MCP servers: ${on} of ${servers.length} on in this chat. Their tools ask before they run.`}
         className={cn(
-          'relative flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
+          'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted hover:text-foreground',
           on > 0 ? 'text-foreground' : 'text-muted-foreground/60',
         )}
       >

@@ -3669,6 +3669,24 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   is the same face in colour, from `resources/app-icon.png`, and a smaller version
   (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
   empty chat.
+- **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
+  written at the top of `styles.css`, so pages match:
+  - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the
+    UI), `text-base` (16px: replies), `text-lg` (18px). These are today's sizes, named; the
+    one-offs folded in (10px tags and 12.5px code went to 11 and 12). `text-2xs` takes its
+    parent's line height, as the `text-[11px]` it replaced did. Mac-sized type (13px body) waits
+    for the new look (12.7) or the font size setting (12.18).
+  - **Corners:** `rounded-sm` (6px: chips, small icon buttons, badges), `-md` (8px: buttons,
+    inputs, menu items), `-lg` (10px: cards, code blocks, groups of rows), `-xl` (14px: menus,
+    dialogs, the composer, the window) and `-full` (pills, switches, round buttons). The 4px
+    `rounded`, `rounded-xs` and 16px `rounded-2xl` went onto them.
+  - **Control heights:** `control-xs` 24, `control-sm` 28, `control-md` 32 and `control-lg`
+    36px (`h-control-sm`, `size-control-md`…). Button's sizes xs, sm, md and default match them,
+    and icon-xs to icon likewise; `size="sm"` with `h-7` (26 buttons) is now plain sm, and the
+    old 32px sm is md. Inputs, selects and small round buttons use the same tokens.
+  - **Checked by pixel:** the same seeded data captured on main and on 12.4a: 90 of 168
+    screenshots identical, the rest only the folded sizes (code a half pixel smaller, so long
+    replies scroll differently) and the corners.
 - **Motion** (12.2, Liam's choices, all as recommended). `tw-animate-css` gives the shadcn
   components the animations their classes already name. Menus and the composer's pickers, dialogs
   and ⌘K (with a fading backdrop), tooltips, and the composer's / and @ menus fade in with a

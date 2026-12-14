@@ -22,18 +22,22 @@ const buttonVariants = cva(
         quiet:
           "font-normal text-muted-foreground hover:bg-muted hover:text-foreground",
       },
+      // pockagent: heights from the control scale in styles.css (12.4): xs 24, sm 28, md 32,
+      // default 36px.
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
+        default: "h-control-lg px-4 py-2 has-[>svg]:px-3",
+        xs: "h-control-xs gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-control-sm gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
+        md: "h-control-md gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
+        icon: "size-control-lg",
+        "icon-xs": "size-control-xs rounded-md [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-control-sm",
+        "icon-md": "size-control-md",
         "icon-lg": "size-10",
         // pockagent: for the quiet variant.
-        action: "gap-1 rounded px-1.5 py-0.5 text-xs",
-        "icon-action": "rounded p-1",
+        action: "gap-1 rounded-sm px-1.5 py-0.5 text-xs",
+        "icon-action": "rounded-sm p-1",
       },
     },
     defaultVariants: {

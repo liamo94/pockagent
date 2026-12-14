@@ -51,7 +51,7 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
         hint="Programs on this Mac, or servers on the web, that give the model more tools, started when a chat first needs them. Each tool asks before it runs"
       >
         {editing === null && (
-          <Button size="sm" variant="outline" onClick={() => setEditing('new')}>
+          <Button size="md" variant="outline" onClick={() => setEditing('new')}>
             Add server
           </Button>
         )}
@@ -217,38 +217,33 @@ function ServerRow({
       </div>
       <div className="-my-1 flex flex-wrap items-center gap-1 pl-6">
         {web && config.enabled && !server.signedIn && (state === 'sign-in' || signingIn) && (
-          <Button size="sm" className="h-7" disabled={signingIn} onClick={signIn}>
+          <Button size="sm" disabled={signingIn} onClick={signIn}>
             {signingIn ? 'Finish in your browser…' : 'Sign in'}
           </Button>
         )}
         {web && server.signedIn && (
-          <Button size="sm" variant="ghost" className="h-7" onClick={() => reportErrors(api.mcp.signOut(config.id))}>
+          <Button size="sm" variant="ghost" onClick={() => reportErrors(api.mcp.signOut(config.id))}>
             Sign out
           </Button>
         )}
         {config.enabled && state !== 'stopped' && (
-          <Button size="sm" variant="ghost" className="h-7" onClick={() => reportErrors(api.mcp.restart(config.id))}>
+          <Button size="sm" variant="ghost" onClick={() => reportErrors(api.mcp.restart(config.id))}>
             Restart
           </Button>
         )}
         {from?.waiting && from.folder && (
           <>
-            <Button size="sm" className="h-7" onClick={() => reportErrors(api.mcp.answerFolder(from.folder!, true))}>
+            <Button size="sm" onClick={() => reportErrors(api.mcp.answerFolder(from.folder!, true))}>
               Use this folder’s servers
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7"
-              onClick={() => reportErrors(api.mcp.answerFolder(from.folder!, false))}
-            >
+            <Button size="sm" variant="ghost" onClick={() => reportErrors(api.mcp.answerFolder(from.folder!, false))}>
               Not in this folder
             </Button>
           </>
         )}
         {onEdit ? (
           <>
-            <Button size="sm" variant="ghost" className="h-7" onClick={onEdit}>
+            <Button size="sm" variant="ghost" onClick={onEdit}>
               Edit
             </Button>
             <ConfirmButton
@@ -262,7 +257,6 @@ function ServerRow({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7"
               title="Makes your own copy to edit here, and turns Claude Code’s off in pockagent"
               onClick={() => reportErrors(api.mcp.copyFromClaudeCode(config.id))}
             >
@@ -279,7 +273,7 @@ function ServerRow({
       )}
       {open && (
         <div className="flex flex-col divide-y rounded-md border">
-          <div className="flex justify-between px-2.5 py-1 text-[11px] text-muted-foreground">
+          <div className="flex justify-between px-2.5 py-1 text-2xs text-muted-foreground">
             <span>Its tools ask before they run</span>
             <span>Always allow</span>
           </div>
@@ -495,10 +489,10 @@ function ServerForm({ server, onDone }: { server?: McpServerConfig; onDone: () =
       )}
       {error && <p className="text-xs whitespace-pre-wrap text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        <Button type="button" size="md" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={saving}>
+        <Button type="submit" size="md" disabled={saving}>
           {server ? 'Save' : 'Add'}
         </Button>
       </div>

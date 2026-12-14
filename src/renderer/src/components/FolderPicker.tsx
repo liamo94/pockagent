@@ -200,7 +200,7 @@ function Picker({
             <button
               type="button"
               aria-label={open ? `Close ${nameOf(entry.path)}` : `Open ${nameOf(entry.path)}`}
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+              className="rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
               onClick={() =>
                 setExpanded((was) => {
                   const next = new Set(was)
@@ -259,7 +259,7 @@ function Picker({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Find a file"
         aria-label="Find a file"
-        className="h-8"
+        className="h-control-md"
       />
       <ul role="tree" aria-label={listing.name} className="-mx-1 h-72 overflow-y-auto">
         {matches ? matches.map((entry) => row(entry, 0, true)) : (children.get('') ?? []).map((entry) => row(entry, 0))}

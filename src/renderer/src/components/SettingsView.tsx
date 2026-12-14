@@ -111,7 +111,7 @@ function MonthUsage() {
           : 'Every model call counts, titles too.'
       }
     >
-      <Button size="sm" variant="outline" onClick={() => runCommand('open-usage')}>
+      <Button size="md" variant="outline" onClick={() => runCommand('open-usage')}>
         Open usage
       </Button>
     </Row>
@@ -155,7 +155,7 @@ function CommandFolders() {
       {folders.map((folder) => (
         <Row key={folder} label={shortPath(folder, home)}>
           <Button
-            size="sm"
+            size="md"
             variant="outline"
             aria-label={`Remove ${shortPath(folder, home)}`}
             onClick={() => reportErrors(api.shell.allow(folder, false).then(setFolders))}
@@ -192,7 +192,7 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline">
+          <Button size="md" variant="outline">
             {KEEP_CHATS_NAMES[keep]}
           </Button>
         </DropdownMenuTrigger>
@@ -271,7 +271,7 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
       >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline">
+            <Button size="md" variant="outline">
               {TRANSCRIBERS[settings.transcriber]}
             </Button>
           </DropdownMenuTrigger>
@@ -296,7 +296,7 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
         >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" className="max-w-56 truncate">
+              <Button size="md" variant="outline" className="max-w-56 truncate">
                 {nameOf(chosen ?? languages.current)}
               </Button>
             </DropdownMenuTrigger>
@@ -338,7 +338,7 @@ function RecoveryCodeRow() {
           : 'Unlocks your chats on a new Mac, or if the Keychain loses their key'
       }
     >
-      <Button size="sm" variant="outline" onClick={() => show('show')}>
+      <Button size="md" variant="outline" onClick={() => show('show')}>
         Show…
       </Button>
     </Row>
@@ -386,12 +386,12 @@ function BackupsRow() {
     >
       <div className="flex shrink-0 gap-2">
         {folder && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => run(api.backups.backUpNow())}>
+          <Button size="md" variant="outline" disabled={busy} onClick={() => run(api.backups.backUpNow())}>
             {busy ? 'Backing up…' : 'Back up now'}
           </Button>
         )}
         <Button
-          size="sm"
+          size="md"
           variant="outline"
           aria-label={folder ? 'Change the backup folder…' : 'Choose a backup folder…'}
           disabled={busy}
@@ -401,7 +401,7 @@ function BackupsRow() {
         </Button>
         {folder && (
           <Button
-            size="sm"
+            size="md"
             variant="outline"
             aria-label="Turn off backups, keeping the ones made"
             disabled={busy}
@@ -526,7 +526,7 @@ export function SettingsView() {
               </div>
             ) : (
               <Row key={p.id} label={`Add another ${p.kindName} login`} hint="A second Claude account, like a work one">
-                <Button size="sm" variant="outline" onClick={() => setAddingLogin(p.id)}>
+                <Button size="md" variant="outline" onClick={() => setAddingLogin(p.id)}>
                   Add login
                 </Button>
               </Row>
@@ -558,7 +558,7 @@ export function SettingsView() {
                     : 'A second key for a provider, like a work one'
                 }
               >
-                <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                <Button size="md" variant="outline" onClick={() => setAdding(true)}>
                   Add key
                 </Button>
               </Row>
@@ -569,7 +569,7 @@ export function SettingsView() {
           <Row label="Default model" hint="New chats start with this">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" disabled={withKeys.length === 0}>
+                <Button size="md" variant="outline" disabled={withKeys.length === 0}>
                   {modelName(models, defaultModel)}
                 </Button>
               </DropdownMenuTrigger>
@@ -593,7 +593,7 @@ export function SettingsView() {
           <Row label="Persona" hint="New chats start with its system prompt, model and thinking">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
+                <Button size="md" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
                   {findPersona(personas, settings.newChatPersona)?.name ?? 'None'}
                 </Button>
               </DropdownMenuTrigger>
@@ -615,7 +615,7 @@ export function SettingsView() {
           <Row label="Thinking" hint="New chats start with this, for models that can think">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size="md" variant="outline">
                   {thinkingName(settings.newChatThinking)}
                 </Button>
               </DropdownMenuTrigger>
@@ -639,7 +639,7 @@ export function SettingsView() {
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size="md" variant="outline">
                   {CACHE_TTL_NAMES[settings.cacheTtl]}
                 </Button>
               </DropdownMenuTrigger>
@@ -680,7 +680,7 @@ export function SettingsView() {
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size="md" variant="outline">
                   {ARCHIVE_CHATS_NAMES[settings.archiveChats]}
                 </Button>
               </DropdownMenuTrigger>
@@ -704,7 +704,7 @@ export function SettingsView() {
               defaultValue={settings.translateTo}
               aria-label="Translate into"
               onBlur={(e) => e.target.value.trim() !== settings.translateTo && update({ translateTo: e.target.value })}
-              className="h-8 w-36"
+              className="h-control-md w-36"
             />
           </Row>
           {/* Keyed so it resets if the saved prompt changes elsewhere. */}
@@ -852,7 +852,7 @@ export function SettingsView() {
             label="Export everything"
             hint="Your chats, archived ones too, with their attachments, and your saved prompts, personas, projects and memory, as one zip to keep or to import on another Mac. Not your API keys or settings. It isn’t encrypted, so keep it somewhere safe"
           >
-            <Button size="sm" variant="outline" aria-label="Export everything…" onClick={exportEverything}>
+            <Button size="md" variant="outline" aria-label="Export everything…" onClick={exportEverything}>
               Export…
             </Button>
           </Row>
@@ -860,7 +860,7 @@ export function SettingsView() {
             label="Import"
             hint="Adds the chats and setup in a pockagent export. What’s here already stays as it is, and a chat that went on there gets its new messages"
           >
-            <Button size="sm" variant="outline" aria-label="Import a pockagent export…" onClick={pickImport}>
+            <Button size="md" variant="outline" aria-label="Import a pockagent export…" onClick={pickImport}>
               Import…
             </Button>
           </Row>
@@ -869,7 +869,7 @@ export function SettingsView() {
             label="Restore from a backup"
             hint="Your chats and settings become a backup’s, and pockagent restarts. The ones you have now are set aside, so nothing is lost"
           >
-            <Button size="sm" variant="outline" aria-label="Restore from a backup…" onClick={restoreBackup}>
+            <Button size="md" variant="outline" aria-label="Restore from a backup…" onClick={restoreBackup}>
               Restore…
             </Button>
           </Row>
@@ -886,7 +886,7 @@ export function SettingsView() {
           <Row label="Clipboard chip" hint="What the composer offers from your clipboard when the window opens">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size="md" variant="outline">
                   {CLIPBOARD_CHIP[settings.clipboardChip]}
                 </Button>
               </DropdownMenuTrigger>
@@ -910,7 +910,7 @@ export function SettingsView() {
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size="md" variant="outline">
                   {settings.cameFromChip === 'show' ? 'Show' : 'Never'}
                 </Button>
               </DropdownMenuTrigger>
@@ -938,7 +938,7 @@ export function SettingsView() {
           <Row label="Editor" hint="Where “Open chat in editor” opens a chat">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size="md" variant="outline">
                   {EDITORS[settings.editor].name}
                 </Button>
               </DropdownMenuTrigger>

@@ -78,7 +78,7 @@ export function PinnedStrip({ chatId }: { chatId: string }) {
         <span
           title={warning}
           className={cn(
-            'flex items-center gap-1 text-[11px]',
+            'flex items-center gap-1 text-2xs',
             level === 'too-big' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400',
           )}
         >

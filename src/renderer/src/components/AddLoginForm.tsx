@@ -53,7 +53,7 @@ export function AddLoginForm({ provider, onDone }: { provider: CliProviderInfo; 
             <Loader2Icon className="size-3.5 animate-spin" />
             {page ? 'Sign in to Claude in your browser, then come back.' : 'Checking…'}
           </p>
-          <Button size="sm" variant="outline" onClick={stop}>
+          <Button size="md" variant="outline" onClick={stop}>
             Stop
           </Button>
         </div>
@@ -89,14 +89,14 @@ export function AddLoginForm({ provider, onDone }: { provider: CliProviderInfo; 
           maxLength={MAX_KEY_NAME}
           className="text-xs"
         />
-        <Button type="submit" size="sm" disabled={!name.trim()}>
+        <Button type="submit" size="md" disabled={!name.trim()}>
           Sign in
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        <Button type="button" size="md" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         Signs in to another Claude account, kept in ~/.claude-{keySlug(name || 'Work')}, so{' '}
         <code>CLAUDE_CONFIG_DIR=~/.claude-{keySlug(name || 'Work')} claude</code> uses it in Terminal too. It shows as “
         {provider.kindName} · {name.trim() || 'Work'}”.

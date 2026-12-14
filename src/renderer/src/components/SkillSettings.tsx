@@ -33,7 +33,7 @@ export function SkillSettings() {
         label="Skills"
         hint="Instructions for kinds of task. The model loads one when a task matches it; / in the composer picks one. A linked folder’s own (.claude/skills) go to its chats"
       >
-        <Button size="sm" variant="outline" onClick={add}>
+        <Button size="md" variant="outline" onClick={add}>
           Add skill…
         </Button>
       </Row>
@@ -51,7 +51,7 @@ export function SkillSettings() {
             </div>
             <div className="line-clamp-2 text-xs text-muted-foreground">{skill.description}</div>
             {(skill.shadowedBy || skill.youOnly || skill.files.length > 0) && (
-              <div className="text-[11px] text-muted-foreground/80">
+              <div className="text-2xs text-muted-foreground/80">
                 {[
                   skill.shadowedBy && `${SKILL_SOURCE_NAMES[skill.shadowedBy]} has one with this name, which is used`,
                   skill.youOnly && 'Only you can pick it, from /',

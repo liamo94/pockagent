@@ -43,7 +43,7 @@ export function BookmarksPage({ query, close }: PageProps) {
             <img
               src={`pockagent-attachment://${b.target.id}`}
               alt=""
-              className="size-8 shrink-0 rounded object-cover"
+              className="size-8 shrink-0 rounded-sm object-cover"
             />
           ) : (
             <BookmarkIcon />

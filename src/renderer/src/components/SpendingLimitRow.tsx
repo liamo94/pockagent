@@ -62,7 +62,7 @@ export function SpendingLimitRow({ providerId }: { providerId?: ProviderId }) {
           onChange={(e) => setAmount(e.target.value)}
           onBlur={() => save({ amount, per })}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          className="h-7 w-20 text-right tabular-nums"
+          className="h-control-sm w-20 text-right tabular-nums"
         />
         <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
           {(['day', 'month'] as const).map((p) => (

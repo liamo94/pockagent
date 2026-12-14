@@ -82,7 +82,7 @@ function ActionButton({ messageId, action }: { messageId: string; action: ShapeA
       <Button
         size="sm"
         variant="outline"
-        className="h-7 gap-1.5"
+        className="gap-1.5"
         disabled={busy || !chatId}
         onClick={() => {
           setBusy(true)

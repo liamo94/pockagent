@@ -281,7 +281,7 @@ function CodeFrame({
       {drawing ?? (
         <pre
           ref={pre}
-          className={cn('overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed', wrap && 'code-wrap')}
+          className={cn('overflow-x-auto px-3 py-2.5 font-mono text-xs leading-relaxed', wrap && 'code-wrap')}
         >
           {children}
         </pre>
@@ -331,7 +331,7 @@ function MermaidBlock({ source, children }: { source: string; children: ReactNod
             title={!svg && error ? 'This diagram couldn’t be drawn' : undefined}
             onClick={() => setShowSource(view === 'Code')}
             className={cn(
-              'rounded px-1.5 leading-5 disabled:opacity-50',
+              'rounded-sm px-1.5 leading-5 disabled:opacity-50',
               on ? 'bg-background text-foreground shadow-xs' : 'hover:text-foreground',
             )}
           >
@@ -458,7 +458,7 @@ function PreviewBlock({ kind, source, children }: { kind: PreviewKind; source: s
             aria-pressed={on}
             onClick={() => setSwitched((view === 'Preview') !== first)}
             className={cn(
-              'rounded px-1.5 leading-5',
+              'rounded-sm px-1.5 leading-5',
               on ? 'bg-background text-foreground shadow-xs' : 'hover:text-foreground',
             )}
           >
@@ -780,7 +780,7 @@ function useOpenLink(where: 'reply' | 'preview'): {
           <DialogFooter>
             <Button
               variant={check.warning ? 'default' : 'outline'}
-              size="sm"
+              size="md"
               autoFocus={!!check.warning}
               onClick={() => setAsking(null)}
             >
@@ -788,7 +788,7 @@ function useOpenLink(where: 'reply' | 'preview'): {
             </Button>
             <Button
               variant={check.warning ? 'outline' : 'default'}
-              size="sm"
+              size="md"
               className={cn(check.warning && 'order-first')}
               onClick={() => {
                 setAsking(null)

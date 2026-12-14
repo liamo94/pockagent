@@ -43,7 +43,7 @@ export function Personas() {
         label={personas.length > 0 ? 'Add another' : 'No personas yet'}
         hint="A system prompt with the model and thinking level it suits. ⌘K → Persona picks one."
       >
-        <Button size="sm" variant="outline" onClick={create}>
+        <Button size="md" variant="outline" onClick={create}>
           <PlusIcon /> New persona
         </Button>
       </Row>
@@ -137,7 +137,7 @@ function PersonaEditor({ persona, close }: { persona: Persona; close: () => void
           confirm="Delete persona?"
           onConfirm={() => reportErrors(api.personas.delete(persona.id))}
         />
-        <Button size="sm" variant="outline" onClick={close}>
+        <Button size="md" variant="outline" onClick={close}>
           Done
         </Button>
       </div>
@@ -177,7 +177,7 @@ function AppsChoice({ persona, onChange }: { persona: Persona; onChange: (apps: 
         onOpenChange={(open) => open && !installed && reportErrors(api.personas.installedApps().then(setInstalled))}
       >
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline">
+          <Button size="md" variant="outline">
             <PlusIcon /> Add app
           </Button>
         </DropdownMenuTrigger>
@@ -212,7 +212,7 @@ export function ThinkingChoice({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline">
+        <Button size="md" variant="outline">
           {value ? thinkingName(value) : none}
         </Button>
       </DropdownMenuTrigger>

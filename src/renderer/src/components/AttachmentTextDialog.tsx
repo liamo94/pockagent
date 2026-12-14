@@ -160,10 +160,10 @@ function WithPictures({
         key={i}
         src={urls[run.picture]!}
         alt={list[run.picture]!.alt ?? ''}
-        className="my-2 max-h-48 rounded border"
+        className="my-2 max-h-48 rounded-sm border"
       />
     ) : (
-      <div key={i} className="my-2 h-24 w-36 animate-pulse rounded border bg-muted" />
+      <div key={i} className="my-2 h-24 w-36 animate-pulse rounded-sm border bg-muted" />
     ),
   )
 }

@@ -63,16 +63,14 @@ export function KeyRow({ provider }: { provider: KeyProviderInfo | CliProviderIn
               .join('. ')}
           </div>
           {!keyed && provider.folder && (
-            <div className="truncate font-mono text-[11px] text-muted-foreground">
-              {shortPath(provider.folder, home)}
-            </div>
+            <div className="truncate font-mono text-2xs text-muted-foreground">{shortPath(provider.folder, home)}</div>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {keyed && provider.choosesModels && <ShownModels provider={provider} />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label={`More for ${provider.name}`}>
+              <Button size="icon-md" variant="ghost" aria-label={`More for ${provider.name}`}>
                 <EllipsisIcon className="size-3.5" />
               </Button>
             </DropdownMenuTrigger>

@@ -102,7 +102,7 @@ export function MemorySettings() {
             : 'Facts sent with every chat. Start a message with “remember”, or use Remember on a message.'
         }
       >
-        <Button size="sm" variant="outline" onClick={() => setRemembering('')}>
+        <Button size="md" variant="outline" onClick={() => setRemembering('')}>
           <PlusIcon /> Remember…
         </Button>
       </Row>
@@ -130,12 +130,12 @@ function MemoryRow({ memory }: { memory: Memory }) {
               reportErrors(api.memory.update(memory.id, saved))
             })
         }}
-        className="h-8 flex-1 text-sm"
+        className="h-control-md flex-1 text-sm"
       />
       <Button
-        size="icon"
+        size="icon-md"
         variant="ghost"
-        className="size-8 text-muted-foreground"
+        className="text-muted-foreground"
         aria-label={`Forget “${memory.text}”`}
         onClick={() => reportErrors(api.memory.delete(memory.id))}
       >

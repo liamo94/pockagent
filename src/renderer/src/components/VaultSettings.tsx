@@ -25,7 +25,7 @@ export function VaultSettings() {
         <div className="flex shrink-0 gap-2">
           {folder && (
             <Button
-              size="sm"
+              size="md"
               variant="outline"
               aria-label="Show the vault folder in Finder"
               onClick={() => reportErrors(api.vault.reveal())}
@@ -34,7 +34,7 @@ export function VaultSettings() {
             </Button>
           )}
           <Button
-            size="sm"
+            size="md"
             variant="outline"
             aria-label={folder ? 'Change the vault folder…' : 'Choose a vault folder…'}
             onClick={() => reportErrors(api.vault.pick())}
@@ -43,7 +43,7 @@ export function VaultSettings() {
           </Button>
           {folder && (
             <Button
-              size="sm"
+              size="md"
               variant="outline"
               // Only forgets the folder: the notes in it stay.
               aria-label="Remove the vault folder, keeping its notes"

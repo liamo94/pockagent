@@ -4,6 +4,26 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * The scales every size comes from (12.4), so pages match. Use these, not one-off values:
+ * - Type: text-2xs (11px: hints, counts, badges), text-xs (12px: secondary text, controls),
+ *   text-sm (14px: the UI), text-base (16px: replies), text-lg (18px: headings).
+ * - Corners: rounded-sm (6px: chips, small icon buttons, badges), rounded-md (8px: buttons, inputs,
+ *   menu items), rounded-lg (10px: cards, code blocks, groups of rows), rounded-xl (14px: menus,
+ *   dialogs, the composer, the window), rounded-full (pills, switches, round buttons).
+ * - Control heights: control-xs (24px), control-sm (28px), control-md (32px), control-lg (36px),
+ *   as h-control-sm, size-control-sm and so on; Button's sizes xs, sm, md and default match them.
+ * - Spacing: Tailwind's 4px steps (p-2, gap-1.5…).
+ */
+@theme {
+  /* No line height of its own: it takes its parent's, as the text-[11px] it replaced did. */
+  --text-2xs: 0.6875rem;
+  --spacing-control-xs: 1.5rem;
+  --spacing-control-sm: 1.75rem;
+  --spacing-control-md: 2rem;
+  --spacing-control-lg: 2.25rem;
+}
+
 /* Map the theme's variables onto Tailwind colour names (bg-primary, text-muted-foreground…). */
 @theme inline {
   --font-sans: var(--font-sans);

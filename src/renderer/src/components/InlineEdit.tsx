@@ -10,7 +10,7 @@ export function InlineEdit({ edit, className, ...props }: { edit: InlineEditStat
       onChange={(e) => edit.setDraft(e.target.value)}
       onBlur={edit.save}
       onKeyDown={edit.onKeyDown}
-      className={cn('rounded border bg-card outline-none', className)}
+      className={cn('rounded-sm border bg-card outline-none', className)}
       {...props}
     />
   )

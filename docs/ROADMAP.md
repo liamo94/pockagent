@@ -120,13 +120,13 @@ Scores at the baseline (12.1):
 3. **Smooth expand and collapse.** Done (12.3): ⌘⇧E fades the content out, changes size in one
    step and fades it back in with the sidebar in place, about 180 ms, so nothing rewraps or pops in
    on screen.
-4. **Sizes as tokens, one set of states.** One spacing scale, type scale and set of corner radii
-   as theme tokens in `styles.css`, with the one-off sizes (`text-[11px]` is used 48 times) moved
-   onto them. Every button, row and menu item gets the same hover, pressed, focus and disabled
+4. **Sizes as tokens, one set of states.** In two PRs (Liam). The tokens are done (12.4a): a type
+   scale, corner radii and control heights in `styles.css`, with every one-off size on them. Still
+   to do (12.4b): every button, row and menu item gets the same hover, pressed, focus and disabled
    states. And one look per kind of control (from 12.1): a value that opens a menu shows a
    chevron, on and off is always a switch (not "Off" and "Never" buttons), removing things looks
-   the same everywhere (red text in one row, a plain button in the next today), and segmented
-   controls, inputs and buttons in a row share a height and line up.
+   the same everywhere (a bordered button with red text, Liam; filled red only inside a
+   confirmation), and segmented controls, inputs and buttons in a row share a height and line up.
 5. **One spinner, one empty state, one error box.** Twelve components spin their own. Use the
    shared ones everywhere, and add loading states for model lists, key tests and Claude Code's
    slow start (about 1.5 seconds), so nothing looks frozen. Empty states that help: no search

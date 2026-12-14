@@ -208,7 +208,7 @@ function QuickAsk({ shot }: { shot?: string }) {
         <>
           <div className="flex h-14 shrink-0 items-center gap-3 px-4">
             {shot ? (
-              <img src={shot} alt="Your screenshot" className="size-9 shrink-0 rounded border object-cover" />
+              <img src={shot} alt="Your screenshot" className="size-9 shrink-0 rounded-sm border object-cover" />
             ) : (
               <Mascot className="w-6 shrink-0" />
             )}
@@ -264,7 +264,7 @@ function QuickAsk({ shot }: { shot?: string }) {
       }
       bottom={
         shot && (
-          <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-[11px] text-muted-foreground">
+          <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-2xs text-muted-foreground">
             <span>
               <kbd className="font-sans">↩</kbd> Ask
             </span>
@@ -515,7 +515,7 @@ function QuickAnswer() {
                 reportErrors(api.attachments.open({ ...quickChat.shot!.image, name: 'Screenshot' }, 'look'))
               }
             >
-              <img src={quickChat.shot.url} alt="" className="h-7 max-w-16 rounded border object-cover" />
+              <img src={quickChat.shot.url} alt="" className="h-7 max-w-16 rounded-sm border object-cover" />
             </button>
           )}
           <span className="min-w-0 truncate font-medium text-foreground">{quickChat.asked}</span>
@@ -545,7 +545,7 @@ function QuickAnswer() {
         )
       }
       bottom={
-        <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-[11px] text-muted-foreground">
+        <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-2xs text-muted-foreground">
           {hints.map(([keys, label, run]) => (
             <button key={label} type="button" className="hover:text-foreground" onClick={run}>
               <kbd className="font-sans">{keys}</kbd> {label}
