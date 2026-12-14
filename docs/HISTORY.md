@@ -566,4 +566,4 @@ Import is tried on Liam's own exports, in a scratch data folder.
 - **11.5 Cost by chat:** a Chat table in the usage dashboard, the costliest ten first with Show all,
   each opening its chat, and ⌘K's Costliest chats… for this month; the usage log notes temporary
   chats' calls, so they show as "Temporary chats", and other chats that are gone as "Deleted
-  chats". #PR
+  chats". #250
