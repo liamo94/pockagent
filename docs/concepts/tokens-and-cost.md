@@ -236,9 +236,10 @@ for, to a `usage_log` table in the chat database. Unlike the recorder it's alway
 only numbers, never what was said. A call stopped after words arrived logs an estimate, the way a
 reply's usage does.
 
-⌘K → Usage adds the log up (`shared/usage-report.ts`): by day, by model and by what each call was
-for. It's where the "every reply resends the chat" idea shows as money: replies dwarf titles,
-and a long chat's later replies cost more than its first ones.
+⌘K → Usage adds the log up (`shared/usage-report.ts`): by day, by model, by chat (11.5) and by
+what each call was for. It's where the "every reply resends the chat" idea shows as money: replies
+dwarf titles, a long chat's later replies cost more than its first ones, and the Chat table puts
+your longest chats at the top.
 
 ## A spending limit
 

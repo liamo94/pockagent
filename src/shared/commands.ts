@@ -476,6 +476,12 @@ export const COMMANDS = [
     aliases: ['cost', 'spend', 'billing', 'tokens used', 'dashboard'],
   },
   {
+    id: 'costly-chats',
+    title: 'Costliest chats…',
+    runsIn: 'window',
+    aliases: ['cost by chat', 'spend by chat', 'expensive chats', 'usage by chat'],
+  },
+  {
     id: 'open-tool-log',
     title: 'Tool log',
     runsIn: 'window',

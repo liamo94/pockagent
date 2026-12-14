@@ -64,9 +64,10 @@ folders.
    sidebar's search and Open chat…, applied by the store's search, with chips, a funnel menu and
    ⌘K suggestions.
 4. **Export everything as JSON,** and import ChatGPT and Claude exports.
-5. **Cost by chat** in the usage dashboard: the chats that cost the most, each opening its chat,
-   from the usage log's `chat_id`. A temporary chat's (7.2) is logged too, but the chat is gone:
-   show those as "Temporary chats", with nothing to open.
+5. **Cost by chat.** Done (11.5): a Chat table in the usage dashboard (the costliest ten, Show
+   all, each opening its chat) and ⌘K's Costliest chats… for this month; the log now notes a
+   temporary chat's calls, so they show as "Temporary chats" and the rest that are gone as
+   "Deleted chats".
 6. **Next and previous chat.** Done (11.6): ⌥⌘↓ and ⌥⌘↑ go down and up what the sidebar shows
    (pinned first, within its filter), keep going while held, stop at the ends, and work while you
    type.

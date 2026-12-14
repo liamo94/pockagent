@@ -16,9 +16,9 @@ _Idea_ line says what it is.
 
 ## Context and cost
 
-- **Cost by chat** (Phase 11). A table in the usage dashboard of the chats that cost the most, each
-  opening its chat. Every log entry already has its chat, so it's one more grouping. Chats deleted
-  for good still count, under "Deleted chats".
+- **Cost by chat** (shipped, 11.5). A Chat table in the usage dashboard, the costliest ten first
+  with Show all, each opening its chat, and ⌘K's Costliest chats… for this month. Temporary and
+  deleted chats' spending count as a row each, "Temporary chats" and "Deleted chats".
 - **Per-app context** (shipped, 10.1 and 10.2). A chip offers the app you opened pockagent from: a
   browser's tab, Finder's selection, or the app's name; and a persona can be for apps, so new chats
   from Xcode start as your code reviewer.

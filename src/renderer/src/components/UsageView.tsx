@@ -4,7 +4,14 @@ import { formatTokens } from '@shared/format'
 import { spendingLabel } from '@shared/spending'
 import type { ModelRef, UsageEntry } from '@shared/types'
 import { formatCost, type UsageTotal } from '@shared/usage-display'
-import { rangeStart, USAGE_RANGES, usageReport, type UsageBucket, type UsageRange } from '@shared/usage-report'
+import {
+  costByChat,
+  rangeStart,
+  USAGE_RANGES,
+  usageReport,
+  type UsageBucket,
+  type UsageRange,
+} from '@shared/usage-report'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
 import { useSpending } from '@/hooks/useSpending'
@@ -14,7 +21,7 @@ import { BackToChat } from './BackToChat'
 
 /**
  * The usage dashboard: every model call's tokens and cost (the usage log, core/ai/usage-meter.ts),
- * added up by day, model and what it was for. See docs/concepts/tokens-and-cost.md.
+ * added up by day, model, chat (11.5) and what it was for. See docs/concepts/tokens-and-cost.md.
  */
 
 const count = (n: number): string => n.toLocaleString('en-US')
@@ -129,14 +136,20 @@ function Bars({
   )
 }
 
-function Table({
-  heading,
-  rows,
-}: {
-  heading: string
-  rows: { key: string; name: string; calls: number; total: UsageTotal }[]
-}) {
+/** A table row. One with `open` names a chat, which its name opens (11.5). */
+interface Row {
+  key: string
+  name: string
+  calls: number
+  total: UsageTotal
+  open?: () => void
+}
+
+/** Only the first `most` rows, with a button for the rest, if given. */
+function Table({ heading, rows, most }: { heading: string; rows: Row[]; most?: number }) {
+  const [all, setAll] = useState(false)
   if (rows.length === 0) return null
+  const shown = all || most === undefined ? rows : rows.slice(0, most)
   return (
     <table className="w-full text-sm">
       <thead className="text-left text-[11px] text-muted-foreground">
@@ -149,9 +162,17 @@ function Table({
         </tr>
       </thead>
       <tbody className="tabular-nums">
-        {rows.map((row) => (
+        {shown.map((row) => (
           <tr key={row.key} className="border-t border-border/60">
-            <td className="py-1 pr-3">{row.name}</td>
+            <td className="py-1 pr-3">
+              {row.open ? (
+                <button type="button" onClick={row.open} className="text-left hover:underline">
+                  {row.name}
+                </button>
+              ) : (
+                <span className="text-muted-foreground">{row.name}</span>
+              )}
+            </td>
             <td className="py-1 text-right">{count(row.calls)}</td>
             <td className="py-1 text-right">{formatTokens(row.total.inputTokens)}</td>
             <td className="py-1 text-right">{formatTokens(row.total.outputTokens)}</td>
@@ -165,6 +186,19 @@ function Table({
             </td>
           </tr>
         ))}
+        {shown.length < rows.length && (
+          <tr className="border-t border-border/60">
+            <td colSpan={5} className="py-1">
+              <button
+                type="button"
+                onClick={() => setAll(true)}
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Show all {count(rows.length)}
+              </button>
+            </td>
+          </tr>
+        )}
       </tbody>
     </table>
   )
@@ -196,7 +230,15 @@ export function UsageView() {
     }
   }, [range])
 
+  const chats = useStore((s) => s.chats)
   const report = loaded?.range === range ? usageReport(loaded.entries, range) : null
+  // What each chat cost (11.5), in the same range; a chat that's gone has nothing to open.
+  const byChat = report ? costByChat(report.entries, (id) => chats.some((c) => c.id === id)) : []
+  const openChat = (chatId: string): void => {
+    const { setView, openChat } = useStore.getState()
+    setView('chat')
+    void openChat(chatId)
+  }
   const keyName = (id: string): string => providerLabel(id, providers, accounts ?? {})
   // A model is named with its key once its provider has more than one (8.16a).
   const twoKeys = (id: string): boolean =>
@@ -291,6 +333,26 @@ export function UsageView() {
                   calls: m.calls,
                   total: m.total,
                 }))}
+              />
+              <Table
+                heading="Chat"
+                most={10}
+                rows={byChat.map((c) =>
+                  c.kind === 'chat'
+                    ? {
+                        key: c.chatId,
+                        name: chats.find((x) => x.id === c.chatId)?.title ?? 'Chat',
+                        calls: c.calls,
+                        total: c.total,
+                        open: () => openChat(c.chatId),
+                      }
+                    : {
+                        key: c.kind,
+                        name: c.kind === 'temporary' ? 'Temporary chats' : 'Deleted chats',
+                        calls: c.calls,
+                        total: c.total,
+                      },
+                )}
               />
               <Table
                 heading="For"

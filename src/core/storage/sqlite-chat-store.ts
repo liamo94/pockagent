@@ -346,6 +346,9 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN unarchived_at INTEGER;`,
   // Tags (11.2): the names you gave a chat, as a JSON array.
   `ALTER TABLE chats ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';`,
+  // Cost by chat (11.5): a call in a temporary chat, which is gone afterwards, so the dashboard
+  // can say so rather than call it deleted.
+  `ALTER TABLE usage_log ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 /**
@@ -2137,7 +2140,8 @@ export class SqliteChatStore implements ChatStore {
   async logUsage(entry: UsageEntry): Promise<void> {
     this.db
       .prepare(
-        'INSERT INTO usage_log (at, chat_id, kind, provider_id, model_id, usage) VALUES (@at, @chatId, @kind, @providerId, @modelId, @usage)',
+        `INSERT INTO usage_log (at, chat_id, kind, provider_id, model_id, usage, temporary)
+         VALUES (@at, @chatId, @kind, @providerId, @modelId, @usage, @temporary)`,
       )
       .run({
         at: entry.at,
@@ -2146,12 +2150,15 @@ export class SqliteChatStore implements ChatStore {
         providerId: entry.model.providerId,
         modelId: entry.model.modelId,
         usage: JSON.stringify(entry.usage),
+        temporary: entry.temporary ? 1 : 0,
       })
   }
 
   async listUsage(since: number): Promise<UsageEntry[]> {
     const rows = this.db
-      .prepare('SELECT at, chat_id, kind, provider_id, model_id, usage FROM usage_log WHERE at >= ? ORDER BY at')
+      .prepare(
+        'SELECT at, chat_id, kind, provider_id, model_id, usage, temporary FROM usage_log WHERE at >= ? ORDER BY at',
+      )
       .all(since) as {
       at: number
       chat_id: string
@@ -2159,6 +2166,7 @@ export class SqliteChatStore implements ChatStore {
       provider_id: string
       model_id: string
       usage: string
+      temporary: number
     }[]
     return rows.map((row) => ({
       at: row.at,
@@ -2166,6 +2174,7 @@ export class SqliteChatStore implements ChatStore {
       kind: row.kind as UsageEntry['kind'],
       model: { providerId: row.provider_id as ModelRef['providerId'], modelId: row.model_id },
       usage: JSON.parse(row.usage) as TokenUsage,
+      ...(row.temporary ? { temporary: true } : {}),
     }))
   }
 

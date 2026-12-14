@@ -28,6 +28,8 @@ export interface UsageBucket {
 }
 
 export interface UsageReport {
+  /** The calls in the range, for adding up another way (costByChat). */
+  entries: UsageEntry[]
   total: UsageTotal
   calls: number
   buckets: UsageBucket[]
@@ -80,6 +82,7 @@ export function usageReport(entries: UsageEntry[], range: UsageRange, now = Date
 
   const total = totalUsage(shown.map((e) => e.usage))
   return {
+    entries: shown,
     total,
     calls: shown.length,
     buckets: [...buckets.values()],
@@ -100,6 +103,25 @@ export function usageReport(entries: UsageEntry[], range: UsageRange, now = Date
       (a, b) => a === b,
     ).map(([kind, group]) => ({ kind, calls: group.length, total: totalUsage(group.map((e) => e.usage)) })),
   }
+}
+
+/** One row of cost by chat (11.5): a chat you can open, or the spending of chats that are gone. */
+export type ChatCost = { calls: number; total: UsageTotal } & (
+  { kind: 'chat'; chatId: string } | { kind: 'temporary' } | { kind: 'deleted' }
+)
+
+/**
+ * What each chat cost (11.5), biggest spend first (most tokens when on a plan), as the dashboard's
+ * other tables. Temporary chats' calls make one row and deleted chats' another, since there's no
+ * chat to open: `exists` says which chats are still there. Calls in temporary chats before 11.5
+ * weren't noted as such, so they count as deleted.
+ */
+export function costByChat(entries: UsageEntry[], exists: (chatId: string) => boolean): ChatCost[] {
+  const keyOf = (e: UsageEntry): string => (e.temporary ? 'temporary' : exists(e.chatId) ? e.chatId : 'deleted')
+  return groupBy(entries, keyOf, (a, b) => a === b).map(([key, group]) => {
+    const sum = { calls: group.length, total: totalUsage(group.map((e) => e.usage)) }
+    return key === 'temporary' || key === 'deleted' ? { kind: key, ...sum } : { kind: 'chat', chatId: key, ...sum }
+  })
 }
 
 /** Groups by a key, biggest spend first (then most tokens, for calls on a plan). */
