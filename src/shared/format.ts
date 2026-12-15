@@ -9,6 +9,15 @@ export const withArticle = (name: string): string =>
   // "an xAI key": an initial x is said "ex".
   `${/^[aeiou]/i.test(name) || /^x[A-Z]/.test(name) ? 'an' : 'a'} ${name}`
 
+/** "12s", "1m 5s": how long something took, at least a second (12.13). */
+export function formatSeconds(ms: number): string {
+  const total = Math.max(1, Math.round(ms / 1000))
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  if (!minutes) return `${seconds}s`
+  return seconds ? `${minutes}m ${seconds}s` : `${minutes}m`
+}
+
 /** "5m ago", "3h ago", "Mar 4". */
 export function timeAgo(time: number, now = Date.now()): string {
   const minutes = Math.floor((now - time) / 60_000)

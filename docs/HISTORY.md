@@ -692,3 +692,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   (the cursor or the menu bar icon) and fades out as it shrinks, Reduce Motion fading only; the
   quick answer opens and leaves the same way, fades through to the chat on ↩, and keeps the bar's
   look with the model's logo after you ask. #281
+- **12.13 Waiting for the first words:** one shimmering line says what a reply waits for and,
+  after 5 seconds, for how long; a thought shimmers "Thinking…", counts and shows its newest line,
+  then says "Thought for 12s", timed and saved with the reply; the quick answer waits the same
+  way. #282

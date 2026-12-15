@@ -27,6 +27,8 @@ interface Scenario {
   about: string
   /** Waits between words, in ms. */
   pace?: number
+  /** Waits this long before anything arrives, in ms, as a busy provider does. */
+  start?: number
   reasoning?: string
   text?: string
   /** Stop partway through `text`, the way a reply that hits the output limit does. */
@@ -417,6 +419,14 @@ export const SCENARIOS: Record<string, Scenario> = {
     reasoning: 'The user asked me to think. Let me consider this carefully, one step at a time, before answering.',
     text: 'Done thinking. Here is the answer.',
   },
+  'think-slow': {
+    about: 'waits 6 seconds before anything, then thinks for a few seconds, a line at a time (12.13)',
+    start: 6000,
+    pace: 250,
+    reasoning:
+      '**Reading the question**\nThe user wants to see a slow start.\n\n**Weighing it**\nFirst the wait, then the thinking, line by line.\n\n**Answering**\nNow the words can come.',
+    text: 'Done. That was a slow start, then some thinking.',
+  },
   'cut-off': {
     about: 'stops partway through, as if it hit the output limit; Continue finishes it',
     text: 'This reply runs out of room before it can finish the sentence it was halfway through writing.',
@@ -741,6 +751,7 @@ async function* play(
   const pace = (scenario.pace ?? 30) * speed
   const wait = () => (pace ? sleep(pace, undefined, { signal }) : Promise.resolve())
   yield { type: 'stream-start', warnings: [] }
+  if (scenario.start) await sleep(scenario.start, undefined, { signal })
 
   if (scenario.search) {
     // A server tool: the provider runs it and streams the call and its result itself.

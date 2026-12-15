@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyDelta, applyPartUpdate, messageText, PartsBuilder, partsToSave } from './message-parts'
+import { applyDelta, applyPartUpdate, latestLine, messageText, PartsBuilder, partsToSave } from './message-parts'
 import type { Message, MessagePart } from './types'
 
 describe('PartsBuilder and applyPartUpdate', () => {
@@ -21,6 +21,33 @@ describe('PartsBuilder and applyPartUpdate', () => {
     expect(ui).toEqual(builder.parts)
     expect(messageText({ parts: ui })).toBe('Checking\n\nIt is noon.')
   })
+
+  it('times each thought from its start until endThought', () => {
+    let now = 1000
+    const builder = new PartsBuilder([], () => now)
+    let ui: MessagePart[] = []
+    const send = (update: ReturnType<PartsBuilder['append']> | null): void => {
+      if (update) ui = applyPartUpdate(ui, update)
+    }
+
+    send(builder.append('reasoning', ''))
+    now = 3000
+    send(builder.append('reasoning', 'Hmm.'))
+    expect(ui[0]).toEqual({ type: 'reasoning', text: 'Hmm.', startedAt: 1000 })
+    now = 13_400
+    send(builder.endThought())
+    send(builder.append('text', 'Hi'))
+    // Only once.
+    expect(builder.endThought()).toBeNull()
+
+    expect(ui[0]).toEqual({ type: 'reasoning', text: 'Hmm.', ms: 12_400 })
+    expect(ui).toEqual(builder.parts)
+  })
+
+  it('leaves the thoughts of a reply it carries on alone', () => {
+    const builder = new PartsBuilder([{ type: 'reasoning', text: 'Old.', ms: 500 }])
+    expect(builder.endThought()).toBeNull()
+  })
 })
 
 describe('partsToSave', () => {
@@ -35,6 +62,27 @@ describe('partsToSave', () => {
       { type: 'text', text: 'Hi' },
       { type: 'reasoning', text: 'Hmm.' },
     ])
+  })
+
+  it('keeps a hidden thought that took a second or more, for "Thought for 12s"', () => {
+    expect(
+      partsToSave([
+        { type: 'reasoning', text: '', ms: 12_000 },
+        { type: 'reasoning', text: '', ms: 300 },
+        { type: 'text', text: 'Hi' },
+      ]),
+    ).toEqual([
+      { type: 'reasoning', text: '', ms: 12_000 },
+      { type: 'text', text: 'Hi' },
+    ])
+  })
+})
+
+describe('latestLine', () => {
+  it('is the last line with words, without Markdown marks', () => {
+    expect(latestLine('**Planning**\n\nI should check the dates.\n')).toBe('I should check the dates.')
+    expect(latestLine('## Weighing `fetch` options')).toBe('Weighing fetch options')
+    expect(latestLine('')).toBe('')
   })
 })
 

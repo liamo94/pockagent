@@ -208,8 +208,12 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
     with the rest (from 12.2). From Review 2: the quick answer's header is only the question you
     typed ("long"), and its model button says "Mock ⌄" without the logo the composer's has; give
     it the bar's own look (mascot, the question, the model with its logo).
-13. **Waiting for the first words.** A calmer waiting state before the first words than a bare
-    spinner, with "Thinking" while the model reasons.
+13. **Waiting for the first words.** Done (12.13): one shimmering line says what the reply waits
+    for ("Waiting for Sonnet 5.5…", "Starting Claude Code…") and the seconds after 5; while the
+    model thinks, its row shimmers "Thinking…", counts and shows the newest line of the thought;
+    after, it says "Thought for 12s", saved with the reply. The quick answer waits the same way.
+    As first written: A calmer waiting state before the first words than a bare spinner, with
+    "Thinking" while the model reasons.
 14. **Sidebar and composer motion.** Sidebar rows animate when a chat is added, archived,
     restored or deleted; the composer grows and shrinks smoothly as you type; attachments animate
     in and out. With the rows:

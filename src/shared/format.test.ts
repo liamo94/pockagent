@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateGroup, formatTokens, groupByDate, listOf, oneLine, withArticle } from './format'
+import { dateGroup, formatSeconds, formatTokens, groupByDate, listOf, oneLine, withArticle } from './format'
 
 const now = new Date(2026, 11, 1, 9, 30).getTime() // 1 Dec 2026, 9:30
 const at = (month: number, day: number, year = 2026): number => new Date(year, month, day, 23, 0).getTime()
@@ -59,5 +59,14 @@ describe('listOf', () => {
   it('lists names with commas and a last “and”', () => {
     expect(listOf(['Anthropic', 'OpenAI', 'Gemini'])).toBe('Anthropic, OpenAI and Gemini')
     expect(listOf(['Anthropic'])).toBe('Anthropic')
+  })
+})
+
+describe('formatSeconds', () => {
+  it('says seconds, then minutes and seconds, and never 0s', () => {
+    expect(formatSeconds(12_400)).toBe('12s')
+    expect(formatSeconds(65_000)).toBe('1m 5s')
+    expect(formatSeconds(120_000)).toBe('2m')
+    expect(formatSeconds(200)).toBe('1s')
   })
 })
