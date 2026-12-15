@@ -718,3 +718,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.17 Where the window opens, and its size:** Window opens (At the cursor, Where you left it,
   Centred, Under the menu bar icon) for a shortcut; "Window size: …" and "size 60%" in ⌘K with
   presets and shares of the screen; ⌃⌘= and ⌃⌘− a step at a time. #287
+- **12.18 Appearance settings:** text size 90–140% with ⌘+, ⌘− and ⌘0 (the type grows, controls
+  and spacing stay), a message font (System, Rounded, Serif: Apple's own, read from the Mac), and
+  Comfortable or Compact density. #288

@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react'
 import {
+  AArrowDownIcon,
+  AArrowUpIcon,
+  CaseSensitiveIcon,
+  Rows3Icon,
+  TypeIcon,
   AppWindowMacIcon,
   ExpandIcon,
   ScalingIcon,
@@ -149,6 +154,11 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'shrink-window': <ShrinkIcon />,
   'choose-window-size': <ScalingIcon />,
   'choose-window-opens': <AppWindowMacIcon />,
+  'text-bigger': <AArrowUpIcon />,
+  'text-smaller': <AArrowDownIcon />,
+  'text-reset': <CaseSensitiveIcon />,
+  'choose-message-font': <TypeIcon />,
+  'choose-density': <Rows3Icon />,
   'choose-appearance': <SunMoonIcon />,
   'choose-theme': <PaletteIcon />,
   'add-api-key': <KeyRoundIcon />,

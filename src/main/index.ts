@@ -68,6 +68,7 @@ import { DocumentReader } from '@core/ai/context/document-reader'
 import { macDocuments } from '@core/ai/context/mac-documents'
 import createOfficeWorker from '@core/ai/context/office-worker?nodeWorker'
 import { ClipboardOffers } from './clipboard'
+import { serveSystemFonts } from './fonts'
 import { registerHotkeys } from './hotkeys'
 import { serveApi } from './ipc'
 import { KeyVault } from './keys'
@@ -752,6 +753,7 @@ async function start(): Promise<void> {
     applySettings,
   }
   serveAttachments(store)
+  serveSystemFonts()
   previews.serve()
   // Copies opened, and audio being transcribed, before a crash or a forced quit. And chats copied
   // for an editor or handed to another app last time (8.8).

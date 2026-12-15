@@ -1221,6 +1221,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     const index = id ? rows.findIndex((row) => row.message && (row.key === id || row.partner?.id === id)) : -1
     return index === -1 ? [] : [index]
   })
+  const compact = useStore((s) => s.settings?.density === 'compact')
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
   // re-renders the list itself when it scrolls or measures a row.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -1231,7 +1232,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
     estimateSize: (index) => estimateHeight(rows[index]!),
     rangeExtractor: (range) => [...new Set([...defaultRangeExtractor(range), ...kept])].sort((a, b) => a - b),
     overscan: 3,
-    gap: 24,
+    // Density: Compact (12.18) brings messages closer.
+    gap: compact ? 14 : 24,
     paddingStart: 16,
     paddingEnd: 24,
     useFlushSync: false,

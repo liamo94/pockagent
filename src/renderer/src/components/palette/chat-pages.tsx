@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { BookTextIcon, BracesIcon, CheckIcon, GlobeIcon, PencilIcon, PinIcon, XIcon } from 'lucide-react'
+import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from '@shared/appearance'
 import { APPEARANCE_NAMES, THEME_NAMES, WINDOW_OPENS_NAMES } from '@shared/commands'
 import { oneLine } from '@shared/format'
 import { pickKey } from '@shared/frecency'
@@ -10,6 +12,7 @@ import { PRESET_NAMES, WINDOW_PRESETS, WINDOW_SHARES, windowSizeName, type Windo
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
+import { addMessageFont } from '@/lib/fonts'
 import { useCurrentChat, useStore } from '@/lib/store'
 import { ActionsHint } from './actions'
 import { APPEARANCE_ICONS, THEME_ICONS } from './icons'
@@ -233,6 +236,62 @@ export function WindowOpensPage({ query, close }: PageProps) {
         >
           <span className="flex-1">{name}</span>
           {opens === current && <CheckIcon className="text-brand" />}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+/** Message font: … (12.18), each name set in its own font. */
+export function MessageFontPage({ query, close }: PageProps) {
+  const current = useStore((s) => s.settings?.messageFont ?? 'system')
+  // Each name is shown in its own font.
+  useEffect(() => {
+    addMessageFont('rounded')
+    addMessageFont('serif')
+  }, [])
+  const fonts = fuzzySort(Object.entries(MESSAGE_FONT_NAMES) as [MessageFont, string][], query, ([, name]) => name)
+  if (fonts.length === 0) return null
+  return (
+    <CommandGroup heading="Message font">
+      {fonts.map(([font, name]) => (
+        <CommandItem
+          key={font}
+          value={`message-font:${font}`}
+          onSelect={() => close(() => void api.settings.update({ messageFont: font }))}
+        >
+          <span className="flex-1" style={{ fontFamily: MESSAGE_FONT_FAMILIES[font] }}>
+            {name}
+          </span>
+          {font === current && <CheckIcon className="text-brand" />}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+/** The families styles.css sets for each message font, to show each name in its own. */
+export const MESSAGE_FONT_FAMILIES: Record<MessageFont, string> = {
+  system: 'var(--font-sans)',
+  rounded: "'Message Rounded', -apple-system, sans-serif",
+  serif: "'Message Serif', Georgia, serif",
+}
+
+/** Density: … (12.18). */
+export function DensityPage({ query, close }: PageProps) {
+  const current = useStore((s) => s.settings?.density ?? 'comfortable')
+  const choices = fuzzySort(Object.entries(DENSITY_NAMES) as [Density, string][], query, ([, name]) => name)
+  if (choices.length === 0) return null
+  return (
+    <CommandGroup heading="Density">
+      {choices.map(([density, name]) => (
+        <CommandItem
+          key={density}
+          value={`density:${density}`}
+          onSelect={() => close(() => void api.settings.update({ density }))}
+        >
+          <span className="flex-1">{name}</span>
+          {density === current && <CheckIcon className="text-brand" />}
         </CommandItem>
       ))}
     </CommandGroup>

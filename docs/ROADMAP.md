@@ -251,8 +251,11 @@ still screenshots (Review 3 checked it live instead).
     typed straight in, and a pair of keys that grow and shrink it a step at a time. Sizes stay
     separate for the small and expanded window, as they are now (`state.json`). Not ⌘+ and ⌘−,
     which belong to text size: ⌥⌘= and ⌥⌘− perhaps, checked against macOS and our menu first.
-18. **Appearance settings:** font and font size, following the system text size, and a compact
-    mode. An accent colour if 7's theme leaves room for one. With it:
+18. **Appearance settings.** Done (12.18): Text size 90–140% (⌘+, ⌘−, ⌘0, easing, the type
+    tokens only), a Message font (System, Rounded, Serif: Apple's own, read from the Mac), and
+    Density (Comfortable or Compact). macOS doesn't share its text size, and the accent colour
+    waits for 27. As first written: font and font size, following the system text size, and a
+    compact mode. An accent colour if 7's theme leaves room for one. With it:
     - **⌘+ and ⌘− for text size** (from Liam's list). They do nothing now: our app menu
       (`main/menu.ts`) has no View menu, so Electron's zoom went with it. ⌘+, ⌘− and ⌘0 step the
       text size up, down and back, smoothly (the text eases to its new size; with Reduce Motion it

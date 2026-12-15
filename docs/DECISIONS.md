@@ -3816,6 +3816,27 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the composer are `text-md` (14px), their size before. Inputs are 13px at every width, not
     shadcn's 16px below 768px.
   - The menu bar's unread dot was still teal until 12.11b redrew it.
+- **Appearance settings** (12.18, Liam's choices, all as recommended), in Settings → Appearance
+  and ⌘K:
+  - **Text size, 90% to 140%,** in steps of 10, with ⌘+ (⌘=), ⌘− and ⌘0, the Text size row's −
+    and +, and "Bigger text" and "Smaller text" in ⌘K. A toast says the size, and at either end
+    says it's the largest or smallest. Every type token in `styles.css` is times `--text-scale`, so
+    all text grows while spacing, controls (the send button stays 28 px) and the sidebar's width
+    stay put, which zoom wouldn't. `--text-scale` is a registered property, so the text eases to
+    its new size in 150 ms; with Reduce Motion it changes at once. The reading column stays
+    30rem, so bigger text fits fewer words a line. macOS doesn't tell other apps its own text
+    size, so this is pockagent's alone.
+  - **Message font:** System (SF Pro), Rounded (SF Pro Rounded) or Serif (New York), for
+    messages and the composer; the UI stays SF Pro and code SF Mono. Both are macOS's own but
+    private to its frameworks, so Chromium can't name them (`ui-rounded` and `ui-serif` fell back
+    to SF Pro and Times). Main serves the Mac's own files as `pockagent-font://` (`main/fonts.ts`,
+    three fixed paths, read-only), and `lib/fonts.ts` adds the faces once one's picked: nothing
+    is downloaded or bundled, and a Mac without one falls back to SF Pro or Georgia. The rounded
+    file is its tighter Display cut, so Rounded is opened up with 0.025em of letter spacing.
+  - **Density:** Comfortable, or Compact: sidebar rows (32 → 22 px), Settings rows, ⌘K rows and
+    the space between messages (24 → 14 px) get tighter; controls keep their sizes (`compact:`
+    variant in `styles.css`).
+  - **No accent colour yet:** task 27 first decides what red should mark.
 - **Provider logos** (12.8, Liam's choices, all as recommended). Each provider's logo sits beside
   its name: the composer's model button, where the logo stands in for the provider's name (Liam,
   after seeing it; 12.10 then folded the provider into that button),

@@ -16,6 +16,7 @@ import {
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
 import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
+import { nextTextSize } from '@shared/appearance'
 import { formatTokens, listOf } from '@shared/format'
 import { spendingWarning } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
@@ -279,6 +280,11 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
   'choose-theme': () => useStore.getState().openPalette('theme'),
+  'text-bigger': () => stepTextSize(1),
+  'text-smaller': () => stepTextSize(-1),
+  'text-reset': () => stepTextSize(0),
+  'choose-message-font': () => useStore.getState().openPalette('message-font'),
+  'choose-density': () => useStore.getState().openPalette('density'),
   'choose-window-size': () => useStore.getState().openPalette('window-size'),
   'choose-window-opens': () => useStore.getState().openPalette('window-opens'),
   'add-api-key': () => useStore.getState().openSettings(true),
@@ -410,3 +416,20 @@ export const listenForCommands = (): (() => void) =>
         action: { label: 'Open usage', onClick: () => runCommand('open-usage') },
       })
   })
+
+/**
+ * ⌘+, ⌘− and ⌘0 (12.18): a step up or down through the text sizes, or back to 100%, saying the
+ * size it's at. At either end it says so rather than doing nothing.
+ */
+function stepTextSize(direction: 1 | -1 | 0): void {
+  const current = useStore.getState().settings?.textSize ?? 100
+  const next = direction === 0 ? 100 : nextTextSize(current, direction)
+  if (next === null) {
+    toast(direction > 0 ? `Text size ${current}% is the largest.` : `Text size ${current}% is the smallest.`, {
+      id: 'text-size',
+    })
+    return
+  }
+  reportErrors(api.settings.update({ textSize: next }))
+  toast(`Text size ${next}%`, { id: 'text-size' })
+}

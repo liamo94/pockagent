@@ -5,6 +5,7 @@ import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
 import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { addMessageFont } from '@/lib/fonts'
 import { useWindowMotion } from '@/lib/window-motion'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
@@ -101,6 +102,9 @@ export function App() {
   const resizing = useStore((s) => s.resizing)
   const sidebarHidden = useStore((s) => s.sidebarHidden)
   const theme = useStore((s) => s.settings?.theme ?? 'pockagent')
+  const textSize = useStore((s) => s.settings?.textSize ?? 100)
+  const messageFont = useStore((s) => s.settings?.messageFont ?? 'system')
+  const density = useStore((s) => s.settings?.density ?? 'comfortable')
   const providers = useStore((s) => s.providers)
   const quick = useStore((s) => s.quick)
   const welcome = useStore((s) => s.welcome)
@@ -112,6 +116,14 @@ export function App() {
     document.documentElement.dataset.theme = theme
     document.documentElement.classList.toggle('dark', dark)
   }, [theme, dark])
+  // Settings → Appearance (12.18): styles.css scales the type, sets messages' font and tightens rows.
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--text-scale', String(textSize / 100))
+    root.dataset.messageFont = messageFont
+    addMessageFont(messageFont)
+    root.dataset.density = density
+  }, [textSize, messageFont, density])
 
   if (!ready) return null
   const hasKey = hasAnyProvider(providers)

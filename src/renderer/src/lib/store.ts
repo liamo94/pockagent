@@ -109,6 +109,8 @@ export type PalettePage =
   | 'theme'
   | 'window-size'
   | 'window-opens'
+  | 'message-font'
+  | 'density'
   | 'shortcuts'
   | 'info'
   | 'prompt'

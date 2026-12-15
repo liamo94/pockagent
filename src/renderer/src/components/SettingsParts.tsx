@@ -40,7 +40,10 @@ export function Row({
       role="group"
       aria-labelledby={`${id}-label`}
       aria-describedby={hint ? `${id}-hint` : undefined}
-      className={cn('flex gap-4 px-3.5 py-2.5', below ? 'flex-col gap-2' : 'items-center justify-between')}
+      className={cn(
+        'flex gap-4 px-3.5 py-2.5 compact:py-1.5',
+        below ? 'flex-col gap-2' : 'items-center justify-between',
+      )}
     >
       <div className="flex min-w-0 items-start gap-2.5">
         {icon && <span className="mt-0.5 flex">{icon}</span>}
