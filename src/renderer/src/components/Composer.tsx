@@ -1007,7 +1007,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               }
             }}
             // Grows with the text (field-sizing), up to max-h.
-            className="block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
+            className="message-font block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
           />
         </SmoothHeight>
 

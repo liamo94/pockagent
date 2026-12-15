@@ -7,6 +7,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { sidebarOrder } from './recent-chats'
+import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from './appearance'
 import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo, Theme, WindowOpens } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
@@ -99,6 +100,9 @@ export interface CommandContext {
   appearance: Appearance
   theme: Theme
   windowOpens: WindowOpens
+  textSize: number
+  messageFont: MessageFont
+  density: Density
   editor: EditorId
 }
 
@@ -457,6 +461,37 @@ export const COMMANDS = [
     label: (ctx) => `Appearance: ${APPEARANCE_NAMES[ctx.appearance]}`,
     runsIn: 'window',
     aliases: ['dark', 'light', 'night mode'],
+  },
+  // Text size (12.18): the type grows, not the page as zoom would.
+  {
+    id: 'text-bigger',
+    title: 'Bigger text',
+    runsIn: 'window',
+    shortcut: 'Command+=',
+    aliases: ['zoom in', 'larger text', 'font size'],
+  },
+  { id: 'text-smaller', title: 'Smaller text', runsIn: 'window', shortcut: 'Command+-', aliases: ['zoom out'] },
+  {
+    id: 'text-reset',
+    title: 'Actual text size',
+    runsIn: 'window',
+    shortcut: 'Command+0',
+    when: (ctx) => ctx.textSize !== 100,
+    aliases: ['reset zoom', 'default text size'],
+  },
+  {
+    id: 'choose-message-font',
+    title: 'Message font…',
+    label: (ctx) => `Message font: ${MESSAGE_FONT_NAMES[ctx.messageFont]}`,
+    runsIn: 'window',
+    aliases: ['serif', 'rounded', 'typeface'],
+  },
+  {
+    id: 'choose-density',
+    title: 'Density…',
+    label: (ctx) => `Density: ${DENSITY_NAMES[ctx.density]}`,
+    runsIn: 'window',
+    aliases: ['compact', 'comfortable', 'spacing'],
   },
   {
     id: 'choose-theme',

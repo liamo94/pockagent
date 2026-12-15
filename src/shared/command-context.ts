@@ -344,6 +344,9 @@ export function commandContext(s: CommandState): CommandContext {
     appearance: s.settings?.appearance ?? 'system',
     theme: s.settings?.theme ?? 'pockagent',
     windowOpens: s.settings?.windowOpens ?? 'cursor',
+    textSize: s.settings?.textSize ?? 100,
+    messageFont: s.settings?.messageFont ?? 'system',
+    density: s.settings?.density ?? 'comfortable',
     editor: s.settings?.editor ?? 'default',
   }
 }

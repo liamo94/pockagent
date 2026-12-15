@@ -547,8 +547,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Themes** (shipped, 12.7). pockagent's black and red by default, or Mangle's teal, in light
   and dark (Settings → Appearance, "Theme: …" in ⌘K).
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).
-- **⌘+ and ⌘− for text size** (Phase 12, from Liam's list). Smooth steps up and down, ⌘0 back,
-  a toast with the size, and remembered.
+- **⌘+ and ⌘− for text size** (shipped, 12.18). 90–140% in smooth steps, ⌘0 back, a toast with
+  the size, and remembered. With it, a Message font (System, Rounded, Serif) and Density
+  (Comfortable or Compact) in Settings → Appearance.
 - **Window size from the keyboard** (shipped, 12.17). Small, Medium, Large or a share of the
   screen in ⌘K ("size 60%"), and ⌃⌘= and ⌃⌘− to grow and shrink it a step at a time.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.

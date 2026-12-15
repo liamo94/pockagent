@@ -117,7 +117,7 @@ function ChatRow({
       onClick={(e) => pick(chat, e) || void openChat(chat.id)}
       data-picked={picked || undefined}
       className={cn(
-        'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted active:bg-pressed',
+        'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted active:bg-pressed compact:py-0.5',
         current && 'bg-accent text-accent-foreground hover:bg-accent',
         picked && 'bg-brand/15 hover:bg-brand/20',
       )}

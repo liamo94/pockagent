@@ -144,6 +144,12 @@ export const settingsSchema = z
      * the screen you're on, or under the menu bar icon. Clicking the icon always opens under it.
      */
     windowOpens: z.enum(['cursor', 'last', 'centre', 'tray']).default('cursor').catch('cursor'),
+    /** Every text size, in % of the usual (12.18): ⌘+, ⌘− and ⌘0, and Settings → Appearance. */
+    textSize: z.number().int().min(90).max(140).default(100).catch(100),
+    /** The font messages and the composer are set in (12.18). The UI stays SF Pro; code stays SF Mono. */
+    messageFont: z.enum(['system', 'rounded', 'serif']).default('system').catch('system'),
+    /** Comfortable, or Compact: tighter rows in the sidebar, Settings and ⌘K, and between messages (12.18). */
+    density: z.enum(['comfortable', 'compact']).default('comfortable').catch('comfortable'),
     /** Wrap long lines in code blocks rather than scrolling sideways. Every block's Wrap button flips it. */
     wrapCode: z.boolean().default(false).catch(false),
     /** Global shortcuts per command ID. */

@@ -4,6 +4,8 @@
 @import './themes/mangle.css';
 
 @custom-variant dark (&:is(.dark *));
+/* Settings → Appearance → Density: Compact (12.18), as compact:py-1 and so on. */
+@custom-variant compact (&:where([data-density='compact'] *));
 
 /*
  * The scales every size comes from (12.4), so pages match. Use these, not one-off values:
@@ -19,18 +21,75 @@
  * - The chat's reading width: max-w-reading, shared by the messages and the composer (12.11).
  */
 @theme {
+  /*
+   * Every size is times --text-scale, the text size ⌘+ and ⌘− set (12.18), so text grows while
+   * spacing, controls and the sidebar's width stay put, unlike zoom. Line heights are ratios, so
+   * they follow. Tailwind's own sizes are restated with it.
+   */
   /* No line height of its own: it takes its parent's, as the text-[11px] it replaced did. */
-  --text-2xs: 0.6875rem;
-  --text-sm: 0.8125rem;
+  --text-2xs: calc(0.6875rem * var(--text-scale));
+  --text-xs: calc(0.75rem * var(--text-scale));
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: calc(0.8125rem * var(--text-scale));
   --text-sm--line-height: calc(1.125 / 0.8125);
-  --text-md: 0.875rem;
+  --text-md: calc(0.875rem * var(--text-scale));
   --text-md--line-height: calc(1.25 / 0.875);
+  --text-base: calc(1rem * var(--text-scale));
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: calc(1.125rem * var(--text-scale));
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: calc(1.25rem * var(--text-scale));
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: calc(1.5rem * var(--text-scale));
+  --text-2xl--line-height: calc(2 / 1.5);
   --spacing-control-xs: 1.5rem;
   --spacing-control-sm: 1.75rem;
   --spacing-control-md: 2rem;
   --spacing-control-lg: 2.25rem;
   /* The chat's column: replies, your messages and the composer (12.11), about 70 characters a line at 14px. */
   --container-reading: 30rem;
+}
+
+/*
+ * The text size (12.18), set on the page by App.tsx. Registered, so it can ease to a new size in
+ * 150 ms, the text growing smoothly rather than jumping; with Reduce Motion it just changes.
+ */
+@property --text-scale {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+:root {
+  transition: --text-scale 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}
+
+/*
+ * The font messages and the composer are set in (12.18): the system's, its rounded cut, or New
+ * York. All Apple's own: main hands over the Mac's files (main/fonts.ts), as Chromium can't see
+ * them, so nothing is downloaded; lib/fonts.ts adds the faces once one's picked. Each falls back to
+ * the nearest font any Mac lists. Code in them stays mono.
+ */
+:root {
+  --font-message: var(--font-sans);
+}
+:root[data-message-font='rounded'] {
+  --font-message: 'Message Rounded', -apple-system, sans-serif;
+}
+:root[data-message-font='serif'] {
+  --font-message: 'Message Serif', Georgia, serif;
+}
+.message-font,
+.markdown {
+  font-family: var(--font-message);
+}
+/* The Mac's rounded file is its tighter Display cut (no optical sizes): opened up to read like SF Text. */
+:root[data-message-font='rounded'] :is(.message-font, .markdown) {
+  letter-spacing: 0.025em;
 }
 
 /*

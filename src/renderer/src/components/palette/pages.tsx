@@ -4,7 +4,9 @@ import { ChatInfoPage } from '../ChatInfoPage'
 import { ShortcutsPage } from '../ShortcutsPage'
 import {
   AppearancePage,
+  DensityPage,
   LinkPage,
+  MessageFontPage,
   PinsPage,
   PromptList,
   RenamePage,
@@ -93,6 +95,8 @@ export const PAGES: Record<PalettePage, Page> = {
   theme: { placeholder: 'Choose a theme…', Body: ThemePage },
   'window-size': { placeholder: 'Choose a size…', Body: WindowSizePage },
   'window-opens': { placeholder: 'Where should it open?', Body: WindowOpensPage },
+  'message-font': { placeholder: 'Choose a font for messages…', Body: MessageFontPage },
+  density: { placeholder: 'Choose a density…', Body: DensityPage },
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },

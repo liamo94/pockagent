@@ -3,6 +3,7 @@ import type { ChatStore } from '@core/storage/chat-store'
 import { audioType, MAX_TRANSCRIBE_BYTES } from '@shared/audio'
 import { documentFormat } from '@shared/documents'
 import { PREVIEW_SCHEME } from '@shared/html-preview'
+import { FONT_SCHEME } from './fonts'
 import { isWebUrl } from '@shared/pages'
 import type { AttachmentInput } from '@shared/types'
 
@@ -30,13 +31,16 @@ const LIMITS = {
 } satisfies Record<AttachmentInput['kind'], number>
 
 /**
- * The app's own schemes: attachments, and previews of HTML and SVG (main/previews.ts). Must run
+ * The app's own schemes: attachments, previews of HTML and SVG (main/previews.ts), and Apple's
+ * fonts for messages (main/fonts.ts). Must run
  * before the app is ready, and only once: Electron keeps the last list it's given.
  */
 export function registerSchemes(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
     { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true } },
+    // Fonts load as cross-origin requests, so the scheme takes CORS (main/fonts.ts).
+    { scheme: FONT_SCHEME, privileges: { standard: true, secure: true, corsEnabled: true } },
   ])
 }
 

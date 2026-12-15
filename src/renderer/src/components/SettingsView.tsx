@@ -1,9 +1,11 @@
+import { MinusIcon, PlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { isExtraKey } from '@shared/accounts'
 import { quickModelFor } from '@shared/command-context'
 import { shortPath } from '@shared/folders'
+import { DENSITY_NAMES, MESSAGE_FONT_NAMES, nextTextSize, type Density, type MessageFont } from '@shared/appearance'
 import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
@@ -812,6 +814,28 @@ export function SettingsView() {
               onChange={(theme) => update({ theme })}
             />
           </Row>
+          <Row label="Text size" hint="⌘+ and ⌘− anywhere in the window, ⌘0 back to 100%">
+            <TextSizeStepper value={settings.textSize} onChange={(textSize) => update({ textSize })} />
+          </Row>
+          <Row label="Message font" hint="For messages and what you type. Code stays monospaced">
+            <Segmented<MessageFont>
+              label="Message font"
+              options={Object.entries(MESSAGE_FONT_NAMES).map(([value, label]) => ({
+                value: value as MessageFont,
+                label,
+              }))}
+              value={settings.messageFont}
+              onChange={(messageFont) => update({ messageFont })}
+            />
+          </Row>
+          <Row label="Density" hint="Compact fits more rows in the sidebar, Settings and ⌘K, and between messages">
+            <Segmented<Density>
+              label="Density"
+              options={Object.entries(DENSITY_NAMES).map(([value, label]) => ({ value: value as Density, label }))}
+              value={settings.density}
+              onChange={(density) => update({ density })}
+            />
+          </Row>
           <Row label="Window opens" hint="Where a shortcut opens it. The menu bar icon always opens it under itself">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1040,5 +1064,38 @@ function CommandLineRow({ on, onChange }: { on: boolean; onChange: (on: boolean)
     <Row label="Command-line tool" hint={hint}>
       <Switch checked={on} onCheckedChange={onChange} />
     </Row>
+  )
+}
+
+/** The text size (12.18): − and + step through the sizes ⌘− and ⌘+ do, the size between them. */
+function TextSizeStepper({ value, onChange }: { value: number; onChange: (size: number) => void }) {
+  const smaller = nextTextSize(value, -1)
+  const bigger = nextTextSize(value, 1)
+  return (
+    <div role="group" aria-label="Text size" className="flex items-center gap-1">
+      <Button
+        variant="outline"
+        size="icon-sm"
+        aria-label="Smaller text"
+        title="Smaller text (⌘−)"
+        disabled={smaller === null}
+        onClick={() => smaller !== null && onChange(smaller)}
+      >
+        <MinusIcon />
+      </Button>
+      <span aria-live="polite" className="w-12 text-center tabular-nums">
+        {value}%
+      </span>
+      <Button
+        variant="outline"
+        size="icon-sm"
+        aria-label="Bigger text"
+        title="Bigger text (⌘+)"
+        disabled={bigger === null}
+        onClick={() => bigger !== null && onChange(bigger)}
+      >
+        <PlusIcon />
+      </Button>
+    </div>
   )
 }
