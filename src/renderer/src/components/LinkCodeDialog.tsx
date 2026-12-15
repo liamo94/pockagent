@@ -182,7 +182,7 @@ function Picker({ close }: { close: () => void }) {
       )}
       {error && <FieldError>{error}</FieldError>}
       <DialogFooter>
-        <Button variant="ghost" onClick={close}>
+        <Button variant="outline" onClick={close}>
           Cancel
         </Button>
         <Button disabled={!range} onClick={attach}>

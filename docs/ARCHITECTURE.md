@@ -296,8 +296,19 @@ what it's waiting for.
 `renderer/src/lib/attachment-actions.ts`. The composer, sent messages and saved prompts all read
 their click and ⋯ menu from there.
 
+**A screen or a control.** Take sizes from the scales at the top of `styles.css` (`text-2xs`,
+`rounded-lg`, `h-control-md`…) and Button's sizes, never one-off pixels (12.4). Hover is
+`bg-muted`, pressing `bg-pressed`, and the teal tint only marks what's selected. Use the shared
+pieces rather than drawing your own: `MenuButton` for a value that opens a menu, `Segmented` for
+a few options side by side, a `Switch` for on and off, Button's `destructive-outline` or
+`ConfirmButton` for removing something, an `outline` Cancel in a dialog, `Row` for a setting,
+`Spinner` and `Loading` (`ui/spinner.tsx`), `EmptyState`, and `ErrorBox` or `FieldError`
+(DECISIONS, 12.4 and 12.5). Something that moves stays under 200 ms and only fades under Reduce
+Motion (12.2).
+
 **A theme.** Copy `renderer/src/themes/mangle.css`, rename the selector, import it in
-`styles.css`, and add it to the picker in Settings.
+`styles.css`, and add it to the picker in Settings. Every colour in it is needed, `--pressed`
+among them.
 
 ## Tests
 

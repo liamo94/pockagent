@@ -163,7 +163,7 @@ function PinEditor({ chatId, pin, close }: { chatId: string; pin: Pin | undefine
             Unpin
           </Button>
         )}
-        <Button variant="secondary" onClick={close}>
+        <Button variant="outline" onClick={close}>
           Cancel
         </Button>
         <Button onClick={save} disabled={!text.trim()}>

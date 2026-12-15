@@ -489,8 +489,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Accessibility
 
-- **VoiceOver labels** (Ongoing). Also announce a finished reply through a polite live region, so
-  VoiceOver users know when it's done without hearing every word stream in.
+- **VoiceOver labels** (Ongoing). Also announce a finished or failed reply through a polite live
+  region, so VoiceOver users know when it's done without hearing every word stream in (Phase 12,
+  12.11, from Review 1: nothing has one yet).
 - **Reduce Motion and Increase Contrast** (Ongoing). Respect the macOS settings for the typing dots,
   fades and borders.
 - **Font size** (Ongoing). Also follow the system text size.
@@ -521,10 +522,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Where the window opens** (Phase 12). It opens at the cursor. Let you choose: at the cursor,
   where you left it, or centred. Further: remember a place per screen, or open beside the text
   you're working in.
-- **Empty states** (Phase 12). Suggestions of what to ask about the clipboard or the app you came
-  from shipped (10.6).
+- **Empty states** (shipped, 12.5). One empty state: what's missing, a hint, and a button when
+  there's one thing to do, like clearing a search. Suggestions of what to ask about the clipboard
+  or the app you came from shipped in 10.6.
 - **Settings in sections** (Phase 12, from 12.1). Settings is one long scroll of 21 sections. A
-  list of them to jump between, a sidebar in the expanded window, and shorter hints.
+  list of them to jump between, a sidebar in the expanded window, and shorter hints. From Review
+  1, the rows that don't fit the pattern: Add another key last on the page, titles said twice,
+  no search in Skills, the recovery code like any other row.
 - **The usage dashboard, the inspector and the tool log** (Phase 12, from 12.1). A chart with
   values on its axis, tables whose columns line up, and a tool log that fills its page.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash

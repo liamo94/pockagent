@@ -69,14 +69,20 @@ export function ConfirmButton({
     return () => clearTimeout(timer)
   }, [asking])
   return (
-    <Button
-      size="md"
-      // Removing looks the same everywhere: bordered, red text; filled red as it asks (12.4).
-      variant={asking ? 'destructive' : 'destructive-outline'}
-      onBlur={() => setAsking(false)}
-      onClick={() => (asking ? onConfirm() : setAsking(true))}
-    >
-      {asking ? confirm : label}
-    </Button>
+    <>
+      <Button
+        size="md"
+        // Removing looks the same everywhere: bordered, red text; filled red as it asks (12.4).
+        variant={asking ? 'destructive' : 'destructive-outline'}
+        onBlur={() => setAsking(false)}
+        onClick={() => (asking ? onConfirm() : setAsking(true))}
+      >
+        {asking ? confirm : label}
+      </Button>
+      {/* VoiceOver doesn't reread a focused button whose name changes, so the question is said here. */}
+      <span className="sr-only" aria-live="polite">
+        {asking ? `Press again to confirm: ${confirm}` : ''}
+      </span>
+    </>
   )
 }

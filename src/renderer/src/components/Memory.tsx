@@ -74,7 +74,7 @@ function RememberEditor({ start, close }: { start: string; close: () => void }) 
       />
       <SaveSecretsBar stop={secrets.stop} />
       <DialogFooter className="flex-row justify-end">
-        <Button variant="secondary" onClick={close}>
+        <Button variant="outline" onClick={close}>
           Cancel
         </Button>
         <Button onClick={save} disabled={!text.trim()}>

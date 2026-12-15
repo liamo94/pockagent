@@ -22,13 +22,22 @@ files: the only thing you leave behind is one GitHub issue, or nothing.
    with `npm view <package> time --json`. Also note where `package.json` is behind the latest
    version.
    - Claude Code: `@anthropic-ai/claude-code`. Release notes:
-     https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
+     https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md
    - Claude Agent SDK: `@anthropic-ai/claude-agent-sdk`. Release notes:
-     https://github.com/anthropics/claude-agent-sdk-typescript/blob/main/CHANGELOG.md
-   - Codex: `@openai/codex`. Release notes: https://github.com/openai/codex/releases
+     https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md
+   - Codex: `@openai/codex`. Release notes: one page per version, read with WebFetch:
+     `https://github.com/openai/codex/releases/tag/rust-v<version>`. Skip the alphas.
    - AI SDK: `ai`, `@ai-sdk/provider`, `@ai-sdk/anthropic`, `@ai-sdk/openai`, `@ai-sdk/google`
-     and `@ai-sdk/openai-compatible`. Release notes: https://github.com/vercel/ai/releases, or
-     each package's `CHANGELOG.md` under `packages/` in that repo.
+     and `@ai-sdk/openai-compatible`. Release notes: each package's changelog,
+     `https://raw.githubusercontent.com/vercel/ai/main/packages/<folder>/CHANGELOG.md` (`ai` is
+     in `packages/ai`, `@ai-sdk/openai` in `packages/openai`, and so on).
+
+   **Reaching them from the cloud:** `gh` and `api.github.com` only reach this repository, and
+   `curl` on github.com pages is refused (the first run, 15 December 2026, got 403s for both).
+   `curl` works on `raw.githubusercontent.com` and the npm registry, and WebFetch on github.com
+   pages. If you can't read a version's notes, carry on with the rest and list what you missed
+   under "Not read" at the end of the issue, or in your summary if there's no issue.
+
 2. **Read the notes for those versions** against "What pockagent relies on" below. Open the files
    it names when you need to see how we use something.
 3. **Decide what touches us.** Count something that changes, removes or deprecates anything on

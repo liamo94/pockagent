@@ -106,7 +106,7 @@ function Steps({
         </DialogHeader>
         <DialogFooter className="flex-row justify-end">
           <Button
-            variant="secondary"
+            variant="outline"
             autoFocus
             disabled={step === 'making'}
             onClick={() => (start === 'new' ? close() : setStep('show'))}
@@ -152,7 +152,7 @@ function Steps({
           </Button>
         )}
         <Button
-          variant="secondary"
+          variant="outline"
           disabled={!code}
           onClick={() => reportErrors(api.privacy.copyRecoveryCode().then(() => toast('Copied the recovery code.')))}
         >

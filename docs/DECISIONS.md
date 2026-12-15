@@ -3699,6 +3699,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     asks; a few options side by side are `Segmented` (Appearance, the spending limit's day or
     month, the add-key form's providers), a radio group moved through with the arrow keys and as
     tall as the controls beside it. Skill and plugin rows centre their switches like every row.
+    A dialog's Cancel (and Back, Copy) is `outline`, as Connect and Rename are; it was grey
+    filled in six dialogs and plain in one (Review 1).
+  - **`ConfirmButton` says its question to VoiceOver** through a polite live region (Review 1):
+    a focused button whose name changes from "Delete" to "Delete persona?" isn't read again.
   - **Settings rows are groups** named by their label and described by their hint, so VoiceOver
     says "Prompt cache, 1 hour, pop-up button" rather than a bare "switch, off".
 - **Keeping up with the harnesses** (12.6, `docs/harness-check.md`, `core/ai/harness/check/`,
@@ -3756,7 +3760,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the work, each score the same screenshots without seeing the other's numbers. The lower score
     counts, and Liam has the last word. In the baseline the reviewer's report came in before
     Claude's scores were written, so those weren't blind; at each review Claude writes its scores
-    first.
+    first. Review 1 was the first blind round: Claude's scores went to a file before
+    the reviewer started, and its report was read after.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
     in `docs/scorecard/<round>.json` (`blind` and `claude`, one entry per page in ROADMAP's order),
     and the numbers go on ROADMAP's checklist.
@@ -3770,7 +3775,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     `capture.mjs <folder> <out>` takes 168 screenshots in light and dark, small and expanded:
     the welcome and unlock screens (from an empty folder and a copy without `database.key`), chat
     states, ⌘K, a dialog, a toast, Usage, the inspector, the tool log, quick answer and each
-    Settings section. `scorecard.mjs <site> <round>=<out> …` builds the page to publish.
+    Settings section. `scorecard.mjs <site> <round>=<out> …` builds the page to publish. A
+    round given without a folder shows the screenshots already in `<site>/<round>/`; since a
+    publish keeps the files it isn't sent, empty `.jpg` files with a published round's names are
+    enough to keep its screenshots without uploading them again.
   - **Safe to run:** `app.mjs` wraps `pockagent:invoke` by name and drops paste back, clipboard
     writes and opening links or files, and checks the wrapper sees a call before anything else
     runs. The clipboard and came-from chips are turned off, so nothing from your Mac shows. It uses

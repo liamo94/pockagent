@@ -64,7 +64,7 @@ export function UnlockView() {
           </p>
           {error && <FieldError>{error}</FieldError>}
           <div className="mt-auto flex justify-end gap-2">
-            <Button variant="secondary" disabled={busy} onClick={() => setFreshening(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setFreshening(false)}>
               Back
             </Button>
             <Button variant="destructive" disabled={busy} onClick={() => void run(() => api.unlock.startFresh())}>
