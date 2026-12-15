@@ -722,9 +722,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               focusComposer()
               void addLink(linkOffer, chatId)
             }}
-            className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+            className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-brand"
           >
-            <GlobeIcon className="size-3.5 shrink-0 text-teal" />
+            <GlobeIcon className="size-3.5 shrink-0 text-brand" />
             <span className="truncate text-muted-foreground">Attach the page from {siteOf(linkOffer)}</span>
             <PlusIcon className="size-3.5 shrink-0" />
           </button>
@@ -743,7 +743,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       )}
       {bangLine && (
         <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          <TerminalIcon className="size-3.5 shrink-0 text-teal" />
+          <TerminalIcon className="size-3.5 shrink-0 text-brand" />
           <span className="truncate">↩ runs it in {bangFolder} and attaches what it prints, without sending</span>
         </div>
       )}
@@ -779,9 +779,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           <button
             type="button"
             onClick={() => void takeClipboard()}
-            className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+            className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-brand"
           >
-            <ClipboardIcon className="size-3.5 shrink-0 text-teal" />
+            <ClipboardIcon className="size-3.5 shrink-0 text-brand" />
             <span className="truncate text-muted-foreground">{chipLabel(clipboardOffer)}</span>
             <PlusIcon className="size-3.5 shrink-0" />
           </button>
@@ -810,10 +810,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         </div>
       )}
 
+      {/* Focused nearly always, so a grey border rather than the brand colour, which read as an error in red (12.7). */}
       <div
         className={cn(
-          'relative mx-auto max-w-3xl rounded-xl border bg-card shadow-sm transition-colors focus-within:border-teal/60',
-          dragging && 'border-teal bg-accent',
+          'relative mx-auto max-w-3xl rounded-xl border bg-card shadow-sm transition-colors focus-within:border-foreground/25',
+          dragging && 'border-brand bg-accent',
         )}
       >
         {mention.open ? (
@@ -990,7 +991,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             }
           }}
           // Grows with the text (field-sizing), up to max-h.
-          className="block field-sizing-content max-h-[200px] w-full resize-none bg-transparent px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
+          className="block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
         />
 
         <div className="flex items-center justify-between px-2 pb-2">
@@ -1044,7 +1045,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           ) : (
             <Button
               size="icon-sm"
-              className="rounded-full"
+              variant="brand"
+              // Nothing to send: grey rather than a faded red (12.7).
+              className="rounded-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
               aria-label="Send"
               disabled={!text.trim() && pending.length === 0}
               onClick={() => void submit(false, false)}
@@ -1113,8 +1116,8 @@ function SlashMenu({
               <span className="font-normal text-muted-foreground"> {item.command.argumentHint}</span>
             )}
           </span>
-          {item.kind === 'skill' && <span className="shrink-0 text-2xs text-teal">Skill</span>}
-          {item.kind === 'command' && <span className="shrink-0 text-2xs text-teal">{item.command.plugin}</span>}
+          {item.kind === 'skill' && <span className="shrink-0 text-2xs text-brand">Skill</span>}
+          {item.kind === 'command' && <span className="shrink-0 text-2xs text-brand">{item.command.plugin}</span>}
           <span className="truncate text-xs text-muted-foreground">{item.title}</span>
         </div>
       ))}
@@ -1130,9 +1133,9 @@ function LinesOffer({ pasted, onAttach, onDismiss }: { pasted: string; onAttach:
       <button
         type="button"
         onClick={onAttach}
-        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-brand"
       >
-        <FileCodeIcon className="size-3.5 shrink-0 text-teal" />
+        <FileCodeIcon className="size-3.5 shrink-0 text-brand" />
         <span className="truncate text-muted-foreground">
           Attach {rangeLabel(lines.range).toLowerCase()} of {lines.file}
         </span>
@@ -1221,7 +1224,7 @@ function SteerChip({ chatId }: { chatId: string }) {
         title="The model reads it before its next step. If the reply finishes first, it's sent as a message; if it stops or fails, it comes back to the composer."
         className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs"
       >
-        <ClockIcon className="size-3.5 shrink-0 text-teal" />
+        <ClockIcon className="size-3.5 shrink-0 text-brand" />
         <span className="shrink-0">Next step</span>
         <span className="truncate text-muted-foreground">{oneLine(text)}</span>
       </div>
@@ -1243,9 +1246,9 @@ function QueuedChip({ chatId }: { chatId: string }) {
         title="Sends when the reply finishes. Click to edit it instead."
         aria-label={`Queued: ${preview}. Edit`}
         onClick={() => unqueueMessage(chatId)}
-        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-brand"
       >
-        <ClockIcon className="size-3.5 shrink-0 text-teal" />
+        <ClockIcon className="size-3.5 shrink-0 text-brand" />
         <span className="shrink-0">Queued</span>
         <span className="truncate text-muted-foreground">{preview}</span>
         {files > 0 && queued.text && <PaperclipIcon className="size-3 shrink-0 text-muted-foreground" />}
@@ -1391,7 +1394,7 @@ function ReplyFormatChip({ name, onRemove }: { name: string; onRemove: () => voi
       className="flex max-w-full min-w-0 items-center gap-1 rounded-full border bg-muted py-0.5 pr-1 pl-2.5 text-xs"
       title="The reply will be JSON that fits this prompt’s shape, shown as a card"
     >
-      <BracesIcon className="size-3 shrink-0 text-teal" />
+      <BracesIcon className="size-3 shrink-0 text-brand" />
       <span className="truncate">Reply as: {name}</span>
       <button
         type="button"

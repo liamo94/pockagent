@@ -44,9 +44,9 @@ import { HARNESSES } from '@shared/needs-harness'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
 
 const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
-  'Your plan': 'text-teal-text',
-  'On this Mac': 'text-teal-text',
-  Cheap: 'text-teal-text',
+  'Your plan': 'text-brand-text',
+  'On this Mac': 'text-brand-text',
+  Cheap: 'text-brand-text',
   Mid: 'text-muted-foreground',
   Pricey: 'text-amber-600 dark:text-amber-400',
   'Very expensive': 'text-destructive',
@@ -93,7 +93,7 @@ export function ModelRow({
         <span className="flex-1 truncate">{model.name}</span>
         {note && <TriangleAlertIcon aria-label={note} className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}
         {tier && <span className={cn('shrink-0 text-2xs', TIER_STYLE[tier])}>{tier}</span>}
-        {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+        {selected && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
       </div>
       {unlisted && <span className="text-2xs text-muted-foreground">Not in your list</span>}
       {model.about && <span className="line-clamp-2 text-2xs text-muted-foreground">{model.about}</span>}
@@ -136,7 +136,7 @@ export function ProviderPicker() {
                 <span>{p.name}</span>
                 <span className="text-2xs text-muted-foreground">{billingNote(p)}</span>
               </div>
-              {p.id === current?.id && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+              {p.id === current?.id && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
             </DropdownMenuItem>
           ))}
         {missing.length > 0 && (
@@ -160,7 +160,7 @@ export function PersonaRow({ persona, selected }: { persona: Persona | null; sel
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{persona?.name ?? 'None'}</span>
-        {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+        {selected && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
       </div>
       <span className="line-clamp-2 text-2xs text-muted-foreground">
         {persona ? personaSummary(persona, models) : 'Your custom instructions, and the chat’s model and level'}
@@ -213,7 +213,7 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{thinkingName(level)}</span>
-        {selected && <CheckIcon className="size-3.5 shrink-0 text-teal" />}
+        {selected && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
       </div>
       <span className="text-2xs text-muted-foreground">{THINKING_ABOUT[level]}</span>
     </div>

@@ -44,7 +44,7 @@ export function FilterChips({ query, at, onChange }: { query: string; at: number
       {words.map((word, i) => (
         <span
           key={i}
-          className="flex items-center gap-0.5 rounded-full border border-teal/50 py-0.5 pr-0.5 pl-2 text-2xs"
+          className="flex items-center gap-0.5 rounded-full border border-brand/50 py-0.5 pr-0.5 pl-2 text-2xs"
         >
           {word.label}
           <button

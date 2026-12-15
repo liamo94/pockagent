@@ -32,6 +32,7 @@ import type {
   ReasoningLevel,
   Settings,
   TranscriptionLanguages,
+  Theme,
   UsageEntry,
   BackupChoice,
 } from '@shared/types'
@@ -342,7 +343,7 @@ function RecoveryCodeRow() {
 
 /** How long a row ⌘K jumped to stays highlighted. */
 const SHOWN_MS = 1600
-const SHOWN = ['ring-2', 'ring-inset', 'ring-teal/50']
+const SHOWN = ['ring-2', 'ring-inset', 'ring-brand/50']
 
 /**
  * Backups (11.7): off until you choose a folder, then a copy of your chats and settings once a day,
@@ -779,6 +780,17 @@ export function SettingsView() {
               ]}
               value={settings.appearance}
               onChange={(appearance) => update({ appearance })}
+            />
+          </Row>
+          <Row label="Theme" hint="pockagent's black and red, or Mangle's teal">
+            <Segmented<Theme>
+              label="Theme"
+              options={[
+                { value: 'pockagent', label: 'pockagent' },
+                { value: 'mangle', label: 'Mangle' },
+              ]}
+              value={settings.theme}
+              onChange={(theme) => update({ theme })}
             />
           </Row>
           <Row label="Wrap long lines in code" hint="Or press Wrap on any code block that scrolls sideways">

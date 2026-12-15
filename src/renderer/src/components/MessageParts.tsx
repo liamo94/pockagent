@@ -304,7 +304,7 @@ function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: M
 function SteerNote({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <div className="max-w-[85%] rounded-xl bg-teal/10 px-3 py-1.5 text-sm">
+      <div className="max-w-[85%] rounded-xl bg-brand/10 px-3 py-1.5 text-sm">
         <div className="text-2xs text-muted-foreground">You, between steps</div>
         <div className="selectable whitespace-pre-wrap">{text}</div>
       </div>

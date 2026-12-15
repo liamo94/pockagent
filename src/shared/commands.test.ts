@@ -58,6 +58,7 @@ const base: CommandContext = {
   localOnly: false,
   webSearch: null,
   appearance: 'system',
+  theme: 'pockagent',
   editor: 'default',
   hasDraft: false,
 }
@@ -94,6 +95,7 @@ describe('COMMANDS', () => {
       'New recovery code…',
       'Turn local only on',
       'Appearance: System',
+      'Theme: pockagent',
       'Open data folder',
       'Copy diagnostics',
       'Open inspector',
@@ -154,6 +156,7 @@ describe('COMMANDS', () => {
       'New recovery code…',
       'Turn local only on',
       'Appearance: System',
+      'Theme: pockagent',
       'Open data folder',
       'Copy diagnostics',
       'Open inspector',

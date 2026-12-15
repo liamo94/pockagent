@@ -246,7 +246,7 @@ function Picker({
     <form onSubmit={(e) => void submit(e)} className="contents">
       <DialogHeader className="text-left">
         <DialogTitle className="flex items-center gap-1.5 text-base">
-          <FolderIcon className="size-4 text-teal" /> {listing.name}
+          <FolderIcon className="size-4 text-brand" /> {listing.name}
         </DialogTitle>
         <DialogDescription>
           The model gets the folder’s tree. Tick files to send what’s in them too.
@@ -337,7 +337,7 @@ function Checkbox({
       checked={checked}
       disabled={disabled}
       onChange={onChange}
-      className="size-3.5 shrink-0 accent-teal"
+      className="size-3.5 shrink-0 accent-brand"
     />
   )
 }

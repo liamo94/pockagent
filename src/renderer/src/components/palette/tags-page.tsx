@@ -43,9 +43,9 @@ export function TagsPage({ query }: PageProps) {
             {t.chats} chat{t.chats === 1 ? '' : 's'}
           </span>
           {having(t.name) === targets.length ? (
-            <CheckIcon aria-label="Tagged" className="text-teal" />
+            <CheckIcon aria-label="Tagged" className="text-brand" />
           ) : (
-            own(t.name) && <MinusIcon aria-label={`On ${having(t.name)} of them`} className="text-teal" />
+            own(t.name) && <MinusIcon aria-label={`On ${having(t.name)} of them`} className="text-brand" />
           )}
         </CommandItem>
       ))}

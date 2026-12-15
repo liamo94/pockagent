@@ -298,7 +298,8 @@ their click and ⋯ menu from there.
 
 **A screen or a control.** Take sizes from the scales at the top of `styles.css` (`text-2xs`,
 `rounded-lg`, `h-control-md`…) and Button's sizes, never one-off pixels (12.4). Hover is
-`bg-muted`, pressing `bg-pressed`, and the teal tint only marks what's selected. Use the shared
+`bg-muted`, pressing `bg-pressed`, and the accent tint only marks what's selected. Colours come by
+job (`brand`, `success`, `destructive`…), never by hue, so a theme can change them (12.7). Use the shared
 pieces rather than drawing your own: `MenuButton` for a value that opens a menu, `Segmented` for
 a few options side by side, a `Switch` for on and off, Button's `destructive-outline` or
 `ConfirmButton` for removing something, an `outline` Cancel in a dialog, `Row` for a setting,
@@ -306,9 +307,11 @@ a few options side by side, a `Switch` for on and off, Button's `destructive-out
 (DECISIONS, 12.4 and 12.5). Something that moves stays under 200 ms and only fades under Reduce
 Motion (12.2).
 
-**A theme.** Copy `renderer/src/themes/mangle.css`, rename the selector, import it in
-`styles.css`, and add it to the picker in Settings. Every colour in it is needed, `--pressed`
-among them.
+**A theme.** Copy `renderer/src/themes/pockagent.css`, rename the selector, import it in
+`styles.css`, and add its name to `theme` in `shared/settings.ts`, `THEME_NAMES`
+(`shared/commands.ts`), `THEME_ICONS` (`palette/icons.tsx`), the setting entry and the picker in
+Settings → Appearance. Every colour in it is needed (`--brand`, `--success`, `--switch-off`,
+`--link` and `--pressed` among them), and each pair should pass WCAG AA in light and dark.
 
 ## Tests
 

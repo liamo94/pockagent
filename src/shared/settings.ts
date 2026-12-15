@@ -137,7 +137,8 @@ export const settingsSchema = z
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
     /** The language "Translate" turns selected text into (shared/selection-actions.ts). */
     translateTo: z.string().trim().min(1).default('English').catch('English'),
-    theme: z.string().default('mangle').catch('mangle'),
+    /** The colours (12.7): pockagent's black and red, or Mangle's teal. */
+    theme: z.enum(['pockagent', 'mangle']).default('pockagent').catch('pockagent'),
     /** Wrap long lines in code blocks rather than scrolling sideways. Every block's Wrap button flips it. */
     wrapCode: z.boolean().default(false).catch(false),
     /** Global shortcuts per command ID. */
@@ -269,6 +270,7 @@ export const settingsSchema = z
 
 export type Settings = z.output<typeof settingsSchema>
 export type Appearance = Settings['appearance']
+export type Theme = Settings['theme']
 
 /** Reads settings from anything (a parsed file, a patch merged over the current settings). */
 export function parseSettings(raw: unknown): Settings {

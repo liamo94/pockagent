@@ -1,0 +1,97 @@
+/*
+ * The "pockagent" theme, the default (12.7): black and white, with the red of the mascot's cap.
+ * Buttons are black in light and white in dark; red only marks the brand and what's selected: the
+ * send button, the open chat, a switch that's on, focus, links. Removing things is red too, but
+ * always outlined. Every pair of text and background here passes WCAG AA (4.5:1), and controls 3:1.
+ * A theme is just this set of variables under [data-theme="<name>"], plus a .dark block.
+ */
+
+[data-theme='pockagent'] {
+  --radius: 0.625rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* The cap's #ef3d3f, a step darker so it reads as text on white (4.8:1). */
+  --brand: #d63335;
+  --on-brand: #ffffff;
+  --brand-text: var(--brand);
+  /* Something that went well: a diff's added lines, a server that's running. */
+  --success: #1d7f4e;
+  /* Links in replies: the text colour, with a red underline, since red text reads as an error. */
+  --link: var(--foreground);
+
+  /* The window is translucent so macOS vibrancy shows through behind the app shell. */
+  --background: rgb(250 250 250 / 0.92);
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #f2f2f3;
+  --secondary-foreground: #18181b;
+  --muted: #f2f2f3;
+  --muted-foreground: #63636b;
+  /* Pressing a button or row (12.4): a step darker than hovering it, which is --muted. */
+  --pressed: #e4e4e7;
+  --accent: #fdecec;
+  --accent-foreground: #8f1d1e;
+  --destructive: #d63335;
+  --border: rgb(0 0 0 / 0.09);
+  --input: rgb(0 0 0 / 0.14);
+  --ring: var(--brand);
+  /* A switch that's off, dark enough to see against a card (3:1). */
+  --switch-off: #8a8a92;
+
+  --user-bubble: #efeff1;
+  --sidebar: rgb(0 0 0 / 0.03);
+  --code-bg: #f5f5f6;
+
+  /* Syntax highlighting (highlight.js classes). */
+  --code-keyword: #a1268d;
+  --code-string: #1a7f4b;
+  --code-number: #b35c00;
+  --code-comment: #85858c;
+  --code-function: #2a62c9;
+  --code-type: #8a5a00;
+  --code-attr: #b23d2c;
+}
+
+/* Near-black graphite rather than pure black, so menus and cards lift off the page. */
+[data-theme='pockagent'].dark {
+  --brand: #ef3d3f;
+  --brand-text: #f25a5c;
+  --success: #5fd08f;
+  --background: rgb(12 12 13 / 0.94);
+  --foreground: #ededef;
+  --card: #161618;
+  --card-foreground: #ededef;
+  --popover: #1c1c1f;
+  --popover-foreground: #ededef;
+  --primary: #ededef;
+  --primary-foreground: #111113;
+  --secondary: #232326;
+  --secondary-foreground: #ededef;
+  --muted: #232326;
+  --muted-foreground: #9b9ba3;
+  --pressed: #2e2e32;
+  --accent: #3a1719;
+  --accent-foreground: #ffd0d0;
+  --destructive: #f25a5c;
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.15);
+  --switch-off: #6e6e76;
+
+  --user-bubble: #2a2a2e;
+  --sidebar: rgb(255 255 255 / 0.025);
+  --code-bg: #111113;
+
+  --code-keyword: #e48ad6;
+  --code-string: #7fd9a8;
+  --code-number: #f2b36b;
+  --code-comment: #74747c;
+  --code-function: #82aaff;
+  --code-type: #e8c27a;
+  --code-attr: #f28b7b;
+}

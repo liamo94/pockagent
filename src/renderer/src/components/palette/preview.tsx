@@ -107,7 +107,7 @@ function ChatPreview({ id }: { id: string }) {
       </Title>
       <div className="flex flex-col gap-2">
         {shown.map((m) => (
-          <div key={m.id} className={m.id === hit ? 'rounded-md bg-teal/10 p-1.5' : ''}>
+          <div key={m.id} className={m.id === hit ? 'rounded-md bg-brand/10 p-1.5' : ''}>
             <div className="mb-0.5 font-medium text-muted-foreground">{m.role === 'user' ? 'You' : 'Reply'}</div>
             <Text>{messageText(m) || '(attachments)'}</Text>
           </div>

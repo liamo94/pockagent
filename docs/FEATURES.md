@@ -515,6 +515,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   no connected model can see an image; clicking says so in a toast. Hide them then. Adding an
   image to a saved prompt (6.37) tries too, and says so in a toast for each image: skip it then.
 - **Onboarding** (Phase 12).
+- **Themes** (shipped, 12.7). pockagent's black and red by default, or Mangle's teal, in light
+  and dark (Settings → Appearance, "Theme: …" in ⌘K).
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).
 - **Window size from the keyboard** (Phase 12). Sizes in ⌘K ("Window size: 60%"), and a pair of
   keys that grow and shrink the window a step at a time.

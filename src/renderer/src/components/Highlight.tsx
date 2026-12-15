@@ -4,7 +4,7 @@ export function Highlight({ snippet }: { snippet: string }) {
     <>
       {snippet.split(/(\[\[.*?\]\])/g).map((part, i) =>
         part.startsWith('[[') ? (
-          <mark key={i} className="rounded-sm bg-teal/25 text-inherit">
+          <mark key={i} className="rounded-sm bg-brand/25 text-inherit">
             {part.slice(2, -2)}
           </mark>
         ) : (

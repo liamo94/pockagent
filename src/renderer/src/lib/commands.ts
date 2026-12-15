@@ -277,6 +277,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-shape': () => useStore.getState().openPalette('shape'),
   'run-prompt': () => useStore.getState().openPalette('prompt'),
   'choose-appearance': () => useStore.getState().openPalette('appearance'),
+  'choose-theme': () => useStore.getState().openPalette('theme'),
   'add-api-key': () => useStore.getState().openSettings(true),
   'connect-claude-code': () =>
     void toast.promise(

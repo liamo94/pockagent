@@ -224,7 +224,7 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
             title="Bookmarked: ⌘K → Bookmarks… finds it"
             // The image's button says so, for VoiceOver.
             aria-hidden
-            className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-teal"
+            className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-brand"
           >
             <BookmarkIcon className="size-3 fill-current" />
           </span>
@@ -248,9 +248,9 @@ function SentAttachment({ attachment: a, files }: { attachment: AttachmentMeta; 
         onClick={actions.open}
         title={title ?? actions.openLabel}
         aria-label={label}
-        className="flex max-w-full items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-teal"
+        className="flex max-w-full items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:border-brand"
       >
-        <Icon className={cn('size-3.5 shrink-0', a.kind === 'folder' ? 'text-teal' : 'text-muted-foreground')} />
+        <Icon className={cn('size-3.5 shrink-0', a.kind === 'folder' ? 'text-brand' : 'text-muted-foreground')} />
         <span className="truncate">{a.name}</span>
         {detail && <span className="shrink-0 text-muted-foreground">{detail}</span>}
       </button>
@@ -574,7 +574,7 @@ function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: M
             )}
           >
             <span className="truncate">{modelName(models, m.model)}</span>
-            {m.status === 'streaming' && <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-teal" />}
+            {m.status === 'streaming' && <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-brand" />}
           </button>
         ))}
       </div>
@@ -693,7 +693,7 @@ function BookmarkMark({ message }: { message: Message }) {
       aria-label="Bookmarked: remove the bookmark"
       title="Bookmarked: ⌘K → Bookmarks… finds it. Click to remove the bookmark."
       onClick={() => toggleBookmark(message)}
-      className="text-teal opacity-100"
+      className="text-brand opacity-100"
     >
       <BookmarkIcon className="size-3.5 fill-current" />
     </Button>
@@ -997,7 +997,7 @@ function AssistantMessage({
         // shows alone, in their place. Only for the eye: the buttons are there for VoiceOver.
         <span
           aria-hidden
-          className="absolute top-full left-0 flex size-6 items-center justify-center text-teal transition-opacity group-focus-within:opacity-0 group-hover:opacity-0 in-data-selected:opacity-0"
+          className="absolute top-full left-0 flex size-6 items-center justify-center text-brand transition-opacity group-focus-within:opacity-0 group-hover:opacity-0 in-data-selected:opacity-0"
         >
           <BookmarkIcon className="size-3.5 fill-current" />
         </span>

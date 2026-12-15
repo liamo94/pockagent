@@ -7,7 +7,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { sidebarOrder } from './recent-chats'
-import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo } from './types'
+import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo, Theme } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
@@ -97,6 +97,7 @@ export interface CommandContext {
   /** Whether the chat may search the web (9.4), or null where its provider has no search or Local only is on. */
   webSearch: boolean | null
   appearance: Appearance
+  theme: Theme
   editor: EditorId
 }
 
@@ -137,6 +138,7 @@ export interface CommandDefinition {
 }
 
 export const APPEARANCE_NAMES: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' }
+export const THEME_NAMES: Record<Theme, string> = { pockagent: 'pockagent', mangle: 'Mangle' }
 
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
 /** A chat on screen with something in it to copy, export or find. */
@@ -411,7 +413,14 @@ export const COMMANDS = [
     title: 'Appearance…',
     label: (ctx) => `Appearance: ${APPEARANCE_NAMES[ctx.appearance]}`,
     runsIn: 'window',
-    aliases: ['dark', 'light', 'theme', 'night mode'],
+    aliases: ['dark', 'light', 'night mode'],
+  },
+  {
+    id: 'choose-theme',
+    title: 'Theme…',
+    label: (ctx) => `Theme: ${THEME_NAMES[ctx.theme]}`,
+    runsIn: 'window',
+    aliases: ['colours', 'colors', 'mangle'],
   },
   {
     id: 'add-api-key',

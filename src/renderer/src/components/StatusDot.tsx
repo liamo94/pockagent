@@ -1,10 +1,11 @@
+import { TriangleAlertIcon } from 'lucide-react'
 import { isBusy, needsYou, STATUS_LABELS, statusLabel, type ChatStatus } from '@shared/chat-status'
 import { Spinner } from '@/components/ui/spinner'
-import { cn } from '@/lib/utils'
 
 /**
- * A spinner while replying or summarising, then like the menu bar icon: teal for unread, red for
- * failed. An amber dot while a tool waits for your answer (9.1), since nothing moves until you do.
+ * A spinner while replying or summarising, then a dot in the theme's colour for unread and a red
+ * warning sign for failed, told apart by shape now both can be red (12.7). An amber dot while a
+ * tool waits for your answer (9.1), since nothing moves until you do.
  */
 export function StatusDot({ status }: { status: ChatStatus | undefined }) {
   if (!status) return null
@@ -14,10 +15,12 @@ export function StatusDot({ status }: { status: ChatStatus | undefined }) {
   if (isBusy(status)) {
     return <Spinner label={STATUS_LABELS[status.type]} className="size-3 text-muted-foreground" />
   }
-  return (
-    <span
-      title={STATUS_LABELS[status.type]}
-      className={cn('size-2 shrink-0 rounded-full', status.type === 'unread' ? 'bg-teal' : 'bg-destructive')}
-    />
-  )
+  if (status.type !== 'unread') {
+    return (
+      <span title={STATUS_LABELS[status.type]} className="shrink-0 text-destructive">
+        <TriangleAlertIcon className="size-3" />
+      </span>
+    )
+  }
+  return <span title={STATUS_LABELS[status.type]} className="size-2 shrink-0 rounded-full bg-brand" />
 }

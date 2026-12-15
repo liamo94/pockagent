@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 const SELECT =
-  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring dark:bg-input/30'
+  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-foreground/40 dark:bg-input/30'
 
 const NEW_FIELD: ShapeField = { name: '', type: 'text', description: '' }
 
@@ -143,7 +143,7 @@ export function ReplyShapeEditor({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="text-xs text-teal-text underline-offset-2 hover:underline"
+              className="text-xs text-brand-text underline-offset-2 hover:underline"
               onClick={() => setShowSchema(!showSchema)}
             >
               {showSchema ? 'Hide JSON Schema' : 'JSON Schema'}

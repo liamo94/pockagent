@@ -94,6 +94,17 @@ describe('AppState', () => {
 })
 
 describe('SettingsStore', () => {
+  it('drops the theme older versions saved as a default, but keeps one you picked (12.7)', () => {
+    const path = join(tempDir(), 'settings.json')
+    writeFileSync(path, JSON.stringify({ theme: 'mangle', notifications: false }))
+    expect(new SettingsStore(path).settings.theme).toBe('pockagent')
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ notifications: false })
+
+    new SettingsStore(path).update({ theme: 'mangle' })
+    expect(new SettingsStore(path).settings.theme).toBe('mangle')
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ theme: 'mangle', themePicked: true })
+  })
+
   const saved = (path: string): Record<string, unknown> => JSON.parse(readFileSync(path, 'utf8'))
 
   it('saves patches', () => {

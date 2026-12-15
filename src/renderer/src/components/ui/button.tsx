@@ -8,9 +8,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // pockagent: one set of states (12.4): hover grey, pressed a step darker; teal tint only
+        // pockagent: one set of states (12.4): hover grey, pressed a step darker; the accent tint only
         // for what's selected.
         default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
+        // pockagent: the send button, in the theme's brand colour (12.7). Other buttons stay black
+        // or white, so red doesn't read as danger.
+        brand: "bg-brand text-on-brand hover:bg-brand/90 active:bg-brand/80",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         // pockagent: removing things (Delete, Remove, Disconnect): a bordered button with red text.

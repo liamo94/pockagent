@@ -1,17 +1,17 @@
 import { BookTextIcon, BracesIcon, CheckIcon, GlobeIcon, PencilIcon, PinIcon, XIcon } from 'lucide-react'
-import { APPEARANCE_NAMES } from '@shared/commands'
+import { APPEARANCE_NAMES, THEME_NAMES } from '@shared/commands'
 import { oneLine } from '@shared/format'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
 import { sameShape, shapeChoices, shapeFieldNames } from '@shared/structured'
-import type { Appearance, ReplyFormat, SavedPrompt } from '@shared/types'
+import type { Appearance, ReplyFormat, SavedPrompt, Theme } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
 import { useCurrentChat, useStore } from '@/lib/store'
 import { ActionsHint } from './actions'
-import { APPEARANCE_ICONS } from './icons'
+import { APPEARANCE_ICONS, THEME_ICONS } from './icons'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
@@ -63,7 +63,7 @@ export function ShapePage({ query, close }: PageProps) {
             <div className="truncate">{format.name}</div>
             <div className="truncate text-xs text-muted-foreground">{shapeFieldNames(format.schema)}</div>
           </div>
-          {sameShape(format, draftFormat) && <CheckIcon className="text-teal" />}
+          {sameShape(format, draftFormat) && <CheckIcon className="text-brand" />}
         </CommandItem>
       ))}
     </CommandGroup>
@@ -153,7 +153,29 @@ export function AppearancePage({ query, close }: PageProps) {
         >
           {APPEARANCE_ICONS[appearance]}
           <span className="flex-1">{name}</span>
-          {appearance === current && <CheckIcon className="text-teal" />}
+          {appearance === current && <CheckIcon className="text-brand" />}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+/** The theme's colours (12.7), next to Appearance's light and dark. */
+export function ThemePage({ query, close }: PageProps) {
+  const current = useStore((s) => s.settings?.theme ?? 'pockagent')
+  const themes = fuzzySort(Object.entries(THEME_NAMES) as [Theme, string][], query, ([, name]) => name)
+  if (themes.length === 0) return null
+  return (
+    <CommandGroup heading="Theme">
+      {themes.map(([theme, name]) => (
+        <CommandItem
+          key={theme}
+          value={`theme:${theme}`}
+          onSelect={() => close(() => void api.settings.update({ theme }))}
+        >
+          {THEME_ICONS[theme]}
+          <span className="flex-1">{name}</span>
+          {theme === current && <CheckIcon className="text-brand" />}
         </CommandItem>
       ))}
     </CommandGroup>

@@ -78,7 +78,7 @@ export function AttachmentTextDialog() {
       <DialogContent className="gap-3 bg-popover p-4 sm:max-w-lg">
         <DialogHeader className="text-left">
           <DialogTitle className="flex min-w-0 items-center gap-1.5 text-base">
-            <Icon className="size-4 shrink-0 text-teal" /> <span className="truncate">{shown?.name}</span>
+            <Icon className="size-4 shrink-0 text-brand" /> <span className="truncate">{shown?.name}</span>
           </DialogTitle>
           <DialogDescription>{about}</DialogDescription>
         </DialogHeader>

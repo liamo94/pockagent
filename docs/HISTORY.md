@@ -659,5 +659,8 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   the scorecard Artifact): seven pages up a point, none at 9 yet. Fixes: one look for a dialog's
   Cancel, `ConfirmButton` read out to VoiceOver, the System prompt dialog's copy with no custom
   instructions, and where the weekly harness check reads release notes from (its first run
-  opened #268 but couldn't reach Codex's notes). What no task covered went into 7, 11, 16, 20 and
-  21. #269
+  opened #268 but couldn't reach Codex's notes). What no task covered went into 7, 11, 16, 20 and 21. #269
+- **12.7 Black and red:** a new default theme, pockagent: black and white with the mascot cap's
+  red, light and graphite dark, black or white buttons with red for the brand and what's
+  selected, 13px UI text, and every pair passing WCAG AA. Mangle stays as a second theme
+  (Settings → Appearance, "Theme: …" in ⌘K). #PR

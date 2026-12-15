@@ -103,6 +103,7 @@ export type PalettePage =
   | 'bookmarks'
   | 'costs'
   | 'appearance'
+  | 'theme'
   | 'shortcuts'
   | 'info'
   | 'prompt'
