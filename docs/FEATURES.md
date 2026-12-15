@@ -66,8 +66,8 @@ _Idea_ line says what it is.
   the chat back and forth between two, the way ⌃Tab does for chats.
 - **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
   them, for when you move between more than two.
-- **xAI (Grok)** (Phase 12). Grok works through OpenRouter today; a direct provider would take an
-  xAI key.
+- **xAI (Grok)** (shipped, 12.9). Grok with your own xAI key, with its web search, its thinking
+  levels and its prompt cache kept on one server.
 - **Codex** on your ChatGPT plan (shipped, 9.13): chat through it, and let it work in a chat's
   folder as Claude Code does, through `codex app-server`.
   _Idea: two harnesses, one interface. Claude Code and Codex each run their own agent loop; to

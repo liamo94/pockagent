@@ -33,9 +33,11 @@ export function prettyName(id: string): string {
 
 /**
  * Names that mark a provider's small, cheap models, best first. Whole words, so `gemini` isn't a
- * `mini` and neither is `minimax`.
+ * `mini` and neither is `minimax`. xAI's cheap ones are its `fast` models (12.9).
  */
-const SMALL = ['haiku', 'flash-lite', 'mini', 'nano', 'flash'].map((word) => new RegExp(`(^|[-/.])${word}([-.:]|$)`))
+const SMALL = ['haiku', 'flash-lite', 'mini', 'nano', 'flash', 'fast'].map(
+  (word) => new RegExp(`(^|[-/.])${word}([-.:]|$)`),
+)
 
 /** A model's price per million tokens, input and output together; Infinity when unknown. */
 const priceOf = (m: ModelInfo): number => (m.price ? m.price.input + m.price.output : Infinity)

@@ -141,6 +141,15 @@ describe('pickSmallModel', () => {
     expect(pickSmallModel(all, { providerId: 'openai', modelId: 'gpt-5.1' }).modelId).toBe('gpt-5.1-mini')
   })
 
+  it('takes xAI’s fast model for side jobs (12.9)', () => {
+    const grok = ['grok-4.7', 'grok-4-1-fast-non-reasoning'].map((modelId) => ({
+      providerId: 'xai',
+      modelId,
+      name: modelId,
+    }))
+    expect(pickSmallModel(grok, { providerId: 'xai', modelId: 'grok-4.7' }).modelId).toBe('grok-4-1-fast-non-reasoning')
+  })
+
   it('reads names as whole words: Gemini isn’t a mini, and neither is MiniMax', () => {
     const gemini = ['gemini-3.1-pro', 'gemini-3-flash', 'gemini-2.5-flash-lite'].map((modelId) => ({
       providerId: 'gemini',

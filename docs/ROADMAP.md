@@ -148,10 +148,11 @@ reached 8 on anything yet, and no box is ticked):
    its own. Claude Code and Codex show their maker's mark; Apple Intelligence a chip, as Apple
    doesn't let other apps use its logo. With it, a key's name can be cleared, and removing a key
    with chats offers to move them to another key of the same provider.
-9. **xAI (Grok)** (Liam). Grok models already work through OpenRouter; a direct provider uses your
-   xAI key, through `@ai-sdk/xai`. Check its models.dev entry for prices and long-prompt tiers
-   (7.23), how its reasoning effort maps to our Thinking levels, and whether its prompt cache needs
-   anything from us. Concept page and CHANGELOG-AI. A paid check needs Liam's xAI key: ask first.
+9. **xAI (Grok)** (Liam). Done (12.9): xAI is a provider of its own, with your key from
+   console.x.ai, through `@ai-sdk/xai` (pinned to 5.0.37, the release on our AI SDK packages).
+   Prices and the dearer rate past 200K tokens come from models.dev; Grok 4.5 and later offer
+   Low to Extra high thinking, never Off; the Web toggle uses xAI's web search ($5 per 1,000);
+   and each chat's id goes as `prompt_cache_key`, so its turns find their cache.
 10. **The composer's row of pickers.** With a persona it has four (persona, provider, model,
     thinking), and long names squeeze the small window. Fold the provider into the model picker,
     or the persona and thinking into one control. Also hide Describe (the composer chip's button

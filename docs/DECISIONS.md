@@ -80,6 +80,23 @@ something, and paste the answer back where you were.
     or delete it, so Terminal keeps working.
   - Another login runs the same `claude` the first one found. Copy diagnostics says only "Claude
     Code, another login".
+- **xAI** (12.9, Liam's choices, all as recommended). Grok with your own key from console.x.ai,
+  as "xAI" with xAI's mark (models.dev now calls the company "SpaceXSI"; the API and its docs
+  still say xAI and Grok).
+  - **Through `@ai-sdk/xai`, pinned to 5.0.37:** later releases need a newer `@ai-sdk/provider`
+    than the rest of our AI SDK, which waits for an upgrade of its own (`pnpm harness:check` and
+    the weekly check). On the Responses API.
+  - **Its list** keeps the Grok chat models (no Imagine images or video, no voice), newest first.
+    Prices, limits and the dearer rate past 200K tokens come from models.dev (7.23).
+  - **Thinking:** Grok 4.5 takes Low to High and 4.6 and later up to Extra high; none of them can
+    stop, so they offer no Off. Grok 4 and the fixed reasoning models offer only Default
+    (`xaiThinking`, from the AI SDK's table, which 5.0.37 doesn't export).
+  - **The prompt cache** is automatic but per server: each chat's id goes as `prompt_cache_key`
+    (`sameHost`, as OpenRouter's `session_id`), so its turns reach the server holding its cache.
+  - **The Web toggle** uses xAI's own web search, $5 per 1,000 calls. X search (posts and
+    profiles, billed per item returned) waits for a request.
+  - **PDFs go as their text:** xAI takes a PDF only through its Files API or a URL.
+  - **Side jobs** (titles, summaries) use xAI's `fast` models, now a small-model name.
 - **Gemini and OpenRouter** (6.12), tried with real keys in 7.8 (2026-12-09): a Gemini free-tier
   key and OpenRouter's `:free` models, so it cost nothing apart from six stray titles (below).
   Text, an image, a PDF, every thinking level, a reply shape, Count exactly and a bad key, on

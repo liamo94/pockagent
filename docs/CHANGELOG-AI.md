@@ -4,6 +4,22 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-15: xAI as a provider (12.9)
+
+Added `@ai-sdk/xai`, pinned to 5.0.37: from 5.0.39 on it needs `@ai-sdk/provider` 4.0.36 or
+later, and ours is 4.0.35, shared with `@ai-sdk/anthropic`, `openai` and `google`. Two
+`LanguageModelV4` types from two provider versions don't match, so typecheck fails. Newer
+releases also export `xaiModelCapabilities`, the table of which Grok takes which reasoning
+effort; until we upgrade, `xaiThinking` in `providers/xai.ts` copies it.
+
+- **Reasoning effort:** Grok 4.5+ takes `reasoning.effort` but not `none`; the AI SDK maps our
+  levels, and pockagent only offers the ones a model takes.
+- **Prompt cache:** automatic, but kept per server. `prompt_cache_key` (or the
+  `x-grok-conv-id` header) routes a conversation to the same one, so pockagent sends the chat's
+  id. See [prompt caching](concepts/prompt-caching.md#through-a-router).
+- **Web search** is a server tool on the Responses API, `xai.tools.webSearch()`, $5 per 1,000
+  calls (https://docs.grok.com/developers/pricing). `docs.x.ai` now redirects to `docs.grok.com`.
+
 ## 2026-12-15: what the harnesses send, checked (12.6)
 
 `pnpm harness:check` ran Claude Code 2.1.311 and Codex 0.177.4 against fake model servers, with

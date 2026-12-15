@@ -39,6 +39,11 @@ it into each provider's own setting:
 - **OpenAI** takes `reasoning.effort` (or `reasoning_effort` on the older Chat Completions API).
 - **Gemini** takes `thinkingConfig` in its `generationConfig`: a `thinkingLevel` on Gemini 3 and
   later, a `thinkingBudget` in tokens before that, where 0 is off.
+- **xAI** takes `reasoning.effort` too, on the Responses API (12.9), but only some models take
+  one: Grok 4.5 Low to High, 4.6 and later up to Extra high, and none of them Off, so pockagent
+  offers only those (`xaiThinking`, from the AI SDK's table of xAI's models). Grok 4 and 4.20's
+  reasoning models think at their own pace, with no level to set, and the non-reasoning ones
+  don't think.
 - **OpenRouter** takes `reasoning.effort` and passes it on to each model in its own terms. Its AI SDK
   provider doesn't read the SDK's `reasoning` option, so a small middleware moves the level into
   OpenRouter's own provider option (`withReasoning`). Its model list says which efforts each

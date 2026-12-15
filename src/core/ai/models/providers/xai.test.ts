@@ -1,0 +1,40 @@
+import { generateText, type ToolSet } from 'ai'
+import { describe, expect, it } from 'vitest'
+import { isXaiChatModel, xai, xaiThinking } from './xai'
+
+describe('xAI (12.9)', () => {
+  it('keeps the Grok chat models', () => {
+    expect(['grok-4.7', 'grok-4.20-0309-reasoning', 'grok-4-1-fast-non-reasoning'].every(isXaiChatModel)).toBe(true)
+    expect(['grok-imagine-image', 'grok-imagine-video-1.5', 'grok-voice-latest'].some(isXaiChatModel)).toBe(false)
+  })
+
+  it('knows which models think, and at which levels', () => {
+    expect(xaiThinking('grok-4.7')).toEqual({ reasoning: true, reasoningLevels: ['low', 'medium', 'high', 'xhigh'] })
+    expect(xaiThinking('grok-4.5')).toEqual({ reasoning: true, reasoningLevels: ['low', 'medium', 'high'] })
+    expect(xaiThinking('grok-4.20-0309-reasoning')).toEqual({ reasoning: true, reasoningLevels: [] })
+    expect(xaiThinking('grok-4.20-0309-non-reasoning')).toEqual({ reasoning: false })
+    expect(xaiThinking('grok-4.3')).toBeUndefined()
+  })
+
+  it('sends the chat as its cache key, the level asked for, and its web search', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const fetch: typeof globalThis.fetch = async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return new Response('{"error":{"message":"stop here"}}', { status: 400 })
+    }
+    await generateText({
+      model: xai.languageModel('xai-test', 'grok-4.7', fetch),
+      prompt: 'Hi',
+      maxRetries: 0,
+      reasoning: 'high',
+      tools: xai.webSearch!.tools('grok-4.7') as ToolSet,
+      providerOptions: xai.sameHost!('chat-1'),
+    }).catch(() => null)
+    expect(bodies[0]).toMatchObject({
+      model: 'grok-4.7',
+      prompt_cache_key: 'chat-1',
+      reasoning: { effort: 'high' },
+      tools: [{ type: 'web_search' }],
+    })
+  })
+})
