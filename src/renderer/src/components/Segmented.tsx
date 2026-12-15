@@ -11,6 +11,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   wide = false,
+  compact = false,
 }: {
   label: string
   options: readonly { value: T; label: string; icon?: ReactNode }[]
@@ -18,6 +19,11 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
   /** Stretch to the row's width, each option taking an equal share. */
   wide?: boolean
+  /**
+   * Too many to name them all (the add-key form's providers, 12.9): only the chosen one shows its
+   * label, the rest their icon, with the label as their tooltip and their name for VoiceOver.
+   */
+  compact?: boolean
 }) {
   const group = useRef<HTMLDivElement>(null)
   const step = (e: KeyboardEvent): void => {
@@ -37,24 +43,30 @@ export function Segmented<T extends string>({
       onKeyDown={step}
       className={cn('flex h-control-md gap-0.5 rounded-lg bg-muted p-0.5', wide ? 'w-full' : 'w-fit')}
     >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          tabIndex={o.value === value ? 0 : -1}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            'flex items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground',
-            wide && 'flex-1',
-            o.value === value && 'bg-card text-foreground shadow-sm',
-          )}
-        >
-          {o.icon}
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const chosen = o.value === value
+        const iconOnly = compact && !chosen && !!o.icon
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={chosen}
+            aria-label={iconOnly ? o.label : undefined}
+            title={iconOnly ? o.label : undefined}
+            tabIndex={chosen ? 0 : -1}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              'flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs whitespace-nowrap text-muted-foreground hover:text-foreground',
+              wide && (iconOnly ? 'flex-none' : 'flex-1'),
+              chosen && 'bg-card text-foreground shadow-sm',
+            )}
+          >
+            {o.icon}
+            {!iconOnly && <span className="truncate">{o.label}</span>}
+          </button>
+        )
+      })}
     </div>
   )
 }

@@ -668,3 +668,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   add-key form, the welcome screen and replies that name their model, carried on its definition;
   a key's name can be cleared; and removing a key with chats offers to move them to another key
   of the same provider. #271
+- **12.9 xAI:** Grok with your own xAI key (`@ai-sdk/xai`, pinned to 5.0.37): Grok chat models
+  with models.dev prices, thinking levels per model, the chat's id as `prompt_cache_key`, xAI's
+  web search on the Web toggle, and its fast models for titles. #272

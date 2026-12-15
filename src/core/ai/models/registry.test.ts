@@ -192,6 +192,28 @@ describe('ProviderRegistry', () => {
     expect((await registry.models())[0]!.capabilities).toEqual({ reasoning: false, vision: true, pdf: false })
   })
 
+  it('lets what a key provider’s list says win over the catalogue too (xAI’s thinking levels, 12.9)', async () => {
+    const says: ApiKeyProvider = {
+      ...keyed,
+      listModels: async () => [
+        {
+          providerId: 'keyed',
+          modelId: 'k-1',
+          name: 'K1',
+          capabilities: { reasoning: true, reasoningLevels: ['low'] },
+        },
+      ],
+    }
+    const { registry } = setup(Date.now, [says], { reasoning: true, vision: true })
+    await registry.addKey('keyed', 'good')
+    expect((await registry.models())[0]!.capabilities).toEqual({
+      reasoning: true,
+      reasoningLevels: ['low'],
+      vision: true,
+      pdf: false,
+    })
+  })
+
   it('connects a CLI provider and shows problems found later', async () => {
     const { registry } = setup()
     expect(await registry.connect('cli')).toBeNull()

@@ -703,7 +703,13 @@ export class ProviderRegistry {
     return this.state
       .models(d.id)
       .filter((m) => !refused.has(m.modelId))
-      .map((m) => withPdf(d, { ...m, ...this.catalogue.get(m) }))
+      .map((m) => {
+        const known = this.catalogue.get(m)
+        // What the provider's own list says (xAI's thinking levels, 12.9) wins over models.dev.
+        const capabilities =
+          known.capabilities || m.capabilities ? { ...known.capabilities, ...m.capabilities } : undefined
+        return withPdf(d, { ...m, ...known, ...(capabilities ? { capabilities } : {}) })
+      })
   }
 
   /** The models the pickers list: all of them, or for a provider with a short list, the ones you chose. */

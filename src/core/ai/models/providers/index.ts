@@ -9,6 +9,7 @@ import { mock, mockApi } from './mock'
 import { ollama } from './ollama'
 import { openai } from './openai'
 import { openrouter } from './openrouter'
+import { xai } from './xai'
 
 /**
  * Every provider pockagent knows, in the order Settings shows them. `helper`: where pockagent's
@@ -18,6 +19,7 @@ export const providers = ({ helper }: { helper: string }): ProviderDefinition[] 
   anthropic,
   openai,
   gemini,
+  xai,
   openrouter,
   claudeCode,
   codex,

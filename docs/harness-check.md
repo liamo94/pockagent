@@ -27,8 +27,8 @@ files: the only thing you leave behind is one GitHub issue, or nothing.
      https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md
    - Codex: `@openai/codex`. Release notes: one page per version, read with WebFetch:
      `https://github.com/openai/codex/releases/tag/rust-v<version>`. Skip the alphas.
-   - AI SDK: `ai`, `@ai-sdk/provider`, `@ai-sdk/anthropic`, `@ai-sdk/openai`, `@ai-sdk/google`
-     and `@ai-sdk/openai-compatible`. Release notes: each package's changelog,
+   - AI SDK: `ai`, `@ai-sdk/provider`, `@ai-sdk/anthropic`, `@ai-sdk/openai`, `@ai-sdk/google`,
+     `@ai-sdk/xai` and `@ai-sdk/openai-compatible`. Release notes: each package's changelog,
      `https://raw.githubusercontent.com/vercel/ai/main/packages/<folder>/CHANGELOG.md` (`ai` is
      in `packages/ai`, `@ai-sdk/openai` in `packages/openai`, and so on).
 

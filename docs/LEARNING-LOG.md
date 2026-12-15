@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-15: a cache lives on a machine (12.9 xAI)
+
+- **A prompt cache is a server's memory, not the provider's.** Grok caches every prompt by
+  itself, but the cache sits on whichever of xAI's servers ran the request. Sending the chat's id
+  as `prompt_cache_key` steers each turn back to that server: the second turn of a chat read
+  8,448 of its 8,661 input tokens from the cache, at a quarter of the price. OpenRouter's
+  `session_id` does the same across hosts (7.9).
+- **Some models can't stop thinking.** Grok 4.7 has no "none" effort. Sent Off anyway, it still
+  thought for 219 tokens. The level is a request, and the model's own design decides what it can
+  honour, so pockagent only offers the levels a model takes.
+- **Thinking you didn't ask to see.** Anthropic, OpenAI and Gemini send their thinking only when
+  asked; Grok sends a summary of it unasked.
+
+See [prompt caching](concepts/prompt-caching.md#through-a-router) and
+[reasoning](concepts/reasoning.md).
+
 ## 2026-12-15: a model's tools needn't be in the request (12.6)
 
 - **Tools can be trained in.** Codex sends GPT-5.5 each tool as a JSON schema, as every API call
