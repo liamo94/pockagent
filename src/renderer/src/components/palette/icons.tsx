@@ -115,12 +115,13 @@ import { ProviderLogo } from '../ProviderLogo'
 
 /** Each ⌘K command's icon. A toggle shows what it will do, the way its label does. */
 const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => ReactNode)> = {
-  // The provider's own logo (12.19), when there's one to show.
+  // The provider's own logo (12.19), when there's one to show. Its size wins over ⌘K's 20px width
+  // for a row's svg, as lucide's icons' does, or its label starts 4px further in (Review 4).
   'choose-provider': (ctx) =>
-    ctx.providerLogo ? <ProviderLogo logo={ctx.providerLogo} className="size-4" /> : <Building2Icon />,
+    ctx.providerLogo ? <ProviderLogo logo={ctx.providerLogo} className="size-4!" /> : <Building2Icon />,
   'previous-model': <ArrowLeftRightIcon />,
   'choose-model': (ctx) =>
-    ctx.providerLogo ? <ProviderLogo logo={ctx.providerLogo} className="size-4" /> : <CpuIcon />,
+    ctx.providerLogo ? <ProviderLogo logo={ctx.providerLogo} className="size-4!" /> : <CpuIcon />,
   'choose-thinking': <LightbulbIcon />,
   'choose-persona': <DramaIcon />,
   remember: <BrainIcon />,

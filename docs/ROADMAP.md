@@ -94,32 +94,39 @@ each round with `scripts/screenshots/` (DECISIONS, Polish checkpoints). The scor
 `docs/scorecard/<round>.json`.
 
 Scores at the baseline (12.1), then at Review 1 (after group A's foundations), then at Review 2
-(after group B's look), then at Review 3 (after group C's motion and speed). No page has reached 8
-on anything yet, and no box is ticked: the new theme, logos and sweep moved few numbers on this
-strict scale, fresh scorers vary by a point either way, and group C's motion doesn't show in
-still screenshots (Review 3 checked it live instead).
+(after group B's look), then at Review 3 (after group C's motion and speed), then at Review 4
+(halfway through group D, Liam's call). No box is ticked yet. The welcome rose most at Review 4
+(5s and 6s to 7s), ⌘K reached an 8; group C's motion doesn't show in still screenshots (Review 3
+checked it live), and fresh scorers vary by a point either way.
 
-- [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5
+- [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5,
+  then 7 · 7 · 7 · 7
 - [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7,
-  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
+  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
 - [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
-  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7, then 6 · 7 · 6 · 6
-- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 7
-- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
+  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7, then 6 · 7 · 6 · 6, then 7 · 7 · 6 · 7
+- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 7, then
+  7 · 7 · 6 · 7
+- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7,
+  then 7 · 8 · 7 · 7
 - [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5, then 7 · 7 · 7 · 6, then
-  7 · 7 · 7 · 6
+  7 · 7 · 7 · 6, then 7 · 7 · 6 · 6
 - [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5,
-  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
+  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
 - [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 6 · 6
 - [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5, then
-  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5
+  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5
 - [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
-- [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5, then 6 · 6 · 7 · 5
-- [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6, then 6 · 6 · 6 · 6
-- [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4, then 6 · 5 · 6 · 4
-- [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
+- [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5, then
+  6 · 6 · 7 · 5, then 6 · 6 · 7 · 5
+- [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6, then 6 · 6 · 6 · 6, then
+  6 · 6 · 6 · 6
+- [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4, then 6 · 5 · 6 · 4, then
+  6 · 5 · 6 · 4
+- [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6,
+  then 7 · 7 · 7 · 6
 
 ### Tasks
 

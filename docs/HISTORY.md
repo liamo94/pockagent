@@ -727,3 +727,8 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.19b Sidebar loose ends:** each chat keeps its scroll position for the session, No folder and
   Changed files in the sidebar's filter, a code icon and `has:changes` for chats that changed
   files, Archive on hover, and a running reply's time beside its spinner. #290
+- **Phase 12 Review 4** (halfway through group D, Liam's call): every page rescored blind
+  (`docs/scorecard/review-4.json`); none at 9 yet, the welcome up to 7s and ⌘K to its first 8.
+  Fixes: connecting after removing every key goes back to the chat, You're set lists only your
+  shortcuts, ⌘K's logo rows line up, the welcome's mascot stays put, a toast's Undo matches our
+  buttons, and the unlock window is near-black in dark. #291

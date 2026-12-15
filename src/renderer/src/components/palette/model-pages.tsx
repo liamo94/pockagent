@@ -39,7 +39,7 @@ export function ProviderPage({ query, close }: PageProps) {
         (p) => p.name,
       ).map((p) => (
         <CommandItem key={p.id} value={`provider:${p.id}`} onSelect={() => close(() => void setProvider(p.id))}>
-          <ProviderLogo logo={p.logo} className="size-4 self-start mt-0.5" />
+          <ProviderLogo logo={p.logo} className="mt-0.5 size-4! self-start" />
           <div className="min-w-0 flex-1">
             <div>{p.name}</div>
             <div className="text-xs text-muted-foreground">{billingNote(p)}</div>

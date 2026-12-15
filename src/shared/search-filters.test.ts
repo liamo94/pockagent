@@ -87,3 +87,12 @@ describe('search filters (11.3)', () => {
     expect(finishFilter('after:la', 'after:last week')).toBe('after:"last week" ')
   })
 })
+
+describe('has:changes (12.19)', () => {
+  it('filters to chats that changed files, with a chip that says so', () => {
+    const parsed = parseSearch('fix has:changes', Date.now())
+    expect(parsed.filters.has).toEqual(['change'])
+    expect(parsed.words.map((w) => w.label)).toEqual(['Changed files'])
+    expect(parsed.text).toBe('fix')
+  })
+})
