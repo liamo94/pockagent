@@ -667,4 +667,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.8 Provider logos:** each provider's logo beside its name in the pickers, Settings, ⌘K, the
   add-key form, the welcome screen and replies that name their model, carried on its definition;
   a key's name can be cleared; and removing a key with chats offers to move them to another key
-  of the same provider. #PR
+  of the same provider. #271
