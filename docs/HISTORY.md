@@ -721,3 +721,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.18 Appearance settings:** text size 90–140% with ⌘+, ⌘− and ⌘0 (the type grows, controls
   and spacing stay), a message font (System, Rounded, Serif: Apple's own, read from the Mac), and
   Comfortable or Compact density. #288
+- **12.19a ⌘K like Raycast:** a footer saying what ↩ does with ⌘↩ and esc, matched letters in
+  bold, the provider's logo on Provider and Model, a scrim you can see in dark, and each shortcut
+  as a setting ("shortcut for new chat"). #289

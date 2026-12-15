@@ -447,9 +447,14 @@ export function SettingsView() {
   useEffect(() => {
     if (!settingToShow || !settings) return
     useStore.getState().showSetting(null)
-    const section = settingEntry(settingToShow)?.section
+    const entry = settingEntry(settingToShow)
+    const section = entry?.section
+    const label = entry?.label ?? settingToShow
+    // Its row in its own section first: a shortcut's row can share a label with another setting.
+    const inSection = section ? `[data-section="${CSS.escape(section)}"] ` : ''
     const row =
-      document.querySelector(`[data-setting="${CSS.escape(settingToShow)}"]`) ??
+      document.querySelector(`${inSection}[data-setting="${CSS.escape(label)}"]`) ??
+      document.querySelector(`[data-setting="${CSS.escape(label)}"]`) ??
       (section ? document.querySelector(`[data-section="${CSS.escape(section)}"]`) : null)
     if (!row) return
     row.scrollIntoView({ block: 'center' })

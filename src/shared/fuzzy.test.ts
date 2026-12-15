@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, fuzzySort, startsWords } from './fuzzy'
+import { fuzzyScore, fuzzySort, startsWords, matchRanges } from './fuzzy'
 
 describe('fuzzyScore', () => {
   it('matches words in any order', () => {
@@ -63,5 +63,27 @@ describe('startsWords', () => {
     expect(startsWords('pact', 'Compact chat')).toBe(false)
     expect(startsWords('cop', 'Choose persona')).toBe(false)
     expect(startsWords('', 'Compact chat')).toBe(false)
+  })
+})
+
+describe('matchRanges (12.19)', () => {
+  it('marks each word where it matched', () => {
+    expect(matchRanges('chat new', 'New chat')).toEqual([
+      [0, 3],
+      [4, 8],
+    ])
+  })
+
+  it('marks letters picked in order', () => {
+    expect(matchRanges('nwc', 'New chat')).toEqual([
+      [0, 1],
+      [2, 3],
+      [4, 5],
+    ])
+  })
+
+  it('marks nothing for nothing', () => {
+    expect(matchRanges('', 'New chat')).toEqual([])
+    expect(matchRanges('xyz', 'New chat')).toEqual([])
   })
 })

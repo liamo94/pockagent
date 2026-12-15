@@ -17,6 +17,7 @@ import { useChatStatus, useStore } from '@/lib/store'
 import { FilterIcon } from '../FilterIcon'
 import { Highlight } from '../Highlight'
 import { StatusDot } from '../StatusDot'
+import { Matched } from './matched'
 import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -157,7 +158,7 @@ export function ChatList({
       }
     >
       {shown.map((c) => (
-        <ChatItem key={c.id} chat={c} onSelect={() => close(() => void onPick(c))} />
+        <ChatItem key={c.id} chat={c} query={query} onSelect={() => close(() => void onPick(c))} />
       ))}
       {more > 0 && (
         <CommandItem value="chat:more" disabled>
@@ -262,7 +263,7 @@ export function LinkedFromPage({ query, close }: PageProps) {
       {shown.map((c) => {
         const chat = chats.find((x) => x.id === c.id)
         const row = { id: c.id, title: chat?.title ?? c.title, snippet: null, lastActiveAt: chat?.lastActiveAt ?? 0 }
-        return <ChatItem key={c.id} chat={row} onSelect={() => close(() => void openRow(row))} />
+        return <ChatItem key={c.id} chat={row} query={query} onSelect={() => close(() => void openRow(row))} />
       })}
     </CommandGroup>
   )
@@ -285,6 +286,7 @@ export function RunningPage({ query, close }: PageProps) {
         <ChatItem
           key={c.id}
           chat={{ ...c, snippet: null, pinned: c.pinned !== null }}
+          query={query}
           onSelect={() => close(() => void openChat(c.id))}
         />
       ))}
@@ -292,14 +294,16 @@ export function RunningPage({ query, close }: PageProps) {
   )
 }
 
-function ChatItem({ chat, onSelect }: { chat: ChatRow; onSelect: () => void }) {
+function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onSelect: () => void }) {
   const status = useChatStatus(chat.id)
   return (
     // A search hit names its message too (`@<message>`), for the preview (8.15g).
     <CommandItem value={`chat:${chat.id}${chat.messageId ? `@${chat.messageId}` : ''}`} onSelect={onSelect}>
       <MessageSquareIcon />
       <div className="min-w-0 flex-1">
-        <div className="truncate">{chat.title}</div>
+        <div className="truncate">
+          <Matched text={chat.title} query={query} />
+        </div>
         {chat.snippet && (
           <div className="truncate text-xs text-muted-foreground">
             <Highlight snippet={chat.snippet} />

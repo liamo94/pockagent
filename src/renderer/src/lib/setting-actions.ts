@@ -3,6 +3,7 @@ import type { SettingEntry } from '@shared/setting-entries'
 import { keepChatsFor, type KeepChats, type Settings } from '@shared/settings'
 import { api, reportErrors } from './api'
 import { useStore } from './store'
+import { settingKey } from '@shared/setting-entries'
 
 /** A setting changed from ⌘K (8.15f), with a toast saying what it is now and Undo. */
 async function change(entry: SettingEntry, patch: Partial<Settings>, now: string): Promise<void> {
@@ -32,7 +33,7 @@ export async function chooseSetting(entry: Extract<SettingEntry, { kind: 'choice
     const now = keepChatsFor(settings.keepChats)
     const then = keepChatsFor(value as KeepChats)
     if (then !== null && (now === null || then < now) && (await api.chats.countUnused(value as KeepChats)) > 0) {
-      return useStore.getState().showSetting(entry.label)
+      return useStore.getState().showSetting(settingKey(entry))
     }
   }
   const name = entry.options.find((o) => o.value === value)?.name ?? value

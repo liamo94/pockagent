@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { modelValue, targetOf } from './palette-targets'
+import { enterLabel, modelValue, targetOf } from './palette-targets'
 
 describe('targetOf', () => {
   it('reads the chat, model or saved prompt a ⌘K row is for', () => {
@@ -18,5 +18,20 @@ describe('targetOf', () => {
     expect(targetOf('chat:more')).toBeNull()
     expect(targetOf('model:no-provider')).toBeNull()
     expect(targetOf(null)).toBeNull()
+  })
+})
+
+describe('enterLabel (12.19)', () => {
+  it('says what ↩ does on the row', () => {
+    expect(enterLabel('command:new-chat', null)).toBe('Run')
+    expect(enterLabel('chat:abc', null)).toBe('Open chat')
+    expect(enterLabel('chat:abc', 'link-chat')).toBe('Choose')
+    expect(enterLabel('model:anthropic/claude', null)).toBe('Switch model')
+    expect(enterLabel('model:anthropic/claude', 'alongside')).toBe('Choose')
+    expect(enterLabel('argument:ask/anthropic/claude', null)).toBe('Ask')
+    expect(enterLabel('theme:mangle', 'theme')).toBe('Choose')
+    expect(enterLabel('setting:Wrap long lines in code', null)).toBe('Turn on or off')
+    expect(enterLabel('setting:shortcut:windowShortcuts:new-chat', null)).toBe('Show in Settings')
+    expect(enterLabel('', null)).toBeNull()
   })
 })

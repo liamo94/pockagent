@@ -302,6 +302,7 @@ export function commandContext(s: CommandState): CommandContext {
     lastReply: (reply && (structured?.json ?? messageText(reply))) || null,
     lastReplyCard: structured?.card ?? null,
     providerName,
+    providerLogo: providerName ? (currentProvider(s)?.logo ?? null) : null,
     modelName: providerName ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
     folder: onScreen ? currentFolder(s) : null,

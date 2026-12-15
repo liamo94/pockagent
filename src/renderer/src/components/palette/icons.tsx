@@ -111,12 +111,16 @@ import {
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
 import type { Appearance, Theme } from '@shared/types'
+import { ProviderLogo } from '../ProviderLogo'
 
 /** Each ⌘K command's icon. A toggle shows what it will do, the way its label does. */
 const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => ReactNode)> = {
-  'choose-provider': <Building2Icon />,
+  // The provider's own logo (12.19), when there's one to show.
+  'choose-provider': (ctx) =>
+    ctx.providerLogo ? <ProviderLogo logo={ctx.providerLogo} className="size-4" /> : <Building2Icon />,
   'previous-model': <ArrowLeftRightIcon />,
-  'choose-model': <CpuIcon />,
+  'choose-model': (ctx) =>
+    ctx.providerLogo ? <ProviderLogo logo={ctx.providerLogo} className="size-4" /> : <CpuIcon />,
   'choose-thinking': <LightbulbIcon />,
   'choose-persona': <DramaIcon />,
   remember: <BrainIcon />,

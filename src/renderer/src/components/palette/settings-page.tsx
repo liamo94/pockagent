@@ -1,12 +1,22 @@
 import { CheckIcon, SettingsIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
-import { SETTING_ENTRIES, settingEntry, settingValue, settingWords, type SettingEntry } from '@shared/setting-entries'
+import {
+  SETTING_ENTRIES,
+  settingEntry,
+  settingKey,
+  settingValue,
+  settingWords,
+  shortcutQuery,
+  type SettingEntry,
+} from '@shared/setting-entries'
+import { formatShortcut } from '@/lib/format'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { reportErrors } from '@/lib/api'
 import { chooseSetting, flipSetting } from '@/lib/setting-actions'
 import { useStore } from '@/lib/store'
 import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
+import { Matched } from './matched'
 
 /** How many settings the top level shows as you type. */
 const TOP_LEVEL_SETTINGS = 4
@@ -15,8 +25,8 @@ const TOP_LEVEL_SETTINGS = 4
 export function pickSetting(entry: SettingEntry): void {
   const { showSetting, chooseSetting: listChoices } = useStore.getState()
   if (entry.kind === 'switch') reportErrors(flipSetting(entry))
-  else if (entry.kind === 'choice') listChoices(entry.label)
-  else showSetting(entry.label)
+  else if (entry.kind === 'choice') listChoices(settingKey(entry))
+  else showSetting(settingKey(entry))
 }
 
 /**
@@ -26,7 +36,11 @@ export function pickSetting(entry: SettingEntry): void {
 export function SettingsResults({ query, close, all = false }: PageProps & { all?: boolean }) {
   const settings = useStore((s) => s.settings)
   if (!settings) return null
-  const shown = fuzzySort(SETTING_ENTRIES, query, settingWords).slice(0, all ? undefined : TOP_LEVEL_SETTINGS)
+  // "shortcut for new chat" finds that command's shortcut (12.19); otherwise shortcuts stay out.
+  const asked = shortcutQuery(query) || null
+  const search = asked ?? query
+  const entries = SETTING_ENTRIES.filter((e) => (e.kind === 'shortcut') === (asked !== null))
+  const shown = fuzzySort(entries, search, settingWords).slice(0, all ? undefined : TOP_LEVEL_SETTINGS)
   if (shown.length === 0) return null
   return (
     <CommandGroup heading="Settings">
@@ -34,17 +48,22 @@ export function SettingsResults({ query, close, all = false }: PageProps & { all
         const value = settingValue(entry, settings)
         return (
           <CommandItem
-            key={entry.label}
-            value={`setting:${entry.label}`}
+            key={settingKey(entry)}
+            value={`setting:${settingKey(entry)}`}
             // A choice opens its list in ⌘K, so it doesn't close it.
             onSelect={() => (entry.kind === 'choice' ? pickSetting(entry) : close(() => pickSetting(entry)))}
           >
             <SettingsIcon />
             <span className="min-w-0 flex-1 truncate">
-              {entry.label} <span className="text-xs text-muted-foreground">· {entry.section}</span>
+              <Matched text={entry.label} query={search} />{' '}
+              <span className="text-xs text-muted-foreground">· {entry.section}</span>
             </span>
             {entry.kind === 'switch' && <ActionsHint />}
-            {value && <span className="shrink-0 text-xs text-muted-foreground">{value}</span>}
+            {value && (
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {entry.kind === 'shortcut' && value !== 'None' ? formatShortcut(value) : value}
+              </span>
+            )}
           </CommandItem>
         )
       })}

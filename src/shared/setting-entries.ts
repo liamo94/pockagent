@@ -1,4 +1,6 @@
+import { DENSITY_NAMES, MESSAGE_FONT_NAMES } from './appearance'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS } from './clipboard-chip'
+import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from './commands'
 import { EDITOR_IDS, EDITORS } from './editors'
 import { THINKING_LEVELS, thinkingName } from './reasoning'
 import {
@@ -33,6 +35,9 @@ type SwitchKey =
 type ChoiceKey =
   | 'appearance'
   | 'theme'
+  | 'messageFont'
+  | 'density'
+  | 'windowOpens'
   | 'cacheTtl'
   | 'newChatThinking'
   | 'clipboardChip'
@@ -54,6 +59,8 @@ export type SettingEntry =
   | (Base & { kind: 'switch'; key: SwitchKey })
   | (Base & { kind: 'choice'; key: ChoiceKey; options: { value: string; name: string }[] })
   | (Base & { kind: 'jump' })
+  /** A command's shortcut (12.19): its row in Shortcuts anywhere or Shortcuts in pockagent. */
+  | (Base & { kind: 'shortcut'; command: string; scope: 'shortcuts' | 'windowShortcuts' })
 
 const options = <T extends string>(
   values: readonly T[],
@@ -139,6 +146,31 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     words: ['colours', 'colors', 'mangle'],
     options: options(['pockagent', 'mangle'] as const, (t) => (t === 'mangle' ? 'Mangle' : t)),
   },
+  { kind: 'jump', label: 'Text size', section: 'Appearance', words: ['zoom', 'font size', 'bigger', 'smaller'] },
+  {
+    kind: 'choice',
+    key: 'messageFont',
+    label: 'Message font',
+    section: 'Appearance',
+    words: ['serif', 'rounded', 'typeface'],
+    options: options(['system', 'rounded', 'serif'] as const, (f) => MESSAGE_FONT_NAMES[f]),
+  },
+  {
+    kind: 'choice',
+    key: 'density',
+    label: 'Density',
+    section: 'Appearance',
+    words: ['compact', 'comfortable', 'spacing'],
+    options: options(['comfortable', 'compact'] as const, (d) => DENSITY_NAMES[d]),
+  },
+  {
+    kind: 'choice',
+    key: 'windowOpens',
+    label: 'Window opens',
+    section: 'Appearance',
+    words: ['position', 'cursor', 'centre', 'center', 'menu bar'],
+    options: options(['cursor', 'last', 'centre', 'tray'] as const, (o) => WINDOW_OPENS_NAMES[o]),
+  },
   { kind: 'switch', key: 'wrapCode', label: 'Wrap long lines in code', section: 'Appearance', words: ['wrap'] },
   { kind: 'switch', key: 'localOnly', label: 'Local only', section: 'Privacy', words: ['offline'] },
   { kind: 'switch', key: 'checkSecrets', label: 'Check for secrets', section: 'Privacy', words: ['mask', 'tokens'] },
@@ -210,10 +242,49 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     options: options(EDITOR_IDS, (id) => EDITORS[id].name),
   },
   { kind: 'switch', key: 'recordRequests', label: 'Record requests', section: 'Developer', words: ['inspector'] },
+  // Each command's shortcut, labelled as its row in Settings is (12.19). Listed only when you ask
+  // for a shortcut (`shortcutQuery`), or every command would show up twice.
+  ...GLOBAL_COMMANDS.map((c): SettingEntry => ({
+    kind: 'shortcut',
+    label: c.title,
+    section: 'Shortcuts anywhere',
+    command: c.id,
+    scope: 'shortcuts',
+  })),
+  ...COMMANDS.filter((c) => !('inWindow' in c) && !/^go-to-chat-[2-9]$/.test(c.id)).map((c): SettingEntry => ({
+    kind: 'shortcut',
+    label: c.id === 'go-to-chat-1' ? 'Go to chat 1–9' : c.title,
+    section: 'Shortcuts in pockagent',
+    command: c.id,
+    scope: 'windowShortcuts',
+  })),
 ]
 
-/** A setting by its label. */
-export const settingEntry = (label: string): SettingEntry | undefined => SETTING_ENTRIES.find((e) => e.label === label)
+/** Words that ask for a shortcut, and ones that only join the rest ("shortcut for new chat"). */
+const SHORTCUT_WORDS = /^(shortcuts?|hotkeys?|keys?|keyboard)$/
+const FILLER = /^(for|to|of|the|a)$/
+
+/**
+ * The rest of a search that asks for a shortcut ("shortcut for new chat" → "new chat"), to find
+ * that command's shortcut by (12.19), or null when it doesn't ask for one.
+ */
+export function shortcutQuery(query: string): string | null {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.some((w) => SHORTCUT_WORDS.test(w))) return null
+  return words.filter((w) => !SHORTCUT_WORDS.test(w) && !FILLER.test(w)).join(' ')
+}
+
+/**
+ * What names a setting in ⌘K and Settings: its label, or for a shortcut its command and where it
+ * works, as a shortcut's row can share its label with another setting ("Tool log"), and New chat
+ * has a shortcut anywhere and one in pockagent.
+ */
+export const settingKey = (entry: SettingEntry): string =>
+  entry.kind === 'shortcut' ? `shortcut:${entry.scope}:${entry.command}` : entry.label
+
+/** A setting by its key (`settingKey`). */
+export const settingEntry = (key: string): SettingEntry | undefined =>
+  SETTING_ENTRIES.find((e) => settingKey(e) === key)
 
 /** The words ⌘K searches a setting by. */
 export const settingWords = (entry: SettingEntry): string =>
@@ -222,6 +293,8 @@ export const settingWords = (entry: SettingEntry): string =>
 /** What a setting is set to now, for its row: "On", "1 hour", or null for one that opens Settings. */
 export function settingValue(entry: SettingEntry, settings: Settings): string | null {
   if (entry.kind === 'switch') return settings[entry.key] ? 'On' : 'Off'
+  // Its keys as an accelerator ("Command+N"), which the UI shows as ⌘N; "None" when unset.
+  if (entry.kind === 'shortcut') return settings[entry.scope][entry.command] || 'None'
   if (entry.kind === 'choice') {
     const value = String(settings[entry.key])
     return entry.options.find((o) => o.value === value)?.name ?? value

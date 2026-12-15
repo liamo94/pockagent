@@ -327,7 +327,7 @@ pages, and Backspace goes back.
   turns into a coding task, or you want a different app's tools.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
-- **Each shortcut as a setting in ⌘K** (Phase 12): "shortcut for new chat" jumps to its row.
+- **Each shortcut as a setting in ⌘K** (shipped, 12.19a): "shortcut for new chat" jumps to its row.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).
@@ -378,7 +378,7 @@ How the palette itself works:
   listed dimmed with the reason: "Compact chat · needs a longer chat".
 - **More than 20 matching chats** (Ongoing). "Open chat…" shows every chat matching a search,
   not the first 20 titles.
-- **Bold what matched** (Phase 12). ⌘K rows show which letters your search matched.
+- **Bold what matched** (shipped, 12.19a). ⌘K rows show which letters your search matched.
 - **Only show what applies.** Each command's `when` decides, so Stop is hidden when nothing is
   running, Compact in a short chat and Continue unless the reply was cut off. Keep doing that as the
   list grows.
@@ -571,8 +571,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   didn't run, and a toast that keeps clear of the reply.
 - **Usage, the inspector and the tool log with character** (Phase 12, from Review 2): pages you'd
   show someone, not only tables that line up.
-- **⌘K like Raycast** (Phase 12, from Review 2): its keys in a footer, provider logos on its
-  commands, and a scrim you can see in dark.
+- **⌘K like Raycast** (shipped, 12.19a): a footer saying what ↩ does, ⌘↩ and esc, provider
+  logos on Provider and Model, and a scrim you can see in dark.
 - **Calmer red and firmer edges** (Phase 12, from Review 3). Red for the brand, errors and Delete,
   not every switch that's on; fields, outlined buttons and the composer with edges of 3:1; and the
   quick answer fading through when asked from an open window.
