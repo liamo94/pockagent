@@ -3685,6 +3685,28 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the composer are `text-md` (14px), their size before. Inputs are 13px at every width, not
     shadcn's 16px below 768px.
   - The menu bar's unread dot is still teal (`resources/tray`, `make-icons.py`): left for 12.11.
+- **Provider logos** (12.8, Liam's choices, all as recommended). Each provider's logo sits beside
+  its name: the composer's provider picker, where the logo stands in for the name (Liam, after
+  seeing it: a named key adds its name, "Work"; the full name is the tooltip and VoiceOver's),
+  Settings → Providers, the default model menu, ⌘K's provider and model pages, the add-key form,
+  the welcome screen, and a reply or side-by-side column that names its model.
+  - **The logo is part of the provider:** `logo` on its definition in
+    `core/ai/models/providers/`, SVG path data on a 24-unit square that reaches the UI through
+    `ProviderInfo`, and `ProviderLogo.tsx` draws it in the text colour, hidden from VoiceOver as
+    the name beside it says it. An extra key or login shares its provider's; a removed key's comes
+    from its kind (`useProviderLogo`).
+  - **Which marks:** the brand marks come from Lobe Icons (MIT), in one colour. Claude Code shows
+    Claude's spark and Codex OpenAI's blossom, as their makers' products. Apple doesn't let other
+    apps use its logo, so Apple Intelligence is a chip, and Mock a flask, both Lucide outlines
+    (`lines`).
+  - **A key's name can be cleared,** back to plain "Anthropic" (`useInlineEdit`'s `allowEmpty`);
+    an extra key's still needs one.
+  - **Removing a key with chats asks where they go** when another key of the same provider is
+    connected: "Move to Anthropic" (the default, with a menu when there are several), or "Leave
+    them" on the removed key, where each says so when you send. Archived chats move too
+    (`core/chats/move-chats.ts`), each on the same model; a moved chat's next message starts
+    cold, as the prompt cache belongs to the old account. With no other key, Remove asks again
+    as before.
 - Themes are CSS-variable files, so more themes are easy to add later.
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is

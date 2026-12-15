@@ -108,6 +108,7 @@ export class ProviderRegistry {
         const base = {
           id: d.id,
           name: d.name,
+          logo: d.logo,
           billing: d.billing,
           ...(d.webSearch ? { webSearch: true } : {}),
           ...(d.clientTools === false ? { clientTools: false as const } : {}),

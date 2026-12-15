@@ -91,6 +91,7 @@ import { Segmented } from './Segmented'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
+import { ProviderLogo } from './ProviderLogo'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
@@ -506,7 +507,12 @@ export function SettingsView() {
             ) : p.auth === 'api-key' || p.logins ? (
               <KeyRow key={p.id} provider={p} />
             ) : (
-              <Row key={p.id} label={p.name} hint={`${p.status} · ${p.models.length} models`}>
+              <Row
+                key={p.id}
+                label={p.name}
+                icon={<ProviderLogo logo={p.logo} className="size-4" />}
+                hint={`${p.status} · ${p.models.length} models`}
+              >
                 <ConfirmButton
                   label="Disconnect"
                   confirm="Disconnect?"
@@ -530,13 +536,19 @@ export function SettingsView() {
           )}
           {cliToConnect.map((p) => (
             <div key={p.id} className="px-3.5 py-3">
-              <p className="mb-1 font-medium">{p.name}</p>
+              <p className="mb-1 flex items-center gap-2.5 font-medium">
+                <ProviderLogo logo={p.logo} className="size-4" />
+                {p.name}
+              </p>
               <ConnectCliProvider provider={p} />
             </div>
           ))}
           {localToConnect.map((p) => (
             <div key={p.id} className="px-3.5 py-3">
-              <p className="mb-1 font-medium">{p.name}</p>
+              <p className="mb-1 flex items-center gap-2.5 font-medium">
+                <ProviderLogo logo={p.logo} className="size-4" />
+                {p.name}
+              </p>
               <ConnectLocalProvider provider={p} />
             </div>
           ))}
@@ -570,7 +582,10 @@ export function SettingsView() {
               <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">
                 {withKeys.map((p) => (
                   <div key={p.id}>
-                    <DropdownMenuLabel className="text-xs text-muted-foreground">{p.name}</DropdownMenuLabel>
+                    <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <ProviderLogo logo={p.logo} className="size-3" />
+                      {p.name}
+                    </DropdownMenuLabel>
                     {p.models.map((m) => (
                       <DropdownMenuItem
                         key={m.modelId}

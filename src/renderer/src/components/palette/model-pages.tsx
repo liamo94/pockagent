@@ -19,6 +19,7 @@ import {
   useStore,
 } from '@/lib/store'
 import { ModelRow, PersonaRow, ThinkingRow, useModelFit } from '../ModelPicker'
+import { ProviderLogo } from '../ProviderLogo'
 import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -38,6 +39,7 @@ export function ProviderPage({ query, close }: PageProps) {
         (p) => p.name,
       ).map((p) => (
         <CommandItem key={p.id} value={`provider:${p.id}`} onSelect={() => close(() => void setProvider(p.id))}>
+          <ProviderLogo logo={p.logo} className="size-4 self-start mt-0.5" />
           <div className="min-w-0 flex-1">
             <div>{p.name}</div>
             <div className="text-xs text-muted-foreground">{billingNote(p)}</div>
@@ -70,7 +72,15 @@ export function ModelPage({ query, close }: PageProps) {
       void setModel(m)
     })
   return groups.map((p) => (
-    <CommandGroup key={p.id} heading={`${p.name} models`}>
+    <CommandGroup
+      key={p.id}
+      heading={
+        <span className="flex items-center gap-1.5">
+          <ProviderLogo logo={p.logo} className="size-3" />
+          {p.name} models
+        </span>
+      }
+    >
       {/* In the provider's order before you type, so the list doesn't move about; picks break ties after. */}
       {fuzzySort(
         currentProvider ? p.models : sameFirst(p.models, currentModel),

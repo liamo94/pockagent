@@ -4,7 +4,7 @@ import type {
   SharedV4ProviderOptions,
   TranscriptionModelV4,
 } from '@ai-sdk/provider'
-import type { ModelInfo, ModelPrice, ProviderId } from '@shared/types'
+import type { ModelInfo, ModelPrice, ProviderId, ProviderLogo } from '@shared/types'
 import type { TokenCounter } from '../count-tokens'
 
 /**
@@ -19,6 +19,8 @@ import type { TokenCounter } from '../count-tokens'
 interface Base {
   id: ProviderId
   name: string
+  /** Its logo, shown beside its name in the pickers, Settings and ⌘K (12.8). A new provider brings its own. */
+  logo: ProviderLogo
   /** How it's paid for: per token on your API account, covered by a subscription, or free on this Mac. */
   billing: 'per-token' | 'plan' | 'local'
   /** Where to add credit, offered when a request fails for lack of it. */

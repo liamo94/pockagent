@@ -157,9 +157,19 @@ export interface ModelInfo extends ModelRef {
   limits?: ModelLimits
 }
 
+/**
+ * A provider's logo (12.8): SVG path data on a 24-unit square, drawn in the text colour. Filled,
+ * with the even-odd rule, as brand marks are; or as 2px lines for a generic icon (`lines`).
+ */
+export interface ProviderLogo {
+  d: string
+  lines?: true
+}
+
 interface ProviderBase {
   id: ProviderId
   name: string
+  logo: ProviderLogo
   billing: 'per-token' | 'plan' | 'local'
   /** Ready to chat with: a key is saved, Claude Code is connected, or a local app was found. */
   connected: boolean

@@ -1,10 +1,15 @@
 import { createGoogleGenerativeAI, google } from '@ai-sdk/google'
 import { SPEAKERS_MODEL, SPEAKERS_PRICE } from '@shared/audio'
-import type { ModelInfo } from '@shared/types'
+import type { ModelInfo, ProviderLogo } from '@shared/types'
 import { withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
 import { chatModels } from '../model-lists'
 import { getJson } from './http'
+
+/** Gemini's spark, in one colour, from Lobe Icons (MIT), drawn in the text colour (12.8). */
+const LOGO: ProviderLogo = {
+  d: 'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z',
+}
 
 /** What Gemini's model list says about each model. */
 interface GeminiModel {
@@ -77,6 +82,7 @@ const API = 'https://generativelanguage.googleapis.com/v1beta'
 export const gemini: ApiKeyProvider = {
   id: 'gemini',
   name: 'Gemini',
+  logo: LOGO,
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://aistudio.google.com/apikey',

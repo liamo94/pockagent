@@ -142,16 +142,12 @@ reached 8 on anything yet, and no box is ticked):
    red marks the brand and what's selected. Mangle stays as a second theme (Theme in Settings →
    Appearance, "Theme: …" in ⌘K). The UI is 13px, messages 14px. Every text colour passes WCAG
    AA in both versions and controls 3:1, a switch that's off among them.
-8. **Provider logos** in the provider picker, Settings, ⌘K, the add-key form and on replies that
-   name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
-   provider's definition so a new provider brings its own. Check each brand's logo rules first.
-   The key rows' loose ends come with it:
-   - **Clear a key's name** (from 8.16a). Rename can't empty a first key's name back to plain
-     "Anthropic": `useInlineEdit` doesn't save an empty draft. `renameKey` already takes `''`.
-   - **Move a removed key's chats in one go** (from 8.16a). Removing a key leaves its chats on it,
-     and each one says so when you send. Offer "Move its 12 chats to Anthropic" with the removal,
-     which puts each on the same model on the key you pick (`chats.setModel`). Their next
-     messages start cold.
+8. **Provider logos.** Done (12.8): each provider's logo sits beside its name in the composer's
+   picker, Settings, ⌘K, the add-key form, the welcome screen and on replies that name their
+   model, in the text colour. The logo is part of the provider's definition, so xAI (9) brings
+   its own. Claude Code and Codex show their maker's mark; Apple Intelligence a chip, as Apple
+   doesn't let other apps use its logo. With it, a key's name can be cleared, and removing a key
+   with chats offers to move them to another key of the same provider.
 9. **xAI (Grok)** (Liam). Grok models already work through OpenRouter; a direct provider uses your
    xAI key, through `@ai-sdk/xai`. Check its models.dev entry for prices and long-prompt tiers
    (7.23), how its reasoning effort maps to our Thinking levels, and whether its prompt cache needs

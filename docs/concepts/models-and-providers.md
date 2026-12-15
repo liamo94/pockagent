@@ -36,9 +36,11 @@ ID. A model list comes back from the provider under its own ID (`anthropic`), so
 renames each model's provider to the key's before saving it.
 
 Nothing moves between keys by itself: a key that hits its limit fails as it would alone, since
-falling over to another key would bill an account you didn't choose. Removing a key leaves its
-chats on it, and sending says it was removed, with Switch model; adding a key with the same name
-gets its ID back, and with it those chats.
+falling over to another key would bill an account you didn't choose. Removing a key that has chats
+asks where they go when you have another key of the same provider (12.8, `core/chats/move-chats.ts`):
+moved, each on the same model, or left on it, where sending says it was removed, with Switch
+model. A moved chat's next message starts cold, since the prompt cache belongs to the old
+account. Adding a key with the same name gets its ID back, and with it any chats left there.
 
 A Claude Code login works the same way (8.16b). A subscription isn't a key you can paste: Claude
 Code signs in to your Claude account in the browser (OAuth) and keeps the token in the keychain,

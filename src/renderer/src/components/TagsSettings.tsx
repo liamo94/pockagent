@@ -31,7 +31,7 @@ function TagRow({ tag }: { tag: TagInfo }) {
       const name = tagName(typed)
       if (name && name !== tag.name) renameTag(tag.name, name)
     },
-    (draft) => (tagName(draft) ? draft : null),
+    { check: (draft) => (tagName(draft) ? draft : null) },
   )
   const count = `${tag.chats} chat${tag.chats === 1 ? '' : 's'}`
   return (

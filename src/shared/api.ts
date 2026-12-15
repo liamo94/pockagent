@@ -82,6 +82,10 @@ export interface PockagentApi {
     countUnused(keep: KeepChats): Promise<number>
     rename(chatId: string, title: string): Promise<void>
     setModel(chatId: string, model: ModelRef): Promise<void>
+    /** How many chats are on a key or login, archived ones too (12.8): what removing it would leave behind. */
+    countOn(providerId: ProviderId): Promise<number>
+    /** Moves every chat on one key to another of the same provider, each on the same model (12.8). */
+    moveAll(from: ProviderId, to: ProviderId): Promise<number>
     /** Links the chat to a folder (8.1), its working folder, or unlinks it with null. */
     setFolder(chatId: string, folder: string | null): Promise<void>
     /**
@@ -857,6 +861,8 @@ export const API_METHODS = {
     countUnused: true,
     rename: true,
     setModel: true,
+    countOn: true,
+    moveAll: true,
     setFolder: true,
     linkText: true,
     linkedFrom: true,

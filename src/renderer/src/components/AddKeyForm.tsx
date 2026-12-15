@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { FieldError } from './ErrorBox'
 import { Segmented } from './Segmented'
+import { ProviderLogo } from './ProviderLogo'
 
 interface Failure {
   providerId: ProviderId
@@ -59,7 +60,11 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
         <Segmented
           label="Provider"
           wide
-          options={providers.map((p) => ({ value: p.id, label: p.kindName }))}
+          options={providers.map((p) => ({
+            value: p.id,
+            label: p.kindName,
+            icon: <ProviderLogo logo={p.logo} className="size-3" />,
+          }))}
           value={providerId}
           onChange={setProviderId}
         />

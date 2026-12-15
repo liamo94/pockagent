@@ -1,5 +1,6 @@
 import { codexModel, findCodex, listModels, readAccount, type CodexSetup } from '../../harness/codex/cli'
 import type { CliProvider } from '../definition'
+import { OPENAI_LOGO } from './openai'
 
 /**
  * Codex as a provider (9.13): your ChatGPT plan, through the `codex` app you've signed in to, as
@@ -8,6 +9,8 @@ import type { CliProvider } from '../definition'
 export const codex: CliProvider<CodexSetup> = {
   id: 'codex',
   name: 'Codex',
+  // OpenAI's blossom, as Codex is OpenAI's (12.8).
+  logo: OPENAI_LOGO,
   auth: 'cli',
   billing: 'plan',
   // It runs its own tools, or none (harness/codex/), so it takes none of ours.

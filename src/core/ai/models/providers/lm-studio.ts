@@ -3,11 +3,16 @@ import { join } from 'node:path'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import { APICallError, wrapLanguageModel } from 'ai'
-import type { ModelInfo } from '@shared/types'
+import type { ModelInfo, ProviderLogo } from '@shared/types'
 import type { LocalProvider } from '../definition'
 import { getJson } from './http'
 import { StudioLoads, windowFor } from './lm-studio-loads'
 import { FREE, reach, sayingWhenNotRunning } from './local'
+
+/** LM Studio's mark, from Lobe Icons (MIT), drawn in the text colour (12.8). */
+const LOGO: ProviderLogo = {
+  d: 'M2.84 2a1.273 1.273 0 100 2.547h10.287a1.274 1.274 0 000-2.547H2.84zM7.935 5.33a1.273 1.273 0 000 2.548H18.22a1.274 1.274 0 000-2.547H7.935zM3.624 9.935c0-.704.57-1.274 1.274-1.274h10.286a1.273 1.273 0 010 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM1.273 12.188a1.273 1.273 0 100 2.547H11.56a1.274 1.274 0 000-2.547H1.273zM3.624 16.792c0-.704.57-1.274 1.274-1.274h10.286a1.273 1.273 0 110 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM13.029 18.849a1.273 1.273 0 100 2.547h5.78a1.273 1.273 0 100-2.547h-5.78z',
+}
 
 /** What LM Studio's own API (`/api/v1/models`, from 0.4) says about each model you've downloaded. */
 interface StudioModel {
@@ -69,6 +74,7 @@ export function studioModel(m: StudioModel, unloaded = windowFor(m)): ModelInfo 
 export const lmStudio: LocalProvider = {
   id: 'lm-studio',
   name: 'LM Studio',
+  logo: LOGO,
   auth: 'local',
   billing: 'local',
   about: 'Open models running on this Mac, free and private. Needs LM Studio with its server on.',
