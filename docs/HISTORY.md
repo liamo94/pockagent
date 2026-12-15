@@ -679,4 +679,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   tags lined up, the quick answer's actions as buttons, and replies announced to VoiceOver. #274
 - **12.11b The rest, swept:** ⌘K full width, lifted off the page and previewing commands; the
   menu bar's states in red, amber and a warning sign; a tooltip on every icon button; snippets'
-  "…" out of the highlight; a bigger dialog ×; and Increase Contrast. #PR
+  "…" out of the highlight; a bigger dialog ×; and Increase Contrast. #275
