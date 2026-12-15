@@ -696,3 +696,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   after 5 seconds, for how long; a thought shimmers "Thinking…", counts and shows its newest line,
   then says "Thought for 12s", timed and saved with the reply; the quick answer waits the same
   way. #282
+- **12.14 Sidebar and composer motion:** rows slide and fade as chats come, go and move, and
+  attachment chips come and go like menus (`@formkit/auto-animate`, still while you search); the
+  composer eases to its height; any row drags into Pinned where the line shows, or out to unpin.
+  #283
