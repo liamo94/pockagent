@@ -1168,6 +1168,12 @@ type MessageBox = Pick<HTMLAttributes<HTMLDivElement>, 'tabIndex' | 'onKeyDown' 
 }
 
 /** A selected message's ring. */
+/**
+ * Where you left each chat this session (12.19): its scroll position, or 'bottom'. Gone when
+ * pockagent quits.
+ */
+const scrollPlaces = new Map<string, number | 'bottom'>()
+
 const MESSAGE_BOX =
   'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background'
 
@@ -1243,15 +1249,21 @@ export function MessageList({ messages }: { messages: Message[] }) {
   // Each way, go to the bottom.
   const jumped = useStore((s) => s.jumpedToLatest)
   const anchor = `${messages[0]?.chatId}:${messages[lastUserIndex]?.id}:${jumped}`
+  const chatId = messages[0]?.chatId
   const [seenAnchor, setSeenAnchor] = useState(anchor)
+  // Where to put a chat you've come back to (12.19), once it's drawn.
+  const [restore, setRestore] = useState<number | null>(null)
   if (anchor !== seenAnchor) {
+    // Back on a chat you'd scrolled up in, it's where you left it; otherwise, at the bottom.
+    const switched = !seenAnchor.startsWith(`${chatId}:`)
+    const place = switched && chatId ? scrollPlaces.get(chatId) : undefined
     setSeenAnchor(anchor)
-    setAtBottom(true)
+    setAtBottom(typeof place !== 'number')
+    setRestore(typeof place === 'number' ? place : null)
   }
 
   // Messages already there when a chat comes on screen stay still; ones that arrive while you
   // watch ease in, once: scrolled away and back, they're just there.
-  const chatId = messages[0]?.chatId
   const [shown, setShown] = useState(() => ({ chatId, ids: settledIds(messages) }))
   if (chatId !== shown.chatId) setShown({ chatId, ids: settledIds(messages) })
   const eased = (id: string): void => setShown((s) => ({ ...s, ids: new Set(s.ids).add(id) }))
@@ -1262,6 +1274,11 @@ export function MessageList({ messages }: { messages: Message[] }) {
   // the bottom (Review 2).
   const followed = useRef({ height: 0, atBottom })
   const lastTop = useRef(0)
+  useLayoutEffect(() => {
+    if (restore === null || !scroller.current) return
+    scroller.current.scrollTop = restore
+    setRestore(null)
+  }, [restore])
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
@@ -1400,6 +1417,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
           const up = el.scrollTop < lastTop.current
           lastTop.current = el.scrollTop
           setAtBottom((was) => (near ? (up ? was : true) : false))
+          if (chatId) scrollPlaces.set(chatId, near ? 'bottom' : el.scrollTop)
         }}
         // Scrolling up means you want to read: stop following at once, not only 40px up, or new
         // text pulls you back down mid-step.

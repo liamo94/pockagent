@@ -361,6 +361,11 @@ export const MIGRATIONS = [
   // deleting, Undo, the purge and keeping a temporary chat take them along.
   `ALTER TABLE messages ADD COLUMN bookmarked_at INTEGER;
    ALTER TABLE attachments ADD COLUMN bookmarked_at INTEGER;`,
+  // A reply in the chat changed files (12.19): Claude Code or Codex, with a changes part (9.16).
+  // Kept on the chat, set as such a reply is saved, so listing chats needn't read every message.
+  `ALTER TABLE chats ADD COLUMN changed_files INTEGER NOT NULL DEFAULT 0;
+   UPDATE chats SET changed_files = 1
+   WHERE id IN (SELECT DISTINCT chat_id FROM messages WHERE parts LIKE '%"type":"changes"%');`,
 ]
 
 /**
@@ -474,6 +479,7 @@ interface ChatRow {
   works_in_folder: number
   task: number
   harness_session: string | null
+  changed_files: number
   last_active_at: number
 }
 
@@ -677,6 +683,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   worksInFolder: row.works_in_folder === 1,
   task: row.task === 1,
   harnessSession: row.harness_session ? (JSON.parse(row.harness_session) as HarnessSession) : null,
+  changedFiles: row.changed_files === 1,
 })
 
 interface PromptRow {
@@ -1520,6 +1527,7 @@ export class SqliteChatStore implements ChatStore {
       }
       if (input.attachmentsFrom) this.copyAttachments(input.attachmentsFrom, id, now)
       this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
+      this.markChangedFiles(input.chatId, input.parts)
     })()
     this.changed(input.chatId)
     return this.getMessage(id)
@@ -1549,8 +1557,16 @@ export class SqliteChatStore implements ChatStore {
         this.now(),
         id,
       )
+    this.markChangedFiles(current.chatId, parts)
     this.changed(current.chatId)
     return this.getMessage(id)
+  }
+
+  /** Marks the chat as one where files changed (12.19), once a reply with a changes part is saved. */
+  private markChangedFiles(chatId: string, parts: MessagePart[]): void {
+    if (parts.some((p) => p.type === 'changes')) {
+      this.db.prepare('UPDATE chats SET changed_files = 1 WHERE id = ? AND changed_files = 0').run(chatId)
+    }
   }
 
   /** A message's attachments, copied to another (an edit of it), so each has its own. */
@@ -1918,6 +1934,10 @@ export class SqliteChatStore implements ChatStore {
       params.push(like, like)
     }
     for (const kind of f.has) {
+      if (kind === 'change') {
+        sql.push('chats.changed_files = 1')
+        continue
+      }
       const kinds = HAS_KINDS[kind]
       sql.push(`EXISTS (SELECT 1 FROM attachments fa JOIN messages fm ON fm.id = fa.message_id
         WHERE fm.chat_id = chats.id AND fm.deleted_at IS NULL AND fa.deleted_at IS NULL

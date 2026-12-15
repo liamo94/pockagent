@@ -9,7 +9,13 @@ import type { Chat, Project } from './types'
  * chats linked to exactly it, for a folder that isn't in a project. Or one tag's (11.2).
  */
 export type ChatFilter =
-  { kind: 'project'; id: string } | { kind: 'folder'; path: string } | { kind: 'tag'; name: string }
+  | { kind: 'project'; id: string }
+  | { kind: 'folder'; path: string }
+  | { kind: 'tag'; name: string }
+  /** Chats linked to no folder (12.19). */
+  | { kind: 'no-folder' }
+  /** Chats where Claude Code or Codex changed files (12.19). */
+  | { kind: 'changed' }
 
 /** Tells filters apart, for a list's keys. */
 export const filterKey = (filter: ChatFilter): string =>
@@ -17,11 +23,19 @@ export const filterKey = (filter: ChatFilter): string =>
     ? `project:${filter.id}`
     : filter.kind === 'folder'
       ? `folder:${filter.path}`
-      : `tag:${filter.name}`
+      : filter.kind === 'tag'
+        ? `tag:${filter.name}`
+        : filter.kind
 
 /** Whether `chat` is in what `filter` shows. No filter shows every chat. */
-export function inFilter(chat: Pick<Chat, 'folder' | 'tags'>, filter: ChatFilter | null, projects: Project[]): boolean {
+export function inFilter(
+  chat: Pick<Chat, 'folder' | 'tags' | 'changedFiles'>,
+  filter: ChatFilter | null,
+  projects: Project[],
+): boolean {
   if (!filter) return true
+  if (filter.kind === 'no-folder') return !chat.folder
+  if (filter.kind === 'changed') return chat.changedFiles
   if (filter.kind === 'tag') return hasTag(chat, filter.name)
   if (filter.kind === 'folder') return chat.folder === filter.path && !projectOf(chat.folder, projects)
   return projectOf(chat.folder, projects)?.id === filter.id
@@ -38,8 +52,9 @@ export interface FilterChoice {
 
 /**
  * What the sidebar's filter offers: your projects, then the other folders chats are linked to,
- * then your tags (11.2), each most recently active first. A project with no chats yet is listed
- * too, last of the projects. Archived chats count; temporary ones don't.
+ * then your tags (11.2), each most recently active first, then No folder and Changed files
+ * (12.19), when they'd show something and aren't every chat. A project with no chats yet is
+ * listed too, last of the projects. Archived chats count; temporary ones don't.
  */
 export function filterChoices(chats: Chat[], projects: Project[], home: string): FilterChoice[] {
   const latest = new Map<string, { at: number; chats: number }>()
@@ -81,7 +96,19 @@ export function filterChoices(chats: Chat[], projects: Project[], home: string):
     where: 'Tag',
     chats: t.chats,
   }))
-  return [...projectChoices, ...folderChoices, ...tagChoices]
+  const listed = chats.filter((c) => !c.temporary)
+  const noFolder = listed.filter((c) => !c.folder).length
+  const changed = listed.filter((c) => c.changedFiles).length
+  const lastChoices = [
+    // Only once some chats have a folder: before that, it's every chat.
+    ...(noFolder > 0 && noFolder < listed.length
+      ? [{ filter: { kind: 'no-folder' as const }, name: 'No folder', where: '', chats: noFolder }]
+      : []),
+    ...(changed > 0
+      ? [{ filter: { kind: 'changed' as const }, name: 'Changed files', where: '', chats: changed }]
+      : []),
+  ]
+  return [...projectChoices, ...folderChoices, ...tagChoices, ...lastChoices]
 }
 
 /**
@@ -90,6 +117,8 @@ export function filterChoices(chats: Chat[], projects: Project[], home: string):
  */
 export function filterName(filter: ChatFilter, projects: Project[]): string | null {
   if (filter.kind === 'tag') return `#${filter.name}`
+  if (filter.kind === 'no-folder') return 'No folder'
+  if (filter.kind === 'changed') return 'Changed files'
   if (filter.kind === 'folder') return folderName(filter.path)
   return projects.find((p) => p.id === filter.id)?.name ?? null
 }
@@ -121,5 +150,6 @@ export function readFilter(saved: unknown): ChatFilter | null {
   if (kind === 'project' && typeof id === 'string') return { kind, id }
   if (kind === 'folder' && typeof path === 'string') return { kind, path }
   if (kind === 'tag' && typeof name === 'string') return { kind, name }
+  if (kind === 'no-folder' || kind === 'changed') return { kind }
   return null
 }

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { dateGroup, formatSeconds, formatTokens, groupByDate, listOf, oneLine, withArticle } from './format'
+import {
+  dateGroup,
+  formatSeconds,
+  formatTokens,
+  groupByDate,
+  listOf,
+  oneLine,
+  withArticle,
+  formatClock,
+} from './format'
 
 const now = new Date(2026, 11, 1, 9, 30).getTime() // 1 Dec 2026, 9:30
 const at = (month: number, day: number, year = 2026): number => new Date(year, month, day, 23, 0).getTime()
@@ -68,5 +77,13 @@ describe('formatSeconds', () => {
     expect(formatSeconds(65_000)).toBe('1m 5s')
     expect(formatSeconds(120_000)).toBe('2m')
     expect(formatSeconds(200)).toBe('1s')
+  })
+})
+
+describe('formatClock (12.19)', () => {
+  it('reads like a clock', () => {
+    expect(formatClock(42_000)).toBe('0:42')
+    expect(formatClock(72_000)).toBe('1:12')
+    expect(formatClock(3_725_000)).toBe('1:02:05')
   })
 })

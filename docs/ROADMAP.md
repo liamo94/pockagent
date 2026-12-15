@@ -262,10 +262,12 @@ still screenshots (Review 3 checked it live instead).
       just changes), with a toast saying the size ("Text size 115%"), remembered with the font
       size setting. Scale the type tokens from 12.4a, not the whole page as zoom does, so the
       window's controls and the sidebar's width stay put. In ⌘K too.
-19. **Sidebar and ⌘K loose ends.** In two PRs (Liam). ⌘K is done (12.19a): a footer saying what ↩
+19. **Sidebar and ⌘K loose ends.** Done, in two PRs (Liam). ⌘K (12.19a): a footer saying what ↩
     does, ⌘↩ and esc; the provider's logo on Provider and Model; a scrim you can see in dark; what
-    matched in bold; and each shortcut as a setting ("shortcut for new chat"). The sidebar is next
-    (12.19b). As first written:
+    matched in bold; and each shortcut as a setting ("shortcut for new chat"). The sidebar
+    (12.19b): each chat's scroll position kept for the session, No folder and Changed files in
+    the filter, a code icon on chats that changed files with `has:changes`, Archive on hover, and
+    a running reply's time. As first written:
     - **⌘K like Raycast** (from Review 2). A footer with its keys (↑↓ to move, ↩ to run, ⌘↩ and
       esc), the provider's logo on "Provider: …" and "Model: …" (a generic building and chip now),
       and in dark a scrim that dims the page behind the palette and dialogs; it barely shows on
@@ -428,7 +430,8 @@ or alongside a phase that changes the same screen.
     and offer "Write the summary again" there, rather than only in its menu.
   - **Longer `!` commands** (from 8.5). `SHELL_TIMEOUT_MS` in `core/shell/shell-command.ts` stops
     every command after 30 seconds, too short for `pnpm test` or a build. Let one run longer
-    when you ask, with its chip showing the time so far.
+    when you ask, with its chip showing the time so far (`RunningTime` and `formatClock`, from
+    12.19b).
   - **Ask for `!` folders from main** (from Review 2 of Phase 8). Main refuses a folder that
     isn't allowed (`main/api/shell.ts`), but `shell.allow` and the "Run commands in …?" question
     (`CommandConfirm.tsx`) are the window's, so script running in the window could allow a folder

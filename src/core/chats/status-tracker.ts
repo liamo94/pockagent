@@ -12,6 +12,7 @@ export class StatusTracker {
   constructor(
     private isWindowVisible: () => boolean,
     private onChange: (statuses: Record<string, ChatStatus>) => void,
+    private now: () => number = Date.now,
   ) {}
 
   all(): Record<string, ChatStatus> {
@@ -22,8 +23,14 @@ export class StatusTracker {
     return this.statuses.get(chatId) ?? null
   }
 
-  set(chatId: string, status: ChatStatus | null): void {
-    if (JSON.stringify(this.get(chatId)) === JSON.stringify(status)) return
+  /**
+   * A busy status is stamped with when the chat became busy (12.19), kept as it goes from
+   * summarising to replying, waiting on a retry or on you, so the list can say how long it's run.
+   */
+  set(chatId: string, given: ChatStatus | null): void {
+    const was = this.get(chatId)
+    const status = isBusy(given) ? { ...given, since: (isBusy(was) && was.since) || this.now() } : given
+    if (JSON.stringify(was) === JSON.stringify(status)) return
     if (status) this.statuses.set(chatId, status)
     else this.statuses.delete(chatId)
     this.onChange(this.all())

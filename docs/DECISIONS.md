@@ -1691,6 +1691,24 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     ("mangle" finds the chats in `~/dev/mangle`), after the title and message matches. "Chats in
     folder…" lists your projects and folders; picking one sets the sidebar's filter and lists its
     chats.
+- **Sidebar loose ends** (12.19b, Liam's choices, all as recommended):
+  - **Each chat keeps its scroll position** for the session: back on a chat you'd scrolled up
+    in, it's where you left it (`scrollPlaces` in `MessageList.tsx`); one you'd left at the
+    bottom opens at the bottom, with any newer reply. Sending and ⌘K's latest message still go to
+    the bottom. Gone when pockagent quits.
+  - **No folder and Changed files** close the sidebar's filter: No folder once some chats have a
+    folder (before that it's every chat), Changed files once a reply has changed files.
+  - **Chats that changed files** have a small code icon before their title, and `has:changes`
+    finds them. A chat is marked once a reply with a `changes` part (9.16) is saved, as
+    `changed_files` on the chat, so listing chats needn't read every message; a migration marks
+    the ones from before. Tools being on isn't enough: the mark means files changed.
+  - **Archive in one click:** pointing at a row shows Archive beside ⋯ (Unarchive on an
+    archived row). Its folder's name and tags make room while you point, so the title stays put;
+    Tab reaches it too.
+  - **How long a reply has run,** "1:12" beside the spinner and on ⌘K's Running chats. The
+    status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
+    summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
+    ready for "Longer `!` commands" (Ongoing) to use too.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
   prompt (`renderer/src/lib/attachment-actions.ts`).
   - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):

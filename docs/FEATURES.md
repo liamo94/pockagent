@@ -208,13 +208,13 @@ code (closing fences, ↩ and Tab inside a code block).
   keep going while held, for when you want the chat below rather than the one you used last.
 - **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
   where each chat is, and ⌘K finds chats by folder.
-- **Chats without a folder** (Phase 12), as a choice in the sidebar's filter.
-- **Chats that changed files** (Phase 12, from Liam's list). A code icon on chats where Claude
-  Code or Codex changed files, and a filter for them, to tell coding work from plain chats.
-- **Archive from the row** (Phase 12, from Liam's list). An Archive button beside ⋯ when you point
-  at a row.
-- **How long a reply has run** (Phase 12, from Liam's list). A running chat's row shows the time
-  so far, not only a spinner.
+- **Chats without a folder** (shipped, 12.19b), as a choice in the sidebar's filter.
+- **Chats that changed files** (shipped, 12.19b). A code icon on chats where Claude Code or Codex
+  changed files, Changed files in the sidebar's filter, and `has:changes`.
+- **Archive from the row** (shipped, 12.19b). An Archive button beside ⋯ when you point at a row.
+- **How long a reply has run** (shipped, 12.19b). A running chat's row shows the time so far,
+  beside the spinner, and so does ⌘K's Running chats.
+- **Each chat keeps its scroll position** (shipped, 12.19b), until pockagent quits.
 - **Replies across sleep** (Phase 12, from Liam's list). A reply running when the Mac sleeps says
   so on waking and offers to go on, rather than failing with a network error.
   _Idea: a streamed reply is one long HTTP response. When the connection drops, the provider

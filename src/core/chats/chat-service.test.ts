@@ -733,9 +733,13 @@ describe('ChatService', () => {
 
     const statuses = events.flatMap((e) => (e.type === 'statuses' ? [e.statuses[chat.id] ?? null] : []))
     expect(statuses).toEqual([
-      { type: 'replying' },
-      { type: 'replying', retry: { reason: 'Provider overloaded', attempt: 1, at: expect.any(Number) } },
-      { type: 'replying' },
+      { type: 'replying', since: expect.any(Number) },
+      {
+        type: 'replying',
+        retry: { reason: 'Provider overloaded', attempt: 1, at: expect.any(Number) },
+        since: expect.any(Number),
+      },
+      { type: 'replying', since: expect.any(Number) },
       { type: 'unread' },
     ])
     expect(messageText(await lastMessage(store, chat.id))).toBe('ok')
@@ -1080,7 +1084,7 @@ describe('ChatService', () => {
       const chat = await store.createChat(model)
       await service.send(chat.id, 'hi', [])
       await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true))
-      expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true })
+      expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true, since: expect.any(Number) })
       // You weren't looking, so you're told.
       expect(onNeedsYou).toHaveBeenCalledWith(chat.id, 'lookup')
       const waiting = (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool')
@@ -1170,7 +1174,9 @@ describe('ChatService', () => {
       await service.send(chat.id, 'hi', [], { alongside: { providerId: 'anthropic', modelId: 'claude-other' } })
       await vi.waitFor(() => expect(calls).toBe(2))
       await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-1', { allow: 'once' })).toBe(true))
-      await vi.waitFor(() => expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true }))
+      await vi.waitFor(() =>
+        expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true, since: expect.any(Number) }),
+      )
       expect(approvals.waitingIn(chat.id)).toBe(true)
       await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-2', { allow: 'once' })).toBe(true))
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
@@ -1208,7 +1214,7 @@ describe('ChatService', () => {
       await service.send(chat.id, 'hi', [])
       const card = async () => (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'sign-in')
       await vi.waitFor(async () => expect(await card()).toMatchObject({ state: 'asking', server: 'Linear' }))
-      expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true })
+      expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true, since: expect.any(Number) })
       service.answerSignIn(chat.id, 'linear', true)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(signIn).toHaveBeenCalledWith('linear', expect.any(AbortSignal))
@@ -2532,7 +2538,10 @@ describe('ChatService', () => {
       const messages = await store.listMessages(chat.id)
       expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'summary', 'user', 'assistant'])
       expect(messages[2]).toMatchObject({ model: { modelId: 'claude-haiku' }, usage: { inputTokens: 1 } })
-      expect(events).toContainEqual({ type: 'statuses', statuses: { [chat.id]: { type: 'compacting' } } })
+      expect(events).toContainEqual({
+        type: 'statuses',
+        statuses: { [chat.id]: { type: 'compacting', since: expect.any(Number) } },
+      })
       expect(events).toContainEqual({ type: 'messages-changed', chatId: chat.id })
       expect(service.getStatuses()).toEqual({})
       // Only what's after the summary is sent, so only that can be among the biggest messages.
@@ -2621,7 +2630,9 @@ describe('ChatService', () => {
           ),
         )
       await service.send(chat.id, 'y'.repeat(400), [])
-      await vi.waitFor(() => expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'compacting' } }))
+      await vi.waitFor(() =>
+        expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'compacting', since: expect.any(Number) } }),
+      )
       service.stop(chat.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
 
@@ -2727,7 +2738,11 @@ describe('ChatRunner', () => {
 
     runner.start(chat.id)
     await vi.waitFor(() => expect(runner.isRunning(chat.id)).toBe(false))
-    expect(whileSaving).toEqual({ running: true, status: { type: 'replying' }, second: expect.any(Error) })
+    expect(whileSaving).toEqual({
+      running: true,
+      status: { type: 'replying', since: expect.any(Number) },
+      second: expect.any(Error),
+    })
     // Released and settled together, never one without the other.
     expect(statuses.get(chat.id)).toEqual({ type: 'unread' })
   })
