@@ -55,10 +55,12 @@ the end-of-phase review):
 - **B. The look:** 7 to 11, then 21, and Review 2. xAI (9) follows the logos (8), so it brings
   its own.
 - **C. Motion and speed:** 12 to 15, and Review 3.
-- **D. First run, the window and settings:** 16 to 20, and the end-of-phase review. Settings'
-  sections (20) follow the appearance settings (18), which add rows to them.
+- **D. First run, the window and settings:** 16 to 20, then 22, and the end-of-phase review.
+  Settings' sections (20) follow the appearance settings (18), which add rows to them, and come
+  before tools per model (22), which adds a page to them.
 
-20 and 21 came from 12.1's scores: they cover what no other task did.
+20 and 21 came from 12.1's scores: they cover what no other task did. 22 came from asking which
+models can search (Liam, 15 December 2026).
 
 Animations stay under 200 ms, and with Reduce Motion they only fade (12.2). A PR that changes how
 something looks shows it before and after, in light and dark and in the small and expanded window,
@@ -257,6 +259,29 @@ reached 8 on anything yet, and no box is ticked):
     AGAIN" in capitals, pairs an outlined Replay… with a plain Copy as JSON, and has a paragraph
     for an empty state, and in dark the request you picked isn't highlighted; a tool log row doesn't say who allowed it, and sets the tool's name in
     sans where the chat uses mono.
+22. **Tools per model** (Liam). What a model can use is set in many places and shown in none.
+    The Web toggle and Settings → Tools → Web search cover search, the plug menu covers MCP
+    servers, Settings → Tools covers Calendar, Reminders and tools that never ask, and the rest is
+    in code. Claude Code's and Codex's plain chats get no tools at all (`tools: []` in
+    `harness/claude-code/cli.ts`, `web_search: 'disabled'` in `harness/codex/cli.ts`), so Sonnet on
+    a key can search and Sonnet on your Claude plan can't, and nothing says so. Add one place to
+    see and set the tools each model gets, by provider with a model able to differ (a page in
+    Settings' sections, and "Tools for this model" in ⌘K), each with a default:
+    - **Web search on wherever it exists,** now in Claude Code's plain chat too: its own
+      `WebSearch` (`tools: ['WebSearch']`), enough turns for a search and a reply, the searches
+      shown as "Searched:" rows with Sources as in a folder (`harness/claude-code/tools.ts`), and
+      `no-tools.md` no longer saying it can't browse. The same for Codex's `web_search`. Find out
+      first whether a search counts against the plan or costs extra, and whether `WebFetch` comes
+      with it (asking per site, as `fetch_page` does).
+    - **pockagent's own tools** (fetch, run code, remember, Mac tools, MCP) for every model that
+      takes tools, as now. Decide whether small local models get them by default, and grey out,
+      with the reason, what a model can't use (Apple Intelligence, a model models.dev says calls
+      no tools).
+    - **A chat still wins:** the Web toggle and the plug menu turn a tool off or on for one chat,
+      over its model's default.
+    - **Say what a model has where you pick it:** the model menu shows whether it can search and
+      use tools, so "can you search?" has an answer before the model guesses one.
+    Concept page: tools.
 
 ## Ongoing: accessibility
 
