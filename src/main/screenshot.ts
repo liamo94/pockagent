@@ -19,7 +19,8 @@ export async function pickScreenshot(chatWindow: ChatWindow, { quick = false } =
   const wasVisible = chatWindow.isVisible()
   // The answer view becomes the usual window as it hides, so it can't come back as it was.
   const wasQuick = chatWindow.isQuick()
-  chatWindow.hide(true)
+  // At once, not fading out, so it isn't in the picture.
+  chatWindow.hide(true, { now: true })
   const data = await platform.captureScreen()
   // Back where it was, or next to where you picked.
   if (data && quick) return shot(data)

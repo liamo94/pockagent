@@ -199,8 +199,12 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
       live region yet: a finished reply isn't announced, nor a failed one (its `ErrorBox` isn't
       `live`, since an old error would be read out on opening the chat). Announce both, once,
       as they arrive; check `Loading`'s "Loading…" is read when it appears.
-12. **The window opens like Spotlight.** It fades and scales in when it opens and out when it
-    hides. The quick answer view's own fade takes 300 ms (`QuickView.tsx`): bring it under 200
+12. **The window opens like Spotlight.** Done (12.12): the window fades in as its content grows
+    from 96% in 150 ms, from the cursor or the menu bar icon it opened from, and fades out as it
+    shrinks to 98% in 100 ms, except when pasting back or picking a screenshot; Reduce Motion
+    fades only. The answer view opens the same way, leaves through the same fade, fades through
+    to the full window on ↩, and keeps the bar's look after you ask. As first written: It fades
+    and scales in when it opens and out when it hides. The quick answer view's own fade takes 300 ms (`QuickView.tsx`): bring it under 200
     with the rest (from 12.2). From Review 2: the quick answer's header is only the question you
     typed ("long"), and its model button says "Mock ⌄" without the logo the composer's has; give
     it the bar's own look (mascot, the question, the model with its logo).

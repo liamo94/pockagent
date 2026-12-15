@@ -1238,6 +1238,13 @@ export type AppEvent =
   | { type: 'window-mode'; expanded: boolean; pinned: boolean; quick: boolean }
   /** The window is about to change size (⌘⇧E): its content fades out until the next window-mode (12.3). */
   | { type: 'window-resizing' }
+  /**
+   * The window is about to appear, fading in (12.12): the content grows from `origin`, in the
+   * window's points, the cursor or the menu bar icon it opened from.
+   */
+  | { type: 'window-appearing'; origin: { x: number; y: number } }
+  /** The window is fading out to hide (12.12): the content shrinks a little as it goes. */
+  | { type: 'window-hiding' }
   | { type: 'toast'; message: string; kind: 'info' | 'error' }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */
   | { type: 'requests-changed' }

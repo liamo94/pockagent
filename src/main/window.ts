@@ -15,6 +15,7 @@ import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
 import { clamp } from '@core/window/placement'
 import { PREVIEW_SCHEME } from '@shared/html-preview'
+import { fadeOpacity, growOrigin, HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { platform } from './platform'
 
 type Mode = 'compact' | 'expanded'
@@ -28,6 +29,8 @@ const QUICK_MIN_HEIGHT = 56
 const QUICK_MAX_SHARE = 0.6
 /** ⌘⇧E waits this long for the content to fade out (App.tsx) before changing size. */
 const FADE_OUT_MS = 70
+/** How often a fade sets the window's opacity: a frame on a 120 Hz screen. */
+const FRAME_MS = 8
 
 /**
  * Where to open: next to the mouse (hotkey), under the menu bar icon (click), or where it was when
@@ -56,6 +59,13 @@ export class ChatWindow {
    * back or another app takes over.
    */
   private previewing = false
+  /** Where the next opening grows from, on screen: the cursor or the menu bar icon; null for the centre. */
+  private growFrom: Point | null = null
+  private fadeTimer: NodeJS.Timeout | undefined
+  /** While it fades out to hide: finishes hiding at once. */
+  private hiding: (() => void) | undefined
+  /** Growing from the answer view into the usual window waits for the view to fade out. */
+  private leaveTimer: NodeJS.Timeout | undefined
   /**
    * Has the keyboard, from its focus and blur events. `isFocused()` can stay true for the panel
    * after another app comes forward.
@@ -190,8 +200,9 @@ export class ChatWindow {
     this.win.previewFile(path, name)
   }
 
+  /** Showing, and not on its way out. */
   isVisible(): boolean {
-    return this.win.isVisible()
+    return this.win.isVisible() && !this.hiding
   }
 
   /** Calls `listener` each time the window appears, with whether it came `back` (show). */
@@ -214,15 +225,41 @@ export class ChatWindow {
 
   /** `back` when it's coming back after getting out of the way (pickScreenshot), rather than opening. */
   show(anchor: Anchor = { type: 'cursor' }, { back = false } = {}): void {
+    const returning = this.stopHiding()
     if (this.quick) this.leaveQuick()
     else if (!this.win.isVisible()) this.place(anchor)
-    this.reveal(back)
+    this.reveal(back, returning)
   }
 
-  private reveal(back = false): void {
+  /**
+   * Opened again as it fades out: it stays, and fades back in from there. Hiding it first would
+   * blur it, and the blur would hide it again. True if it was fading out.
+   */
+  private stopHiding(): boolean {
+    if (!this.hiding) return false
+    this.hiding = undefined
+    this.stopFade()
+    return true
+  }
+
+  /**
+   * Opening from hidden, the window fades in while the UI grows its content from where it came,
+   * like Spotlight (12.12). `returning`: it was fading out, and fades back in from where it got to.
+   */
+  private reveal(back = false, returning = false): void {
+    const appearing = returning || !this.win.isVisible()
+    if (appearing) {
+      this.stopFade()
+      if (!returning) this.win.setOpacity(0)
+      // Not before the UI is listening (launch, a reload), or it would grow once it's already in.
+      if (this.listening) {
+        this.send({ type: 'window-appearing', origin: growOrigin(this.win.getBounds(), this.growFrom) })
+      }
+    }
     platform.unhide()
     this.win.show()
     this.win.focus()
+    if (appearing) this.fade(1, OPEN_MS)
     for (const listener of this.shownListeners) listener(back)
   }
 
@@ -230,23 +267,59 @@ export class ChatWindow {
    * `returnFocus` hands focus back to the previous app (Esc, ⌘W), if the window had it. A blur
    * already moved it, and a pinned window hiding while you work elsewhere (an answer that fades)
    * would otherwise bring the app before pockagent in front of the one you're in.
+   *
+   * It fades out first, as the UI shrinks its content a little (12.12), unless something waits
+   * for it to go (`now`): pasting back, or the screenshot picker.
    */
-  hide(returnFocus: boolean): void {
+  hide(returnFocus: boolean, { now = false } = {}): void {
     if (!this.win.isVisible()) return
-    const focused = this.focused
-    this.win.hide()
-    if (returnFocus && focused) platform.returnFocus()
-    // It opens as the usual window next time, unless a quick action asks for the answer view.
-    if (this.quick) {
-      this.quick = false
-      this.win.setMinimumSize(...MIN_SIZE)
-      this.sendMode()
+    if (this.hiding) {
+      if (now) this.hiding()
+      return
     }
+    const focused = this.focused
+    this.hiding = () => {
+      this.hiding = undefined
+      this.stopFade()
+      this.win.hide()
+      // Opaque again while hidden, in case anything shows it other than reveal.
+      this.win.setOpacity(1)
+      if (returnFocus && focused) platform.returnFocus()
+      // It opens as the usual window next time, unless a quick action asks for the answer view.
+      if (this.quick) {
+        this.quick = false
+        this.win.setMinimumSize(...MIN_SIZE)
+        this.sendMode()
+      }
+    }
+    if (now) return this.hiding()
+    if (this.listening) this.send({ type: 'window-hiding' })
+    this.fade(0, HIDE_MS, () => this.hiding?.())
+  }
+
+  /** Fades the window's opacity, from where it is now, to `to` in `ms`, then calls `done`. */
+  private fade(to: number, ms: number, done?: () => void): void {
+    this.stopFade()
+    const from = this.win.getOpacity()
+    const start = performance.now()
+    this.fadeTimer = setInterval(() => {
+      if (this.win.isDestroyed()) return this.stopFade()
+      const t = (performance.now() - start) / ms
+      this.win.setOpacity(fadeOpacity(from, to, t))
+      if (t < 1) return
+      this.stopFade()
+      done?.()
+    }, FRAME_MS)
+  }
+
+  private stopFade(): void {
+    clearInterval(this.fadeTimer)
+    this.fadeTimer = undefined
   }
 
   /** In the compact answer view right now. */
   isQuick(): boolean {
-    return this.quick && this.win.isVisible()
+    return this.quick && this.isVisible()
   }
 
   /**
@@ -254,7 +327,15 @@ export class ChatWindow {
    * screen you're on, growing as the answer comes in (setQuickHeight).
    */
   showQuick(): void {
+    const returning = this.stopHiding()
+    if (this.leaveTimer) {
+      // Asked for again as it grew into the usual window: it stays the answer view.
+      clearTimeout(this.leaveTimer)
+      this.leaveTimer = undefined
+      this.sendMode()
+    }
     if (!this.isQuick()) {
+      this.growFrom = null
       this.quick = true
       this.win.setMinimumSize(MIN_SIZE[0], QUICK_MIN_HEIGHT)
       const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
@@ -265,7 +346,7 @@ export class ChatWindow {
       )
       this.sendMode()
     }
-    this.reveal()
+    this.reveal(false, returning)
   }
 
   /** The answer view's height, from what it shows. Its top stays put; a long answer scrolls. */
@@ -278,9 +359,21 @@ export class ChatWindow {
     if (fitted !== bounds.height) this.win.setBounds(clamp({ ...bounds, height: fitted }, area))
   }
 
-  /** Back to the usual window from the answer view, from where it is, to carry on as a chat. */
+  /**
+   * Back to the usual window from the answer view, from where it is, to carry on as a chat. It fades
+   * through as ⌘⇧E does (12.3): the view fades out, the window changes size, and the chat fades in.
+   */
   leaveQuick(): void {
-    if (!this.quick) return
+    if (!this.quick || this.leaveTimer) return
+    this.send({ type: 'window-resizing' })
+    this.leaveTimer = setTimeout(() => {
+      this.leaveTimer = undefined
+      // Hidden meanwhile, which puts it back to the usual size for next time itself.
+      if (this.quick && !this.hiding) this.applyLeaveQuick()
+    }, FADE_OUT_MS)
+  }
+
+  private applyLeaveQuick(): void {
     this.quick = false
     this.win.setMinimumSize(...MIN_SIZE)
     const [width, height] = this.state.windowSize(this.mode)
@@ -308,7 +401,7 @@ export class ChatWindow {
   }
 
   toggle(anchor?: Anchor): void {
-    if (this.win.isVisible() && this.win.isFocused()) this.hide(true)
+    if (this.isVisible() && this.win.isFocused()) this.hide(true)
     else this.show(anchor)
   }
 
@@ -358,6 +451,7 @@ export class ChatWindow {
   }
 
   private place(anchor: Anchor): void {
+    this.growFrom = null
     if (anchor.type === 'same') {
       // Still on a screen, in case one was unplugged meanwhile. No margin: it's where you left it.
       const current = this.win.getBounds()
@@ -369,8 +463,9 @@ export class ChatWindow {
       const { bounds } = anchor
       const area = screen.getDisplayMatching(bounds).workArea
       const x = Math.round(bounds.x + bounds.width / 2 - width / 2)
-      // Just under the menu bar, which is the top of the work area.
+      // Just under the menu bar, which is the top of the work area. It drops from under the icon.
       this.win.setBounds(clamp({ x, y: area.y + 6, width, height }, area, 6))
+      this.growFrom = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height }
       return
     }
     const cursor = screen.getCursorScreenPoint()
@@ -378,5 +473,7 @@ export class ChatWindow {
     const x = this.expanded ? area.x + (area.width - width) / 2 : cursor.x - width / 2
     const y = this.expanded ? area.y + (area.height - height) / 2 : cursor.y - height / 2
     this.win.setBounds(clamp({ x: Math.round(x), y: Math.round(y), width, height }, area))
+    // The expanded window opens centred, so it grows from its centre.
+    if (!this.expanded) this.growFrom = cursor
   }
 }

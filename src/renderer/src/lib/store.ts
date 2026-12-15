@@ -78,6 +78,7 @@ import {
 } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
 import { sameTag } from '@shared/tags'
+import { HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { api, reportErrors } from './api'
 import { shrinkImage } from './attachments'
 import { keepMasks, maskForNewChat, moveMasks } from './secrets'
@@ -172,6 +173,11 @@ const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
 let nextAttachmentKey = 0
 /** Brings the content back should a new size never come (12.3). */
 let resizingTimer: ReturnType<typeof setTimeout> | undefined
+/** Ends the content's grow or shrink as the window opens or hides (12.12). */
+let motionTimer: ReturnType<typeof setTimeout> | undefined
+/** Two frames on: the content is drawn as it starts before it moves. A hidden window draws none, so this waits for it to show. */
+const afterNextFrame = (run: () => void): void => void requestAnimationFrame(() => requestAnimationFrame(run))
+const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 /** A file for the composer, with a thumbnail URL if it's an image. Revoke the URL once it's gone. */
 export function draftAttachment(input: AttachmentInput): DraftAttachment {
   const url =
@@ -302,6 +308,11 @@ interface State {
   expanded: boolean
   /** The window is changing size (⌘⇧E): its content is faded out until the new layout is in (12.3). */
   resizing: boolean
+  /**
+   * The content growing as the window fades in, or shrinking as it fades out (12.12): `from` is
+   * drawn small, then `in` grows it from `origin` (null: the centre). Null when still.
+   */
+  windowMotion: { phase: 'from' | 'in' | 'out'; origin: { x: number; y: number } | null } | null
   pinned: boolean
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
   sidebarHidden: boolean
@@ -1051,18 +1062,51 @@ export const useStore = create<StoreState>()((set, get) => {
         clearTimeout(resizingTimer)
         resizingTimer = setTimeout(() => set({ resizing: false }), 1000)
         break
-      case 'window-mode':
+      case 'window-appearing': {
+        clearTimeout(motionTimer)
+        // With Reduce Motion the window only fades (main), so the content stays put.
+        if (reducedMotion()) {
+          set({ windowMotion: null })
+          break
+        }
+        const { origin } = event
+        // Opened again as it shrank to hide: it grows back from there.
+        if (get().windowMotion?.phase === 'out') {
+          set({ windowMotion: { phase: 'in', origin: null } })
+          motionTimer = setTimeout(() => set({ windowMotion: null }), OPEN_MS)
+          break
+        }
+        set({ windowMotion: { phase: 'from', origin } })
+        afterNextFrame(() => {
+          if (get().windowMotion?.phase !== 'from') return
+          set({ windowMotion: { phase: 'in', origin } })
+          motionTimer = setTimeout(() => set({ windowMotion: null }), OPEN_MS)
+        })
+        break
+      }
+      case 'window-hiding':
+        clearTimeout(motionTimer)
+        if (reducedMotion()) break
+        set({ windowMotion: { phase: 'out', origin: null } })
+        // Full size again once it's gone, should it show without growing.
+        motionTimer = setTimeout(() => set({ windowMotion: null }), HIDE_MS * 2)
+        break
+      case 'window-mode': {
         // Leaving the answer view without asking (Esc, clicking away) lets go of ⌃⌥S's screenshot.
         if (!event.quick) setQuickShot(null)
+        // Out of the answer view into the usual window (↩), the chat appears faded out and fades in.
+        const fadeIn = get().quick && !event.quick && get().resizing
+        if (fadeIn) afterNextFrame(() => set({ resizing: false }))
         // The inspector and usage need the room, so collapsing the window goes back to the chat.
         set((s) => ({
-          resizing: false,
+          resizing: fadeIn,
           expanded: event.expanded,
           pinned: event.pinned,
           quick: event.quick,
           ...(!event.expanded && (s.view === 'inspector' || s.view === 'usage') ? { view: 'chat' as const } : {}),
         }))
         break
+      }
       case 'toast':
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
@@ -1153,6 +1197,7 @@ export const useStore = create<StoreState>()((set, get) => {
     palette: null,
     expanded: false,
     resizing: false,
+    windowMotion: null,
     pinned: false,
     sidebarHidden: false,
     clipboardOffer: null,
