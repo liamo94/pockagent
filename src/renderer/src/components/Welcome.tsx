@@ -26,7 +26,8 @@ const PLANS: Partial<Record<ProviderId, string>> = { 'claude-code': 'Claude', co
  * Every step after the first can be skipped; the first can't, as nothing works without a model.
  */
 export function Welcome() {
-  const step = useStore((s) => s.welcome) ?? 'connect'
+  const welcome = useStore((s) => s.welcome)
+  const step = welcome ?? 'connect'
   const [done, setDone] = useState(false)
   const expanded = useStore((s) => s.expanded)
   const setWelcome = useStore((s) => s.setWelcome)
@@ -44,18 +45,22 @@ export function Welcome() {
   const back = (): void => setWelcome(WELCOME_STEPS[WELCOME_STEPS.indexOf(step) - 1] ?? 'connect')
 
   return (
-    // m-auto rather than centring the scroller's content, which cuts off its top once it's taller.
+    // Margins rather than centring the scroller's content, which cuts off its top once it's taller.
+    // A fixed distance from the top, not centred, so the mascot and title stay put from step to
+    // step (Review 4).
     <div className="flex min-h-0 flex-1 overflow-y-auto">
       <div
         className={cn(
-          'm-auto flex w-full max-w-sm flex-col px-6 py-8',
-          expanded && 'my-auto max-w-md rounded-2xl border bg-card px-8 shadow-sm',
+          'mx-auto mt-[min(8vh,3rem)] mb-auto flex w-full max-w-sm flex-col px-6 py-8',
+          expanded && 'max-w-md rounded-2xl border bg-card px-8 shadow-sm',
         )}
       >
         {done ? (
           <AllSet onStart={finish} />
         ) : step === 'connect' ? (
-          <ConnectStep onNext={next} />
+          // Shown only because nothing's connected (every key removed), not on a first run: connecting
+          // goes back to the chat rather than on to the hotkey and paste steps (Review 4).
+          <ConnectStep onNext={welcome ? next : () => {}} />
         ) : step === 'hotkey' ? (
           <HotkeyStep onBack={back} onNext={next} />
         ) : (
@@ -194,7 +199,7 @@ function ConnectStep({ onNext }: { onNext: () => void }) {
         )}
         <OtherWays keyProviders={recommended.length > 0 ? keyProviders : []} others={others} />
       </StepBody>
-      <footer className="mt-6 flex items-center justify-between gap-2">
+      <footer className={cn('mt-6 flex items-center gap-2', connected ? 'justify-between' : 'justify-center')}>
         {/* A new Mac (11.7): your chats come back from a backup; keys are entered again here. */}
         <Button variant="link" size="md" className="px-0 text-xs text-muted-foreground" onClick={chooseBackup}>
           Restore chats from a backup…
@@ -419,16 +424,25 @@ function PasteStep({ onBack, onNext }: { onBack: () => void; onNext: () => void 
 /** The end: three things worth knowing, and into the chat. */
 function AllSet({ onStart }: { onStart: () => void }) {
   const settings = useStore((s) => s.settings)
-  const keys = (id: string, fallback: string): string => formatShortcut(settings?.shortcuts[id] || fallback)
-  const palette = formatShortcut(settings?.windowShortcuts['open-palette'] || 'Command+K')
+  // Your own keys, and only the ones you have: a shortcut you cleared isn't one to remember.
+  const tips = [
+    [settings?.shortcuts['quick-answer'], 'A quick question, answered in a small box.'],
+    [settings?.shortcuts['act-on-selection'], 'Do something with the text you selected.'],
+    [settings?.windowShortcuts['open-palette'], 'Everything else, in the window: chats, models, settings.'],
+  ].filter((tip): tip is [string, string] => !!tip[0])
   return (
     <>
-      <StepHeader title="You’re set" lead="Three keys to remember, from any app or in the window:" />
+      <StepHeader
+        title="You’re set"
+        lead={tips.length > 0 ? 'Keys to remember, from any app or in the window:' : 'Ask away.'}
+      />
       <StepBody>
         <ul className="flex flex-col gap-2.5">
-          <Tip keys={keys('quick-answer', 'Control+Alt+Q')}>A quick question, answered in a small box.</Tip>
-          <Tip keys={keys('act-on-selection', 'Control+Alt+A')}>Do something with the text you selected.</Tip>
-          <Tip keys={palette}>Everything else, in the window: chats, models, settings.</Tip>
+          {tips.map(([keys, what]) => (
+            <Tip key={what} keys={formatShortcut(keys)}>
+              {what}
+            </Tip>
+          ))}
         </ul>
       </StepBody>
       <footer className="mt-8 flex justify-end">

@@ -124,7 +124,7 @@ function apply(match: RegExpExecArray, filters: SearchFilters, words: FilterWord
     const kind = value.toLowerCase().replace(/s$/, '')
     if (!isHasKind(kind)) return false
     filters.has.push(kind)
-    words.push({ written, label: `Has: ${kind}` })
+    words.push({ written, label: kind === 'change' ? 'Changed files' : `Has: ${kind}` })
     return true
   }
   const range = dateRange(value, now)

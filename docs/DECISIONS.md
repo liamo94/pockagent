@@ -4093,7 +4093,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     counts, and Liam has the last word. In the baseline the reviewer's report came in before
     Claude's scores were written, so those weren't blind; at each review Claude writes its scores
     first. Review 1 was the first blind round: Claude's scores went to a file before
-    the reviewer started, and its report was read after. Reviews 2 and 3 did the same. Review 3
+    the reviewer started, and its report was read after. Reviews 2, 3 and 4 did the same. Review 4
+    was an extra round halfway through group D (Liam asked for it after 12.19), before Settings'
+    sections and the rest; the end-of-phase review still comes last. Review 3
     also judged group C's motion live (the window opening and hiding, the waiting line, rows
     moving, the composer growing), frame by frame, since still screenshots can't show it.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
@@ -4102,7 +4104,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **The scorecard** is a private Artifact (https://claude.ai/artifact/1HDeJ3XuxEiyqdYocb6Wso):
     a matrix of pages and scores, then each page's reasons and screenshots, light or dark, with
     a round picker. It holds about three rounds of screenshots, so older rounds keep only their
-    scores: from Review 3 on, the baseline is scores only.
+    scores: from Review 3 on, the baseline is scores only. With the welcome's steps a round is 180
+    screenshots, so from Review 4 two rounds keep theirs and the rest are scores only.
   - **Screenshots** come from `scripts/screenshots/`, run against the built app (`pnpm build`) on a
     scratch data folder with Mock. `seed.mjs <folder>` connects Mock and makes ten chats, one per
     kind of reply (long, tables, code, thinking, a tool, a 429, a diagram, maths, links, plain).

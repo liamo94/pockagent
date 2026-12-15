@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { recoverKey, setAside, type ChatsLocked, type Keychain } from '@core/storage/database-key'
 import { serveApi } from './ipc'
 
@@ -30,6 +30,9 @@ export function askToUnlock({ locked, dataDir, keychain, theme, onUnlocked }: Un
       maximizable: false,
       fullscreenable: false,
       title: 'Unlock your chats',
+      // The page's background is the theme's, slightly see-through for the main window's blur; under
+      // it, the app's own near-black or near-white rather than Electron's grey (Review 4).
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#0c0c0d' : '#fafafa',
       show: false,
       webPreferences: {
         preload: join(import.meta.dirname, '../preload/index.cjs'),
