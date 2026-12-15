@@ -1,0 +1,164 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { streamText } from 'ai'
+import { codexModel, findCodex, listModels, readAccount } from '../codex/cli'
+import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
+import { isResponses, openaiShell, openaiText } from './openai'
+import { hostsOf, isolate, scratch, workIn, working } from './setup'
+
+/**
+ * The harness check for Codex (12.6): the `codex` you have installed, driven by pockagent's own
+ * code (codex/cli.ts) over `codex app-server`, against a fake Responses API. It checks what
+ * pockagent relies on: the account it reads, the model list, the stream it shows, what plain chat
+ * sends, and the approval question in a folder. Run with `pnpm harness:check`, before upgrading
+ * Codex. See docs/harness-check.md.
+ */
+
+/** Where it may go on its own, as checked: plugins and skills from GitHub, and ChatGPT. */
+const KNOWN_HOSTS = ['github.com', 'api.github.com', 'chatgpt.com']
+
+/**
+ * The tools plain chat still offers, as checked: editing, which its read-only sandbox refuses, and
+ * finding a deferred one, such as asking you a question (`refusal` answers it with nothing). A new
+ * one fails, to decide whether PLAIN_CHAT turns it off.
+ */
+const PLAIN_CHAT_TOOLS = ['apply_patch', 'tool_search', 'message_user']
+
+const path = await findCodex()
+/**
+ * The model to work in a folder with. Codex's newest models have their tools built in and call them
+ * by writing code (`functions.exec`), which a fake API can't script; GPT-5.5 is still sent its tools
+ * as functions. The approval questions pockagent answers are the same either way.
+ */
+const WORK_MODEL = 'gpt-5.5'
+let net: NoNetwork
+let server: FakeServer | undefined
+/** Codex's models, by ID. Its first is the one to chat with, since what it's sent depends on the model. */
+let models: string[] = []
+/** Its own home (`CODEX_HOME`), so none of your settings or your login come into it. */
+const home = scratch('codex-home')
+const body = (sent: Sent) =>
+  sent.body as Record<string, unknown> & { tools?: { name?: string; type?: string }[]; input: unknown[] }
+/**
+ * The tools a request offers: those sent as tools, and the namespaces it lists in a `<tools>`
+ * message for the model to look up when it needs them (Codex calls them deferred).
+ */
+function toolsOf(sent: Sent): string[] {
+  const listed = /<tools>([\s\S]*?)<\/tools>/.exec(JSON.stringify(body(sent).input).replace(/\\n/g, '\n'))?.[1] ?? ''
+  const deferred = [...listed.matchAll(/^- ([\w-]+):/gm)].map((match) => match[1]!)
+  return [...(body(sent).tools ?? []).map((t) => t.name ?? t.type ?? '?'), ...deferred]
+}
+
+/**
+ * A fake API answering with `replies`, for one test. Codex reads where to send from its config
+ * each time it starts, and plain chat starts it afresh.
+ */
+async function serve(replies: Parameters<typeof fakeServer>[1]): Promise<FakeServer> {
+  await server?.close()
+  server = await fakeServer(isResponses, replies)
+  writeFileSync(
+    join(home, 'config.toml'),
+    [
+      'model_provider = "check"',
+      '[model_providers.check]',
+      'name = "check"',
+      `base_url = "${server.url}/v1"`,
+      'wire_api = "responses"',
+      'requires_openai_auth = false',
+    ].join('\n'),
+  )
+  return server
+}
+
+describe.skipIf(!path)('Codex', () => {
+  beforeAll(async () => {
+    net = await isolate()
+    process.env.CODEX_HOME = home
+    await serve([])
+    models = (await listModels({ path: path! })).map((m) => m.modelId)
+  })
+  afterAll(async () => {
+    await server?.close()
+    await net?.close()
+  })
+
+  it('says its version', () => {
+    const version = execFileSync(path!, ['--version'], { encoding: 'utf8' }).trim()
+    console.log(`${version}, at ${path}`)
+    expect(version).toMatch(/\d+\.\d+\.\d+/)
+  })
+
+  it('says it isn’t signed in with ChatGPT (readAccount)', async () => {
+    await expect(readAccount(path!)).rejects.toThrow('isn’t signed in with ChatGPT')
+  })
+
+  it('lists its models, with thinking levels (listModels)', async () => {
+    const models = await listModels({ path: path! })
+    console.log(`Models: ${models.map((m) => m.modelId).join(', ')}`)
+    expect(models.length).toBeGreaterThan(0)
+    for (const model of models) expect(model.name, model.modelId).toBeTruthy()
+    expect(models.some((m) => m.capabilities?.reasoningLevels?.length)).toBe(true)
+  })
+
+  it('streams a chat’s reply and its usage, sending our instructions and the effort', async () => {
+    const api = await serve([openaiText('Hello from the check.')])
+    const result = streamText({
+      model: codexModel({ path: path!, account: 'check' }, models[0]!),
+      system: 'You are the harness check.',
+      prompt: 'Say hello.',
+      reasoning: 'high',
+    })
+    expect(await result.text).toBe('Hello from the check.')
+    const usage = await result.usage
+    expect(usage.inputTokens).toBe(20)
+    expect(usage.outputTokens).toBe(7)
+
+    const sent = api.sent.filter(isResponses)
+    expect(sent).toHaveLength(1)
+    const request = body(sent[0]!)
+    console.log(`A chat sends: model ${String(request.model)}, tools ${toolsOf(sent[0]!).join(', ') || 'none'}`)
+    expect(request.model).toBe(models[0])
+    expect(request.reasoning).toMatchObject({ effort: 'high' })
+    expect(JSON.stringify(request.input)).toContain('You are the harness check.')
+    expect(JSON.stringify(request.input)).toContain('Say hello.')
+    // Its commands, subagents, web search and the rest stay off (PLAIN_CHAT in codex/cli.ts).
+    expect(toolsOf(sent[0]!).filter((tool) => !PLAIN_CHAT_TOOLS.includes(tool))).toEqual([])
+  })
+
+  it('works in a folder: runs what you allow, and tells the model why you said no', async ({ skip }) => {
+    if (!models.includes(WORK_MODEL))
+      skip(`Codex no longer offers ${WORK_MODEL}: pick another model whose tools are functions`)
+    const work = scratch('codex-work')
+    const api = await serve([
+      openaiShell('call_allowed', 'touch allowed.txt'),
+      openaiShell('call_refused', 'touch refused.txt'),
+      // Why you said no arrives as a message in the turn (`turn/steer`), before or after its reply.
+      openaiText('Done.'),
+      openaiText('Done.'),
+    ])
+    const harness = workIn(work, [true, 'Not that one.'])
+    const result = streamText({
+      model: working(codexModel({ path: path!, account: 'check' }, WORK_MODEL), harness),
+      system: 'You are the harness check.',
+      prompt: 'Make two files.',
+    })
+    expect(await result.text).toContain('Done.')
+    expect(harness.asked.map((call) => [call.toolName, call.input.command])).toEqual([
+      ['shell', 'touch allowed.txt'],
+      ['shell', 'touch refused.txt'],
+    ])
+    expect(existsSync(join(work, 'allowed.txt'))).toBe(true)
+    expect(existsSync(join(work, 'refused.txt'))).toBe(false)
+    const said = JSON.stringify(api.sent.filter(isResponses).map((sent) => body(sent).input))
+    expect(said).toContain('Not that one.')
+    console.log(`In a folder it offers: ${toolsOf(api.sent.filter(isResponses)[0]!).join(', ')}`)
+  })
+
+  it('reaches nowhere new on its own', () => {
+    const hosts = hostsOf(net)
+    console.log(`It tried to reach: ${hosts.join(', ') || 'nothing'}`)
+    expect(hosts.filter((host) => !KNOWN_HOSTS.includes(host))).toEqual([])
+  })
+})

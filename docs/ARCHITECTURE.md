@@ -42,6 +42,8 @@ core/
                   codex/ talks to `codex app-server` (9.13). work.ts is a harness working in a
                   chat's folder with its own tools (9.12); snapshot.ts its before and after
                   snapshots, for Undo (9.16); trust.ts whether the harness trusts the folder.
+                  check/ is `pnpm harness:check`: the installed CLIs against fake model
+                  servers, before an upgrade (12.6, docs/harness-check.md).
                   helper/ runs pockagent's Swift helper (Apple Intelligence, transcription,
                   recognize-text.ts, which reads scanned PDF pages with Vision,
                   shrink-pictures.ts, which shrinks Office files' pictures to send, and

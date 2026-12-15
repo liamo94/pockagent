@@ -8,6 +8,8 @@ A macOS menu bar chat app (Electron + React + Vercel AI SDK). Start with `docs/A
   `core/` so it can be tested; `main/` only wires it to Electron.
 - The UI only talks to main through `window.pockagent` (`src/shared/api.ts`).
 - Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
+- Run `pnpm harness:check` before upgrading Claude Code, Codex or the Agent SDK
+  (`docs/harness-check.md`).
 - Never run the dev app against real data to try something risky. Use
   `POCKAGENT_DATA_DIR=/tmp/somewhere pnpm dev` with a copy. `chats.sqlite` is encrypted, so copy
   `database.key` with it.

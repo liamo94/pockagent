@@ -4,6 +4,29 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-15: what the harnesses send, checked (12.6)
+
+`pnpm harness:check` ran Claude Code 2.1.311 and Codex 0.177.4 against fake model servers, with
+Agent SDK 0.3.317 (`docs/harness-check.md`).
+
+- **Codex's GPT-6 models are sent no tool definitions.** Their tools are built in, and they call
+  them by writing code for `functions.exec`. GPT-5.5 still gets JSON schemas. Nothing changes for
+  us, because approvals still come as `item/commandExecution/requestApproval`. But a fake model
+  can only script GPT-5.5's calls, so the check works in a folder with it.
+- **Codex's plain chat still offers three tools:** `apply_patch` (the read-only sandbox refuses
+  it), `tool_search`, and the deferred `message_user` (`refusal` answers it with nothing). We
+  found no feature flag that turns them off. Corrected in [harnesses](concepts/harnesses.md#codex-913), which
+  said none.
+- **What each reaches on its own.** Claude Code: `api.anthropic.com`, only while listing models.
+  Codex: `github.com`, `api.github.com` and `chatgpt.com`. A chat with Claude Code reaches nothing
+  else.
+- **`claude` took on the session it was started from.** `CLAUDE_CODE_ENTRYPOINT` became its
+  billing header's `cc_entrypoint`, and `CLAUDE_CODE_MESSAGING_SOCKET` and `CLAUDE_CODE_SESSION_ID`
+  were passed on. `claudeEnv` drops them now. `CLAUDE_EFFORT` didn't win over the SDK's `effort`,
+  but goes too.
+- **Homebrew's Claude Code runs behind npm's** (2.1.311 against 2.1.347). The routine reads npm's
+  dates, so it may raise a change before your Claude Code has it.
+
 ## 2026-12-14: Foundation Models on macOS 27 (9.23)
 
 macOS 27.2's framework, tried on this Mac:

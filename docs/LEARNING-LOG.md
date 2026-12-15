@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-15: a model's tools needn't be in the request (12.6)
+
+- **Tools can be trained in.** Codex sends GPT-5.5 each tool as a JSON schema, as every API call
+  in pockagent does. It sends GPT-6 none: those models learned their tools in training, and call
+  them by writing code that the harness runs. The model's request lists no tools, yet it has some.
+- **A harness's request is the only true list.** The docs say what a harness should send, but the
+  request it makes is what the model actually sees. Pointing the real CLI at a fake server showed
+  Claude Code's billing header and environment block, and Codex's three or four developer
+  messages before ours.
+
+See [harnesses](concepts/harnesses.md#keeping-up-with-them-126) and [tools](concepts/tools.md).
+
 ## 2026-12-14: a voice conversation is three models (10.4 Voice input and reading aloud)
 
 - **The chat model never hears you.** Speaking to pockagent goes speech-to-text (the transcriber),

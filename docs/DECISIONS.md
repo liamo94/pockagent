@@ -3701,6 +3701,21 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     tall as the controls beside it. Skill and plugin rows centre their switches like every row.
   - **Settings rows are groups** named by their label and described by their hint, so VoiceOver
     says "Prompt cache, 1 hour, pop-up button" rather than a bare "switch, off".
+- **Keeping up with the harnesses** (12.6, `docs/harness-check.md`, `core/ai/harness/check/`,
+  Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#keeping-up-with-them-126).
+  - **A Claude Code routine, not a GitHub Action:** it runs on Liam's plan, with no API key stored
+    in GitHub. It follows `docs/harness-check.md` on main, so what it does changes through PRs.
+  - **One issue a week, and only when needed:** labelled `harness-check`, one section per change
+    with what it touches and a suggested CHANGELOG-AI entry or ROADMAP task. A quiet week opens
+    nothing, and an open issue isn't raised twice.
+  - **Before an upgrade, a local check that sends nothing:** `pnpm harness:check` (its own vitest
+    config, not part of `pnpm test`) runs the installed Claude Code and Codex through pockagent's
+    own code against fake model servers, with scratch config folders and a proxy that refuses
+    everything else. It fails on a new host either reaches on its own or a new tool plain chat
+    offers, so each is a decision rather than a surprise.
+  - **`claude` no longer inherits the Claude Code session pockagent was started from** (found by
+    the check): started from a terminal inside Claude Code, as `pnpm dev` can be, it was billed as
+    that session's entrypoint and given its messaging socket. `claudeEnv` drops those variables.
 - **One spinner, one empty state, one error box** (12.5, Liam's choices, all as recommended).
   - **The spinner** (`ui/spinner.tsx`) is macOS's eight spokes in the text colour, turning a
     spoke at a time; under Reduce Motion it pulses instead. It replaces lucide's two circles in
