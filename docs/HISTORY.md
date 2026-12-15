@@ -688,3 +688,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   small scroll steps (Liam), cheap models no longer red, Settings' links and code colours passing
   AA, the inspector's tabs by keyboard, the tool log's rows named for VoiceOver, and the
   screenshots' Settings scrolling. New tasks 23 and 24 for what no task covered. #278
+- **12.12 The window opens like Spotlight:** it fades in as its content grows from where it came
+  (the cursor or the menu bar icon) and fades out as it shrinks, Reduce Motion fading only; the
+  quick answer opens and leaves the same way, fades through to the chat on ↩, and keeps the bar's
+  look with the model's logo after you ask. #281
