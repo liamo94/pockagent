@@ -535,6 +535,10 @@ export interface TextPart {
 export interface ReasoningPart {
   type: 'reasoning'
   text: string
+  /** When it started, while it's still thinking (12.13). */
+  startedAt?: number
+  /** How long it thought, once the reply moved on: "Thought for 12s". Older replies have none. */
+  ms?: number
 }
 
 /**

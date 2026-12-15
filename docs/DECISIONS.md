@@ -780,7 +780,7 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   Sonnet, so several keys, each key's usage and its limit can be tried for free. Any key works
   but "bad".
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `think-slow` (6 s before anything, then a slow thought, 12.13), `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -3921,6 +3921,21 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     same icon, read out as it appears.
   - **Waiting with a reason:** Claude Code takes about 1.5 s to start, so its typing dots say
     "Starting Claude Code…" until the first words, in chats and the quick answer.
+  - **Waiting for the first words** (12.13, Liam's choices, all as recommended). The typing dots
+    are gone. One line of muted text, with a band of the text colour sweeping across it
+    (`.shimmer`), says what the reply waits for: "Waiting for Sonnet 5.5…", "Starting Claude Code…" on a
+    harness, and after 5 seconds how long it's been ("… 7s"), so a stuck reply doesn't look calm
+    (`Waiting.tsx`). The seconds aren't read out, or VoiceOver would count along. With Reduce
+    Motion it pulses gently in place instead of sweeping. The quick answer uses the same line, and
+    says "Thinking…" while its model thinks, where it showed only dots.
+  - **While it thinks,** the thought's row shimmers "Thinking…", counts the seconds after 3, and
+    shows its newest line under it, without Markdown's marks (`latestLine`), so you can see it's
+    getting somewhere without opening it. Opened, the whole thought shows instead.
+  - **"Thought for 12s" after.** Each thought is timed from its start until anything else
+    arrives, or the reply ends (`PartsBuilder.endThought`), and saved with it (`ms` on the
+    reasoning part). Replies from before this say "Thought". A thought the provider kept to
+    itself (OpenAI's) is saved now too when it took a second or more, as a plain row with nothing
+    to open: the time is the one thing you can know about it.
   - **Toasts come up from the bottom,** just above the composer as it grows (it sets
     `--composer-height`), and in the expanded window centred on the chat rather than the window.
     At the top they covered the small window's title and buttons.

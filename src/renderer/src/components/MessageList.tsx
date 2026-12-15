@@ -106,6 +106,7 @@ import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { SecretsBar } from './SecretsBar'
+import { Waiting } from './Waiting'
 
 /**
  * A message's attachments as they show: a folder is one chip with the files ticked in it, which
@@ -335,28 +336,6 @@ function describeSent(
     return { icon: FileTextIcon, detail: line.text, title: line.title }
   }
   return { icon: FileTextIcon, detail: formatBytes(a.size) }
-}
-
-/** Claude Code takes about 1.5 s to start (DECISIONS), so its first words wait with a reason. */
-export function useStartingLabel(model: ModelRef | null | undefined): string | undefined {
-  const replier = useStore((s) => s.providers.find((p) => p.id === model?.providerId))
-  return replier?.auth === 'cli' ? `Starting ${replier.kindName}…` : undefined
-}
-
-/** Dots while a reply starts, and why it's taking a moment when we know: "Starting Claude Code…". */
-export function TypingDots({ label }: { label?: string }) {
-  return (
-    <div role={label ? 'status' : undefined} className="flex items-center gap-1 py-2">
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="typing-dot size-1.5 rounded-full bg-muted-foreground"
-          style={{ animationDelay: `${i * 0.15}s` }}
-        />
-      ))}
-      {label && <span className="ml-1.5 text-xs text-muted-foreground">{label}</span>}
-    </div>
-  )
 }
 
 /** "Rate limited. Retrying in 4s", counting down while a reply waits to try again. */
@@ -927,7 +906,6 @@ function AssistantMessage({
     usage && message.usage ? { text: usage, hint: describeUsage(message.usage), quiet: true } : null,
   ]
   const notes = maybeNotes.filter((note): note is Note => !!note)
-  const starting = useStartingLabel(message.model ?? chatModel)
   // A reply that failed before writing anything keeps ⋯ and Inspect in its error box (12.5), rather
   // than on a row of their own under it.
   const inBox = message.status === 'error' && !text
@@ -960,7 +938,7 @@ function AssistantMessage({
           format={message.format}
         />
       ) : (
-        streaming && <TypingDots label={starting} />
+        streaming && <Waiting model={message.model ?? chatModel} since={message.createdAt} />
       )}
       {retry && <Retrying retry={retry} />}
       {message.status === 'error' && (

@@ -15,7 +15,7 @@ import { quickModelFor } from '@shared/command-context'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
 import { SELECTION_ACTIONS, selectionPreview, type SelectionChoice } from '@shared/selection-actions'
-import type { ModelRef } from '@shared/types'
+import type { ModelRef, ReasoningPart } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
@@ -37,11 +37,11 @@ import { EmptyState, quoted } from './EmptyState'
 import { ErrorBox } from './ErrorBox'
 import { Mascot } from './Mascot'
 import { MicButton } from './MicButton'
-import { TypingDots, useStartingLabel } from './MessageList'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { SecretsBar } from './SecretsBar'
+import { Waiting } from './Waiting'
 
 /** How long a finished answer stays before the window fades out, unless you hover it or press a key. */
 const FADE_AFTER = 5000
@@ -467,7 +467,6 @@ function QuickAnswer() {
   const reply = useStore((s) => (quickChat.chatId ? s.messages[quickChat.chatId] : undefined))?.findLast(
     (m) => m.role === 'assistant',
   )
-  const starting = useStartingLabel(reply?.model)
   const ready = useStore(showsQuickAnswer)
   const [held, setHeld] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -564,7 +563,12 @@ function QuickAnswer() {
             format={reply.format}
           />
         ) : (
-          <TypingDots label={starting} />
+          // The same line as a chat's while it waits for the first words, "Thinking…" too (12.13).
+          <Waiting
+            model={reply?.model}
+            since={reply?.createdAt}
+            thought={reply?.parts.findLast((p): p is ReasoningPart => p.type === 'reasoning')}
+          />
         )
       }
       bottom={

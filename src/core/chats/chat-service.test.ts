@@ -627,7 +627,9 @@ describe('ChatService', () => {
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
 
     const updates = events.flatMap((e) => (e.type === 'message-delta' ? [e.update] : []))
-    expect(updates[0]).toEqual({ index: 0, part: { type: 'reasoning', text: '' } })
+    expect(updates[0]).toEqual({ index: 0, part: { type: 'reasoning', text: '', startedAt: expect.any(Number) } })
+    // Ended as the text came, in well under a second, so it isn't kept to say how long it took.
+    expect(updates[1]).toEqual({ index: 0, part: { type: 'reasoning', text: '', ms: expect.any(Number) } })
     expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Hi' }])
   })
 

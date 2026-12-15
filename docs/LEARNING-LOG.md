@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-15: thinking is time, even when you can't read it (12.13)
+
+- **A reasoning model's first words wait for its thinking.** Mock's slow scenario shows the two
+  waits apart: first nothing at all (the request queued, or a harness starting), then the thought
+  streaming, then the answer. The second wait is the model working, and it grows with the
+  thinking level.
+- **Some providers keep the thought and send only its start and end.** OpenAI's reasoning
+  arrives as an empty block, so the text is gone but the time isn't. Timing it is the one honest
+  thing to show, and it's what you pay for: thinking tokens are output tokens.
+
+See [reasoning](concepts/reasoning.md).
+
 ## 2026-12-15: a cache lives on a machine (12.9 xAI)
 
 - **A prompt cache is a server's memory, not the provider's.** Grok caches every prompt by

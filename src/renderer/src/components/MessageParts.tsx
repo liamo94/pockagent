@@ -8,6 +8,8 @@ import {
   ShieldQuestionIcon,
   WrenchIcon,
 } from 'lucide-react'
+import { formatSeconds } from '@shared/format'
+import { latestLine } from '@shared/message-parts'
 import { foldKey } from '@shared/open-folds'
 import type {
   MessagePart,
@@ -28,6 +30,7 @@ import { api, reportErrors } from '@/lib/api'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
+import { useElapsed } from './Waiting'
 import { StructuredReply } from './StructuredReply'
 import { ChangesRow, Diff, editDiff } from './Changes'
 import { NeedsHarnessNote } from './NeedsHarness'
@@ -59,7 +62,7 @@ export function MessageParts({
     return (
       <div className="flex flex-col gap-2">
         {parts.map((part, i) =>
-          part.type === 'reasoning' && (part.text || (streaming && !text)) ? (
+          part.type === 'reasoning' && (part.text || (streaming && !text) || timed(part)) ? (
             <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && !text} />
           ) : null,
         )}
@@ -87,8 +90,9 @@ export function MessageParts({
               <Markdown key={i} text={withoutMarker(part.text)} streaming={streaming && last} messageId={messageId} />
             ) : null
           case 'reasoning':
-            // A thought with nothing in it only shows while it's the latest thing: "Thinking…".
-            return part.text || (streaming && last) ? (
+            // A thought with nothing in it shows while it's the latest thing, "Thinking…", and after
+            // if it took a while: "Thought for 12s" (12.13).
+            return part.text || (streaming && last) || timed(part) ? (
               <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
             ) : null
           case 'tool':
@@ -435,14 +439,49 @@ function StepLimit({ part, live }: { part: StepLimitPart; live: boolean }) {
   )
 }
 
-/** Collapsed by default: the answer matters more than how the model got there. */
+/** A thought kept with nothing in it, for how long it took (partsToSave). */
+const timed = (part: ReasoningPart): boolean => !part.text && (part.ms ?? 0) >= 1000
+
+/**
+ * Collapsed by default: the answer matters more than how the model got there. While it thinks
+ * (12.13), "Thinking…" shimmers, counts the seconds after 3, and shows the thought's newest line
+ * under it; after, it says how long it took. A provider that keeps its thinking to itself leaves
+ * nothing to open, so that's a plain row.
+ */
 function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; active: boolean }) {
+  const seconds = useElapsed(active ? part.startedAt : undefined, 3)
+  const latest = active ? latestLine(part.text) : ''
+  const label = active ? 'Thinking…' : part.ms !== undefined ? `Thought for ${formatSeconds(part.ms)}` : 'Thought'
+  const heading = (
+    <>
+      <BrainIcon className="size-3.5 shrink-0" />
+      <span className={cn(active && 'shimmer')}>{label}</span>
+      {seconds !== null && (
+        <span aria-hidden className="tabular-nums">
+          {formatSeconds(seconds * 1000)}
+        </span>
+      )}
+    </>
+  )
+  if (!part.text && !active) {
+    return (
+      <div
+        title="The model kept its thinking to itself"
+        className="flex items-center gap-1.5 rounded-lg border bg-card/50 px-2.5 py-1.5 text-xs text-muted-foreground"
+      >
+        {heading}
+      </div>
+    )
+  }
   return (
     <Fold fold={fold}>
-      <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
-        <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
-        <BrainIcon className="size-3.5" />
-        {active ? 'Thinking…' : 'Thought'}
+      <summary className="flex cursor-default flex-col gap-0.5 px-2.5 py-1.5 text-muted-foreground select-none">
+        <span className="flex items-center gap-1.5">
+          <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
+          {heading}
+        </span>
+        {/* Under the label; open, the whole thought shows instead. */}
+        {latest && <span className="truncate pl-10 group-open/fold:hidden">{latest}</span>}
       </summary>
       <div className="selectable border-t px-3 py-2 whitespace-pre-wrap text-muted-foreground">{part.text}</div>
     </Fold>

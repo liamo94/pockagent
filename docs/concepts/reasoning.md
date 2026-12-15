@@ -157,8 +157,12 @@ Thinking streams as `reasoning-delta` parts. We save it as a `reasoning` message
 shows it collapsed under "Thought". Providers differ in what they send back. Some return the full
 thinking, some a summary, some nothing. Where the text comes late or never, the start of a
 thinking block (`reasoning-start`) already opens an empty thought that says "Thinking…" while
-it's the latest part. One still empty when the reply ends isn't saved (`partsToSave`), and a
-retry isn't ruled out by it, since nothing has been said yet.
+it's the latest part. A retry isn't ruled out by it, since nothing has been said yet.
+
+Thinking takes time as well as tokens, and the time shows even when the text doesn't: the first
+words wait until it's done. So each thought is timed, from its `reasoning-start` until anything
+else arrives (12.13), and the reply says "Thought for 12s". An empty thought is saved only when it
+took a second or more (`partsToSave`): then the time is all there is to show, as a plain row.
 
 ### Asking to see it
 

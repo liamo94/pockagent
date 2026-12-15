@@ -40,7 +40,10 @@ export class PartsBuilder {
   readonly parts: MessagePart[]
 
   /** Start from `parts` to add to a reply that already has some, e.g. one being continued. */
-  constructor(parts: MessagePart[] = []) {
+  constructor(
+    parts: MessagePart[] = [],
+    private now: () => number = Date.now,
+  ) {
     this.parts = [...parts]
   }
 
@@ -56,7 +59,20 @@ export class PartsBuilder {
       this.parts[index] = { ...last, text: last.text + text }
       return { index, append: text }
     }
-    return this.add({ type, text })
+    // A thought is timed from when it starts (12.13), until endThought.
+    return this.add(type === 'reasoning' ? { type, text, startedAt: this.now() } : { type, text })
+  }
+
+  /**
+   * Ends the thought in progress, if there is one, with how long it took (12.13). The reply calls
+   * it as anything else arrives, and as it ends. Null when nothing was thinking.
+   */
+  endThought(): PartUpdate | null {
+    const index = this.parts.findLastIndex((p) => p.type === 'reasoning' && p.startedAt !== undefined)
+    const part = this.parts[index]
+    if (part?.type !== 'reasoning' || part.startedAt === undefined) return null
+    const { startedAt, ...rest } = part
+    return this.replace(index, { ...rest, ms: Math.max(0, this.now() - startedAt) })
   }
 
   add(part: MessagePart): PartUpdate {
@@ -89,11 +105,24 @@ export class PartsBuilder {
 }
 
 /**
- * The parts to save: without a thought that started and never said anything, as when a provider
- * keeps its thinking to itself. While the reply streams, that thought says it's thinking.
+ * The parts to save: without a thought that never said anything, as when a provider keeps its
+ * thinking to itself, unless it took a second or more, which the reply still tells you: "Thought
+ * for 12s" (12.13). While the reply streams, such a thought says it's thinking.
  */
 export function partsToSave(parts: MessagePart[]): MessagePart[] {
-  return parts.filter((p) => p.type !== 'reasoning' || p.text)
+  return parts.filter((p) => p.type !== 'reasoning' || p.text || (p.ms ?? 0) >= 1000)
+}
+
+/**
+ * The newest line of a thought as it streams, to show under "Thinking…" (12.13): its last line
+ * with words, without Markdown's emphasis and heading marks. Empty when it has none yet.
+ */
+export function latestLine(text: string): string {
+  const line = text.split('\n').findLast((l) => l.trim()) ?? ''
+  return line
+    .replace(/^\s*#+\s*/, '')
+    .replace(/[*_]{1,2}|`/g, '')
+    .trim()
 }
 
 /** A message's visible text: what Copy, Paste back and search use. */

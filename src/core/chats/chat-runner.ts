@@ -406,6 +406,7 @@ export class ChatRunner {
    */
   private async abandon(replies: LiveReply[], error: string): Promise<void> {
     for (const { messageId, parts } of replies) {
+      parts.endThought()
       const message = await this.deps.store
         .updateMessage(messageId, { parts: partsToSave(parts.parts), status: 'error', error })
         .catch(() => null)
@@ -743,6 +744,8 @@ export class ChatRunner {
     const added = ending.usage !== (continuing ?? resuming)?.usage
     const usage = ending.usage && added ? withPrice(ending.usage, await this.priceOf(model)) : ending.usage
     const thinking = reasoning === 'provider-default' ? null : { asked: chat.reasoning, sent: live.sent }
+    // A reply that ended while thinking (stopped, failed) still says how long it thought.
+    parts.endThought()
     // The model said this needed files changed, which it can't do here (9.17): its marker becomes a note.
     const marked = takeMarker(parts.parts)
     const kept = marked.found
@@ -1051,6 +1054,8 @@ export class ChatRunner {
         retrying = false
         statuses.set(chatId, { type: 'replying' })
       }
+      // Anything else arriving ends a thought, which says how long it took (12.13).
+      if (event.type !== 'reasoning') send(parts.endThought())
       if (event.type === 'text' || event.type === 'reasoning') {
         reply.written += event.text
         send(parts.append(event.type, event.text))
