@@ -531,8 +531,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   list of them to jump between, a sidebar in the expanded window, and shorter hints. From Review
   1, the rows that don't fit the pattern: Add another key last on the page, titles said twice,
   no search in Skills, the recovery code like any other row.
-- **The usage dashboard, the inspector and the tool log** (Phase 12, from 12.1). A chart with
-  values on its axis, tables whose columns line up, and a tool log that fills its page.
+- **The usage dashboard, the inspector and the tool log** (shipped, 12.21). A chart with values on
+  its axis, tables whose columns line up with Cost apart from tokens, a tool log that fills its
+  page, and an inspector that matches the rest.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 

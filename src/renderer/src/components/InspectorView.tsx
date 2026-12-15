@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ScanSearchIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { providerKind } from '@shared/accounts'
 import { diffPrompts, type DiffRow } from '@shared/prompt-diff'
@@ -26,8 +27,10 @@ import { modelName } from '@/lib/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { BackToChat } from './BackToChat'
+import { EmptyState } from './EmptyState'
 import { ErrorBox, FieldError } from './ErrorBox'
 import { CopyButton } from './Markdown'
+import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { ReplayForm } from './ReplayForm'
 
 /**
@@ -75,9 +78,12 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
   const running = request.duration === undefined
   return (
     <button
+      aria-current={selected || undefined}
+      // The selected request in the accent tint, as the sidebar's open chat (12.21): muted grey didn't
+      // show in dark.
       className={cn(
-        'flex w-full flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-left hover:bg-muted active:bg-pressed',
-        selected && 'bg-muted',
+        'flex w-full flex-col gap-0.5 rounded-md px-2.5 py-2 text-left hover:bg-muted active:bg-pressed',
+        selected && 'bg-accent text-accent-foreground hover:bg-accent',
       )}
       onClick={() => useStore.getState().inspectRequest(request.id)}
     >
@@ -89,9 +95,9 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
       </span>
       <span className="truncate text-xs text-muted-foreground">
         {/* Audio is transcribed as you attach it, before a new chat exists, or for a saved prompt. */}
-        {chat?.title ?? (request.label.chatId ? 'A chat' : 'No chat yet')}
+        {chat?.title ?? (request.label.chatId ? 'A deleted chat' : 'No chat yet')}
       </span>
-      <span className="flex flex-wrap gap-x-1.5 text-2xs text-muted-foreground tabular-nums">
+      <span className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground tabular-nums">
         <span>{clock(request.startedAt)}</span>
         {running ? <span>· running</span> : <span>· {ms(request.duration!)}</span>}
         {cost && <span>· {cost}</span>}
@@ -134,7 +140,7 @@ function SentTab({ request }: { request: RecordedRequest }) {
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Settings</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground">Settings</h3>
         {settings.length === 0 ? (
           <p className="text-muted-foreground">The provider’s defaults.</p>
         ) : (
@@ -149,8 +155,11 @@ function SentTab({ request }: { request: RecordedRequest }) {
         )}
       </section>
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase">
-          Messages ({messages.length}){sendsWholeChat(request.label) && ' · every reply sends the whole chat again'}
+        <h3 className="text-xs font-semibold text-muted-foreground">
+          Messages ({messages.length})
+          {sendsWholeChat(request.label) && (
+            <span className="font-normal"> · every reply sends the whole chat again</span>
+          )}
         </h3>
         {messages.map((message, i) => (
           <div key={i} className="flex flex-col gap-1 rounded-lg border px-3 py-2">
@@ -165,7 +174,7 @@ function SentTab({ request }: { request: RecordedRequest }) {
         ))}
       </section>
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Tools ({tools.length})</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground">Tools ({tools.length})</h3>
         {tools.length === 0 && <p className="text-muted-foreground">None. The model can only write.</p>}
         {tools.map((tool) => (
           <details key={tool.name} className="rounded-lg border px-3 py-2">
@@ -187,7 +196,7 @@ function TranscriptionSentTab({ request }: { request: RecordedRequest }) {
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Audio</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground">Audio</h3>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-xs">
           {[
             ['File', audio.name],
@@ -205,7 +214,7 @@ function TranscriptionSentTab({ request }: { request: RecordedRequest }) {
         </p>
       </section>
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase">Settings</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground">Settings</h3>
         {settings.length === 0 ? (
           <p className="text-muted-foreground">The provider’s defaults.</p>
         ) : (
@@ -517,6 +526,8 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
     )
   }
   const models = useStore((s) => s.models)
+  const providerName = useStore((s) => s.providers.find((p) => p.id === request.model.providerId)?.name)
+  const logo = useProviderLogo(request.model.providerId)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
   const { usage } = request
   const cost = usageLabel(usage ?? null)
@@ -573,8 +584,11 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           <div className="font-medium">
             {REQUEST_KINDS[request.label.kind]} · {modelName(models, request.model)}
           </div>
-          <div className="text-xs text-muted-foreground">
-            {request.model.providerId} / {request.model.modelId} · {clock(request.startedAt)}
+          {/* Its provider by name and logo, and the model's id as the API knows it (12.21). */}
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ProviderLogo logo={logo} className="size-3" />
+            {providerName ?? request.model.providerId} · <span className="font-mono">{request.model.modelId}</span> ·{' '}
+            {clock(request.startedAt)}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -604,7 +618,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
               Replay…
             </Button>
           )}
-          <CopyButton text={() => json(request)} label="Copy as JSON" />
+          <CopyButton text={() => json(request)} label="Copy as JSON" bordered />
         </div>
       </div>
       {replaying && <ReplayForm request={request} onClose={() => setReplaying(false)} />}
@@ -619,16 +633,19 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
         </div>
       )}
       {request.error && <ErrorBox>{request.error}</ErrorBox>}
-      <div className="flex gap-1 border-b">
+      {/* Tabs that look like the app's other choices (Segmented), not a row of plain words (12.21). */}
+      <div role="tablist" aria-label="What to show" className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5">
         {tabs.map((t) => (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
             title={t.hint}
             className={cn(
-              '-mb-px border-b-2 px-2.5 py-1.5 text-sm',
+              'rounded-md px-3 py-1 text-xs',
               tab === t.id
-                ? 'border-brand font-medium'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
+                ? 'bg-card font-medium text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground',
             )}
             onClick={() => setTab(t.id)}
           >
@@ -659,14 +676,20 @@ function Empty({ children }: { children: ReactNode }) {
 function RecordingOff() {
   return (
     <Empty>
-      <p className="max-w-sm text-muted-foreground">
-        Record requests is off, so there’s nothing to show. Turn it on, then send a message to see exactly what goes to
-        the model and what comes back. Requests stay in memory and are forgotten when you quit.
-      </p>
-      <label className="flex items-center gap-2">
-        <Switch checked={false} onCheckedChange={(recordRequests) => void api.settings.update({ recordRequests })} />
-        Record requests
-      </label>
+      <EmptyState
+        icon={ScanSearchIcon}
+        title="Record requests is off"
+        hint="Turn it on, then send a message to see exactly what goes to the model and what comes back. Requests stay in memory and are forgotten when you quit."
+        action={
+          <label className="flex items-center gap-2 text-sm">
+            <Switch
+              checked={false}
+              onCheckedChange={(recordRequests) => void api.settings.update({ recordRequests })}
+            />
+            Record requests
+          </label>
+        }
+      />
     </Empty>
   )
 }
@@ -683,13 +706,17 @@ export function InspectorView() {
   if (requests.length === 0) {
     return (
       <Empty>
-        <p className="text-muted-foreground">Nothing recorded yet. Send a message, and its request shows up here.</p>
+        <EmptyState
+          icon={ScanSearchIcon}
+          title="Nothing recorded yet"
+          hint="Send a message, and its request shows up here."
+        />
       </Empty>
     )
   }
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
-      <div className="flex w-64 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-2">
+      <div className="flex w-72 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-2">
         <BackToChat className="px-2.5 py-1.5" />
         {[...requests].reverse().map((request) => (
           <RequestRow key={request.id} request={request} selected={request.id === inspectedId} />

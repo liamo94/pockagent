@@ -243,7 +243,11 @@ reached 8 on anything yet, and no box is ticked):
       no labels; the spending limit says "None" in the field and "None." in its hint; shortcut
       keys are set in a mono font where ⌥ sits off the baseline; and the recovery code, which
       you need to read your chats on a new Mac, looks like any other row.
-21. **The usage dashboard, the inspector and the tool log** (from 12.1). The chart has no values
+21. **The usage dashboard, the inspector and the tool log** (from 12.1). Done (12.21): usage's
+    tables share fixed columns with a Cost of its own, Spent is money, and the chart has a
+    labelled scale; the tool log is a table grouped by day with our own filter menu; and the
+    inspector's list, header, tabs, labels, buttons and empty pages match the rest. As first
+    written: The chart has no values
     on its axis and no gridlines; the tables' columns don't line up from one table to the next;
     and Spent says "Nothing" above a Spent column of token counts. The inspector's request list
     is tiny type and its tabs are plain text. The tool log is a narrow strip in an empty page, and

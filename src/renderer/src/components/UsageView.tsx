@@ -4,7 +4,7 @@ import { isExtraKey, providerKind, providerLabel } from '@shared/accounts'
 import { formatTokens } from '@shared/format'
 import { spendingLabel } from '@shared/spending'
 import type { ModelRef, UsageEntry } from '@shared/types'
-import { formatCost, type UsageTotal } from '@shared/usage-display'
+import { chartScale, formatCost, type UsageTotal } from '@shared/usage-display'
 import {
   costByChat,
   rangeStart,
@@ -21,6 +21,7 @@ import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { BackToChat } from './BackToChat'
 import { EmptyState } from './EmptyState'
+import { Segmented } from './Segmented'
 
 /**
  * The usage dashboard: every model call's tokens and cost (the usage log, core/ai/usage-meter.ts),
@@ -41,10 +42,20 @@ const KINDS: Record<UsageEntry['kind'], string> = {
   description: 'Image descriptions',
 }
 
-/** What a group cost: money when it was priced, else tokens, with a plan's API-price note. */
-function spent(total: UsageTotal): string {
-  if (total.cost !== null) return `${total.estimated ? '~' : ''}${formatCost(total.cost)}`
-  return `${formatTokens(total.inputTokens + total.outputTokens)} tokens`
+/**
+ * What a group cost (12.21): money when anything in it was priced, "Plan" when your plan covered
+ * it, or a dash when nothing had a price (a model on this Mac, or one models.dev doesn't price).
+ * Tokens have columns of their own, so this column is only ever money.
+ */
+function costCell(total: UsageTotal): { text: string; hint?: string } {
+  if (total.cost !== null)
+    return {
+      text: `${total.estimated ? '~' : ''}${formatCost(total.cost)}`,
+      ...(total.unpriced ? { hint: `${count(total.unpriced)} calls with no price aren’t in it.` } : {}),
+    }
+  if (total.apiCost > 0)
+    return { text: 'Plan', hint: `On your plan. About ${formatCost(total.apiCost)} at API prices.` }
+  return { text: '—', hint: 'No price: free on this Mac, or a model with no known price.' }
 }
 
 /** `tone`: amber nearing a spending limit, red past it. */
@@ -92,7 +103,10 @@ function Bars({
   limit: number | null
 }) {
   const value = (b: UsageBucket): number => (measure === 'cost' ? b.cost : b.tokens)
-  const max = Math.max(...buckets.map(value), 0)
+  const most = Math.max(...buckets.map(value), 0)
+  // The bars' scale is the top gridline's, so each line says what a bar that high is worth (12.21).
+  const lines = chartScale(most)
+  const max = lines.at(-1) ?? most
   // Only within the bars' scale: stretched to a limit far above them, they'd all be slivers.
   const line = limit !== null && max > 0 && limit <= max ? limit : null
   const date = (time: number): string =>
@@ -105,11 +119,23 @@ function Bars({
           {measure === 'cost' ? 'Spent' : 'Tokens'} each {monthly ? 'month' : 'day'}
         </span>
         <span className="tabular-nums">
-          {max > 0 && `Most: ${amount(max)}`}
+          {most > 0 && `Most: ${amount(most)}`}
           {limit !== null && ` · Limit: ${formatCost(limit)}${line === null ? ', above every bar' : ''}`}
         </span>
       </figcaption>
-      <div className="relative flex h-32 items-end gap-0.5 border-b border-border">
+      <div className="relative mt-2 ml-12 flex h-32 items-end gap-0.5 border-b border-border">
+        {lines.map((at) => (
+          <div
+            key={at}
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 border-t border-border/70"
+            style={{ bottom: `${(at / max) * 100}%` }}
+          >
+            <span className="absolute right-full mr-2 -translate-y-1/2 text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
+              {measure === 'cost' ? formatCost(at) : formatTokens(at)}
+            </span>
+          </div>
+        ))}
         {line !== null && (
           <div
             aria-hidden
@@ -131,7 +157,7 @@ function Bars({
           </div>
         ))}
       </div>
-      <div className="flex justify-between text-2xs text-muted-foreground tabular-nums">
+      <div className="ml-12 flex justify-between text-2xs text-muted-foreground tabular-nums">
         <span>{buckets[0] && date(buckets[0].start)}</span>
         <span>{buckets.at(-1) && date(buckets.at(-1)!.start)}</span>
       </div>
@@ -159,14 +185,22 @@ function Table({ heading, rows, most }: { heading: string; rows: Row[]; most?: n
   if (rows.length === 0) return null
   const shown = all || most === undefined ? rows : rows.slice(0, most)
   return (
-    <table className="w-full text-sm">
+    // Fixed columns, the same in every table, so their figures line up from one to the next (12.21).
+    <table className="w-full table-fixed text-sm">
+      <colgroup>
+        <col />
+        <col className="w-16" />
+        <col className="w-20" />
+        <col className="w-20" />
+        <col className="w-20" />
+      </colgroup>
       <thead className="text-left text-2xs text-muted-foreground">
         <tr>
           <th className="pb-1 font-normal">{heading}</th>
           <th className="pb-1 text-right font-normal">Calls</th>
           <th className="pb-1 text-right font-normal">Tokens in</th>
           <th className="pb-1 text-right font-normal">Tokens out</th>
-          <th className="pb-1 text-right font-normal">Spent</th>
+          <th className="pb-1 text-right font-normal">Cost</th>
         </tr>
       </thead>
       <tbody className="tabular-nums">
@@ -177,25 +211,20 @@ function Table({ heading, rows, most }: { heading: string; rows: Row[]; most?: n
             tabIndex={i === most ? -1 : undefined}
             className="border-t border-border/60"
           >
-            <td className="py-1 pr-3">
+            <td className="truncate py-1 pr-3" title={row.name}>
               {row.open ? (
                 <button type="button" onClick={row.open} className="text-left hover:underline">
                   {row.name}
                 </button>
               ) : (
-                <span className="text-muted-foreground">{row.name}</span>
+                row.name
               )}
             </td>
             <td className="py-1 text-right">{count(row.calls)}</td>
             <td className="py-1 text-right">{formatTokens(row.total.inputTokens)}</td>
             <td className="py-1 text-right">{formatTokens(row.total.outputTokens)}</td>
-            <td
-              className="py-1 text-right"
-              title={
-                row.total.apiCost ? `On your plan. About ${formatCost(row.total.apiCost)} at API prices.` : undefined
-              }
-            >
-              {spent(row.total)}
+            <td className="py-1 text-right" title={costCell(row.total).hint}>
+              {costCell(row.total).text}
             </td>
           </tr>
         ))}
@@ -263,21 +292,12 @@ export function UsageView() {
       <BackToChat className="px-2.5 py-1.5" />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 pb-6">
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="flex gap-1 rounded-lg border p-0.5 text-xs">
-            {(Object.keys(USAGE_RANGES) as UsageRange[]).map((r) => (
-              <button
-                key={r}
-                type="button"
-                className={cn(
-                  'rounded-md px-2 py-1',
-                  r === range ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground',
-                )}
-                onClick={() => setRange(r)}
-              >
-                {USAGE_RANGES[r]}
-              </button>
-            ))}
-          </div>
+          <Segmented<UsageRange>
+            label="Time"
+            options={(Object.keys(USAGE_RANGES) as UsageRange[]).map((r) => ({ value: r, label: USAGE_RANGES[r] }))}
+            value={range}
+            onChange={setRange}
+          />
         </div>
         {!report && <Loading />}
         {report &&
@@ -292,7 +312,7 @@ export function UsageView() {
               <div className="flex flex-wrap gap-x-8 gap-y-2">
                 <Stat
                   label="Spent"
-                  value={report.total.cost !== null ? spent(report.total) : 'Nothing'}
+                  value={`${report.total.cost !== null && report.total.estimated ? '~' : ''}${formatCost(report.total.cost ?? 0)}`}
                   hint={
                     report.total.cost === null
                       ? 'Every call was on your plan, or on a model with no known price.'

@@ -104,16 +104,19 @@ export function CopyButton({
   text,
   label = 'Copy',
   iconOnly,
+  bordered,
 }: {
   text: string | (() => string)
   label?: string
   iconOnly?: boolean
+  /** Bordered, beside other bordered buttons (the inspector's Replay…, 12.21). */
+  bordered?: boolean
 }) {
   const [copied, setCopied] = useState(false)
   return (
     <Button
-      variant="quiet"
-      size={iconOnly ? 'icon-action' : 'action'}
+      variant={bordered ? 'outline' : 'quiet'}
+      size={bordered ? 'xs' : iconOnly ? 'icon-action' : 'action'}
       aria-label={iconOnly ? label : undefined}
       title={iconOnly ? label : undefined}
       onClick={() => {
