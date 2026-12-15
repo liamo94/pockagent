@@ -704,3 +704,10 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   window opens one before you ask; first words came 52 to 201 ms sooner with real keys; the
   inspector splits the wait into connecting, the answer beginning and the first words. Concept
   page: latency. #284
+- **Phase 12 Review 3:** every page rescored blind (`docs/scorecard/review-3.json`); none at 9,
+  and the numbers barely moved, as group C's motion doesn't show in stills, so it was checked live
+  frame by frame. First seen live: "Waiting for <model>…", the hidden thought's row, "Drop to
+  unpin" and the inspector's Connecting rows. Fixes: the hidden thought's row lines up and tells
+  VoiceOver why it's empty (new Mock scenario `think-hidden`), the composer ignores a dragged chat,
+  and every provider keeps an idle connection past 150 s, so 12.15's minute is safe. New task 27
+  for what no task covered. #285
