@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   cacheHitLabel,
   cacheLabel,
+  chartScale,
   describeTotal,
   describeUsage,
   estimateLabel,
@@ -137,5 +138,14 @@ describe('usage display', () => {
     expect(estimateLabel(9_600, 10_000)).toBe('9,600 · 4% low')
     expect(estimateLabel(12_000, 10_000)).toBe('12,000 · 20% high')
     expect(estimateLabel(10_020, 10_000)).toBe('10,020 · right')
+  })
+})
+
+describe('chartScale', () => {
+  it('gives three even, round gridlines reaching the tallest bar (12.21)', () => {
+    expect(chartScale(28_000)).toEqual([10_000, 20_000, 30_000])
+    expect(chartScale(0.42)).toEqual([0.2, 0.4, 0.6])
+    expect(chartScale(7)).toEqual([2.5, 5, 7.5])
+    expect(chartScale(0)).toEqual([])
   })
 })

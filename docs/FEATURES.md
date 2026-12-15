@@ -394,6 +394,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: with a fetch tool the model decides mid-reply to read a page; the app fetches it and hands
   the text back as a tool result, and the model carries on. Attaching a page (shipped) sends the
   same text, but you choose it up front, with any model and no extra round._
+- **Tools per model** (Phase 12, Liam). One place to see and set which tools each model gets,
+  with defaults: web search wherever the provider or harness has it, Claude Code's and Codex's
+  plain chats included (they have no tools today), pockagent's own tools for models that take
+  them, and a chat's toggles still winning. The model menu says what each model can use.
+  _Idea: a model only has the tools its request lists, or that its harness trained it on. Asked
+  whether it can search, it answers from training, so Sonnet with no search tool may still say
+  yes, or write a search that never runs._
 - **Show what changed** (shipped, 9.16). When Claude Code edits files: each edit's row shows the
   lines it changes, and the reply ends with "Changed 3 files", a diff for each with Open in your
   editor, and Undo, from pockagent's own snapshot taken before it ran.
@@ -531,8 +538,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   list of them to jump between, a sidebar in the expanded window, and shorter hints. From Review
   1, the rows that don't fit the pattern: Add another key last on the page, titles said twice,
   no search in Skills, the recovery code like any other row.
-- **The usage dashboard, the inspector and the tool log** (Phase 12, from 12.1). A chart with
-  values on its axis, tables whose columns line up, and a tool log that fills its page.
+- **The usage dashboard, the inspector and the tool log** (shipped, 12.21). A chart with values on
+  its axis, tables whose columns line up with Cost apart from tokens, a tool log that fills its
+  page, and an inspector that matches the rest.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 

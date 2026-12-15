@@ -165,3 +165,15 @@ export function describeTotal(total: UsageTotal): string {
   )
   return lines.join('\n')
 }
+
+/**
+ * The usage chart's three gridlines (12.21): even steps of 1, 2, 2.5 or 5 times a power of ten,
+ * the top one at least `max`, so each says what a bar that high is worth.
+ */
+export function chartScale(max: number): number[] {
+  if (max <= 0) return []
+  const rough = max / 3
+  const power = 10 ** Math.floor(Math.log10(rough))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s * 3 >= max)!
+  return [1, 2, 3].map((k) => Number((step * k).toPrecision(12)))
+}

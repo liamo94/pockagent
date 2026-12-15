@@ -3790,6 +3790,24 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     see, secondary text nearer the main text (9:1 and more) and a solid focus ring.
   - Checked in the built app, light and dark, small and expanded; VoiceOver itself wasn't run,
     but every button now has a name and a tooltip, and replies are announced (12.11a).
+- **Usage, the inspector and the tool log** (12.21, Liam's choices, all as recommended).
+  - **Usage keeps money and tokens apart:** every table has the same fixed columns, Calls, Tokens
+    in, Tokens out and Cost, so they line up from one table to the next. Cost is dollars when
+    anything was priced, "Plan" when your plan covered it (hover: what it would have cost at API
+    prices), or "—" with no price. Spent at the top is always money ("$0.00" on a plan), beside
+    the tokens. Account and model names are in the text colour: grey looked disabled.
+  - **The chart** plots cost when anything was priced, else tokens, against three round gridlines
+    with their values (`chartScale`, `shared/usage-display.ts`); each bar says its day and amount
+    on hover. The range is the app's `Segmented`.
+  - **The tool log is a table across the page,** grouped Today, Yesterday and so on: the tool in
+    mono as the chat sets it (with what it did), the chat, who let it run, how it ended and when.
+    Each row is still a button that opens its input and output. Its tool filter is our own menu,
+    and the chat filter a bordered button with ×.
+  - **The inspector:** the request you picked is in the accent tint (grey didn't show in dark); the
+    list is larger and names a gone chat "A deleted chat"; the header names the provider with its
+    logo and the model's id in mono, not "mock / mock"; its tabs look like the app's other
+    choices; section labels are in normal case; Copy as JSON is bordered like Replay…; and its
+    empty pages use the one empty state.
 - Themes are CSS-variable files, so more themes are easy to add later.
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is
