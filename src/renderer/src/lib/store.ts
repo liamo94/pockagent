@@ -576,7 +576,8 @@ interface Actions {
   /** Brings an archived chat back to the list, with Undo. */
   unarchive(chat: Chat): void
   /** Pins a chat at the end of the sidebar's Pinned section (11.1), with Undo. */
-  pinChat(chat: Chat): void
+  /** `order`: the pinned chats' order with it in, when it was dropped into Pinned (12.14). */
+  pinChat(chat: Chat, order?: string[]): void
   /** Unpins a chat, with Undo, which puts it back where it was. */
   unpinChat(chat: Chat): void
   /** Calls a tag something else on every chat (11.2), keeping the sidebar on it if it showed it. */
@@ -987,8 +988,7 @@ export const useStore = create<StoreState>()((set, get) => {
           (waiting.chatId === null || waiting.chatId === reply.chatId)
         ) {
           set({ awaitingSpoken: null })
-          if (reply.status === 'complete' && get().settings?.readSpokenReplies)
-            readAloud(reply.id, messageText(reply))
+          if (reply.status === 'complete' && get().settings?.readSpokenReplies) readAloud(reply.id, messageText(reply))
         }
         break
       }
@@ -1803,8 +1803,10 @@ export const useStore = create<StoreState>()((set, get) => {
       })
     },
 
-    pinChat(chat) {
-      reportErrors(api.chats.pin(chat.id))
+    pinChat(chat, order) {
+      const pinning = api.chats.pin(chat.id)
+      // Dropped into Pinned (12.14): where it landed, rather than at the end.
+      reportErrors(order ? pinning.then(() => api.chats.orderPinned(order)) : pinning)
       toast(`Pinned “${chat.title}”.`, {
         action: { label: 'Undo', onClick: () => reportErrors(api.chats.unpin(chat.id)) },
       })

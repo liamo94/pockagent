@@ -38,6 +38,29 @@ export function movePinned(ids: string[], id: string, target: string, after: boo
   return [...rest.slice(0, at), id, ...rest.slice(at)]
 }
 
+/** Where a dragged chat is over in the sidebar (12.14): a pinned row's top or bottom half, the Pinned section's start (its heading, or the drop area when nothing is pinned) or end, or the list below. */
+export type PinTarget = { id: string; after: boolean } | 'start' | 'end' | 'list'
+
+/** What dropping a chat does: reorder Pinned, pin it into Pinned in this order, or unpin it. */
+export type PinDrop = { type: 'order'; ids: string[] } | { type: 'pin'; ids: string[] } | { type: 'unpin' }
+
+/**
+ * What dropping chat `id` on `target` does (12.14), given the pinned chats' order. A chat dropped
+ * into Pinned is pinned where it lands; a pinned one dropped on the list below is unpinned. Null
+ * when nothing would change: a chat that isn't pinned dropped on the list, or a pinned one
+ * dropped where it already is.
+ */
+export function pinDrop(pinned: string[], id: string, target: PinTarget): PinDrop | null {
+  const isPinned = pinned.includes(id)
+  if (target === 'list') return isPinned ? { type: 'unpin' } : null
+  const ids = isPinned ? pinned : [...pinned, id]
+  const [over, after] =
+    target === 'start' ? [ids[0], false] : target === 'end' ? [ids.at(-1), true] : [target.id, target.after]
+  const next = over ? movePinned(ids, id, over, after) : ids
+  if (!isPinned) return { type: 'pin', ids: next }
+  return next.some((x, i) => x !== pinned[i]) ? { type: 'order', ids: next } : null
+}
+
 /** Moves a chat to the front of a list of chat IDs, most recently opened first. */
 export const touchRecent = (recent: string[], chatId: string): string[] => [
   chatId,

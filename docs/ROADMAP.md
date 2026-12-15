@@ -214,9 +214,12 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
     after, it says "Thought for 12s", saved with the reply. The quick answer waits the same way.
     As first written: A calmer waiting state before the first words than a bare spinner, with
     "Thinking" while the model reasons.
-14. **Sidebar and composer motion.** Sidebar rows animate when a chat is added, archived,
-    restored or deleted; the composer grows and shrinks smoothly as you type; attachments animate
-    in and out. With the rows:
+14. **Sidebar and composer motion.** Done (12.14): rows slide and fade as chats come, go and
+    move (`@formkit/auto-animate`, still while you search), the composer eases to its height in
+    120 ms, and attachment chips come and go like menus; any row drags into Pinned where the
+    line shows, or out of it to unpin. As first written: Sidebar rows animate when a chat is
+    added, archived, restored or deleted; the composer grows and shrinks smoothly as you type;
+    attachments animate in and out. With the rows:
     - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
       the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
 15. **Faster first words.** Warm up connections (DNS, TCP and TLS to the chat's provider) when the
