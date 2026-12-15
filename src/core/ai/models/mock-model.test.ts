@@ -40,7 +40,16 @@ describe('MockModel', () => {
     expect(text).toBe('Done thinking. Here is the answer.')
   })
 
-  it('thinks at the level it’s sent, stepping Max down to High as a provider would', async () => {
+  it('thinks without showing the thought, as OpenAI does, when think-hidden', async () => {
+    const result = streamText({ model, prompt: 'think-hidden', maxRetries: 0 })
+    const types = []
+    for await (const part of result.fullStream) types.push(part.type)
+    expect(types).toContain('reasoning-start')
+    expect(types).not.toContain('reasoning-delta')
+    expect(await result.text).toContain('only its time shows')
+  })
+
+  it('thinks at the level it’s sent,stepping Max down to High as a provider would', async () => {
     const result = streamText({ model, prompt: 'hello', reasoning: 'max', include: { requestBody: true } })
     let reasoning = ''
     for await (const part of result.fullStream) if (part.type === 'reasoning-delta') reasoning += part.text

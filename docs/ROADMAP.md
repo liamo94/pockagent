@@ -55,14 +55,14 @@ the end-of-phase review):
 - **B. The look:** 7 to 11, then 21, and Review 2. xAI (9) follows the logos (8), so it brings
   its own.
 - **C. Motion and speed:** 12 to 15, and Review 3.
-- **D. First run, the window and settings:** 16 to 20, then 22 to 26, and the end-of-phase
+- **D. First run, the window and settings:** 16 to 20, then 22 to 27, and the end-of-phase
   review. Settings' sections (20) follow the appearance settings (18), which add rows to them, and
   come before tools per model (22), which adds a page to them.
 
 20 and 21 came from 12.1's scores: they cover what no other task did. 22 came from asking which
-models can search (Liam, 15 December 2026), and 23 and 24 from Review 2's scores. 25 and 26, and
-the additions to 18 and 19 marked "from Liam's list", came from Liam's list of ideas on 15
-December 2026; where they go in group D is his to say.
+models can search (Liam, 15 December 2026), 23 and 24 from Review 2's scores, and 27 from Review
+3. 25 and 26, and the additions to 18 and 19 marked "from Liam's list", came from Liam's list of
+ideas on 15 December 2026; where they go in group D is his to say.
 
 Animations stay under 200 ms, and with Reduce Motion they only fade (12.2). A PR that changes how
 something looks shows it before and after, in light and dark and in the small and expanded window,
@@ -94,29 +94,32 @@ each round with `scripts/screenshots/` (DECISIONS, Polish checkpoints). The scor
 `docs/scorecard/<round>.json`.
 
 Scores at the baseline (12.1), then at Review 1 (after group A's foundations), then at Review 2
-(after group B's look). No page has reached 8 on anything yet, and no box is ticked: the new theme,
-logos and sweep moved few numbers on this strict scale, and fresh scorers vary by a point either way.
+(after group B's look), then at Review 3 (after group C's motion and speed). No page has reached 8
+on anything yet, and no box is ticked: the new theme, logos and sweep moved few numbers on this
+strict scale, fresh scorers vary by a point either way, and group C's motion doesn't show in
+still screenshots (Review 3 checked it live instead).
 
-- [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5
+- [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5
 - [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7,
-  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
+  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
 - [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
-  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7
-- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6
-- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7
-- [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5, then 7 · 7 · 7 · 6
+  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7, then 6 · 7 · 6 · 6
+- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 7
+- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
+- [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5, then 7 · 7 · 7 · 6, then
+  7 · 7 · 7 · 6
 - [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5,
-  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5
+  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
 - [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
 - [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5, then
-  6 · 5 · 6 · 5
+  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5
 - [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5
-- [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5
-- [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6
-- [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4
-- [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
+- [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5, then 6 · 6 · 7 · 5
+- [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6, then 6 · 6 · 6 · 6
+- [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4, then 6 · 5 · 6 · 4
+- [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6
 
 ### Tasks
 
@@ -358,6 +361,19 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
     replies on `suspend`, and on `resume` say "Stopped when your Mac slept" with Retry, or carry
     on by itself where that's safe (a harness's session can resume where it stopped). Concept
     page: streaming, on what a dropped stream costs.
+27. **Calmer red, firmer edges, and the wait said out loud** (from Review 3).
+    - **Red means too much.** It marks switches that are on, the selected chat and ⌘K row, Delete,
+      errors and the brand, so the blind scorer read an enabled setting as a warning. Try switches
+      in the primary buttons' black or white, or a quieter selection, alongside 18's accent colour.
+    - **Edges under 3:1.** A field's border is about 1.4:1 against its background (`--input`), an
+      outlined button's about 1.2:1 and the composer's 1.7:1 in light. 12.7 checked text and
+      switches, not these, and WCAG asks 3:1 where the edge is what shows there's a control. Raise
+      them or give fields a fill, and keep Increase Contrast stronger still.
+    - **VoiceOver and the wait.** The waiting line is a `role="status"` that appears with its
+      words already in it, which VoiceOver often doesn't read, and a chat's "Thinking…" isn't in a
+      live region at all. Say both through `ReplyAnnouncer`, once each, and check with VoiceOver.
+    - **The quick answer from an open window.** Asked while the window shows, it jumps from the
+      chat to the bar: 12.12 animates it only from hidden. Fade through, as ↩ does the other way.
 
 ## Ongoing: accessibility
 

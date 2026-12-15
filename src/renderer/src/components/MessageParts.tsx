@@ -469,7 +469,10 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
         title="The model kept its thinking to itself"
         className="flex items-center gap-1.5 rounded-lg border bg-card/50 px-2.5 py-1.5 text-xs text-muted-foreground"
       >
+        {/* Where a thought you can open has its chevron, so the icons line up. */}
+        <span className="size-3.5 shrink-0" />
         {heading}
+        <span className="sr-only">, kept to itself by the model</span>
       </div>
     )
   }

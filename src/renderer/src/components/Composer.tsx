@@ -700,6 +700,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       ref={toastsAbove}
       className="relative px-3 pb-3"
       onDragOver={(e) => {
+        // Only files attach: not a chat dragged from the sidebar (12.14), nor text.
+        if (!e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         setDragging(true)
       }}

@@ -39,6 +39,10 @@ So since 12.15 (`core/ai/latency.ts`):
 
 - **Connections stay open a minute** (`keepConnectionsOpen`): undici's global dispatcher keeps an
   idle one for 60 s. A server that says it keeps them for less still wins.
+  - **Why a minute is safe:** if a server closed an idle connection first, a request could be
+    written into it just as it closed, and fail. Review 3 opened one to each provider (no key)
+    and left it idle: Anthropic, OpenAI, Gemini, xAI and OpenRouter all still had it open after
+    150 s, and none sends a `Keep-Alive` header saying how long it would wait.
 - **The window opens one** (`warmConnection`): when the window opens, and again as you start
   typing if it has gone, main sends a GET to one of the provider's own URLs (its definition's
   `warmUrl`), with no key and no body. The small error that comes back is read and thrown away,
