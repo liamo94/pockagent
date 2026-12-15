@@ -2,7 +2,17 @@ import type { ComponentType } from 'react'
 import type { PalettePage } from '@/lib/store'
 import { ChatInfoPage } from '../ChatInfoPage'
 import { ShortcutsPage } from '../ShortcutsPage'
-import { AppearancePage, LinkPage, PinsPage, PromptList, RenamePage, ShapePage, ThemePage } from './chat-pages'
+import {
+  AppearancePage,
+  LinkPage,
+  PinsPage,
+  PromptList,
+  RenamePage,
+  ShapePage,
+  ThemePage,
+  WindowOpensPage,
+  WindowSizePage,
+} from './chat-pages'
 import { MessageActionsPage } from './actions'
 import { ClipboardHistoryPage } from './clipboard-history-page'
 import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
@@ -81,6 +91,8 @@ export const PAGES: Record<PalettePage, Page> = {
   },
   appearance: { placeholder: 'Choose an appearance…', Body: AppearancePage },
   theme: { placeholder: 'Choose a theme…', Body: ThemePage },
+  'window-size': { placeholder: 'Choose a size…', Body: WindowSizePage },
+  'window-opens': { placeholder: 'Where should it open?', Body: WindowOpensPage },
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },

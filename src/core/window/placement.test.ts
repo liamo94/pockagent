@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, EDGE_MARGIN } from './placement'
+import { clamp, EDGE_MARGIN, resized, screensKey, stepped } from './placement'
 
 const screen = { x: 0, y: 25, width: 1000, height: 700 }
 
@@ -35,5 +35,47 @@ describe('clamp', () => {
 
   it('can go right up to the edge, for where you left it', () => {
     expect(clamp({ x: -10, y: 25, width: 400, height: 300 }, screen, 0)).toMatchObject({ x: 0, y: 25 })
+  })
+})
+
+describe('resized and stepped (12.17)', () => {
+  const area = { x: 0, y: 25, width: 1440, height: 875 }
+  const window = { x: 500, y: 200, width: 440, height: 580 }
+  const min: [number, number] = [360, 320]
+
+  it('takes a preset about its centre', () => {
+    expect(resized(window, { width: 520, height: 760 }, area, min)).toEqual({ x: 460, y: 110, width: 520, height: 760 })
+  })
+
+  it('takes a share of the screen: the small window only in height', () => {
+    expect(resized(window, { share: 60, heightOnly: true }, area, min)).toMatchObject({ width: 440, height: 525 })
+    expect(resized(window, { share: 60, heightOnly: false }, area, min)).toMatchObject({ width: 864, height: 525 })
+    // The whole screen, without the margin.
+    expect(resized(window, { share: 100, heightOnly: false }, area, min)).toEqual(area)
+  })
+
+  it('stays on screen and no smaller than the minimum', () => {
+    expect(resized(window, { width: 2000, height: 2000 }, area, min)).toEqual({
+      x: EDGE_MARGIN,
+      y: 25 + EDGE_MARGIN,
+      width: 1440 - 2 * EDGE_MARGIN,
+      height: 875 - 2 * EDGE_MARGIN,
+    })
+    expect(resized(window, { width: 100, height: 100 }, area, min)).toMatchObject({ width: 360, height: 320 })
+  })
+
+  it('steps 10% bigger, or back as much smaller', () => {
+    const bigger = stepped(window, 1, 0.1, area, min)
+    expect(bigger).toMatchObject({ width: 484, height: 638 })
+    expect(stepped(bigger, -1, 0.1, area, min)).toMatchObject({ width: 440, height: 580 })
+  })
+})
+
+describe('screensKey', () => {
+  it('is the same for the same screens in any order', () => {
+    const a = { x: 0, y: 0, width: 1440, height: 900 }
+    const b = { x: 1440, y: 0, width: 2560, height: 1440 }
+    expect(screensKey([a, b])).toBe(screensKey([b, a]))
+    expect(screensKey([a])).not.toBe(screensKey([a, b]))
   })
 })

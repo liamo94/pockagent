@@ -139,6 +139,11 @@ export const settingsSchema = z
     translateTo: z.string().trim().min(1).default('English').catch('English'),
     /** The colours (12.7): pockagent's black and red, or Mangle's teal. */
     theme: z.enum(['pockagent', 'mangle']).default('pockagent').catch('pockagent'),
+    /**
+     * Where the window opens from a hotkey (12.17): at the cursor, where you left it, centred on
+     * the screen you're on, or under the menu bar icon. Clicking the icon always opens under it.
+     */
+    windowOpens: z.enum(['cursor', 'last', 'centre', 'tray']).default('cursor').catch('cursor'),
     /** Wrap long lines in code blocks rather than scrolling sideways. Every block's Wrap button flips it. */
     wrapCode: z.boolean().default(false).catch(false),
     /** Global shortcuts per command ID. */
@@ -270,6 +275,7 @@ export const settingsSchema = z
 
 export type Settings = z.output<typeof settingsSchema>
 export type Appearance = Settings['appearance']
+export type WindowOpens = Settings['windowOpens']
 export type Theme = Settings['theme']
 
 /** Reads settings from anything (a parsed file, a patch merged over the current settings). */

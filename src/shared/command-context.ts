@@ -343,6 +343,7 @@ export function commandContext(s: CommandState): CommandContext {
     webSearch: onScreen ? webSearchOn(s) : null,
     appearance: s.settings?.appearance ?? 'system',
     theme: s.settings?.theme ?? 'pockagent',
+    windowOpens: s.settings?.windowOpens ?? 'cursor',
     editor: s.settings?.editor ?? 'default',
   }
 }

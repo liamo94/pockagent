@@ -1,5 +1,14 @@
 import { join } from 'node:path'
-import { app, Menu, nativeImage, nativeTheme, Tray, type MenuItemConstructorOptions, type NativeImage } from 'electron'
+import {
+  app,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  Tray,
+  type MenuItemConstructorOptions,
+  type NativeImage,
+  type Rectangle,
+} from 'electron'
 import { isBusy, needsYou, statusLabel, type ChatStatus } from '@shared/chat-status'
 import { timeAgo } from '@shared/format'
 import type { CommandId } from '@shared/commands'
@@ -55,6 +64,11 @@ export class TrayIcon {
     this.tray.on('right-click', () => void this.showMenu())
     // Coloured-dot icons come in light-bar and dark-bar versions.
     nativeTheme.on('updated', () => this.render())
+  }
+
+  /** Where the icon is in the menu bar, for a window that opens under it (12.17). */
+  bounds(): Rectangle {
+    return this.tray.getBounds()
   }
 
   setStatuses(statuses: Record<string, ChatStatus>): void {

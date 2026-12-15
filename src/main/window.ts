@@ -13,8 +13,10 @@ import {
 import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
-import { clamp } from '@core/window/placement'
+import { clamp, resized, screensKey, stepped } from '@core/window/placement'
 import { PREVIEW_SCHEME } from '@shared/html-preview'
+import type { WindowOpens } from '@shared/settings'
+import { WINDOW_PRESETS, WINDOW_STEP, type WindowSize } from '@shared/window-size'
 import { fadeOpacity, growOrigin, HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { platform } from './platform'
 
@@ -75,6 +77,9 @@ export class ChatWindow {
   private listening = false
   private waiting: AppEvent[] = []
   private shownListeners: ((back: boolean) => void)[] = []
+  /** Where a hotkey opens it (12.17), from Settings, and where the menu bar icon is, if it's there. */
+  private opens: () => WindowOpens = () => 'cursor'
+  private trayBounds: () => Rectangle | null = () => null
 
   constructor(private state: AppState) {
     this.pinned = state.pinned()
@@ -223,6 +228,43 @@ export class ChatWindow {
     for (const event of this.waiting.splice(0)) this.send(event)
   }
 
+  /** Where a hotkey opens the window (12.17): Settings' choice, and the menu bar icon for "Under the menu bar icon". */
+  placeBy(opens: () => WindowOpens, trayBounds: () => Rectangle | null): void {
+    this.opens = opens
+    this.trayBounds = trayBounds
+  }
+
+  /** A size from ⌘K (12.17): a preset for the window it is now, or a share of the screen. */
+  resizeTo(size: WindowSize): void {
+    if (this.quick) return
+    const [width, height] = 'preset' in size ? WINDOW_PRESETS[this.mode][size.preset] : [0, 0]
+    this.resizeWith((current, area) =>
+      resized(
+        current,
+        'preset' in size ? { width, height } : { share: size.share, heightOnly: this.mode === 'compact' },
+        area,
+        [...MIN_SIZE],
+      ),
+    )
+  }
+
+  /** ⌃⌘= and ⌃⌘− (12.17): a step bigger or smaller about its centre. */
+  step(direction: 1 | -1): void {
+    if (this.quick) return
+    this.resizeWith((current, area) => stepped(current, direction, WINDOW_STEP, area, [...MIN_SIZE]))
+  }
+
+  /** At once, not animated, so a held key keeps up; the resize listener keeps the size for this mode. */
+  private resizeWith(next: (current: Rectangle, area: Rectangle) => Rectangle): void {
+    const current = this.win.getBounds()
+    this.win.setBounds(next(current, screen.getDisplayMatching(current).workArea))
+  }
+
+  /** The screens as they're arranged now, for "Where you left it". */
+  private screens(): string {
+    return screensKey(screen.getAllDisplays().map((d) => d.bounds))
+  }
+
   /** `back` when it's coming back after getting out of the way (pickScreenshot), rather than opening. */
   show(anchor: Anchor = { type: 'cursor' }, { back = false } = {}): void {
     const returning = this.stopHiding()
@@ -281,6 +323,11 @@ export class ChatWindow {
     this.hiding = () => {
       this.hiding = undefined
       this.stopFade()
+      // For "Where you left it" (12.17); the answer view's place isn't the window's.
+      if (!this.quick) {
+        const { x, y } = this.win.getBounds()
+        this.state.setWindowPlace(this.mode, this.screens(), [x, y])
+      }
       this.win.hide()
       // Opaque again while hidden, in case anything shows it other than reveal.
       this.win.setOpacity(1)
@@ -452,6 +499,17 @@ export class ChatWindow {
 
   private place(anchor: Anchor): void {
     this.growFrom = null
+    // A hotkey opens it where Settings says (12.17); the menu bar icon always opens under itself.
+    const opens = anchor.type === 'cursor' ? this.opens() : null
+    const tray = opens === 'tray' ? this.trayBounds() : null
+    if (tray) anchor = { type: 'tray', bounds: tray }
+    const left = opens === 'last' ? this.state.windowPlace(this.mode, this.screens()) : null
+    if (left) {
+      const [width, height] = this.state.windowSize(this.mode)
+      const at = { x: left[0], y: left[1], width, height }
+      this.win.setBounds(clamp(at, screen.getDisplayMatching(at).workArea, 0))
+      return
+    }
     if (anchor.type === 'same') {
       // Still on a screen, in case one was unplugged meanwhile. No margin: it's where you left it.
       const current = this.win.getBounds()
@@ -470,10 +528,12 @@ export class ChatWindow {
     }
     const cursor = screen.getCursorScreenPoint()
     const area = screen.getDisplayNearestPoint(cursor).workArea
-    const x = this.expanded ? area.x + (area.width - width) / 2 : cursor.x - width / 2
-    const y = this.expanded ? area.y + (area.height - height) / 2 : cursor.y - height / 2
+    // The expanded window always opens centred, on the screen you're on, and so does "Centred".
+    const centred = this.expanded || opens === 'centre'
+    const x = centred ? area.x + (area.width - width) / 2 : cursor.x - width / 2
+    const y = centred ? area.y + (area.height - height) / 2 : cursor.y - height / 2
     this.win.setBounds(clamp({ x: Math.round(x), y: Math.round(y), width, height }, area))
-    // The expanded window opens centred, so it grows from its centre.
-    if (!this.expanded) this.growFrom = cursor
+    // One that opens centred grows from its centre.
+    if (!centred) this.growFrom = cursor
   }
 }

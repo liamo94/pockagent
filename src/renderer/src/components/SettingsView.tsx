@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { isExtraKey } from '@shared/accounts'
 import { quickModelFor } from '@shared/command-context'
 import { shortPath } from '@shared/folders'
-import { COMMANDS, GLOBAL_COMMANDS } from '@shared/commands'
+import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
@@ -33,6 +33,7 @@ import type {
   Settings,
   TranscriptionLanguages,
   Theme,
+  WindowOpens,
   UsageEntry,
   BackupChoice,
 } from '@shared/types'
@@ -810,6 +811,25 @@ export function SettingsView() {
               value={settings.theme}
               onChange={(theme) => update({ theme })}
             />
+          </Row>
+          <Row label="Window opens" hint="Where a shortcut opens it. The menu bar icon always opens it under itself">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <MenuButton>{WINDOW_OPENS_NAMES[settings.windowOpens]}</MenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={settings.windowOpens}
+                  onValueChange={(windowOpens) => update({ windowOpens: windowOpens as WindowOpens })}
+                >
+                  {Object.entries(WINDOW_OPENS_NAMES).map(([id, name]) => (
+                    <DropdownMenuRadioItem key={id} value={id}>
+                      {name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </Row>
           <Row label="Wrap long lines in code" hint="Or press Wrap on any code block that scrolls sideways">
             <Switch checked={settings.wrapCode} onCheckedChange={(wrapCode) => update({ wrapCode })} />

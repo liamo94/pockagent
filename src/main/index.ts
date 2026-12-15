@@ -211,6 +211,8 @@ async function start(): Promise<void> {
       'toggle-window': () => chatWindow.toggle(),
       'toggle-expanded': () => chatWindow.toggleExpanded(),
       'toggle-pinned': () => chatWindow.togglePinned(),
+      'grow-window': () => chatWindow.step(1),
+      'shrink-window': () => chatWindow.step(-1),
       'hide-window': () => chatWindow.hide(true),
       ...quickActions(chatWindow, emit),
       'open-data-folder': () => void shell.openPath(dataDir),
@@ -336,6 +338,10 @@ async function start(): Promise<void> {
       emit({ type: 'settings-changed', settings: resolveSettings(next, dev) })
     },
   })
+  chatWindow.placeBy(
+    () => settings.settings.windowOpens,
+    () => tray.bounds(),
+  )
 
   // Tools the model can use (Phase 9), and your answers when one asks first (9.1): fetching a
   // page (9.4), which asks per site. Mock's tool is for trying them in development; only Mock's

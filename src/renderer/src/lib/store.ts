@@ -107,6 +107,8 @@ export type PalettePage =
   | 'costs'
   | 'appearance'
   | 'theme'
+  | 'window-size'
+  | 'window-opens'
   | 'shortcuts'
   | 'info'
   | 'prompt'

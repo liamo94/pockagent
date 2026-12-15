@@ -15,6 +15,11 @@ interface State {
   /** Last fetched model lists, so the picker works instantly and offline. */
   models: Partial<Record<ProviderId, ModelInfo[]>>
   windowSizes: Record<WindowMode, [number, number]>
+  /**
+   * Where you left the small and the expanded window (12.17), for "Where you left it": by mode,
+   * then by screen arrangement (core/window/placement.ts screensKey).
+   */
+  windowPlaces: Partial<Record<WindowMode, Record<string, [number, number]>>>
   /** The window is pinned: it stays when you click into another app, until you unpin it. */
   pinned: boolean
   /** How to reach providers that don't use an API key, e.g. where `claude` is installed. */
@@ -46,6 +51,7 @@ interface State {
 const DEFAULT_STATE: State = {
   models: {},
   windowSizes: { compact: [440, 580], expanded: [980, 700] },
+  windowPlaces: {},
   pinned: false,
   connections: {},
   picks: {},
@@ -102,6 +108,16 @@ export class AppState {
 
   setWindowSize(mode: WindowMode, size: [number, number]): void {
     this.state.windowSizes[mode] = size
+    this.save()
+  }
+
+  /** Where the window was left (12.17) on these screens, or null. */
+  windowPlace(mode: WindowMode, screens: string): [number, number] | null {
+    return this.state.windowPlaces[mode]?.[screens] ?? null
+  }
+
+  setWindowPlace(mode: WindowMode, screens: string, place: [number, number]): void {
+    this.state.windowPlaces[mode] = { ...this.state.windowPlaces[mode], [screens]: place }
     this.save()
   }
 

@@ -7,7 +7,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { sidebarOrder } from './recent-chats'
-import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo, Theme } from './types'
+import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo, Theme, WindowOpens } from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
@@ -98,6 +98,7 @@ export interface CommandContext {
   webSearch: boolean | null
   appearance: Appearance
   theme: Theme
+  windowOpens: WindowOpens
   editor: EditorId
 }
 
@@ -139,6 +140,14 @@ export interface CommandDefinition {
 
 export const APPEARANCE_NAMES: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 export const THEME_NAMES: Record<Theme, string> = { pockagent: 'pockagent', mangle: 'Mangle' }
+
+/** Where the window opens from a hotkey (12.17), as Settings and ⌘K say it. */
+export const WINDOW_OPENS_NAMES: Record<WindowOpens, string> = {
+  cursor: 'At the cursor',
+  last: 'Where you left it',
+  centre: 'Centred',
+  tray: 'Under the menu bar icon',
+}
 
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
 /** A chat on screen with something in it to copy, export or find. */
@@ -339,6 +348,34 @@ export const COMMANDS = [
     runsIn: 'main',
     shortcut: 'Shift+Command+E',
     aliases: ['bigger', 'larger', 'maximise', 'maximize', 'fullscreen'],
+  },
+  // The window's size from the keyboard (12.17). ⌥⌘= and ⌥⌘− are macOS Zoom's, when it's on.
+  {
+    id: 'grow-window',
+    title: 'Make window bigger',
+    runsIn: 'main',
+    shortcut: 'Control+Command+=',
+    aliases: ['grow', 'enlarge'],
+  },
+  {
+    id: 'shrink-window',
+    title: 'Make window smaller',
+    runsIn: 'main',
+    shortcut: 'Control+Command+-',
+    aliases: ['reduce window'],
+  },
+  {
+    id: 'choose-window-size',
+    title: 'Window size…',
+    runsIn: 'window',
+    aliases: ['resize', 'small', 'medium', 'large'],
+  },
+  {
+    id: 'choose-window-opens',
+    title: 'Window opens…',
+    label: (ctx) => `Window opens: ${WINDOW_OPENS_NAMES[ctx.windowOpens]}`,
+    runsIn: 'window',
+    aliases: ['position', 'where it opens', 'cursor', 'centre', 'center', 'menu bar'],
   },
   {
     id: 'toggle-sidebar',

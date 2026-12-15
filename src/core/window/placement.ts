@@ -30,3 +30,54 @@ export function clamp(rect: Rect, area: Rect, margin = EDGE_MARGIN): Rect {
     y: Math.max(inner.y, Math.min(rect.y, inner.y + inner.height - height)),
   }
 }
+
+/**
+ * The window at `size` (12.17), keeping its centre where it is, inside the screen and no smaller
+ * than `min`. `size` is a preset's width and height, or a share of the screen: of the expanded
+ * window's width and height, but only of the small window's height, so it stays a column.
+ */
+export function resized(
+  current: Rect,
+  size: { width: number; height: number } | { share: number; heightOnly: boolean },
+  area: Rect,
+  min: [number, number],
+): Rect {
+  const target =
+    'share' in size
+      ? {
+          width: size.heightOnly ? current.width : Math.round((area.width * size.share) / 100),
+          height: Math.round((area.height * size.share) / 100),
+        }
+      : size
+  const width = Math.max(min[0], target.width)
+  const height = Math.max(min[1], target.height)
+  const centred = {
+    x: Math.round(current.x + (current.width - width) / 2),
+    y: Math.round(current.y + (current.height - height) / 2),
+    width,
+    height,
+  }
+  // A share of 100% is the whole usable screen, so no margin to keep there.
+  return clamp(centred, area, 'share' in size && size.share >= 100 ? 0 : EDGE_MARGIN)
+}
+
+/**
+ * One step bigger (`direction` 1) or smaller (-1) about its centre, as ⌃⌘= and ⌃⌘− do (12.17):
+ * `step` (0.1) bigger, or as much smaller, so a step each way comes back to the same size.
+ */
+export function stepped(current: Rect, direction: 1 | -1, step: number, area: Rect, min: [number, number]): Rect {
+  const factor = direction > 0 ? 1 + step : 1 / (1 + step)
+  const size = { width: Math.round(current.width * factor), height: Math.round(current.height * factor) }
+  return resized(current, size, area, min)
+}
+
+/**
+ * The screens as they're arranged, as a key: "Where you left it" (12.17) remembers a place for
+ * each arrangement, so the window you left on a monitor that's gone opens where it was on the
+ * laptop's own screen.
+ */
+export const screensKey = (screens: Rect[]): string =>
+  screens
+    .map((s) => `${s.x},${s.y},${s.width}x${s.height}`)
+    .sort()
+    .join(';')
