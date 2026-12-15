@@ -6,6 +6,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { FieldError } from './ErrorBox'
 import { ConfirmButton, Row } from './SettingsParts'
+import { ProviderLogo } from './ProviderLogo'
 
 /**
  * Connects an app serving models on this Mac (Ollama, LM Studio): it's looked for at the address
@@ -61,7 +62,10 @@ export function LocalProviderRow({ provider }: { provider: LocalProviderInfo }) 
   if (editing) {
     return (
       <div className="px-3.5 py-3">
-        <p className="mb-1 font-medium">{provider.name}</p>
+        <p className="mb-1 flex items-center gap-2.5 font-medium">
+          <ProviderLogo logo={provider.logo} className="size-4" />
+          {provider.name}
+        </p>
         <ConnectLocalProvider provider={provider} onConnected={() => setEditing(false)} />
         <button
           type="button"
@@ -76,6 +80,7 @@ export function LocalProviderRow({ provider }: { provider: LocalProviderInfo }) 
   return (
     <Row
       label={provider.name}
+      icon={<ProviderLogo logo={provider.logo} className="size-4" />}
       hint={[`${provider.status} · ${provider.models.length} models on this Mac`, !starting && problem]
         .filter(Boolean)
         .join('. ')}

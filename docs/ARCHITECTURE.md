@@ -222,7 +222,9 @@ from before, the same way. Until the restart, a restore waits in `restore.json`,
 ## Adding things
 
 **A provider.** Add a file to `core/ai/models/providers/` that exports an `ApiKeyProvider`, a
-`CliProvider` or a `LocalProvider`, and list it in `providers/index.ts`. Set `cacheBreakpoints` if
+`CliProvider` or a `LocalProvider`, and list it in `providers/index.ts`. Give it a `logo`: SVG path
+data on a 24-unit square, filled (a brand mark, checked against its owner's logo rules) or drawn as
+`lines` (a generic icon), which the UI draws in the text colour (12.8). Set `cacheBreakpoints` if
 it only caches a prompt where the request marks it, as Anthropic does, and `holdsToSchema: false`
 if it can't take a JSON Schema, so structured replies are asked for in words. Give it a
 `shortList` if it has more models than a picker can show, as OpenRouter does: the pickers list

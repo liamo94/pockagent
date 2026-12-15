@@ -25,6 +25,7 @@ const label = { kind: 'reply', chatId: 'chat' } as const
 const keyed: ApiKeyProvider = {
   id: 'keyed',
   name: 'Keyed',
+  logo: { d: '' },
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://example.com',
@@ -39,6 +40,7 @@ const keyed: ApiKeyProvider = {
 const cli: CliProvider<{ account: string }> = {
   id: 'cli',
   name: 'Some CLI',
+  logo: { d: '' },
   auth: 'cli',
   billing: 'plan',
   about: 'Uses your plan.',
@@ -464,6 +466,7 @@ describe('ProviderRegistry', () => {
     const local: LocalProvider = {
       id: 'local',
       name: 'Local',
+      logo: { d: '' },
       auth: 'local',
       billing: 'local',
       about: 'On this Mac.',

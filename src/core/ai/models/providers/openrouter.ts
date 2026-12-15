@@ -3,11 +3,16 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { wrapLanguageModel } from 'ai'
 import { isRouterClaude } from '@shared/cache-warmth'
 import { strictSchema } from '@shared/structured'
-import type { ModelInfo, ModelPrice, PriceTier, ReasoningLevel } from '@shared/types'
+import type { ModelInfo, ModelPrice, PriceTier, ProviderLogo, ReasoningLevel } from '@shared/types'
 import { atDefault, withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
 import { thinksByDefault } from './anthropic'
 import { getJson } from './http'
+
+/** OpenRouter's mark, from Lobe Icons (MIT), drawn in the text colour (12.8). */
+const LOGO: ProviderLogo = {
+  d: 'M18.654 3.87a5.087 5.087 0 110 10.174L23.7 19.09c.64.641.187 1.737-.72 1.737H8.48a8.479 8.479 0 010-16.958h10.175zM8.479 7.26a5.087 5.087 0 100 10.176 5.087 5.087 0 000-10.175z',
+}
 
 /** What OpenRouter's model list says about each model. Prices are strings, in USD a token. */
 interface RouterModel {
@@ -204,6 +209,7 @@ const API = 'https://openrouter.ai/api/v1'
 export const openrouter: ApiKeyProvider = {
   id: 'openrouter',
   name: 'OpenRouter',
+  logo: LOGO,
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://openrouter.ai/settings/keys',

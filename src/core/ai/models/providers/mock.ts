@@ -1,5 +1,6 @@
 import { jsonSchema } from 'ai'
 import { KnownError } from '../../errors'
+import type { ProviderLogo } from '@shared/types'
 import type { ApiKeyProvider, CliProvider, WebSearch } from '../definition'
 import { MOCK_LIMITS, MockModel, MockTranscriptionModel } from '../mock-model'
 
@@ -7,6 +8,12 @@ import { MOCK_LIMITS, MockModel, MockTranscriptionModel } from '../mock-model'
  * Scripted replies and errors on demand, for trying the app for free. Main only lists it in dev
  * builds. It borrows the CLI sign-in shape because that's a Connect button with nothing to paste.
  */
+/** A flask, from Lucide (ISC), for a provider that's only there to try things (12.8). */
+const LOGO: ProviderLogo = {
+  d: 'M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2 M6.453 15h11.094 M8.5 2h7',
+  lines: true,
+}
+
 /**
  * Mock's own web search (9.4): a server tool, like Anthropic's, that Mock "runs" on its side when a
  * message starts with "search", returning made-up results. Priced like Anthropic's, $0.01 a search.
@@ -27,6 +34,7 @@ const mockSearch: WebSearch = {
 export const mock: CliProvider<{ connectedAt: number }> = {
   id: 'mock',
   name: 'Mock',
+  logo: LOGO,
   auth: 'cli',
   billing: 'plan',
   // Its `no-credit` error copies Anthropic's, so it sends you to the same place.
@@ -72,6 +80,7 @@ export const mock: CliProvider<{ connectedAt: number }> = {
 export const mockApi: ApiKeyProvider = {
   id: 'mock-api',
   name: 'Mock API',
+  logo: LOGO,
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://github.com/liamo94/pockagent',

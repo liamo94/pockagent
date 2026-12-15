@@ -5,6 +5,7 @@ import { AddKeyForm } from './AddKeyForm'
 import { ConnectCliProvider } from './ConnectCliProvider'
 import { ConnectLocalProvider } from './LocalProvider'
 import { Mascot } from './Mascot'
+import { ProviderLogo } from './ProviderLogo'
 
 /** First run: nothing connected yet, so offer a key, Claude Code or a local app right here instead of in Settings. */
 export function Welcome() {
@@ -24,7 +25,10 @@ export function Welcome() {
           <div key={p.id}>
             <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
               <div className="h-px flex-1 bg-border" />
-              or use {p.name}
+              <span className="flex items-center gap-1.5">
+                <ProviderLogo logo={p.logo} className="size-3" />
+                or use {p.name}
+              </span>
               <div className="h-px flex-1 bg-border" />
             </div>
             <ConnectCliProvider provider={p} onConnected={focusComposer} />
@@ -40,7 +44,10 @@ export function Welcome() {
         <div className="flex flex-col gap-4">
           {localProviders.map((p) => (
             <div key={p.id}>
-              <p className="mb-1 text-xs font-medium">{p.name}</p>
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-medium">
+                <ProviderLogo logo={p.logo} className="size-3" />
+                {p.name}
+              </p>
               <ConnectLocalProvider provider={p} onConnected={focusComposer} />
             </div>
           ))}

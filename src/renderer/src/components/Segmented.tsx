@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -13,7 +13,7 @@ export function Segmented<T extends string>({
   wide = false,
 }: {
   label: string
-  options: readonly { value: T; label: string }[]
+  options: readonly { value: T; label: string; icon?: ReactNode }[]
   value: T
   onChange: (value: T) => void
   /** Stretch to the row's width, each option taking an equal share. */
@@ -46,11 +46,12 @@ export function Segmented<T extends string>({
           tabIndex={o.value === value ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cn(
-            'rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground',
+            'flex items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground',
             wide && 'flex-1',
             o.value === value && 'bg-card text-foreground shadow-sm',
           )}
         >
+          {o.icon}
           {o.label}
         </button>
       ))}

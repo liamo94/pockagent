@@ -42,6 +42,7 @@ import { providerKind } from '@shared/accounts'
 import { isLocalAddress } from '@shared/local-only'
 import { HARNESSES } from '@shared/needs-harness'
 import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
+import { ProviderLogo } from './ProviderLogo'
 
 const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
   'Your plan': 'text-brand-text',
@@ -101,7 +102,7 @@ export function ModelRow({
   )
 }
 
-function PickerButton({ label, children }: { label: string; children: ReactNode }) {
+function PickerButton({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <DropdownMenuTrigger asChild>
       <button
@@ -109,6 +110,7 @@ function PickerButton({ label, children }: { label: string; children: ReactNode 
         aria-label={label}
         className="flex max-w-44 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
       >
+        {icon}
         <span className="truncate">{children}</span>
         <ChevronDownIcon className="size-3 shrink-0" />
       </button>
@@ -126,12 +128,15 @@ export function ProviderPicker() {
 
   return (
     <DropdownMenu>
-      <PickerButton label="Provider">{name ?? 'Provider'}</PickerButton>
+      <PickerButton label="Provider" icon={<ProviderLogo logo={current?.logo} className="size-3" />}>
+        {name ?? 'Provider'}
+      </PickerButton>
       <DropdownMenuContent side="top" align="start" className="w-64">
         {providers
           .filter((p) => p.connected)
           .map((p) => (
             <DropdownMenuItem key={p.id} onSelect={() => void setProvider(p.id)}>
+              <ProviderLogo logo={p.logo} className="self-start mt-0.5" />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span>{p.name}</span>
                 <span className="text-2xs text-muted-foreground">{billingNote(p)}</span>

@@ -1,4 +1,4 @@
-import type { ModelInfo } from '@shared/types'
+import type { ModelInfo, ProviderLogo } from '@shared/types'
 import { AppleModel } from '../../harness/helper/apple-model'
 import { helperAt, type RunHelper } from '../../harness/helper/helper'
 import type { CliProvider } from '../definition'
@@ -15,6 +15,15 @@ export interface AppleConnection {
  * scales every image to the same size first (9.23). Other providers' count as IMAGE_TOKENS.
  */
 export const APPLE_IMAGE_TOKENS = 160
+
+/**
+ * A chip, from Lucide (ISC), not Apple's logo, which Apple doesn't let other apps use (12.8). Drawn
+ * as lines in the text colour.
+ */
+const LOGO: ProviderLogo = {
+  d: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M12 20v2 M12 2v2 M17 20v2 M17 2v2 M2 12h2 M2 17h2 M2 7h2 M20 12h2 M20 17h2 M20 7h2 M7 20v2 M7 2v2',
+  lines: true,
+}
 
 /** The window macOS 26 launched with, for a connection saved before pockagent asked. */
 const LAUNCH_WINDOW = 4096
@@ -61,6 +70,7 @@ export function appleIntelligence(helper: string): CliProvider<AppleConnection> 
   return {
     id: 'apple',
     name: 'Apple Intelligence',
+    logo: LOGO,
     auth: 'cli',
     billing: 'local',
     // The helper gives Apple's model no tools: Private Cloud Compute, which has room for them, needs

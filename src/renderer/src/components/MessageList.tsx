@@ -54,7 +54,15 @@ import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
 import { searchOver, textTokensOf } from '@shared/retrieval'
 import { formatTokens } from '@shared/format'
-import type { AttachmentMeta, ErrorAction, FinishReason, Message, ModelRef, RetryNote } from '@shared/types'
+import type {
+  AttachmentMeta,
+  ErrorAction,
+  FinishReason,
+  Message,
+  ModelRef,
+  ProviderLogo as ProviderLogoData,
+  RetryNote,
+} from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
 import {
@@ -96,6 +104,7 @@ import { ErrorBox } from './ErrorBox'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
+import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { SecretsBar } from './SecretsBar'
 
 /**
@@ -387,11 +396,13 @@ function UserMessage({
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
   const secretsStop = useSecretsStop()
   // As the composer does: the first Send says what secrets it found, the next masks them.
-  const edit = useInlineEdit(text, saveEdit, (draft) => {
-    const found = checkSecrets ? secretsIn(draft.trim()) : []
-    if (secretsStop.stops(sendSignature(draft.trim()), found)) return null
-    secretsStop.dismiss()
-    return found.length > 0 ? maskDraft(message.chatId, draft, []).text : draft
+  const edit = useInlineEdit(text, saveEdit, {
+    check: (draft) => {
+      const found = checkSecrets ? secretsIn(draft.trim()) : []
+      if (secretsStop.stops(sendSignature(draft.trim()), found)) return null
+      secretsStop.dismiss()
+      return found.length > 0 ? maskDraft(message.chatId, draft, []).text : draft
+    },
   })
   const editing = edit.draft !== null
   const secretsShown = editing ? secretsStop.shownFor(sendSignature(edit.draft!.trim())) : null
@@ -491,6 +502,8 @@ const ENDINGS: Partial<Record<FinishReason, { label: string; hint: string }>> = 
 
 interface Note {
   text: string
+  /** The logo of the model it names (12.8). */
+  logo?: ProviderLogoData
   hint?: string
   warn?: boolean
   /** Only on hover, like what the reply cost. */
@@ -523,10 +536,18 @@ function runAction(action: ErrorAction): void {
   } else state.openPalette('model')
 }
 
-/**
- * Copy for a reply: its Markdown and formatted text together, for the app it's pasted into to
- * pick (shared/formatted.ts), with a menu for either on its own.
- */
+/** A side-by-side reply's model, with its provider's logo (12.8). */
+function ModelLabel({ message, className }: { message: Message; className?: string }) {
+  const models = useStore((s) => s.models)
+  const logo = useProviderLogo(message.model?.providerId)
+  return (
+    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
+      <ProviderLogo logo={logo} className="size-3" />
+      <span className="truncate">{modelName(models, message.model)}</span>
+    </span>
+  )
+}
+
 /**
  * Two replies to your message, side by side (6.9): columns in the expanded window, A | B tabs in
  * the small one, with a dot on one still writing. Keep one and the chat carries on from it; the
@@ -535,7 +556,6 @@ function runAction(action: ErrorAction): void {
 function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: Message) => MessageBox }) {
   const expanded = useStore((s) => s.expanded)
   const busy = useBusy(pair[0].chatId)
-  const models = useStore((s) => s.models)
   const [tab, setTab] = useState(0)
   // The one you select (⌥↑) or find (⌘F) comes to the front, since only the front tab is on the page.
   const wanted = useStore((s) => pair.findIndex((m) => m.id === s.selectedMessageId || m.id === s.foundMessageId))
@@ -549,7 +569,7 @@ function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: M
   const column = (m: Message) => (
     <div key={m.id} {...box(m)} className={cn(MESSAGE_BOX, 'min-w-0 flex-1 border px-3 pt-2 pb-1')}>
       <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex-1 truncate font-medium">{modelName(models, m.model)}</span>
+        <ModelLabel message={m} className="flex-1 font-medium" />
         <Button size="xs" variant="outline" disabled={busy} onClick={() => keep(m)} title="Carry on from this reply">
           Keep
         </Button>
@@ -573,7 +593,7 @@ function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: M
               tab === i && 'bg-muted text-foreground',
             )}
           >
-            <span className="truncate">{modelName(models, m.model)}</span>
+            <ModelLabel message={m} />
             {m.status === 'streaming' && <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-brand" />}
           </button>
         ))}
@@ -884,6 +904,7 @@ function AssistantMessage({
   const recording = useRecording()
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
   const usage = usageLabel(message.usage)
+  const otherLogo = useProviderLogo(message.model?.providerId)
   // The composer already shows the chat's model; only name one that differs.
   const maybeNotes: (Note | false | null | undefined)[] = [
     message.status === 'stopped' && { text: 'Stopped' },
@@ -895,6 +916,7 @@ function AssistantMessage({
           ? `${modelName(models, message.model)} on ${providerLabel(message.model.providerId, providers, accounts ?? {})}`
           : modelName(models, message.model),
         hint: 'Written by a different model from the one this chat uses now',
+        logo: otherLogo,
       },
     // Said when the model was sent another level than asked, or the chat has moved on from it.
     chat && thinkingNote(message.reasoning, chat.reasoning),
@@ -1054,6 +1076,7 @@ function AssistantMessage({
                 )}
               >
                 {i > 0 && ' · '}
+                {note.logo && <ProviderLogo logo={note.logo} className="mr-1 inline size-3 align-[-2px]" />}
                 {note.text}
               </span>
             ))}

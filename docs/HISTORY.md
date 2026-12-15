@@ -664,3 +664,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   red, light and graphite dark, black or white buttons with red for the brand and what's
   selected, 13px UI text, and every pair passing WCAG AA. Mangle stays as a second theme
   (Settings → Appearance, "Theme: …" in ⌘K). #270
+- **12.8 Provider logos:** each provider's logo beside its name in the pickers, Settings, ⌘K, the
+  add-key form, the welcome screen and replies that name their model, carried on its definition;
+  a key's name can be cleared; and removing a key with chats offers to move them to another key
+  of the same provider. #PR

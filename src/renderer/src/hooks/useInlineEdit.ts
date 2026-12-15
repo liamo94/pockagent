@@ -6,7 +6,7 @@ export interface InlineEditState {
   setDraft(text: string): void
   /** Starts editing, from the current value. */
   start(): void
-  /** Stops editing, saving the draft unless it's empty or unchanged. */
+  /** Stops editing, saving the draft unless it's unchanged, or empty without `allowEmpty`. */
   save(): void
   cancel(): void
   /** Enter saves (Shift+Enter is left for a new line), Escape cancels. */
@@ -15,18 +15,19 @@ export interface InlineEditState {
 
 /**
  * Editing something in place: a chat's name, or your last message. `check` can change what's
- * saved, or return null to keep editing (a message's secrets, lib/secrets.ts).
+ * saved, or return null to keep editing (a message's secrets, lib/secrets.ts). `allowEmpty` saves
+ * an empty draft too, for a name you can clear (a key's, 12.8).
  */
 export function useInlineEdit(
   value: string,
   onSave: (text: string) => void,
-  check?: (draft: string) => string | null,
+  { check, allowEmpty = false }: { check?: (draft: string) => string | null; allowEmpty?: boolean } = {},
 ): InlineEditState {
   const [draft, setDraft] = useState<string | null>(null)
 
   const save = (): void => {
     if (draft === null) return
-    const changed = draft.trim() !== '' && draft !== value
+    const changed = (allowEmpty || draft.trim() !== '') && draft !== value
     const saved = changed && check ? check(draft) : draft
     if (saved === null) return
     setDraft(null)

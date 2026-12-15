@@ -1,9 +1,15 @@
 import { anthropic as anthropicSdk, createAnthropic } from '@ai-sdk/anthropic'
+import type { ProviderLogo } from '@shared/types'
 import { SHOW_THINKING } from '../../harness/claude-code/model'
 import { atDefault, withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
 import { chatModels } from '../model-lists'
 import { getJson } from './http'
+
+/** Anthropic's mark, from Lobe Icons (MIT), drawn in the text colour (12.8). */
+const LOGO: ProviderLogo = {
+  d: 'M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z',
+}
 
 /**
  * Whether a Claude model thinks when the request doesn't say (7.18): the Claude 5 models (Sonnet 5,
@@ -20,6 +26,7 @@ export function thinksByDefault(modelId: string): boolean {
 export const anthropic: ApiKeyProvider = {
   id: 'anthropic',
   name: 'Anthropic',
+  logo: LOGO,
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://console.anthropic.com/settings/keys',

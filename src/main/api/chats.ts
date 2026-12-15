@@ -3,6 +3,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app } from 'electron'
 import { chatAsMarkdown, writeMarkdownFiles } from '@core/chats/export'
+import { chatsOn, moveChats } from '@core/chats/move-chats'
 import type { ApiGroups } from '@shared/api'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
@@ -67,6 +68,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   setModel: async (chatId, model) => {
     await store.updateChat(chatId, { model })
   },
+  countOn: async (providerId) => (await chatsOn(store, providerId)).length,
+  moveAll: (from, to) => moveChats(store, from, to),
   setFolder: async (chatId, folder) => {
     await store.updateChat(chatId, { folder })
   },

@@ -20,11 +20,14 @@ export function Section({ title, children }: { title: string; children: ReactNod
 export function Row({
   label,
   hint,
+  icon,
   below = false,
   children,
 }: {
   label: string
   hint?: string
+  /** Before the label, like a provider's logo (12.8). */
+  icon?: ReactNode
   below?: boolean
   children?: ReactNode
 }) {
@@ -39,13 +42,16 @@ export function Row({
       aria-describedby={hint ? `${id}-hint` : undefined}
       className={cn('flex gap-4 px-3.5 py-2.5', below ? 'flex-col gap-2' : 'items-center justify-between')}
     >
-      <div className="min-w-0">
-        <div id={`${id}-label`}>{label}</div>
-        {hint && (
-          <div id={`${id}-hint`} className="text-xs text-muted-foreground">
-            {hint}
-          </div>
-        )}
+      <div className="flex min-w-0 items-start gap-2.5">
+        {icon && <span className="mt-0.5 flex">{icon}</span>}
+        <div className="min-w-0">
+          <div id={`${id}-label`}>{label}</div>
+          {hint && (
+            <div id={`${id}-hint`} className="text-xs text-muted-foreground">
+              {hint}
+            </div>
+          )}
+        </div>
       </div>
       <div className="shrink-0">{children}</div>
     </div>

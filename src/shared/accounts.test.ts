@@ -16,6 +16,7 @@ import type { ProviderInfo } from './types'
 const anthropic: ProviderInfo = {
   id: 'anthropic',
   name: 'Anthropic · Personal',
+  logo: { d: '' },
   kindName: 'Anthropic',
   keyName: 'Personal',
   billing: 'per-token',
@@ -79,6 +80,7 @@ describe('several keys for one provider', () => {
     const claudeCode: ProviderInfo = {
       id: 'claude-code',
       name: 'Claude Code · Personal',
+      logo: { d: '' },
       kindName: 'Claude Code',
       billing: 'plan',
       auth: 'cli',

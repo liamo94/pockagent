@@ -54,13 +54,14 @@ _Idea_ line says what it is.
 - **A Claude Code sign-in you can still stop after leaving Settings** (Ongoing, from Review 3 of
   Phase 8). Leaving Settings while Add login waits for the browser keeps it waiting, with no Stop,
   for up to ten minutes.
-- **Move a removed key's chats in one go** (Phase 12). Removing a key leaves its chats on it; one
-  step could move them all to the same model on another key.
+- **Move a removed key's chats in one go** (shipped, 12.8). Removing a key with chats, when you
+  have another of the same provider, asks whether to move them, each on the same model, or leave
+  them.
   _Idea: the prompt cache belongs to the account behind a key, so a chat moved to another key
   starts cold and pays full price once._
 - **A new chat's audio on the key picked for it** (Ongoing). Audio attached before the first
   message goes to the default model's key.
-- **Clear a key's name** (Phase 12), back to plain "Anthropic".
+- **Clear a key's name** (shipped, 12.8), back to plain "Anthropic".
 - **Switch models in a key** (shipped). ⌘M chooses the model, and ⌃⌘M (Previous model) swaps
   the chat back and forth between two, the way ⌃Tab does for chats.
 - **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
@@ -515,6 +516,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   no connected model can see an image; clicking says so in a toast. Hide them then. Adding an
   image to a saved prompt (6.37) tries too, and says so in a toast for each image: skip it then.
 - **Onboarding** (Phase 12).
+- **Provider logos** (shipped, 12.8) beside each provider's name: pickers, Settings, ⌘K, the
+  add-key form, the welcome screen and replies that name their model.
 - **Themes** (shipped, 12.7). pockagent's black and red by default, or Mangle's teal, in light
   and dark (Settings → Appearance, "Theme: …" in ⌘K).
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).
