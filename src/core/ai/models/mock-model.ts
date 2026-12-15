@@ -30,6 +30,8 @@ interface Scenario {
   /** Waits this long before anything arrives, in ms, as a busy provider does. */
   start?: number
   reasoning?: string
+  /** Thinks this long first, in ms, without saying what, as OpenAI's models do. */
+  hiddenThought?: number
   text?: string
   /** Stop partway through `text`, the way a reply that hits the output limit does. */
   cutOff?: boolean
@@ -427,6 +429,11 @@ export const SCENARIOS: Record<string, Scenario> = {
       '**Reading the question**\nThe user wants to see a slow start.\n\n**Weighing it**\nFirst the wait, then the thinking, line by line.\n\n**Answering**\nNow the words can come.',
     text: 'Done. That was a slow start, then some thinking.',
   },
+  'think-hidden': {
+    about: 'thinks for 2 seconds without showing the thought, as OpenAI does, then answers',
+    hiddenThought: 2000,
+    text: 'Done. The thought stayed hidden, so only its time shows.',
+  },
   'cut-off': {
     about: 'stops partway through, as if it hit the output limit; Continue finishes it',
     text: 'This reply runs out of room before it can finish the sentence it was halfway through writing.',
@@ -764,6 +771,12 @@ async function* play(
       yield { type: 'source', sourceType: 'url', id: `source-${i}`, url: result.url, title: result.title }
   }
 
+  if (scenario.hiddenThought) {
+    yield { type: 'reasoning-start', id: 'thinking' }
+    await sleep(scenario.hiddenThought * speed, undefined, { signal })
+    yield { type: 'reasoning-end', id: 'thinking' }
+  }
+
   if (scenario.reasoning) {
     yield { type: 'reasoning-start', id: 'thinking' }
     for (const word of words(scenario.reasoning)) {
@@ -808,7 +821,7 @@ export function mockEffort(reasoning: LanguageModelV4CallOptions['reasoning']): 
 
 /** With a thinking level set, Mock thinks first, saying how hard, unless its scenario has its own thinking. */
 const withThinking = (scenario: Scenario, effort: string | undefined): Scenario =>
-  !effort || effort === 'none' || scenario.reasoning || scenario.status
+  !effort || effort === 'none' || scenario.reasoning || scenario.hiddenThought || scenario.status
     ? scenario
     : { ...scenario, reasoning: `Thinking at ${effort} effort before answering. ` }
 

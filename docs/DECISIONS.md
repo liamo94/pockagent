@@ -665,7 +665,8 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   one after 4 s, so most messages paid for a new one. Now (`core/ai/latency.ts`,
   [concepts/latency.md](concepts/latency.md)):
   - **Connections stay open a minute** between requests (undici's global dispatcher, set at
-    launch; `undici` pinned to the version Electron's Node bundles, 7.30.1).
+    launch; `undici` pinned to the version Electron's Node bundles, 7.30.1). Every provider keeps
+    an idle one open longer, past 150 s (Review 3), so a request never lands on one it closed.
   - **Opening the window opens one** to the provider of the open chat's model, a new chat's, or
     the quick answer's, and typing opens it again if it has gone (`warmUp` in the store, at most
     every 10 s; main skips a host used in the last 50 s). It's a GET to the provider's
@@ -800,7 +801,7 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   Sonnet, so several keys, each key's usage and its limit can be tried for free. Any key works
   but "bad".
 - **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `think-slow` (6 s before anything, then a slow thought, 12.13), `cut-off`,
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `think-slow` (6 s before anything, then a slow thought, 12.13), `think-hidden` (2 s of thinking it doesn't show, as OpenAI's, Review 3), `cut-off`,
   `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
   Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
   It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
@@ -3997,14 +3998,16 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     counts, and Liam has the last word. In the baseline the reviewer's report came in before
     Claude's scores were written, so those weren't blind; at each review Claude writes its scores
     first. Review 1 was the first blind round: Claude's scores went to a file before
-    the reviewer started, and its report was read after. Review 2 did the same.
+    the reviewer started, and its report was read after. Reviews 2 and 3 did the same. Review 3
+    also judged group C's motion live (the window opening and hiding, the waiting line, rows
+    moving, the composer growing), frame by frame, since still screenshots can't show it.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
     in `docs/scorecard/<round>.json` (`blind` and `claude`, one entry per page in ROADMAP's order),
     and the numbers go on ROADMAP's checklist.
   - **The scorecard** is a private Artifact (https://claude.ai/artifact/1HDeJ3XuxEiyqdYocb6Wso):
     a matrix of pages and scores, then each page's reasons and screenshots, light or dark, with
     a round picker. It holds about three rounds of screenshots, so older rounds keep only their
-    scores.
+    scores: from Review 3 on, the baseline is scores only.
   - **Screenshots** come from `scripts/screenshots/`, run against the built app (`pnpm build`) on a
     scratch data folder with Mock. `seed.mjs <folder>` connects Mock and makes ten chats, one per
     kind of reply (long, tables, code, thinking, a tool, a 429, a diagram, maths, links, plain).
