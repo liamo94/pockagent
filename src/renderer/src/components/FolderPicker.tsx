@@ -279,7 +279,7 @@ function Picker({
                 (tooBig ? `. Files can take half of what ${modelName(models, model)} reads.` : ''))}
       </div>
       <DialogFooter className="flex-row justify-end">
-        <Button type="button" variant="secondary" onClick={close}>
+        <Button type="button" variant="outline" onClick={close}>
           Cancel
         </Button>
         <Button type="submit" disabled={reading || tooMany || tooBig}>

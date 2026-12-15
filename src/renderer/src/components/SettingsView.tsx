@@ -217,7 +217,7 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-row justify-end">
-            <Button variant="secondary" onClick={() => setAsking(null)}>
+            <Button variant="outline" onClick={() => setAsking(null)}>
               Cancel
             </Button>
             <Button

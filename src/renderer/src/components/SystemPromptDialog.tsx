@@ -56,9 +56,11 @@ function Editor({ close }: { close: () => void }) {
       <DialogHeader className="text-left">
         <DialogTitle className="text-base">System prompt</DialogTitle>
         <DialogDescription>
-          {own === null
-            ? 'This chat uses your custom instructions. Change them here to give it its own.'
-            : 'This chat has its own, sent in place of your custom instructions.'}
+          {own !== null
+            ? 'This chat has its own, sent in place of your custom instructions.'
+            : custom
+              ? 'This chat uses your custom instructions. Change them here to give it its own.'
+              : 'You have no custom instructions, so this chat sends none. Write some here to give it its own.'}
         </DialogDescription>
       </DialogHeader>
       <Textarea
@@ -82,7 +84,7 @@ function Editor({ close }: { close: () => void }) {
             Use custom instructions
           </Button>
         )}
-        <Button variant="secondary" onClick={close}>
+        <Button variant="outline" onClick={close}>
           Cancel
         </Button>
         <Button onClick={submit}>Save</Button>

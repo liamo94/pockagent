@@ -173,6 +173,14 @@ Scores at the baseline (12.1):
     - ⌘K: in the small window the model rows' highlight stops halfway across, the scrollbar sits
       over the first row, the expanded window's preview pane is mostly empty, and in dark the
       palette barely lifts off the page.
+    - From Review 1: the expanded composer stretches the whole pane, far from a reply's reading
+      width; tags in the sidebar don't line up on the right; the quick answer has no Copy or
+      "Continue in chat" in view, and its code block's scrollbar sits on the rounded corner; a
+      dialog's × is a small target.
+    - **Replies said out loud** (Ongoing: accessibility, from Review 1). Nothing in the UI has a
+      live region yet: a finished reply isn't announced, nor a failed one (its `ErrorBox` isn't
+      `live`, since an old error would be read out on opening the chat). Announce both, once,
+      as they arrive; check `Loading`'s "Loading…" is read when it appears.
 12. **The window opens like Spotlight.** It fades and scales in when it opens and out when it
     hides. The quick answer view's own fade takes 300 ms (`QuickView.tsx`): bring it under 200
     with the rest (from 12.2).
@@ -189,7 +197,9 @@ Scores at the baseline (12.1):
 16. **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back. Builds on
     `Welcome.tsx`. From 12.1: the small window opens the welcome scrolled past its key field,
     with no heading in view; seven "or use …" lines offer no recommended way in; and the unlock
-    screen prints its file's full path, broken mid-word.
+    screen prints its file's full path, broken mid-word. From Review 1: the unlock screen's Quit
+    and Start fresh… are bare text (Start fresh should read as removing something), and Mock's
+    "Dev builds only" and Ollama's URL field sit in a first-run screen meant for new people.
 17. **Where the window opens, and its size.** Choose where it opens: at the cursor (now), where you
     left it, centred, or under the menu bar icon. And its size from the keyboard (Liam): a "Window
     size: …" page in ⌘K (small, medium, large, or a share of the screen such as 60%), "size 60%"
@@ -216,11 +226,23 @@ Scores at the baseline (12.1):
     - **Tools described for people** (from Review 1 of Phase 9). Settings → Tools shows raw names
       (`fetch_page`, `run_shortcut`) and the description written for the model ("Use it to read a
       link the user gives…"). Give each tool a name and a short line for people.
+    - **Rows that don't fit the pattern** (from Review 1): "Add another key", the main way to add
+      Anthropic, OpenAI or Gemini, is last on the page; each section's title repeats as its first
+      row's (MCP SERVERS, then "MCP servers"); Skills is a long list of switches with no search or
+      count; Backups puts Choose… under its hint; Quick answers shows two menus side by side with
+      no labels; the spending limit says "None" in the field and "None." in its hint; shortcut
+      keys are set in a mono font where ⌥ sits off the baseline; and the recovery code, which
+      you need to read your chats on a new Mac, looks like any other row.
 21. **The usage dashboard, the inspector and the tool log** (from 12.1). The chart has no values
     on its axis and no gridlines; the tables' columns don't line up from one table to the next;
     and Spent says "Nothing" above a Spent column of token counts. The inspector's request list
     is tiny type and its tabs are plain text. The tool log is a narrow strip in an empty page, and
-    its filter is the system's own menu, which looks foreign in dark.
+    its filter is the system's own menu, which looks foreign in dark. From Review 1: usage's
+    account and model names are muted grey and look disabled; the inspector calls every request
+    "A chat", heads it "mock / mock", shouts "MESSAGES (2) · EVERY REPLY SENDS THE WHOLE CHAT
+    AGAIN" in capitals, pairs an outlined Replay… with a plain Copy as JSON, and has a paragraph
+    for an empty state; a tool log row doesn't say who allowed it, and sets the tool's name in
+    sans where the chat uses mono.
 
 ## Ongoing: accessibility
 
@@ -246,6 +268,10 @@ or alongside a phase that changes the same screen.
     writing the clipboard and pressing ⌘V, so a Playwright run can check what would be pasted.
     Today a script has to wrap the IPC handler in main, and if that goes wrong while the app has
     Accessibility access, the real ⌘V lands in whatever app is in front.
+  - **Screenshots without your own skills** (from Review 1). `scripts/screenshots/` keeps your
+    clipboard and the app you came from out, but Settings → Skills and the system prompt in the
+    inspector still list the Claude Code skills in your own `~/.claude`. Read skills from the
+    scratch folder when the scripts run, so the scorecard shows only seeded data.
 - **Better UX:**
   - Save each model's name in the usage log, so the dashboard doesn't show ids like "sonnet" for a
     provider you've disconnected.

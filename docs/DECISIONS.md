@@ -3699,6 +3699,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     asks; a few options side by side are `Segmented` (Appearance, the spending limit's day or
     month, the add-key form's providers), a radio group moved through with the arrow keys and as
     tall as the controls beside it. Skill and plugin rows centre their switches like every row.
+    A dialog's Cancel (and Back, Copy) is `outline`, as Connect and Rename are; it was grey
+    filled in six dialogs and plain in one (Review 1).
+  - **`ConfirmButton` says its question to VoiceOver** through a polite live region (Review 1):
+    a focused button whose name changes from "Delete" to "Delete persona?" isn't read again.
   - **Settings rows are groups** named by their label and described by their hint, so VoiceOver
     says "Prompt cache, 1 hour, pop-up button" rather than a bare "switch, off".
 - **Keeping up with the harnesses** (12.6, `docs/harness-check.md`, `core/ai/harness/check/`,
