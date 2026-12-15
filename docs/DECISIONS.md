@@ -3701,6 +3701,28 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     tall as the controls beside it. Skill and plugin rows centre their switches like every row.
   - **Settings rows are groups** named by their label and described by their hint, so VoiceOver
     says "Prompt cache, 1 hour, pop-up button" rather than a bare "switch, off".
+- **One spinner, one empty state, one error box** (12.5, Liam's choices, all as recommended).
+  - **The spinner** (`ui/spinner.tsx`) is macOS's eight spokes in the text colour, turning a
+    spoke at a time; under Reduce Motion it pulses instead. It replaces lucide's two circles in
+    17 places, Sonner's loading toast among them. `Loading` adds "Loading…" to a list that's on
+    its way, but only after 300 ms, so one read from disk in a moment doesn't flash it: the
+    usage page, the tool log and OpenRouter's model chooser.
+  - **The empty state** (`EmptyState.tsx`) is a line saying what's missing, a hint and one
+    button when there's one thing to do. A search that finds nothing (the sidebar, ⌘K, the quick
+    answer's actions, the model chooser) says "Nothing matches “…”" and offers Clear search; a
+    sidebar filter with no chats offers Show every chat. ⌘K's pages keep their own hint for an
+    empty search. No providers already went straight to adding one (Welcome, and Settings opens
+    the add-key form), so that stays.
+  - **The error box** (`ErrorBox.tsx`) is the red-tinted box with what you can do on its right,
+    for something that failed: a reply, the quick answer, a request in the inspector, an MCP
+    server. A reply that failed before writing anything keeps its ⋯ and Inspect in the box
+    rather than alone on a row under it. A form's mistake is a `FieldError`: red text with the
+    same icon, read out as it appears.
+  - **Waiting with a reason:** Claude Code takes about 1.5 s to start, so its typing dots say
+    "Starting Claude Code…" until the first words, in chats and the quick answer.
+  - **Toasts come up from the bottom,** just above the composer as it grows (it sets
+    `--composer-height`), and in the expanded window centred on the chat rather than the window.
+    At the top they covered the small window's title and buttons.
 - **Motion** (12.2, Liam's choices, all as recommended). `tw-animate-css` gives the shadcn
   components the animations their classes already name. Menus and the composer's pickers, dialogs
   and ⌘K (with a fading backdrop), tooltips, and the composer's / and @ menus fade in with a

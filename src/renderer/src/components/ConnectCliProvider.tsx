@@ -1,8 +1,9 @@
 import { startTransition, useActionState } from 'react'
-import { Loader2Icon } from 'lucide-react'
 import type { CliProviderInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
+import { FieldError } from './ErrorBox'
 
 /**
  * Connects a command-line app you've installed and signed in to (Claude Code), so chats count
@@ -21,11 +22,11 @@ export function ConnectCliProvider({ provider, onConnected }: { provider: CliPro
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">{provider.about}</p>
         <Button size="md" variant="outline" disabled={connecting} onClick={() => startTransition(connect)}>
-          {connecting && <Loader2Icon className="animate-spin" />}
+          {connecting && <Spinner />}
           {connecting ? 'Connecting…' : 'Connect'}
         </Button>
       </div>
-      {error && !connecting && <p className="text-xs text-destructive">{error}</p>}
+      {error && !connecting && <FieldError>{error}</FieldError>}
     </div>
   )
 }

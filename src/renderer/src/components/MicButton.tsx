@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LoaderCircleIcon, MicIcon, SquareIcon } from 'lucide-react'
+import { MicIcon, SquareIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { startRecording, VOICE_EVENT, type Recording } from '@/lib/voice'
 
@@ -115,7 +116,7 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
       disabled={state !== 'idle'}
       onClick={() => void toggle()}
     >
-      {state === 'idle' ? <MicIcon className="size-4" /> : <LoaderCircleIcon className="size-4 animate-spin" />}
+      {state === 'idle' ? <MicIcon className="size-4" /> : <Spinner />}
     </Button>
   )
 }

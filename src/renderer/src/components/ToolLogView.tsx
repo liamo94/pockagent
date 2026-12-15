@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ChevronRightIcon } from 'lucide-react'
+import { ChevronRightIcon, WrenchIcon } from 'lucide-react'
 import { timeAgo } from '@shared/format'
 import { ALLOWED_BY, OUTCOMES, runSummary, TOOL_OUTPUT_KEPT } from '@shared/tool-log'
 import type { ToolRun } from '@shared/types'
+import { Loading } from '@/components/ui/spinner'
 import { api, reportErrors } from '@/lib/api'
 import { modelName } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { BackToChat } from './BackToChat'
+import { EmptyState } from './EmptyState'
 
 /**
  * The tool log (9.3): every tool call, newest first, in this chat or all of them, one tool or all.
@@ -81,13 +83,15 @@ export function ToolLogView() {
             ))}
           </select>
         </div>
+        {!runs && <Loading />}
         {runs && runs.length === 0 && (
-          <p className="text-muted-foreground">
-            {chatId ? 'No tool has run in this chat yet.' : 'No tool has run yet.'} Each run will show here: what it was
-            given, what it returned, and who let it run.
-          </p>
+          <EmptyState
+            icon={WrenchIcon}
+            title={chatId ? 'No tool has run in this chat yet' : 'No tool has run yet'}
+            hint="Each run will show here: what it was given, what it returned, and who let it run."
+          />
         )}
-        <div className="flex flex-col divide-y rounded-xl border bg-card">
+        <div className={cn('flex flex-col divide-y rounded-xl border bg-card', !runs?.length && 'hidden')}>
           {(runs ?? []).map((run) => (
             <RunRow
               key={run.id}

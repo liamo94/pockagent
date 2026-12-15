@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
+import { FieldError } from './ErrorBox'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
 /** An IPC error's own sentence, without Electron's prefix. */
@@ -101,7 +102,7 @@ export function PluginSettings() {
           </Button>
         </form>
       )}
-      {error && <p className="px-3.5 py-2 text-xs whitespace-pre-wrap text-destructive">{error}</p>}
+      {error && <FieldError className="px-3.5 py-2">{error}</FieldError>}
       {preview && <Preview plugin={preview.plugin} onAdd={add} onCancel={cancel} />}
       {(plugins ?? []).map((plugin) => (
         <PluginRow key={plugin.id} plugin={plugin} />

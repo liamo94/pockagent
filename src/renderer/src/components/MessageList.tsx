@@ -22,7 +22,6 @@ import {
   FolderIcon,
   GlobeIcon,
   ImageIcon,
-  LoaderCircleIcon,
   PencilIcon,
   PinIcon,
   RotateCcwIcon,
@@ -32,7 +31,6 @@ import {
   ScanSearchIcon,
   TerminalIcon,
   Trash2Icon,
-  TriangleAlertIcon,
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { toast } from 'sonner'
@@ -67,6 +65,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
@@ -93,6 +92,7 @@ import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secre
 import { readAloud, useBusy, useChatStatus, useCurrentChat, useFold, useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { attachmentMenu, DescribedBadge, pdfWhyText, SCAN_READ } from './AttachmentChip'
+import { ErrorBox } from './ErrorBox'
 import { CopyButton, Markdown } from './Markdown'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
@@ -328,9 +328,16 @@ function describeSent(
   return { icon: FileTextIcon, detail: formatBytes(a.size) }
 }
 
-export function TypingDots() {
+/** Claude Code takes about 1.5 s to start (DECISIONS), so its first words wait with a reason. */
+export function useStartingLabel(model: ModelRef | null | undefined): string | undefined {
+  const replier = useStore((s) => s.providers.find((p) => p.id === model?.providerId))
+  return replier?.auth === 'cli' ? `Starting ${replier.kindName}…` : undefined
+}
+
+/** Dots while a reply starts, and why it's taking a moment when we know: "Starting Claude Code…". */
+export function TypingDots({ label }: { label?: string }) {
   return (
-    <div className="flex gap-1 py-2">
+    <div role={label ? 'status' : undefined} className="flex items-center gap-1 py-2">
       {[0, 1, 2].map((i) => (
         <span
           key={i}
@@ -338,6 +345,7 @@ export function TypingDots() {
           style={{ animationDelay: `${i * 0.15}s` }}
         />
       ))}
+      {label && <span className="ml-1.5 text-xs text-muted-foreground">{label}</span>}
     </div>
   )
 }
@@ -894,6 +902,27 @@ function AssistantMessage({
     usage && message.usage ? { text: usage, hint: describeUsage(message.usage), quiet: true } : null,
   ]
   const notes = maybeNotes.filter((note): note is Note => !!note)
+  const starting = useStartingLabel(message.model ?? chatModel)
+  // A reply that failed before writing anything keeps ⋯ and Inspect in its error box (12.5), rather
+  // than on a row of their own under it.
+  const inBox = message.status === 'error' && !text
+  const more = (
+    <>
+      <MoreMenu message={message} text={text} />
+      {message.bookmarked && <BookmarkMark message={message} />}
+      {recording && (
+        <Button
+          title="Inspect: see the request behind this reply"
+          aria-label="Inspect"
+          variant="quiet"
+          size="icon-action"
+          onClick={() => inspect(message.id)}
+        >
+          <ScanSearchIcon className="size-3.5" />
+        </Button>
+      )}
+    </>
+  )
 
   return (
     <div className="group relative">
@@ -906,45 +935,56 @@ function AssistantMessage({
           format={message.format}
         />
       ) : (
-        streaming && <TypingDots />
+        streaming && <TypingDots label={starting} />
       )}
       {retry && <Retrying retry={retry} />}
       {message.status === 'error' && (
-        <div className="mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
-          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-          <div className="flex-1 selectable">{message.error}</div>
-          {isLast && action && (
-            <Button size="xs" variant="outline" onClick={() => runAction(action)}>
-              {ACTION_LABELS[action.type]}
-            </Button>
-          )}
-          {canRerun && ranTools === 0 && (
-            <Button size="xs" variant="outline" onClick={() => regenerate(message)}>
-              Retry
-            </Button>
-          )}
-          {/* Its tools ran (9.2): Retry goes on from them, so a fetch or an action doesn't happen twice. */}
-          {canRerun && ranTools > 0 && (
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              <Button
-                size="xs"
-                variant="outline"
-                title={`Goes on from its ${ranTools === 1 ? 'tool, which doesn’t' : `${ranTools} tools, which don’t`} run again. ⌥-click to start over`}
-                onClick={(e) => regenerate(message, undefined, e.altKey)}
-              >
-                Retry
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                title="Asks again from your message, so its tools run again"
-                onClick={() => regenerate(message, undefined, true)}
-              >
-                Retry from the start
-              </Button>
-            </div>
-          )}
-        </div>
+        <ErrorBox
+          className="mt-2"
+          actions={
+            <>
+              {isLast && action && (
+                <Button size="xs" variant="outline" onClick={() => runAction(action)}>
+                  {ACTION_LABELS[action.type]}
+                </Button>
+              )}
+              {canRerun && ranTools === 0 && (
+                <Button size="xs" variant="outline" onClick={() => regenerate(message)}>
+                  Retry
+                </Button>
+              )}
+              {/* Its tools ran (9.2): Retry goes on from them, so a fetch or an action doesn't happen twice. */}
+              {canRerun && ranTools > 0 && (
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    title={`Goes on from its ${ranTools === 1 ? 'tool, which doesn’t' : `${ranTools} tools, which don’t`} run again. ⌥-click to start over`}
+                    onClick={(e) => regenerate(message, undefined, e.altKey)}
+                  >
+                    Retry
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    title="Asks again from your message, so its tools run again"
+                    onClick={() => regenerate(message, undefined, true)}
+                  >
+                    Retry from the start
+                  </Button>
+                </div>
+              )}
+              {inBox && (
+                <>
+                  <BranchSwitcher message={message} />
+                  {more}
+                </>
+              )}
+            </>
+          }
+        >
+          {message.error}
+        </ErrorBox>
       )}
       {message.bookmarked && streaming && (
         // A streaming reply has no buttons yet: its mark shows where they'll be (11.12).
@@ -952,7 +992,7 @@ function AssistantMessage({
           <BookmarkMark message={message} />
         </div>
       )}
-      {message.bookmarked && !isLast && !streaming && (
+      {message.bookmarked && !isLast && !streaming && !inBox && (
         // An older reply's buttons, its mark among them, only show on hover; until then the mark
         // shows alone, in their place. Only for the eye: the buttons are there for VoiceOver.
         <span
@@ -962,7 +1002,7 @@ function AssistantMessage({
           <BookmarkIcon className="size-3.5 fill-current" />
         </span>
       )}
-      {!streaming && (
+      {!streaming && !inBox && (
         <div
           className={cn(
             'flex h-6 items-center gap-0.5 transition-opacity',
@@ -1001,19 +1041,7 @@ function AssistantMessage({
           {canRerun && message.status !== 'error' && <RerunMenu message={message} />}
           {canPaste && <PasteButton text={text} isLast={isLast} copies={copies} />}
           {canPaste && <ReadAloudButton id={message.id} text={text} />}
-          {!streaming && <MoreMenu message={message} text={text} />}
-          {message.bookmarked && <BookmarkMark message={message} />}
-          {recording && (
-            <Button
-              title="Inspect: see the request behind this reply"
-              aria-label="Inspect"
-              variant="quiet"
-              size="icon-action"
-              onClick={() => inspect(message.id)}
-            >
-              <ScanSearchIcon className="size-3.5" />
-            </Button>
-          )}
+          {more}
           <span className="ml-auto text-2xs text-muted-foreground">
             {notes.map((note, i) => (
               <span
@@ -1071,7 +1099,7 @@ function SummaryDivider({ message }: { message?: Message }) {
         </>
       ) : (
         <>
-          <LoaderCircleIcon className="size-3 animate-spin" />
+          <Spinner className="size-3" />
           Summarising earlier messages…
         </>
       )}

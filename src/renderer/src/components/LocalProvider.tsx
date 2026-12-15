@@ -1,9 +1,10 @@
 import { startTransition, useActionState, useState } from 'react'
-import { Loader2Icon } from 'lucide-react'
 import type { LocalProviderInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
+import { FieldError } from './ErrorBox'
 import { ConfirmButton, Row } from './SettingsParts'
 
 /**
@@ -40,11 +41,11 @@ export function ConnectLocalProvider({
           className="h-control-md flex-1 font-mono text-xs"
         />
         <Button type="submit" size="md" variant="outline" disabled={connecting}>
-          {connecting && <Loader2Icon className="animate-spin" />}
+          {connecting && <Spinner />}
           {connecting ? 'Looking…' : 'Connect'}
         </Button>
       </div>
-      {error && !connecting && <p className="text-xs text-destructive">{error}</p>}
+      {error && !connecting && <FieldError>{error}</FieldError>}
     </form>
   )
 }
@@ -82,7 +83,7 @@ export function LocalProviderRow({ provider }: { provider: LocalProviderInfo }) 
       <div className="flex items-center gap-1.5">
         {down && (
           <Button size="md" variant="outline" disabled={starting} onClick={() => startTransition(start)}>
-            {starting && <Loader2Icon className="animate-spin" />}
+            {starting && <Spinner />}
             {starting ? 'Starting…' : 'Start'}
           </Button>
         )}

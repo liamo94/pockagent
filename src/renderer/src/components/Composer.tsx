@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
@@ -105,7 +105,34 @@ import {
   WorkToggle,
 } from './ModelPicker'
 
+/**
+ * Where the composer is, as --composer-height and --composer-middle on the page while it's there,
+ * so toasts (App.tsx, styles.css) sit just above it as it grows, clear of the title bar's buttons,
+ * and centred on it rather than the window when the sidebar's open (12.5).
+ */
+function useToastsAbove(): RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const page = document.documentElement.style
+    const observer = new ResizeObserver(() => {
+      const { left, width, height } = el.getBoundingClientRect()
+      page.setProperty('--composer-height', `${height}px`)
+      page.setProperty('--composer-middle', `${left + width / 2}px`)
+    })
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      page.removeProperty('--composer-height')
+      page.removeProperty('--composer-middle')
+    }
+  }, [])
+  return ref
+}
+
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
+  const toastsAbove = useToastsAbove()
   const { text, attachments: pending, format } = useDraft(chatId)
   const modelInfo = useCurrentModelInfo()
   const updateDraft = useStore((s) => s.updateDraft)
@@ -662,6 +689,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   return (
     <div
+      ref={toastsAbove}
       className="relative px-3 pb-3"
       onDragOver={(e) => {
         e.preventDefault()

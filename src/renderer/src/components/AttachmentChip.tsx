@@ -10,7 +10,6 @@ import {
   SparklesIcon,
   AppWindowIcon,
   TerminalIcon,
-  LoaderCircleIcon,
   ScanTextIcon,
   XIcon,
 } from 'lucide-react'
@@ -23,6 +22,7 @@ import { DOCUMENT_FORMATS, documentLine, documentType } from '@shared/documents'
 import type { AudioInfo, ChatLink, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import type { AttachmentActions } from '@/lib/attachment-actions'
 import { cn } from '@/lib/utils'
 
@@ -236,7 +236,7 @@ export function AttachmentChip({
               ))}
             {waiting && (
               <div className="flex items-center gap-1 text-muted-foreground">
-                <LoaderCircleIcon className="size-3 animate-spin" /> {waiting}
+                <Spinner className="size-3" /> {waiting}
               </div>
             )}
           </div>
@@ -247,7 +247,7 @@ export function AttachmentChip({
           title={waiting}
           className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/60 text-muted-foreground"
         >
-          <LoaderCircleIcon className="size-4 animate-spin" />
+          <Spinner />
         </div>
       )}
       {imageUrl && unseen && !waiting && (

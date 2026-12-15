@@ -647,3 +647,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   from" as a switch, removing as a bordered red button, and one `Segmented` control for
   Appearance, the spending limit and the add-key form. Settings rows are named groups, so
   VoiceOver says which setting a switch or menu is for, where switches had no name. #265
+- **12.5 One spinner, one empty state, one error box:** macOS's spokes in place of 17 spinners,
+  "Loading…" for lists that take a moment, Clear search when a search finds nothing, one error
+  box (a failed reply's ⋯ and Inspect inside it) and an inline error for forms, "Starting Claude
+  Code…" while it starts, and toasts above the composer instead of over the title bar. #266

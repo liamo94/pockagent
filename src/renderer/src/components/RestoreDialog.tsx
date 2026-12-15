@@ -15,6 +15,7 @@ import { api } from '@/lib/api'
 import { chooseBackup } from '@/lib/data'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { FieldError } from './ErrorBox'
 
 const when = (at: number): string =>
   new Date(at).toLocaleString(undefined, {
@@ -144,11 +145,7 @@ function Picker({ backups }: { backups: BackupChoice[] }) {
           />
         </label>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <DialogFooter className="items-center sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => void chooseBackup()}>
           Choose another backup…

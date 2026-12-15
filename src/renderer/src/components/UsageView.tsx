@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChartColumnIcon } from 'lucide-react'
 import { isExtraKey, providerKind, providerLabel } from '@shared/accounts'
 import { formatTokens } from '@shared/format'
 import { spendingLabel } from '@shared/spending'
@@ -12,12 +13,14 @@ import {
   type UsageBucket,
   type UsageRange,
 } from '@shared/usage-report'
+import { Loading } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { modelName } from '@/lib/format'
 import { useSpending } from '@/hooks/useSpending'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { BackToChat } from './BackToChat'
+import { EmptyState } from './EmptyState'
 
 /**
  * The usage dashboard: every model call's tokens and cost (the usage log, core/ai/usage-meter.ts),
@@ -276,9 +279,14 @@ export function UsageView() {
             ))}
           </div>
         </div>
+        {!report && <Loading />}
         {report &&
           (report.calls === 0 ? (
-            <p className="text-muted-foreground">Nothing used in this time.</p>
+            <EmptyState
+              icon={ChartColumnIcon}
+              title="Nothing used in this time"
+              hint="Every call to a model shows here: replies, titles and summaries."
+            />
           ) : (
             <>
               <div className="flex flex-wrap gap-x-8 gap-y-2">

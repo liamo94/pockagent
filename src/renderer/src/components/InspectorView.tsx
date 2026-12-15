@@ -26,6 +26,7 @@ import { modelName } from '@/lib/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { BackToChat } from './BackToChat'
+import { ErrorBox, FieldError } from './ErrorBox'
 import { CopyButton } from './Markdown'
 import { ReplayForm } from './ReplayForm'
 
@@ -422,7 +423,7 @@ function ReplyColumn({ heading, request }: { heading: string; request: RecordedR
           </Fragment>
         ))}
       </dl>
-      {request.error && <p className="text-xs text-destructive">{request.error}</p>}
+      {request.error && <FieldError>{request.error}</FieldError>}
       {reasoning && (
         <details className="text-xs">
           <summary className="cursor-pointer text-muted-foreground">Thinking</summary>
@@ -617,11 +618,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           ))}
         </div>
       )}
-      {request.error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
-          {request.error}
-        </div>
-      )}
+      {request.error && <ErrorBox>{request.error}</ErrorBox>}
       <div className="flex gap-1 border-b">
         {tabs.map((t) => (
           <button
