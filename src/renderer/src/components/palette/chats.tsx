@@ -21,6 +21,7 @@ import { Matched } from './matched'
 import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
+import { RunningTime } from '../RunningTime'
 
 /** How many chats the top level shows. */
 const TOP_LEVEL_CHATS = 5
@@ -323,6 +324,7 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
         chat.pinned && <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
       )}
       <StatusDot status={status ?? undefined} />
+      {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} className="text-xs" />}
       <span className="text-xs text-muted-foreground">
         {isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
       </span>

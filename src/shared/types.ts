@@ -301,6 +301,8 @@ export interface Chat extends Timestamps {
    * follows that reply carries on; an edit or a retry before it starts a new one.
    */
   harnessSession: HarnessSession | null
+  /** A reply in it changed files (12.19): Claude Code or Codex, with a changes part. The sidebar marks it. */
+  changedFiles: boolean
   /**
    * Kept in memory only, never saved, and gone once you leave it (7.2). Chat lists and search
    * leave it out.

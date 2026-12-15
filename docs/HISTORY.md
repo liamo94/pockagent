@@ -724,3 +724,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.19a ⌘K like Raycast:** a footer saying what ↩ does with ⌘↩ and esc, matched letters in
   bold, the provider's logo on Provider and Model, a scrim you can see in dark, and each shortcut
   as a setting ("shortcut for new chat"). #289
+- **12.19b Sidebar loose ends:** each chat keeps its scroll position for the session, No folder and
+  Changed files in the sidebar's filter, a code icon and `has:changes` for chats that changed
+  files, Archive on hover, and a running reply's time beside its spinner. #290

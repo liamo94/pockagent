@@ -6,11 +6,12 @@
 export type ChatStatus =
   /**
    * A reply is on its way. `retry` while a failed model call waits to try again; `needsYou` while
-   * a tool waits for your answer (9.1).
+   * a tool waits for your answer (9.1). `since`: when the chat became busy (12.19), which the
+   * status tracker stamps, for the time it's been running.
    */
-  | { type: 'replying'; retry?: RetryNote; needsYou?: true }
+  | { type: 'replying'; retry?: RetryNote; needsYou?: true; since?: number }
   /** Older messages are being summarised: before a reply, or on their own (Compact). */
-  | { type: 'compacting' }
+  | { type: 'compacting'; since?: number }
   /** A reply finished while you weren't looking. */
   | { type: 'unread' }
   /** A reply failed while you weren't looking. */

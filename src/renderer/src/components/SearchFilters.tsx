@@ -22,6 +22,7 @@ const HAS_NAMES: Record<keyof typeof HAS_KINDS, string> = {
   file: 'Other files',
   link: 'Web pages',
   folder: 'Folders',
+  change: 'Changed files',
 }
 
 /** The filter menu's dates, as the words they type. */

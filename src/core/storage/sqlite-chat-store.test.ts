@@ -38,6 +38,20 @@ describe('SqliteChatStore', () => {
     ])
   })
 
+  it('marks a chat where a reply changed files, and finds it with has:changes (12.19)', async () => {
+    const plain = await store.createChat(model)
+    const coding = await store.createChat(model)
+    await store.addMessage({ chatId: plain.id, role: 'assistant', parts: textParts('Hi') })
+    const reply = await store.addMessage({ chatId: coding.id, role: 'assistant', parts: textParts('Working…') })
+    expect((await store.getChat(coding.id))?.changedFiles).toBe(false)
+    const changes = { type: 'changes' as const, snapshot: { id: 's', folder: '/tmp' }, files: [] }
+    await store.updateMessage(reply.id, { parts: [...textParts('Done.'), changes] as never })
+    const listed = await store.listChats()
+    expect(listed.find((c) => c.id === coding.id)?.changedFiles).toBe(true)
+    expect(listed.find((c) => c.id === plain.id)?.changedFiles).toBe(false)
+    expect((await store.search('has:changes')).map((r) => r.chatId)).toEqual([coding.id])
+  })
+
   it('creates chats with a pending title and lists newest first', async () => {
     const a = await store.createChat(model)
     const b = await store.createChat(model)

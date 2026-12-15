@@ -9,7 +9,10 @@ import type { AttachmentKind, Chat } from './types'
  * pass. They work in the sidebar's search and Open chat…; the store applies them (core search).
  */
 
-/** What `has:` takes, and the attachment kinds each means. Linked chats, skills and the app aren't files. */
+/**
+ * What `has:` takes, and the attachment kinds each means. Linked chats, skills and the app aren't
+ * files. `has:changes` is a chat where Claude Code or Codex changed files (12.19), no attachment.
+ */
 export const HAS_KINDS = {
   attachment: ['image', 'text', 'pdf', 'document', 'folder', 'audio', 'page'],
   image: ['image'],
@@ -17,6 +20,7 @@ export const HAS_KINDS = {
   file: ['text', 'document', 'audio'],
   link: ['page'],
   folder: ['folder'],
+  change: [],
 } as const satisfies Record<string, AttachmentKind[]>
 export type HasKind = keyof typeof HAS_KINDS
 const isHasKind = (word: string): word is HasKind => word in HAS_KINDS
@@ -163,11 +167,18 @@ export function withFilter(query: string, word: string): string {
 }
 
 /**
- * The search the store runs for a list filtered to a tag (8.7, 11.2): with the tag as a filter too,
- * so the search's limits count only that tag's chats. A project or folder the window checks itself.
+ * The search the store runs for a list filtered to a tag (8.7, 11.2), or to chats that changed
+ * files (12.19): with that as a filter too, so the search's limits count only those chats. A
+ * project, a folder or No folder the window checks itself.
  */
 export const searchIn = (query: string, filter: ChatFilter | null): string =>
-  filter?.kind === 'tag' && query.trim() ? withFilter(query, `#${filter.name}`) : query
+  !query.trim()
+    ? query
+    : filter?.kind === 'tag'
+      ? withFilter(query, `#${filter.name}`)
+      : filter?.kind === 'changed'
+        ? withFilter(query, 'has:changes')
+        : query
 
 /**
  * What can finish the filter word you're typing at the end of the search, for ⌘K's suggestions:

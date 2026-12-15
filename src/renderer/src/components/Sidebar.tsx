@@ -12,6 +12,7 @@ import {
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  CodeXmlIcon,
   ChevronDownIcon,
   DownloadIcon,
   PinOffIcon,
@@ -60,6 +61,7 @@ import { Highlight } from './Highlight'
 import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
 import { StatusDot } from './StatusDot'
+import { RunningTime } from './RunningTime'
 
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
@@ -134,6 +136,10 @@ function ChatRow({
           <div className="flex items-center gap-1 text-xs font-medium">
             {/* Started as a background task (9.14). */}
             {chat.task && <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />}
+            {/* Claude Code or Codex changed files in it (12.19). */}
+            {chat.changedFiles && (
+              <CodeXmlIcon aria-label="Changed files" className="size-3 shrink-0 text-muted-foreground" />
+            )}
             <span className="truncate">{chat.title}</span>
             {picked && <span className="sr-only">(selected)</span>}
           </div>
@@ -144,17 +150,39 @@ function ChatRow({
           </div>
         )}
       </div>
+      {/* Where it is and its tags make room for Archive while you point at the row (12.19). */}
       {place && rename.draft === null && (
-        <span className="max-w-20 shrink-0 truncate text-2xs text-muted-foreground">{place}</span>
+        <span className="max-w-20 shrink-0 truncate text-2xs text-muted-foreground group-focus-within:hidden group-hover:hidden">
+          {place}
+        </span>
       )}
       {tags.length > 0 && rename.draft === null && (
-        <span className="max-w-24 shrink-0 truncate text-2xs text-muted-foreground">
+        <span className="max-w-24 shrink-0 truncate text-2xs text-muted-foreground group-focus-within:hidden group-hover:hidden">
           {tags.map((t) => `#${t}`).join(' ')}
         </span>
       )}
+      {/* How long its reply has run (12.19), beside the spinner. */}
+      {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} />}
       {searching && chat.archivedAt && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
       {searching && !chat.archivedAt && chat.pinned !== null && (
         <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
+      )}
+      {/* Archive in one click (12.19), Unarchive on an archived row: there while you point at the
+          row or reach it with Tab. No width otherwise, so nothing moves when it isn't. */}
+      {!chat.temporary && rename.draft === null && (
+        <button
+          type="button"
+          aria-label={chat.archivedAt ? 'Unarchive' : 'Archive'}
+          title={chat.archivedAt ? 'Unarchive' : 'Archive'}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (chat.archivedAt) unarchive(chat)
+            else archive(chat)
+          }}
+          className="flex h-4.5 w-0 shrink-0 items-center justify-center overflow-hidden rounded-sm text-muted-foreground opacity-0 group-focus-within:w-4.5 group-focus-within:opacity-100 group-hover:w-4.5 group-hover:opacity-100 hover:bg-background focus-visible:w-4.5 focus-visible:opacity-100"
+        >
+          {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
+        </button>
       )}
       {/* The status and ⋯ share one slot at the row's end, ⋯ over the status while you point at the
           row, so every row's tags end at the same place (12.11). */}
