@@ -735,3 +735,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.20 Settings in pages:** ten pages, one at a time (a list on the left, a menu in the small
   window), every hint two lines at most, pockagent's tools named for people, the recovery code a
   warning card until it's saved, and Review 1's odd rows fixed. #292
+- **12.27 Calmer red, firmer edges, the wait said out loud:** switches black or white when on,
+  what's selected grey with a red bar on the open chat, edges of 3:1 on fields, outlined buttons
+  and the composer, VoiceOver told what a reply waits for and when it thinks, and the quick answer
+  fading through from an open window. #293
