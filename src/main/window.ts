@@ -68,6 +68,8 @@ export class ChatWindow {
   private hiding: (() => void) | undefined
   /** Growing from the answer view into the usual window waits for the view to fade out. */
   private leaveTimer: NodeJS.Timeout | undefined
+  /** And shrinking from the open window into the answer view waits for the chat to fade out. */
+  private enterTimer: NodeJS.Timeout | undefined
   /**
    * Has the keyboard, from its focus and blur events. `isFocused()` can stay true for the panel
    * after another app comes forward.
@@ -381,19 +383,35 @@ export class ChatWindow {
       this.leaveTimer = undefined
       this.sendMode()
     }
-    if (!this.isQuick()) {
-      this.growFrom = null
-      this.quick = true
-      this.win.setMinimumSize(MIN_SIZE[0], QUICK_MIN_HEIGHT)
-      const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-      const x = area.x + (area.width - QUICK_WIDTH) / 2
-      const y = area.y + area.height / 5
-      this.win.setBounds(
-        clamp({ x: Math.round(x), y: Math.round(y), width: QUICK_WIDTH, height: QUICK_MIN_HEIGHT }, area),
-      )
-      this.sendMode()
+    if (this.enterTimer) return
+    if (!this.isQuick() && this.isVisible() && !returning) {
+      // From the open window, it fades through to the answer view (12.27), as ↩ does the other way:
+      // the chat fades out, the window changes size, and the view fades in.
+      this.send({ type: 'window-resizing' })
+      this.enterTimer = setTimeout(() => {
+        this.enterTimer = undefined
+        if (this.hiding || !this.win.isVisible()) return
+        this.enterQuick()
+        this.reveal()
+      }, FADE_OUT_MS)
+      return
     }
+    if (!this.isQuick()) this.enterQuick()
     this.reveal(false, returning)
+  }
+
+  /** The window as the answer view: as wide as Spotlight, a fifth of the way down the screen. */
+  private enterQuick(): void {
+    this.growFrom = null
+    this.quick = true
+    this.win.setMinimumSize(MIN_SIZE[0], QUICK_MIN_HEIGHT)
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+    const x = area.x + (area.width - QUICK_WIDTH) / 2
+    const y = area.y + area.height / 5
+    this.win.setBounds(
+      clamp({ x: Math.round(x), y: Math.round(y), width: QUICK_WIDTH, height: QUICK_MIN_HEIGHT }, area),
+    )
+    this.sendMode()
   }
 
   /** The answer view's height, from what it shows. Its top stays put; a long answer scrolls. */

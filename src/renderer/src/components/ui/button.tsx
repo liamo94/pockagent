@@ -19,9 +19,9 @@ const buttonVariants = cva(
         // pockagent: removing things (Delete, Remove, Disconnect): a bordered button with red text.
         // Filled red only inside a confirmation (ConfirmButton's second click).
         "destructive-outline":
-          "border bg-background text-destructive shadow-xs hover:bg-destructive/10 active:bg-destructive/15 dark:border-input dark:bg-input/30 dark:hover:bg-destructive/15",
+          "border border-input bg-background text-destructive shadow-xs hover:bg-destructive/10 active:bg-destructive/15 dark:bg-white/5 dark:hover:bg-destructive/15",
         outline:
-          "border bg-background shadow-xs hover:bg-muted active:bg-pressed dark:border-input dark:bg-input/30 dark:hover:bg-muted dark:active:bg-pressed",
+          "border border-input bg-background shadow-xs hover:bg-muted active:bg-pressed dark:bg-white/5 dark:hover:bg-muted dark:active:bg-pressed",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-pressed active:bg-pressed",
         ghost:

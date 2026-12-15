@@ -27,7 +27,7 @@ export function useElapsed(since: number | undefined, after: number): number | n
  * The wait before a reply's first words (12.13): one shimmering line that says what it's waiting
  * for, "Waiting for Sonnet 5.5…", "Starting Claude Code…", or "Thinking…" once the model reasons
  * (`thought`), and how long it's been once that's worth saying. The seconds aren't read out, or
- * VoiceOver would count along.
+ * VoiceOver would count along; ReplyAnnouncer says the rest.
  */
 export function Waiting({
   model,
@@ -43,7 +43,8 @@ export function Waiting({
   const seconds = useElapsed(thought ? (thought.startedAt ?? since) : since, thought ? 3 : 5)
   const label = thought ? 'Thinking…' : (starting ?? (name ? `Waiting for ${name}…` : 'Waiting…'))
   return (
-    <div role="status" className="flex items-center gap-1.5 py-1.5 text-xs">
+    // Not a live region: ReplyAnnouncer says what it waits for, once (12.27).
+    <div className="flex items-center gap-1.5 py-1.5 text-xs">
       <span className="shimmer">{label}</span>
       {seconds !== null && (
         <span aria-hidden className="text-muted-foreground tabular-nums">

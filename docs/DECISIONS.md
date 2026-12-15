@@ -980,7 +980,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     next time.
   - **↩ opens it as a full chat:** the window grows back to its usual size where it is, on that
     chat, to carry on. ⌘O does the same. It fades through as ⌘⇧E does (12.12): the view fades out
-    in 70 ms, the window changes size, and the chat fades in. For an action that replaces the selection, ↩ replaces it
+    in 70 ms, the window changes size, and the chat fades in. Asking a quick question while the
+    window is open does the same the other way (12.27): the chat fades out and the answer box fades
+    in, where it used to jump. For an action that replaces the selection, ↩ replaces it
     instead, as before, and ⌘O is how you open it.
   - **Keys:** ⌘C copies the answer when no text in it is selected, ⌘↩ pastes it back and ⌘. stops
     it. Only the answer's commands work there (`QUICK_VIEW_COMMANDS` in `shared/shortcuts.ts`), so
@@ -3852,9 +3854,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **Black and red** (12.7, Liam's choices, all as recommended). The default theme, `pockagent`
   (`themes/pockagent.css`), is black and white with the red of the mascot's cap (`#ef3d3f`; a
   step darker, `#d63335`, in light so it reads as text on white).
-  - **Buttons are black in light and white in dark,** like Linear's; red marks the brand and what's
-    selected: the send button (Button's `brand` variant), the open chat, ⌘K's current row, a
-    switch that's on, keyboard focus. Removing is red too, always outlined (12.4), so a red
+  - **Buttons are black in light and white in dark,** like Linear's; red marks the brand: the send
+    button (Button's `brand` variant) and keyboard focus. It marked what was selected too (the open
+    chat, ⌘K's current row) and a switch that's on, until 12.27 calmed it (below). Removing is red
+    too, always outlined (12.4), so a red
     button never means "go". Links in replies are the text colour with a red underline (and
     Settings' links too since Review 2, as `text-link`), fields focus in grey, the composer's
     border turns grey rather than red when focused, and the usage chart is black or white: red on
@@ -3954,7 +3957,21 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **VoiceOver hears a reply end:** a polite live region (`ReplyAnnouncer`) says "Reply
     finished", "Reply stopped" or "Reply failed" with its error, for the open chat's reply you
     watched stream, never an old one. `Loading` puts its words in only once it shows, so they're
-    read.
+    read. Since 12.27 it also says what a reply waits for as it begins ("Waiting for Sonnet 5.5",
+    "Starting Claude Code…") and "Thinking" when the model starts to reason, each once, in the
+    quick answer too. The waiting line on screen stopped being a live region of its own: one that
+    appears with its words already in it often isn't read.
+- **Calmer red, firmer edges** (12.27, Liam's choices, all as recommended; from Review 3, where the
+  blind scorer read an enabled setting as a warning and measured control edges at 1.2 to 1.7:1).
+  - **Switches that are on** are the primary buttons' black in light and white in dark
+    (`--switch-on`, with a dark knob in dark). Mangle keeps its teal.
+  - **What's selected is grey,** between hovering and pressing, in the text colour: the open chat,
+    ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat keeps a thin red
+    bar on its left edge, for the brand.
+  - **Edges of 3:1:** fields, outlined buttons and the composer have a border of 45% black in light
+    and 40% white in dark (`--input`), 3.3 to 3.8:1 against cards, the page and menus. Cards and
+    dividers keep their quiet line. Focused, a field's border is the text colour at 80%, firmer than
+    at rest; Increase Contrast goes to 65% and 60%. Fields' dark fill stays a faint 5% white.
 - **The rest, swept** (12.11b).
   - **⌘K:** its list always takes the full width (sized to its rows, the small window's
     highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a

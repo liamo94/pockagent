@@ -386,7 +386,10 @@ checked it live), and fresh scorers vary by a point either way.
     replies on `suspend`, and on `resume` say "Stopped when your Mac slept" with Retry, or carry
     on by itself where that's safe (a harness's session can resume where it stopped). Concept
     page: streaming, on what a dropped stream costs.
-27. **Calmer red, firmer edges, and the wait said out loud** (from Review 3).
+27. **Calmer red, firmer edges, and the wait said out loud** (from Review 3). Done (12.27): switches
+    black or white when on, what's selected grey with a red bar on the open chat, edges of 3:1 on
+    fields, outlined buttons and the composer, VoiceOver told what a reply waits for and when it
+    thinks, and the quick answer fading through from an open window. As first written:
     - **Red means too much.** It marks switches that are on, the selected chat and ⌘K row, Delete,
       errors and the brand, so the blind scorer read an enabled setting as a warning. Try switches
       in the primary buttons' black or white, or a quieter selection, alongside 18's accent colour.

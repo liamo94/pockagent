@@ -518,7 +518,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **VoiceOver labels** (Ongoing). A finished, stopped or failed reply is announced through a polite
   live region (shipped, 12.11a), so VoiceOver users know when it's done without hearing every
   word stream in.
-- **The wait said out loud** (Phase 12, from Review 3). "Waiting for Sonnet 5.5…" and "Thinking…"
+- **The wait said out loud** (shipped, 12.27). "Waiting for Sonnet 5.5…" and "Thinking…"
   read once by VoiceOver through the same live region as a finished reply; the waiting line
   appears with its words in it, which VoiceOver often skips.
 - **Reduce Motion and Increase Contrast** (Ongoing). Respect the macOS settings for the typing dots,
@@ -573,9 +573,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   show someone, not only tables that line up.
 - **⌘K like Raycast** (shipped, 12.19a): a footer saying what ↩ does, ⌘↩ and esc, provider
   logos on Provider and Model, and a scrim you can see in dark.
-- **Calmer red and firmer edges** (Phase 12, from Review 3). Red for the brand, errors and Delete,
-  not every switch that's on; fields, outlined buttons and the composer with edges of 3:1; and the
-  quick answer fading through when asked from an open window.
+- **Calmer red and firmer edges** (shipped, 12.27). Red for the brand, errors and Delete; switches
+  black or white when on, selection grey; fields, outlined buttons and the composer with edges of
+  3:1; and the quick answer fading through when asked from an open window.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 
