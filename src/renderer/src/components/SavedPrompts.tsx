@@ -22,7 +22,7 @@ import { attachmentActions } from '@/lib/attachment-actions'
 import { audioToAttachment, fileToAttachment, type ChipWork } from '@/lib/attachments'
 import { modelName, sameModel } from '@/lib/format'
 import { useSecretsBeforeSave } from '@/lib/secrets'
-import { useStore } from '@/lib/store'
+import { useCanDescribe, useStore } from '@/lib/store'
 import { AttachmentChip } from './AttachmentChip'
 import { ModelRow } from './ModelPicker'
 import { ReplyShapeEditor } from './ReplyShape'
@@ -116,6 +116,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
   const [name, setName] = useState(prompt.name)
   const [text, setText] = useState(prompt.text)
   const [systemPrompt, setSystemPrompt] = useState(prompt.systemPrompt)
+  const canDescribe = useCanDescribe()
   const systemField = useRef<HTMLTextAreaElement>(null)
   const secrets = useSecretsBeforeSave('the prompt’s system prompt', { field: systemField })
   const fileInput = useRef<HTMLInputElement>(null)
@@ -158,17 +159,20 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
     addWhile(file.name, 'Transcribing…', (chip) => audioToAttachment(file, null, chip))
   /**
    * An image is described once, now, for models that can't see (6.37), so a run on one of them
-   * reads the description, as it does in a chat (6.29). Saved without one if no model could.
+   * reads the description, as it does in a chat (6.29). With no model that can see, it's saved as
+   * it is, without trying (12.10).
    */
   const addImage = (image: AttachmentInput): Promise<void> =>
-    addWhile(image.name, 'Describing…', async () => {
-      try {
-        return { ...image, description: await api.attachments.describeImage(image.mediaType, image.data, '') }
-      } catch (error) {
-        toast.error(`${image.name} is saved without a description. ${(error as Error).message}`)
-        return image
-      }
-    })
+    !canDescribe
+      ? addWhile(image.name, 'Adding…', async () => image)
+      : addWhile(image.name, 'Describing…', async () => {
+          try {
+            return { ...image, description: await api.attachments.describeImage(image.mediaType, image.data, '') }
+          } catch (error) {
+            toast.error(`${image.name} is saved without a description. ${(error as Error).message}`)
+            return image
+          }
+        })
   const addFiles = async (files: Iterable<File>): Promise<void> => {
     for (const file of files) {
       try {

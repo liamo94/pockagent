@@ -77,6 +77,7 @@ import {
   composerRef,
   copyDraftAttachments,
   revokeUrls,
+  useCanDescribe,
   useCurrentChat,
   useCurrentModel,
   useCurrentModelInfo,
@@ -99,7 +100,6 @@ import {
   McpPicker,
   ModelPicker,
   PersonaPicker,
-  ProviderPicker,
   ThinkingPicker,
   WebToggle,
   WorkToggle,
@@ -135,6 +135,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const toastsAbove = useToastsAbove()
   const { text, attachments: pending, format } = useDraft(chatId)
   const modelInfo = useCurrentModelInfo()
+  const canDescribe = useCanDescribe()
   const updateDraft = useStore((s) => s.updateDraft)
   const previewing = useStore((s) => s.composerPreview) && text.trim() !== ''
   const setPreview = useStore((s) => s.setComposerPreview)
@@ -408,7 +409,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       })
       if (!full) actions.menu.push({ label: 'Write the summary again', run: () => relink('summary') })
     }
-    if (input.kind === 'image')
+    // Only when a connected model can see to describe it (12.10).
+    if (input.kind === 'image' && canDescribe)
       actions.menu.push({
         label: input.description ? 'Describe again' : 'Describe for models that can’t see',
         run: () => void describeDraftImage(chatId, key),
@@ -860,7 +862,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                       ? {
                           model: modelInfo!.name,
                           onSwitch: () => useStore.getState().openPalette('model'),
-                          onDescribe: () => void describeDraftImage(chatId, p.key),
+                          ...(canDescribe ? { onDescribe: () => void describeDraftImage(chatId, p.key) } : {}),
                         }
                       : undefined
                   }
@@ -1009,8 +1011,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           />
           <div className="flex min-w-0 flex-1 items-center">
             <PersonaPicker />
-            <ProviderPicker />
-            <span className="text-xs text-muted-foreground/50">/</span>
             <ModelPicker />
             <AlongsidePicker />
             <ThinkingPicker />

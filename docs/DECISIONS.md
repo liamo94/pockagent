@@ -317,8 +317,8 @@ something, and paste the answer back where you were.
   - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to
     five, named with their provider when more than one is connected. Picking one switches the
     chat's provider and model together.
-- **Each chat has a thinking level** (6.1): a "Thinking: …" picker in the composer, after the model
-  picker, and a ⌘K page ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low,
+- **Each chat has a thinking level** (6.1): a picker in the composer after the model's (a lightbulb
+  and the level since 12.10, only the lightbulb at Default), and a ⌘K page ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low,
   Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
   since they barely differ from their neighbours. The AI SDK's `reasoning` option turns the level
   into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
@@ -379,7 +379,7 @@ something, and paste the answer back where you were.
   - Picking one (⌘K → "Persona: …", or the composer button) copies its system prompt, and its
     model and level when it sets them, into the chat. A toast says what changed, with Undo. A model
     whose provider isn't connected is skipped, with a toast, as a saved prompt's is.
-  - The chat remembers the persona for its name, shown as a button before the provider picker,
+  - The chat remembers the persona for its name, shown as a button before the model's,
     only when the chat has one; its list starts with None. Editing a persona later leaves chats
     that used it alone. Setting the chat's system prompt yourself takes the persona's name off
     (the dialog's Save with the text unchanged doesn't), and so does a saved prompt with its own.
@@ -3716,8 +3716,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     shadcn's 16px below 768px.
   - The menu bar's unread dot is still teal (`resources/tray`, `make-icons.py`): left for 12.11.
 - **Provider logos** (12.8, Liam's choices, all as recommended). Each provider's logo sits beside
-  its name: the composer's provider picker, where the logo stands in for the name (Liam, after
-  seeing it: a named key adds its name, "Work"; the full name is the tooltip and VoiceOver's),
+  its name: the composer's model button, where the logo stands in for the provider's name (Liam,
+  after seeing it; 12.10 then folded the provider into that button),
   Settings → Providers, the default model menu, ⌘K's provider and model pages, the add-key form,
   the welcome screen, and a reply or side-by-side column that names its model.
   - **The logo is part of the provider:** `logo` on its definition in
@@ -3737,6 +3737,19 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     (`core/chats/move-chats.ts`), each on the same model; a moved chat's next message starts
     cold, as the prompt cache belongs to the old account. With no other key, Remove asks again
     as before.
+- **The composer's row** (12.10, Liam's choices, all as recommended). It was persona, provider,
+  "/", model and "Thinking: …", which squeezed the small window.
+  - **One model button:** the provider's logo and the model's name ("Sonnet 5.5", with a named
+    key's name after it: "Sonnet 5.5 · Work"); the tooltip and VoiceOver say both in full. Its
+    menu lists this provider's models under its name, then each other connected provider, whose
+    models open in place under it: a submenu beside the menu didn't fit in the small window.
+    Picking one switches the provider and model together. Side by side with… and "Add …" end it.
+  - **Thinking is a lightbulb** and the level ("High"), only the lightbulb at Default, with
+    "Thinking: Default" as its tooltip and name.
+  - **Describe only when it can work:** the composer chip's Describe button and the ⋯ item show
+    only when a connected model sees (`useCanDescribe`, asking the same `pickDescriber` as main,
+    now in `shared/model-picks.ts` with `pickSmallModel`). A saved prompt's new image is saved
+    as it is when none can, rather than trying and toasting for each.
 - Themes are CSS-variable files, so more themes are easy to add later.
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is

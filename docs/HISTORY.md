@@ -671,3 +671,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.9 xAI:** Grok with your own xAI key (`@ai-sdk/xai`, pinned to 5.0.37): Grok chat models
   with models.dev prices, thinking levels per model, the chat's id as `prompt_cache_key`, xAI's
   web search on the Web toggle, and its fast models for titles. #272
+- **12.10 The composer's row:** one model button with its provider's logo, the other providers'
+  models inside its menu, thinking as a lightbulb and its level, and Describe only when a
+  connected model can see. #PR
