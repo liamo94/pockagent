@@ -23,6 +23,7 @@ import type { ModelContext } from '../context/build-context'
 import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
+import { warmConnection } from '../latency'
 import { repeats, withCacheBreakpoints, withSession } from '../prompt-caching'
 import { withThinkingShown } from '../show-thinking'
 import type { RequestRecorder } from '../recorder'
@@ -499,6 +500,17 @@ export class ProviderRegistry {
 
   billingUrl(providerId: ProviderId): string | null {
     return this.lookup(providerId)?.billingUrl ?? null
+  }
+
+  /**
+   * Opens a connection to the model's provider before you ask (12.15), as the window opens and as
+   * you start typing. Only a keyed provider has a `warmUrl`: a local one is on this Mac, and a
+   * harness makes its own requests. Not while Local only keeps it from the internet. Never throws.
+   */
+  async warm(ref: ModelRef): Promise<void> {
+    const provider = this.lookup(ref.providerId)
+    if (provider?.auth !== 'api-key' || !provider.warmUrl || !this.allowed(provider)) return
+    await warmConnection(provider.warmUrl)
   }
 
   /**

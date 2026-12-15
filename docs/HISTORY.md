@@ -700,3 +700,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   attachment chips come and go like menus (`@formkit/auto-animate`, still while you search); the
   composer eases to its height; any row drags into Pinned where the line shows, or out to unpin.
   #283
+- **12.15 Faster first words:** connections to providers stay open a minute, and opening the
+  window opens one before you ask; first words came 52 to 201 ms sooner with real keys; the
+  inspector splits the wait into connecting, the answer beginning and the first words. Concept
+  page: latency. #284

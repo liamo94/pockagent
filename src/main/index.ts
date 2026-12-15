@@ -2,6 +2,7 @@ import { unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, dialog, nativeTheme, powerMonitor, shell } from 'electron'
+import { keepConnectionsOpen } from '@core/ai/latency'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
 import { chooseTranscription, Transcriber } from '@core/ai/transcription'
@@ -130,6 +131,8 @@ async function start(): Promise<void> {
   const state = new AppState(join(dataDir, 'state.json'))
   // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
   guardNetwork(() => settings.settings.localOnly)
+  // Connections to providers stay open a minute between requests, not Node's 4 s (12.15).
+  keepConnectionsOpen()
   // Chats are encrypted (7.4), with a key the Keychain keeps. A plain file from before is
   // encrypted once, here. When the key can't be had, a window asks for the recovery code (7.17)
   // and this tries again; anything else leaves the chats as they are and says why.

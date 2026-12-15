@@ -101,6 +101,11 @@ export interface WebSearch {
 export interface ApiKeyProvider extends Base {
   auth: 'api-key'
   keyUrl: string
+  /**
+   * One of the provider's own URLs that a GET without a key answers with a small error, keeping the
+   * connection open: what's connected to before you ask (core/ai/latency.ts, 12.15).
+   */
+  warmUrl?: string
   keyPlaceholder: string
   /** A line about the key worth knowing before you add one (Gemini's free tier). */
   keyNote?: string

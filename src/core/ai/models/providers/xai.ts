@@ -57,6 +57,7 @@ export const xai: ApiKeyProvider = {
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://console.x.ai',
+  warmUrl: 'https://api.x.ai/v1/models',
   billingUrl: 'https://console.x.ai',
   keyPlaceholder: 'xai-…',
   catalogueId: 'xai',

@@ -32,6 +32,7 @@ export const providersApi = ({ providers, settings, emit, dev, chatWindow }: App
     start: (providerId) => providers.start(providerId, (name, command) => platform.openApp(name, command)),
     disconnect: (providerId) => told(providers.disconnect(providerId)),
     refreshModels: () => providers.refreshModels(),
+    warm: (model) => providers.warm(model),
     defaultModel: () => providers.defaultModel(),
     allModels: (providerId) => providers.allModels(providerId),
     models: () => providers.models(),

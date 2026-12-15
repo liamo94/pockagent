@@ -104,13 +104,20 @@ describe.skipIf(!path)('Codex', () => {
 
   it('streams a chat’s reply and its usage, sending our instructions and the effort', async () => {
     const api = await serve([openaiText('Hello from the check.')])
+    // The fake API answers at once, so the first words' wait is Codex's own start (12.15).
+    const started = performance.now()
+    let firstWords: number | undefined
     const result = streamText({
       model: codexModel({ path: path!, account: 'check' }, models[0]!),
       system: 'You are the harness check.',
       prompt: 'Say hello.',
       reasoning: 'high',
+      onChunk: ({ chunk }) => {
+        if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta') firstWords ??= performance.now() - started
+      },
     })
     expect(await result.text).toBe('Hello from the check.')
+    console.log(`Codex's first words came ${Math.round(firstWords!)} ms after asking, from an API that answers at once`)
     const usage = await result.usage
     expect(usage.inputTokens).toBe(20)
     expect(usage.outputTokens).toBe(7)

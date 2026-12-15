@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-15: what the first words wait for (12.15)
+
+- **Most of the wait is the model, not the network.** With thinking off and a tiny prompt, first
+  words still took 430 to 720 ms on an open connection: the provider queues the request, reads
+  the whole prompt (prefill) and only then writes. A longer chat, a cold prompt cache or thinking
+  makes that part longer; nothing on the client shortens it.
+- **A new connection costs more than its handshake.** Opening one took 39 to 134 ms here (TCP and
+  TLS, one round trip each), but first words came 52 to 201 ms later than on an open one. A fresh
+  connection sends slowly at first, and the provider's edge may connect inward for it too.
+- **HTTP clients close idle connections quickly by default.** Node's closes one after 4 s, so a
+  chat where you read before replying opened a new connection nearly every time.
+
+See [latency](concepts/latency.md).
+
 ## 2026-12-15: thinking is time, even when you can't read it (12.13)
 
 - **A reasoning model's first words wait for its thinking.** Mock's slow scenario shows the two
