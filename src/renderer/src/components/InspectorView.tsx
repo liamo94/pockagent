@@ -258,7 +258,7 @@ function TranscriptTab({ request }: { request: RecordedRequest }) {
 
 const CHANGES: Record<DiffRow['change'], string> = {
   same: 'border-l-transparent',
-  added: 'border-l-primary',
+  added: 'border-l-success',
   removed: 'border-l-destructive/60 text-muted-foreground',
 }
 
@@ -627,7 +627,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
             className={cn(
               '-mb-px border-b-2 px-2.5 py-1.5 text-sm',
               tab === t.id
-                ? 'border-primary font-medium'
+                ? 'border-brand font-medium'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
             onClick={() => setTab(t.id)}

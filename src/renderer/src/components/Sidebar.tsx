@@ -100,7 +100,7 @@ function ChatRow({
       className={cn(
         'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted active:bg-pressed',
         current && 'bg-accent text-accent-foreground hover:bg-accent',
-        picked && 'bg-teal/15 hover:bg-teal/20',
+        picked && 'bg-brand/15 hover:bg-brand/20',
       )}
     >
       <div className="min-w-0 flex-1">
@@ -496,8 +496,8 @@ function PinnedChats({
             over?.id === chat.id &&
               dragging !== chat.id &&
               (over.after
-                ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-teal'
-                : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-teal'),
+                ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-brand'
+                : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-brand'),
           )}
         >
           <ChatRow
@@ -538,7 +538,7 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
             aria-label={`Showing ${name}`}
             className={cn(
               'flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs hover:bg-muted active:bg-pressed',
-              filter ? 'border-teal/50 text-foreground' : 'text-muted-foreground',
+              filter ? 'border-brand/50 text-foreground' : 'text-muted-foreground',
             )}
           >
             <FilterIcon filter={filter} className="size-3 shrink-0" />

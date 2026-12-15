@@ -271,7 +271,7 @@ function Preview({
             onClick={(e) => onClick(line, e.shiftKey)}
             className={cn(
               'flex cursor-default px-2 whitespace-pre hover:bg-muted active:bg-pressed',
-              inRange && 'bg-teal/15',
+              inRange && 'bg-brand/15',
             )}
           >
             <span

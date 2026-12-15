@@ -137,13 +137,11 @@ reached 8 on anything yet, and no box is ticked):
    `docs/harness-check.md`'s list of what we rely on, and opens one issue (`harness-check`) when
    something touches us. Before an upgrade, `pnpm harness:check` runs the installed CLIs through
    pockagent's own code against fake model servers, sending nothing.
-7. **Black and red.** Change the theme from Mangle's teal to black and red, with a light version
-   as well as the dark one, on 4's tokens. Decide whether Mangle stays as a second theme; if it
-   does, add Theme in Settings → Appearance and a "Theme: …" page in ⌘K next to "Appearance: …".
-   Every text and button colour passes WCAG AA in both versions (from 12.1): today's pale teal
-   fails on the disabled send button, Test & save, Unlock, Save and a switch that's on, and in
-   dark your own messages barely stand out from the page. From Review 1: a switch that's off is
-   a pale grey track on a white card, about 1.1 to 1 where controls need 3 to 1.
+7. **Black and red.** Done (12.7): a new default theme, pockagent, in black and white with the
+   red of the mascot's cap, light and near-black graphite dark; buttons are black or white and
+   red marks the brand and what's selected. Mangle stays as a second theme (Theme in Settings →
+   Appearance, "Theme: …" in ⌘K). The UI is 13px, messages 14px. Every text colour passes WCAG
+   AA in both versions and controls 3:1, a switch that's off among them.
 8. **Provider logos** in the provider picker, Settings, ⌘K, the add-key form and on replies that
    name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
    provider's definition so a new provider brings its own. Check each brand's logo rules first.
@@ -177,6 +175,9 @@ reached 8 on anything yet, and no box is ticked):
     - ⌘K: in the small window the model rows' highlight stops halfway across, the scrollbar sits
       over the first row, the expanded window's preview pane is mostly empty, and in dark the
       palette barely lifts off the page.
+    - From 12.7: the menu bar's unread dot is still Mangle's teal (`resources/tray`,
+      `scripts/make-icons.py`); draw it in the cap's red, with failed told apart by shape as the
+      sidebar does.
     - From Review 1: the expanded composer stretches the whole pane, far from a reply's reading
       width; tags in the sidebar don't line up on the right; the quick answer has no Copy or
       "Continue in chat" in view, and its code block's scrollbar sits on the rounded corner; a

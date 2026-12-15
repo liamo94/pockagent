@@ -68,7 +68,7 @@ export function SettingChoicePage({ query, close }: PageProps) {
           onSelect={() => close(() => reportErrors(chooseSetting(entry, option.value)))}
         >
           <span className="flex-1">{option.name}</span>
-          {option.value === current && <CheckIcon className="text-teal" />}
+          {option.value === current && <CheckIcon className="text-brand" />}
         </CommandItem>
       ))}
     </CommandGroup>

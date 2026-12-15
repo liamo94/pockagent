@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import './themes/pockagent.css';
 @import './themes/mangle.css';
 
 @custom-variant dark (&:is(.dark *));
@@ -7,7 +8,8 @@
 /*
  * The scales every size comes from (12.4), so pages match. Use these, not one-off values:
  * - Type: text-2xs (11px: hints, counts, badges), text-xs (12px: secondary text, controls),
- *   text-sm (14px: the UI), text-base (16px: replies), text-lg (18px: headings).
+ *   text-sm (13px: the UI, as in Mac apps, 12.7), text-md (14px: messages and the composer),
+ *   text-base (16px: dialog titles), text-lg (18px: headings).
  * - Corners: rounded-sm (6px: chips, small icon buttons, badges), rounded-md (8px: buttons, inputs,
  *   menu items), rounded-lg (10px: cards, code blocks, groups of rows), rounded-xl (14px: menus,
  *   dialogs, the composer, the window), rounded-full (pills, switches, round buttons).
@@ -18,6 +20,10 @@
 @theme {
   /* No line height of its own: it takes its parent's, as the text-[11px] it replaced did. */
   --text-2xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(1.125 / 0.8125);
+  --text-md: 0.875rem;
+  --text-md--line-height: calc(1.25 / 0.875);
   --spacing-control-xs: 1.5rem;
   --spacing-control-sm: 1.75rem;
   --spacing-control-md: 2rem;
@@ -51,8 +57,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-teal: var(--teal);
-  --color-teal-text: var(--teal-text);
+  --color-brand: var(--brand);
+  --color-brand-text: var(--brand-text);
+  --color-on-brand: var(--on-brand);
+  --color-success: var(--success);
+  --color-switch-off: var(--switch-off);
   --color-user-bubble: var(--user-bubble);
   --color-sidebar: var(--sidebar);
   --color-code-bg: var(--code-bg);
@@ -64,7 +73,7 @@
   }
   /*
    * One set of states (12.4): hover is grey (bg-muted), pressed a step darker (bg-pressed), the
-   * teal tint (bg-accent) only means selected or highlighted, disabled is half opacity, and focus
+   * accent tint (bg-accent) only means selected or highlighted, disabled is half opacity, and focus
    * from the keyboard is this 3px ring, the same as the shadcn components' own.
    */
   :where(button, a, summary, [role='button'], [role='radio'], [role='tab'], [tabindex]):focus-visible {
@@ -112,9 +121,9 @@
   app-region: no-drag;
 }
 
-/* Markdown in replies. */
+/* Markdown in replies. Messages stay at 14px while the UI around them is 13px (12.7). */
 .markdown {
-  @apply leading-relaxed;
+  @apply text-md leading-relaxed;
   & > * + * {
     margin-top: 0.75em;
   }
@@ -139,8 +148,10 @@
   & li + li {
     margin-top: 0.25em;
   }
+  /* Links take the theme's --link, with an underline in its brand colour: red text read as an error (12.7). */
   & a {
-    @apply text-teal-text underline underline-offset-2;
+    color: var(--link);
+    @apply underline decoration-brand/70 underline-offset-2;
   }
   & blockquote {
     @apply border-l-2 pl-3 text-muted-foreground;
@@ -220,7 +231,7 @@
 
 /* Find in chat (FindBar.tsx) marks matches with the CSS Custom Highlight API. */
 ::highlight(find) {
-  background-color: color-mix(in oklab, var(--teal) 35%, transparent);
+  background-color: color-mix(in oklab, var(--brand) 35%, transparent);
 }
 ::highlight(find-current) {
   background-color: #f5b041;

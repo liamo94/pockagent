@@ -125,7 +125,7 @@ function Bars({
             title={`${date(b.start)}: ${amount(value(b))} · ${b.calls === 1 ? '1 call' : `${count(b.calls)} calls`}`}
           >
             <div
-              className="w-full rounded-t-sm bg-teal group-hover:opacity-80"
+              className="w-full rounded-t-sm bg-primary group-hover:opacity-80"
               style={{ height: max > 0 && value(b) > 0 ? `max(2px, ${(value(b) / max) * 100}%)` : 0 }}
             />
           </div>

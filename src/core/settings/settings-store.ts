@@ -10,6 +10,12 @@ export class SettingsStore {
   constructor(private path: string | null) {
     const raw: unknown = path ? readJson(path, {}) : {}
     this.saved = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+    // Before 12.7 Mangle was the only theme, and older versions saved every default, so a saved
+    // "mangle" without `themePicked` wasn't a choice: drop it, so the new default reaches you.
+    if (this.saved.theme === 'mangle' && this.saved.themePicked !== true) {
+      delete this.saved.theme
+      if (this.path) writeJson(this.path, this.saved)
+    }
     this.current = parseSettings(this.saved)
   }
 
@@ -19,6 +25,7 @@ export class SettingsStore {
 
   update(patch: Partial<Settings>): Settings {
     this.saved = settingsToSave(this.saved, patch)
+    if (patch.theme) this.saved.themePicked = true
     this.current = parseSettings(this.saved)
     if (this.path) writeJson(this.path, this.saved)
     return this.current

@@ -62,9 +62,9 @@ export function Suggestions({ chatId }: { chatId: string | null }) {
           key={suggestion.promptId ?? suggestion.text}
           type="button"
           onClick={() => void pick(suggestion)}
-          className="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-foreground hover:border-teal"
+          className="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-foreground hover:border-brand"
         >
-          {suggestion.promptId && <SparklesIcon className="size-3 text-teal" />}
+          {suggestion.promptId && <SparklesIcon className="size-3 text-brand" />}
           {suggestion.unfinished ? `${suggestion.text}…` : suggestion.text}
         </button>
       ))}

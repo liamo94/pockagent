@@ -3661,7 +3661,30 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 ## Look and feel
 
-- Mangle's teal (`#33C799`), in light and dark.
+- **Black and red** (12.7, Liam's choices, all as recommended). The default theme, `pockagent`
+  (`themes/pockagent.css`), is black and white with the red of the mascot's cap (`#ef3d3f`; a
+  step darker, `#d63335`, in light so it reads as text on white).
+  - **Buttons are black in light and white in dark,** like Linear's; red marks the brand and what's
+    selected: the send button (Button's `brand` variant), the open chat, ⌘K's current row, a
+    switch that's on, keyboard focus. Removing is red too, always outlined (12.4), so a red
+    button never means "go". Links in replies are the text colour with a red underline, fields
+    focus in grey, the composer's border turns grey rather than red when focused, and the usage
+    chart is black or white: red on any of those read as an error.
+  - **Dark is near-black graphite,** not pure black: `#0c0c0d` behind, `#161618` cards and
+    `#1c1c1f` menus, so menus and ⌘K lift off the page, still a little translucent for vibrancy.
+  - **Colours by job, not by name:** `brand`, `brand-text`, `on-brand`, `success` (a diff's added
+    lines, a running server: green, so they don't turn red), `switch-off` and `link` join the
+    shadcn set; `teal` is gone from the code. Unread and failed chats were both red dots, so a
+    failed one shows a warning sign.
+  - **Every pair passes WCAG AA** in light and dark: text 4.5:1, controls 3:1, a switch that's off
+    among them. Mangle's text colours were darkened to pass too; its teal fills keep their look.
+  - **Mangle stays** as a second theme: Theme in Settings → Appearance and "Theme: …" in ⌘K, with
+    each theme's colour beside its name. Older versions saved every default, so a saved "mangle"
+    from before 12.7 is dropped once (`SettingsStore`); picking a theme saves `themePicked`.
+  - **13px UI, 14px messages:** `text-sm` is 13px, as in Mac apps; replies, your own messages and
+    the composer are `text-md` (14px), their size before. Inputs are 13px at every width, not
+    shadcn's 16px below 768px.
+  - The menu bar's unread dot is still teal (`resources/tray`, `make-icons.py`): left for 12.11.
 - Themes are CSS-variable files, so more themes are easy to add later.
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is

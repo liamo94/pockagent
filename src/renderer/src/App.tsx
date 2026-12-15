@@ -53,7 +53,7 @@ function EmptyChat() {
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       {temporary && (
-        <p className="mb-1 text-xs text-teal">
+        <p className="mb-1 text-xs text-brand">
           A temporary chat: kept in memory only, never saved or searched, and gone once you leave it.
         </p>
       )}
@@ -98,7 +98,7 @@ export function App() {
   const expanded = useStore((s) => s.expanded)
   const resizing = useStore((s) => s.resizing)
   const sidebarHidden = useStore((s) => s.sidebarHidden)
-  const theme = useStore((s) => s.settings?.theme ?? 'mangle')
+  const theme = useStore((s) => s.settings?.theme ?? 'pockagent')
   const providers = useStore((s) => s.providers)
   const quick = useStore((s) => s.quick)
   const dark = useDarkMode()

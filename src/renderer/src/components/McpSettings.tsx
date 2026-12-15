@@ -190,7 +190,7 @@ function ServerRow({
               !config.enabled || state === 'stopped'
                 ? 'bg-muted-foreground/40'
                 : state === 'running'
-                  ? 'bg-teal'
+                  ? 'bg-success'
                   : state === 'starting' || state === 'sign-in'
                     ? 'bg-amber-500'
                     : 'bg-destructive',

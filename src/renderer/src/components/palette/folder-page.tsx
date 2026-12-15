@@ -78,7 +78,7 @@ export function FolderPage({ query, close }: PageProps) {
                 <div className="truncate">{folderName(path)}</div>
                 <div className="truncate text-xs text-muted-foreground">{shortPath(path, home)}</div>
               </div>
-              {path === linked && <CheckIcon className="text-teal" />}
+              {path === linked && <CheckIcon className="text-brand" />}
             </CommandItem>
           ))}
         </CommandGroup>

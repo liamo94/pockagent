@@ -61,7 +61,7 @@ export function PinnedStrip({ chatId }: { chatId: string }) {
             onClick={() => setPinEditor({ chatId, pinId: pin.id })}
             className="flex min-w-0 items-center gap-1 rounded-l-full py-1 pr-1 pl-2.5 hover:text-foreground"
           >
-            <PinIcon className="size-3 shrink-0 text-teal" />
+            <PinIcon className="size-3 shrink-0 text-brand" />
             <span className="truncate">{pin.name}</span>
           </button>
           <button

@@ -189,7 +189,7 @@ export function AttachmentChip({
               ? 'max-w-60'
               : 'max-w-40',
             'relative flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
-            open && 'cursor-default hover:border-teal',
+            open && 'cursor-default hover:border-brand',
           )}
         >
           {open && (
@@ -309,9 +309,9 @@ export function FolderChip({
         disabled={!onOpen}
         onClick={onOpen}
         title={onOpen ? 'Pick the files to send with it' : undefined}
-        className="flex h-14 max-w-60 items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs enabled:hover:border-teal"
+        className="flex h-14 max-w-60 items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs enabled:hover:border-brand"
       >
-        <FolderIcon className="size-4 shrink-0 text-teal" />
+        <FolderIcon className="size-4 shrink-0 text-brand" />
         <div className="min-w-0">
           <div className="truncate">{name}</div>
           <div className="truncate text-muted-foreground">
@@ -337,7 +337,7 @@ export function DescribedBadge() {
   return (
     <span
       title="Described: models that can’t see images read its description in its place"
-      className="absolute bottom-1 left-1 rounded-full border bg-popover p-0.5 text-teal"
+      className="absolute bottom-1 left-1 rounded-full border bg-popover p-0.5 text-brand"
     >
       <ScanTextIcon className="size-3" />
     </span>

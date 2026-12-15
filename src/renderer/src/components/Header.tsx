@@ -55,7 +55,7 @@ function IconButton({
           disabled={disabled}
           className={cn(
             'rounded-md p-1.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground disabled:pointer-events-none disabled:opacity-40',
-            active && 'text-teal hover:text-teal',
+            active && 'text-brand hover:text-brand',
             className,
           )}
         >
@@ -132,7 +132,7 @@ function LocalOnlyChip() {
       type="button"
       title="Only models on this Mac or your network, and nothing sent over the internet. Click to turn it off"
       onClick={() => runCommand('toggle-local-only')}
-      className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-teal/60 px-2 py-0.5 text-2xs text-teal [app-region:no-drag]"
+      className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-brand/60 px-2 py-0.5 text-2xs text-brand [app-region:no-drag]"
     >
       <WifiOffIcon className="size-3" /> Local only
     </button>
@@ -154,7 +154,7 @@ function TemporaryChip() {
   if (chat)
     return (
       <>
-        <span title={about} className={cn(chip, 'border-dashed border-teal/60 text-teal')}>
+        <span title={about} className={cn(chip, 'border-dashed border-brand/60 text-brand')}>
           <MessageCircleDashedIcon className="size-3" /> Temporary
         </span>
         <IconButton label="Keep this chat: save it to your chats" onClick={() => runCommand('keep-chat')}>
@@ -174,7 +174,7 @@ function TemporaryChip() {
       className={cn(
         chip,
         draftTemporary
-          ? 'border-dashed border-teal/60 text-teal'
+          ? 'border-dashed border-brand/60 text-brand'
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
       )}
     >

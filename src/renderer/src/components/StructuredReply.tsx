@@ -41,7 +41,7 @@ export function StructuredReply({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <BracesIcon className="size-3.5 text-teal" />
+        <BracesIcon className="size-3.5 text-brand" />
         <span>{format.name}</span>
         <button
           type="button"

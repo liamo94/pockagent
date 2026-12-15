@@ -32,6 +32,7 @@ type SwitchKey =
   | 'pageScripts'
 type ChoiceKey =
   | 'appearance'
+  | 'theme'
   | 'cacheTtl'
   | 'newChatThinking'
   | 'clipboardChip'
@@ -127,8 +128,16 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     key: 'appearance',
     label: 'Appearance',
     section: 'Appearance',
-    words: ['dark', 'light', 'theme'],
+    words: ['dark', 'light'],
     options: options(['system', 'light', 'dark'] as const, (a) => a.charAt(0).toUpperCase() + a.slice(1)),
+  },
+  {
+    kind: 'choice',
+    key: 'theme',
+    label: 'Theme',
+    section: 'Appearance',
+    words: ['colours', 'colors', 'mangle'],
+    options: options(['pockagent', 'mangle'] as const, (t) => (t === 'mangle' ? 'Mangle' : t)),
   },
   { kind: 'switch', key: 'wrapCode', label: 'Wrap long lines in code', section: 'Appearance', words: ['wrap'] },
   { kind: 'switch', key: 'localOnly', label: 'Local only', section: 'Privacy', words: ['offline'] },

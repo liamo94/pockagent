@@ -96,7 +96,7 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
           href={provider.keyUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-xs text-teal-text underline-offset-2 hover:underline"
+          className="text-xs text-brand-text underline-offset-2 hover:underline"
         >
           Get {withArticle(provider.kindName)} key
         </a>

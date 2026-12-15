@@ -68,6 +68,7 @@ import {
   MoonIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  PaletteIcon,
   PaperclipIcon,
   PencilIcon,
   PencilLineIcon,
@@ -100,7 +101,7 @@ import {
   CornerLeftUpIcon,
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
-import type { Appearance } from '@shared/types'
+import type { Appearance, Theme } from '@shared/types'
 
 /** Each ⌘K command's icon. A toggle shows what it will do, the way its label does. */
 const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => ReactNode)> = {
@@ -140,6 +141,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'back-to-chat': <ArrowLeftIcon />,
   'show-shortcuts': <KeyboardIcon />,
   'choose-appearance': <SunMoonIcon />,
+  'choose-theme': <PaletteIcon />,
   'add-api-key': <KeyRoundIcon />,
   'connect-claude-code': <PlugIcon />,
   'refresh-models': <RefreshCwIcon />,
@@ -216,6 +218,12 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
 export const commandIcon = (id: PaletteCommandId, ctx: CommandContext): ReactNode => {
   const icon = ICONS[id]
   return typeof icon === 'function' ? icon(ctx) : icon
+}
+
+/** Each theme's own colour, as a dot beside its name on the Theme page. */
+export const THEME_ICONS: Record<Theme, ReactNode> = {
+  pockagent: <span aria-hidden className="m-0.5 size-3 rounded-full bg-[#ef3d3f]" />,
+  mangle: <span aria-hidden className="m-0.5 size-3 rounded-full bg-[#33c799]" />,
 }
 
 export const APPEARANCE_ICONS: Record<Appearance, ReactNode> = {

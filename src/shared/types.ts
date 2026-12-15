@@ -1094,7 +1094,7 @@ export interface SearchResult {
   archived: boolean
 }
 
-export type { Appearance, Settings } from './settings'
+export type { Appearance, Settings, Theme } from './settings'
 import type { SkillLink } from './skills'
 export type { ChatStatus, RetryNote } from './chat-status'
 

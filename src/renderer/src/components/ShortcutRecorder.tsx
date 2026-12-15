@@ -42,7 +42,7 @@ export function ShortcutRecorder({
       }}
       className={cn(
         'min-w-28 rounded-md border bg-card px-2.5 py-1 text-center font-mono text-xs',
-        recording && 'border-teal text-teal',
+        recording && 'border-brand text-brand',
       )}
     >
       {recording ? 'Press keys…' : value ? `${formatShortcut(value)}${to ? `–${formatShortcut(to)}` : ''}` : 'None'}

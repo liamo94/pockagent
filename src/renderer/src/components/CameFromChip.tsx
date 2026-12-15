@@ -55,9 +55,9 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
         type="button"
         onClick={() => void take()}
         title={offer.title}
-        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-teal"
+        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-brand"
       >
-        <Icon className="size-3.5 shrink-0 text-teal" />
+        <Icon className="size-3.5 shrink-0 text-brand" />
         <span className="shrink-0">{cameFrom.app.name}</span>
         <span className="truncate text-muted-foreground">{offer.label}</span>
         <PlusIcon className="size-3.5 shrink-0" />

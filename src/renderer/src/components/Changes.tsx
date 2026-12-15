@@ -151,8 +151,7 @@ function FileRow({
         </button>
         {STATUS[file.status] && <span className="text-muted-foreground">{STATUS[file.status]}</span>}
         <span className="ml-auto shrink-0 font-mono">
-          <span className="text-teal-text">+{file.added}</span>{' '}
-          <span className="text-destructive">−{file.removed}</span>
+          <span className="text-success">+{file.added}</span> <span className="text-destructive">−{file.removed}</span>
         </span>
         {!gone && (
           <Button size="md" variant="ghost" className="h-control-xs" onClick={openFile}>
@@ -176,7 +175,7 @@ export function Diff({ text }: { text: string }) {
         <div
           key={i}
           className={cn(
-            line.startsWith('+') && 'bg-teal/10 text-teal-text',
+            line.startsWith('+') && 'bg-success/10 text-success',
             line.startsWith('-') && 'bg-destructive/10 text-destructive',
             line.startsWith('@@') && 'text-muted-foreground',
           )}

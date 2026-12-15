@@ -77,7 +77,7 @@ function ModelChooser({ provider }: { provider: KeyProviderInfo }) {
             <span
               className={cn(
                 'flex size-4 shrink-0 items-center justify-center rounded-sm border',
-                shown.has(m.modelId) && 'border-teal bg-teal text-white',
+                shown.has(m.modelId) && 'border-brand bg-brand text-white',
               )}
             >
               {shown.has(m.modelId) && <CheckIcon className="size-3" />}

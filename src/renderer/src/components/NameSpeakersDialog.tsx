@@ -23,7 +23,7 @@ export function NameSpeakersDialog() {
       <DialogContent className="gap-3 bg-popover p-4 sm:max-w-sm">
         <DialogHeader className="text-left">
           <DialogTitle className="flex min-w-0 items-center gap-1.5 text-base">
-            <UsersIcon className="size-4 shrink-0 text-teal" /> <span className="truncate">Name speakers</span>
+            <UsersIcon className="size-4 shrink-0 text-brand" /> <span className="truncate">Name speakers</span>
           </DialogTitle>
           <DialogDescription>
             The model reads these names in place of Speaker 1, 2… in {audio?.name}. Leave one empty to keep its number.

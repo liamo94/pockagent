@@ -104,7 +104,7 @@ function Picker({ backups }: { backups: BackupChoice[] }) {
               onClick={() => setPicked(b)}
               className={cn(
                 'flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:bg-muted active:bg-pressed',
-                picked?.path === b.path && 'border-teal bg-teal/10',
+                picked?.path === b.path && 'border-brand bg-brand/10',
               )}
             >
               <ArchiveRestoreIcon className="size-4 shrink-0 text-muted-foreground" />

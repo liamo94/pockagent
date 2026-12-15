@@ -42,7 +42,7 @@ export function ProviderPage({ query, close }: PageProps) {
             <div>{p.name}</div>
             <div className="text-xs text-muted-foreground">{billingNote(p)}</div>
           </div>
-          {p.id === currentProvider?.id && <CheckIcon className="text-teal" />}
+          {p.id === currentProvider?.id && <CheckIcon className="text-brand" />}
         </CommandItem>
       ))}
     </CommandGroup>
