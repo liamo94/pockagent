@@ -3686,7 +3686,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     shadcn's 16px below 768px.
   - The menu bar's unread dot is still teal (`resources/tray`, `make-icons.py`): left for 12.11.
 - **Provider logos** (12.8, Liam's choices, all as recommended). Each provider's logo sits beside
-  its name: the composer's provider picker (beside the name, until 12.10 redoes that row),
+  its name: the composer's provider picker, where the logo stands in for the name (Liam, after
+  seeing it: a named key adds its name, "Work"; the full name is the tooltip and VoiceOver's),
   Settings → Providers, the default model menu, ⌘K's provider and model pages, the add-key form,
   the welcome screen, and a reply or side-by-side column that names its model.
   - **The logo is part of the provider:** `logo` on its definition in
