@@ -711,3 +711,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   VoiceOver why it's empty (new Mock scenario `think-hidden`), the composer ignores a dragged chat,
   and every provider keeps an idle connection past 150 s, so 12.15's minute is safe. New task 27
   for what no task covered. #285
+- **12.16 The welcome walks you through:** three short steps on a first run (connect a model,
+  Claude Code or Codex first when signed in on this Mac; try the hotkey; allow paste back), then
+  "You're set", and Show welcome in ⌘K; the unlock screen shows the chats in Finder, with Quit and
+  Start fresh… as buttons. #286

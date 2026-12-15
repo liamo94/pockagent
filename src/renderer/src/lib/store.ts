@@ -176,6 +176,8 @@ let nextAttachmentKey = 0
 let resizingTimer: ReturnType<typeof setTimeout> | undefined
 /** When warmUp last asked main to open a connection. */
 let lastWarmUp = 0
+/** The providers have loaded once, so a first run's welcome is decided (12.16). */
+let providersLoaded = false
 /** Ends the content's grow or shrink as the window opens or hides (12.12). */
 let motionTimer: ReturnType<typeof setTimeout> | undefined
 /** Two frames on: the content is drawn as it starts before it moves. A hidden window draws none, so this waits for it to show. */
@@ -214,6 +216,10 @@ export const revokeUrls = (attachments: DraftAttachment[]): void =>
 export interface QueuedMessage extends Draft {
   at: number
 }
+
+/** The welcome's steps, in order (12.16). */
+export const WELCOME_STEPS = ['connect', 'hotkey', 'paste'] as const
+export type WelcomeStep = (typeof WELCOME_STEPS)[number]
 
 interface State {
   ready: boolean
@@ -311,6 +317,13 @@ interface State {
   expanded: boolean
   /** The window is changing size (⌘⇧E): its content is faded out until the new layout is in (12.3). */
   resizing: boolean
+  /**
+   * The welcome's step (12.16): connect a model, try the hotkey, allow paste back. Set on a first
+   * run with nothing connected, and by Show welcome in ⌘K; null once it's done or skipped.
+   */
+  welcome: WelcomeStep | null
+  /** How often ⌃⌥Space (or what you set) was pressed since launch: the welcome's hotkey step ticks. */
+  hotkeyPresses: number
   /**
    * The content growing as the window fades in, or shrinking as it fades out (12.12): `from` is
    * drawn small, then `in` grows it from `origin` (null: the centre). Null when still.
@@ -621,6 +634,8 @@ interface Actions {
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
   focusComposer(): void
+  /** Goes to a step of the welcome (12.16), or leaves it with null. */
+  setWelcome(step: WelcomeStep | null): void
   /**
    * Opens a connection to the provider you're about to ask (12.15): the open chat's model, a new
    * chat's, or the quick answer's. When the window opens, and as you type (`typing`), at most
@@ -690,7 +705,10 @@ export const useStore = create<StoreState>()((set, get) => {
       api.providers.models(),
       api.providers.defaultModel(),
     ])
-    set({ providers, models, defaultModel })
+    // A first run, with nothing connected: the welcome walks you through (12.16).
+    const firstLoad = !providersLoaded
+    providersLoaded = true
+    set({ providers, models, defaultModel, ...(firstLoad && !hasAnyProvider(providers) ? { welcome: 'connect' } : {}) })
   }
   /** Fetches the inspected request in full when it's a new one, or still streaming. */
   const loadInspected = async (): Promise<void> => {
@@ -1067,6 +1085,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'open-chat':
         void get().openChat(event.chatId)
         break
+      case 'hotkey':
+        if (event.command === 'toggle-window') set((s) => ({ hotkeyPresses: s.hotkeyPresses + 1 }))
+        break
       case 'window-resizing':
         set({ resizing: true })
         clearTimeout(resizingTimer)
@@ -1207,6 +1228,8 @@ export const useStore = create<StoreState>()((set, get) => {
     palette: null,
     expanded: false,
     resizing: false,
+    welcome: null,
+    hotkeyPresses: 0,
     windowMotion: null,
     pinned: false,
     sidebarHidden: false,
@@ -1435,6 +1458,7 @@ export const useStore = create<StoreState>()((set, get) => {
     expectSpokenReply: (chatId) => set({ awaitingSpoken: { chatId, at: Date.now() } }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
+    setWelcome: (welcome) => set(welcome ? { welcome, view: 'chat', palette: null } : { welcome }),
 
     warmUp(typing = false) {
       if (typing && Date.now() - lastWarmUp < 10_000) return

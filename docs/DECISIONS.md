@@ -812,6 +812,25 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   Keychain doesn't freeze the app.
 - All model calls run in the main process. The UI never sees a key.
 - First run shows an inline form to add a key, and the key is tested before it's saved.
+- **The welcome walks you through** (12.16, Liam's choices, all as recommended). A first run with
+  nothing connected opens three short steps (`Welcome.tsx`), with dots for where you are, and Show
+  welcome in ⌘K opens them again:
+  - **Connect a model.** What's on this Mac comes first: Claude Code or Codex, installed and
+    signed in, is "Use your Claude plan" (or ChatGPT), with no key to add (`providers.detect`, each
+    app's own sign-in check, the same as Connect, saving nothing). Without them an API key comes
+    first. Every other way is folded under Other ways, and each opens its own form once picked, so
+    Ollama's address shows only when you want Ollama; Mock is there only in a dev build.
+    Connecting moves on by itself. This step can't be skipped: nothing works without a model.
+  - **Try the hotkey.** It shows the keys large, lets you change them there, and ticks once main
+    hears them (each global hotkey sends a `hotkey` event).
+  - **Allow paste back.** "Allow…" shows macOS's Accessibility prompt, and the step ticks by
+    itself once you have: it asks main every second while it shows. It isn't tried for real here,
+    which would paste into another app.
+  - **You're set,** with three keys to remember (from your own shortcuts), then Start chatting.
+  - **Its look:** the mascot pops up as each step arrives (180 ms; "waves" became a pop, as the
+    phase keeps motion under 200 ms), steps slide in from the side in 150 ms, and with Reduce
+    Motion both only fade. In the expanded window it's a centred card. It no longer opens scrolled
+    past its top: the scroller centred its content, which cuts off the top of anything taller.
 - **Secrets are found before they're sent** (7.1, Settings → Privacy → Check for secrets, on by
   default; it covers 7.16's checks on saving too). Pasting a `.env`, a config or a log is the easiest way to send a key to
   a provider by mistake.
@@ -3570,7 +3589,8 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     down adds friction for little.
   - **When the chats can't be unlocked at launch,** a small window opens instead of the app
     (`main/unlock-window.ts`, the app's own page as `#unlock`): it says why (the Keychain can't
-    read the key, the key is missing, or it doesn't open them) and where the chats are, and offers:
+    read the key, the key is missing, or it doesn't open them) and where the chats are (Show in
+    Finder, rather than the full path broken over five lines, 12.16), and offers:
     - **Unlock:** enter the code. Only a code that opens the chats is saved, encrypted for this
       Mac's Keychain, and the app opens as usual from then on. Moving to a new Mac is copying the
       data folder across and entering the code once.
@@ -3578,7 +3598,8 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
       `chats-locked-<date>.sqlite` (with its log, and `database-locked-<date>.key`), and opens the
       app with none and a new key. The code still opens the old file: quit, put it back as
       `chats.sqlite`, and the app asks for the code (the new key doesn't open it).
-    - **Quit,** leaving everything as it was.
+    - **Quit,** leaving everything as it was. Quit is an outlined button and Start fresh… a red
+      outlined one, as it sets the chats aside (12.16); both were bare text.
   - **A new code** (7.20, Liam's choices), for one that leaked: New code… in the Recovery code
     dialog, or ⌘K → New recovery code…. It asks first, Cancel focused: the current code stops
     opening the chats, and a backup from before (Time Machine, a copy of the data folder) still
@@ -4011,8 +4032,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Screenshots** come from `scripts/screenshots/`, run against the built app (`pnpm build`) on a
     scratch data folder with Mock. `seed.mjs <folder>` connects Mock and makes ten chats, one per
     kind of reply (long, tables, code, thinking, a tool, a 429, a diagram, maths, links, plain).
-    `capture.mjs <folder> <out>` takes 168 screenshots in light and dark, small and expanded:
-    the welcome and unlock screens (from an empty folder and a copy without `database.key`), chat
+    `capture.mjs <folder> <out>` takes 180 screenshots in light and dark, small and expanded:
+    the welcome and its steps and the unlock screen (from an empty folder and a copy without
+    `database.key`; 168 before 12.16 added the steps), chat
     states, ⌘K, a dialog, a toast, Usage, the inspector, the tool log, quick answer and each
     Settings section. `scorecard.mjs <site> <round>=<out> …` builds the page to publish. A
     round given without a folder shows the screenshots already in `<site>/<round>/`; since a

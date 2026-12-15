@@ -320,7 +320,9 @@ export function Header() {
   const view = useStore((s) => s.view)
   const providers = useStore((s) => s.providers)
   const chat = useCurrentChat()
-  const showChatControls = view === 'chat' && hasAnyProvider(providers)
+  // Not during the welcome's steps (12.16), which have no chat yet.
+  const welcome = useStore((s) => s.welcome)
+  const showChatControls = view === 'chat' && hasAnyProvider(providers) && welcome === null
   const newChatHint = useShortcutHint('new-chat')
   const expandHint = useShortcutHint('toggle-expanded')
   // Every icon button's tooltip names its shortcut, when it has one (12.11).

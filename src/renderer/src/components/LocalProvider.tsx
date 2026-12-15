@@ -15,9 +15,12 @@ import { ProviderLogo } from './ProviderLogo'
 export function ConnectLocalProvider({
   provider,
   onConnected,
+  about = provider.about,
 }: {
   provider: LocalProviderInfo
   onConnected?: () => void
+  /** What it says above the address; none in the welcome, whose row says it already (12.16). */
+  about?: string
 }) {
   const [address, setAddress] = useState(provider.address)
   const [error, connect, connecting] = useActionState(async (): Promise<string | null> => {
@@ -33,7 +36,7 @@ export function ConnectLocalProvider({
         startTransition(connect)
       }}
     >
-      <p className="text-xs text-muted-foreground">{provider.about}</p>
+      {about && <p className="text-xs text-muted-foreground">{about}</p>}
       <div className="flex items-center gap-2">
         <Input
           aria-label={`${provider.name} address`}

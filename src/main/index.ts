@@ -559,7 +559,15 @@ async function start(): Promise<void> {
     const key = JSON.stringify(shortcuts)
     if (key === registeredShortcuts) return
     registeredShortcuts = key
-    const failed = registerHotkeys(shortcuts, commands.globalHandlers())
+    // Each says it was pressed, for the welcome's hotkey step (12.16).
+    const handlers = Object.entries(commands.globalHandlers()).map(([id, run]) => [
+      id,
+      () => {
+        emit({ type: 'hotkey', command: id })
+        run()
+      },
+    ])
+    const failed = registerHotkeys(shortcuts, Object.fromEntries(handlers))
     shortcutWarning =
       failed.length > 0 ? `Another app is using ${failed.join(' and ')}. Pick a different shortcut in Settings.` : null
     warnAboutShortcuts()

@@ -232,7 +232,11 @@ still screenshots (Review 3 checked it live instead).
     connections (DNS, TCP and TLS to the chat's provider) when the window opens, and measure the
     time to the first token before and after. Concept page, and what that time is made of in
     LEARNING-LOG.
-16. **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back. Builds on
+16. **Onboarding.** Done (12.16): three short steps on a first run, connect (what's on this Mac
+    and signed in first, the rest folded under Other ways), try the hotkey, allow paste back, then
+    "You're set"; Show welcome in ⌘K opens them again. The unlock screen shows the file in Finder
+    rather than its path, with Quit and Start fresh… as buttons. As first written: add a key or
+    connect Claude Code, try the hotkey, try paste-back. Builds on
     `Welcome.tsx`. From 12.1: the small window opens the welcome scrolled past its key field,
     with no heading in view; seven "or use …" lines offer no recommended way in; and the unlock
     screen prints its file's full path, broken mid-word. From Review 1: the unlock screen's Quit

@@ -39,7 +39,23 @@ const removeScratchChats = (page) =>
       if (/^Mock: |^slow$/.test(chat.title)) await window.pockagent.chats.delete(chat.id)
   })
 
-/** Welcome (an empty folder) and unlock (a copy without its key), which come before any chat. */
+/** Shoots the page as it is in light and dark, small and expanded. */
+async function everyLook(page, name) {
+  for (const theme of THEMES) {
+    await setTheme(page, theme)
+    for (const expanded of [false, true]) {
+      await setExpanded(page, expanded)
+      await page.waitForTimeout(500)
+      tag = `${theme}-${expanded ? 'expanded' : 'small'}`
+      await shot(page, name)
+    }
+  }
+}
+
+/**
+ * Welcome (an empty folder) and its steps (12.16), and unlock (a copy without its key), which
+ * come before any chat. Connecting Mock moves the welcome on to the hotkey.
+ */
 async function firstRun() {
   for (const name of ['welcome', 'unlock']) {
     const dir = join(out, `.data-${name}`)
@@ -49,14 +65,18 @@ async function firstRun() {
       rmSync(join(dir, 'database.key'))
     }
     const { app, page } = await launch(dir)
-    for (const theme of THEMES) {
-      await setTheme(page, theme)
-      for (const expanded of [false, true]) {
-        await setExpanded(page, expanded)
-        await page.waitForTimeout(500)
-        tag = `${theme}-${expanded ? 'expanded' : 'small'}`
-        await shot(page, name)
-      }
+    // Long enough to find Claude Code and Codex, which the welcome looks for.
+    await page.waitForTimeout(name === 'welcome' ? 2500 : 0)
+    await everyLook(page, name)
+    if (name === 'welcome') {
+      await page.evaluate(() => window.pockagent.providers.connect('mock'))
+      await page.waitForTimeout(800)
+      await everyLook(page, 'welcome-2-hotkey')
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await page.waitForTimeout(1500)
+      await everyLook(page, 'welcome-3-paste')
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await everyLook(page, 'welcome-4-set')
     }
     await app.close()
     rmSync(dir, { recursive: true, force: true })

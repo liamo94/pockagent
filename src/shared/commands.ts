@@ -399,6 +399,12 @@ export const COMMANDS = [
     shortcut: 'Command+/',
     aliases: ['hotkeys', 'keybindings', 'cheat sheet'],
   },
+  {
+    id: 'show-welcome',
+    title: 'Show welcome',
+    runsIn: 'window',
+    aliases: ['onboarding', 'get started', 'first run', 'tour'],
+  },
   { id: 'show-recovery-code', title: 'Recovery code…', runsIn: 'window', aliases: ['backup code', 'password'] },
   { id: 'new-recovery-code', title: 'New recovery code…', runsIn: 'window' },
   {
