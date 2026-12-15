@@ -44,7 +44,7 @@ export function VaultSettings() {
           {folder && (
             <Button
               size="md"
-              variant="outline"
+              variant="destructive-outline"
               // Only forgets the folder: the notes in it stay.
               aria-label="Remove the vault folder, keeping its notes"
               onClick={() => reportErrors(api.settings.update({ vaultFolder: null }))}

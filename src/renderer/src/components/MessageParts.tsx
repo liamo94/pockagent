@@ -150,7 +150,7 @@ function Sources({ parts }: { parts: MessagePart[] }) {
           type="button"
           title={pages.map((page) => page.title ?? page.url).join('\n')}
           onClick={() => reportErrors(api.window.openLink(pages[0]!.url))}
-          className="rounded-md border bg-card/50 px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
+          className="rounded-md border bg-card/50 px-1.5 py-0.5 hover:bg-muted active:bg-pressed hover:text-foreground"
         >
           {site}
           {pages.length > 1 && <span className="text-muted-foreground/70"> · {pages.length}</span>}

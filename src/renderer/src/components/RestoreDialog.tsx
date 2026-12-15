@@ -102,7 +102,7 @@ function Picker({ backups }: { backups: BackupChoice[] }) {
               tabIndex={picked?.path === b.path ? 0 : -1}
               onClick={() => setPicked(b)}
               className={cn(
-                'flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:bg-muted',
+                'flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:bg-muted active:bg-pressed',
                 picked?.path === b.path && 'border-teal bg-teal/10',
               )}
             >

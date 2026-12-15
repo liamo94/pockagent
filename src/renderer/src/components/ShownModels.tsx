@@ -70,7 +70,7 @@ function ModelChooser({ provider }: { provider: KeyProviderInfo }) {
             aria-checked={shown.has(m.modelId)}
             onClick={() => toggle(m.modelId)}
             title={[m.price && formatPrice(m.price), m.about].filter(Boolean).join('\n')}
-            className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted active:bg-pressed"
           >
             <span
               className={cn(

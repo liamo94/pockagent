@@ -66,7 +66,7 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
       <button
         type="button"
         aria-label={`Dismiss ${cameFrom.app.name}`}
-        className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+        className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
         onClick={done}
       >
         <XIcon className="size-3" />
@@ -98,7 +98,7 @@ function AppPersona({ app }: { app: CameFrom['app'] }) {
           type="button"
           aria-label={`Persona for ${app.name}`}
           title={current ? `New chats from ${app.name} start as ${current.name}` : `Pick a persona for ${app.name}`}
-          className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+          className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
         >
           <UserRoundIcon className="size-3" />
         </button>

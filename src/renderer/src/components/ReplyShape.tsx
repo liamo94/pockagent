@@ -109,7 +109,7 @@ export function ReplyShapeEditor({
               <button
                 type="button"
                 aria-label={`Remove ${field.name || 'field'}`}
-                className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+                className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
                 onClick={() => saveFields(fields.filter((_, at) => at !== i))}
               >
                 <XIcon className="size-3" />

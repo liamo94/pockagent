@@ -54,7 +54,7 @@ function IconButton({
           onClick={onClick}
           disabled={disabled}
           className={cn(
-            'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40',
+            'rounded-md p-1.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground disabled:pointer-events-none disabled:opacity-40',
             active && 'text-teal hover:text-teal',
             className,
           )}
@@ -175,7 +175,7 @@ function TemporaryChip() {
         chip,
         draftTemporary
           ? 'border-dashed border-teal/60 text-teal'
-          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
       )}
     >
       <MessageCircleDashedIcon className="size-3" /> Temporary
@@ -206,7 +206,7 @@ function FolderChip() {
         'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border px-2 py-0.5 text-2xs [app-region:no-drag]',
         missing
           ? 'border-dashed border-destructive/60 text-destructive'
-          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
       )}
     >
       {project ? <FolderOpenIcon className="size-3 shrink-0" /> : <FolderIcon className="size-3 shrink-0" />}
@@ -266,7 +266,7 @@ function RunningChats() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
         >
           <LoaderCircleIcon className="size-3 animate-spin" />
           {running.length} running

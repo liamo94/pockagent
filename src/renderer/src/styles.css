@@ -44,6 +44,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-pressed: var(--pressed);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -60,6 +61,18 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /*
+   * One set of states (12.4): hover is grey (bg-muted), pressed a step darker (bg-pressed), the
+   * teal tint (bg-accent) only means selected or highlighted, disabled is half opacity, and focus
+   * from the keyboard is this 3px ring, the same as the shadcn components' own.
+   */
+  :where(button, a, summary, [role='button'], [role='radio'], [role='tab'], [tabindex]):focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+    outline-offset: 0;
+  }
+  :where(button):disabled {
+    opacity: 0.5;
   }
   html,
   body,

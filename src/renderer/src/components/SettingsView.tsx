@@ -69,7 +69,6 @@ import { formatShortcut, formatTokens, modelName, sameModel, timeAgo } from '@/l
 import { listOf } from '@shared/format'
 import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useRecording, useStore } from '@/lib/store'
-import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
 import { AddLoginForm } from './AddLoginForm'
 import { KeyRow } from './KeyRow'
@@ -86,6 +85,8 @@ import { TagsSettings } from './TagsSettings'
 import { VaultSettings } from './VaultSettings'
 import { useRecoveryCodeSaved } from './RecoveryCode'
 import { SaveSecretsBar } from './SecretsBar'
+import { MenuButton } from './MenuButton'
+import { Segmented } from './Segmented'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
@@ -156,7 +157,7 @@ function CommandFolders() {
         <Row key={folder} label={shortPath(folder, home)}>
           <Button
             size="md"
-            variant="outline"
+            variant="destructive-outline"
             aria-label={`Remove ${shortPath(folder, home)}`}
             onClick={() => reportErrors(api.shell.allow(folder, false).then(setFolders))}
           >
@@ -192,9 +193,7 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="md" variant="outline">
-            {KEEP_CHATS_NAMES[keep]}
-          </Button>
+          <MenuButton>{KEEP_CHATS_NAMES[keep]}</MenuButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuRadioGroup value={keep} onValueChange={(next) => reportErrors(pick(next as KeepChats))}>
@@ -271,9 +270,7 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
       >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="md" variant="outline">
-              {TRANSCRIBERS[settings.transcriber]}
-            </Button>
+            <MenuButton>{TRANSCRIBERS[settings.transcriber]}</MenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup
@@ -296,9 +293,7 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
         >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="md" variant="outline" className="max-w-56 truncate">
-                {nameOf(chosen ?? languages.current)}
-              </Button>
+              <MenuButton>{nameOf(chosen ?? languages.current)}</MenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
               <DropdownMenuRadioGroup
@@ -569,9 +564,7 @@ export function SettingsView() {
           <Row label="Default model" hint="New chats start with this">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline" disabled={withKeys.length === 0}>
-                  {modelName(models, defaultModel)}
-                </Button>
+                <MenuButton disabled={withKeys.length === 0}>{modelName(models, defaultModel)}</MenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">
                 {withKeys.map((p) => (
@@ -593,9 +586,9 @@ export function SettingsView() {
           <Row label="Persona" hint="New chats start with its system prompt, model and thinking">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline" disabled={personas.length === 0} className="max-w-48 truncate">
+                <MenuButton disabled={personas.length === 0}>
                   {findPersona(personas, settings.newChatPersona)?.name ?? 'None'}
-                </Button>
+                </MenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
                 <DropdownMenuRadioGroup
@@ -615,9 +608,7 @@ export function SettingsView() {
           <Row label="Thinking" hint="New chats start with this, for models that can think">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline">
-                  {thinkingName(settings.newChatThinking)}
-                </Button>
+                <MenuButton>{thinkingName(settings.newChatThinking)}</MenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
@@ -639,9 +630,7 @@ export function SettingsView() {
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline">
-                  {CACHE_TTL_NAMES[settings.cacheTtl]}
-                </Button>
+                <MenuButton>{CACHE_TTL_NAMES[settings.cacheTtl]}</MenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
@@ -680,9 +669,7 @@ export function SettingsView() {
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline">
-                  {ARCHIVE_CHATS_NAMES[settings.archiveChats]}
-                </Button>
+                <MenuButton>{ARCHIVE_CHATS_NAMES[settings.archiveChats]}</MenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
@@ -783,21 +770,16 @@ export function SettingsView() {
 
         <Section title="Appearance">
           <Row label="Appearance">
-            <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
-              {(['system', 'light', 'dark'] as Appearance[]).map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  onClick={() => update({ appearance: a })}
-                  className={cn(
-                    'rounded-md px-2.5 py-0.5 text-xs capitalize text-muted-foreground',
-                    settings.appearance === a && 'bg-card text-foreground shadow-sm',
-                  )}
-                >
-                  {a}
-                </button>
-              ))}
-            </div>
+            <Segmented<Appearance>
+              label="Appearance"
+              options={[
+                { value: 'system', label: 'System' },
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ]}
+              value={settings.appearance}
+              onChange={(appearance) => update({ appearance })}
+            />
           </Row>
           <Row label="Wrap long lines in code" hint="Or press Wrap on any code block that scrolls sideways">
             <Switch checked={settings.wrapCode} onCheckedChange={(wrapCode) => update({ wrapCode })} />
@@ -886,9 +868,7 @@ export function SettingsView() {
           <Row label="Clipboard chip" hint="What the composer offers from your clipboard when the window opens">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline">
-                  {CLIPBOARD_CHIP[settings.clipboardChip]}
-                </Button>
+                <MenuButton>{CLIPBOARD_CHIP[settings.clipboardChip]}</MenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
@@ -908,22 +888,10 @@ export function SettingsView() {
             label="App you came from"
             hint="What the composer offers from the app you opened pockagent from: its tab, Finder's selection, or its name"
           >
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline">
-                  {settings.cameFromChip === 'show' ? 'Show' : 'Never'}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={settings.cameFromChip}
-                  onValueChange={(cameFromChip) => update({ cameFromChip: cameFromChip as 'show' | 'off' })}
-                >
-                  <DropdownMenuRadioItem value="show">Show</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="off">Never</DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Switch
+              checked={settings.cameFromChip === 'show'}
+              onCheckedChange={(on) => update({ cameFromChip: on ? 'show' : 'off' })}
+            />
           </Row>
           <Row
             label="Suggestions in an empty chat"
@@ -938,9 +906,7 @@ export function SettingsView() {
           <Row label="Editor" hint="Where “Open chat in editor” opens a chat">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="md" variant="outline">
-                  {EDITORS[settings.editor].name}
-                </Button>
+                <MenuButton>{EDITORS[settings.editor].name}</MenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup

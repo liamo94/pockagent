@@ -6,7 +6,7 @@ import type { KeyProviderInfo, ProviderId } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { Segmented } from './Segmented'
 
 interface Failure {
   providerId: ProviderId
@@ -55,21 +55,13 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
       }}
     >
       {providers.length > 1 && (
-        <div className="flex gap-1 rounded-lg bg-muted p-0.5">
-          {providers.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setProviderId(p.id)}
-              className={cn(
-                'flex-1 rounded-md py-1 text-xs font-medium text-muted-foreground',
-                p.id === providerId && 'bg-card text-foreground shadow-sm',
-              )}
-            >
-              {p.kindName}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Provider"
+          wide
+          options={providers.map((p) => ({ value: p.id, label: p.kindName }))}
+          value={providerId}
+          onChange={setProviderId}
+        />
       )}
       {another && (
         <div className="flex flex-col gap-1">

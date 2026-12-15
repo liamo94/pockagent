@@ -173,7 +173,7 @@ function PluginRow({ plugin }: { plugin: PluginInfo }) {
       .finally(() => setUpdating(false))
   }
   return (
-    <div data-plugin={plugin.id} className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+    <div data-plugin={plugin.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
       <div className="min-w-0">
         <div>
           {plugin.name}

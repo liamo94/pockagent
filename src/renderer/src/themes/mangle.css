@@ -27,6 +27,8 @@
   --secondary-foreground: #1d2121;
   --muted: #eef0ef;
   --muted-foreground: #6b7372;
+  /* Pressing a button or row (12.4): a step darker than hovering it, which is --muted. */
+  --pressed: #e1e5e4;
   --accent: #e6f7f1;
   --accent-foreground: #0f3d2f;
   --destructive: #d94442;
@@ -60,6 +62,7 @@
   --secondary-foreground: #e7ebea;
   --muted: #2d3434;
   --muted-foreground: #9aa3a2;
+  --pressed: #394242;
   --accent: #1f3a32;
   --accent-foreground: #bff0df;
   --destructive: #f06663;

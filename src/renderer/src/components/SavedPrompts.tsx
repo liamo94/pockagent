@@ -29,6 +29,7 @@ import { ReplyShapeEditor } from './ReplyShape'
 import { ScheduleEditor } from './ScheduleEditor'
 import { SaveSecretsBar } from './SecretsBar'
 import { ConfirmButton, Row, Section } from './SettingsParts'
+import { MenuButton } from './MenuButton'
 
 /** Settings → Saved prompts: prompts you send often, each with its own model, system prompt and files. */
 export function SavedPrompts() {
@@ -79,7 +80,7 @@ function PromptRow({ prompt, onOpen }: { prompt: SavedPrompt; onOpen: () => void
     <button
       type="button"
       onClick={onOpen}
-      className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-accent/50"
+      className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-muted active:bg-pressed"
     >
       <div className="min-w-0 flex-1">
         <div className="truncate">{prompt.name}</div>
@@ -334,9 +335,7 @@ export function PromptModel({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="md" variant="outline" className="max-w-48 truncate">
-          {value ? modelName(models, value) : none}
-        </Button>
+        <MenuButton>{value ? modelName(models, value) : none}</MenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">
         <DropdownMenuItem onSelect={() => onChange(null)}>{none}</DropdownMenuItem>

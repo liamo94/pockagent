@@ -642,3 +642,8 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   corners. The screenshot scripts keep the window pinned between runs (pinned lives in
   `state.json`), and the paste guard retries its first call, and probes the unlock window with
   its own API. #264
+- **12.4b One set of states:** grey hover, a darker pressed and the teal tint only for what's
+  selected, everywhere; one focus ring; menu values with a chevron (`MenuButton`), "App you came
+  from" as a switch, removing as a bordered red button, and one `Segmented` control for
+  Appearance, the spending limit and the add-key form. Settings rows are named groups, so
+  VoiceOver says which setting a switch or menu is for, where switches had no name. #265

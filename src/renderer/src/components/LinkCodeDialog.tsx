@@ -268,7 +268,10 @@ function Preview({
             key={line}
             data-line={line}
             onClick={(e) => onClick(line, e.shiftKey)}
-            className={cn('flex cursor-default px-2 whitespace-pre hover:bg-accent/60', inRange && 'bg-teal/15')}
+            className={cn(
+              'flex cursor-default px-2 whitespace-pre hover:bg-muted active:bg-pressed',
+              inRange && 'bg-teal/15',
+            )}
           >
             <span
               className="mr-3 shrink-0 text-right text-muted-foreground select-none"
