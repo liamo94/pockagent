@@ -732,3 +732,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   Fixes: connecting after removing every key goes back to the chat, You're set lists only your
   shortcuts, ⌘K's logo rows line up, the welcome's mascot stays put, a toast's Undo matches our
   buttons, and the unlock window is near-black in dark. #291
+- **12.20 Settings in pages:** ten pages, one at a time (a list on the left, a menu in the small
+  window), every hint two lines at most, pockagent's tools named for people, the recovery code a
+  warning card until it's saved, and Review 1's odd rows fixed. #292
