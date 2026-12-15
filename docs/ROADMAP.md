@@ -159,10 +159,16 @@ reached 8 on anything yet, and no box is ticked):
     small window); thinking as a lightbulb and its level; and Describe only when a connected model
     can see (`pickDescriber` now in `shared/`), so a saved prompt's new image isn't described in
     vain.
-11. **Every screen in light and dark, small and expanded.** Long chat titles, model names and
-    error messages truncate or wrap cleanly in the small window; every icon button has a tooltip
-    with its shortcut; search snippets stop highlighting the "…" at their end as if it matched;
-    and the new look is checked with Increase Contrast and VoiceOver. From 12.1:
+11. **Every screen in light and dark, small and expanded.** In two PRs (Liam). The chat is done
+    (12.11a): a reading width of about 70 characters for replies and the composer, "Paste"
+    everywhere, notes that don't spill, tables' Copy and Paste in a row of their own, wide
+    diagrams at a readable size, the jump button on a fade, the sidebar's tags lined up, the quick
+    answer's actions as buttons, and VoiceOver told when a reply ends. 12.11b does the rest below:
+    ⌘K, the menu bar dot, tooltips, search snippets, the dialog ×, Increase Contrast. Long chat
+    titles, model names and error messages truncate or wrap cleanly in the small window; every
+    icon button has a tooltip with its shortcut; search snippets stop highlighting the "…" at
+    their end as if it matched; and the new look is checked with Increase Contrast and VoiceOver.
+    From 12.1:
     - Replies in the expanded window run to about 130 characters a line: give them a reading
       width.
     - The scroll-to-bottom button sits on top of code; a tool row's "Didn't run" and "Stopped"

@@ -3750,6 +3750,29 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     only when a connected model sees (`useCanDescribe`, asking the same `pickDescriber` as main,
     now in `shared/model-picks.ts` with `pickSmallModel`). A saved prompt's new image is saved
     as it is when none can, rather than trying and toasting for each.
+- **The chat, swept** (12.11a, Liam's choices, all as recommended; 12.11b does the rest).
+  - **A reading width:** replies, your messages and the composer share one column,
+    `max-w-reading` (30rem, `styles.css`), about 70 characters a line at 14px, measured in the
+    app. The "720px" asked for was a guess for 16px text and gave about 100 at 14px, so the
+    column follows the 70 characters. Code and tables stay in it and scroll sideways; letting
+    them go wider than the text waits.
+  - **"Paste" everywhere,** as code blocks and tables say; its tooltip still says where it goes.
+  - **A reply's notes** stay on one line: what it says about itself ("Stopped", another model)
+    stays whole, and the cost, on hover, shortens with "…" in the small window.
+  - **A table's Copy and Paste** sit in a row of their own under it, on hover: floating below, they
+    covered the next paragraph or the reply's buttons.
+  - **A wide diagram** is drawn at no less than 80% of its own size and scrolls sideways in its box;
+    Enlarge still opens it whole. Horizontal scrollbars keep clear of rounded corners.
+  - **The jump to the latest message** sits on a taller fade while you're scrolled up, so it no
+    longer floats over sharp code.
+  - **The sidebar's status and ⋯ share one slot** at each row's end (⋯ over the status while you
+    point at the row), so every row's tags end at the same place.
+  - **The quick answer's footer** shows its actions as buttons with their keys (Open as chat, Copy,
+    Paste); the screenshots now wait for the answer to finish, where they caught it mid-stream.
+  - **VoiceOver hears a reply end:** a polite live region (`ReplyAnnouncer`) says "Reply
+    finished", "Reply stopped" or "Reply failed" with its error, for the open chat's reply you
+    watched stream, never an old one. `Loading` puts its words in only once it shows, so they're
+    read.
 - Themes are CSS-variable files, so more themes are easy to add later.
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is

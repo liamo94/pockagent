@@ -45,7 +45,7 @@ export function PinnedStrip({ chatId }: { chatId: string }) {
         ? `Pins take about ${share}% of what ${name} can read, in every message, and summarising the chat can’t shrink them.`
         : null
   return (
-    <div className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-1.5" aria-label="Pinned">
+    <div className="mx-auto mb-2 flex max-w-reading flex-wrap items-center gap-1.5" aria-label="Pinned">
       {pins.map((pin) => (
         <div
           key={pin.id}

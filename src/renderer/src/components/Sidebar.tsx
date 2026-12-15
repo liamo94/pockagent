@@ -137,62 +137,68 @@ function ChatRow({
       {searching && !chat.archivedAt && chat.pinned !== null && (
         <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
       )}
-      <StatusDot status={status} />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label="Chat options"
+      {/* The status and ⋯ share one slot at the row's end, ⋯ over the status while you point at the
+          row, so every row's tags end at the same place (12.11). */}
+      <span className="relative flex size-4.5 shrink-0 items-center justify-center">
+        <span className="flex group-focus-within:invisible group-hover:invisible ">
+          <StatusDot status={status} />
+        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Chat options"
+              onClick={(e) => e.stopPropagation()}
+              className="absolute inset-0 flex items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
+            >
+              <MoreHorizontalIcon className="size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
             onClick={(e) => e.stopPropagation()}
-            className="rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
+            // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
+            onCloseAutoFocus={(e) => {
+              if (rename.draft === null) return
+              e.preventDefault()
+              renameInput.current?.select()
+            }}
           >
-            <MoreHorizontalIcon className="size-3.5" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          onClick={(e) => e.stopPropagation()}
-          // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
-          onCloseAutoFocus={(e) => {
-            if (rename.draft === null) return
-            e.preventDefault()
-            renameInput.current?.select()
-          }}
-        >
-          <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
-          {!chat.temporary && (
-            <DropdownMenuItem
-              onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
-            >
-              Tags…
+            <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
+            {!chat.temporary && (
+              <DropdownMenuItem
+                onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
+              >
+                Tags…
+              </DropdownMenuItem>
+            )}
+            {!chat.temporary && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
+                }}
+              >
+                Continue on…
+              </DropdownMenuItem>
+            )}
+            {chat.pinned !== null ? (
+              <DropdownMenuItem onSelect={() => unpinChat(chat)}>Unpin</DropdownMenuItem>
+            ) : (
+              !chat.archivedAt && <DropdownMenuItem onSelect={() => pinChat(chat)}>Pin</DropdownMenuItem>
+            )}
+            {move?.up && <DropdownMenuItem onSelect={move.up}>Move up</DropdownMenuItem>}
+            {move?.down && <DropdownMenuItem onSelect={move.down}>Move down</DropdownMenuItem>}
+            {chat.archivedAt ? (
+              <DropdownMenuItem onSelect={() => unarchive(chat)}>Unarchive</DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={() => archive(chat)}>Archive</DropdownMenuItem>
+            )}
+            <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
+              Delete
             </DropdownMenuItem>
-          )}
-          {!chat.temporary && (
-            <DropdownMenuItem
-              onSelect={() => {
-                void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
-              }}
-            >
-              Continue on…
-            </DropdownMenuItem>
-          )}
-          {chat.pinned !== null ? (
-            <DropdownMenuItem onSelect={() => unpinChat(chat)}>Unpin</DropdownMenuItem>
-          ) : (
-            !chat.archivedAt && <DropdownMenuItem onSelect={() => pinChat(chat)}>Pin</DropdownMenuItem>
-          )}
-          {move?.up && <DropdownMenuItem onSelect={move.up}>Move up</DropdownMenuItem>}
-          {move?.down && <DropdownMenuItem onSelect={move.down}>Move down</DropdownMenuItem>}
-          {chat.archivedAt ? (
-            <DropdownMenuItem onSelect={() => unarchive(chat)}>Unarchive</DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem onSelect={() => archive(chat)}>Archive</DropdownMenuItem>
-          )}
-          <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
-            Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </span>
     </div>
   )
 }

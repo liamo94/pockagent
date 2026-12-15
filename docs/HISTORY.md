@@ -674,3 +674,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.10 The composer's row:** one model button with its provider's logo, the other providers'
   models inside its menu, thinking as a lightbulb and its level, and Describe only when a
   connected model can see. #273
+- **12.11a The chat, swept:** a reading width of about 70 characters, "Paste" everywhere, notes
+  and tables' buttons that don't spill or cover, wide diagrams at a readable size, the sidebar's
+  tags lined up, the quick answer's actions as buttons, and replies announced to VoiceOver. #PR

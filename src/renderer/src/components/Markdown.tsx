@@ -311,6 +311,14 @@ function MermaidBlock({ source, children }: { source: string; children: ReactNod
   }, [source, theme])
   const svg = drawn && 'svg' in drawn ? drawn.svg : null
   const error = drawn && 'error' in drawn ? drawn.error : null
+  // Mermaid scales a diagram to fit the reply; a wide one shrank until its labels couldn't be read.
+  // Never below 80% of its own size now: past that it scrolls sideways in its box (12.11).
+  const drawing = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const element = drawing.current?.querySelector('svg')
+    const width = element?.viewBox.baseVal?.width
+    if (element && width) element.style.minWidth = `${Math.round(width * 0.8)}px`
+  }, [svg, showSource])
 
   const saveAs = (name: string, mediaType: string, data: Uint8Array): void =>
     void api.attachments.saveAs({ kind: 'image', name, mediaType, data }).then(
@@ -402,7 +410,11 @@ function MermaidBlock({ source, children }: { source: string; children: ReactNod
               className="block w-full cursor-zoom-in bg-card px-3 py-3"
             >
               {/* Mermaid's own SVG, drawn with securityLevel 'strict', which sanitises it. */}
-              <span className="diagram flex justify-center" dangerouslySetInnerHTML={{ __html: svg }} />
+              <span
+                ref={drawing}
+                className="diagram flex justify-center-safe overflow-x-auto"
+                dangerouslySetInnerHTML={{ __html: svg }}
+              />
             </button>
           ) : undefined
         }
@@ -687,7 +699,9 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
       {!streaming && offset != null && (
         <div
           data-no-find
-          className="absolute top-full right-2 z-10 flex items-center rounded-b-md border border-t-0 bg-background px-0.5 opacity-0 transition-opacity group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-[state=open]:opacity-100"
+          // In a row of its own under the table, shown on hover: floating below, it covered the next
+          // paragraph or the reply's own buttons (12.11).
+          className="flex h-6 items-center justify-end opacity-0 transition-opacity group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-[state=open]:opacity-100"
         >
           <CopyButton text={() => copies().markdown} />
           <DropdownMenu>

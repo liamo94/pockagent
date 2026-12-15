@@ -562,10 +562,16 @@ function QuickAnswer() {
         )
       }
       bottom={
-        <div className="flex h-8 shrink-0 items-center gap-3 border-t px-4 text-2xs text-muted-foreground">
+        // What you can do with the answer, as buttons with their keys (12.11), not a line of small print.
+        <div className="flex h-9 shrink-0 items-center gap-1 border-t px-2.5 text-xs text-muted-foreground">
           {hints.map(([keys, label, run]) => (
-            <button key={label} type="button" className="hover:text-foreground" onClick={run}>
-              <kbd className="font-sans">{keys}</kbd> {label}
+            <button
+              key={label}
+              type="button"
+              className="flex items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground active:bg-pressed"
+              onClick={run}
+            >
+              <kbd className="rounded-sm border bg-muted px-1 font-sans text-2xs">{keys}</kbd> {label}
             </button>
           ))}
           {reply?.model && <span className="ml-auto truncate">{modelName(models, reply.model)}</span>}
